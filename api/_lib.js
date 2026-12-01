@@ -1,4 +1,6 @@
-// Shared helpers for the Compass beta API (files starting with "_" are not exposed as routes on Vercel).
+// Shared helpers for the Compass beta API (files starting with "_" are not exposed as routes).
+import { isTradingDay, sessionCloseMinutes, replayDateProblem } from '../calendar.js';
+export { replayDateProblem };
 
 export const ALPACA_DATA = 'https://data.alpaca.markets';
 
@@ -80,27 +82,51 @@ function gauss(rand) {
 
 const DAY = 86400000;
 
+const nyHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const nyDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** The UTC instant of `mins` minutes after midnight New York time on `day` (DST-safe). */
+export function nyInstant(day, mins) {
+  const guess = Date.parse(`${day}T00:00:00Z`) + (mins + 300) * 60000; // assume EST, then correct for EDT
+  const [h, m] = nyHM.format(new Date(guess)).split(':').map(Number);
+  return guess - ((h * 60 + m) - mins) * 60000;
+}
+const prevDay = (d) => new Date(Date.parse(d + 'T12:00:00Z') - DAY).toISOString().slice(0, 10);
+
+/**
+ * Timestamps for the last `count` bars at or before `now`, on NYSE trading days only:
+ * daily bars on each session that has closed, 5-minute bars inside 9:30 to the close (13:00 on early-close days).
+ */
+function demoTimes(intraday, count, now) {
+  const out = [];
+  let day = nyDay.format(new Date(now));
+  for (let guard = 0; out.length < count && guard < count * 3 + 30; guard++, day = prevDay(day)) {
+    if (!isTradingDay(day)) continue;
+    const close = sessionCloseMinutes(day);
+    if (!intraday) { if (nyInstant(day, close) <= now) out.push(`${day}T00:00:00.000Z`); continue; }
+    for (let m = close - 5; m >= 570 && out.length < count; m -= 5) {
+      const t = nyInstant(day, m);
+      if (t + 5 * 60000 <= now) out.push(new Date(t).toISOString());
+    }
+  }
+  return out.reverse();
+}
+
 export function demoBars(symbol, timeframe = '1Day', count = 300, now = Date.now()) {
   const rand = rng(hashSeed(symbol + timeframe));
   const base = 20 + (hashSeed(symbol) % 480);
   const intraday = timeframe !== '1Day';
-  const stepMs = intraday ? 5 * 60000 : DAY;
   const vol = (0.012 + (hashSeed(symbol) % 20) / 1000) * (intraday ? 0.15 : 1);
   const drift = intraday ? 0 : 0.0004;
   const bars = [];
   let price = base;
-  let t = now - count * stepMs;
-  // Align to whole days (or 5-minute marks) so timestamps are stable within a day.
-  t = Math.floor(t / stepMs) * stepMs;
-  for (let i = 0; i < count; i++) {
+  for (const t of demoTimes(intraday, count, now)) {
     const o = price;
     const c = Math.max(1, o * Math.exp(drift + vol * gauss(rand)));
     const h = Math.max(o, c) * (1 + Math.abs(gauss(rand)) * vol * 0.4);
     const l = Math.min(o, c) * (1 - Math.abs(gauss(rand)) * vol * 0.4);
     const v = Math.round((1e6 + (hashSeed(symbol) % 9) * 1e6) * (0.6 + rand()) * (intraday ? 0.02 : 1));
-    bars.push({ t: new Date(t).toISOString(), o: +o.toFixed(2), h: +h.toFixed(2), l: +l.toFixed(2), c: +c.toFixed(2), v });
+    bars.push({ t, o: +o.toFixed(2), h: +h.toFixed(2), l: +l.toFixed(2), c: +c.toFixed(2), v });
     price = c;
-    t += stepMs;
   }
   return bars;
 }

@@ -2,28 +2,30 @@
 // Uses Alpaca's free market data when ALPACA_KEY_ID / ALPACA_SECRET_KEY are set; otherwise demo data.
 import {
   alpaca, hasAlpaca, cleanSymbol, cleanSymbols, send,
-  demoBars, demoSnapshot, demoNews, DEMO_UNIVERSE,
+  demoBars, demoSnapshot, demoNews, DEMO_UNIVERSE, nyInstant, replayDateProblem,
 } from './_lib.js';
+import { sessionCloseMinutes } from '../calendar.js';
 
 const RANGES = { '1D': 1, '5D': 5, '1M': 31, '6M': 183, '1Y': 366, '5Y': 1830, MAX: 3650 };
 
-// Regular US session (9:30-16:00 New York time), DST-safe.
+// Regular US session (9:30 to 16:00 New York time, 13:00 on early-close days), DST-safe.
 const nyClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export function inRegularSession(iso) {
+export function inRegularSession(iso, closeMins = 960) {
   const [h, m] = nyClock.format(new Date(iso)).split(':').map(Number);
   const mins = h * 60 + m;
-  return mins >= 570 && mins < 960;
+  return mins >= 570 && mins < closeMins;
 }
 
-/** 5-minute bars for one past trading day (used by Replay). */
+/** 5-minute bars for one past trading day (used by Replay). Early-close days end at 13:00. */
 export async function getDayBars(symbol, day, fetchImpl) {
+  const closeMins = sessionCloseMinutes(day);
   if (!hasAlpaca()) {
-    const close = Date.parse(`${day}T21:00:00Z`);
-    return { demo: true, timeframe: '5Min', bars: demoBars(`${symbol}:${day}`, '5Min', 78, close) };
+    const n = (closeMins - 570) / 5;
+    return { demo: true, timeframe: '5Min', bars: demoBars(`${symbol}:${day}`, '5Min', n, nyInstant(day, closeMins)) };
   }
   const q = new URLSearchParams({ timeframe: '5Min', start: `${day}T00:00:00Z`, end: `${day}T23:59:59Z`, limit: '10000', adjustment: 'split', feed: 'iex' });
   const data = await alpaca(`/v2/stocks/${encodeURIComponent(symbol)}/bars?${q}`, fetchImpl);
-  const bars = (data.bars || []).filter((b) => inRegularSession(b.t)).map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v }));
+  const bars = (data.bars || []).filter((b) => inRegularSession(b.t, closeMins)).map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v }));
   return { demo: false, timeframe: '5Min', bars };
 }
 
@@ -126,6 +128,8 @@ export default async function handler(req, res) {
       const day = url.searchParams.get('day');
       if (day) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Date.parse(day) > Date.now()) return send(res, 400, { error: 'Bad day' });
+        const closed = replayDateProblem(day);
+        if (closed) return send(res, 400, { error: 'Market closed', detail: closed.message, holiday: closed.why, nextOpen: closed.next });
         const out = await getDayBars(symbol, day);
         return send(res, 200, { symbol, day, ...out }, 86400);
       }

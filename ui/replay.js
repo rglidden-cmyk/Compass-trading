@@ -3,6 +3,7 @@ import { clearCharts, svgLine, makeChart, addCandles, describeChart, etTime, C }
 import { api, bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { SCENARIOS } from '../scenarios.js';
+import { randomTradingDay, replayDateProblem } from '../calendar.js';
 import { track } from './practice.js';
 import { toast } from './shell.js';
 import { MYSTERY_POOL, S, live, save } from './state.js';
@@ -21,7 +22,7 @@ PANELS.REPLAY = async function REPLAY(body, sym) {
         <label class="row"><input type="checkbox" name="mystery" /> Mystery stock (hides the name, dates and price level, so hindsight can't help)</label></div>
       <div class="row"><label>Replay <select name="kind"><option value="daily">Daily candles (weeks to months)</option><option value="day">One past day (5-minute candles)</option></select></label></div>
       <div class="row"><label>Start date <input type="date" name="date" max="${yesterday}" /></label><span class="muted">Leave blank for a random date</span></div>
-      <div class="row"><button class="primary">Start replay</button><span class="muted" data-err></span></div>
+      <div class="row"><button class="primary">Start replay</button><span class="muted" data-err aria-live="polite"></span></div>
     </form>
     ${hist.length ? `<h4 style="margin:14px 0 4px">Your recent practice</h4><table><tr><th>When</th><th style="text-align:left">Stock</th><th>You</th><th>Buy &amp; hold</th><th>Worst drop</th><th>Trades</th></tr>
       ${hist.map((h) => `<tr><td>${new Date(h.at).toLocaleDateString()}</td><td style="text-align:left">${esc(h.label)}</td><td>${pct(h.ret)}</td><td>${pct(h.bh)}</td><td class="mono">${h.dd.toFixed(1)}%</td><td class="mono">${h.trades}</td></tr>`).join('')}</table>
@@ -33,6 +34,13 @@ PANELS.REPLAY = async function REPLAY(body, sym) {
     e.preventDefault();
     const fd = new FormData(form);
     const err = $('[data-err]', form);
+    const problem = fd.get('date') ? replayDateProblem(String(fd.get('date'))) : null;
+    if (problem) {
+      // A closed day: name the holiday and offer the next open day in one click.
+      err.innerHTML = `<span class="warn">${esc(problem.message)}</span> <button type="button" data-use-next>Use ${problem.next}</button>`;
+      $('[data-use-next]', err).onclick = () => { form.date.value = problem.next; err.textContent = ''; form.requestSubmit(); };
+      return;
+    }
     err.textContent = 'Loading history…';
     try {
       const rp = await startReplay({
@@ -50,11 +58,10 @@ PANELS.REPLAY = async function REPLAY(body, sym) {
   };
 };
 
-export function randomPastWeekday(yearsBack = 2) {
-  for (;;) {
-    const d = new Date(Date.now() - (2 + Math.floor(Math.random() * 365 * yearsBack)) * 86400000);
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) return d.toISOString().slice(0, 10);
-  }
+/** A random NYSE trading day in the last `yearsBack` years (never a weekend or holiday, never today). */
+export function randomPastTradingDay(yearsBack = 2) {
+  const day = (ms) => new Date(Date.now() - ms).toISOString().slice(0, 10);
+  return randomTradingDay(Math.random, day(yearsBack * 365 * 86400000), day(2 * 86400000));
 }
 
 export async function startReplay({ sym, mystery, kind, date }) {
@@ -66,7 +73,7 @@ export async function startReplay({ sym, mystery, kind, date }) {
   let day = null;
   if (kind === 'day') {
     for (let tries = 0; tries < 6; tries++) {
-      day = date && tries === 0 ? date : randomPastWeekday();
+      day = date && tries === 0 ? date : randomPastTradingDay();
       const d = await api(`market?fn=bars&symbol=${sym}&day=${day}`, 86400000);
       if (d.bars.length >= 30) { bars = d.bars; demo = d.demo; break; }
       if (date) throw new Error(`No regular-session data for ${sym} on ${date} (weekend, holiday or before the data starts). Try another day.`);

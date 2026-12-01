@@ -72,6 +72,21 @@ with sync_playwright() as p:
     page.click("[data-rp-play]")
     assert not page.inner_text("[data-prog]").startswith("0 candles"), "play did not advance"
     page.screenshot(path=f"{OUT}/7_replay_day.png")
+
+    # 4) Picking a market holiday names it and offers the next open day in one click
+    page.keyboard.press("Escape")
+    page.fill("#cmd", "spy replay")
+    page.press("#cmd", "Enter")
+    page.wait_for_selector("[data-setup]")
+    page.fill("[data-setup] [name='date']", "2025-07-04")
+    page.click("[data-setup] button.primary")
+    page.wait_for_selector("[data-use-next]")
+    msg = page.inner_text("[data-err]")
+    assert "Independence Day" in msg and "2025-07-07" in msg, msg
+    page.screenshot(path=f"{OUT}/7b_replay_holiday.png")
+    page.click("[data-use-next]")
+    page.wait_for_selector("[data-rchart]", timeout=10000)
+    assert "2025-07-07" in page.inner_text("[data-when]"), page.inner_text("[data-when]")
     b.close()
 
 print("REPLAY UI CHECK PASSED" if not errors else "FAILED:\n" + "\n".join(errors))

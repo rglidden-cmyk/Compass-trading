@@ -62,6 +62,31 @@ test('market: replay history (MAX daily and one past day)', async () => {
   assert.equal(inRegularSession('2024-01-15T20:55:00Z'), true); // 3:55 ET
 });
 
+test('demo data follows the NYSE calendar: trading days only, DST-safe sessions, early closes', async () => {
+  const { demoBars, nyInstant } = await import('../api/_lib.js');
+  const { isTradingDay } = await import('../calendar.js');
+  const daily = demoBars('AAPL', '1Day', 2600, Date.parse('2026-11-30T23:00:00Z'));
+  assert.equal(daily.length, 2600);
+  assert.ok(daily.every((b) => isTradingDay(b.t.slice(0, 10))), 'no weekends or holidays');
+  assert.equal(daily.at(-1).t.slice(0, 10), '2026-11-30');
+  assert.ok(!daily.some((b) => b.t.startsWith('2026-11-26')), 'Thanksgiving skipped');
+  assert.equal(new Date(nyInstant('2024-07-15', 570)).toISOString(), '2024-07-15T13:30:00.000Z', '9:30 EDT');
+  assert.equal(new Date(nyInstant('2024-01-15', 570)).toISOString(), '2024-01-15T14:30:00.000Z', '9:30 EST');
+  let res = fakeRes();
+  await market(req('/api/market?fn=bars&symbol=AAPL&day=2024-07-15'), res);
+  assert.equal(res.body.bars[0].t, '2024-07-15T13:30:00.000Z', 'summer sessions start at 9:30 ET');
+  res = fakeRes();
+  await market(req('/api/market?fn=bars&symbol=AAPL&day=2025-11-28'), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.bars.length, 42, 'early close: 9:30 to 13:00');
+  assert.equal(res.body.bars.at(-1).t, '2025-11-28T17:55:00.000Z', 'last bar 12:55 ET');
+  res = fakeRes();
+  await market(req('/api/market?fn=bars&symbol=AAPL&day=2025-07-04'), res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.holiday, 'Independence Day');
+  assert.equal(res.body.nextOpen, '2025-07-07');
+});
+
 test('market: rejects bad input', async () => {
   for (const url of ['/api/market?fn=bars&symbol=<script>', '/api/market?fn=snapshots&symbols=', '/api/market?fn=nope', '/api/market?fn=bars&symbol=AAPL&day=2099-01-01', '/api/market?fn=bars&symbol=AAPL&day=garbage']) {
     const res = fakeRes();
