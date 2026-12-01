@@ -11,6 +11,8 @@ import { initKeyboard } from './ui/keyboard.js';
 import { S, live, save, resetAccount } from './ui/state.js';
 import { $, esc } from './ui/util.js';
 import { renderView } from './ui/views.js';
+import { track, setDataSource } from './ui/telemetry.js';
+import { openFeedback } from './ui/feedback.js';
 import './ui/panels/market.js';
 import './ui/panels/trading.js';
 import './ui/panels/info.js';
@@ -24,6 +26,8 @@ async function boot() {
     const st = await (await fetch('/api/status')).json();
     live.status = st;
   } catch { /* offline: stay in demo */ }
+  setDataSource(live.status.marketData);
+  track('app_open', { mode: S.mode });
   const badge = $('#dataBadge');
   const foot = $('[data-foot-src]');
   if (foot) foot.textContent = live.status.marketData === 'alpaca'
@@ -82,6 +86,7 @@ async function boot() {
 
   $('#modal .close').onclick = closeModal;
   $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+  $('#feedbackLink').onclick = (e) => { e.preventDefault(); openFeedback(); };
   $('#resetLink').onclick = (e) => {
     e.preventDefault();
     if (confirm('Reset your paper account, journal and missions?')) { resetAccount(); renderView(); toast('Paper account reset to $100,000.'); }

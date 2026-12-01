@@ -1,4 +1,10 @@
 // Client for backtest.worker.js. Falls back to running on the main thread if workers aren't available.
+import { track } from './telemetry.js';
+
+// Which product event each finished job counts as (see productmetrics.js).
+const JOB_EVENTS = { run: 'backtest_run', optimize: 'optimize_run', multi: 'multi_run', portfolio: 'portfolio_backtest_run', counsel: 'counsel_read', scan: 'scan_run', regime: 'regime_run' };
+const trackJob = (job) => { const n = JOB_EVENTS[job?.type]; if (n) track(n, job.key ? { strategy: job.key } : {}); };
+
 let worker = null;
 let seq = 0;
 const waiting = new Map();
@@ -20,6 +26,12 @@ function getWorker() {
 
 /** Run a job ({ type: 'run' | 'multi', ... }) in the worker; same result shape either way. */
 export async function runBacktestJob(job) {
+  const out = await runJobRaw(job);
+  trackJob(job);
+  return out;
+}
+
+async function runJobRaw(job) {
   const w = getWorker();
   if (!w) { const { runJob } = await import('../backtest.worker.js'); return runJob(job); }
   const id = ++seq;

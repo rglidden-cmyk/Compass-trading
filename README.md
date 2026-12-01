@@ -2,7 +2,9 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 126 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 132 unit tests and 15 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+
+**Company and product docs** (strategy, market, proposed initial wedge, MVP, metrics, backlog, engineering standards) are indexed in [docs/README.md](docs/README.md). Compass counts anonymous usage to learn what helps (never tickers, amounts or anything identifying; Do Not Track respected; opt out under **Feedback** in the footer). Details: [docs/startup/PRODUCT_METRICS.md](docs/startup/PRODUCT_METRICS.md).
 
 **New here? Start with [SETUP.md](SETUP.md)**: keys, running on real data, training the model, and deploying a private test version to Vercel, step by step.
 
@@ -467,7 +469,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 126 unit tests
+npm test             # 132 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches
@@ -561,7 +563,7 @@ The full prioritised list, with what is done and what isn't, is in [AUDIT.md](AU
   - `schema.js`: saved-state migrations (beta 0.7 data always loads); `chartinfo.js`: chart text summaries
   - `fetchcache.js`: request cache with de-duplication; `themes.js`, `scenarios.js`
 - `scripts/train.mjs`: pooled ML training (`npm run train`)
-- `api/`: the API routes (market, fundamentals with filing dates, filings, ask, status, macro) and shared helpers (`_lib.js`)
+- `api/`: the API routes (market, fundamentals with filing dates, filings, ask, status, macro, event for anonymous usage and feedback) and shared helpers (`_lib.js`)
 - `vendor/`: self-hosted chart library and fonts, with their licences
 - `server.js`: the production server; `test/`: unit tests, the dev server and the browser suites
 - `AUDIT.md`: the repository audit, problems found and the prioritised research roadmap

@@ -2,6 +2,7 @@
 import { hasAlpaca, hasAnthropic, send } from './_lib.js';
 import { askStore } from './ask.js';
 import { hasFred } from './macro.js';
+import { eventStore } from './event.js';
 
 export const VERSION = 'beta-0.9';
 
@@ -13,6 +14,8 @@ export default function handler(req, res) {
     macro: hasFred() ? 'fred' : 'off',
     askDailyLimit: Number(process.env.ASK_DAILY_LIMIT || 10),
     askLimitStore: askStore(), // 'upstash' (shared across servers) or 'memory' (per server process)
+    analyticsStore: eventStore(), // where anonymous product events and feedback are kept
+    founderMetrics: Boolean(process.env.ADMIN_TOKEN),
     version: VERSION,
   });
 }

@@ -21,7 +21,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/
 a { color: var(--blue); text-decoration: none; } a:hover { text-decoration: underline; }
 /* Links inside running text are underlined, so colour is not the only cue (WCAG 1.4.1). */
 :is(p, li, td, .muted, .news-item) a { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--radius); padding: 4px 10px; line-height: 1.4; }
 button:hover { background: var(--hover); border-color: var(--edge); }
 button:disabled { opacity: .45; cursor: default; }
@@ -31,8 +31,8 @@ button.buy { background: var(--up); border-color: var(--up); color: var(--on-fil
 button.sell { background: var(--down); border-color: var(--down); color: var(--on-fill); font-weight: 600; }
 button.link { background: none; border: none; color: var(--muted); padding: 0; }
 button.link:hover { color: var(--text); }
-input, select { background: var(--field); border: 1px solid var(--field-edge); border-radius: var(--radius); padding: 5px 8px; }
-input:focus, select:focus, button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+input, select, textarea { background: var(--field); border: 1px solid var(--field-edge); border-radius: var(--radius); padding: 5px 8px; }
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 /* Keyboard focus is always visible: 2px so it clears 3:1 as a focus indicator (WCAG 2.4.7 / 2.4.11). */
 :is(a, button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pbody:focus-visible, .view:focus-visible { outline-offset: -2px; }
@@ -478,3 +478,10 @@ body.has-statusbar .toast { bottom: 36px; }
 .regime-strip { display: flex; height: 14px; border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
 .regime-strip span { display: block; min-width: 1px; }
 i.key { display: inline-block; width: 10px; height: 10px; vertical-align: middle; border-radius: 2px; margin: 0 2px 0 8px; }
+
+/* Feedback form */
+.fb label { display: block; margin: 10px 0 0; font-size: 13px; }
+.fb textarea, .fb input[name="contact"], .fb select { display: block; width: 100%; margin-top: 4px; box-sizing: border-box; }
+.fb textarea { resize: vertical; min-height: 96px; }
+.fb .fb-rate { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 0; }
+.fb .fb-rate label { display: inline-flex; gap: 4px; margin: 0 10px 0 0; align-items: center; }

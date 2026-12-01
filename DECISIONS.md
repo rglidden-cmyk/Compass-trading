@@ -119,3 +119,13 @@ One line per judgement call made during the beta 0.8 build.
 - **Macro: FRED only, key required, mock-tested:** the audit environment can't reach FRED, so the adapter is tested with recorded-shape fake responses and documented as unverified on live data.
 - **Paper slippage 2 bps by default, limits exempt:** a small, realistic half-spread for liquid US stocks. Accounting tests run frictionless explicitly, so they still check exact P&L; a separate test checks the costs.
 - **Counsel reads on simulated data are logged but flagged,** and the monitor excludes them unless asked.
+
+## Startup directive v3.0: measurement and wedge (Dec 2026)
+
+- **Anonymous first-party analytics instead of a third-party tool:** a random browser id, an allow-list of events and props, no tickers, amounts, IPs or names. Keeps the CSP at `connect-src 'self'`, adds no dependency and no cookie banner. Do Not Track and Global Privacy Control are honoured, and there is an opt-out.
+- **Activation = ran a backtest** (Strategy Lab or Portfolio Lab), because every run is saved to the research log, which matches the directive's example "successfully running and saving a reproducible backtest".
+- **North star = Weekly Retained Research Users:** research actions in this week and the previous one.
+- **Founder metrics behind `ADMIN_TOKEN`,** off by default; constant-time comparison.
+- **No `keepalive` on event requests and the reply is read:** otherwise Chromium leaves the request open in DevTools and Playwright's network-idle waits never finish. Losing an event fired as a tab closes is acceptable.
+- **Wedge recommended, not chosen:** "test my rule honestly" for self-directed investors (docs/startup/INITIAL_WEDGE.md). The founder decides; no MVP restructuring of the UI until then.
+- **Docs consolidated** under `docs/startup`, `docs/customers` and `docs/engineering` with one authoritative file per topic (docs/README.md maps the directive's file names).

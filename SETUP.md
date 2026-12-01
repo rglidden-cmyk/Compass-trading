@@ -160,6 +160,7 @@ vercel --prod             # deploy to your production link
 - **Logs:** if something returns an error, open Project → **Logs** (or **Deployments → the deployment → Functions**) to see the message.
 - **Function time:** the counsel's server-side read takes under a second; the default Vercel function time limit is plenty.
 - **Your data stays in the browser:** paper accounts, the research log and alerts are stored in each visitor's browser, not on Vercel.
+- **Usage numbers and feedback:** add `ADMIN_TOKEN` (a long random string you make up, 16+ characters) to read them at `/api/event` with the header `Authorization: Bearer <your token>`. Without the Upstash variables, they reset whenever Vercel starts a new instance, so set Upstash before inviting testers. Open **Feedback** in the footer of your own browser and tick "Don't count my usage" so your testing doesn't count.
 
 ---
 

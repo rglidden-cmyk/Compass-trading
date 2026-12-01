@@ -1,0 +1,33 @@
+# Master backlog
+
+The single prioritised list. Anything not here is not planned. Statuses: Proposed, Researching, Ready, In progress,
+Testing, Complete, Blocked, Deferred, Rejected. Priority: P0 (launch blocker) … P3 (later).
+
+**Score** = (Value + Frequency + Retention + Activation + Differentiation) − (Effort + Maintenance + Cost + Risk),
+each 1–5, per the directive's prioritisation factors. Scores are judgement until interviews exist; evidence column
+says what they rest on. Effort: S ≤ 1 day, M ≤ 1 week, L > 1 week (agent + founder time).
+
+| ID | Pri | Category | Description | Customer value | Evidence | Depends on | Effort | Score | Acceptance criteria | Status | Verification |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B-01 | P0 | Quant / data | Run the full evidence suite and train the pooled ML model on real Alpaca history | Verdicts become meaningful | AUDIT.md: nothing run on real prices | Founder's Alpaca keys on their machine | S | 12 | `npm run train` completes; 10 example rules produce verdicts on real data; results recorded in EXPERIMENT_REGISTRY | Blocked (needs founder) | Registry entry + reproduce check |
+| B-02 | P0 | Data / legal | Bring-your-own-key: user pastes their own Alpaca key, stored only in their browser, sent only to Compass's API per request, never logged | Real data without redistribution risk | Alpaca terms restrict redistribution (MARKET_ANALYSIS) | Security review; founder approval of approach | M | 9 | Keys never stored server-side or logged; clear removal; demo stays default without key; tests cover redaction | Proposed | Unit tests + manual header/log check |
+| B-03 | P0 | Product | "Test a rule" home screen and wedge copy (headline, title, meta description) | Value is clear in 5 seconds | PRODUCT_AUDIT finding 1 | Wedge decision | S | 13 | First screen offers rule tests; existing modes still reachable; keyboard shortcuts intact | Proposed | Browser suite + screenshot review |
+| B-04 | P1 | Product | Move Replay and missions off the home path (still reachable by command) | Less noise | Founder removed training; audit | B-03 | S | 9 | REPLAY works by command; no missions card on home | Proposed | Browser suites |
+| B-05 | P1 | Activation | One-click example rules (200-day trend on SPY, sector momentum rotation, 60/40 risk parity) | Faster activation | Activation definition | B-03 | S | 12 | Each example runs in ≤ 3 s on demo data; emits `backtest_run` | Proposed | Browser test |
+| B-06 | P1 | Product | Verdict-first result: verdict + 3 plain reasons on top; statistics under "details" | Non-quants understand the answer | Audit finding 5 | — | M | 11 | Every evidence level has plain text; jargon only in details | Proposed | Unit tests on reason text; screenshots |
+| B-07 | P2 | Retention / growth | Shareable read-only result link (settings encoded in URL; recipient re-runs on their own data) | Sharing is strong evidence and a growth loop | Directive 4.3 lists sharing as strong evidence | Data rights (recipient uses own data) | M | 10 | Link reproduces settings; no personal data in URL; `result_shared` event | Proposed | Browser test |
+| B-08 | P0 | Measurement | Anonymous analytics, founder metrics endpoint, in-app feedback | Know whether the wedge works | Directive Task 8 | — | M | 11 | DNT/GPC respected; opt-out; no tickers/PII; admin token; tests | **Complete** (Dec 2026) | `test/metrics.test.js`, `test/ui_feedback.py` |
+| B-09 | P2 | Retention | "Re-check my rules": on return, re-run saved rules on new data and flag changes | Weekly return reason | Hypothesis only | B-01 | M | 10 | Changed verdicts highlighted; one click to re-run all | Proposed | Unit + browser |
+| B-10 | P2 | Differentiation | Rule-by-regime breakdown (how the rule did in bull/bear/high-vol periods) | "When does my rule work?" | Regime engine exists | — | M | 9 | Breakdown sums to the full-period result; no look-ahead | Proposed | Unit tests |
+| B-11 | P2 | Product | Extend the existing custom rule builder (one entry and one exit condition today): AND/OR conditions, a plain-English preview of the rule, and basket rules in Portfolio Lab | Test *their* rule, not ours | Wedge depends on it; builder already exists in `strategies.js` | B-06 | M | 9 | Extended rules go through the same engine and verdict; tests prove no look-ahead; saved rules still load | Proposed | Unit tests |
+| B-12 | P3 | Growth | Public library of common rules with verdicts (static pages) | Discovery via search/communities | Hypothesis | B-01, data rights for display | L | 7 | Pages show only data Compass may publish | Deferred (data rights) | — |
+| B-13 | P1 | Legal | Securities-law review of counsel copy and sizing before charging | Avoid adviser-registration risk | INITIAL_WEDGE regulatory note | Founder engages a lawyer | — | n/a | Written opinion on file | Proposed (founder) | Document on file |
+| B-14 | P1 | Legal / ops | Privacy policy and terms page | Required before public launch | Analytics now collects anonymous events | B-08 | S | 8 | Pages linked in footer; match actual collection | Proposed | Review |
+| B-15 | P2 | Data | Ask Alpaca in writing about display to users with their own keys vs hosted display | Resolves the biggest launch risk | MARKET_ANALYSIS | Founder sends the email | S | n/a | Written answer on file | Proposed (founder) | Email on file |
+| B-16 | P2 | Engineering | Export/import of the research log as a file (exists) plus restore prompt | Portability without accounts | Audit finding 4 | — | S | 8 | Import validates schema; duplicates skipped | Proposed | Unit tests |
+| B-17 | P3 | Quant | Survivorship-free universes (delisted names, historical membership) | More honest portfolio tests | AUDIT finding 5 | Licensed data | L | 6 | Universes dated; delisted handled | Deferred | — |
+| B-18 | P3 | Quant | Fama-French factor-adjusted alpha; Hansen SPA | Deeper honesty | AUDIT open list | — | M | 6 | Matches published factor regressions on test data | Deferred | — |
+| B-19 | P3 | Data | ECC and Department of Internal Affairs sources | Founder request | Links not yet provided | Founder sends links | ? | n/a | — | Blocked (needs founder) | — |
+| B-20 | P3 | Product | Accounts and cloud sync | Multi-device | No demand evidence yet | Privacy policy | L | 5 | — | Deferred | — |
+| B-21 | — | Product | Real order placement / broker execution | — | Contradicts safety stance; high regulatory risk | — | — | — | — | **Rejected** (needs an explicit separate founder decision to reopen) | — |
+| B-22 | P2 | Engineering | Fix `ui_a11y` running in CI (install axe-core in CI) | Keeps accessibility guaranteed | Can't run in this environment | CI setup | S | 7 | a11y suite runs on every push | Proposed | CI log |

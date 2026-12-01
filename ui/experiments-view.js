@@ -1,6 +1,7 @@
 // EXP: the research log (every Strategy Lab and Portfolio Lab run, comparable, exportable and re-runnable) and the
 // counsel monitor (logged counsel reads scored against what happened 20 trading days later).
 import { reproduces, compare, scoreCalls } from '../experiments.js';
+import { track } from './telemetry.js';
 import { runBacktestJob } from './btworker.js';
 import { researchBars } from './data.js';
 import { experiments, clearExperiments, recordExperiment, backtestArgs, portfolioArgs, calls, clearCalls } from './expstore.js';
@@ -45,6 +46,7 @@ function renderRuns(box, body, sym) {
       <table style="margin-top:8px"><tr><th style="text-align:left">Result</th><th>A</th><th>B</th></tr>${c.results.map((x) => `<tr><td style="text-align:left">${esc(x.key)}</td><td class="mono">${typeof x.a === 'number' ? x.a.toFixed(3) : x.a == null ? '—' : esc(String(x.a))}</td><td class="mono">${typeof x.b === 'number' ? x.b.toFixed(3) : x.b == null ? '—' : esc(String(x.b))}</td></tr>`).join('')}</table></div>`;
   };
   $('[data-export]', box).onclick = () => {
+    track('experiment_exported');
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), experiments: list }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `compass-experiments-${new Date().toISOString().slice(0, 10)}.json`;
@@ -70,6 +72,7 @@ function renderRuns(box, body, sym) {
           rec = recordExperiment(portfolioArgs({ cfg, syms, subject: orig.subject, list: l, spy, r }));
         }
         const v = reproduces(orig, rec);
+        track('experiment_reproduced');
         msg.innerHTML = `<span class="${v.ok ? 'up' : 'warn'}">${esc(v.why)}</span>`;
         setTimeout(() => { if (body.isConnected) PANELS.EXP(body, sym, { tab: 'runs' }).then(() => { const m = body.querySelector('[data-xmsg]'); if (m) m.innerHTML = `<span class="${v.ok ? 'up' : 'warn'}">${esc(v.why)}</span>`; }); }, 50);
       } catch (ex) { msg.textContent = ex.message; }

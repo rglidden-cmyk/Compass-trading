@@ -1,4 +1,5 @@
 import { equity } from '../core.js';
+import { track } from './telemetry.js';
 import { createCachedFetch } from '../fetchcache.js';
 import { idbStore } from './idb.js';
 import { S, live, save } from './state.js';
@@ -48,6 +49,7 @@ export async function ask(question, symbol) {
   const eq = equity(S.acct, live.prices);
   const context = `Viewing ${symbol || S.symbol}. Paper account equity ${money(eq)}, positions: ${Object.entries(S.acct.positions).map(([s, p]) => `${s} ${p.qty}`).join(', ') || 'none'}.`;
   try {
+    track('ask_sent');
     const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, symbol, context, account: eq, riskPct: S.risk.riskPerTradePct }) });
     const d = await r.json();
     if (!r.ok) return { error: d.error || 'ASK failed' };

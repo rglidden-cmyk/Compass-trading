@@ -1,3 +1,4 @@
+import { track } from './telemetry.js';
 import { CODES, parseCommand } from '../core.js';
 import { clearCharts } from './charts.js';
 import { hideSuggest } from './cmdline.js';
@@ -29,6 +30,7 @@ export function lesson(code) {
 }
 
 export function openCode(code, sym = S.symbol, opt = {}) {
+  track('panel_open', { code });
   if (CODES[code].symbol && sym) S.symbol = sym;
   save();
   if (code === 'REPLAY') {
