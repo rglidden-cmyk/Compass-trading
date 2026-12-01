@@ -17,7 +17,7 @@ Node 22, plain ES modules, no build step, one dev dependency (`axe-core`, tests 
 
 ## 2. Baseline (before this pass)
 
-- `npm test`: **102 tests, 102 passed** (run 1 Dec 2026).
+- `npm test`: **102 tests, 102 passed** at the start of the audit; **125 tests, 125 passed** after the second pass (both run 1 Dec 2026).
 - `npm run test:ui`: **13 of 14 suites passed**. `ui_a11y` cannot run in the audit environment because `node_modules/axe-core` is not installed and package installs are blocked there. It is not a code failure.
 - No real market data was available in the audit environment (no Alpaca keys, no outbound network to providers). **Every backtest number produced here is on simulated data and is not evidence about markets.**
 
@@ -49,20 +49,34 @@ Severity: **High** = can produce a misleading result; **Medium** = limits resear
 - **Evaluation (`evaluate.js`):** every Strategy Lab run is classified as Insufficient Evidence / Underperforming / Competitive / Promising / Robust Historical Outperformance, with reasons. The 10-stock test feeds into robustness. Simulated runs are stamped "SIMULATED DATA: NOT EVIDENCE".
 - **Tests:** `test/research.test.js` (7 tests, covering each data-quality check, provenance, the risk measures on hand-computed series, the statistical functions against theory, each evidence rule, benchmark alignment and reproducibility).
 
-## 5. Prioritised roadmap (not done yet)
+## 5. Roadmap status (updated after the second pass, same day)
 
-Ordered by impact on the *credibility* of results, not on features.
+| # | Item | Status |
+| --- | --- | --- |
+| 1 | Portfolio backtester (multi-asset, rebalancing, equal / inverse-vol / risk parity / min variance, asset and sector caps) | **Done**: `portfolio.js`, Portfolio Lab. Open: market-cap weighting, turnover and liquidity limits |
+| 2 | Benchmark library (ETF proxies, labelled, inception warnings) | **Done**: `benchmarks.js` (15 proxies). Open: fund-by-fund comparisons on published histories |
+| 3 | Locked validation windows | **Done** for the optimizer (research 60% / validation 20% / final 20%). Open: the strategy poll's weights still use the last 30% (finding 10) |
+| 4 | Purged, embargoed k-fold CV and full classification metrics | **Done**: `purgedKFold`, `classification` |
+| 5 | Experiment registry with reproducibility checks | **Done**: `experiments.js`, EXP panel (browser storage; export JSON). Open: server-side or file-based registry |
+| 6 | Cost model v2 and costs in paper trading | **Partly done**: paper trading slippage and commission; break-even cost per strategy. Open: spread vs impact split, volume caps in backtests |
+| 7 | Regime engine v2 with confidence; macro from FRED | **Done**: `regime.js`, `macro.js` (FRED needs a key; mock-tested only, as the audit environment can't reach FRED) |
+| 8 | Point-in-time fundamentals | **Partly done**: filing dates and `asOf()`. Open: value and quality factors built on them |
+| 9 | Drift monitoring of counsel calls | **Done**: counsel monitor (hit rate, calibration, Brier, alerts) |
+| 10 | One source of truth for risk metrics | **Done** for drawdown and returns (`metricsOf`, `analytics.maxDrawdownPct` use `risk.js`) |
 
-1. **Portfolio backtester:** multi-asset, daily rebalancing, equal / inverse-volatility / risk-parity weights, sector caps, turnover limits. Needed before cross-sectional momentum, factor portfolios or any institutional comparison (Parts 10 and 12).
-2. **Benchmark library:** SPY (S&P 500 TR proxy, dividend-adjusted), QQQ, IWM, DIA, RSP, IWD/IWF, EFA, EEM, AGG, SHY/BIL, using investable ETF proxies clearly labelled as proxies (Part 5). Index levels themselves need a licensed provider.
-3. **Validation windows:** split history into research / validation / final-test periods and lock the final period. Use it for the optimizer, the poll weights and ML model selection (Parts 8, 20 and 21).
-4. **Purged, embargoed k-fold CV** for the pooled ML model, plus precision/recall/F1, PR-AUC, log loss and a calibration plot (Part 8).
-5. **Experiment registry:** every run's config, data provenance, code version and results saved and reproducible, with an ML Lab view (Parts 13 and 21).
-6. **Cost model v2:** commission + half-spread + impact (∝ √(order ÷ ADV)), volume caps, and costs in paper trading (Parts 12 and 17).
-7. **Regime engine v2:** add breadth and yields (FRED, free key) with a confidence for each label; test whether regime-aware variants beat their plain versions out of sample (Part 9).
-8. **Fundamentals point-in-time:** SEC filing dates as availability dates for value and quality factors (Part 7E).
-9. **Drift monitoring:** live calibration and hit-rate tracking of counsel calls in the paper account, with alerts when they degrade (Part 19).
-10. **Route `metricsOf` and analytics through `risk.js`** so every displayed metric has one source of truth (Part 22).
+Other work in this pass:
+- **Bug found and fixed:** the portfolio engine paid rebalance costs out of cash after full investment, which meant about 0.05% hidden leverage.
+- **Data center panel.**
+- **Quant Research workspace.**
+
+Still not done anywhere:
+- Validation on real market data: nothing in this repository has been run on real prices yet.
+- Survivorship-free universes.
+- Factor-adjusted alpha.
+- White's Reality Check / SPA.
+- Short-side backtests.
+- Intraday backtests.
+- Institutional fund comparisons.
 
 ## 6. Research (Part 4) scope note
 

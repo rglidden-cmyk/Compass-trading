@@ -2,23 +2,27 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 109 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 125 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
 
-**Contents:** [What's in the beta](#whats-in-the-beta) · [Using your keys safely](#switch-on-real-data-and-ask) · [Quant methodology](#quant-methodology) · [Every formula](#every-formula-compass-uses) · [The trading counsel](#the-trading-counsel) · [Machine learning](#machine-learning) · [Model card](#model-card-compass-ml) · [The honest optimizer](#the-honest-optimizer) · [Data quality](#data-quality-and-provenance) · [Statistical validation](#statistical-validation) · [Metrics glossary](#metrics-glossary) · [The Compass Composite](#the-compass-composite) · [Run it](#run-it) · [Test it](#test-it) · [Architecture](#how-it-fits-together) · [FAQ](#faq) · [Roadmap](#roadmap)
+**Contents:** [What's in the beta](#whats-in-the-beta) · [Using your keys safely](#switch-on-real-data-and-ask) · [Quant methodology](#quant-methodology) · [Every formula](#every-formula-compass-uses) · [The trading counsel](#the-trading-counsel) · [Machine learning](#machine-learning) · [Model card](#model-card-compass-ml) · [The honest optimizer](#the-honest-optimizer) · [Data quality](#data-quality-and-provenance) · [Statistical validation](#statistical-validation) · [Portfolio backtesting](#portfolio-backtesting) · [Market regime](#market-regime) · [Research log](#research-log-and-monitoring) · [Metrics glossary](#metrics-glossary) · [The Compass Composite](#the-compass-composite) · [Run it](#run-it) · [Test it](#test-it) · [Architecture](#how-it-fits-together) · [FAQ](#faq) · [Roadmap](#roadmap)
 
 ## What's in the beta
 
 - **Three modes:** Simple, Chart and Terminal (Alt+1/2/3).
 - **Command line:** codes (`AAPL GP`), plain English (`tesla news`), trades (`buy 5 msft`) or questions (`why is nvda down?`).
-- **16 panels:** GP, GIP, DES, FA, N, TOP, WEI, SECT, MOST, W, TRADE, PORT, JRNL, RISK, HELP, SCAN, plus the trading counsel (ASK).
+- **20 panels:** GP, GIP, DES, FA, N, TOP, WEI, SECT, MOST, W, TRADE, PORT, JRNL, RISK, HELP, SCAN, REGIME, DATA, plus the trading counsel (ASK) and the research log (EXP). Strategy Lab (BT), Portfolio Lab (PLAB) and Replay open full-width. Workspace **Quant Research** puts REGIME, SCAN, ASK, GP, DATA and EXP on one screen.
+- **Portfolio Lab (`PLAB`, "portfolio lab"):** backtest a whole basket. Universe (US sector ETFs, multi-asset, US mega caps, or your list); selection (every asset, cross-sectional momentum, trend filter, low volatility, counsel score); weighting (equal, inverse volatility, risk parity, long-only minimum variance); rebalance interval; caps per asset and per sector; costs. Compared with SPY and the equal-weight basket on the same dates, with the same evidence rules, a calendar-year table, the latest allocation and why, a correlation matrix, and a break-even cost. See [Portfolio backtesting](#portfolio-backtesting).
+- **Market regime (`REGIME`):** bull, bear or sideways; low, normal or high volatility; stress and transition flags; confidence (never above 90%), the evidence, breadth across the 11 sector ETFs, how SPY behaved before under the same label, and macro regimes (yield curve, rates, inflation, unemployment) when a free FRED key is set. The counsel shows the current market regime. See [Market regime](#market-regime).
+- **Research log (`EXP`, "experiments"):** every Strategy Lab and Portfolio Lab run is recorded with its settings, data source and coverage, app version and results. Compare two runs, export JSON, or re-run one to check it reproduces exactly. The **counsel monitor** tab scores every logged counsel read 20 trading days later: hit rate by stance, ML calibration, Brier score, and drift alerts.
+- **Data center (`DATA`):** which providers are on, and the provenance and quality checks of the price history behind your watchlist.
 - **Watchlist scan (`SCAN`, "rank my watchlist"):** runs the full counsel on up to 25 stocks and ranks them: score bar, stance, every factor, ML odds (starred when the model has little proven skill), regime, momentum, volatility, plan size and a 3-month sparkline. Click any row for that stock's counsel.
 - **Trading counsel (`ASK`, "counsel", "quant", "position size"):** a quant read of any stock on 5 years of daily bars. It scores the stock from −100 to +100 on six factors including a walk-forward, calibrated two-model machine-learning ensemble (see [The trading counsel](#the-trading-counsel)), shows the market regime, the Compass Composite and Super Ensemble votes, a one-year chart with the plan's stop and target, twelve key numbers, the ML model's odds, out-of-sample record and today's drivers, and a poll of 19 strategies with their out-of-sample record, and proposes a paper trade plan: entry at the last close, a stop 2 × ATR(14) below, a 2R target, and a size that risks your RISK per-trade setting (1% by default) scaled by conviction and by volatility (full risk up to 30% a year), capped at your max position. It also replays its own score over the stock's history, so you can see whether the counsel itself would have beaten buy-and-hold on data it never saw. One click opens the order ticket with the size and stop filled in. Questions to the counsel are answered by Claude from the same numbers plus the latest quote and headlines.
 - **Explain:** hover any dotted word for a definition, or press `?` for a 30-second lesson.
-- **Paper trading:** $100,000 of paper money, market/limit/stop orders, risk checks (position size, daily loss lock, cool-off) and an auto-journal with stats. Stored in each user's browser.
+- **Paper trading:** $100,000 of paper money, market/limit/stop orders, risk checks (position size, daily loss lock, cool-off) and an auto-journal with stats. Simulated costs: market and stop orders fill 2 bps worse than the last price by default (limits don't slip), plus an optional commission; both are set in `RISK`, and the journal shows each fill's costs. Stored in each user's browser; nothing is sent to a broker.
 - **Replay (`REPLAY`, "practice"):** pick a past date (or a random one), see only what traders saw then, and step forward candle by candle while trading a separate practice account. Daily candles over up to 10 years, or one past day in 5-minute candles. Mystery mode hides the stock, dates and price level. Every session is scored against buy-and-hold with coaching notes. Nine famous scenarios (Feb 2018 volatility shock, Q4 2018, COVID crash, GameStop squeeze, 2022 bear market, 2023 bank crisis, 2023 AI boom, Aug 2024 sell-off, April 2025 tariff shock) load with one click; they need Alpaca keys to show real prices. Replay knows the NYSE calendar for any year: random dates are always trading days, early-close days end at 1:00 pm ET, and picking a holiday names it and offers the next open day.
 - **Portfolio analytics (`PORT` and Simple mode):** a daily equity snapshot drawn as a curve against SPY (both starting at 100), sector exposure bars, and six stats with Explain tooltips: total return, worst drop, best and worst day, win rate, and expectancy in R (from your stop distances when you set them).
 - **Price alerts (bell, or "Set alert" on any watchlist row and stock page):** a price level, or a percent move from yesterday's close (up, down or either way). Active levels show as dashed lines on the chart. Alerts fire once, or re-arm daily if you tick the box. Checked every 30 seconds while Compass is open, with an on-screen notice and an optional desktop notification.
-- **Strategy Lab (`BT`, "backtest"):** test 16 classic techniques (golden cross, EMA cross, MACD, Connors RSI-2, Double 7s, RSI 30/70, Williams %R, Turtle breakout, 52-week high, Keltner, ADX, Ichimoku, Bollinger mean reversion, 12-month momentum, Faber timing, buy-and-hold) or build your own rule. Signals at the close, fills at the next open, costs included. Optional risk tools: a fixed stop-loss, an ATR trailing stop, and volatility targeting (each entry sized to min(1, target ÷ σ₂₀) of the account). After any stop, the strategy must give its own exit signal before it may buy again, so a stop can't be undone by an instant re-entry. Shows an in-sample vs out-of-sample check, Sortino, Calmar, profit factor and trade extremes, an honest optimizer (tunes settings on the first 70% only, then shows whether the tuned settings beat the defaults on the unseen 30%), a 10-stock robustness test, and a candle-by-candle playback that explains every trade. Backtests run in a Web Worker, so even a 14-year test never freezes the page.
+- **Strategy Lab (`BT`, "backtest"):** test 16 classic techniques (golden cross, EMA cross, MACD, Connors RSI-2, Double 7s, RSI 30/70, Williams %R, Turtle breakout, 52-week high, Keltner, ADX, Ichimoku, Bollinger mean reversion, 12-month momentum, Faber timing, buy-and-hold) or build your own rule. Signals at the close, fills at the next open, costs included. Optional risk tools: a fixed stop-loss, an ATR trailing stop, and volatility targeting (each entry sized to min(1, target ÷ σ₂₀) of the account). After any stop, the strategy must give its own exit signal before it may buy again, so a stop can't be undone by an instant re-entry. Shows an in-sample vs out-of-sample check, Sortino, Calmar, profit factor and trade extremes, an honest optimizer (research window picks candidates, a validation window chooses, a locked final test reports once), an evidence rating with statistics and risk measures, a break-even cost, a 10-stock robustness test, and a candle-by-candle playback that explains every trade. Backtests run in a Web Worker, so even a 14-year test never freezes the page.
 - **Phones (under 800px):** Simple mode is one column with the stock card first; Terminal becomes a swipeable stack of full-width panels with position dots; the order ticket opens as a bottom sheet; badges and display toggles move into a header menu; every tap target is at least 44px; the status bar shows only the market session; nothing scrolls sideways.
 - **Accessibility (WCAG 2.2 AA):** zero serious or critical axe-core findings on every mode, modal and popover in both themes. Every colour token clears 4.5:1 for text and 3:1 for field borders; every percentage and P&L shows a `+` or `−` sign, not colour alone. There's a skip link, visible 2px focus rings, full keyboard paths (order ticket, Replay, Strategy Lab, the counsel, alerts, rows and tiles), Explain tooltips on focus, and every chart has a text summary plus a "Show data table" toggle.
 - **Super algorithms (`BT`):** Compass ML (a logistic model plus gradient-boosted stumps on 15 features, refit on only the outcomes known by then, averaged and calibrated), the Compass Counsel score (the counsel's own score, replayed day by day), the Regime switch (trend-following when ADX says the market trends, dip-buying when it ranges, out when volatility spikes) and the Compass Super Ensemble (Composite + ML + Regime; buys when 2 of 3 agree). See [Machine learning](#machine-learning).
@@ -209,7 +213,7 @@ Without market data keys, prices come from a seeded random walk:
 
 **Walk-forward, so nothing is in-sample.** For each stock the logistic model is refit every 21 trading days and the boosted stumps every 63, on only the samples whose 20-day outcome was already known (sample i is usable at day t only if i + 20 ≤ t). Every probability the counsel shows, and every trade the ML strategies make, comes from a model that never saw that day's outcome. The counsel reports the model's record on those predictions: AUC (0.5 = coin flip), hit rate against how often the stock rose anyway, and what happened when it was more than 55% sure.
 
-**Pooled training (`npm run train`).** Fetches up to 10 years of daily bars for ~50 liquid stocks and ETFs (needs Alpaca keys), splits each stock in time into fit (56%), validation (14%) and test (30%) with 20-day gaps, chooses the L2 strength on validation, refits both models on fit + validation, and scores each model and their average only on the untouched test part. It writes `model.js`; commit it and the counsel uses it wherever it has proven more skill than the stock's own model. `npm run train -- --demo` checks the pipeline on simulated data and never writes the model, because a model trained on a random walk learns only noise. Add symbols to train on your own list: `npm run train -- AAPL MSFT NVDA ...`.
+**Pooled training (`npm run train`).** Fetches up to 10 years of daily bars for ~50 liquid stocks and ETFs (needs Alpaca keys), splits each stock in time into fit (56%), validation (14%) and test (30%) with 20-day gaps, chooses the L2 strength by 5-fold purged, embargoed cross-validation over fit + validation (contiguous time blocks; training samples whose 20-day label window touches a test block are purged, and 30 calendar days after each block are embargoed), refits both models on fit + validation, and scores each model and their average only on the untouched test part. It writes `model.js`; commit it and the counsel uses it wherever it has proven more skill than the stock's own model. `npm run train -- --demo` checks the pipeline on simulated data and never writes the model, because a model trained on a random walk learns only noise. Add symbols to train on your own list: `npm run train -- AAPL MSFT NVDA ...`.
 
 **Calibration.** The averaged probability is passed through Platt scaling, p′ = σ(a · logit(p) + b), with a and b fit on earlier out-of-sample predictions whose outcomes are known (at least 120 pairs, refit with the logistic model). If the fit would reverse the ranking (a ≤ 0) it is discarded. On noise it shrinks the odds towards the base rate, which is exactly what an honest probability should do.
 
@@ -224,7 +228,7 @@ Without market data keys, prices come from a seeded random walk:
 | **Training data** | Per stock: its own daily history up to the prediction date. Pooled: ~50 liquid US stocks and ETFs, up to 10 years, IEX feed |
 | **Refit cadence** | Logistic every 21 trading days, stumps every 63, calibration with the logistic model |
 | **Evaluation** | Out of sample only: walk-forward predictions per stock; pooled model on the last 30% of each stock's history with a 20-day embargo |
-| **Reported metrics** | AUC, hit rate vs base rate, Brier score, hit rate and average forward return when P > 0.55 |
+| **Reported metrics** | AUC, hit rate vs base rate, accuracy, precision, recall, F1, log loss, PR-AUC, Brier score, 10-bin calibration, hit rate and average forward return when P > 0.55 |
 | **Intended use** | One input among six to a paper-trading counsel, weighted by its own proven skill |
 | **Not for** | Real-money decisions, intraday timing, short selling, leverage |
 | **Known limits** | Daily direction is mostly noise (expect AUC 0.50–0.56); regimes change; IEX volume is a slice of the market; survivorship bias in the pooled universe (today's large caps); no fundamentals or macro inputs |
@@ -253,7 +257,12 @@ Without market data keys, prices come from a seeded random walk:
 
 ## The honest optimizer
 
-Strategy Lab's **Optimize settings** runs one pass of coordinate search: for each setting in turn it tries 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2× its default (integers rounded, at least 1), keeping the best Sharpe ratio so far, on the first 70% of the history only and requiring at least 3 trades. Then both the defaults and the tuned settings are judged on the last 30%, which the search never saw. If the tuned settings don't win there, Compass says it is overfitting and recommends the defaults. Changing any price in the last 30% cannot change which settings are chosen (tested). The ML strategies, the Counsel score and custom rules are excluded: the first two retrain themselves.
+Strategy Lab's **Optimize settings** uses three locked windows:
+1. **Research** (first 60% of the history): one pass of coordinate search. Each setting is tried at 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2× its default (integers rounded, at least 1), keeping the best Sharpe so far, with at least 3 trades required.
+2. **Validation** (60–80%): the five best research candidates and the defaults compete, and the best validation Sharpe wins.
+3. **Final test** (last 20%): the winner and the defaults are each reported once. This window is never used to choose.
+
+Changing any price in the final 20% cannot change the chosen settings (tested). If the chosen settings don't beat the defaults in the final test, Compass calls it overfitting and recommends the defaults. The ML strategies, the Counsel score and custom rules are excluded.
 
 ## Data quality and provenance
 
@@ -291,6 +300,73 @@ Strategy Lab's **Optimize settings** runs one pass of coordinate search: for eac
 6. **Robust Historical Outperformance:** interval above zero, Deflated Sharpe ≥ 95%, and beat buy-and-hold on at least 7 of 10 random stocks.
 
 The rules live in `classifyEvidence` and are unit-tested one by one. Buy-and-hold itself is labelled "Benchmark".
+
+## Portfolio backtesting
+
+`portfolio.js`, `benchmarks.js`. The portfolio engine follows the same rules as the single-stock backtester:
+
+- **Alignment.** Series are aligned on the union of their dates. A missing bar makes that asset untradable that day (its last close still values the position) and is counted. It is never filled with an invented price.
+- **Decisions and fills.** Target weights are set at a rebalance close using data up to that close, and traded at the next open.
+- **Costs.** Costs are paid on every traded dollar, and targets are sized net of their own costs, so a fully invested book never borrows to pay them (a bug found and fixed in testing).
+- **Selection** (at each rebalance): every asset; top K by 12-1 month return (positive only, else cash); assets above their 200-day average; K calmest by 63-day volatility; or top K by the counsel's core score (positive only).
+- **Weighting:** equal; inverse volatility (1/σ₆₃); risk parity (equal risk contribution, multiplicative updates); long-only minimum variance (projected gradient on the capped simplex). Covariance is estimated on 63 days of log returns, with off-diagonals shrunk 20% towards zero for stability.
+- **Constraints:** a per-asset cap and a per-sector cap (SPDR sector names; broad index, bond and gold funds count as their own group). Weight that can't be placed stays in cash.
+- **Benchmarks:** SPY (S&P 500 total-return proxy with dividend-adjusted prices) bought at the first rebalance open, and the equal-weight basket rebalanced on the same schedule. `benchmarks.js` lists 15 ETF proxies (SPY, RSP, QQQ, DIA, IWB, IWD, IWF, IWM, URTH, EFA, EEM, AGG, IEF, SHY, BIL), each labelled as a proxy for its index, with a warning when a window starts before the fund existed.
+- **Evidence:** the same rules as Strategy Lab, versus SPY on the last 30%, with Deflated Sharpe over 20 trials (5 selections × 4 weightings). Robustness = beating SPY in at least 7 of 10 complete calendar years.
+
+Not yet: market-cap weighting (needs shares outstanding history), turnover limits, liquidity constraints, and point-in-time universe membership.
+
+## Market regime
+
+`regime.js`, `macro.js`, `api/macro.js`.
+
+**Trend.** Each piece of evidence votes bullish (+1), bearish (−1) or neutral (0):
+
+| Evidence | Bullish | Bearish |
+| --- | --- | --- |
+| Close vs SMA₂₀₀ | above | below |
+| SMA₂₀₀ over 1 month | above +0.2% | below −0.2% |
+| SMA₅₀ vs SMA₂₀₀ | above | below |
+| 12-month return | above +5% | below −5% |
+| Breadth (5+ assets) | over 60% above their own SMA₂₀₀ | under 40% |
+
+A sum of ≥ 2 is Bull and ≤ −2 is Bear; anything between is Sideways.
+
+**Other labels:**
+- **Volatility:** σ₂₀ at or above the 80th percentile of the last 5 years is high; at or below the 20th is low.
+- **Stressed:** drawdown from the 1-year high over 20%, σ₂₀ ÷ σ₂₅₂ over 1.8, or σ₂₀ at the 95th percentile or higher.
+- **Transitional:** the price and the 200-day slope disagree, or the 50-day/200-day order disagrees with price vs the 200-day.
+
+**Confidence** is the share of votes that agree, reduced when the market is transitional, stressed or weakly trending (ADX < 20), and capped at 90%.
+
+**Historical behaviour** shows the average next-20-day SPY return and its volatility on past days with the same trend and volatility labels. It is descriptive and in-sample.
+
+**Macro** (with `FRED_API_KEY`):
+- Yield curve: 10-year minus 2-year (inverted below 0, flat below 0.5 pp).
+- Rate direction: 10-year change over 6 months (beyond ±0.25 pp).
+- CPI over 12 months and its trend against 6 months earlier.
+- A Sahm-rule labour signal: 3-month average unemployment 0.5 pp or more above its 12-month low.
+- The fed funds rate.
+
+Without a key, Compass says macro is unavailable and never guesses.
+
+## Research log and monitoring
+
+`experiments.js`. Each run is stored with:
+- a **config id**: an FNV-1a hash of its settings as sorted JSON;
+- a **data id**: a hash of the provider, simulated or historical, the coverage and the bar count;
+- the app version and the headline results.
+
+**Re-run** fetches the data again and runs the same job. It reports one of three things: reproduced exactly, the data changed, or same data but different results (which would be a bug).
+
+**Counsel monitor.** Every counsel read is logged with the date, score, stance, ML odds and price; simulated reads are flagged. Once 20 trading days have passed, each read gets its outcome. The monitor then reports:
+- hit rate and average move by stance;
+- ML calibration in 4 bins, and the Brier score.
+
+It raises an alert when:
+- Brier is above 0.26;
+- the average odds over the last 50 resolved reads miss what happened by more than 10 points;
+- long-bias reads lose money on average over 20 or more.
 
 ## Metrics glossary
 
@@ -368,6 +444,7 @@ The easy way: copy `.env.example` to `.env` in the project folder, fill in the k
 | `ASK_DAILY_LIMIT` | Questions per person per day (default 10) | Optional |
 | `ASK_GLOBAL_DAILY_LIMIT` | Questions per day across everyone (default 500) | Optional |
 | `ASK_MODEL` | Default `claude-haiku-5-5` | Optional |
+| `FRED_API_KEY` | Free at fred.stlouisfed.org → My Account → API Keys | Optional: macro regimes (yield curve, rates, inflation, unemployment) |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Free database at upstash.com → REST API | Optional: ASK limits shared across restarts and servers (otherwise each server process counts on its own) |
 
 | Part | Service | Cost |
@@ -377,6 +454,9 @@ The easy way: copy `.env.example` to `.env` in the project folder, fill in the k
 | Prices, news, movers | Alpaca market data, IEX feed | Free |
 | Company financials | SEC EDGAR company facts | Free |
 | ASK | Claude API (Haiku), capped per person and per day | Pay as you go |
+| Macro data | FRED API | Free |
+
+**What works without any keys:** everything, on clearly labelled simulated prices: charts, paper trading, Replay, Strategy Lab, Portfolio Lab, the counsel's quant read, SCAN, REGIME (without macro), the research log, and the data center. SEC financials are real and need no key. Keys add real prices (Alpaca), questions to the counsel (Anthropic) and macro regimes (FRED). **Results on simulated prices are never evidence about markets**, and every research screen says so.
 
 Before inviting people: read Alpaca's market-data terms about showing data to others, and keep the beta free and invite-only.
 
@@ -384,7 +464,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 109 unit tests
+npm test             # 125 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches
@@ -395,10 +475,10 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 
 | Suite | What it proves |
 | --- | --- |
-| `npm test` | Parser, paper engine and risk rules, gap fills, Replay, every strategy has no look-ahead, deterministic demo data on the NYSE calendar, holidays, alerts, analytics, the counsel's factors, plan and sizing, the ML model (no look-ahead, AUC, pooled time-split training), saved-state migration, chart summaries, request cache, worker jobs, the server's file allow-list and headers, ASK limits |
+| `npm test` | Parser, paper engine and risk rules, gap fills, Replay, every strategy has no look-ahead, deterministic demo data on the NYSE calendar, holidays, alerts, analytics, the counsel's factors, plan and sizing, the ML model (no look-ahead, AUC, purged CV, classification metrics, pooled time-split training), data quality and provenance, risk measures, statistical tests and evidence rules, the portfolio engine (constraints, risk parity, min variance, no look-ahead, costs, reproducibility), the optimizer's locked windows, the regime engine, macro rules (mocked FRED), point-in-time fundamentals, the experiment registry and counsel monitor, paper-trading costs, saved-state migration, chart summaries, request cache, worker jobs, the server's file allow-list and headers, ASK limits |
 | `ui_check`, `ui_replay`, `ui_bt`, `ui_extras`, `ui_polish`, `ui_features` | The core flows from beta 0.7 still work |
 | `ui_a11y` | Zero serious or critical axe findings, every screen, both themes |
-| `ui_keyboard` | Keyboard only: place a trade, step a replay, pass a quiz, use alerts |
+| `ui_keyboard` | Keyboard only: place a trade, step a replay, open the counsel's strategy poll, use alerts |
 | `ui_alerts` | v1 alerts migrate; row buttons; dashed chart lines; percent alerts |
 | `ui_analytics` | Analytics with zero, one and many daily snapshots, both themes |
 | `ui_mobile` | 390×844 touch: every mode, Replay and the ticket; nothing wider than the phone; 44px targets |
@@ -412,16 +492,18 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
  browser                                              server.js (Node 22, any host)
  ───────                                              ──────────────────────────────
  index.html ─ boot.js (theme before paint)            static files (allow-list, gzip, ETag, CSP)
-     │                                                 /api/market       bars · snapshots · news · movers
+     │                                                 /api/market       bars · snapshots · news · movers (+ provenance, quality)
  main.js ── ui/ (DOM)                                  /api/fundamentals SEC EDGAR annual facts
      │       shell · views · panels/* · charts         /api/ask          Claude, grounded in the counsel's quant read, capped
      │       alerts · analytics · keyboard · tour      /api/status       which sources are on (names only)
-     │       lazy: replay · strategy-lab · counsel             │
+     │                                                 /api/macro        FRED macro regime (optional key)
+     │       lazy: replay · strategy-lab · counsel · scan · portfolio-lab · regime · data-center · experiments
      │                         │                                 ├── Alpaca (IEX)   or deterministic demo data
      │                         └── backtest.worker.js            ├── SEC EDGAR
      │                                                           └── Upstash Redis (optional ASK counters)
      └── pure modules (no DOM, unit-tested, shared with Node)
-         core · strategies · factors · counsel · learn · model · schema · calendar · alerts
+         core · strategies · factors · counsel · learn · model · portfolio · benchmarks · regime · macro
+         dataquality · risk · stats · evaluate · experiments · schema · calendar · alerts
          analytics · chartinfo · themes · scenarios · fetchcache
  storage: localStorage (state, alerts, theme, tour) · IndexedDB (cached price history)
 ```
@@ -446,11 +528,16 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 
 ## Roadmap
 
-- Cross-sectional ranking across a full universe (SCAN does it for a list of up to 25 today)
-- Market-relative features (stock vs SPY and its sector ETF)
-- Short-side and market-neutral backtests
-- Purged k-fold cross-validation for the pooled model, and a horizon ensemble (5, 20 and 60 days)
-- ECC and Department of Internal Affairs sources (pending links)
+The full prioritised list, with what is done and what isn't, is in [AUDIT.md](AUDIT.md). Main open items:
+
+- **Real-data runs:** train the pooled model and run the evidence checks on real history (needs Alpaca keys; nothing in this repo has been validated on real prices yet)
+- **Point-in-time universes and delisted names** (survivorship bias), which needs a data provider with historical index membership
+- **Fundamental factors** (value, quality) built on the point-in-time filing dates
+- **Market-cap weighting, turnover limits and liquidity constraints** in Portfolio Lab
+- **Market-relative ML features** (stock vs SPY and its sector) and a horizon ensemble (5, 20 and 60 days)
+- **Factor-adjusted alpha** (Fama-French factors), White's Reality Check / SPA for the full strategy set
+- **Short-side and market-neutral backtests**
+- **ECC and Department of Internal Affairs sources** (pending links)
 
 ## Files
 
@@ -459,6 +546,9 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 - Pure modules (no DOM, unit-tested, also importable from Node):
   - `core.js`: command parser, paper-trading engine, risk checks, Replay engine, indicators, glossary
   - `strategies.js`: the backtester, 20 strategies, the custom rule builder and the honest optimizer; `backtest.worker.js` runs it off the main thread
+  - `portfolio.js`: the portfolio backtester, weighting schemes and constraints; `benchmarks.js`: ETF benchmark proxies and universes
+  - `regime.js`: market regime engine; `macro.js`: FRED macro regime rules
+  - `experiments.js`: experiment records, reproducibility checks and the counsel monitor
   - `dataquality.js`: daily-bar checks and provenance; `risk.js`: central risk measures; `stats.js`: bootstrap, Newey-West, PSR/DSR, evidence rules; `evaluate.js`: per-backtest evaluation
   - `factors.js`: the counsel's per-bar factor maths, weights and stances (shared with the Counsel-score strategy)
   - `counsel.js`: the trading counsel: today's factors, ML, regime, ensemble, strategy poll, track record and sized trade plan
@@ -468,7 +558,7 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
   - `schema.js`: saved-state migrations (beta 0.7 data always loads); `chartinfo.js`: chart text summaries
   - `fetchcache.js`: request cache with de-duplication; `themes.js`, `scenarios.js`
 - `scripts/train.mjs`: pooled ML training (`npm run train`)
-- `api/`: the four API routes and shared helpers (`_lib.js`)
+- `api/`: the API routes (market, fundamentals with filing dates, filings, ask, status, macro) and shared helpers (`_lib.js`)
 - `vendor/`: self-hosted chart library and fonts, with their licences
 - `server.js`: the production server; `test/`: unit tests, the dev server and the browser suites
 - `AUDIT.md`: the repository audit, problems found and the prioritised research roadmap

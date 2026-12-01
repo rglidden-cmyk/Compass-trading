@@ -107,3 +107,15 @@ One line per judgement call made during the beta 0.8 build.
 - **Evidence rules order:** "Underperforming" is checked before the trade-count rule, because sitting out a rising market is informative even with few trades; "ahead with few trades" is Insufficient Evidence.
 - **Deflated Sharpe trials = 21** (every Strategy Lab strategy), whatever the user actually tried. It is conservative for someone who tested one idea, and honest for someone who browsed them all.
 - **Not done, on purpose:** no institution's returns were compared and no proprietary method was "reproduced"; that needs published, distribution-adjusted fund histories (Part 4/5 rules).
+
+## Roadmap pass 2 (Dec 2026)
+
+- **Portfolio engine on the union of dates, never filling gaps:** a missing bar means "can't trade today", valued at the last close. Interpolating would invent prices.
+- **Covariance shrinkage of 20% towards the diagonal:** a fixed, documented choice for stability with 63-day windows. Ledoit-Wolf's data-driven intensity is a possible upgrade.
+- **Sector caps treat broad index, bond and gold funds as their own groups:** otherwise SPY and EEM (both "Broad market") would share one cap.
+- **Portfolio robustness = 7 of 10 calendar years beating SPY**, in place of the 10-stock test single strategies use.
+- **Optimizer windows 60/20/20:** a validation window costs research data, but it is the only way to choose among candidates without touching the final test.
+- **Regime confidence capped at 90%:** past prices can't make a regime certain.
+- **Macro: FRED only, key required, mock-tested:** the audit environment can't reach FRED, so the adapter is tested with recorded-shape fake responses and documented as unverified on live data.
+- **Paper slippage 2 bps by default, limits exempt:** a small, realistic half-spread for liquid US stocks. Accounting tests run frictionless explicitly, so they still check exact P&L; a separate test checks the costs.
+- **Counsel reads on simulated data are logged but flagged,** and the monitor excludes them unless asked.
