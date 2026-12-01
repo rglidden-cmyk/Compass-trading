@@ -1,11 +1,10 @@
 // HELP and ASK: small panels that must open instantly, so they load with the app .
 import { CODES } from '../../core.js';
-import { ask, bars } from '../data.js';
+import { ask } from '../data.js';
 import { run } from '../nav.js';
 import { PANELS } from './registry.js';
 import { S, live, save } from '../state.js';
-import { $, esc, money, num, skeleton } from '../util.js';
-import { equity } from '../../core.js';
+import { $, esc, skeleton } from '../util.js';
 
 Object.assign(PANELS, {
   async HELP(body) {
@@ -40,45 +39,8 @@ Object.assign(PANELS, {
   },
 });
 
-const FACTOR_NAMES = { trend: 'Trend', momentum: 'Momentum', strategies: 'Strategy poll', meanReversion: 'Mean reversion', volatility: 'Volatility regime' };
-const sgn = (x, d = 0) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}`;
-const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
-
-/** The quant read: score, factors, strategy poll and a sized paper-trade plan for `sym`. */
+/** The quant read lives in ui/counsel.js, which loads (with the strategy engine) only when a read is asked for. */
 export async function renderCounsel(box, sym) {
-  let d, counsel;
-  try { [d, { counsel }] = await Promise.all([bars(sym, '5Y'), import('../../counsel.js')]); } catch { box.innerHTML = '<p class="warn">Price history is unavailable right now, so there is no quant read.</p>'; return; }
-  const eq = equity(S.acct, live.prices);
-  const r = counsel(d.bars || [], { account: eq, riskPct: S.risk.riskPerTradePct, maxPositionPct: S.risk.maxPositionPct });
-  if (!box.isConnected) return;
-  if (!r) { box.innerHTML = `<p class="muted">Not enough price history for ${esc(sym)} to score it (needs 60 trading days).</p>`; return; }
-  const p = r.plan;
-  const rows = (r.poll?.rows || []).slice().sort((a, b) => (b.oosEdgePct ?? -1e9) - (a.oosEdgePct ?? -1e9));
-  box.innerHTML = `<div class="counsel">
-    <div class="counsel-head"><span class="counsel-score ${cls(r.score)}">${sgn(r.score)}</span><b>${esc(r.stance.label)}</b>
-      <span class="muted" style="font-size:12px">${esc(sym)} · close ${esc(r.asOf.slice(0, 10))}${d.demo ? ' · DEMO data' : ''}</span></div>
-    <div class="counsel-meter" role="img" aria-label="Score ${sgn(r.score)} on a scale from −100 to +100"><i style="left:calc(${(r.score + 100) / 2}% - 1px)"></i></div>
-    ${Object.entries(r.factors).map(([k, f]) => `<div class="factor"><span>${FACTOR_NAMES[k]}</span><span class="mono ${cls(f.score)}">${sgn(f.score * 100)}</span><span class="why">${esc(f.text)}</span></div>`).join('')}
-    ${r.composite ? `<div class="factor"><span>Compass Composite</span><span class="mono">${r.composite.score}/4</span><span class="why">Votes: ${esc(r.composite.text)}.</span></div>` : ''}
-    ${p ? `<h4 style="margin:6px 0 0">Paper trade plan</h4>
-      ${r.stance.size > 0 ? `<div class="kv"><div>Entry (last close)</div><div>${money(p.entry)}</div><div>Stop (2 × ATR)</div><div>${money(p.stop)} <span class="muted">(−${p.stopPct.toFixed(1)}%)</span></div>
-        <div>Target (${p.rewardR}R)</div><div>${money(p.target)}</div><div>Size</div><div>${num(p.shares, 0)} shares · ${money(p.value, 0)}${p.capped ? ' (capped by max position)' : ''}</div>
-        <div>Risk if stopped</div><div>${money(p.risk, 0)} (${p.riskPct}% of account)</div></div>
-        <div class="row"><button class="primary" data-plan>Open order ticket with this plan</button></div>`
-      : `<p class="muted" style="margin:4px 0">No long entry at this score: the model sizes to zero below +20. Stop and size if you trade it anyway: ${money(p.stop)} (2 × ATR), ${num(positionShares(p, eq), 0)} shares at ${S.risk.riskPerTradePct}% risk.</p>`}` : ''}
-    ${r.warnings.length ? `<ul class="warn" style="margin:4px 0;padding-left:18px;font-size:12.5px">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    ${rows.length ? `<details><summary>Strategy poll: ${r.poll.longCount} of ${r.poll.total} holding</summary>
-      <table><tr><th style="text-align:left">Strategy</th><th>Now</th><th>vs buy &amp; hold</th><th>Newest 30%</th><th>Sharpe</th></tr>
-      ${rows.map((x) => `<tr><td style="text-align:left">${esc(x.name)}</td><td>${x.long ? '<span class="up">In</span>' : '<span class="muted">Out</span>'}</td><td class="${cls(x.edgePct)}">${x.edgePct == null ? '—' : sgn(x.edgePct, 1) + '%'}</td><td class="${cls(x.oosEdgePct)}">${x.oosEdgePct == null ? '—' : sgn(x.oosEdgePct, 1) + '%'}</td><td>${x.sharpe == null ? '—' : x.sharpe.toFixed(2)}</td></tr>`).join('')}</table>
-      <p class="muted" style="font-size:12px">Strategies that beat buy-and-hold on the newest 30% of the history get full weight in the poll; the rest get half.</p></details>` : ''}
-  </div>`;
-  const planBtn = $('[data-plan]', box);
-  if (planBtn) planBtn.onclick = () => import('../nav.js').then((m) => m.openCode('TRADE', sym, { side: 'buy', qty: p.shares, stop: +p.stop.toFixed(2) }));
-}
-
-/** Shares at the full per-trade risk, ignoring the stance (shown when the model itself sizes to zero). */
-function positionShares(p, account) {
-  const per = p.entry - p.stop;
-  if (!(per > 0)) return 0;
-  return Math.min(Math.floor((account * S.risk.riskPerTradePct / 100) / per), Math.floor((account * S.risk.maxPositionPct / 100) / p.entry));
+  const m = await import('../counsel.js');
+  return m.renderCounsel(box, sym);
 }

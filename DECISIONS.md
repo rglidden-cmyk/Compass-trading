@@ -61,3 +61,13 @@ One line per judgement call made during the beta 0.8 build.
 - **Performance:** Simple mode scores on a button press, so the first page load still never fetches the strategy engine.
 - **Typing "counsel" or "position size"** opens the counsel without spending an AI question; only real questions auto-ask.
 - **Not done yet:** ECC and the Department of Internal Affairs sources, pending links from the owner.
+
+## Machine learning and super algorithms (Dec 2026)
+
+- **"Train the AI":** Claude (the counsel's question answering) can't be trained from here; it is grounded in the counsel's numbers instead. What is trained is Compass's own model in `learn.js`.
+- **Model choice:** L2 logistic regression on 12 standardised features. It is small, fast enough for the browser (about 0.3 s for 5 years, in the worker), and its weights can be shown as "what drives today's prediction". Bigger models overfit daily stock data easily.
+- **Honesty rules:** walk-forward refits every 21 days on samples whose 20-day outcome was known (i + h ≤ t); standardisation uses training data only; the pooled trainer splits each stock in time with 20-day gaps and tunes L2 on validation, never on test.
+- **The ML factor is weighted by proven skill:** score × max(0.2, (AUC − 0.5) ÷ 0.08), so a coin-flip model barely moves the counsel.
+- **No model shipped yet:** `model.js` is `null` until `npm run train` runs on real Alpaca data. The `--demo` mode refuses to write a model, since training on a random walk would only learn noise. On demo data the walk-forward AUC sits near 0.5, as it should.
+- **Super algorithms:** Compass ML, Regime switch and the Super Ensemble (2 of 3 engines: Composite, ML, regime trend). All three pass the same no-look-ahead test as the classics. Their demo-data results mean nothing; judge them on real data in Strategy Lab's out-of-sample column.
+- **Counsel UI:** gauge, signal chips, one-year chart with stop and target, factor bars, 12 key-number tiles, ML card (odds, 60-day trend, skill, scorecard, today's drivers), stop/entry/target ladder, and the 19-strategy poll sorted by out-of-sample edge. The view and the strategy engine load only when a read is requested.

@@ -16,7 +16,7 @@ with sync_playwright() as p:
     page.goto(BASE + "/?notour", wait_until="networkidle")
 
     # Code splitting: Replay, Strategy Lab, the counsel and the strategy engine are not fetched on first load
-    for mod in ("/ui/replay.js", "/ui/strategy-lab.js", "/counsel.js", "/strategies.js", "/backtest.worker.js"):
+    for mod in ("/ui/replay.js", "/ui/strategy-lab.js", "/counsel.js", "/ui/counsel.js", "/learn.js", "/strategies.js", "/backtest.worker.js"):
         assert not any(u.endswith(mod) for u in requested), f"{mod} loaded before it was needed"
 
     page.fill("#cmd", "bt"); page.press("#cmd", "Enter")

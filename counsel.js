@@ -2,7 +2,9 @@
 // browser (ASK panel), the server (/api/ask grounds its answers in it) and the tests.
 // Every figure uses only bars up to and including the latest close, so nothing here can peek ahead.
 import { sma, rsi } from './core.js';
-import { ema, atr, adx, realizedVol, compassVotes, STRATEGIES, backtest, splitTest } from './strategies.js';
+import { ema, atr, adx, realizedVol, compassVotes, STRATEGIES, backtest, splitTest, regimeAt, superVotes } from './strategies.js';
+import { walkForward, features, predict, explain, FEATURES } from './learn.js';
+import { MODEL } from './model.js';
 
 /** Small seeded RNG (mulberry32), for reproducible tests and random replay dates. */
 export function rng(seed = Date.now()) {
@@ -48,15 +50,16 @@ export function stanceFor(score) {
 }
 
 // Factor weights: trend and momentum carry most evidence in the research the strategies cite; mean reversion and
-// volatility act as timing and risk adjustments; the strategy poll is the ensemble's own vote.
-export const WEIGHTS = { trend: 0.25, momentum: 0.25, strategies: 0.25, meanReversion: 0.1, volatility: 0.15 };
+// volatility act as timing and risk adjustments; the strategy poll is the ensemble's own vote; the ML model's
+// weight is scaled down by its own out-of-sample skill, so a model that can't beat a coin flip barely counts.
+export const WEIGHTS = { trend: 0.2, momentum: 0.2, strategies: 0.2, ml: 0.2, volatility: 0.12, meanReversion: 0.08 };
 
 /**
- * opt: { account = 100000, riskPct = 1, maxPositionPct = 20, atrStop = 2, rewardR = 2, strategies = true }
+ * opt: { account = 100000, riskPct = 1, maxPositionPct = 20, atrStop = 2, rewardR = 2, strategies = true, ml = true, model = MODEL }
  * Returns null with fewer than 60 bars. Factors that need more history than exists are left out of the score.
  */
 export function counsel(bars, opt = {}) {
-  const o = { account: 100000, riskPct: 1, maxPositionPct: 20, atrStop: 2, rewardR: 2, strategies: true, ...opt };
+  const o = { account: 100000, riskPct: 1, maxPositionPct: 20, atrStop: 2, rewardR: 2, strategies: true, ml: true, model: MODEL, ...opt };
   if (!Array.isArray(bars) || bars.length < 60) return null;
   const c = bars.map((b) => b.c);
   const n = c.length - 1;
@@ -125,6 +128,7 @@ export function counsel(bars, opt = {}) {
   if (o.strategies) {
     const rows = [];
     for (const key of COUNSEL_STRATEGIES) {
+      if (!o.ml && (key === 'ml' || key === 'superEnsemble')) continue;
       const st = STRATEGIES[key];
       if (bars.length <= st.warmup(st.params) + 30) continue;
       try {
@@ -144,6 +148,44 @@ export function counsel(bars, opt = {}) {
       const longShare = rows.reduce((a, r) => a + (r.long ? w(r) : 0), 0) / tw;
       poll = { rows, longCount: rows.filter((r) => r.long).length, total: rows.length, longShare };
       factors.strategies = { score: clamp((longShare - 0.5) * 2), text: `${poll.longCount} of ${poll.total} classic strategies are holding it now (${Math.round(longShare * 100)}% after weighting for out-of-sample results).` };
+    }
+  }
+
+  // Machine learning: this stock's own walk-forward model, and the pooled model when one has been trained.
+  let ml = null;
+  if (o.ml && bars.length > 253 + 252 + 40) {
+    const wf = walkForward(bars);
+    const F = features(bars);
+    const row = F[n];
+    if (wf.model && row && wf.prob[n] != null) {
+      const pooledOk = o.model && Array.isArray(o.model.w) && o.model.w.length === FEATURES.length;
+      const pooled = pooledOk ? predict(o.model, row) : null;
+      const sc = wf.scorecard;
+      const skill = sc ? clamp((sc.auc - 0.5) / 0.08, 0, 1) : 0;
+      const pooledSkill = pooledOk && o.model.oos ? clamp((o.model.oos.auc - 0.5) / 0.08, 0, 1) : 0;
+      // Lean on whichever model has proven more skill out of sample.
+      const useP = pooledOk && pooledSkill >= skill ? pooled : wf.prob[n];
+      const useSkill = Math.max(skill, pooledOk ? pooledSkill : 0);
+      const recent = wf.prob.slice(-60).filter((x) => x != null);
+      ml = {
+        prob: useP, stockProb: wf.prob[n], pooledProb: pooled, source: pooledOk && pooledSkill >= skill ? 'pooled' : 'stock', h: wf.h,
+        skill: useSkill, scorecard: sc, refits: wf.refits, trainedFrom: bars[wf.start - wf.h]?.t ?? null,
+        drivers: explain(wf.model, row).slice(0, 5), importance: wf.importance.slice(0, 6), recent,
+        pooled: pooledOk ? { trainedOn: o.model.trainedOn?.length || 0, oos: o.model.oos, trainedAt: o.model.trainedAt || null } : null,
+      };
+      factors.ml = { score: clamp((useP - 0.5) * 4) * Math.max(0.2, useSkill), text: `${(useP * 100).toFixed(0)}% model odds of being higher in ${wf.h} trading days${sc ? `; out of sample it ranked ups above downs ${(sc.auc * 100).toFixed(0)}% of the time (50% = coin flip)` : ''}.` };
+    }
+  }
+
+  // Market regime (the Regime switch strategy's view) and the Super Ensemble's three votes.
+  let regime = null, ensemble = null;
+  if (bars.length > 260) {
+    const rp = STRATEGIES.regime.params;
+    const rc = STRATEGIES.regime.prepare(bars, rp);
+    regime = regimeAt(rc, n, rp);
+    if (o.ml && bars.length > STRATEGIES.superEnsemble.warmup(STRATEGIES.superEnsemble.params)) {
+      const sp = STRATEGIES.superEnsemble.params;
+      ensemble = superVotes(STRATEGIES.superEnsemble.prepare(bars, sp), n, sp);
     }
   }
 
@@ -176,7 +218,15 @@ export function counsel(bars, opt = {}) {
   if (metrics.maxDD1YPct > 40) warnings.push(`It fell ${metrics.maxDD1YPct.toFixed(0)}% from a peak in the past year: expect large swings.`);
   if (poll && poll.longShare > 0.6 && factors.momentum && factors.momentum.score < 0) warnings.push('Strategies and momentum disagree: a trend change may be under way.');
 
-  return { asOf: bars[n].t, bars: bars.length, score, stance, factors, metrics, poll, composite, plan, warnings };
+  if (ml && ml.skill < 0.15) warnings.push('The ML model has shown little skill on this stock out of sample, so it barely moves the score.');
+  return { asOf: bars[n].t, bars: bars.length, score, stance, factors, metrics, poll, composite, ml, regime, ensemble, plan, warnings, chart: chartOf(c, bars) };
+}
+
+/** The last year of closes with its 50- and 200-day averages, for the counsel's chart. */
+function chartOf(c, bars) {
+  const s50 = sma(c, 50), s200 = sma(c, 200);
+  const from = Math.max(0, c.length - 252);
+  return bars.slice(from).map((b, k) => ({ t: b.t, c: b.c, s50: s50[from + k], s200: s200[from + k] }));
 }
 
 /** Compact, numbers-only view of a counsel result, for the ASK model's DATA block. */
@@ -188,6 +238,9 @@ export function counselBrief(r) {
     factors: Object.fromEntries(Object.entries(r.factors).map(([k, v]) => [k, { score: f(v.score), why: v.text }])),
     metrics: Object.fromEntries(Object.entries(r.metrics).map(([k, v]) => [k, f(v)])),
     composite: r.composite ? { votes: r.composite.score, of: 4, detail: r.composite.text } : null,
+    ml: r.ml ? { probUpPct: f(r.ml.prob * 100, 1), horizonDays: r.ml.h, model: r.ml.source, outOfSample: r.ml.scorecard ? { auc: f(r.ml.scorecard.auc), hitRate: f(r.ml.scorecard.hitRate), baseRate: f(r.ml.scorecard.baseRate), n: r.ml.scorecard.n } : null, topDrivers: r.ml.drivers.map((d) => `${d.label} ${d.push >= 0 ? 'pushes up' : 'pushes down'}`) } : null,
+    regime: r.regime ? { regime: r.regime.regime, trendEngineLong: r.regime.trendLong, volatilityHot: r.regime.hot } : null,
+    superEnsemble: r.ensemble ? { yesVotes: r.ensemble.count, of: 3, detail: r.ensemble.text } : null,
     strategies: r.poll ? { holding: r.poll.longCount, of: r.poll.total, list: r.poll.rows.map((x) => `${x.name}: ${x.long ? 'in' : 'out'}, out-of-sample vs buy-and-hold ${x.oosEdgePct == null ? 'n/a' : `${x.oosEdgePct >= 0 ? '+' : ''}${x.oosEdgePct.toFixed(1)}%`}`) } : null,
     plan: r.plan ? { entry: f(r.plan.entry), stop: f(r.plan.stop), target: f(r.plan.target), rewardR: r.plan.rewardR, shares: r.plan.shares, riskDollars: f(r.plan.risk, 0), riskPctOfAccount: r.plan.riskPct } : null,
     warnings: r.warnings,

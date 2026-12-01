@@ -103,10 +103,10 @@ test('new indicators: ATR, ADX, Ichimoku basics', async () => {
   assert.ok(ich.spanA.at(-1) < up.at(-1).c && ich.ten.at(-1) > ich.kij.at(-1));
 });
 
-test('all 17 strategies (16 classics plus the Compass Composite) trade on a long demo series', () => {
+test('all 20 strategies (16 classics, the Composite, ML, Regime switch and the Super Ensemble) trade on a long demo series', () => {
   const bars = demoBars('ALL16', '1Day', 2000);
   const keys = Object.keys(STRATEGIES).filter((k) => k !== 'custom');
-  assert.equal(keys.length, 17);
+  assert.equal(keys.length, 20);
   for (const key of keys) {
     const r = backtest(bars, key);
     assert.ok(r.trades.length >= 1, `${key} made no trades`);

@@ -1,0 +1,54 @@
+// Train the pooled Compass ML model on real daily bars and save it to model.js for the counsel.
+// Usage: npm run train [-- SYMBOL SYMBOL ...]   (needs ALPACA_KEY_ID and ALPACA_SECRET_KEY in .env)
+//        npm run train -- --demo   only checks the pipeline on simulated data; it never writes model.js
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { getBars } from '../api/market.js';
+import { hasAlpaca } from '../api/_lib.js';
+import { trainPooled } from '../learn.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+try { process.loadEnvFile(join(ROOT, '.env')); } catch { /* environment variables only */ }
+
+export const UNIVERSE = ['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AMD', 'NFLX', 'JPM', 'BAC', 'XOM', 'CVX',
+  'KO', 'PEP', 'PG', 'JNJ', 'UNH', 'LLY', 'MRK', 'DIS', 'INTC', 'WMT', 'COST', 'HD', 'NKE', 'BA', 'CAT', 'V', 'MA', 'ORCL', 'CRM', 'ADBE', 'AVGO',
+  'XLK', 'XLF', 'XLV', 'XLE', 'XLY', 'XLP', 'XLI', 'XLU', 'XLB', 'GLD', 'TLT'];
+
+const args = process.argv.slice(2);
+const demo = args.includes('--demo');
+const symbols = args.filter((a) => !a.startsWith('--')).map((s) => s.toUpperCase());
+const list = symbols.length ? symbols : UNIVERSE;
+
+if (!demo && !hasAlpaca()) {
+  console.error('Training needs real prices. Add ALPACA_KEY_ID and ALPACA_SECRET_KEY to .env (free at alpaca.markets), then run npm run train again.\nTo only test the pipeline on simulated data: npm run train -- --demo');
+  process.exit(1);
+}
+if (demo) delete process.env.ALPACA_KEY_ID;
+
+console.log(`Fetching up to 10 years of daily bars for ${list.length} symbols${demo ? ' (DEMO data)' : ''}…`);
+const series = [];
+for (const symbol of list) {
+  try {
+    const d = await getBars(symbol, 'MAX');
+    series.push({ symbol, bars: d.bars });
+    process.stdout.write(`  ${symbol} ${d.bars.length} bars\n`);
+  } catch (e) { console.warn(`  ${symbol} skipped: ${e.message}`); }
+}
+
+const t0 = Date.now();
+const model = trainPooled(series);
+model.trainedAt = new Date().toISOString().slice(0, 10);
+model.demo = demo;
+const sc = model.oos;
+console.log(`\nTrained on ${model.trainedOn.length} symbols in ${((Date.now() - t0) / 1000).toFixed(1)}s. Samples: ${model.samples.fit} fit, ${model.samples.validation} validation, ${model.samples.test} test.`);
+console.log(`L2 chosen on validation: ${model.l2} (${model.tuning.map((t) => `${t.l2}→AUC ${t.valAuc.toFixed(3)}`).join(', ')})`);
+console.log(`Out-of-sample test: AUC ${sc.auc.toFixed(3)} (0.5 = coin flip), hit rate ${(sc.hitRate * 100).toFixed(1)}% vs ${(sc.baseRate * 100).toFixed(1)}% of periods that were up anyway.`);
+if (sc.confidentN) console.log(`When the model was over 55% sure (${sc.confidentN} cases): up ${(sc.confidentHit * 100).toFixed(1)}% of the time, average ${sc.confidentFwdPct.toFixed(2)}% vs ${sc.avgFwdPct.toFixed(2)}% overall.`);
+console.log('Top features:', model.importance.slice(0, 5).map((f) => `${f.label} ${f.weight >= 0 ? '+' : ''}${f.weight.toFixed(2)}`).join(' · '));
+
+if (demo) { console.log('\nDEMO run: model.js not written (a model trained on simulated prices would only learn noise).'); process.exit(0); }
+const round = (x) => (typeof x === 'number' ? Number(x.toPrecision(6)) : x);
+const clean = JSON.parse(JSON.stringify(model, (k, v) => round(v)));
+writeFileSync(join(ROOT, 'model.js'), `// The pooled Compass ML model, written by \`npm run train\` (scripts/train.mjs). Do not edit by hand.\n// Trained ${model.trainedAt} on ${model.trainedOn.length} symbols. Out-of-sample AUC ${sc.auc.toFixed(3)}.\nexport const MODEL = ${JSON.stringify(clean)};\n`);
+console.log('\nSaved model.js. Commit it so the counsel uses it everywhere.');

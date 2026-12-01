@@ -1,5 +1,6 @@
-// Runs Strategy Lab backtests off the main thread so the page never freezes on 10 years of data.
+// Runs Strategy Lab backtests and the counsel's quant read off the main thread so the page never freezes on 10 years of data.
 import { backtest, splitTest } from './strategies.js';
+import { counsel } from './counsel.js';
 
 /** The work itself, shared with the main-thread fallback. */
 export function runJob(job) {
@@ -18,6 +19,7 @@ export function runJob(job) {
       }),
     };
   }
+  if (job.type === 'counsel') return counsel(job.bars, job.opt);
   throw new Error('Unknown job');
 }
 

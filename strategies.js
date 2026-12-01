@@ -1,5 +1,6 @@
 // Compass Strategy Lab - backtest classic trading techniques on past data. Pure logic, shared with tests.
 import { sma, rsi } from './core.js';
+import { walkForward } from './learn.js';
 
 export function ema(values, n) {
   const out = new Array(values.length).fill(null);
@@ -337,6 +338,48 @@ export const STRATEGIES = {
       return null;
     },
   },
+  ml: {
+    name: 'Compass ML (walk-forward logistic model)', ref: 'Compass machine learning: 12 features, refit monthly',
+    params: { h: 20, entry: 0.55, exit: 0.45, step: 21 },
+    labels: { h: 'Predict this many days ahead', entry: 'Buy when P(up) above', exit: 'Sell when P(up) below', step: 'Refit every (days)' },
+    desc: 'A logistic-regression model learns from 12 features (trend, momentum, RSI, MACD, volatility, ADX, distance from the high) whether the stock was higher 20 days later. It is refit every month on only the outcomes known by then, so every prediction is out of sample. Buy when the probability of "up" is high, sell when it drops.',
+    prepare: (b, p) => ({ prob: walkForward(b, { h: p.h, step: p.step }).prob }),
+    warmup: (p) => 253 + 252 + (p.h || 20),
+    signal: (c, i, long, p) => {
+      const pr = c.prob[i];
+      if (pr == null) return null;
+      if (!long && pr > p.entry) return { action: 'buy', reason: `The model gives ${(pr * 100).toFixed(0)}% odds of being higher in ${p.h} days (above ${(p.entry * 100).toFixed(0)}%).` };
+      if (long && pr < p.exit) return { action: 'sell', reason: `Model odds fell to ${(pr * 100).toFixed(0)}% (below ${(p.exit * 100).toFixed(0)}%).` };
+      return null;
+    },
+  },
+  regime: {
+    name: 'Regime switch (trend or mean reversion)', ref: 'Compass: ADX regime filter over Algorithms #323 and #341',
+    params: { adxMin: 20, trendN: 200, fastN: 20, slowN: 50, rsiN: 2, entry: 10, exitN: 5, volCap: 1.5 },
+    labels: { adxMin: 'Trending when ADX at least', trendN: 'Long-term average', fastN: 'Fast EMA', slowN: 'Slow EMA', rsiN: 'Dip RSI period', entry: 'Buy dips when RSI below', exitN: 'Dip exit average', volCap: 'Exit if volatility ratio above' },
+    desc: 'First decide what kind of market it is. Trending (ADX at least 20): ride it while the 20-day EMA is above the 50-day and price is above its 200-day average. Ranging: buy short, sharp dips (RSI-2 below 10) above the 200-day and sell the bounce. In both, step aside when volatility jumps 1.5 times above its yearly norm.',
+    prepare: (b, p) => regimeCtx(b, p),
+    warmup: (p) => Math.max(p.trendN, p.slowN, 253, 28),
+    signal: (c, i, long, p) => regimeSignal(c, i, long, p),
+  },
+  superEnsemble: {
+    name: 'Compass Super Ensemble (Composite + ML + Regime)', ref: 'Compass "super algorithm": three engines vote',
+    params: { h: 20, mlEntry: 0.55, adxMin: 20 },
+    labels: { h: 'ML horizon (days)', mlEntry: 'ML votes yes above', adxMin: 'Regime: trending when ADX at least' },
+    desc: 'Three independent engines vote at each close: the Compass Composite (3+ of its 4 edges), the ML model (odds of "up" above 55%), and the Regime switch\'s trend test. Buy when 2 of 3 agree. Sell when none agree, or when only one does and price is below its 200-day average. Built so no single model can drag you into a trade.',
+    prepare: (b, p) => {
+      const cp = STRATEGIES.compass.params;
+      return { comp: STRATEGIES.compass.prepare(b, cp), cp, prob: walkForward(b, { h: p.h }).prob, reg: regimeCtx(b, { ...STRATEGIES.regime.params, adxMin: p.adxMin }) };
+    },
+    warmup: (p) => 253 + 252 + (p.h || 20),
+    signal: (c, i, long, p) => {
+      const e = superVotes(c, i, p);
+      if (!e) return null;
+      if (!long && e.count >= 2) return { action: 'buy', reason: `${e.count} of 3 engines say yes: ${e.text}.` };
+      if (long && (e.count === 0 || (e.count === 1 && !e.above200))) return { action: 'sell', reason: `Support faded to ${e.count} of 3: ${e.text}.` };
+      return null;
+    },
+  },
   custom: {
     name: 'Build your own rule', ref: 'Your idea', params: {},
     desc: 'Combine an indicator, a condition and a level for entry and exit. Every rule is tested the same honest way.',
@@ -349,6 +392,42 @@ export const STRATEGIES = {
     },
   },
 };
+
+// ------------------------------------------------------------------ regime and ensemble helpers
+function regimeCtx(b, p) {
+  const c = b.map((x) => x.c);
+  return { c, tr: sma(c, p.trendN), f: ema(c, p.fastN), s: ema(c, p.slowN), adx: adx(b, 14).adx, r: rsi(c, p.rsiN), ex: sma(c, p.exitN), vs: realizedVol(c, 20), vl: realizedVol(c, 252) };
+}
+/** Regime at bar i: 'trend' or 'range', and whether the trend engine is long. */
+export function regimeAt(c, i, p) {
+  if (c.tr[i] == null || c.adx[i] == null || c.f[i] == null || c.s[i] == null) return null;
+  const trending = c.adx[i] >= p.adxMin;
+  return { regime: trending ? 'trend' : 'range', trendLong: c.c[i] > c.tr[i] && c.f[i] > c.s[i], hot: c.vs[i] != null && c.vl[i] > 0 && c.vs[i] / c.vl[i] > p.volCap };
+}
+function regimeSignal(c, i, long, p) {
+  const g = regimeAt(c, i, p);
+  if (!g) return null;
+  if (long && g.hot) return { action: 'sell', reason: `Volatility jumped above ${p.volCap}× its yearly norm: step aside.` };
+  if (g.regime === 'trend') {
+    if (!long && g.trendLong && !g.hot) return { action: 'buy', reason: `Trending market (ADX ${c.adx[i].toFixed(0)}): EMA ${p.fastN} above EMA ${p.slowN} and price above its ${p.trendN}-day average.` };
+    if (long && !g.trendLong) return { action: 'sell', reason: 'Trend engine turned off: the EMAs crossed down or price fell below its long-term average.' };
+    return null;
+  }
+  if (!long && !g.hot && c.r[i] != null && c.r[i] < p.entry && c.c[i] > c.tr[i]) return { action: 'buy', reason: `Ranging market (ADX ${c.adx[i].toFixed(0)}): RSI-${p.rsiN} at ${c.r[i].toFixed(0)}, a sharp dip above the ${p.trendN}-day average.` };
+  if (long && c.ex[i] != null && c.c[i] > c.ex[i] && !g.trendLong) return { action: 'sell', reason: `Ranging market: price bounced above its ${p.exitN}-day average, take the reversion.` };
+  return null;
+}
+/** The Super Ensemble's three votes at bar i. */
+export function superVotes(c, i, p) {
+  const v = compassVotes(c.comp, i, c.cp);
+  const pr = c.prob[i];
+  const g = regimeAt(c.reg, i, { ...STRATEGIES.regime.params, adxMin: p.adxMin });
+  if (!v || pr == null || !g) return null;
+  const votes = { composite: v.score >= 3, ml: pr > p.mlEntry, regime: g.trendLong && !g.hot };
+  const yn = (x) => (x ? 'yes' : 'no');
+  return { count: Object.values(votes).filter(Boolean).length, votes, prob: pr, compositeScore: v.score, above200: c.reg.c[i] > c.reg.tr[i],
+    text: `Composite ${v.score}/4 ${yn(votes.composite)}, ML ${(pr * 100).toFixed(0)}% ${yn(votes.ml)}, regime ${g.regime}${g.trendLong ? ' and up' : ''} ${yn(votes.regime)}` };
+}
 
 /** The exact rule each strategy trades, as a formula. Shown in Strategy Lab and documented in the README. */
 export const FORMULAS = {
@@ -369,6 +448,9 @@ export const FORMULAS = {
   ichimoku: 'Conversion = (9-day high + low) ÷ 2, base = 26-day, cloud = spans from 26 bars ago. Buy when close > cloud top and conversion > base; sell when close < cloud bottom.',
   williams: '%R = (highest high₁₄ − close) ÷ (high₁₄ − low₁₄) × −100. Above SMA₂₀₀: buy when %R < −90; sell when %R > −20.',
   compass: 'Votes: [close > SMA₂₀₀] + [close₂₁ days ago ÷ close₂₅₂ days ago > 1] + [EMA₂₀ > EMA₅₀] + [σ₂₀ ÷ σ₂₅₂ ≤ 1.3], where σₙ = std of daily log returns × √252. Buy at ≥ 3 votes; sell at ≤ 1.',
+  ml: 'P(up) = σ(b + Σ wⱼ zⱼ), zⱼ = standardised feature j (12 features); w fit by L2 logistic regression on samples i with i + h ≤ t, refit every 21 days. Buy when P > 0.55; sell when P < 0.45.',
+  regime: 'Trending if ADX₁₄ ≥ 20: hold while close > SMA₂₀₀ and EMA₂₀ > EMA₅₀. Ranging: buy when RSI₂ < 10 and close > SMA₂₀₀, sell when close > SMA₅. Always exit when σ₂₀ ÷ σ₂₅₂ > 1.5.',
+  superEnsemble: 'Votes: [Composite ≥ 3 of 4] + [ML P(up) > 0.55] + [close > SMA₂₀₀ and EMA₂₀ > EMA₅₀ and σ₂₀ ÷ σ₂₅₂ ≤ 1.5]. Buy at ≥ 2; sell at 0, or at 1 with close < SMA₂₀₀.',
   custom: 'Your entry rule and exit rule, each "indicator A [above | below | crosses above | crosses below] indicator B".',
 };
 
