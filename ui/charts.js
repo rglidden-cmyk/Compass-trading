@@ -89,12 +89,33 @@ export function clearCharts(root) {
   }
 }
 
-export function svgLine(el, closes) {
+/** Plain SVG line (the fallback when the chart library can't load). `levels` adds dashed alert lines. */
+export function svgLine(el, closes, levels = []) {
   const w = 600, h = 200;
-  const lo = Math.min(...closes), hi = Math.max(...closes);
-  const pts = closes.map((c, i) => `${(i / (closes.length - 1 || 1)) * w},${h - ((c - lo) / (hi - lo || 1)) * (h - 10) - 5}`).join(' ');
+  // Levels near the data widen the axis; far-away levels are pinned to the edge so the price line isn't squashed.
+  const dlo = Math.min(...closes), dhi = Math.max(...closes), pad = (dhi - dlo || dhi * 0.02) * 0.25;
+  const near = levels.filter((l) => l.price >= dlo - pad && l.price <= dhi + pad).map((l) => l.price);
+  const lo = Math.min(dlo, ...near), hi = Math.max(dhi, ...near);
+  const yRaw = (v) => h - ((v - lo) / (hi - lo || 1)) * (h - 10) - 5;
+  const y = (v) => Math.min(h - 2, Math.max(2, yRaw(v)));
+  levels = levels.map((l) => (near.includes(l.price) ? l : { ...l, label: `${l.label} (off chart ${l.price > hi ? '↑' : '↓'})` }));
+  const pts = closes.map((c, i) => `${(i / (closes.length - 1 || 1)) * w},${y(c)}`).join(' ');
   const color = closes.at(-1) >= closes[0] ? 'var(--up)' : 'var(--down)';
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:100%"><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}"/></svg>`;
+  const lines = levels.map((l) => `<line data-alert="${l.price}" x1="0" x2="${w}" y1="${y(l.price)}" y2="${y(l.price)}" stroke="var(--warn)" stroke-width="1" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:100%"><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}" vector-effect="non-scaling-stroke"/>${lines}</svg>`
+    + levels.map((l) => `<span class="alert-tag" style="top:${(y(l.price) / h) * 100}%">${esc(l.label)}</span>`).join('');
+}
+
+/** Dashed price lines for alert levels on a drawn chart (or its SVG fallback). Records them on the element for tests and summaries. */
+export function drawAlertLevels(el, drawn, levels, closes) {
+  el.dataset.alertLines = levels.map((l) => l.price.toFixed(2)).join(',');
+  if (!levels.length) return;
+  if (drawn?.candles) {
+    const color = C().warn;
+    for (const l of levels) drawn.candles.createPriceLine({ price: l.price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.label });
+  } else {
+    svgLine(el, closes, levels);
+  }
 }
 
 export function drawChart(el, data, intraday, withSma) {

@@ -135,6 +135,7 @@ export async function renderSimpleStock(el) {
     <div style="margin-left:auto" class="row"><button class="buy" data-side="buy">Buy</button><button class="sell" data-side="sell">Sell</button></div></div>
     <div class="chartbox" style="height:200px;margin-top:8px" data-spark></div>
     <div class="row" style="margin-top:8px"><button data-why>Why did it move?</button><button data-news>News</button><button data-watch>${S.watchlist.includes(sym) ? '★ Watching' : '☆ Watch'}</button>
+      <button type="button" data-alert-sym="${esc(sym)}" data-alert-px="${s.price ?? ''}">Set alert</button>
       <button data-pro style="margin-left:auto">See the pro view →</button></div>
     <div class="kv" style="margin-top:10px"><div>${term('dayrange', 'Day range')}</div><div>${money(s.low)} – ${money(s.high)}</div><div>${term('volume', 'Volume')}</div><div>${big(s.volume)}</div></div>`;
   try { const d = await bars(sym, '6M'); svgLine($('[data-spark]', el), d.bars.map((b) => b.c)); describeChart($('[data-spark]', el), d.bars, { name: `${sym}, last 6 months`, table: false }); } catch { $('[data-spark]', el).innerHTML = ''; }

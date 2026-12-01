@@ -96,7 +96,7 @@ with sync_playwright() as p:
     page.keyboard.press("Enter")
     assert active(page, ".pop input[name='sym']"), "opening the popover should focus its first field"
     page.keyboard.type("AAPL")
-    page.keyboard.press("Tab"); page.keyboard.press("Tab")
+    tab_to(page, ".pop [name='value']")
     page.keyboard.type("1")
     page.keyboard.press("Enter")
     assert page.locator(".pop [data-del]").count() == 1

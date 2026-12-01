@@ -1,5 +1,9 @@
 import { sma, rsi } from '../../core.js';
-import { drawChart, describeChart, etTime } from '../charts.js';
+import { drawChart, describeChart, drawAlertLevels, clearCharts, etTime } from '../charts.js';
+import { alertLevels } from '../../alerts.js';
+import { nyToday } from '../../calendar.js';
+import { getAlerts } from '../alerts.js';
+import { icon } from '../theme.js';
 import { api, quotes, bars, news, fundamentals, chg } from '../data.js';
 import { lesson, setSymbol } from '../nav.js';
 import { newsList, etfTable, wireCommon, rerender } from './common.js';
@@ -11,6 +15,8 @@ import { $, esc, money, big, pct, term } from '../util.js';
 Object.assign(PANELS, {
   async GP(body, sym, opt = {}) {
     const range = opt.range || S.range;
+    body.dataset.gpSym = sym; body.dataset.gpRange = range; // lets alert changes redraw this chart
+    clearCharts(body);
     body.innerHTML = `<div class="chart-ctrl">${['1D', '5D', '1M', '6M', '1Y', '5Y'].map((r) => `<button data-range="${r}" class="${r === range ? 'on' : ''}">${r}</button>`).join('')}
       <button data-sma class="${S.smaOn ? 'on' : ''}" title="20- and 50-period moving averages">${term('sma', 'SMA 20/50')}</button>
       <span class="muted" style="margin-left:auto" data-rsi></span></div><div class="chartbox"></div>`;
@@ -18,7 +24,10 @@ Object.assign(PANELS, {
     try {
       const d = await bars(sym, range);
       const intraday = d.timeframe !== '1Day';
-      drawChart(box, d.bars, intraday, S.smaOn);
+      const drawn = drawChart(box, d.bars, intraday, S.smaOn);
+      let prevClose = null;
+      try { prevClose = (await quotes([sym]))[sym]?.prevClose; } catch { /* percent alert lines need it; price lines don't */ }
+      drawAlertLevels(box, drawn, alertLevels(getAlerts(), sym, nyToday(), prevClose), d.bars.map((b) => b.c));
       describeChart(box, d.bars, { name: `${sym} price, ${range}${intraday ? ' in 5-minute candles' : ''}`, when: intraday ? etTime : undefined });
       const r = rsi(d.bars.map((b) => b.c)).at(-1);
       if (r != null) $('[data-rsi]', body).innerHTML = `${term('rsi', 'RSI(14)')} ${r.toFixed(0)}`;
@@ -66,6 +75,7 @@ Object.assign(PANELS, {
       <div class="row" style="margin-top:6px">
         <button data-go="GP">Chart</button><button data-go="N">News</button><button data-go="FA">Financials</button>
         <button data-why>Why did it move?</button><button data-watch>${S.watchlist.includes(sym) ? '★ Watching' : '☆ Watch'}</button>
+        <button type="button" data-alert-sym="${esc(sym)}" data-alert-px="${s.price ?? ''}">Set alert</button>
         <button class="buy" data-go="TRADE">Trade</button>
       </div>`;
     wireCommon(body, sym);
@@ -136,7 +146,7 @@ Object.assign(PANELS, {
     let q = {};
     try { q = await quotes(S.watchlist); } catch { /* show without prices */ }
     body.innerHTML = `<table><tr><th>Symbol</th><th>${term('price', 'Price')}</th><th>${term('change', 'Today')}</th><th></th></tr>
-      ${S.watchlist.map((s) => `<tr class="click" data-sym="${s}"><td class="mono">${s === S.symbol ? '▸ ' : ''}${s}</td><td class="mono">${money(q[s]?.price)}</td><td>${pct(chg(q[s]))}</td><td><button class="link" data-rm="${s}" aria-label="Remove ${s}">×</button></td></tr>`).join('')}
+      ${S.watchlist.map((s) => `<tr class="click" data-sym="${s}"><td class="mono">${s === S.symbol ? '▸ ' : ''}${s}</td><td class="mono">${money(q[s]?.price)}</td><td>${pct(chg(q[s]))}</td><td><button type="button" class="icon-btn" data-alert-sym="${s}" data-alert-px="${q[s]?.price ?? ''}" aria-label="Set a price alert for ${s}" title="Set a price alert">${icon('bell')}</button><button class="link" data-rm="${s}" aria-label="Remove ${s}">×</button></td></tr>`).join('')}
       </table><form class="row" style="margin-top:8px" data-add><input name="s" placeholder="Add ticker" style="width:110px" /><button>Add</button></form>`;
     body.onclick = (e) => {
       const rm = e.target.closest('[data-rm]');

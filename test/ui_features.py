@@ -21,10 +21,10 @@ with sync_playwright() as p:
 
     # Alerts: AAPL demo price is ~227, so 'rises to 1' fires right away and 'rises to 99999' stays active
     page.click("[data-ui-alerts]")
-    page.fill(".pop [name=sym]", "aapl"); page.select_option(".pop [name=dir]", "above"); page.fill(".pop [name=px]", "99999")
+    page.fill(".pop [name=sym]", "aapl"); page.select_option(".pop [name=dir]", "above"); page.fill(".pop [name=value]", "99999")
     page.click(".pop button.primary")
     assert "99,999.00" in page.inner_text(".pop")
-    page.fill(".pop [name=sym]", "AAPL"); page.fill(".pop [name=px]", "1"); page.click(".pop button.primary")
+    page.fill(".pop [name=sym]", "AAPL"); page.fill(".pop [name=value]", "1"); page.click(".pop button.primary")
     page.wait_for_function("document.querySelector('#toast').textContent.includes('Price alert')", timeout=8000)
     assert "rose to" in page.inner_text("#toast")
     page.screenshot(path=f"{OUT}/61_alerts.png")

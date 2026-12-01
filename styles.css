@@ -83,6 +83,13 @@ h2 { font-weight: 600; letter-spacing: -.01em; }
 .chartmode .side .panel { max-height: 48vh; }
 .chartbox { width: 100%; height: calc(100% - 58px); min-height: 220px; position: relative; }
 .chart-a11y { font-size: 12px; margin: 2px 0 6px; }
+.alert-tag { position: absolute; right: 4px; transform: translateY(-50%); font: 500 10.5px var(--mono); color: var(--warn); background: var(--panel); padding: 0 3px; pointer-events: none; }
+button.icon-btn { background: none; border: 1px solid transparent; padding: 2px 4px; color: var(--muted); line-height: 0; }
+button.icon-btn:hover { color: var(--text); border-color: var(--line2); }
+button.icon-btn svg { width: 14px; height: 14px; }
+/* Row actions meet the WCAG 2.2 24px target size. */
+td button.icon-btn, td button[data-rm] { min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+td button[data-rm] { margin-left: 2px; }
 .chart-a11y .dtable { max-height: 240px; overflow: auto; margin-top: 4px; border: 1px solid var(--line); border-radius: var(--radius); }
 .chart-a11y caption { text-align: left; padding: 4px 6px; font-size: 11px; }
 .chart-a11y th[scope="row"] { text-align: left; font-weight: 400; }

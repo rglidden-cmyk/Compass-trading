@@ -115,6 +115,9 @@ export function replayDateProblem(day) {
 const nyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
 const nyParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
+/** Today's date in New York, 'YYYY-MM-DD'. */
+export const nyToday = (date = new Date()) => nyDate.format(date);
+
 /** US equity session for a moment in time (regular hours 9:30-16:00 ET, pre 4:00, after until 20:00), with NYSE holidays and early closes. */
 export function marketSession(date = new Date()) {
   const p = Object.fromEntries(nyParts.formatToParts(date).map((x) => [x.type, x.value]));
