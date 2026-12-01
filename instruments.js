@@ -52,6 +52,18 @@ export function financialRows(years) {
   return { years: ys.map((y) => y.year), rows: rows.filter((r) => r.values.some((v) => v != null && Number.isFinite(v))) };
 }
 
+const ITEMS_8K = {
+  '1.01': 'New major agreement', '1.02': 'Major agreement ended', '1.05': 'Cybersecurity incident', '2.01': 'Bought or sold a business',
+  '2.02': 'Earnings results', '2.03': 'New debt', '2.05': 'Restructuring costs', '2.06': 'Asset write-down', '3.01': 'Listing problem',
+  '4.01': 'Auditor change', '4.02': 'Earlier results can no longer be relied on', '5.02': 'Leadership change', '5.03': 'Bylaws changed',
+  '5.07': 'Shareholder vote results', '7.01': 'Public announcement', '8.01': 'Other news',
+};
+/** Plain-English summary of an 8-K's item codes ("2.02,9.01" -> "Earnings results"). Exhibit-only items are skipped. */
+export function describe8K(items) {
+  const out = String(items || '').split(',').map((s) => s.trim()).filter((s) => s && s !== '9.01').map((s) => ITEMS_8K[s] || `Item ${s}`);
+  return [...new Set(out)].join(', ');
+}
+
 /** Price facts that make sense for any instrument, from a year of daily bars and a quote. */
 export function priceFacts(bars, quote) {
   const hb = bars || [];

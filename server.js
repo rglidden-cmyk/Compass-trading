@@ -62,6 +62,7 @@ export async function loadRoutes() {
   return {
     '/api/market': (await import('./api/market.js')).default,
     '/api/fundamentals': (await import('./api/fundamentals.js')).default,
+    '/api/filings': (await import('./api/filings.js')).default,
     '/api/ask': (await import('./api/ask.js')).default,
     '/api/status': (await import('./api/status.js')).default,
   };

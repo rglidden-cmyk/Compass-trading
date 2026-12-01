@@ -35,6 +35,7 @@ export async function quotes(symbols) {
 export const bars = (sym, range) => api(`market?fn=bars&symbol=${encodeURIComponent(sym)}&range=${range}`, range === '1D' || range === '5D' ? 30000 : 300000, true);
 export const news = (syms) => api('market?fn=news&symbols=' + encodeURIComponent(syms.join(',')), 60000);
 export const fundamentals = (sym) => api('fundamentals?symbol=' + encodeURIComponent(sym), 3600000);
+export const filings = (sym) => api('filings?symbol=' + encodeURIComponent(sym), 6 * 3600000);
 export const chg = (s) => (s && s.prevClose ? ((s.price / s.prevClose) - 1) * 100 : null);
 
 export async function ask(question, symbol) {

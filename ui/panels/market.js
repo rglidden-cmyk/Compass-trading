@@ -4,7 +4,23 @@ import { alertLevels } from '../../alerts.js';
 import { nyToday } from '../../calendar.js';
 import { getAlerts } from '../alerts.js';
 import { icon } from '../theme.js';
-import { isFund, financialRows, priceFacts, FUNDS } from '../../instruments.js';
+import { isFund, financialRows, priceFacts, FUNDS, describe8K } from '../../instruments.js';
+
+/** "Latest SEC filings" for a company: key reports with links, and how many insider filings in 90 days. */
+async function loadFilings(box, sym) {
+  if (!box) return;
+  box.innerHTML = skeleton('Loading SEC filings…', 4);
+  try {
+    const d = await filings(sym);
+    if (!box.isConnected) return;
+    const when = (s) => new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    box.innerHTML = `<h4 style="margin:12px 0 4px">${term('filings', 'Latest SEC filings')}</h4>
+      ${d.filings.length ? `<ul class="filings">${d.filings.slice(0, 5).map((f) => `<li><span class="mono">${esc(f.form)}</span> <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.form === '8-K' && describe8K(f.items) ? describe8K(f.items) : f.what)}</a> <span class="muted">${when(f.date)}</span></li>`).join('')}</ul>` : '<p class="muted">No recent reports.</p>'}
+      <p class="muted" style="font-size:12px;margin:4px 0 0">${term('form4', 'Insider filings')} (Form 4) in the last 90 days: <b>${d.insider.last90Days}</b>. <a href="${esc(d.source)}" target="_blank" rel="noopener">All filings on SEC EDGAR</a></p>`;
+  } catch {
+    if (box.isConnected) box.innerHTML = '<p class="muted" style="font-size:12px">SEC filings are unavailable right now.</p>';
+  }
+}
 
 /** A tiny trend line for a table row; the label carries the same information for screen readers. */
 function sparkSvg(closes) {
@@ -17,7 +33,7 @@ function sparkSvg(closes) {
 
 /** Dollar amounts in billions/millions with a true minus sign: −$2.94B, never $-2.94B. */
 const usd = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v < 0 ? '−' : ''}$${big(Math.abs(v))}`);
-import { api, quotes, bars, news, fundamentals, chg } from '../data.js';
+import { api, quotes, bars, news, fundamentals, filings, chg } from '../data.js';
 import { lesson, setSymbol } from '../nav.js';
 import { newsList, etfTable, wireCommon, rerender } from './common.js';
 import { PANELS } from './registry.js';
@@ -94,8 +110,10 @@ Object.assign(PANELS, {
         <button data-why>Why did it move?</button><button data-watch>${S.watchlist.includes(sym) ? '★ Watching' : '☆ Watch'}</button>
         <button type="button" data-alert-sym="${esc(sym)}" data-alert-px="${s.price ?? ''}">Set alert</button>
         <button class="buy" data-go="TRADE">Trade</button>
-      </div>`;
+      </div>
+      ${fund ? '' : '<div data-filings></div>'}`;
     wireCommon(body, sym);
+    if (!fund) loadFilings($('[data-filings]', body), sym);
   },
 
   async FA(body, sym) {

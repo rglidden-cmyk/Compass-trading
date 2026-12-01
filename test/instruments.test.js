@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isFund, financialRows, priceFacts, FUNDS } from '../instruments.js';
+import { isFund, financialRows, priceFacts, FUNDS, describe8K } from '../instruments.js';
+
+test('8-K item codes in plain English', () => {
+  assert.equal(describe8K('2.02,9.01'), 'Earnings results');
+  assert.equal(describe8K('5.02, 7.01'), 'Leadership change, Public announcement');
+  assert.equal(describe8K('9.01'), '');
+  assert.equal(describe8K('6.99'), 'Item 6.99');
+  assert.equal(describe8K(''), '');
+});
 
 test('funds are recognised by list or by an SEC name with no revenue', () => {
   assert.ok(isFund('GLD', null) && isFund('SPY') && FUNDS.GLD.includes('gold'));

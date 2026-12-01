@@ -118,6 +118,27 @@ test('demo prices: realistic levels, one consistent history, intraday that match
   assert.equal(live.prevClose, daily[0].c);
 });
 
+test('filings: key reports with links, insider filings in the last 90 days', async () => {
+  const { extractFilings } = await import('../api/filings.js');
+  const sub = {
+    cik: '0000320193',
+    filings: { recent: {
+      form: ['4', '8-K', '4', '10-Q', 'SC 13G', '4', '10-K'],
+      filingDate: ['2026-11-25', '2026-11-20', '2026-10-01', '2026-10-31', '2026-10-15', '2026-07-01', '2026-10-30'],
+      accessionNumber: ['0001-26-000001', '0001-26-000002', '0001-26-000003', '0001-26-000004', '0001-26-000005', '0001-26-000006', '0001-26-000007'],
+      primaryDocument: ['x1.xml', 'a8k.htm', 'x2.xml', 'q.htm', 's.htm', 'x3.xml', 'k.htm'],
+      reportDate: ['', '2026-11-19', '', '2026-09-27', '', '', '2026-09-27'],
+      items: ['', '2.02,9.01', '', '', '', '', ''],
+    } },
+  };
+  const out = extractFilings(sub, '2026-11-30');
+  assert.deepEqual(out.filings.map((f) => f.form), ['8-K', '10-Q', '10-K'], 'only key report types, newest first');
+  assert.equal(out.filings[0].items, '2.02,9.01');
+  assert.equal(out.filings[0].url, 'https://www.sec.gov/Archives/edgar/data/320193/000126000002/a8k.htm');
+  assert.equal(out.insider.last90Days, 2, 'the July Form 4 is outside 90 days');
+  assert.deepEqual(extractFilings({}, '2026-11-30'), { filings: [], insider: { last90Days: 0, recent: [] } });
+});
+
 test('market: rejects bad input', async () => {
   for (const url of ['/api/market?fn=bars&symbol=<script>', '/api/market?fn=snapshots&symbols=', '/api/market?fn=nope', '/api/market?fn=bars&symbol=AAPL&day=2099-01-01', '/api/market?fn=bars&symbol=AAPL&day=garbage']) {
     const res = fakeRes();

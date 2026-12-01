@@ -467,6 +467,8 @@ export const GLOSSARY = {
   limit: 'An order that only fills at your price or better.',
   market: 'An order that fills right away at the current price.',
   expectancy: 'Average profit or loss per trade. Positive means your process works over many trades.',
+  filings: 'Reports US-listed companies must file with the SEC: the 10-K (annual), 10-Q (quarterly) and 8-K (any major event, such as earnings or a new CEO). They are the original source behind most financial news.',
+  form4: 'Company insiders (executives, directors and big owners) must report their own trades in the stock on Form 4 within two business days. Many filings are routine, like scheduled sales or stock awards, so a count alone is not a signal.',
   month: 'The closing price over roughly the last month (about 21 trading days), drawn as a small line. Green if it ended higher than it started.',
   growth: 'How much this figure rose or fell compared with the year before.',
   roe: 'Return on equity: net income divided by shareholder equity. How much profit the company makes on the money owners have in it.',

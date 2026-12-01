@@ -46,6 +46,10 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector(\".panel[data-code='DES'] .pbody\").innerText.includes('AAPL') || document.querySelector(\".panel[data-code='DES'] .pbody\").innerText.toUpperCase().includes('APPLE')", timeout=20000)
         des = panel_text(page, "DES")
         assert "FUND" not in des and re.search(r"^P/E$", des, re.M) and re.search(r"^Market cap$", des, re.M), des
+        page.wait_for_function("(() => { const t = document.querySelector(\".panel[data-code='DES'] [data-filings]\")?.innerText || ''; return /Latest SEC filings|unavailable/i.test(t) && !/Loading/.test(t); })()", timeout=20000)
+        filed = page.inner_text(".panel[data-code='DES'] [data-filings]")
+        if re.search("latest sec filings", filed, re.I):  # SEC reachable
+            assert "Form 4" in filed and "SEC EDGAR" in filed, filed
         fa = panel_text(page, "FA")
         if "Revenue" in fa:
             assert "Revenue growth" in fa and "Return on equity" in fa, fa
