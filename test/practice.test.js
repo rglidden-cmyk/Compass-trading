@@ -63,6 +63,6 @@ test('beta 0.7 saved state migrates to schemaVersion 2 without losing data', () 
   assert.equal(v2.prefs.reducedMotion, 'system');
   assert.equal(v2.practice.events.orders.market, 0);
   assert.equal(v2.missions.lookup, true);
-  assert.equal(migrateState(v2), migrateState(v2).schemaVersion === 2 ? migrateState(v2) : null, 'idempotent');
-  assert.equal(migrateState(v2).schemaVersion, 2);
+  assert.deepEqual(migrateState(v2), v2, 'idempotent');
+  assert.equal(migrateState(null), null);
 });

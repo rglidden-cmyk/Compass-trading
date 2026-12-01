@@ -3,6 +3,7 @@ import { quotes, news } from '../data.js';
 import { refreshLivePanels } from '../live.js';
 import { setSymbol } from '../nav.js';
 import { rerender } from './common.js';
+import { track, notedTrades } from '../practice.js';
 import { PANELS } from './registry.js';
 import { toast } from '../shell.js';
 import { S, live, save } from '../state.js';
@@ -61,6 +62,8 @@ Object.assign(PANELS, {
       if (!r.ok) { toast(r.errors.join(' ')); return; }
       S.missions.trade = true;
       save();
+      track({ type: 'order', kind: req.type });
+      if (req.stop) track({ type: 'order', kind: 'stop' });
       toast(r.fills.length ? `Paper ${req.side} filled: ${num(req.qty, 4)} ${sym} at ${money(price)}. Logged in your journal (JRNL).` : `Paper ${req.type} order placed for ${sym}. It fills when the price reaches ${money(req.limit)}.`);
       refreshLivePanels();
       rerender(body, 'TRADE', sym);
@@ -103,6 +106,7 @@ Object.assign(PANELS, {
       ${fills.length ? fills.map((f) => `<div class="news-item"><div class="row"><b class="mono">${f.side.toUpperCase()} ${num(f.qty, 2)} ${f.symbol}</b><span class="mono">@ ${money(f.price)}</span>${f.realized != null ? signed(f.realized) : ''}<span class="muted" style="margin-left:auto">${new Date(f.time).toLocaleString()}</span></div>
         <input data-note="${f.id}" placeholder="Why did you take this trade? What was the plan?" value="${esc(S.notes[f.id] || '')}" style="width:100%;margin-top:4px" /></div>`).join('') : '<p class="muted">Your paper trades appear here automatically.</p>'}`;
     body.oninput = (e) => { const n = e.target.closest('[data-note]'); if (n) { S.notes[n.dataset.note] = n.value.slice(0, 500); save(); } };
+    body.onchange = (e) => { if (e.target.closest('[data-note]')) track({ type: 'notes', count: notedTrades() }); };
   },
 
   async RISK(body) {

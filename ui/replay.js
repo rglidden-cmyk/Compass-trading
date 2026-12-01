@@ -3,6 +3,7 @@ import { clearCharts, svgLine, makeChart, addCandles, C } from './charts.js';
 import { api, bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { SCENARIOS } from '../scenarios.js';
+import { track } from './practice.js';
 import { toast } from './shell.js';
 import { MYSTERY_POOL, S, live, save } from './state.js';
 import { $, esc, money, num, pct, signed, term } from './util.js';
@@ -40,6 +41,9 @@ PANELS.REPLAY = async function REPLAY(body, sym) {
         kind: fd.get('kind'),
         date: fd.get('date'),
       });
+      // Credit a famous scenario only if the learner kept its stock, kind and start date.
+      const s = SCENARIOS.find((x) => x.id === form.querySelector('[data-scen]')?.value);
+      if (s && !rp.mystery && rp.kind === 'daily' && rp.sym === s.sym && fd.get('date') === s.start) rp.scenario = s.id;
       live.rp = rp;
       renderReplaySession(body, rp);
     } catch (ex) { err.textContent = ex.message; }
@@ -270,6 +274,7 @@ export function finishReplay(body, rp) {
   S.replays = [...(S.replays || []), { at: Date.now(), label, ret: rep.returnPct, bh: rep.buyHoldPct, dd: rep.maxDrawdownPct, trades: rep.trades }].slice(-30);
   S.missions.replay = true;
   save();
+  if (rp.scenario) track({ type: 'replay', scenario: rp.scenario });
   $('[data-rnote]', body).innerHTML = `<b>Session report</b>
     ${rp.mystery ? `<p>The mystery stock was <b class="mono">${esc(rp.sym)}</b>, ${rp.kind === 'day' ? 'on ' + esc(rp.day) : `from ${startDay} to ${endDay}`}.</p>` : ''}
     <div class="kv"><div>Your return</div><div>${pct(rep.returnPct)}</div><div>Buy &amp; hold</div><div>${pct(rep.buyHoldPct)}</div>

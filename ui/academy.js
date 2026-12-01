@@ -1,6 +1,7 @@
 import { CODES } from '../core.js';
 import { SCENARIOS } from '../scenarios.js';
 import { COURSE, gradeQuiz, levelFor, recordQuiz, recordPractice, weekDone, XP } from '../training.js';
+import { practiceRule } from '../practice.js';
 import { lesson, openCode } from './nav.js';
 import { PANELS } from './panels/registry.js';
 import { toast } from './shell.js';
@@ -78,8 +79,9 @@ export function renderWeek(body, i) {
         <div class="card"><h3>Practice in the console ${st.practiced ? '<span class="up" style="font-size:12px">· done</span>' : ''}</h3>
           <p style="margin:0 0 8px">${esc(w.practice.text)}</p>
           ${scen ? `<p class="muted" style="font-size:12px;margin:0 0 8px">Loads the "${esc(scen.name)}" scenario.</p>` : ''}
+          <p class="muted" style="font-size:12px;margin:0 0 8px" data-prule>${esc(practiceRule(i))}</p>
           <div class="row"><button class="primary" data-go>Open ${esc(CODES[w.practice.code].name)}</button>
-          ${st.practiced ? '' : `<button data-did>I did it (+${XP.practice} XP)</button>`}</div></div>
+          ${st.practiced ? '' : `<button data-did title="Use this if you practised somewhere the app can't see">Mark done manually (+${XP.practice} XP)</button>`}</div></div>
       </div>
     </div></div>`;
   $('[data-back]', body).onclick = () => PANELS.LEARN(body, S.symbol, { full: true });

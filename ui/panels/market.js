@@ -4,6 +4,7 @@ import { api, quotes, bars, news, fundamentals, chg } from '../data.js';
 import { lesson, setSymbol } from '../nav.js';
 import { newsList, etfTable, wireCommon, rerender } from './common.js';
 import { PANELS } from './registry.js';
+import { track } from '../practice.js';
 import { INDEX_ETFS, SECTOR_ETFS, S, save } from '../state.js';
 import { $, esc, money, big, pct, term } from '../util.js';
 
@@ -23,7 +24,7 @@ Object.assign(PANELS, {
     body.onclick = (ev) => {
       const b = ev.target.closest('button');
       if (!b) return;
-      if (b.dataset.range) { S.range = b.dataset.range; save(); rerender(body, 'GP', sym, { range: b.dataset.range }); }
+      if (b.dataset.range) { S.range = b.dataset.range; track({ type: 'range', range: b.dataset.range }); rerender(body, 'GP', sym, { range: b.dataset.range }); }
       if (b.hasAttribute('data-sma')) { S.smaOn = !S.smaOn; save(); rerender(body, 'GP', sym, opt); }
     };
   },

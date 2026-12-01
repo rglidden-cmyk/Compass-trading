@@ -2,6 +2,7 @@ import { equity } from '../core.js';
 import { levelFor, recordDrill, XP, rng, positionSize, sizingQuestion, checkSizing, expectancyQuestion, trendQuestion, DRILLS } from '../training.js';
 import { levelHtml, updateXpBadge } from './academy.js';
 import { bars } from './data.js';
+import { track } from './practice.js';
 import { openCode } from './nav.js';
 import { PANELS } from './panels/registry.js';
 import { MYSTERY_POOL, S, live, load, save } from './state.js';
@@ -38,6 +39,7 @@ PANELS.DRILL = async function DRILL(body, sym, opt = {}) {
   const answered = (k, ok, html) => {
     const gain = recordDrill(S.train, k, ok);
     save(); updateXpBadge();
+    track({ type: 'drill', id: k, ok });
     const lv = levelFor(S.train.xp);
     box.querySelector('[data-res]').innerHTML = `<div class="card ${ok ? 'good' : 'bad'}" style="margin-top:10px"><b class="${ok ? 'up' : 'down'}">${ok ? `Right! +${gain} XP` : 'Not this time.'}</b> ${html}
       <div class="row" style="margin-top:8px"><button class="primary" data-again>Next question</button><span class="muted" style="font-size:12px">Streak: ${S.train.drills[k].streak} · Lv ${lv.n} ${esc(lv.name)}</span></div></div>`;
