@@ -1,5 +1,5 @@
 """Browser test for Replay. Run the dev server first: node test/devserver.js 3123"""
-import sys
+import os, sys
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
@@ -7,7 +7,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 errors = []
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     page = b.new_page(viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     page.route("**/unpkg.com/**", lambda r: r.abort())
