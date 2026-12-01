@@ -1,3 +1,8 @@
-test
+# Only the app and its API go to Vercel. Tests, scripts, docs and local settings stay out.
 *.py
 node_modules
+test/
+scripts/
+.env*
+*.md
+server.js

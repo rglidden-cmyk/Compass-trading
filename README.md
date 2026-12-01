@@ -4,6 +4,8 @@ A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy
 
 > **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 126 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
 
+**New here? Start with [SETUP.md](SETUP.md)**: keys, running on real data, training the model, and deploying a private test version to Vercel, step by step.
+
 **Contents:** [What's in the beta](#whats-in-the-beta) · [Using your keys safely](#switch-on-real-data-and-ask) · [Quant methodology](#quant-methodology) · [Every formula](#every-formula-compass-uses) · [The trading counsel](#the-trading-counsel) · [Machine learning](#machine-learning) · [Model card](#model-card-compass-ml) · [The honest optimizer](#the-honest-optimizer) · [Data quality](#data-quality-and-provenance) · [Statistical validation](#statistical-validation) · [Portfolio backtesting](#portfolio-backtesting) · [Market regime](#market-regime) · [Research log](#research-log-and-monitoring) · [Metrics glossary](#metrics-glossary) · [The Compass Composite](#the-compass-composite) · [Run it](#run-it) · [Test it](#test-it) · [Architecture](#how-it-fits-together) · [FAQ](#faq) · [Roadmap](#roadmap)
 
 ## What's in the beta
