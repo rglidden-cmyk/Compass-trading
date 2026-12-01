@@ -1,5 +1,5 @@
 import { sma, rsi } from '../../core.js';
-import { drawChart } from '../charts.js';
+import { drawChart, describeChart, etTime } from '../charts.js';
 import { api, quotes, bars, news, fundamentals, chg } from '../data.js';
 import { lesson, setSymbol } from '../nav.js';
 import { newsList, etfTable, wireCommon, rerender } from './common.js';
@@ -17,7 +17,9 @@ Object.assign(PANELS, {
     const box = $('.chartbox', body);
     try {
       const d = await bars(sym, range);
-      drawChart(box, d.bars, d.timeframe !== '1Day', S.smaOn);
+      const intraday = d.timeframe !== '1Day';
+      drawChart(box, d.bars, intraday, S.smaOn);
+      describeChart(box, d.bars, { name: `${sym} price, ${range}${intraday ? ' in 5-minute candles' : ''}`, when: intraday ? etTime : undefined });
       const r = rsi(d.bars.map((b) => b.c)).at(-1);
       if (r != null) $('[data-rsi]', body).innerHTML = `${term('rsi', 'RSI(14)')} ${r.toFixed(0)}`;
     } catch (e) { box.innerHTML = `<p class="muted">Chart unavailable: ${esc(e.message)}</p>`; }

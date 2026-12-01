@@ -33,8 +33,14 @@ function renderAlerts(pop) {
     renderAlerts(pop);
     updateBell();
     checkNow();
+    pop.querySelector('[name=sym]')?.focus(); // ready for the next alert
   };
-  pop.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => { alerts = alerts.filter((a) => a.id !== Number(b.dataset.del)); store(ALERTS, alerts); renderAlerts(pop); updateBell(); }; });
+  pop.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = () => {
+      alerts = alerts.filter((a) => a.id !== Number(b.dataset.del)); store(ALERTS, alerts); renderAlerts(pop); updateBell();
+      (pop.querySelector('[data-del]') || pop.querySelector('[name=sym]'))?.focus(); // focus never falls back to the page
+    };
+  });
   const n = pop.querySelector('[data-notify]');
   if (n) n.onclick = () => Notification.requestPermission().then(() => renderAlerts(pop));
 }
@@ -62,9 +68,14 @@ function addBell() {
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', 'Price alerts');
   document.body.appendChild(pop);
+  b.setAttribute('aria-expanded', 'false');
+  const close = (refocus) => { pop.classList.add('hidden'); b.setAttribute('aria-expanded', 'false'); if (refocus) b.focus(); };
+  // Tabbing out of the popover closes it, so keyboard users never leave it open behind them.
+  pop.addEventListener('focusout', (e) => { if (e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== b) close(false); });
   b.onclick = (e) => {
     e.stopPropagation();
     const open = pop.classList.toggle('hidden') === false;
+    b.setAttribute('aria-expanded', String(open));
     if (open) {
       const r = b.getBoundingClientRect();
       pop.style.top = r.bottom + 6 + 'px';
@@ -73,8 +84,8 @@ function addBell() {
       pop.querySelector('input')?.focus();
     }
   };
-  document.addEventListener('click', (e) => { const path = e.composedPath(); if (!path.includes(pop) && !path.includes(b) && e.target.isConnected) pop.classList.add('hidden'); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.classList.contains('hidden')) { pop.classList.add('hidden'); b.focus(); } });
+  document.addEventListener('click', (e) => { const path = e.composedPath(); if (!path.includes(pop) && !path.includes(b) && e.target.isConnected) close(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.classList.contains('hidden')) close(true); });
 }
 
 async function checkNow() {

@@ -9,6 +9,7 @@ import { toast, initShell } from './ui/shell.js';
 import { initTheme } from './ui/theme.js';
 import { initAlerts } from './ui/alerts.js';
 import { initTour } from './ui/tour.js';
+import { initKeyboard } from './ui/keyboard.js';
 import { S, live, save, resetAccount } from './ui/state.js';
 import { $, esc } from './ui/util.js';
 import { renderView } from './ui/views.js';
@@ -19,6 +20,7 @@ import './ui/drills.js';
 import './ui/strategy-lab.js';
 
 async function boot() {
+  initKeyboard();
   initTheme();
   initShell();
   try {
@@ -63,12 +65,16 @@ async function boot() {
     if (!text) return;
     tip.innerHTML = `<b>Explain · ${esc(el.textContent)}</b>${esc(text)}`;
     tip.classList.remove('hidden');
+    el.setAttribute('aria-describedby', 'tip');
     const r = el.getBoundingClientRect();
     tip.style.left = Math.min(r.left, window.innerWidth - 320) + 'px';
     tip.style.top = (r.bottom + 6 + 120 > window.innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
   };
   document.addEventListener('mouseover', (e) => { const t = e.target.closest('.term'); if (t) showTip(t); else tip.classList.add('hidden'); });
   document.addEventListener('click', (e) => { const t = e.target.closest('.term'); if (t) { e.preventDefault(); showTip(t); } });
+  // Keyboard users get the same Explain text when a term takes focus.
+  document.addEventListener('focusin', (e) => { const t = e.target.closest?.('.term'); if (t) showTip(t); else tip.classList.add('hidden'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.classList.add('hidden'); });
 
   $('#modal .close').onclick = closeModal;
   $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };

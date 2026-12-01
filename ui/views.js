@@ -1,7 +1,7 @@
 import { CODES, equity, ensureDay, WEEK1 } from '../core.js';
 import { COURSE, nextWeek } from '../training.js';
 import { levelHtml } from './academy.js';
-import { clearCharts, svgLine } from './charts.js';
+import { clearCharts, svgLine, describeChart } from './charts.js';
 import { cache, quotes, bars, news, chg, ask } from './data.js';
 import { lesson, openCode, setSymbol, run } from './nav.js';
 import { rerender } from './panels/common.js';
@@ -16,18 +16,25 @@ export function panelShell(code, sym, idx) {
   const el = document.createElement('section');
   el.className = 'panel' + (idx === S.focus && S.mode === 'terminal' ? ' focus' : '');
   el.dataset.code = code;
+  const label = `${code}: ${d.symbol ? sym + ' ' : ''}${d.name}`;
+  el.setAttribute('role', 'region');
+  el.setAttribute('aria-label', label);
   el.innerHTML = `<div class="phead"><span class="code">${code}</span><span class="title">${d.symbol ? esc(sym) + ' · ' : ''}${esc(d.name)}</span>
-    <button data-lesson title="30-second lesson">?</button><button data-refresh title="Refresh">↻</button></div><div class="pbody"></div>`;
+    <button data-lesson title="30-second lesson" aria-label="30-second lesson: ${esc(d.name)}">?</button><button data-refresh title="Refresh" aria-label="Refresh ${esc(d.name)}">↻</button></div><div class="pbody" tabindex="0" aria-label="${esc(label)}"></div>`;
   const body = $('.pbody', el);
   $('[data-lesson]', el).onclick = (e) => { e.stopPropagation(); lesson(code); };
   $('[data-refresh]', el).onclick = (e) => { e.stopPropagation(); cache.clear(); rerender(body, code, sym); };
-  if (idx != null) el.querySelector('.phead').onclick = () => { S.focus = idx; save(); document.querySelectorAll('.grid .panel').forEach((p, i) => p.classList.toggle('focus', i === idx)); };
+  if (idx != null) {
+    const focusPanel = () => { if (S.focus === idx) return; S.focus = idx; save(); document.querySelectorAll('.grid .panel').forEach((p, i) => p.classList.toggle('focus', i === idx)); };
+    el.querySelector('.phead').onclick = focusPanel;
+    el.addEventListener('focusin', focusPanel); // keyboard users focus a panel by tabbing into it
+  }
   return { el, body };
 }
 
 export function renderView() {
   clearCharts();
-  document.querySelectorAll('.modes button').forEach((b) => b.classList.toggle('active', b.dataset.mode === S.mode));
+  document.querySelectorAll('.modes button').forEach((b) => { b.classList.toggle('active', b.dataset.mode === S.mode); b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)); });
   const view = $('#view');
   view.innerHTML = '';
   if (S.mode === 'terminal') renderTerminal(view);
@@ -130,7 +137,7 @@ export async function renderSimpleStock(el) {
     <div class="row" style="margin-top:8px"><button data-why>Why did it move?</button><button data-news>News</button><button data-watch>${S.watchlist.includes(sym) ? '★ Watching' : '☆ Watch'}</button>
       <button data-pro style="margin-left:auto">See the pro view →</button></div>
     <div class="kv" style="margin-top:10px"><div>${term('dayrange', 'Day range')}</div><div>${money(s.low)} – ${money(s.high)}</div><div>${term('volume', 'Volume')}</div><div>${big(s.volume)}</div></div>`;
-  try { const d = await bars(sym, '6M'); svgLine($('[data-spark]', el), d.bars.map((b) => b.c)); } catch { $('[data-spark]', el).innerHTML = ''; }
+  try { const d = await bars(sym, '6M'); svgLine($('[data-spark]', el), d.bars.map((b) => b.c)); describeChart($('[data-spark]', el), d.bars, { name: `${sym}, last 6 months`, table: false }); } catch { $('[data-spark]', el).innerHTML = ''; }
   el.onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;

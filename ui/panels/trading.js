@@ -22,7 +22,7 @@ Object.assign(PANELS, {
       <form class="stack" data-ticket style="margin-top:8px">
         <div class="row"><label><input type="radio" name="side" value="buy" ${side === 'buy' ? 'checked' : ''}/> Buy</label><label><input type="radio" name="side" value="sell" ${side === 'sell' ? 'checked' : ''}/> Sell</label></div>
         <div class="row"><label>Amount <input name="amt" type="number" min="0" step="any" value="${opt.qty || ''}" style="width:100px" required /></label>
-          <select name="unit"><option value="shares">shares</option><option value="dollars">dollars</option></select></div>
+          <select name="unit" aria-label="Amount is in"><option value="shares">shares</option><option value="dollars">dollars</option></select></div>
         <div class="row"><label>Type <select name="type"><option value="market">${'Market'}</option><option value="limit">Limit</option></select></label>
           <label data-lim class="hidden">${term('limit', 'Limit')} $<input name="limit" type="number" step="0.01" style="width:90px" /></label></div>
         <div class="row" data-stoprow><label>${term('stop', 'Stop')} $<input name="stop" type="number" step="0.01" placeholder="optional" style="width:100px" /></label></div>
@@ -100,7 +100,7 @@ Object.assign(PANELS, {
     const fills = [...S.acct.fills].reverse().slice(0, 50);
     body.innerHTML = `<div class="kv"><div>Closed trades</div><div>${st.trades}</div><div>${term('winrate', 'Win rate')}</div><div>${st.trades ? (st.winRate * 100).toFixed(0) + '%' : '—'}</div>
       <div>Average win</div><div>${money(st.avgWin)}</div><div>Average loss</div><div>${money(st.avgLoss)}</div>
-      <div>${term('expectancy', 'Expectancy')}</div><div>${st.trades ? money(st.expectancy) : '—'}</div><div>${term('realized', 'Realized P&L')}</div><div>${money(st.total)}</div></div>
+      <div>${term('expectancy', 'Expectancy')}</div><div>${st.trades ? signed(st.expectancy) : '—'}</div><div>${term('realized', 'Realized P&L')}</div><div>${signed(st.total)}</div></div>
       ${st.trades < 20 ? '<p class="muted" style="font-size:12px">Fewer than 20 closed trades: these stats are still mostly luck.</p>' : ''}
       <h4 style="margin:10px 0 4px">Fills</h4>
       ${fills.length ? fills.map((f) => `<div class="news-item"><div class="row"><b class="mono">${f.side.toUpperCase()} ${num(f.qty, 2)} ${f.symbol}</b><span class="mono">@ ${money(f.price)}</span>${f.realized != null ? signed(f.realized) : ''}<span class="muted" style="margin-left:auto">${new Date(f.time).toLocaleString()}</span></div>

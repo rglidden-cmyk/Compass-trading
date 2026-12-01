@@ -11,8 +11,11 @@ export const big = (x) => {
   const s = a >= 1e12 ? (a / 1e12).toFixed(2) + 'T' : a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'K' : a.toFixed(0);
   return (x < 0 ? '-' : '') + s;
 };
-export const pct = (x) => (x == null || isNaN(x) ? '<span>—</span>' : `<span class="${x > 0 ? 'up' : x < 0 ? 'down' : 'flat'}">${Math.abs(x).toFixed(2)}%</span>`);
-export const signed = (x) => (x == null || isNaN(x) ? '—' : `<span class="${x > 0 ? 'up' : x < 0 ? 'down' : 'flat'}">${money(Math.abs(x))}</span>`);
+/** Leading sign for a change: "+", a true minus "−", or nothing for zero. Colour is never the only cue (WCAG 1.4.1). */
+export const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '');
+const dir = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : 'flat');
+export const pct = (x) => (x == null || isNaN(x) ? '<span>—</span>' : `<span class="${dir(x)}">${sign(+x.toFixed(2))}${Math.abs(x).toFixed(2)}%</span>`);
+export const signed = (x) => (x == null || isNaN(x) ? '—' : `<span class="${dir(x)}">${sign(+x.toFixed(2))}${money(Math.abs(x))}</span>`);
 export const term = (key, label) => `<span class="term" data-term="${key}">${label}</span>`;
 export const ago = (iso) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);

@@ -1,10 +1,10 @@
 import { STRATEGIES, backtest, splitTest, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
-import { clearCharts, svgLine, makeChart, addCandles, C } from './charts.js';
+import { clearCharts, svgLine, makeChart, addCandles, describeChart, C } from './charts.js';
 import { bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { track } from './practice.js';
 import { MYSTERY_POOL, S, live, save } from './state.js';
-import { $, esc, money, pct, term } from './util.js';
+import { $, esc, money, pct, sign, term } from './util.js';
 
 // ------------------------------------------------------------------ Strategy Lab: try past techniques and algorithms
 export const PARAM_LABELS = { fast: 'Fast period', slow: 'Slow period', signal: 'Signal period', rsiN: 'RSI period', entry: 'Buy when RSI below', exitN: 'Exit average', trendN: 'Trend average', entryN: 'Breakout days', n: 'Period', k: 'Band width (std devs)', lookback: 'Lookback (days)', every: 'Check every (days)' };
@@ -121,6 +121,7 @@ export function renderBtResult(out, bt) {
   const m = res.metrics, h = res.bhMetrics;
   const row = (label, a, b, fmt, better) => `<tr><td>${label}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td>${a == null || b == null ? '' : better(a, b) ? '<span class="up">strategy</span>' : '<span class="muted">buy &amp; hold</span>'}</td></tr>`;
   const p1 = (x) => (x == null ? '—' : x.toFixed(1) + '%');
+  const s1 = (x) => (x == null ? '—' : sign(+x.toFixed(1)) + Math.abs(x).toFixed(1) + '%'); // returns carry a +/− sign
   const sp = split;
   const segRow = (label, s) => (s.strat ? `<tr><td>${label}</td><td>${pct(s.strat.totalPct)}</td><td>${pct(s.bh.totalPct)}</td></tr>` : '');
   const trades = res.trades.slice(-14).reverse();
@@ -131,8 +132,8 @@ export function renderBtResult(out, bt) {
       <div class="bt-chart small" data-bteq></div>
       <div class="muted" style="font-size:12px"><span style="color:#4ea1ff">━</span> strategy account &nbsp; <span style="color:#8b96a5">━</span> buy &amp; hold, both starting at $10,000</div>
       <table><tr><th>Result</th><th>Strategy</th><th>Buy &amp; hold</th><th>Better</th></tr>
-        ${row('Total return', m.totalPct, h.totalPct, p1, (a, b) => a > b)}
-        ${row('Yearly return', m.cagrPct, h.cagrPct, p1, (a, b) => a > b)}
+        ${row('Total return', m.totalPct, h.totalPct, s1, (a, b) => a > b)}
+        ${row('Yearly return', m.cagrPct, h.cagrPct, s1, (a, b) => a > b)}
         ${row(term('maxdd', 'Worst drop'), m.maxDDPct, h.maxDDPct, p1, (a, b) => a < b)}
         ${row(term('sharpe', 'Sharpe ratio'), m.sharpe, h.sharpe, (x) => x.toFixed(2), (a, b) => a > b)}
         <tr><td>Trades</td><td class="mono">${m.trades}</td><td class="mono">1</td><td></td></tr>
@@ -160,6 +161,8 @@ export function drawBtCharts(out, bt, upto) {
   const priceEl = $('[data-btprice]', out);
   const eqEl = $('[data-bteq]', out);
   const from = bt.res.start;
+  describeChart(priceEl, B.slice(from), { name: `${bt.sym} price with this strategy's trades` });
+  describeChart(eqEl, bt.res.curve.slice(from, upto + 1).map((c, k) => ({ t: bt.bars[from + k].t, c })), { name: 'Strategy account, starting at $10,000', valueLabel: 'Account value', cell: (x) => x.toFixed(2) });
   if (!LWC) {
     svgLine(priceEl, B.map((b) => b.c));
     svgLine(eqEl, bt.res.curve.slice(from, upto + 1));
@@ -191,10 +194,10 @@ export function watchBt(out, bt) {
   clearCharts(out);
   const card = $('.card', out);
   card.innerHTML = `<div class="row"><b>Watching ${esc(STRATEGIES[bt.res.key].name)} trade ${esc(bt.sym)}</b>
-      <span class="muted" data-wdate></span><span style="margin-left:auto" class="row"><select data-wspeed><option value="10">Slow</option><option value="30" selected>Medium</option><option value="90">Fast</option></select>
+      <span class="muted" data-wdate></span><span style="margin-left:auto" class="row"><select data-wspeed aria-label="Playback speed"><option value="10">Slow</option><option value="30" selected>Medium</option><option value="90">Fast</option></select>
       <button data-wpause>Pause</button><button data-wend>Skip to results</button></span></div>
     <div class="bt-chart" data-btprice></div><div class="bt-chart small" data-bteq></div>
-    <div class="card" style="margin-top:8px" data-wsay><span class="muted">Waiting for the first signal…</span></div>`;
+    <div class="card" style="margin-top:8px" data-wsay aria-live="polite"><span class="muted">Waiting for the first signal…</span></div>`;
   let i = Math.min(bt.res.start + 20, bt.bars.length - 1);
   const ch = drawBtCharts(out, bt, i);
   const byBar = new Map(bt.res.trades.map((t) => [t.i, t]));

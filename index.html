@@ -15,6 +15,7 @@
   <script type="module" src="/main.js"></script>
 </head>
 <body>
+  <a class="skip" href="#view">Skip to main content</a>
   <header class="top">
     <div class="brand"><span class="mark" aria-hidden="true"></span>Compass<span class="beta">beta</span></div>
     <nav class="modes" aria-label="Mode">
@@ -33,14 +34,14 @@
     </div>
   </header>
   <div id="banner" class="banner hidden"></div>
-  <main id="view" class="view"></main>
+  <main id="view" class="view" tabindex="-1"></main>
   <footer class="foot">
     Educational beta with simulated paper money. Not investment advice.
     Data: Alpaca (IEX feed) and SEC EDGAR. Press <kbd>/</kbd> for the command line, <kbd>?</kbd> for a lesson.
     <a href="#" id="resetLink">Reset paper account</a>
   </footer>
   <div id="tip" class="tip hidden" role="tooltip"></div>
-  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-card">
       <div class="modal-head"><strong id="modalTitle"></strong><button class="close" aria-label="Close">×</button></div>
       <div class="modal-body" id="modalBody"></div>

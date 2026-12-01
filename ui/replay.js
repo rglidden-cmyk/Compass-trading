@@ -1,5 +1,5 @@
 import { sma, equity, newReplay, replayStep, replayTrade, replayReport, replayLessons, replayPrice } from '../core.js';
-import { clearCharts, svgLine, makeChart, addCandles, C } from './charts.js';
+import { clearCharts, svgLine, makeChart, addCandles, describeChart, etTime, C } from './charts.js';
 import { api, bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { SCENARIOS } from '../scenarios.js';
@@ -130,7 +130,7 @@ export function renderReplaySession(body, rp) {
           <label>${term('stop', 'Stop')} $<input name="stop" type="number" step="0.01" style="width:90px" placeholder="optional" /></label></div>
         <div class="muted" style="font-size:12px" data-size></div>
         <div class="row"><button class="buy" data-act="buy">Buy at this close</button><button class="sell" data-act="sell">Sell all</button></div>
-        <div class="msgs" data-rmsg></div>
+        <div class="msgs" data-rmsg aria-live="polite"></div>
       </form>
       <div class="card" data-rnote><b>How to practice</b><p class="muted" style="margin:6px 0 0">Before each step, decide: would I enter, stay, or exit here, and why? Write the reason in one line. Hindsight is the enemy; this screen hides it.</p></div>
     </div>
@@ -180,7 +180,16 @@ export function renderReplaySession(body, rp) {
   form.onsubmit = (e) => e.preventDefault();
 }
 
+/** Text alternative for the replay chart: only the candles already shown, and no dates or name in Mystery mode. */
+export function describeReplay(rp, el) {
+  const r = rp.r;
+  const when = rp.kind === 'day' ? (rp.mystery ? (b) => etTime(b).replace(/^.*?, /, '') : etTime)
+    : rp.mystery ? (_, k) => `day ${k - r.startIdx}` : undefined;
+  describeChart(el, r.bars.slice(0, r.i + 1), { name: `${rp.mystery ? 'Mystery stock' : rp.sym} price so far`, when });
+}
+
 export function drawReplayChart(rp, el) {
+  describeReplay(rp, el);
   const r = rp.r;
   const shown = r.bars.slice(0, r.i + 1);
   const LWC = window.LightweightCharts;
@@ -240,6 +249,7 @@ export function stepReplay(body, rp, n) {
     if (fills.length) toast(fills.map((f) => `${f.orderType === 'stop' ? 'Stop hit' : 'Filled'}: ${f.side} ${num(f.qty, 0)} at ${money(f.price)}`).join('<br>'));
   }
   if (!rp.series) svgLine($('[data-rchart]', body), r.bars.slice(0, r.i + 1).map((b) => b.c));
+  describeReplay(rp, $('[data-rchart]', body));
   updateReplaySide(body, rp);
   if (r.done) finishReplay(body, rp);
 }

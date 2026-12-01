@@ -1,6 +1,8 @@
 // Charts: one themed factory for every TradingView chart, a registry of live charts for re-theming, and SVG fallbacks.
 import { sma } from '../core.js';
 import { chartOptions } from '../themes.js';
+import { chartSummary, chartRows } from '../chartinfo.js';
+import { esc } from './util.js';
 import { theme } from './theme.js';
 import { live } from './state.js';
 
@@ -37,6 +39,48 @@ export function retheme() {
       rec.candles.forEach((s) => s.applyOptions({ upColor: t.up, downColor: t.down, wickUpColor: t.up, wickDownColor: t.down }));
     } catch { live.charts.delete(rec); }
   }
+}
+
+/** "Mar 15, 10:05 AM ET": label for an intraday bar. */
+export const etTime = (b) => new Date(b.t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+
+/**
+ * Give a chart a text alternative: an aria-label summary and, unless table is false,
+ * a "Show data table" toggle placed right after it. Safe to call again on every update.
+ * opts: name, when(bar, i), fmt(number) for the summary; table (default true).
+ */
+export function describeChart(el, bars, opts = {}) {
+  if (!el) return;
+  el.setAttribute('role', 'figure'); // not "img": the chart library renders a focusable link inside
+  el.setAttribute('aria-label', chartSummary(bars, opts));
+  if (opts.table === false) return;
+  let box = el.nextElementSibling;
+  if (!box || !box.classList.contains('chart-a11y')) {
+    box = document.createElement('div');
+    box.className = 'chart-a11y';
+    box.innerHTML = '<button type="button" class="link" data-dtable aria-expanded="false">Show data table</button><div class="dtable hidden" tabindex="0" role="region" aria-label="Chart data"></div>';
+    el.after(box);
+    const btn = box.querySelector('[data-dtable]');
+    btn.setAttribute('aria-controls', (box.querySelector('.dtable').id = 'dt' + Math.random().toString(36).slice(2, 8)));
+    btn.onclick = () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Hide data table' : 'Show data table';
+      box.querySelector('.dtable').classList.toggle('hidden', !open);
+      if (open) renderTable(box);
+    };
+  }
+  box._chart = { bars, opts };
+  if (box.querySelector('[data-dtable]').getAttribute('aria-expanded') === 'true') renderTable(box);
+}
+
+function renderTable(box) {
+  const { bars, opts } = box._chart;
+  const t = chartRows(bars, { when: opts.when, fmt: opts.cell });
+  const head = t.ohlc ? ['When', 'Open', 'High', 'Low', 'Close', 'Volume'] : ['When', opts.valueLabel || 'Value'];
+  box.querySelector('.dtable').innerHTML = `<table><caption class="muted">${t.shown < t.total ? `Latest ${t.shown} of ${t.total} points, newest first` : `${t.total} points, newest first`}</caption>
+    <thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+    <tbody>${t.rows.map((r) => `<tr>${r.map((c, k) => (k ? `<td class="mono">${esc(c)}</td>` : `<th scope="row" class="mono">${esc(c)}</th>`)).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 export function clearCharts(root) {
