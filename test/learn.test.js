@@ -84,7 +84,8 @@ test('boosted stumps learn a threshold the logistic model would blur, and walk-f
   assert.equal(imp[0].key, 'vs50');
   const wf = walkForward(demoBars('BLEND', '1Day', 900, NOW));
   const t = wf.prob.length - 1;
-  assert.ok(Math.abs(wf.prob[t] - (wf.probLin[t] + wf.probGbm[t]) / 2) < 1e-12);
+  assert.ok(Math.abs(wf.probRaw[t] - (wf.probLin[t] + wf.probGbm[t]) / 2) < 1e-12);
+  assert.ok(wf.prob[t] > 0 && wf.prob[t] < 1, 'calibrated probability');
   assert.ok(wf.linScorecard && wf.gbmScorecard);
 });
 
@@ -96,4 +97,32 @@ test('worker jobs: counsel and optimize run off the main thread and survive stru
   assert.ok(c.ml && c.ml.models.boosted && c.plan);
   const o = runJob({ type: 'optimize', bars, key: 'faber', opt: {} });
   assert.deepEqual(structuredClone(o), o);
+});
+
+test('Platt calibration only uses earlier scored predictions and keeps the ranking', async () => {
+  const { fitPlatt, calibrate } = await import('../learn.js');
+  assert.equal(fitPlatt([0.6, 0.4], [1, 0]), null, 'too few pairs');
+  // Overconfident predictions: says 80% but is right only 60% of the time.
+  const ps = [], ys = [];
+  for (let i = 0; i < 400; i++) { const hi = i % 2 === 0; ps.push(hi ? 0.8 : 0.2); ys.push(hi ? (i % 10 < 6 ? 1 : 0) : (i % 10 < 4 ? 1 : 0)); }
+  const cal = fitPlatt(ps, ys);
+  assert.ok(cal && cal.a > 0);
+  assert.ok(Math.abs(calibrate(cal, 0.8) - 0.6) < 0.05 && calibrate(cal, 0.8) > calibrate(cal, 0.2));
+  const bars = demoBars('CALI', '1Day', 900, NOW);
+  const a = walkForward(bars);
+  const changed = bars.map((b, i) => (i > 700 ? { ...b, c: b.c * 2, o: b.o * 2, h: b.h * 2, l: b.l * 2 } : b));
+  assert.deepEqual(walkForward(changed).prob.slice(0, 701), a.prob.slice(0, 701), 'calibration never peeks ahead');
+});
+
+test('the counsel score replays as a strategy with no look-ahead, and the counsel reports its track record', async () => {
+  const { counselSeries } = await import('../strategies.js');
+  const bars = demoBars('TRACK', '1Day', 1000, NOW);
+  const a = counselSeries(bars, { h: 20 }).score;
+  const changed = bars.map((b, i) => (i > 800 ? { ...b, c: b.c * 2, o: b.o * 2, h: b.h * 2, l: b.l * 2 } : b));
+  assert.deepEqual(counselSeries(changed, { h: 20 }).score.slice(0, 801), a.slice(0, 801));
+  assert.ok(a.filter((x) => x != null).every((x) => x >= -100 && x <= 100));
+  const r = counsel(bars, { account: 100000 });
+  assert.ok(r.track && r.track.outSample.strat && typeof r.track.long === 'boolean');
+  assert.ok(!r.poll.rows.some((x) => x.key === 'counselScore'), 'the counsel never polls itself');
+  assert.ok(r.plan.volScale > 0 && r.plan.volScale <= 1);
 });

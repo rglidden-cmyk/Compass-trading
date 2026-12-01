@@ -19,6 +19,9 @@ export const FEATURES = [
   ['volRatio', 'Volatility vs its yearly norm'],
   ['adx', 'ADX trend strength'],
   ['offHigh', 'Distance from 52-week high'],
+  ['ret3m', '3-month return'],
+  ['riskAdj', '1-year return per unit of volatility'],
+  ['volume', 'Volume vs its yearly norm'],
 ];
 export const WARMUP = 253;
 
@@ -31,6 +34,8 @@ export function features(bars) {
   const sig = ema(m.map((v) => v ?? 0), 9);
   const v20 = realizedVol(c, 20), v252 = realizedVol(c, 252);
   const ad = adx(bars, 14).adx;
+  const lv = bars.map((b) => Math.log(1 + Math.max(0, b.v || 0)));
+  const lv20 = sma(lv, 20), lv252 = sma(lv, 252);
   const out = new Array(c.length).fill(null);
   let hi = -Infinity;
   const hiQ = []; // monotonic queue for the rolling 252-day high
@@ -53,6 +58,9 @@ export function features(bars) {
       v20[i] / v252[i] - 1,
       ad[i] / 100,
       c[i] / hi - 1,
+      c[i] / c[i - 63] - 1,
+      (c[i] / c[i - 252] - 1) / Math.max(0.05, v252[i]),
+      lv20[i] != null && lv252[i] != null ? lv20[i] - lv252[i] : 0,
     ];
   }
   return out;
@@ -195,6 +203,20 @@ export function scorecard(probs, fwd, threshold = 0.5) {
   };
 }
 
+/**
+ * Platt scaling: fit p' = σ(a · logit(p) + b) on past (prediction, outcome) pairs, so "60%" means up about 60%
+ * of the time. Returns null with too few pairs or a degenerate fit.
+ */
+export function fitPlatt(ps, ys) {
+  if (ps.length < 120 || !ys.some((v) => v) || ys.every((v) => v)) return null; // need both outcomes
+  const X = ps.map((p) => [Math.log(Math.max(1e-6, p) / Math.max(1e-6, 1 - p))]);
+  const m = fitLogistic(X, ys, { l2: 0.01, iters: 200, lr: 0.5 });
+  // Undo the standardisation so a and b act on the raw logit.
+  const a = m.w[0] / m.std[0], b = m.b - (m.w[0] * m.mean[0]) / m.std[0];
+  return a > 0 ? { a, b } : null; // a calibration that flips the ranking is noise: keep the raw probability
+}
+export const calibrate = (cal, p) => (cal ? sigmoid(cal.a * Math.log(Math.max(1e-6, p) / Math.max(1e-6, 1 - p)) + cal.b) : p);
+
 const wfCache = new WeakMap();
 
 /**
@@ -203,15 +225,15 @@ const wfCache = new WeakMap();
  * Returns { prob[], fwd[], refits, start, scorecard, model (the latest fit), importance }.
  */
 export function walkForward(bars, opt = {}) {
-  const o = { h: 20, step: 21, gbmStep: 63, minTrain: 252, window: 0, l2: 0.05, iters: 200, gbm: true, ...opt };
+  const o = { h: 20, step: 21, gbmStep: 63, minTrain: 252, window: 0, l2: 0.05, iters: 200, gbm: true, calibrate: true, ...opt };
   const key = JSON.stringify(o);
   const hit = wfCache.get(bars)?.[key];
   if (hit) return hit;
   const F = features(bars);
   const c = bars.map((b) => b.c);
   const fwd = c.map((_, i) => forward(c, i, o.h));
-  const prob = new Array(c.length).fill(null), probLin = new Array(c.length).fill(null), probGbm = new Array(c.length).fill(null);
-  let model = null, gbm = null, refits = 0, start = null;
+  const prob = new Array(c.length).fill(null), probLin = new Array(c.length).fill(null), probGbm = new Array(c.length).fill(null), probRaw = new Array(c.length).fill(null);
+  let model = null, gbm = null, cal = null, refits = 0, start = null;
   for (let t = WARMUP; t < c.length; t++) {
     if (model == null || (t - start) % o.step === 0) {
       const lastKnown = t - o.h; // sample i is usable only if i + h <= t
@@ -221,6 +243,12 @@ export function walkForward(bars, opt = {}) {
       if (X.length >= o.minTrain && y.some((v) => v) && y.some((v) => !v)) {
         model = fitLogistic(X, y, o);
         if (o.gbm && (gbm == null || (t - start) % o.gbmStep === 0)) gbm = fitGBM(X, y, o);
+        // Calibrate on earlier out-of-sample predictions whose outcomes are known by t (never on training fits).
+        if (o.calibrate) {
+          const ps = [], ys = [];
+          for (let i = from; i <= lastKnown; i++) if (probRaw[i] != null && fwd[i] != null) { ps.push(probRaw[i]); ys.push(fwd[i] > 0 ? 1 : 0); }
+          cal = fitPlatt(ps, ys);
+        }
         refits++;
         if (start == null) start = t;
       } else if (model == null) continue;
@@ -228,11 +256,12 @@ export function walkForward(bars, opt = {}) {
     if (F[t]) {
       probLin[t] = predict(model, F[t]);
       if (gbm) probGbm[t] = predictGBM(gbm, F[t]);
-      prob[t] = gbm ? (probLin[t] + probGbm[t]) / 2 : probLin[t];
+      probRaw[t] = gbm ? (probLin[t] + probGbm[t]) / 2 : probLin[t];
+      prob[t] = calibrate(cal, probRaw[t]);
     }
   }
   const res = {
-    prob, probLin, probGbm, fwd, refits, start, model, gbm, h: o.h,
+    prob, probRaw, probLin, probGbm, fwd, refits, start, model, gbm, calibration: cal, h: o.h,
     scorecard: scorecard(prob, fwd), linScorecard: scorecard(probLin, fwd), gbmScorecard: gbm ? scorecard(probGbm, fwd) : null,
     importance: model ? importance(model) : [], gbmImportance: gbm ? gbmImportance(gbm) : [],
   };

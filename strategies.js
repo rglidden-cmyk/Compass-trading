@@ -1,6 +1,7 @@
 // Compass Strategy Lab - backtest classic trading techniques on past data. Pure logic, shared with tests.
 import { sma, rsi } from './core.js';
-import { walkForward } from './learn.js';
+import { walkForward, auc } from './learn.js';
+import { prepareCore, coreFactors, mlFactor, skillFromAuc, combine } from './factors.js';
 
 export function ema(values, n) {
   const out = new Array(values.length).fill(null);
@@ -339,10 +340,10 @@ export const STRATEGIES = {
     },
   },
   ml: {
-    name: 'Compass ML (walk-forward logistic model)', ref: 'Compass machine learning: 12 features, refit monthly',
+    name: 'Compass ML (walk-forward logistic + boosted model)', ref: 'Compass machine learning: 15 features, refit monthly, calibrated',
     params: { h: 20, entry: 0.55, exit: 0.45, step: 21 },
     labels: { h: 'Predict this many days ahead', entry: 'Buy when P(up) above', exit: 'Sell when P(up) below', step: 'Refit every (days)' },
-    desc: 'A logistic-regression model learns from 12 features (trend, momentum, RSI, MACD, volatility, ADX, distance from the high) whether the stock was higher 20 days later. It is refit every month on only the outcomes known by then, so every prediction is out of sample. Buy when the probability of "up" is high, sell when it drops.',
+    desc: 'A logistic regression and gradient-boosted stumps learn from 15 features (trend, momentum, RSI, MACD, volatility, ADX, distance from the high, volume, risk-adjusted return) whether the stock was higher 20 days later. They are refit on only the outcomes known by then, averaged, and calibrated on earlier predictions, so every probability is out of sample. Buy when the odds of "up" are high, sell when they drop.',
     prepare: (b, p) => ({ prob: walkForward(b, { h: p.h, step: p.step }).prob }),
     warmup: (p) => 253 + 252 + (p.h || 20),
     signal: (c, i, long, p) => {
@@ -380,6 +381,21 @@ export const STRATEGIES = {
       return null;
     },
   },
+  counselScore: {
+    name: 'Compass Counsel score (the counsel, replayed)', ref: 'Compass: the trading counsel\'s own factors, every day of the history',
+    params: { entry: 20, exit: 0, h: 20 },
+    labels: { entry: 'Buy when the score is at least', exit: 'Sell when the score falls below', h: 'ML horizon (days)' },
+    desc: 'The trading counsel\'s score (trend, momentum, mean reversion, volatility regime and the ML model, weighted by its proven skill) recomputed at every close with only the data known then. Buy at a long bias (+20), sell when it turns negative. This is how you check whether the counsel itself has an edge. The strategy poll is left out here, since it would need 19 backtests per day.',
+    prepare: (b, p) => counselSeries(b, p),
+    warmup: (p) => 253 + 252 + (p.h || 20),
+    signal: (c, i, long, p) => {
+      const sc = c.score[i];
+      if (sc == null) return null;
+      if (!long && sc >= p.entry) return { action: 'buy', reason: `Counsel score ${sc >= 0 ? '+' : '−'}${Math.abs(sc)} (at least +${p.entry}): ${c.why(i)}.` };
+      if (long && sc < p.exit) return { action: 'sell', reason: `Counsel score fell to ${sc >= 0 ? '+' : '−'}${Math.abs(sc)}: ${c.why(i)}.` };
+      return null;
+    },
+  },
   custom: {
     name: 'Build your own rule', ref: 'Your idea', params: {},
     desc: 'Combine an indicator, a condition and a level for entry and exit. Every rule is tested the same honest way.',
@@ -393,6 +409,33 @@ export const STRATEGIES = {
   },
 };
 
+// ------------------------------------------------------------------ the counsel score over history
+/** The counsel's score at every bar, using only data known at that bar (ML skill from predictions already scored). */
+export function counselSeries(b, p) {
+  const core = prepareCore(b);
+  const wf = walkForward(b, { h: p.h });
+  const score = new Array(b.length).fill(null);
+  let skill = 0, aucNow = null;
+  for (let i = 0; i < b.length; i++) {
+    if (wf.prob[i] == null) continue;
+    if (i % 21 === 0) {
+      const ps = [], ys = [];
+      for (let k = 0; k + p.h <= i; k++) if (wf.prob[k] != null) { ps.push(wf.prob[k]); ys.push(wf.fwd[k] > 0 ? 1 : 0); }
+      aucNow = ps.length >= 60 ? auc(ps, ys) : null;
+      skill = skillFromAuc(aucNow);
+    }
+    const f = coreFactors(core, i);
+    f.ml = mlFactor(wf.prob[i], skill, p.h, aucNow);
+    score[i] = combine(f);
+  }
+  const why = (i) => {
+    const f = coreFactors(core, i);
+    const top = Object.entries(f).sort((x, y) => Math.abs(y[1].score) - Math.abs(x[1].score))[0];
+    return top ? top[1].text.replace(/\.$/, '') : 'no factors';
+  };
+  return { score, why };
+}
+
 // ------------------------------------------------------------------ honest optimizer
 /** Candidate values around a default: integers stay whole and at least 1; fractions keep two decimals. */
 export function candidates(v) {
@@ -400,7 +443,7 @@ export function candidates(v) {
   const out = mult.map((m) => (Number.isInteger(v) ? Math.max(1, Math.round(v * m)) : +(v * m).toFixed(2)));
   return [...new Set(out)];
 }
-export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble']);
+export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble', 'counselScore']);
 
 /**
  * Tune a strategy's settings on the first 70% of the history only (one pass of coordinate search, maximising
@@ -492,9 +535,10 @@ export const FORMULAS = {
   ichimoku: 'Conversion = (9-day high + low) ÷ 2, base = 26-day, cloud = spans from 26 bars ago. Buy when close > cloud top and conversion > base; sell when close < cloud bottom.',
   williams: '%R = (highest high₁₄ − close) ÷ (high₁₄ − low₁₄) × −100. Above SMA₂₀₀: buy when %R < −90; sell when %R > −20.',
   compass: 'Votes: [close > SMA₂₀₀] + [close₂₁ days ago ÷ close₂₅₂ days ago > 1] + [EMA₂₀ > EMA₅₀] + [σ₂₀ ÷ σ₂₅₂ ≤ 1.3], where σₙ = std of daily log returns × √252. Buy at ≥ 3 votes; sell at ≤ 1.',
-  ml: 'P(up) = σ(b + Σ wⱼ zⱼ), zⱼ = standardised feature j (12 features); w fit by L2 logistic regression on samples i with i + h ≤ t, refit every 21 days. Buy when P > 0.55; sell when P < 0.45.',
+  ml: 'P = Platt(½ σ(b + Σ wⱼ zⱼ) + ½ σ(b₀ + Σ stumps)), zⱼ = standardised feature j (15 features); trained on samples i with i + h ≤ t (logistic refit every 21 days, stumps every 63); Platt fit on earlier out-of-sample predictions. Buy when P > 0.55; sell when P < 0.45.',
   regime: 'Trending if ADX₁₄ ≥ 20: hold while close > SMA₂₀₀ and EMA₂₀ > EMA₅₀. Ranging: buy when RSI₂ < 10 and close > SMA₂₀₀, sell when close > SMA₅. Always exit when σ₂₀ ÷ σ₂₅₂ > 1.5.',
   superEnsemble: 'Votes: [Composite ≥ 3 of 4] + [ML P(up) > 0.55] + [close > SMA₂₀₀ and EMA₂₀ > EMA₅₀ and σ₂₀ ÷ σ₂₅₂ ≤ 1.5]. Buy at ≥ 2; sell at 0, or at 1 with close < SMA₂₀₀.',
+  counselScore: 'Score = 100 × Σ wₖ fₖ ÷ Σ wₖ over trend (0.2), momentum (0.2), ML (0.2), volatility (0.12), mean reversion (0.08), each fₖ in [−1, 1] as in the counsel; ML skill from the AUC of predictions already scored. Buy at ≥ +20; sell below 0.',
   custom: 'Your entry rule and exit rule, each "indicator A [above | below | crosses above | crosses below] indicator B".',
 };
 

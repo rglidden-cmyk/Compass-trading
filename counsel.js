@@ -5,6 +5,9 @@ import { sma, rsi } from './core.js';
 import { ema, atr, adx, realizedVol, compassVotes, STRATEGIES, backtest, splitTest, regimeAt, superVotes } from './strategies.js';
 import { walkForward, features, predictBoth, explain, FEATURES } from './learn.js';
 import { MODEL } from './model.js';
+import { clamp, WEIGHTS, stanceFor, prepareCore, coreFactors, mlFactor, skillFromAuc, combine } from './factors.js';
+
+export { WEIGHTS, stanceFor };
 
 /** Small seeded RNG (mulberry32), for reproducible tests and random replay dates. */
 export function rng(seed = Date.now()) {
@@ -34,32 +37,18 @@ export function positionSize({ account, riskPct, entry, stop, maxPct = 100 }) {
 export const expectancy = (winRate, avgWin, avgLoss) => winRate * avgWin - (1 - winRate) * avgLoss;
 
 // Strategies the counsel polls. Buy-and-hold is the benchmark, not a vote; custom rules have no fixed meaning.
-export const COUNSEL_STRATEGIES = Object.keys(STRATEGIES).filter((k) => k !== 'buyhold' && k !== 'custom');
+// The counsel's own score replays as a strategy; it is shown as a track record, not polled (it would vote for itself).
+export const COUNSEL_STRATEGIES = Object.keys(STRATEGIES).filter((k) => k !== 'buyhold' && k !== 'custom' && k !== 'counselScore');
 
-const clamp = (x, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
 const pct = (a, b) => (a != null && b ? (a / b - 1) * 100 : null);
-
-/** Stance thresholds on the -100..+100 score. Long-only: the bearish side means "stay in cash". */
-export function stanceFor(score) {
-  if (score >= 50) return { key: 'strong-long', label: 'Strong long bias', size: 1 };
-  if (score >= 20) return { key: 'long', label: 'Long bias', size: 0.5 };
-  if (score > -20) return { key: 'neutral', label: 'Neutral: no edge', size: 0 };
-  if (score > -50) return { key: 'defensive', label: 'Defensive: favour cash', size: 0 };
-  return { key: 'strong-defensive', label: 'Strongly defensive: stay in cash', size: 0 };
-}
-
-// Factor weights: trend and momentum carry most evidence in the research the strategies cite; mean reversion and
-// volatility act as timing and risk adjustments; the strategy poll is the ensemble's own vote; the ML model's
-// weight is scaled down by its own out-of-sample skill, so a model that can't beat a coin flip barely counts.
-export const WEIGHTS = { trend: 0.2, momentum: 0.2, strategies: 0.2, ml: 0.2, volatility: 0.12, meanReversion: 0.08 };
 
 /**
  * opt: { account = 100000, riskPct = 1, maxPositionPct = 20, atrStop = 2, rewardR = 2, strategies = true, ml = true, model = MODEL }
  * Returns null with fewer than 60 bars. Factors that need more history than exists are left out of the score.
  */
 export function counsel(bars, opt = {}) {
-  const o = { account: 100000, riskPct: 1, maxPositionPct: 20, atrStop: 2, rewardR: 2, strategies: true, ml: true, model: MODEL, ...opt };
+  const o = { account: 100000, riskPct: 1, maxPositionPct: 20, atrStop: 2, rewardR: 2, strategies: true, ml: true, model: MODEL, volTarget: 0.3, track: true, ...opt };
   if (!Array.isArray(bars) || bars.length < 60) return null;
   const c = bars.map((b) => b.c);
   const n = c.length - 1;
@@ -95,33 +84,7 @@ export function counsel(bars, opt = {}) {
     sharpe1Y: sd > 0 ? (mean / sd) * Math.sqrt(252) : 0,
   };
 
-  const factors = {};
-  // Trend: where price sits against its averages, and whether the averages agree.
-  if (s50 != null) {
-    let t = px > s50 ? 0.35 : -0.35;
-    if (s200 != null) { t += px > s200 ? 0.35 : -0.35; t += s50 > s200 ? 0.3 : -0.3; } else t *= 2;
-    if (adxNow != null && adxNow < 20) t *= 0.6; // weak trend strength: trust the direction less
-    factors.trend = { score: clamp(t), text: `Price ${px > s50 ? 'above' : 'below'} its 50-day average${s200 != null ? `, ${px > s200 ? 'above' : 'below'} its 200-day, 50-day ${s50 > s200 ? 'above' : 'below'} 200-day` : ''}${adxNow != null ? `; ADX ${adxNow.toFixed(0)} (${adxNow >= 25 ? 'strong' : adxNow >= 20 ? 'moderate' : 'weak'} trend)` : ''}.` };
-  }
-  // Momentum: 12-1 month return (the classic factor), MACD for the short-term turn.
-  if (mom != null || macdHist != null) {
-    let m = 0;
-    if (mom != null) m += clamp(mom / 0.3) * 0.7;
-    if (macdHist != null) m += (macdHist > 0 ? 0.3 : -0.3);
-    if (mom == null) m = clamp(m / 0.3 * 0.6);
-    factors.momentum = { score: clamp(m), text: `${mom != null ? `12-1 month momentum ${mom >= 0 ? '+' : '−'}${Math.abs(mom * 100).toFixed(1)}%` : 'Not enough history for 12-month momentum'}; MACD ${macdHist != null && macdHist > 0 ? 'above' : 'below'} its signal line.` };
-  }
-  // Mean reversion: short-term stretch. Oversold inside an uptrend scores positive; overbought scores negative.
-  if (rsi14 != null) {
-    let r = rsi14 < 30 ? 0.8 : rsi14 < 40 ? 0.35 : rsi14 > 75 ? -0.8 : rsi14 > 65 ? -0.35 : 0;
-    if (r > 0 && s200 != null && px < s200) r *= 0.4; // dips in a downtrend fail more often
-    factors.meanReversion = { score: r, text: `RSI(14) ${rsi14.toFixed(0)}: ${rsi14 < 30 ? 'oversold' : rsi14 > 70 ? 'overbought' : 'not stretched'}.` };
-  }
-  // Volatility regime: calm markets reward holding; a volatility spike is a warning.
-  if (metrics.volRatio != null) {
-    const v = metrics.volRatio;
-    factors.volatility = { score: v <= 0.9 ? 0.5 : v <= 1.3 ? 0.1 : v <= 1.8 ? -0.5 : -1, text: `20-day volatility ${metrics.vol20Pct.toFixed(0)}% a year, ${v.toFixed(2)}× its yearly norm (${v <= 1.3 ? 'calm' : 'elevated'}).` };
-  }
+  const factors = coreFactors(prepareCore(bars), n);
 
   // Strategy poll: which classic rules are holding right now, weighted by whether they held up out of sample.
   let poll = null;
@@ -161,8 +124,8 @@ export function counsel(bars, opt = {}) {
       const pooledOk = o.model && Array.isArray(o.model.w) && o.model.w.length === FEATURES.length;
       const pooled = pooledOk ? predictBoth(o.model, o.model.gbm, row) : null;
       const sc = wf.scorecard;
-      const skill = sc ? clamp((sc.auc - 0.5) / 0.08, 0, 1) : 0;
-      const pooledSkill = pooledOk && o.model.oos ? clamp((o.model.oos.auc - 0.5) / 0.08, 0, 1) : 0;
+      const skill = skillFromAuc(sc?.auc);
+      const pooledSkill = pooledOk ? skillFromAuc(o.model.oos?.auc) : 0;
       // Lean on whichever model has proven more skill out of sample.
       const useP = pooledOk && pooledSkill >= skill ? pooled : wf.prob[n];
       const useSkill = Math.max(skill, pooledOk ? pooledSkill : 0);
@@ -174,7 +137,7 @@ export function counsel(bars, opt = {}) {
         models: { logistic: { prob: wf.probLin[n], auc: wf.linScorecard?.auc ?? null }, boosted: wf.gbm ? { prob: wf.probGbm[n], auc: wf.gbmScorecard?.auc ?? null, stumps: wf.gbm.stumps.length } : null },
         pooled: pooledOk ? { trainedOn: o.model.trainedOn?.length || 0, oos: o.model.oos, trainedAt: o.model.trainedAt || null } : null,
       };
-      factors.ml = { score: clamp((useP - 0.5) * 4) * Math.max(0.2, useSkill), text: `${(useP * 100).toFixed(0)}% model odds of being higher in ${wf.h} trading days${sc ? `; out of sample it ranked ups above downs ${(sc.auc * 100).toFixed(0)}% of the time (50% = coin flip)` : ''}.` };
+      factors.ml = mlFactor(useP, useSkill, wf.h, sc?.auc ?? null);
     }
   }
 
@@ -190,6 +153,16 @@ export function counsel(bars, opt = {}) {
     }
   }
 
+  // The counsel's own track record: the same score replayed over history as a strategy (strategy poll excluded).
+  let track = null;
+  if (o.track && o.ml && bars.length > STRATEGIES.counselScore.warmup(STRATEGIES.counselScore.params) + 60) {
+    try {
+      const tr = backtest(bars, 'counselScore');
+      const sp = splitTest(bars, tr);
+      track = { metrics: tr.metrics, bh: tr.bhMetrics, outSample: sp.outSample, splitDate: sp.splitDate, trades: tr.trades.filter((t) => t.side === 'sell').length, long: tr.trades.at(-1)?.side === 'buy' };
+    } catch { /* not enough history */ }
+  }
+
   // Compass Composite votes, the app's own four-edge ensemble.
   let composite = null;
   const cp = STRATEGIES.compass.params;
@@ -198,9 +171,7 @@ export function counsel(bars, opt = {}) {
     composite = compassVotes(ctx, n, cp);
   }
 
-  const used = Object.keys(factors);
-  const wsum = used.reduce((a, k) => a + WEIGHTS[k], 0);
-  const score = wsum ? Math.round((used.reduce((a, k) => a + WEIGHTS[k] * factors[k].score, 0) / wsum) * 100) : 0;
+  const score = combine(factors);
   const stance = stanceFor(score);
 
   // Trade plan for the paper account: ATR stop, fixed reward in R, risk scaled by conviction.
@@ -208,9 +179,12 @@ export function counsel(bars, opt = {}) {
   if (atr14 != null && atr14 > 0) {
     const stop = px - o.atrStop * atr14;
     const target = px + o.rewardR * o.atrStop * atr14;
-    const riskPct = o.riskPct * stance.size;
+    // Volatility targeting: full risk up to 30% annualised volatility, scaled down above it, so a wild stock
+    // never gets the same risk budget as a calm one.
+    const volScale = vol20 != null && vol20 > o.volTarget ? o.volTarget / vol20 : 1;
+    const riskPct = +(o.riskPct * stance.size * volScale).toFixed(3);
     const sz = positionSize({ account: o.account, riskPct, entry: px, stop, maxPct: o.maxPositionPct });
-    plan = { entry: px, stop, target, rewardR: o.rewardR, stopPct: ((px - stop) / px) * 100, riskPct, ...sz };
+    plan = { entry: px, stop, target, rewardR: o.rewardR, stopPct: ((px - stop) / px) * 100, riskPct, volScale, ...sz };
   }
 
   const warnings = [];
@@ -220,7 +194,7 @@ export function counsel(bars, opt = {}) {
   if (poll && poll.longShare > 0.6 && factors.momentum && factors.momentum.score < 0) warnings.push('Strategies and momentum disagree: a trend change may be under way.');
 
   if (ml && ml.skill < 0.15) warnings.push('The ML model has shown little skill on this stock out of sample, so it barely moves the score.');
-  return { asOf: bars[n].t, bars: bars.length, score, stance, factors, metrics, poll, composite, ml, regime, ensemble, plan, warnings, chart: chartOf(c, bars) };
+  return { asOf: bars[n].t, bars: bars.length, score, stance, factors, metrics, poll, composite, ml, regime, ensemble, track, plan, warnings, chart: chartOf(c, bars) };
 }
 
 /** The last year of closes with its 50- and 200-day averages, for the counsel's chart. */
@@ -242,8 +216,9 @@ export function counselBrief(r) {
     ml: r.ml ? { probUpPct: f(r.ml.prob * 100, 1), horizonDays: r.ml.h, model: r.ml.source, outOfSample: r.ml.scorecard ? { auc: f(r.ml.scorecard.auc), hitRate: f(r.ml.scorecard.hitRate), baseRate: f(r.ml.scorecard.baseRate), n: r.ml.scorecard.n } : null, topDrivers: r.ml.drivers.map((d) => `${d.label} ${d.push >= 0 ? 'pushes up' : 'pushes down'}`) } : null,
     regime: r.regime ? { regime: r.regime.regime, trendEngineLong: r.regime.trendLong, volatilityHot: r.regime.hot } : null,
     superEnsemble: r.ensemble ? { yesVotes: r.ensemble.count, of: 3, detail: r.ensemble.text } : null,
+    track: r.track ? { scoreStrategyPct: f(r.track.metrics.totalPct, 1), buyHoldPct: f(r.track.bh.totalPct, 1), unseenAfter: r.track.splitDate, unseenScoreStrategyPct: f(r.track.outSample.strat?.totalPct, 1), unseenBuyHoldPct: f(r.track.outSample.bh?.totalPct, 1), holdingNow: r.track.long } : null,
     strategies: r.poll ? { holding: r.poll.longCount, of: r.poll.total, list: r.poll.rows.map((x) => `${x.name}: ${x.long ? 'in' : 'out'}, out-of-sample vs buy-and-hold ${x.oosEdgePct == null ? 'n/a' : `${x.oosEdgePct >= 0 ? '+' : ''}${x.oosEdgePct.toFixed(1)}%`}`) } : null,
-    plan: r.plan ? { entry: f(r.plan.entry), stop: f(r.plan.stop), target: f(r.plan.target), rewardR: r.plan.rewardR, shares: r.plan.shares, riskDollars: f(r.plan.risk, 0), riskPctOfAccount: r.plan.riskPct } : null,
+    plan: r.plan ? { entry: f(r.plan.entry), stop: f(r.plan.stop), target: f(r.plan.target), rewardR: r.plan.rewardR, shares: r.plan.shares, riskDollars: f(r.plan.risk, 0), riskPctOfAccount: r.plan.riskPct, volatilityScaling: f(r.plan.volScale) } : null,
     warnings: r.warnings,
   };
 }

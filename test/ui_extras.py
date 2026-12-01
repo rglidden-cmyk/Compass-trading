@@ -31,7 +31,7 @@ with sync_playwright() as p:
     page.click("[data-bt]")
     page.wait_for_selector("[data-bt] [name='strategy']")
     opts = page.locator("[data-bt] [name='strategy'] option").count()
-    assert opts == 21, f"expected 16 classics + Composite + ML + Regime + Super Ensemble + custom, got {opts}"
+    assert opts == 22, f"expected 16 classics + Composite + ML + Regime + Super Ensemble + Counsel score + custom, got {opts}"
     page.select_option("[data-bt] [name='strategy']", "adxTrend")
     page.wait_for_timeout(200)
     params = page.inner_text("[data-params]")

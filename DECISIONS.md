@@ -80,3 +80,11 @@ One line per judgement call made during the beta 0.8 build.
 - **Optimizer:** one pass of coordinate search over each setting at 0.5×–2× its default, maximising Sharpe on the first 70% only (at least 3 trades), then both default and tuned settings are judged on the last 30%. If the tuned settings don't win there, it says so and recommends the defaults. The ML strategies and custom rules are excluded; the ML ones already retrain themselves.
 - **Styling:** the counsel's and Strategy Lab's stat tiles use `.stats .tile`, so the sector heatmap's `.tile` keeps its colours.
 - **Not fixed here:** `ui_a11y` needs `npm install` (axe-core), which this environment can't run.
+
+## Algorithm pass 2 (Dec 2026)
+
+- **Features 12 → 15:** 3-month return, 1-year return per unit of volatility, and volume vs its yearly norm (log volume, 20 vs 252 days). Volume on IEX is a slice of the market, which is fine for a ratio against its own norm.
+- **Calibration:** Platt scaling on earlier out-of-sample predictions only, discarded if it would invert the ranking. It makes "60%" mean something; on noise it pulls odds towards the base rate.
+- **The counsel can be backtested:** the per-bar factor maths moved to `factors.js` and the `counselScore` strategy replays the score daily (without the strategy poll, which would be 19 backtests per bar). The counsel shows this track record and the AI mentions it.
+- **Volatility targeting:** plan risk × min(1, 30% ÷ σ₂₀), so a stock swinging 60% a year gets half the risk budget.
+- **Cost:** a fresh counsel read is now about 0.8 s, in the Web Worker, so the page stays responsive.
