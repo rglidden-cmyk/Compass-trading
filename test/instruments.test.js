@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isFund, financialRows, priceFacts, FUNDS, describe8K } from '../instruments.js';
 
+test('change over a number of sessions', async () => {
+  const { changeOver } = await import('../instruments.js');
+  const c = [100, 101, 102, 103, 104, 110];
+  assert.equal(+changeOver(c, 5).toFixed(6), 10, '5 sessions back from the last close');
+  assert.equal(+changeOver(c, 1).toFixed(6), +((110 / 104 - 1) * 100).toFixed(6));
+  assert.equal(+changeOver(c).toFixed(6), 10, 'whole series when no count is given');
+  assert.equal(changeOver(c, 9), null, 'not enough history');
+  assert.equal(changeOver([5], 1), null);
+});
+
 test('8-K item codes in plain English', () => {
   assert.equal(describe8K('2.02,9.01'), 'Earnings results');
   assert.equal(describe8K('5.02, 7.01'), 'Leadership change, Public announcement');

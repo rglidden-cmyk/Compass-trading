@@ -64,6 +64,14 @@ export function describe8K(items) {
   return [...new Set(out)].join(', ');
 }
 
+/** Percent change over the last `sessions` trading days of a close series (null when there isn't enough history). */
+export function changeOver(closes, sessions) {
+  const c = (closes || []).filter((x) => Number.isFinite(x));
+  if (c.length < 2) return null;
+  const from = sessions == null ? c[0] : c[c.length - 1 - sessions];
+  return from > 0 ? (c.at(-1) / from - 1) * 100 : null;
+}
+
 /** Price facts that make sense for any instrument, from a year of daily bars and a quote. */
 export function priceFacts(bars, quote) {
   const hb = bars || [];

@@ -4,7 +4,7 @@ import { alertLevels } from '../../alerts.js';
 import { nyToday } from '../../calendar.js';
 import { getAlerts } from '../alerts.js';
 import { icon } from '../theme.js';
-import { isFund, financialRows, priceFacts, FUNDS, describe8K } from '../../instruments.js';
+import { isFund, financialRows, priceFacts, FUNDS, describe8K, changeOver } from '../../instruments.js';
 
 /** "Latest SEC filings" for a company: key reports with links, and how many insider filings in 90 days. */
 async function loadFilings(box, sym) {
@@ -38,8 +38,8 @@ import { lesson, setSymbol } from '../nav.js';
 import { newsList, etfTable, wireCommon, rerender } from './common.js';
 import { PANELS } from './registry.js';
 import { track } from '../practice.js';
-import { INDEX_ETFS, SECTOR_ETFS, S, save } from '../state.js';
-import { $, esc, money, big, pct, term, skeleton } from '../util.js';
+import { INDEX_ETFS, SECTOR_ETFS, S, live, save } from '../state.js';
+import { $, esc, money, big, pct, term, skeleton, sign } from '../util.js';
 
 Object.assign(PANELS, {
   async GP(body, sym, opt = {}) {
@@ -157,17 +157,37 @@ Object.assign(PANELS, {
   },
 
   async WEI(body) { await etfTable(body, INDEX_ETFS, 'Index'); },
-  async SECT(body) {
+  async SECT(body, sym, opt = {}) {
+    const per = ['1D', '1W', '1M', '1Y'].includes(opt.per) ? opt.per : (live.sectPer || '1D');
+    live.sectPer = per;
     body.innerHTML = skeleton('Loading sectors…', 6);
     try {
-      const q = await quotes(SECTOR_ETFS.map((x) => x[0]));
-      const items = SECTOR_ETFS.map(([s, n]) => ({ s, n, c: chg(q[s]) })).sort((a, b) => (b.c ?? -99) - (a.c ?? -99));
-      body.innerHTML = `<div class="tiles">${items.map((x) => {
-        const a = Math.min(Math.abs(x.c || 0) / 2, 1) * 0.45 + 0.08;
-        const bg = (x.c || 0) >= 0 ? `rgba(46,160,67,${a})` : `rgba(248,81,73,${a})`;
-        return `<div class="tile" data-sym="${x.s}" style="background:${bg}"><b>${x.s}</b>${esc(x.n)}<div>${x.c == null ? '—' : (x.c >= 0 ? '+' : '') + x.c.toFixed(2) + '%'}</div></div>`;
-      }).join('')}</div><p class="muted" style="font-size:12px">Sector ETFs, today's change. Click one to open it.</p>`;
-      body.onclick = (e) => { const t = e.target.closest('[data-sym]'); if (t) setSymbol(t.dataset.sym, 'DES'); };
+      const syms = SECTOR_ETFS.map((x) => x[0]);
+      let ch;
+      if (per === '1D') {
+        const q = await quotes(syms);
+        ch = Object.fromEntries(syms.map((s) => [s, chg(q[s])]));
+      } else {
+        const range = per === '1Y' ? '1Y' : '1M';
+        const hist = await Promise.all(syms.map((s) => bars(s, range).then((d) => d.bars.map((b) => b.c), () => [])));
+        ch = Object.fromEntries(syms.map((s, i) => [s, changeOver(hist[i], per === '1W' ? 5 : undefined)]));
+      }
+      const items = SECTOR_ETFS.map(([s, n]) => ({ s, n, c: ch[s] })).sort((a, b) => (b.c ?? -999) - (a.c ?? -999));
+      // Colour strength scales with the size of the move for this period (bigger moves need longer periods).
+      const full = { '1D': 2, '1W': 4, '1M': 8, '1Y': 25 }[per];
+      const label = { '1D': "today's change", '1W': 'change over the last 5 trading days', '1M': 'change over the last month', '1Y': 'change over the last year' }[per];
+      body.innerHTML = `<div class="chart-ctrl" role="group" aria-label="Period" style="margin-bottom:8px">${['1D', '1W', '1M', '1Y'].map((p) => `<button type="button" data-per="${p}" aria-pressed="${p === per}" class="${p === per ? 'on' : ''}">${p}</button>`).join('')}</div>
+        <div class="tiles">${items.map((x) => {
+        const strength = Math.round((Math.min(Math.abs(x.c || 0) / full, 1) * 0.42 + 0.08) * 100);
+        const bg = `color-mix(in srgb, var(${(x.c || 0) >= 0 ? '--up' : '--down'}) ${strength}%, var(--panel))`;
+        return `<div class="tile" data-sym="${x.s}" style="background:${bg}"><b>${x.s}</b>${esc(x.n)}<div class="mono">${x.c == null ? '—' : sign(+x.c.toFixed(2)) + Math.abs(x.c).toFixed(2) + '%'}</div></div>`;
+      }).join('')}</div><p class="muted" style="font-size:12px">Sector ETFs, ${label}. Strongest first. Click one to open it.</p>`;
+      body.onclick = (e) => {
+        const b = e.target.closest('[data-per]');
+        if (b) { PANELS.SECT(body, sym, { per: b.dataset.per }); return; }
+        const t = e.target.closest('[data-sym]');
+        if (t) setSymbol(t.dataset.sym, 'DES');
+      };
     } catch (e) { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   },
 

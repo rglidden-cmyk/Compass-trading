@@ -54,6 +54,18 @@ with sync_playwright() as p:
         if "Revenue" in fa:
             assert "Revenue growth" in fa and "Return on equity" in fa, fa
         page.screenshot(path=f"{OUT}/fund_aapl_{theme}.png")
+
+        # Sector heatmap periods (Macro Desk workspace)
+        page.select_option("[data-ws]", "macro")
+        page.wait_for_selector(".panel[data-code='SECT'] .tile", timeout=20000)
+        page.click(".panel[data-code='SECT'] [data-per='1M']")
+        page.wait_for_function("document.querySelector(\".panel[data-code='SECT'] .pbody\").innerText.includes('last month')", timeout=20000)
+        sect = page.inner_text(".panel[data-code='SECT'] .pbody")
+        assert page.locator(".panel[data-code='SECT'] .tile").count() == 11, sect
+        assert page.get_attribute(".panel[data-code='SECT'] [data-per='1M']", "aria-pressed") == "true"
+        assert "-" not in re.sub(r"[A-Za-z]-[A-Za-z]", "", sect.split("last month")[0].split("1Y")[-1]), "negatives use a true minus sign"
+        page.screenshot(path=f"{OUT}/sect_{theme}.png")
+        page.select_option("[data-ws]", "research")
         ctx.close()
     b.close()
 
