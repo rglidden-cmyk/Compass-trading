@@ -7,6 +7,7 @@ import { MYSTERY_POOL, S, live, save } from './state.js';
 import { $, esc, money, pct, sign, term } from './util.js';
 
 // ------------------------------------------------------------------ Strategy Lab: try past techniques and algorithms
+const runOpt = (fd) => ({ costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')), volTarget: Number(fd.get('vt')) || 0, trailAtr: Number(fd.get('trail')) || 0 });
 export const PARAM_LABELS = { fast: 'Fast period', slow: 'Slow period', signal: 'Signal period', rsiN: 'RSI period', entry: 'Buy when RSI below', exitN: 'Exit average', trendN: 'Trend average', entryN: 'Breakout days', n: 'Period', k: 'Band width (std devs)', lookback: 'Lookback (days)', every: 'Check every (days)' };
 export const ruleSide = (prefix, x) => `<select name="${prefix}k">${Object.entries(RULE_INDICATORS).map(([k, v]) => `<option value="${k}" ${x.k === k ? 'selected' : ''}>${v}</option>`).join('')}</select><input name="${prefix}n" type="number" value="${x.n ?? x.v ?? 14}" style="width:64px" />`;
 export const DEFAULT_CUSTOM = {
@@ -22,12 +23,14 @@ PANELS.BT = async function BT(body, sym) {
       <p class="muted" style="margin:0">Test a classic technique on years of past prices, with trading costs, and see whether it really beat simply buying and holding.</p>
       <label>Strategy <select name="strategy" data-strat>${Object.entries(STRATEGIES).map(([k, s]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
       <div class="muted" data-desc></div>
-      <div class="stack" data-params></div>
-      <div class="row"><label>Stock <input name="sym" value="${esc(sym)}" style="width:90px" /></label>
-        <label>Period <select name="range"><option value="1Y">1 year</option><option value="5Y" selected>5 years</option><option value="MAX">Max (up to 10 years)</option></select></label></div>
-      <div class="row"><label>Stop-loss % <input name="stop" type="number" min="0" max="50" step="0.5" value="0" style="width:64px" /></label>
+      <fieldset class="bt-group"><legend>Settings</legend><div class="stack" data-params></div></fieldset>
+      <fieldset class="bt-group"><legend>Market</legend><div class="row"><label>Stock <input name="sym" value="${esc(sym)}" style="width:90px" /></label>
+        <label>Period <select name="range"><option value="1Y">1 year</option><option value="5Y" selected>5 years</option><option value="MAX">Max (up to 10 years)</option></select></label></div></fieldset>
+      <fieldset class="bt-group"><legend>Risk and costs</legend><div class="row"><label>Stop-loss % <input name="stop" type="number" min="0" max="50" step="0.5" value="0" style="width:64px" /></label>
         <label>Cost per trade (bps) <input name="cost" type="number" min="0" max="100" value="5" style="width:64px" /></label></div>
-      <div class="row"><button class="primary">Run backtest</button><button type="button" data-multi>Test on 10 stocks</button><button type="button" data-opt>Optimize settings</button><span class="muted" data-btmsg></span></div>
+      <div class="row"><label title="Size each entry so the position swings about this much a year; 0 = always fully invested">Volatility target % <input name="vt" type="number" min="0" max="100" step="1" value="0" style="width:64px" /></label>
+        <label title="Exit when price falls this many ATRs below its best close since entry; 0 = off">Trailing stop (ATR) <input name="trail" type="number" min="0" max="10" step="0.5" value="0" style="width:64px" /></label></div></fieldset>
+      <div class="row bt-actions"><button class="primary">Run backtest</button><button type="button" data-multi>Test on 10 stocks</button><button type="button" data-opt>Optimize settings</button><span class="muted" data-btmsg></span></div>
     </form>
     <div class="bt-out" data-btout><div class="card muted">Pick a strategy and press <b>Run backtest</b>. Every trade is decided at a day's close and filled at the next day's open, so the test can't peek at the future.</div></div>
   </div>`;
@@ -75,7 +78,7 @@ PANELS.BT = async function BT(body, sym) {
       const key = fd.get('strategy');
       const params = readParams(fd);
       // The backtest runs in a Web Worker, so a 10-year test never freezes the page.
-      const { res, split } = await runBacktestJob({ type: 'run', bars: d.bars, key, params, opt: { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) } });
+      const { res, split } = await runBacktestJob({ type: 'run', bars: d.bars, key, params, opt: runOpt(fd) });
       live.bt = { sym: s, bars: d.bars, res, split, demo: d.demo };
       msg.textContent = '';
       S.missions.bt = true; save();
@@ -93,7 +96,7 @@ PANELS.BT = async function BT(body, sym) {
     const out = $('[data-btout]', body);
     try {
       const d = await bars(s, fd.get('range'));
-      const o = await runBacktestJob({ type: 'optimize', bars: d.bars, key, opt: { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) } });
+      const o = await runBacktestJob({ type: 'optimize', bars: d.bars, key, opt: runOpt(fd) });
       msg.textContent = '';
       clearCharts(out);
       const st = STRATEGIES[key];
@@ -128,7 +131,7 @@ PANELS.BT = async function BT(body, sym) {
     msg.textContent = 'Testing…';
     let rows;
     try {
-      ({ rows } = await runBacktestJob({ type: 'multi', list, key, params, opt: { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) } }));
+      ({ rows } = await runBacktestJob({ type: 'multi', list, key, params, opt: runOpt(fd) }));
     } catch (ex) { msg.textContent = ex.message; return; }
     msg.textContent = '';
     const ok = rows.filter((r) => !r.err);

@@ -76,16 +76,17 @@ const sigmoid = (z) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
  * X: rows of numbers, y: 0/1. Returns { w, b, mean, std } (weights are on standardised features).
  */
 export function fitLogistic(X, y, opt = {}) {
-  const { l2 = 0.05, iters = 300, lr = 0.5 } = opt;
+  const { l2 = 0.05, iters = 300, lr = 0.5, init = null } = opt;
   const n = X.length, d = X[0].length;
   const mean = new Array(d).fill(0), std = new Array(d).fill(0);
   for (const r of X) for (let j = 0; j < d; j++) mean[j] += r[j] / n;
   for (const r of X) for (let j = 0; j < d; j++) std[j] += (r[j] - mean[j]) ** 2 / n;
   for (let j = 0; j < d; j++) std[j] = Math.sqrt(std[j]) || 1;
   const Z = X.map((r) => r.map((v, j) => Math.max(-5, Math.min(5, (v - mean[j]) / std[j]))));
-  const w = new Array(d).fill(0);
+  // Warm start (walk-forward refits): the previous fit is already close, so far fewer iterations are needed.
+  const w = init && init.w.length === d ? [...init.w] : new Array(d).fill(0);
   const base = y.reduce((a, b) => a + b, 0) / n;
-  let b = Math.log(Math.max(1e-6, base) / Math.max(1e-6, 1 - base));
+  let b = init ? init.b : Math.log(Math.max(1e-6, base) / Math.max(1e-6, 1 - base));
   const g = new Array(d);
   for (let it = 0; it < iters; it++) {
     g.fill(0);
@@ -225,7 +226,7 @@ const wfCache = new WeakMap();
  * Returns { prob[], fwd[], refits, start, scorecard, model (the latest fit), importance }.
  */
 export function walkForward(bars, opt = {}) {
-  const o = { h: 20, step: 21, gbmStep: 63, minTrain: 252, window: 0, l2: 0.05, iters: 200, gbm: true, calibrate: true, ...opt };
+  const o = { h: 20, step: 21, gbmStep: 63, minTrain: 252, window: 0, l2: 0.05, iters: 200, gbm: true, calibrate: true, warmIters: 50, ...opt };
   const key = JSON.stringify(o);
   const hit = wfCache.get(bars)?.[key];
   if (hit) return hit;
@@ -241,7 +242,7 @@ export function walkForward(bars, opt = {}) {
       const X = [], y = [];
       for (let i = from; i <= lastKnown; i++) if (F[i] && fwd[i] != null) { X.push(F[i]); y.push(fwd[i] > 0 ? 1 : 0); }
       if (X.length >= o.minTrain && y.some((v) => v) && y.some((v) => !v)) {
-        model = fitLogistic(X, y, o);
+        model = fitLogistic(X, y, model ? { ...o, init: model, iters: o.warmIters } : o);
         if (o.gbm && (gbm == null || (t - start) % o.gbmStep === 0)) gbm = fitGBM(X, y, o);
         // Calibrate on earlier out-of-sample predictions whose outcomes are known by t (never on training fits).
         if (o.calibrate) {

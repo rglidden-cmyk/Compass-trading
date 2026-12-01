@@ -188,3 +188,29 @@ test('optimizer tunes only on the first 70% and reports unseen results for both 
   assert.deepEqual(optimize(changed, 'smaCross').tuned, o.tuned);
   assert.throws(() => optimize(bars, 'ml'), /no settings/);
 });
+
+test('volatility targeting sizes entries below 100% when volatility is high, and never peeks ahead', async () => {
+  const { backtest } = await import('../strategies.js');
+  const bars = demoBars('VT', '1Day', 1500);
+  const r = backtest(bars, 'smaCross', {}, { volTarget: 10 });
+  const buys = r.trades.filter((t) => t.side === 'buy');
+  assert.ok(buys.length && buys.every((t) => t.frac > 0 && t.frac <= 1));
+  assert.ok(buys.some((t) => t.frac < 1), 'a 10% target is below demo volatility, so entries are scaled');
+  assert.ok(r.metrics.maxDDPct < backtest(bars, 'smaCross').metrics.maxDDPct, 'smaller positions, smaller drops');
+  const changed = bars.map((b, i) => (i > 1000 ? { ...b, o: b.o * 3, h: b.h * 3, l: b.l * 3, c: b.c * 3 } : b));
+  assert.deepEqual(backtest(changed, 'smaCross', {}, { volTarget: 10 }).curve.slice(0, 1000), r.curve.slice(0, 1000));
+});
+
+test('ATR trailing stop exits below the best close, then waits for the strategy to reset', async () => {
+  const { backtest } = await import('../strategies.js');
+  const bars = demoBars('TRAIL', '1Day', 1500);
+  const r = backtest(bars, 'smaCross', {}, { trailAtr: 2 });
+  const stops = r.trades.filter((t) => t.stop);
+  assert.ok(stops.length > 0);
+  r.trades.forEach((t, k) => assert.equal(t.side, k % 2 === 0 ? 'buy' : 'sell'));
+  // After each stop, the next buy needs a fresh golden cross, so it is never the very next day.
+  for (const s of stops) {
+    const next = r.trades.find((t) => t.side === 'buy' && t.i > s.i);
+    if (next) assert.ok(next.i > s.i + 1);
+  }
+});

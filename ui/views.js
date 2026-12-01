@@ -114,7 +114,7 @@ export async function renderSimple(view) {
       <div class="card"><h3>Practice on the past</h3><p class="muted" style="margin:0 0 8px">Step through a past date candle by candle and trade with no hindsight, or test a classic strategy on years of history.</p>
         <div class="row"><button class="primary" data-replay>Start a replay</button><button data-bt>Test a strategy on the past</button></div></div>
       <div class="card"><h3>Trading counsel · <span class="mono">${esc(S.symbol)}</span></h3><div data-counsel><p class="muted" style="margin:0 0 8px">A quant score from −100 to +100 (trend, momentum, mean reversion, volatility and a 16-strategy poll), with a sized paper-trade plan.</p></div>
-        <div class="row"><button class="primary" data-counsel-run>Score ${esc(S.symbol)}</button><button data-counsel-open>Ask the counsel</button></div></div>
+        <div class="row"><button class="primary" data-counsel-run>Score ${esc(S.symbol)}</button><button data-counsel-open>Ask the counsel</button><button data-scan>Rank my watchlist</button></div></div>
       <div class="card"><h3>Quick tip</h3><b>${esc(WEEK1[lessonI][0])}</b><p>${esc(WEEK1[lessonI][1])}</p>
         <div class="row"><button data-next>Next tip</button></div></div>
       <div class="card"><h3>Ask anything</h3><form class="row" data-ask><input name="q" placeholder="What is a P/E ratio?" style="flex:1" /><button class="primary">Ask</button></form><div data-askout style="margin-top:8px"></div></div>
@@ -123,6 +123,7 @@ export async function renderSimple(view) {
   view.querySelectorAll('[data-sym]').forEach((p) => { p.onclick = () => setSymbol(p.dataset.sym); });
   $('[data-next]', view).onclick = () => { S.lessonIdx = (lessonI + 1) % WEEK1.length; save(); renderView(); };
   $('[data-counsel-open]', view).onclick = () => openCode('ASK');
+  $('[data-scan]', view).onclick = () => openCode('SCAN');
   // On request, so the first page load never pulls in the strategy engine.
   $('[data-counsel-run]', view).onclick = (e) => { e.currentTarget.remove(); renderCounsel($('[data-counsel]', view), S.symbol); };
   $('[data-replay]', view).onclick = () => openCode('REPLAY');

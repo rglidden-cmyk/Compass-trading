@@ -437,3 +437,22 @@ body.has-statusbar .toast { bottom: 36px; }
 .tour { position: fixed; z-index: 70; width: 320px; background: var(--float); border: 1px solid var(--line2); border-left: 2px solid var(--accent); border-radius: 4px; padding: 12px 14px; box-shadow: 0 16px 48px rgba(0,0,0,.45); }
 .tour p { margin: 6px 0 10px; color: var(--soft); font-size: 13px; }
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+
+/* watchlist scan */
+.scan-sum { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.scan-wrap { overflow-x: auto; }
+.scan th, .scan td { font-size: 12.5px; white-space: nowrap; padding: 5px 6px; }
+.scan tr.click:hover td, .scan tr.click:focus td { background: var(--hover); }
+.scan tr.click:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.scan-score { display: inline-grid; grid-template-columns: 3em 70px; gap: 6px; align-items: center; }
+.scan-spark { width: 90px; height: 24px; display: block; }
+
+/* Strategy Lab form: grouped, label left and field right */
+.bt-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px 10px; margin: 0; display: grid; gap: 6px; }
+.bt-group legend { padding: 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.bt-group .row { display: grid; gap: 6px; }
+.bt-group label { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bt-group label input, .bt-group label select { width: 110px !important; }
+.bt-group .stack > label.row { display: flex; justify-content: space-between; }
+.bt-actions { gap: 6px; }
+.bt-actions button { flex: 1 1 auto; }

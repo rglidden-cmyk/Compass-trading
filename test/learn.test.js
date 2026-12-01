@@ -126,3 +126,19 @@ test('the counsel score replays as a strategy with no look-ahead, and the counse
   assert.ok(!r.poll.rows.some((x) => x.key === 'counselScore'), 'the counsel never polls itself');
   assert.ok(r.plan.volScale > 0 && r.plan.volScale <= 1);
 });
+
+test('scan job ranks a list with the full counsel and flags missing data', async () => {
+  const { runJob } = await import('../backtest.worker.js');
+  const list = ['AAA', 'BBB', 'CCC'].map((s) => ({ s, bars: demoBars(s, '1Day', 900, NOW) }));
+  const rows = runJob({ type: 'scan', list: [...list, { s: 'ZZZ', err: true }], opt: { account: 100000 } });
+  assert.equal(rows.length, 4);
+  assert.ok(rows.at(-1).err);
+  for (const r of rows.slice(0, 3)) {
+    assert.ok(r.score >= -100 && r.score <= 100 && r.stance.label && r.chart.length === 63);
+    assert.ok(r.factors.trend != null && r.mlProb > 0 && r.mlProb < 1);
+  }
+  assert.deepEqual(structuredClone(rows), rows);
+  const { parseCommand } = await import('../core.js');
+  assert.equal(parseCommand('scan').code, 'SCAN');
+  assert.equal(parseCommand('rank my watchlist').code, 'SCAN');
+});

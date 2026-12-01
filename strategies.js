@@ -572,7 +572,8 @@ export function describeRule(r) { return `${side(r.a)} ${RULE_OPS[r.op]} ${side(
 // ------------------------------------------------------------------ the backtester
 /**
  * Long-only, fully invested when in a trade. Signals at the close, fills at the next open.
- * opt: { costBps (per side, default 5), stopPct (0 = off), start (first bar index to trade, default warmup) }
+ * opt: { costBps (per side, default 5), stopPct (0 = off), trailAtr (ATR multiple for a trailing stop, 0 = off),
+ *        volTarget (annualised %, 0 = off: size each entry to min(1, target ÷ σ₂₀) of equity), start (first bar to trade) }
  */
 export function backtest(bars, key, params = {}, opt = {}) {
   const strat = STRATEGIES[key];
@@ -583,9 +584,15 @@ export function backtest(bars, key, params = {}, opt = {}) {
   const start = Math.max(warm, opt.start ?? warm);
   const cost = (opt.costBps ?? 5) / 1e4;
   const stop = (opt.stopPct ?? 0) / 100;
+  const trail = opt.trailAtr ?? 0;
+  const vt = (opt.volTarget ?? 0) / 100;
+  const atrS = trail > 0 ? atr(bars, 14) : null;
+  const volS = vt > 0 ? realizedVol(bars.map((x) => x.c), 20) : null;
   let cash = 10000;
   let shares = 0;
   let entry = null;
+  let peak = 0;
+  let stoppedOut = false;
   let pending = null;
   const trades = [];
   const curve = [];
@@ -594,26 +601,47 @@ export function backtest(bars, key, params = {}, opt = {}) {
     if (pending && i > 0) {
       if (pending.action === 'buy' && shares === 0) {
         const px = b.o * (1 + cost);
-        shares = cash / px; cash = 0;
-        entry = { i, price: b.o };
-        trades.push({ side: 'buy', i, t: b.t, price: b.o, reason: pending.reason });
+        // Volatility targeting: invest only target ÷ σ₂₀ of the account (decided with yesterday's σ), rest in cash.
+        const sig = volS ? volS[i - 1] : null;
+        const frac = vt > 0 && sig > 0 ? Math.min(1, vt / sig) : 1;
+        shares = (cash * frac) / px; cash -= cash * frac;
+        entry = { i, price: b.o, frac };
+        peak = b.o;
+        trades.push({ side: 'buy', i, t: b.t, price: b.o, reason: frac < 1 ? `${pending.reason} Sized to ${(frac * 100).toFixed(0)}% of the account to hold volatility near ${(vt * 100).toFixed(0)}% a year.` : pending.reason, frac });
       } else if (pending.action === 'sell' && shares > 0) {
-        cash = shares * b.o * (1 - cost); shares = 0;
+        cash += shares * b.o * (1 - cost); shares = 0;
         trades.push({ side: 'sell', i, t: b.t, price: b.o, reason: pending.reason, pnlPct: (b.o * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i });
         entry = null;
       }
       pending = null;
     }
+    // Trailing stop: highest close since entry minus k × ATR (yesterday's), checked against today's low.
+    if (trail > 0 && shares > 0 && atrS[i - 1] != null && i > entry.i) {
+      const level = peak - trail * atrS[i - 1];
+      if (b.l <= level) {
+        const px = Math.min(b.o, level);
+        cash += shares * px * (1 - cost); shares = 0;
+        trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Trailing stop: price fell ${trail} ATR below its best close since entry.`, pnlPct: (px * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i, stop: true });
+        entry = null; stoppedOut = true;
+      }
+    }
+    if (shares > 0) peak = Math.max(peak, b.c);
     if (stop > 0 && shares > 0 && b.l <= entry.price * (1 - stop)) {
       const px = Math.min(b.o, entry.price * (1 - stop));
-      cash = shares * px * (1 - cost); shares = 0;
+      cash += shares * px * (1 - cost); shares = 0;
       trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Stop-loss: price fell ${(stop * 100).toFixed(1)}% below the entry.`, pnlPct: (px * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i, stop: true });
-      entry = null;
+      entry = null; stoppedOut = true;
     }
     curve.push(cash + shares * b.c);
     if (i >= start - 1 && i < bars.length - 1) {
-      const s = strat.signal(ctx, i, shares > 0, p);
-      if (s) pending = s;
+      if (stoppedOut) {
+        // After a stop, wait for the strategy's own exit signal to reset before buying again (no instant re-entry).
+        const reset = strat.signal(ctx, i, true, p);
+        if (reset && reset.action === 'sell') stoppedOut = false;
+      } else {
+        const s = strat.signal(ctx, i, shares > 0, p);
+        if (s) pending = s;
+      }
     }
   }
   const from = Math.max(0, start - 1);

@@ -39,6 +39,10 @@ export function openCode(code, sym = S.symbol, opt = {}) {
     openModal('<span class="mono" style="color:var(--accent)">BT</span> · Strategy Lab: try past techniques and algorithms', (b) => PANELS.BT(b, S.symbol), true);
     return;
   }
+  if (code === 'SCAN' && S.mode !== 'terminal') {
+    openModal('<span class="mono" style="color:var(--accent)">SCAN</span> · Watchlist scan: the counsel on every stock, ranked', (b) => PANELS.SCAN(b, S.symbol, opt), true);
+    return;
+  }
   if (S.mode === 'terminal') {
     S.slots[S.focus] = code;
     save();

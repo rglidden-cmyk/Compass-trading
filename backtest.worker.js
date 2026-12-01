@@ -21,6 +21,16 @@ export function runJob(job) {
   }
   if (job.type === 'optimize') return optimize(job.bars, job.key, job.opt);
   if (job.type === 'counsel') return counsel(job.bars, job.opt);
+  if (job.type === 'scan') {
+    return job.list.map(({ s, bars, err }) => {
+      if (err || !bars) return { s, err: true };
+      const r = counsel(bars, { ...job.opt, track: false });
+      if (!r) return { s, err: true };
+      return { s, score: r.score, stance: r.stance, factors: Object.fromEntries(Object.entries(r.factors).map(([k, v]) => [k, v.score])), mlProb: r.ml?.prob ?? null, mlSkill: r.ml?.skill ?? null,
+        regime: r.regime, composite: r.composite?.score ?? null, ensemble: r.ensemble?.count ?? null, poll: r.poll ? [r.poll.longCount, r.poll.total] : null,
+        price: r.metrics.price, mom: r.metrics.mom12_1Pct, vol: r.metrics.vol20Pct, ret1M: r.metrics.ret1MPct, shares: r.plan?.shares ?? 0, stop: r.plan?.stop ?? null, chart: r.chart.slice(-63).map((x) => x.c) };
+    });
+  }
   throw new Error('Unknown job');
 }
 

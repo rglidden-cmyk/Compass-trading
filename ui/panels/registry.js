@@ -1,11 +1,12 @@
 // Panel renderers by function code. Each panel module adds its own.
 export const PANELS = {};
 
-// The two big tools load on first use, which keeps the first page load small.
+// The big tools load on first use, which keeps the first page load small.
 // Each stub imports its module; the module replaces the stub with the real renderer.
 const LAZY = {
   REPLAY: () => import('../replay.js'),
   BT: () => import('../strategy-lab.js'),
+  SCAN: () => import('../scan.js'),
 };
 for (const [code, load] of Object.entries(LAZY)) {
   const stub = async function lazyPanel(body, ...args) {

@@ -88,3 +88,13 @@ One line per judgement call made during the beta 0.8 build.
 - **The counsel can be backtested:** the per-bar factor maths moved to `factors.js` and the `counselScore` strategy replays the score daily (without the strategy poll, which would be 19 backtests per bar). The counsel shows this track record and the AI mentions it.
 - **Volatility targeting:** plan risk × min(1, 30% ÷ σ₂₀), so a stock swinging 60% a year gets half the risk budget.
 - **Cost:** a fresh counsel read is now about 0.8 s, in the Web Worker, so the page stays responsive.
+
+## Trading mechanics, scan and style (Dec 2026)
+
+- **Speed:** walk-forward logistic refits warm-start from the previous fit (50 iterations instead of 200). About 2.7× faster with the same AUC to three decimals.
+- **Volatility targeting and ATR trailing stop** in the backtester, both off by default so classic results stay comparable. On demo data, vol targeting trimmed drawdowns a little at similar Sharpe, and a 3-ATR trail hurt slow trend rules through whipsaw. That's why neither is forced on.
+- **No instant re-entry after a stop** (fixed or trailing): the strategy must emit its own sell signal before buying again. This changes stop-loss results versus earlier builds, which could re-buy the next morning.
+- **Declined: "keep testing until minimum growth is 60%".** Iterating until a return target is hit is data snooping, and demo prices are a random walk. The tools to judge an edge honestly (unseen 30%, 10 stocks, optimizer check, track record) are there instead.
+- **SCAN:** ranks up to 25 tickers with the full counsel (track record skipped for speed), in the worker. About 0.35 s per stock.
+- **Strategy Lab form:** grouped into Settings, Market, and Risk and costs.
+- **Flaky test fixed:** `ui_keyboard` created a "rises to $1" alert, which fired on the next price check. It now uses an unreachable level.

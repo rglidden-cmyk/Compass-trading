@@ -89,9 +89,10 @@ with sync_playwright() as p:
     assert active(page, ".pop input[name='sym']"), "opening the popover should focus its first field"
     page.keyboard.type("AAPL")
     tab_to(page, ".pop [name='value']")
-    page.keyboard.type("1")
+    page.keyboard.type("100000")  # "rises to" a level AAPL can't reach, so the alert can't fire mid-test
     page.keyboard.press("Enter")
-    assert page.locator(".pop [data-del]").count() == 1
+    page.wait_for_function("document.querySelectorAll('.pop [data-del]').length === 1", timeout=5000)  # rendering can trail the keypress
+    assert page.locator(".pop [data-del]").count() == 1, page.inner_html(".pop")[:1500]
     page.keyboard.press("Escape")
     assert active(page, "[data-ui-alerts]"), "Escape should return focus to the bell"
     page.screenshot(path=f"{OUT}/80_keyboard.png")
