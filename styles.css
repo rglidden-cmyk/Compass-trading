@@ -274,6 +274,71 @@ body.has-statusbar { padding-bottom: 24px; }
 body.has-statusbar .toast { bottom: 36px; }
 @media (max-width: 800px) { .statusbar .sb-right, .statusbar [data-src] { display: none; } }
 
+/* ------------------------------------------------------------------ phones (under 800px) */
+.menu-btn, .panel-dots { display: none; }
+@media (max-width: 800px) {
+  /* Header: brand | modes | menu, then the command line, then the menu row when open. */
+  .top { grid-template-columns: auto 1fr auto; gap: 8px 10px; padding: 6px 10px; }
+  .top .brand { grid-column: 1; grid-row: 1; letter-spacing: .1em; }
+  .top .brand .beta { display: none; }
+  .top .modes { grid-column: 2; grid-row: 1; justify-self: end; }
+  .top .menu-btn { grid-column: 3; grid-row: 1; display: grid; place-items: center; }
+  .top .cmd { grid-column: 1 / -1; grid-row: 2; }
+  .top .badges, .top .ui-ctrl { display: none; }
+  .top.menu-open .badges, .top.menu-open .ui-ctrl { display: flex; grid-row: 3; flex-wrap: wrap; align-items: center; }
+  .top.menu-open .badges { grid-column: 1 / -1; gap: 6px; }
+  .top.menu-open .ui-ctrl { grid-column: 1 / -1; grid-row: 4; justify-self: start; gap: 4px; }
+  .pop { left: 8px !important; right: 8px !important; width: auto; }
+  .bt, .replay { grid-template-columns: minmax(0, 1fr); }
+  .modal-body { overflow-x: hidden; }
+  .modes button { padding: 0 12px; }
+
+  /* Touch targets: 44px for every control (WCAG 2.5.5 AAA, the spec's bar). */
+  button, select, input:not([type="checkbox"]):not([type="radio"]), .pill, .strip-item, .badge.click { min-height: 44px; }
+  .top .modes button, .ui-ctrl button, .menu-btn { min-width: 44px; }
+  td button.icon-btn, td button[data-rm] { min-width: 44px; min-height: 44px; }
+  .pill { display: inline-flex; align-items: center; padding: 0 14px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), label.opt { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+  button.link { min-height: 44px; padding: 0 6px; }
+  .chart-ctrl button, .phead button { min-width: 44px; }
+  .phead { padding-top: 0; padding-bottom: 0; }
+  .strip-item { align-items: center; }
+
+  /* Simple: one column, the stock card first. */
+  .simple > .stack:first-child { display: flex; flex-direction: column; gap: 8px; }
+  .simple > .stack:first-child > * + * { margin-top: 0; }
+  .simple [data-stock] { order: -1; }
+  .view { padding: 8px; }
+
+  /* Terminal: a swipeable stack of full-width panels with position dots. */
+  .ws-bar .muted { display: none; }
+  .grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; grid-auto-rows: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .grid::-webkit-scrollbar { display: none; }
+  .grid .panel { flex: 0 0 100%; scroll-snap-align: start; height: calc(100vh - 230px); min-height: 380px; }
+  .panel-dots { display: flex; justify-content: center; gap: 0; margin-top: 4px; }
+  .panel-dots button { background: none; border: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0; }
+  .panel-dots button i { width: 8px; height: 8px; border-radius: 50%; background: var(--line2); display: block; }
+  .panel-dots button[aria-current="true"] i { background: var(--text); }
+
+  /* Modals fill the screen; the order ticket is a bottom sheet. */
+  .modal { padding: 0; display: flex; flex-direction: column; justify-content: flex-end; height: 100dvh; }
+  .modal-card, .modal-card.wide { width: 100%; max-height: 100dvh; height: 100dvh; flex: 0 0 auto; border-radius: 0; border-left: 0; border-right: 0; }
+  #modal[data-code="TRADE"] .modal-card { height: auto; max-height: 88dvh; border-radius: 10px 10px 0 0; border-bottom: 0; animation: sheetUp .18s ease-out; }
+  #modal[data-code="TRADE"] .modal-head::before { content: ""; position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line2); }
+  .modal-head { position: relative; }
+  .modal-head .close { min-width: 44px; }
+
+  /* Only the header stays pinned on a phone; the market strip scrolls away with the page. */
+  .strip { position: static; }
+
+  /* Status bar: just the session. */
+  .statusbar [data-clock] { display: none; }
+  .foot { padding-bottom: 34px; }
+}
+@keyframes sheetUp { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #modal[data-code="TRADE"] .modal-card { animation: none !important; } }
+
 /* finish */
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }

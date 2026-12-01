@@ -268,7 +268,8 @@ export function updateReplaySide(body, rp) {
   const pos = r.acct.positions.X;
   const bh = (px / r.bars[r.startIdx].c - 1) * 100;
   $('[data-when]', body).textContent = replayWhen(rp);
-  $('[data-prog]', body).textContent = `${r.i - r.startIdx} candles in · ${r.bars.length - 1 - r.i} left`;
+  const n = r.i - r.startIdx;
+  $('[data-prog]', body).textContent = `${n} candle${n === 1 ? '' : 's'} in · ${r.bars.length - 1 - r.i} left`;
   $('[data-racct]', body).innerHTML = `<div class="kv"><div>Price</div><div>${money(px)}</div>
     <div>Practice account</div><div>${money(eq)}</div><div>Your return</div><div>${pct((eq / 100000 - 1) * 100)}</div>
     <div>If you'd just held</div><div>${pct(bh)}</div>

@@ -37,6 +37,9 @@ async function boot() {
   }
 
   document.querySelectorAll('.modes button').forEach((b) => { b.onclick = () => { S.mode = b.dataset.mode; save(); renderView(); }; });
+  // Phones: badges and display toggles live behind the header menu button.
+  const menuBtn = $('.menu-btn');
+  menuBtn.onclick = () => { const open = $('.top').classList.toggle('menu-open'); menuBtn.setAttribute('aria-expanded', String(open)); };
   const cmd = initCmdline();
 
   document.addEventListener('keydown', (e) => {

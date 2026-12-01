@@ -42,6 +42,8 @@ with sync_playwright() as p:
                 page.click("[data-bt] button.primary"); page.wait_for_selector("[data-btout] table", timeout=15000); settle(page)
             shot(name)
             page.keyboard.press("Escape"); settle(page, 300)
+        if "--mobile" in sys.argv:
+            page.click(".menu-btn"); settle(page, 200)  # phones keep the bell in the header menu
         page.click("[data-ui-alerts]"); settle(page, 300); shot("8_alerts")
         ctx.close()
     b.close()

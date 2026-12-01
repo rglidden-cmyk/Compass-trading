@@ -60,6 +60,22 @@ export function renderTerminal(view) {
     grid.appendChild(el);
     PANELS[code](body, S.symbol).catch((e) => { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
   });
+  // Phones: panels become a swipeable stack; the dots show where you are and jump between panels.
+  const dots = document.createElement('div');
+  dots.className = 'panel-dots';
+  dots.setAttribute('role', 'group');
+  dots.setAttribute('aria-label', 'Panels');
+  dots.innerHTML = S.slots.map((c, i) => `<button type="button" data-dot="${i}" aria-label="Panel ${i + 1} of ${S.slots.length}: ${esc(CODES[c].name)}"><i></i></button>`).join('');
+  view.appendChild(dots);
+  const mark = () => {
+    const i = Math.round(grid.scrollLeft / (grid.clientWidth + 8));
+    dots.querySelectorAll('[data-dot]').forEach((d, k) => d.setAttribute('aria-current', String(k === i)));
+  };
+  const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  // Scroll only the panel row, never the page.
+  dots.onclick = (e) => { const d = e.target.closest('[data-dot]'); const p = d && grid.children[Number(d.dataset.dot)]; if (p) grid.scrollTo({ left: p.offsetLeft - grid.offsetLeft, behavior: smooth }); };
+  grid.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+  mark();
 }
 
 export function renderChartMode(view) {

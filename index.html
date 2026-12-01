@@ -16,7 +16,7 @@
 </head>
 <body>
   <a class="skip" href="#view">Skip to main content</a>
-  <header class="top">
+  <header class="top" id="hdrMenu">
     <div class="brand"><span class="mark" aria-hidden="true"></span>Compass<span class="beta">beta</span></div>
     <nav class="modes" aria-label="Mode">
       <button data-mode="simple">Simple</button>
@@ -32,6 +32,7 @@
       <span id="dataBadge" class="badge">…</span>
       <span class="badge paper" title="All trades use simulated paper money">PAPER</span>
     </div>
+    <button type="button" class="menu-btn" aria-label="Menu: badges, alerts and display settings" aria-expanded="false" aria-controls="hdrMenu">☰</button>
   </header>
   <div id="banner" class="banner hidden"></div>
   <main id="view" class="view" tabindex="-1"></main>

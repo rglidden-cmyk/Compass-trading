@@ -9,8 +9,9 @@ import { $, esc } from './util.js';
 import { panelShell, renderView } from './views.js';
 
 // ------------------------------------------------------------------ navigation
-export function openModal(title, render, wide = false) {
+export function openModal(title, render, wide = false, code = '') {
   clearCharts($('#modalBody'));
+  $('#modal').dataset.code = code; // phones show the order ticket as a bottom sheet
   $('#modal .modal-card').classList.toggle('wide', wide);
   $('#modalTitle').innerHTML = title;
   $('#modal').classList.remove('hidden');
@@ -59,7 +60,7 @@ export function openCode(code, sym = S.symbol, opt = {}) {
   }
   if (S.mode === 'chart' && (code === 'GP' || code === 'GIP')) { renderView(); return; }
   if (S.mode === 'simple' && code === 'DES') { renderView(); return; }
-  openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${CODES[code].symbol ? esc(S.symbol) + ' · ' : ''}${esc(CODES[code].name)}`, (b) => PANELS[code](b, S.symbol, opt));
+  openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${CODES[code].symbol ? esc(S.symbol) + ' · ' : ''}${esc(CODES[code].name)}`, (b) => PANELS[code](b, S.symbol, opt), false, code);
 }
 
 export function relink(includeFocused = false) {
