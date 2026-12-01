@@ -10,8 +10,8 @@ Covers the directive's CUSTOMER_DISCOVERY, PROBLEM_LIBRARY and OBJECTIONS. The i
 ## Process
 
 1. **Recruit** 10 people from the wedge segment in two weeks (see "First 10" in [GROWTH_STRATEGY.md](GROWTH_STRATEGY.md)).
-   Screening question: "In the last 3 months, did you try to check whether an investing rule or strategy would have
-   worked in the past?" Only "yes" counts as in-segment.
+   Screening question: "In the last 3 months, did you write or run code to backtest a trading strategy?" Only "yes"
+   counts as in-segment (the decided wedge is independent quant coders).
 2. **Interview** for 20–30 minutes using the template. Ask about past behaviour, not opinions about Compass. Show
    Compass only in the last 10 minutes, on *their* rule if possible, and watch what they do.
 3. **Log** within 24 hours: one row per interview in the CSV. Quotes only if they actually said them. No account
@@ -53,8 +53,8 @@ _No objections recorded yet._
 
 | ID | Hypothesis | Label |
 | --- | --- | --- |
-| H1 | Rule testers have tested a rule in the last 3 months using a free tool or spreadsheet | Unvalidated |
-| H2 | They distrust backtests they see online but have no way to check them | Plausible |
-| H3 | Seeing "this is probably luck" on their own rule changes what they do | Unvalidated |
-| H4 | They would come back weekly to re-check rules on new data | Unvalidated |
-| H5 | They pay for at least one investing tool today | Unvalidated |
+| H1 | Quant coders rarely apply a Deflated Sharpe or Reality Check to their own backtests | Plausible |
+| H2 | They don't count or record how many versions they tried | Plausible |
+| H3 | Given a ready validator, they run their real returns through it rather than code the checks | Unvalidated |
+| H4 | They re-run validation with each research iteration (weekly during active research) | Unvalidated |
+| H5 | They pay for at least one research tool or data source today | Unvalidated |

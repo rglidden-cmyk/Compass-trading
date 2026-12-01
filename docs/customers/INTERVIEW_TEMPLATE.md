@@ -27,7 +27,10 @@ numbers, balances or anything sensitive. Don't pitch. Ask about the last time it
 
 ## 5. Value and the product (8 min, only now show Compass)
 - What would make this meaningfully easier?
-- Let's test your rule here. _(Observe silently. Note where they hesitate, what they read, what they ignore.)_
+- Could you export the daily returns of your latest backtest and run them through Compass's evidence report now?
+  _(Observe silently. Note the export friction, where they hesitate, what they read, what they ignore, and whether
+  they argue with the verdict.)_
+- How many versions did you try before this one? How do you usually decide a result is real?
 - What would make you use something like this every week? Recommend it? Pay for it?
 
 ## After

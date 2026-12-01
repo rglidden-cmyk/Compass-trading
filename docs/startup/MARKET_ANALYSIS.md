@@ -46,6 +46,16 @@ What this means: rule-testing for individuals is a **real but modest** market. I
 Compass already fits) but not, on its own, a venture-scale outcome. The venture case depends on expanding to small
 research teams (segment C) and adjacent workflows once the evidence engine is trusted. Say this plainly to investors.
 
+## Size for the decided wedge (independent quant coders)
+
+- Assumption Q1 (Supported by evidence for one platform): QuantConnect alone has ~50,000 monthly active users
+  worldwide; adding Python-library users (Backtrader, vectorbt, Zipline) plausibly gives **100k–300k active
+  individual quant coders worldwide** (Unvalidated; no direct count found).
+- Assumption Q2 (Unvalidated): 3–10% would pay $10–15/month for history, comparison and factor analysis.
+- **SAM ≈ 3k–30k payers → $0.4M–$5M per year; SOM (3 years) ≈ 500–3,000 payers → $60k–$540k ARR.**
+- Smaller than the rule-tester estimate, but with no data-licensing cost. The venture case rests on the team
+  expansion (shared report history and audit trails for small funds and research groups).
+
 ## Data licensing
 
 The single biggest constraint on a public launch.

@@ -1,68 +1,65 @@
-# MVP specification: "Test my rule honestly"
+# MVP specification: "Second opinion on my backtest"
 
-**Status:** Proposed, contingent on the founder choosing the recommended wedge ([INITIAL_WEDGE.md](INITIAL_WEDGE.md)).
-If a different wedge is chosen, this file is rewritten, not patched. No MVP code changes (beyond analytics and
-feedback, which every wedge needs) are made until the decision is recorded.
+For the decided wedge, independent quant coders ([INITIAL_WEDGE.md](INITIAL_WEDGE.md)). Rewritten on 1 Dec 2026
+after the founder's decision; the earlier rule-tester version is in git history.
 
 ## Definition
 
 | Element | Definition |
 | --- | --- |
-| User | Self-directed investor with a rules-based idea for US stocks/ETFs; no code |
-| Problem | Can't tell whether a backtest is real or luck/overfit/eaten by costs |
-| Entry point | Home screen "Test a rule" (strategy rule or basket rule), or a shared result link |
-| Inputs | A rule (one of 21 strategies, the existing custom entry/exit builder, or a portfolio rule), symbols, period, costs (sensible defaults) |
-| Actions | Run → read verdict → open "why" → optionally optimize (walk-forward) → compare with another run |
-| Results | Verdict (5 levels) with plain-English reasons; equity curve vs buy-and-hold; costs break-even; regime breakdown |
-| Saved state | Every run in the research log with exact settings and data fingerprint |
-| Return reason | Re-test as new data arrives ("does my rule still hold?"), compare variants, check drift |
-| Success condition | User runs and saves a reproducible backtest (activation) and comes back in a later week to research again (retention) |
+| User | Individual who writes their own backtests (Python, QuantConnect, Backtrader, vectorbt, spreadsheets) |
+| Problem | No quick, trustworthy way to tell a real edge from luck, overfitting or the benchmark |
+| Entry point | Home card "Is your backtest real?", command `EVID` / "validate my backtest", or `npm run evidence` |
+| Inputs | CSV of daily returns (decimals, percent or equity curve), optional benchmark and variant columns; number of versions tried; first date not tuned on |
+| Actions | Upload/paste → run → read verdict and reasons → inspect statistics, years, Reality Check → download report |
+| Results | Verdict with reasons; holdout excess return with bootstrap interval; Newey-West t; PSR; DSR for the trial count; full-period risk; calendar-year table; Reality Check across variants; warnings about the input |
+| Saved state | Trials and holdout remembered in the browser; report downloadable as text or JSON. The CSV itself is not stored |
+| Return reason | Every new variant or parameter change in their own research gets a fresh check |
+| Success condition | Activation: an evidence report on their own (non-sample) returns. Retention: another report in a later week |
 
 ## Activation
 
-**Activation event: ran a backtest, which is saved automatically to the research log** (`backtest_run` or
-`portfolio_backtest_run`). Time to activation = minutes from first visit to that event. Target (hypothesis):
-median under 3 minutes. Both are computed by `productmetrics.js` and shown at `GET /api/event` for the founder.
+`evidence_report_run` with source `file` or `paste` (the sample doesn't deliver value, but is tracked). For now the
+metrics endpoint counts any `evidence_report_run` (including the sample) or a Strategy/Portfolio Lab backtest as
+activation; split by source when there are enough users (backlog B-27). Target hypothesis: median time to
+activation under 5 minutes (they must export a file first).
 
 ## User journey and friction
 
-| Step | Today | Friction | Fix (backlog id) |
-| --- | --- | --- | --- |
-| 1 Discover | No channel | No audience | Public rule library pages (B-12), community posts (GROWTH_STRATEGY) |
-| 2 Understand value | Banner says "Bloomberg-style console" | Message is "trading terminal", not "honest rule test" | New headline and home (B-03) |
-| 3 Open | Fast static load | — | — |
-| 4 Understand UI | Stock page, Buy/Sell, missions | Wrong first impression for the wedge | "Test a rule" home (B-03); hide Replay/missions (B-04) |
-| 5 First useful task | BT is 2 clicks deep | Hidden | One-click example rules (B-05) |
-| 6 Understandable result | Evidence panel exists | Jargon (PSR, DSR) up front | Verdict-first layout with plain reasons; stats behind "details" (B-06) |
-| 7 Save | Automatic, browser-only | Lost on device change | Export/import exists; share link (B-07) |
-| 8 Return | Nothing reminds them | No trigger | "Re-check my rules" on return, drift notes (B-09) |
+| Step | Friction | Fix |
+| --- | --- | --- |
+| 1 Discover | No audience among quant coders | Answer overfitting questions in quant communities with real reports (GROWTH_STRATEGY) |
+| 2 Understand value | Home still opens on a paper portfolio | "Is your backtest real?" card added (done); coder-facing landing copy (B-25) |
+| 3 Export returns | They must write the export | Snippets in the File format box (pandas done; Backtrader, vectorbt, QuantConnect: B-24) |
+| 4 First report | Input format errors | Tolerant parser (delimiters, date formats, percent/equity detection) with specific errors (done) |
+| 5 Understand the result | Verdict vocabulary | Plain-English reasons, labelled statistics, methodology note (done) |
+| 6 Save / share | Only downloads | Save in the research log (B-23); shareable report link without the data (B-26) |
+| 7 Return | Nothing reminds them | CLI and JSON output fit their pipeline (done) |
 
-## Acceptance criteria (from the directive) and current state
+## Acceptance criteria
 
 | Criterion | State |
 | --- | --- |
-| Works reliably | Yes on demo data; **real-data run pending (B-01)** |
-| Explains primary functionality | Partly; rewrite for the wedge (B-03, B-06) |
-| No fake data | Demo data is clearly labelled DEMO and "SIMULATED DATA: NOT EVIDENCE". For launch, real data must be the default (B-02) |
-| Shows source information | Yes (provenance, Data center) |
-| Handles unavailable providers | Yes (falls back to labelled demo; error states with retry) |
-| Understandable loading states | Yes |
-| Meaningful error states | Yes |
-| Saves important work | Yes (browser); portability pending (B-07) |
-| Accessible | Yes (axe suite when installed, keyboard tests) |
-| Supported screen sizes | Yes (mobile suite) |
-| Automated tests | Yes (132 unit, 15 browser suites) |
-| Deployable | Yes (Node 22 or Vercel). Public deployment needs founder approval |
+| Works reliably | Yes: 7 unit tests on the validator (parser, checks, verdict rules on constructed series, determinism) and a browser suite |
+| Explains primary functionality | Yes: intro, file-format help, methodology note in every report |
+| No fake data | The only simulated input is the clearly labelled sample ("SAMPLE DATA: NOT EVIDENCE") |
+| Shows source information | Report names the strategy and benchmark columns, dates, holdout and whether it was declared |
+| Handles unavailable providers | No provider is needed for this workflow |
+| Loading and error states | Yes ("Running the evidence checks…", specific parse and data errors) |
+| Saves important work | Downloads; settings remembered. Report history is next (B-23) |
+| Accessible | Labelled inputs; chart has a text alternative; covered by the a11y suite when it can run |
+| Supported screen sizes | Uses the existing responsive modal and tile layout |
+| Automated tests | `test/validate.test.js`, `test/ui_evidence.py` |
+| Deployable | Yes; no new environment variables |
 
 ## Scope
 
-**Build now** (required for the core workflow): B-01 real-data run, B-02 bring-your-own-key onboarding, B-03
-"Test a rule" home, B-04 hide Replay/missions from main path, B-05 example rules, B-06 verdict-first result,
-B-08 analytics and feedback (done).
+**Build now (done in this pass):** EVID panel, `validate.js`, CLI with JSON and exit codes, home entry point,
+analytics event, tests.
 
-**Build next** (activation, retention, differentiation): B-07 shareable result link, B-09 "re-check my rules",
-B-10 rule-by-regime breakdown, B-11 richer custom rules (AND/OR, plain-English preview), B-12 public rule library.
+**Build next:** B-23 save reports in the research log; B-24 export snippets for Backtrader, vectorbt and
+QuantConnect; B-25 coder-facing landing copy; B-26 shareable report link (no data); B-28 minimum backtest length and
+"how much more holdout would make this significant"; B-29 a documented way to call it from a Python notebook.
 
-**Do not build yet** (no demonstrated demand): accounts and cloud sync, live trading or broker execution, options,
-crypto, intraday backtests, short selling, mobile app, teams/permissions, ECC and Department of Internal Affairs
-sources (links still pending from the founder), more ML models.
+**Do not build yet:** user accounts, hosted report storage, team features, live trading, more ML, weekly/monthly or
+intraday returns (daily only for now), ECC and Department of Internal Affairs sources (links pending).

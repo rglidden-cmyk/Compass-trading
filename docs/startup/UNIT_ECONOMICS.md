@@ -8,7 +8,7 @@ this page is to show that serving a user is cheap and to find the costs that cou
 | Cost | Driver | Estimate | Basis / label |
 | --- | --- | --- | --- |
 | Hosting | Static files + small API functions; backtests run in the user's browser | ~$0.00–0.05 | Vercel Pro includes $20 monthly usage credit per team (https://docs.vercel.com/docs/plans/pro-plan); Compass's per-user server work is a few API calls. Plausible |
-| Market data | Bring-your-own Alpaca key (free IEX plan) | $0 | Supported by Alpaca's free plan. If Compass licenses data centrally, this line becomes the largest cost: **unknown, Researching** |
+| Market data | None for the evidence report (users bring their own returns); built-in labs use a bring-your-own Alpaca key (free IEX plan) | $0 | Supported by Alpaca's free plan. If Compass licenses data centrally, this line becomes the largest cost: **unknown, Researching** |
 | ASK (Anthropic) | Capped at 10 questions/visitor/day and 500/day globally in code | ≤ a few cents per question; global cap bounds the daily worst case | Check current model prices at docs.claude.com before launch. Unvalidated |
 | Analytics / feedback storage | Upstash free tier or in-memory | $0 at beta scale | Plausible |
 | Payments | Card processing | ~3% + a fixed fee per charge | Typical published processor rates; verify with the chosen processor |

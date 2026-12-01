@@ -20,11 +20,14 @@ index.html → main.js → ui/*                           server.js: static allo
 
 - **Pure core modules** at the repository root (`core.js`, `strategies.js`, `counsel.js`, `learn.js`, `stats.js`,
   `risk.js`, `evaluate.js`, `portfolio.js`, `regime.js`, `macro.js`, `dataquality.js`, `experiments.js`,
-  `productmetrics.js`, …) have no DOM or network access, so the browser, the worker, the API and the tests share them.
+  `productmetrics.js`, `validate.js`, …) have no DOM or network access, so the browser, the worker, the API and the tests share them.
 - **Heavy computation runs in a Web Worker** (`backtest.worker.js`), falling back to the main thread if workers are
   unavailable. The server never runs backtests, which keeps hosting cost near zero.
 - **API handlers** (`api/*.js`) have the Vercel `(req, res)` signature; `server.js` mounts the same files locally.
   Files starting with `_` are helpers, not routes.
+- **Evidence report (EVID)**: `validate.js` parses a user's returns CSV and builds the report in the worker
+  (`type: 'evidence'`); the file never leaves the browser. `scripts/evidence.mjs` runs the same code from the
+  command line.
 - **Demo mode**: with no Alpaca keys, `api/_lib.js` generates deterministic simulated prices, labelled DEMO everywhere.
 
 ## State

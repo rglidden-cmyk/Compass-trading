@@ -2,7 +2,9 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 132 unit tests and 15 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 139 unit tests and 16 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+
+**Already have a backtest? Get a second opinion.** Open **EVID** ("validate my backtest") and drop in a CSV of daily returns from any tool, or run `npm run evidence -- returns.csv --trials 20 --holdout 2023-01-01`. You get a verdict that accounts for the holdout, uncertainty and how many versions you tried. The file is analysed locally and never uploaded. Method: [docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md#evidence-report-on-user-supplied-returns-evid).
 
 **Company and product docs** (strategy, market, proposed initial wedge, MVP, metrics, backlog, engineering standards) are indexed in [docs/README.md](docs/README.md). Compass counts anonymous usage to learn what helps (never tickers, amounts or anything identifying; Do Not Track respected; opt out under **Feedback** in the footer). Details: [docs/startup/PRODUCT_METRICS.md](docs/startup/PRODUCT_METRICS.md).
 
@@ -469,7 +471,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 132 unit tests
+npm test             # 139 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches
@@ -561,8 +563,9 @@ The full prioritised list, with what is done and what isn't, is in [AUDIT.md](AU
   - `analytics.js`: equity snapshots, portfolio stats, R-multiples, sector exposure
   - `calendar.js`: the NYSE calendar for any year; `alerts.js`: alert rules and migration
   - `schema.js`: saved-state migrations (beta 0.7 data always loads); `chartinfo.js`: chart text summaries
+  - `validate.js`: evidence report for returns from any backtester (CSV parsing, checks, verdict, text report); `productmetrics.js`: anonymous product-analytics definitions
   - `fetchcache.js`: request cache with de-duplication; `themes.js`, `scenarios.js`
-- `scripts/train.mjs`: pooled ML training (`npm run train`)
+- `scripts/train.mjs`: pooled ML training (`npm run train`); `scripts/evidence.mjs`: evidence report from the command line (`npm run evidence`)
 - `api/`: the API routes (market, fundamentals with filing dates, filings, ask, status, macro, event for anonymous usage and feedback) and shared helpers (`_lib.js`)
 - `vendor/`: self-hosted chart library and fonts, with their licences
 - `server.js`: the production server; `test/`: unit tests, the dev server and the browser suites

@@ -17,6 +17,7 @@ export const EVENTS = {
   portfolio_backtest_run: ['data'],      // Portfolio Lab
   scan_run: ['data'],                    // counsel scan across the watchlist
   regime_run: ['data'],                  // market regime panel computed
+  evidence_report_run: ['source'],       // EVID: evidence report on the user's own returns (source: file | paste | sample)
   ask_sent: [],                          // ASK question sent
   experiment_reproduced: [],             // Research log reproduce check
   experiment_exported: [],
@@ -25,10 +26,10 @@ export const EVENTS = {
 
 /** Events that count as doing research: the basis of the north star metric. */
 /** The activation event(s). */
-export const ACTIVATION_EVENTS = new Set(['backtest_run', 'portfolio_backtest_run']);
+export const ACTIVATION_EVENTS = new Set(['evidence_report_run', 'backtest_run', 'portfolio_backtest_run']);
 
 export const RESEARCH_EVENTS = new Set([
-  'counsel_read', 'backtest_run', 'optimize_run', 'multi_run', 'portfolio_backtest_run', 'scan_run', 'ask_sent', 'experiment_reproduced',
+  'evidence_report_run', 'counsel_read', 'backtest_run', 'optimize_run', 'multi_run', 'portfolio_backtest_run', 'scan_run', 'ask_sent', 'experiment_reproduced',
 ]);
 
 const ID_RE = /^[a-z0-9]{16,40}$/;
@@ -37,6 +38,7 @@ const PROP_RULES = {
   data: (v) => (['alpaca', 'demo'].includes(v) ? v : undefined),
   code: (v) => (typeof v === 'string' && /^[A-Z]{1,8}$/.test(v) ? v : undefined),
   strategy: (v) => (typeof v === 'string' && /^[A-Za-z0-9]{1,24}$/.test(v) ? v : undefined),
+  source: (v) => (['file', 'paste', 'sample'].includes(v) ? v : undefined),
   rating: (v) => (Number.isInteger(v) && v >= 1 && v <= 5 ? v : undefined),
 };
 
@@ -82,8 +84,8 @@ export function weekStart(ts) {
  * Founder metrics from a list of clean events (and optional feedback). Definitions:
  * - Research user (week W): a visitor with at least one research event in W.
  * - Weekly Retained Research User (north star, week W): research events in both W and W-1.
- * - Activated: ran a backtest (Strategy Lab or Portfolio Lab). Every run is saved to the research log with its exact
- *   settings and data, so this is "ran and saved a reproducible backtest" (docs/startup/PRODUCT_METRICS.md).
+ * - Activated: got an evidence report on their own returns (EVID), or ran a backtest in Strategy Lab / Portfolio Lab
+ *   (saved to the research log). See docs/startup/PRODUCT_METRICS.md.
  * - Time to activation: minutes from first event to first backtest (median over activated visitors).
  * - Funnel: visitors seen -> read a counsel -> ran a backtest -> came back in a later week to do research.
  */
@@ -132,7 +134,7 @@ export function summarize(events, feedback = [], { weeks = 8, now = Date.now() }
     northStar: { name: 'Weekly Retained Research Users', thisWeek: weekly.at(-1)?.retainedResearchUsers ?? 0 },
     visitors: users,
     events: events.length,
-    activation: { event: 'ran a backtest (saved to the research log)', activated, ratePct: pct(activated), medianMinutesToActivation: median(toActivation) },
+    activation: { event: 'evidence report on own returns, or a saved backtest', activated, ratePct: pct(activated), medianMinutesToActivation: median(toActivation) },
     funnel: { visitors: users, readCounsel: sawCounsel, ranBacktest, returnedLaterWeek: returned },
     weekly,
     features: Object.fromEntries(Object.entries(featureCounts).sort((a, b) => b[1] - a[1])),

@@ -8,33 +8,34 @@ founder's behalf, create accounts, or spend money. The agent drafts; the founder
 No paid acquisition and no launch announcements until retention is shown (WRRU growing week over week with a
 first cohort). Before that, every user is a learning opportunity, so do things that don't scale.
 
+Wedge: independent quant coders ([INITIAL_WEDGE.md](INITIAL_WEDGE.md)).
+
 ## First 10 users (weeks 1–2)
 
-Goal: 10 discovery interviews with in-segment people, each of whom tests their own rule in Compass at the end.
+Goal: 10 discovery interviews with people who code their own backtests, each running their real returns through
+EVID at the end.
 
 | Channel | How | Notes |
 | --- | --- | --- |
-| Reddit (r/algotrading, r/Bogleheads, r/portfolios, r/ETFs, r/quant for feedback) | Answer existing "does this backtest hold up?" threads with a genuinely useful analysis; mention Compass only where the subreddit's rules allow | Read each community's self-promotion rules first |
-| People the founder already knows who invest | Direct ask for a 20-minute call | Fastest; watch for politeness bias |
-| Discord / forums for systematic investors | Offer to test people's rules and send them the verdict | Concierge: do it by hand first |
-| YouTube comment sections of backtest videos | Offer to check the video's rule with costs and out-of-sample | Only where welcome |
-
-Deliverable per user: a logged interview row and, if they agree, their rule's verdict.
+| r/algotrading, r/quant (feedback threads), r/Python finance posts | Reply to "is my backtest overfit?" posts with a real evidence report on the poster's own numbers, when they share them | Follow each subreddit's self-promotion rules |
+| QuantConnect forum and Discord communities | Offer free second opinions on shared backtests | Concierge first: run their returns yourself and send the report |
+| GitHub | Good README for the CLI (`npm run evidence`); tag the repo `backtesting`, `quant`, `overfitting` | Organic discovery by coders |
+| People the founder knows who code strategies | Direct ask | Fastest; watch for politeness bias |
 
 ## First 100 users (weeks 3–8)
 
-- **Concierge rule audits:** "Send me your rule, I'll send back an honest verdict." Each audit becomes a case study
-  (with permission) and a candidate public rule page (B-12, once data rights allow display).
-- **Shareable results** (B-07): every shared link is an acquisition channel.
-- **One honest long-form post** per two weeks: "We tested the 10 most-shared Reddit strategies with costs and an
-  out-of-sample check. Here's what survived." Publishing needs the founder's approval and data-display rights.
-- **Show HN / Product Hunt:** only after WRRU is growing, and only with the founder's approval.
+- **Concierge second opinions:** "Send me your daily returns and how many versions you tried; I'll send the
+  report." Each becomes a case study with permission.
+- **One technical post** (founder-approved): "We ran 20 public backtests through a Deflated Sharpe and a Reality
+  Check. Here's how many survived." Use only returns that authors published themselves.
+- **Shareable summary links** (B-26) so reports get passed around.
+- **Show HN** once the CLI and docs are solid and WRRU is growing; founder approval required.
 
 ## Loops to build into the product
 
-1. Test → share result → recipient tests their own rule (B-07).
-2. Saved rules → new data → "re-check" reminder → return (B-09).
-3. Public library page → search visitor → tests a variation (B-12).
+1. Report → shared summary → reader runs their own returns (B-26).
+2. Each new variant in their research → new report → compare with the last (B-23).
+3. CLI in their pipeline → habitual use.
 
 ## What we will measure
 

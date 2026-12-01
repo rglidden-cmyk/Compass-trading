@@ -15,6 +15,7 @@ spreadsheet**. Any Compass pitch has to beat "I'll just try it with a small amou
 | TradingView strategy tester | Huge community, Pine scripts, charts | Free tier; paid tiers about $13–200/month (third-party aggregators) | Single-asset, in-sample by default; no overfitting or multiple-testing adjustment |
 | Portfolio Visualizer | Asset-allocation and factor backtests, Monte Carlo | Basic $360/yr, Pro $660/yr (reported) | Portfolio-focused; limited rule logic; statistical honesty depends on the user |
 | Composer (SoFi) | No-code "symphonies", AI builder, auto-trading | Backtesting free; Trading Pass $32/month billed annually (https://www.composer.trade/pricing) | Built to get you trading; backtests are in-sample curves |
+| Open-source statistics (code it yourself) | PSR/DSR and bootstrap functions exist in Python libraries and papers | $0 | Pieces, not a verdict: the coder must handle the holdout, trial count, Reality Check, year robustness and interpretation |
 | QuantConnect | Code-first research and live trading, deep data | Free tier; Researcher about $60/month (https://www.newtrading.io/?p=13451) | Requires Python/C#; steep learning curve |
 | TrendSpider | Automated technical analysis, strategy lab, bots | From about $82/month (https://www.stockbrokers.com/review/tools/trendspider) | Expensive; technical-analysis focus |
 | Koyfin | Fundamentals, dashboards, charts | Free; paid from about $39/month (reported) | Research terminal, not a rule tester |
@@ -37,6 +38,9 @@ spreadsheet**. Any Compass pitch has to beat "I'll just try it with a small amou
 | Real-time licensed data for all users | ✗ (needs keys) | ✓ | n/a | ✓ | ✓ |
 | Community and sharing | ✗ | ✓ | ~ | ✓ | ✓ |
 | Years of history, delisted names | ✗ (Alpaca since 2016, today's listings) | ✓ | ✓ | ? | ✓ |
+
+For the decided wedge (quant coders), the key alternative is the "code it yourself" row: Compass must be faster to
+a complete, trustworthy answer than writing the checks, and must accept returns from any tool.
 
 ## Where Compass can win
 

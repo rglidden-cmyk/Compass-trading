@@ -6,38 +6,40 @@ _founder to fill_.
 
 **Company name:** Compass
 
-**Describe what your company does in 50 characters or less:** Honest backtests for self-directed investors
+**Describe what your company does in 50 characters or less:** A second opinion on your backtest
 
 **What is your company going to make?**
-A research tool that tells individual investors whether an investing rule really works, before they put money
-behind it. You pick a rule (say, "hold the strongest sector ETFs, rebalance monthly"); Compass tests it with
-realistic trading costs and next-day fills, compares it with simply buying and holding, judges it on data it was not
-tuned on, and corrects for how many variations were tried. The answer is a plain-English verdict, from "insufficient
-evidence" to "robust", with the reasons. Every run is saved and can be re-run to check it reproduces.
+A validator for people who write their own trading backtests. You export your strategy's daily returns from
+whatever you use (Python, QuantConnect, a spreadsheet), tell Compass how many versions you tried and when you
+stopped tuning, and get an honest verdict: is the edge real, or luck, overfitting, or just the market? It checks the
+untouched holdout with a bootstrap confidence interval, corrects the Sharpe ratio for every version tried (Deflated
+Sharpe), runs White's Reality Check across variants, and checks year-by-year consistency. It runs in the browser or
+on the command line, and the data never leaves the user's machine.
 
 **Why did you pick this idea? Do you have domain expertise?** _founder to fill_
 
 **How far along are you?**
-Working beta, open source, deployable. 21 strategies, portfolio backtesting, a statistical evidence engine, a
-reproducible research log, anonymous product analytics and in-app feedback. 132 automated tests and 15 browser test
-suites pass. Not yet run on real market data and not yet launched.
+Working beta, open source, deployable. Evidence report on any backtest's returns (browser and CLI), plus built-in
+strategy and portfolio labs, a reproducible research log, anonymous product analytics and in-app feedback. 139
+automated tests and 16 browser test suites pass. Not yet launched; no outside user has run it.
 
 **How many active users or customers do you have?** 0.
 
 **Revenue:** $0.
 
 **Who are your competitors, and what do you understand that they don't?**
-TradingView, Portfolio Visualizer, Composer, QuantConnect, and spreadsheets. They show a backtest; few tell a
-non-programmer whether it is luck, overfit or eaten by costs. _Founder to add what they understand from their own
+QuantConnect, Backtrader, vectorbt and similar tools produce backtests; open-source statistics libraries can compute
+individual tests. None gives a quick, complete, plain-English verdict that accounts for the holdout and the number
+of versions tried, so most people skip the checks. _Founder to add what they understand from their own
 experience._
 
 **How do or will you make money?**
-Hypothesis: free tier with a monthly limit; about $12/month or $99/year for unlimited tests, saved history and
-sharing. Unvalidated: no price has been offered to anyone.
+Hypothesis: the core report stays free and open source; about $10–15/month for report history, comparisons, factor
+analysis and sharing; per-seat pricing for small teams. Unvalidated: no price has been offered to anyone.
 
 **What is the biggest risk?**
-That investors prefer flattering backtests to honest ones, and that rule testing is occasional rather than weekly.
-Data licensing for hosted real-time data is the main operational risk.
+That capable coders would rather write the checks themselves than use a tool, and that use is bursty. Payment is
+unproven.
 
 **Founders:** _founder to fill (names, roles, time commitment, background)._
 

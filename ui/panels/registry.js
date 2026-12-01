@@ -11,6 +11,7 @@ const LAZY = {
   EXP: () => import('../experiments-view.js'),
   REGIME: () => import('../regime-view.js'),
   DATA: () => import('../data-center.js'),
+  EVID: () => import('../evidence-view.js'),
 };
 for (const [code, load] of Object.entries(LAZY)) {
   const stub = async function lazyPanel(body, ...args) {

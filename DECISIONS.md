@@ -129,3 +129,14 @@ One line per judgement call made during the beta 0.8 build.
 - **No `keepalive` on event requests and the reply is read:** otherwise Chromium leaves the request open in DevTools and Playwright's network-idle waits never finish. Losing an event fired as a tab closes is acceptable.
 - **Wedge recommended, not chosen:** "test my rule honestly" for self-directed investors (docs/startup/INITIAL_WEDGE.md). The founder decides; no MVP restructuring of the UI until then.
 - **Docs consolidated** under `docs/startup`, `docs/customers` and `docs/engineering` with one authoritative file per topic (docs/README.md maps the directive's file names).
+
+## Wedge decision: independent quant coders (1 Dec 2026)
+
+- **Founder chose segment A (independent quant coders)** over the agent's recommendation (no-code rule testers). Recorded in docs/startup/INITIAL_WEDGE.md with both cases.
+- **Compass validates returns from any backtester rather than asking coders to move their code.** A CSV of daily returns (decimals, percent or equity curve; optional benchmark and variant columns) is the interface, so it works with Python, QuantConnect, Backtrader, vectorbt and spreadsheets, and needs no market data licence.
+- **Analysis stays in the browser (worker) and on the user's machine (CLI).** Users' returns are never uploaded; only an anonymous `evidence_report_run` event with the source (file/paste/sample) is counted.
+- **No declared holdout → no "Robust" verdict.** Compass can't know which part of uploaded returns was used for tuning.
+- **Trials can't be lower than 1 + the number of variant columns** provided.
+- **Robustness for uploaded returns = calendar years beating the benchmark** (≥ 70% of 3+ complete years), the same rule as Portfolio Lab.
+- **Daily returns only for now**: the risk and statistics modules annualise with 252 periods; weekly/monthly support is backlog B-31.
+- **Home screen gets an "Is your backtest real?" card**; other home content is unchanged pending B-25/B-04 so existing tests and users aren't disrupted.

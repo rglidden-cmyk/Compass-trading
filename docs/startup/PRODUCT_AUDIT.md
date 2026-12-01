@@ -4,6 +4,8 @@ Directive Task 2. Audited 1 December 2026 on `main` with `npm test` (132/132 pas
 (14/15 passing; `ui_a11y` can't run here because `axe-core` isn't installed and installs are blocked in this
 environment). Every feature was checked in demo mode only: **no feature has been exercised on real market data.**
 
+**Update, same day:** the founder chose the quant-coder wedge; the "Wedge fit" column below was written for the rule-tester recommendation, and the EVID row was added after the decision.
+
 "Works?" means: behaves as designed in tests and in the browser, on demo data. "Wedge fit" refers to the recommended
 wedge in [INITIAL_WEDGE.md](INITIAL_WEDGE.md) (rule testers). Maintenance cost is relative (Low / Med / High).
 
@@ -26,6 +28,7 @@ wedge in [INITIAL_WEDGE.md](INITIAL_WEDGE.md) (rule testers). Maintenance cost i
 | Missions / tour / lessons | Onboarding | First-session missions, guided tour, 30-second lessons on `?` | Yes | Beginner | Helps beginners; off-message for rule testers | Low | — | Missions point to trading, not rule testing | Rewrite tour around "test a rule"; drop missions from home |
 | HELP | Help | Command list | Yes | All | Low | Low | — | — | Keep |
 | Alerts | Price alerts | Browser alerts on price levels | Yes | Trader | Low for wedge | Low | Prices | Only while the tab is open | Keep, de-emphasize |
+| EVID | Evidence report | Verdict and statistics for returns from the user's own backtester (CSV), plus a CLI | Yes (unit + browser tested) | Quant coder | **Core for the decided wedge** | Low | None (user's file) | Daily returns only; can't detect look-ahead inside the user's backtest | **Built in this pass** |
 | Feedback + analytics | Feedback form, anonymous events, founder metrics | New in this pass | Yes (unit + browser tested) | Founder | Measures the wedge | Low | Optional Upstash, ADMIN_TOKEN | Memory store resets on restart without Upstash | **Build now** (done) |
 
 ## Findings that matter most

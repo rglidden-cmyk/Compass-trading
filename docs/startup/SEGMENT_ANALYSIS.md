@@ -1,6 +1,6 @@
 # Segment analysis
 
-Status: **draft for the founder's decision** (Dec 2026). No customer interviews have happened yet, so every score
+Status: **decided** (1 Dec 2026): the founder chose **A, independent quant coders**; see [INITIAL_WEDGE.md](INITIAL_WEDGE.md) for why the returns-file design improves A's competition, data-availability and differentiation scores relative to the table below (which is kept as originally scored). No customer interviews have happened yet, so every score
 below is a desk-research prior, not evidence. The scores exist to make the reasoning explicit and arguable, not to
 decide for us. They should be re-scored after the first 10 interviews (see [CUSTOMER_DISCOVERY.md](CUSTOMER_DISCOVERY.md)).
 

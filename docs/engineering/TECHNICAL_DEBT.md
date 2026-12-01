@@ -7,8 +7,8 @@ live in [../../AUDIT.md](../../AUDIT.md); this page covers engineering debt.
 
 | Check | Result |
 | --- | --- |
-| Unit tests (`npm test`) | 132 / 132 pass (~10 s) |
-| Browser suites (`npm run test:ui`) | 14 / 15 pass; `ui_a11y` can't run here (axe-core not installed, package installs blocked) |
+| Unit tests (`npm test`) | 139 / 139 pass (~10 s) |
+| Browser suites (`npm run test:ui`) | 15 / 16 pass; `ui_a11y` can't run here (axe-core not installed, package installs blocked) |
 | Runtime dependencies | None (Node built-ins only); dev dependency: axe-core |
 | Vendored code | TradingView Lightweight Charts 4.2.0 (Apache-2.0), IBM Plex fonts (OFL) |
 | Size | ~10,000 lines of JS across core, API, UI and tests |

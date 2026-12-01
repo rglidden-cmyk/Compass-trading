@@ -8,8 +8,9 @@ never count a compliment as a result.
 
 | ID | Date started | Hypothesis | Method | Metric and success threshold | Result | Decision | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| E-001 | _not started_ | Rule testers activate (run a backtest) within 3 minutes of landing once "Test a rule" is the home screen | Ship B-03/B-05, invite the first 10 interviewees, compare with current home | Median time to activation ≤ 3 min; activation ≥ 40% | — | — | Proposed |
-| E-002 | _not started_ | Seeing an honest verdict on their own rule makes users test a second variation in the same session | Observe in interviews; count `backtest_run` ≥ 2 per activated visitor | ≥ 50% run a second test | — | — | Proposed |
+| E-001 | _not started_ | Quant coders run their own returns through EVID within 5 minutes of opening it | First 10 interviewees, observed | ≥ 5 of 10 produce a report on their own file | — | — | Proposed |
+| E-002 | _not started_ | A verdict on their own returns makes coders change what they do next (run a variant, extend the holdout, drop the strategy) | Ask in follow-up two weeks later | ≥ 3 of 10 report a concrete change | — | — | Proposed |
 | E-003 | _not started_ | Users return in week 2 without a reminder | First cohort, no emails | ≥ 20% of activated users do research in week 2 | — | — | Proposed |
 | E-004 | _not started_ | A $99/yr founding-member offer converts ≥ 5% of retained users | Real offer, after legal checklist and founder approval | ≥ 5% pay | — | — | Proposed (needs founder approval and legal review) |
+| E-006 | Dec 2026 | The evidence report can classify constructed series correctly (strong edge → Robust with holdout, noise → not Robust, lag → Underperforming) | `test/validate.test.js` | All cases pass | 7/7 pass | Keep | Complete |
 | E-005 | Dec 2026 | Anonymous analytics can be added without breaking the app or tests | Implemented `api/event.js`, `ui/telemetry.js`; ran all suites | All unit tests and browser suites pass (except environment-blocked a11y) | 132/132 unit, 14/15 browser (a11y blocked by missing axe-core) | Keep | Complete |

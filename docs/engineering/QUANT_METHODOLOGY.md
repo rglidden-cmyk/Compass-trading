@@ -16,6 +16,16 @@ the gates that decide what Compass is allowed to claim.
 6. **Uncertainty shown.** Stationary block bootstrap intervals and Newey-West t-statistics accompany headline numbers.
 7. **Provenance shown.** Every result names its data source and adjustment; simulated data is labelled as such.
 
+## Evidence report on user-supplied returns (EVID)
+
+- Same labels and rules as Strategy Lab, with robustness measured as the share of complete calendar years beating
+  the benchmark (≥ 70% of at least 3 years).
+- **No declared holdout → no "Robust".** Compass can't know whether the user tuned on the last 30%.
+- Trials = max(what the user enters, 1 + number of variant columns).
+- Without a benchmark column, excess is measured against cash and the report says so.
+- Compass cannot see how the returns were produced: look-ahead or survivorship bias inside the user's backtest
+  passes straight through, and every report says this.
+
 ## What Compass may claim
 
 | Evidence label | Allowed wording |

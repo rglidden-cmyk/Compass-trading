@@ -17,14 +17,14 @@ The founder must approve before any of these are set up.
 | Koyfin | From about $39/month | Prices vary by source |
 | Alpaca data (cost to a user who wants full SIP) | $99/month | Most Compass users would use the free IEX plan |
 
-## Hypotheses to test
+## Hypotheses to test (quant-coder wedge)
 
 | ID | Hypothesis | Label | How to test |
 | --- | --- | --- | --- |
-| P1 | Rule-testers will pay **$12/month or $99/year** for unlimited honest tests, saved history and shareable results | Unvalidated | After activation, show a real "Founding member" offer to retained users only; measure clicks and, with approval, real payments |
-| P2 | Free tier with a monthly cap (e.g. 10 evidence reports) converts better than a time-limited trial | Unvalidated | A/B only once there are 200+ weekly users; before that, ask in interviews |
-| P3 | The paid trigger is the **portfolio** lab and **saved history**, not single backtests | Plausible | Feature-usage events among retained users |
-| P4 | A one-time "rule audit" report ($15–29) sells better than a subscription for bursty users | Plausible | Offer as a concierge test to interviewees; deliver by hand first |
+| P1 | The core evidence report and CLI stay free and open source; that is the distribution | Plausible | Coders expect free tools; QuantConnect and vectorbt have free tiers |
+| P2 | Coders pay **about $10–15/month** for report history, comparison across iterations, factor-adjusted alpha and shareable reports | Unvalidated | After activation, show a real founding-member offer to retained users only (founder approval and legal checklist first) |
+| P3 | Small teams pay **per seat** for shared report history and an audit trail of what was tried | Plausible | Interviews with 3–5 small teams once individuals retain |
+| P4 | A paid "audit my strategy" concierge report ($25–50) sells before any subscription | Plausible | Offer to interviewees; deliver by hand first |
 
 ## Rules
 
