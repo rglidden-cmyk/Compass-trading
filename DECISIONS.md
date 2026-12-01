@@ -26,4 +26,8 @@ One line per judgement call made during the beta 0.8 build.
 - **Step 5:** A price alert can't be "either way" (it has one level); percent alerts can, and are measured from yesterday's close. Re-arm means "at most once per New York calendar day".
 - **Step 5:** Alert lines use the `--warn` colour, dashed, with a text label ("Alert ≥ 50.69"), so they never compete with the SMA lines (blue and accent) or rely on colour alone. In the SVG fallback, levels far from the data are pinned to the edge and labelled "off chart" instead of squashing the price line.
 - **Step 5, bug found while testing:** the alert value field had `step="0.1"`, so the browser silently refused values like 0.25% before the app's own validation could explain. Now `step="any"`.
+- **Step 6:** The paper engine now keeps the attached stop on buy fills (`fill.stop`), so expectancy can be measured in R from the real stop distance. Old fills without it still load; for those, the average loss stands in for 1R and the tile says so.
+- **Step 6:** One equity snapshot per New York day, written on each 30-second refresh (the day's last value wins), with SPY alongside. The curve rebases both to 100 on the first day so they compare fairly.
+- **Step 6:** Sectors are named after the SPDR sector ETFs; index funds go under "Broad market", TLT and GLD under "Bonds and gold", and unknown tickers under "Other". Bars use one neutral hue with the value written next to each, so nothing relies on colour.
+- **Step 6:** Simple mode shows three tiles (total return, worst drop, expectancy) plus the curve; PORT shows all six plus sector bars.
 - **Step 1:** The dev server's `/api/` and `/test/` source guard didn't work on Windows paths; it is now separator-agnostic.

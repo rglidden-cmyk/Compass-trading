@@ -4,6 +4,8 @@ import { refreshLivePanels } from '../live.js';
 import { setSymbol } from '../nav.js';
 import { rerender } from './common.js';
 import { track, notedTrades } from '../practice.js';
+import { analyticsHtml, drawEquityCurve } from '../analytics.js';
+import { clearCharts } from '../charts.js';
 import { PANELS } from './registry.js';
 import { toast } from '../shell.js';
 import { S, live, save } from '../state.js';
@@ -74,6 +76,7 @@ Object.assign(PANELS, {
 
   async PORT(body) {
     body.dataset.live = 'PORT';
+    clearCharts(body);
     const syms = Object.keys(S.acct.positions);
     try { await quotes(syms); } catch { /* use avg cost */ }
     const eq = equity(S.acct, live.prices);
@@ -86,7 +89,9 @@ Object.assign(PANELS, {
       ${syms.map((s) => { const p = S.acct.positions[s]; const px = live.prices[s] ?? p.avg; return `<tr class="click" data-sym="${s}"><td class="mono">${s}</td><td class="mono">${num(p.qty, 2)}</td><td class="mono">${money(p.avg)}</td><td class="mono">${money(px)}</td><td class="mono">${money(px * p.qty)}</td><td>${signed((px - p.avg) * p.qty)}</td></tr>`; }).join('')}</table>`
         : '<p class="muted">No positions yet. Try <span class="mono">buy 5 aapl</span> in the command line.</p>'}
       <h4 style="margin:10px 0 4px">Open orders</h4>
-      ${S.acct.orders.length ? `<table>${S.acct.orders.map((o) => `<tr><td class="mono">${o.symbol}</td><td>${o.side} ${num(o.qty, 2)}</td><td>${o.type} ${money(o.type === 'stop' ? o.stop : o.limit)}</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</table>` : '<p class="muted">None.</p>'}`;
+      ${S.acct.orders.length ? `<table>${S.acct.orders.map((o) => `<tr><td class="mono">${o.symbol}</td><td>${o.side} ${num(o.qty, 2)}</td><td>${o.type} ${money(o.type === 'stop' ? o.stop : o.limit)}</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</table>` : '<p class="muted">None.</p>'}
+      <h4 style="margin:12px 0 6px">Analytics</h4>${analyticsHtml()}`;
+    drawEquityCurve(body);
     body.onclick = (e) => {
       const c = e.target.closest('[data-cancel]');
       if (c) { cancelOrder(S.acct, Number(c.dataset.cancel)); save(); rerender(body, 'PORT'); return; }

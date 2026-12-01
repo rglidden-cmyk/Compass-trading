@@ -190,7 +190,7 @@ export function ensureDay(acct, prices, now = Date.now()) {
 
 function round(x, d = 4) { const f = 10 ** d; return Math.round(x * f) / f; }
 
-function applyFill(acct, symbol, side, qty, price, now, orderType) {
+function applyFill(acct, symbol, side, qty, price, now, orderType, stop = null) {
   const pos = acct.positions[symbol] || { qty: 0, avg: 0 };
   let realized = null;
   if (side === 'buy') {
@@ -206,6 +206,7 @@ function applyFill(acct, symbol, side, qty, price, now, orderType) {
   if (pos.qty <= 1e-9) delete acct.positions[symbol];
   else acct.positions[symbol] = pos;
   const fill = { id: acct.seq++, time: new Date(now).toISOString(), symbol, side, qty, price: round(price, 4), realized, orderType };
+  if (side === 'buy' && Number(stop) > 0) fill.stop = Number(stop); // lets analytics measure results in R
   acct.fills.push(fill);
   return fill;
 }
@@ -287,7 +288,7 @@ export function placeOrder(acct, req, price, risk = DEFAULT_RISK, prices = {}, n
     || (req.side === 'buy' && Number(req.limit) >= price)
     || (req.side === 'sell' && Number(req.limit) <= price);
   if (marketable) {
-    fills.push(applyFill(acct, req.symbol, req.side, qty, price, now, req.type));
+    fills.push(applyFill(acct, req.symbol, req.side, qty, price, now, req.type, req.side === 'buy' ? req.stop : null));
     if (req.side === 'buy' && req.stop) {
       acct.orders.push({ id: acct.seq++, symbol: req.symbol, side: 'sell', type: 'stop', qty, stop: Number(req.stop), created: now });
     }
@@ -313,7 +314,7 @@ export function processOrders(acct, prices, now = Date.now()) {
     if (o.type === 'stop') hit = p <= o.stop;
     if (hit) {
       if (o.side === 'buy' && qty * p > acct.cash + 1e-6) { keep.push(o); continue; }
-      fills.push(applyFill(acct, o.symbol, o.side, qty, p, now, o.type));
+      fills.push(applyFill(acct, o.symbol, o.side, qty, p, now, o.type, o.side === 'buy' ? o.stop : null));
       if (o.side === 'buy' && o.stop) added.push({ id: acct.seq++, symbol: o.symbol, side: 'sell', type: 'stop', qty, stop: o.stop, created: now });
     } else keep.push(o);
   }
@@ -339,7 +340,7 @@ export function fillBar(acct, symbol, bar, now = Date.parse(bar.t)) {
     if (o.type === 'limit' && o.side === 'sell' && bar.h >= o.limit) px = Math.max(o.limit, bar.o);
     if (o.type === 'stop' && bar.l <= o.stop) px = Math.min(o.stop, bar.o);
     if (px == null || (o.side === 'buy' && qty * px > acct.cash + 1e-6)) { keep.push(o); continue; }
-    fills.push(applyFill(acct, symbol, o.side, qty, px, now, o.type));
+    fills.push(applyFill(acct, symbol, o.side, qty, px, now, o.type, o.side === 'buy' ? o.stop : null));
     if (o.side === 'buy' && o.stop) added.push({ id: acct.seq++, symbol, side: 'sell', type: 'stop', qty, stop: o.stop, created: now });
   }
   acct.orders = keep.concat(added);
@@ -466,6 +467,11 @@ export const GLOSSARY = {
   limit: 'An order that only fills at your price or better.',
   market: 'An order that fills right away at the current price.',
   expectancy: 'Average profit or loss per trade. Positive means your process works over many trades.',
+  expectancyR: 'Expectancy in R: the average trade measured in units of what you risked. 1R is the loss if your stop is hit. +0.3R means you made 30% of your risk per trade on average. Without stops, your average loss stands in for 1R.',
+  vsspy: 'Your account against simply holding SPY (the S&P 500) over the same days, both starting at 100. It shows whether your trading added anything over doing nothing.',
+  bestday: 'Your largest one-day gain and loss in account value. Big days in either direction usually mean positions are too large.',
+  totalreturn: 'How much your paper account has grown or shrunk since the first day Compass recorded it.',
+  sectorexp: 'How your invested money splits across sectors. Several positions in one sector tend to move together, so they act like one bigger bet.',
   winrate: 'The share of closed trades that made money. A low win rate can still be profitable if wins are bigger than losses.',
   dailyloss: 'The most you allow yourself to lose in one day before trading stops.',
   etf: 'Exchange-traded fund: one ticker that holds a basket of stocks or bonds.',

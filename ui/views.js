@@ -1,6 +1,7 @@
 import { CODES, equity, ensureDay, WEEK1 } from '../core.js';
 import { COURSE, nextWeek } from '../training.js';
 import { levelHtml } from './academy.js';
+import { analyticsHtml, drawEquityCurve } from './analytics.js';
 import { clearCharts, svgLine, describeChart } from './charts.js';
 import { cache, quotes, bars, news, chg, ask } from './data.js';
 import { lesson, openCode, setSymbol, run } from './nav.js';
@@ -89,6 +90,7 @@ export async function renderSimple(view) {
         <div class="row" style="margin-top:8px">${S.watchlist.slice(0, 6).map((s) => `<span class="pill mono" data-sym="${s}">${s}</span>`).join('')}</div></div>
       <div class="card" data-stock></div>
       <div class="card"><h3>Your positions</h3><div data-pos></div></div>
+      <div class="card" data-analytics><h3>How you're doing</h3>${analyticsHtml(true)}</div>
     </div>
     <div class="stack">
       <div class="card"><h3>First-session missions</h3>
@@ -122,6 +124,7 @@ export async function renderSimple(view) {
   };
   renderSimpleStock($('[data-stock]', view));
   renderSimplePositions($('[data-pos]', view));
+  drawEquityCurve($('[data-analytics]', view));
 }
 
 export async function renderSimpleStock(el) {
