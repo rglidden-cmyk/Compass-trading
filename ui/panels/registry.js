@@ -9,6 +9,7 @@ const LAZY = {
   SCAN: () => import('../scan.js'),
   PLAB: () => import('../portfolio-lab.js'),
   EXP: () => import('../experiments-view.js'),
+  REGIME: () => import('../regime-view.js'),
 };
 for (const [code, load] of Object.entries(LAZY)) {
   const stub = async function lazyPanel(body, ...args) {

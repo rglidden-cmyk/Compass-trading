@@ -105,6 +105,7 @@ export async function renderCounsel(box, sym) {
         <p>${esc(summary(r))}</p>
         <div class="muted" style="font-size:12px">${esc(sym)} · close ${esc(r.asOf.slice(0, 10))} · ${num(r.bars, 0)} daily bars${d.demo ? ' · <span class="warn">DEMO data</span>' : ''}</div></div>
     </div>
+    <p class="c-data muted" data-mkt>Market regime: checking SPY…</p>
     <div class="chips">
       ${r.regime ? chip('Regime', r.regime.hot ? 'Volatile' : r.regime.regime === 'trend' ? (r.regime.trendLong ? 'Trend ↑' : 'Trend ↓') : 'Range', r.regime.hot ? 'down' : r.regime.trendLong ? 'up' : '') : ''}
       ${r.composite ? chip('Composite', `${r.composite.score}/4`, r.composite.score >= 3 ? 'up' : r.composite.score <= 1 ? 'down' : '') : ''}
@@ -163,6 +164,12 @@ export async function renderCounsel(box, sym) {
         <td><span class="edge"><span class="${cls(x.oosEdgePct)}">${x.oosEdgePct == null ? '—' : sgn(x.oosEdgePct, 1) + '%'}</span>${x.oosEdgePct == null ? '' : diverge(x.oosEdgePct / maxEdge)}</span></td><td>${x.sharpe == null ? '—' : x.sharpe.toFixed(2)}</td><td>${x.maxDDPct == null ? '—' : '−' + x.maxDDPct.toFixed(0) + '%'}</td></tr>`).join('')}</table>
       <p class="muted" style="font-size:12px">Sorted by the newest 30% of history, the honest check. Strategies that beat buy-and-hold there get full weight in the poll; the rest get half.</p></details>` : ''}
   </div>`;
+  // Market context from the regime engine (SPY + sector breadth); filled in when ready.
+  import('./regime-view.js').then((m) => m.marketRegime()).then((mr) => {
+    const el = $('[data-mkt]', box);
+    if (!el) return;
+    el.innerHTML = mr ? `Market (SPY): <b>${esc(mr.now.label)}</b>, confidence ${Math.round(mr.now.confidence * 100)}%. Open <span class="mono">REGIME</span> for the evidence.` : 'Market regime unavailable.';
+  }).catch(() => { const el = $('[data-mkt]', box); if (el) el.textContent = 'Market regime unavailable.'; });
   const planBtn = $('[data-plan]', box);
   if (planBtn) planBtn.onclick = () => import('./nav.js').then((n) => n.openCode('TRADE', sym, { side: 'buy', qty: p.shares, stop: +p.stop.toFixed(2) }));
 }

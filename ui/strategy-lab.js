@@ -105,16 +105,16 @@ PANELS.BT = async function BT(body, sym) {
       clearCharts(out);
       const st = STRATEGIES[key];
       const lab = (k) => esc(st.labels?.[k] || PARAM_LABELS[k] || k);
-      const oos = (x) => x.outSample.strat?.totalPct, bh = o.defaultsResult.outSample.bh?.totalPct;
-      const better = oos(o.tunedResult) > oos(o.defaultsResult);
-      out.innerHTML = `<div class="card stack"><h3>Tuning ${esc(st.name)} on ${esc(s)}${d.demo ? ' <span class="badge demo">DEMO DATA</span>' : ''}</h3>
-        <p class="muted" style="margin:0">${o.runs} settings tried, using only data before ${esc(o.splitDate)}, picking the best Sharpe ratio. Then both settings meet data they have never seen.</p>
-        ${o.changed.length ? `<table><tr><th style="text-align:left">Setting</th><th>Default</th><th>Tuned</th></tr>${o.changed.map((k) => `<tr><td style="text-align:left">${lab(k)}</td><td class="mono">${o.defaults[k]}</td><td class="mono">${o.tuned[k]}</td></tr>`).join('')}</table>` : '<p><b>The defaults were already the best of the settings tried.</b></p>'}
-        <table><tr><th style="text-align:left"></th><th>Sharpe, tuning period</th><th>Return, last 30% (unseen)</th><th>Buy &amp; hold, last 30%</th></tr>
-          <tr><td style="text-align:left">Default settings</td><td class="mono">${o.inSampleSharpe.defaults.toFixed(2)}</td><td>${pct(oos(o.defaultsResult))}</td><td>${pct(bh)}</td></tr>
-          <tr><td style="text-align:left">Tuned settings</td><td class="mono">${o.inSampleSharpe.tuned.toFixed(2)}</td><td>${pct(oos(o.tunedResult))}</td><td>${pct(bh)}</td></tr></table>
-        <p>${!o.changed.length ? 'Nothing to change.' : better ? '<b class="up">The tuned settings also did better on the unseen data.</b> That is encouraging, not proof: test them on 10 stocks next.' : '<b class="warn">The tuned settings did no better on the unseen data.</b> That is classic overfitting: the tuning found noise in the past, not an edge. Keep the defaults.'}</p>
-        ${o.changed.length ? '<div class="row"><button data-use>Use tuned settings</button></div>' : ''}</div>`;
+      const fin = (x) => x.final.strat?.totalPct, bh = o.defaultsResult.final.bh?.totalPct;
+      const better = fin(o.tunedResult) > fin(o.defaultsResult);
+      out.innerHTML = `<div class="card stack"><h3>Tuning ${esc(st.name)} on ${esc(s)}${d.demo ? ' <span class="badge demo">SIMULATED DATA: NOT EVIDENCE</span>' : ''}</h3>
+        <p class="muted" style="margin:0">Three locked windows. <b>Research</b> (to ${esc(o.validationFrom)}): ${o.runs} settings tried, best Sharpe kept. <b>Validation</b> (${esc(o.validationFrom)} → ${esc(o.finalFrom)}): the top ${o.finalists.length} research candidates and the defaults compete; best validation Sharpe wins. <b>Final test</b> (from ${esc(o.finalFrom)}): shown once, never used to choose.</p>
+        ${o.changed.length ? `<table><tr><th style="text-align:left">Setting</th><th>Default</th><th>Chosen</th></tr>${o.changed.map((k) => `<tr><td style="text-align:left">${lab(k)}</td><td class="mono">${o.defaults[k]}</td><td class="mono">${o.tuned[k]}</td></tr>`).join('')}</table>` : '<p><b>The defaults won validation.</b></p>'}
+        <table><tr><th style="text-align:left"></th><th>Sharpe, research</th><th>Sharpe, validation</th><th>Return, final test</th><th>Buy &amp; hold, final test</th></tr>
+          <tr><td style="text-align:left">Default settings</td><td class="mono">${Number.isFinite(o.inSampleSharpe.defaults) ? o.inSampleSharpe.defaults.toFixed(2) : 'too few trades'}</td><td class="mono">${o.validationSharpe.defaults == null ? '—' : o.validationSharpe.defaults.toFixed(2)}</td><td>${pct(fin(o.defaultsResult))}</td><td>${pct(bh)}</td></tr>
+          <tr><td style="text-align:left">Chosen settings</td><td class="mono">${Number.isFinite(o.inSampleSharpe.tuned) ? o.inSampleSharpe.tuned.toFixed(2) : 'too few trades'}</td><td class="mono">${Number.isFinite(o.validationSharpe.tuned) ? o.validationSharpe.tuned.toFixed(2) : '—'}</td><td>${pct(fin(o.tunedResult))}</td><td>${pct(bh)}</td></tr></table>
+        <p>${!o.changed.length ? 'Nothing to change.' : better ? '<b class="up">The chosen settings also did better in the final test.</b> Encouraging, not proof: test them on 10 stocks next.' : '<b class="warn">The chosen settings did no better in the final test.</b> The research and validation windows found noise, not an edge. Keep the defaults.'}${fin(o.tunedResult) < bh && fin(o.defaultsResult) < bh ? ' Both lagged buy-and-hold in the final test.' : ''}</p>
+        ${o.changed.length ? '<div class="row"><button data-use>Use chosen settings</button></div>' : ''}</div>`;
       const use = $('[data-use]', out);
       if (use) use.onclick = () => { for (const k of o.changed) { const inp = form.querySelector(`[name="p_${k}"]`); if (inp) inp.value = o.tuned[k]; } form.requestSubmit(); };
     } catch (ex) { msg.textContent = ex.message; }

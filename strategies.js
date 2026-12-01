@@ -446,38 +446,55 @@ export function candidates(v) {
 export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble', 'counselScore']);
 
 /**
- * Tune a strategy's settings on the first 70% of the history only (one pass of coordinate search, maximising
- * Sharpe), then judge the tuned and default settings on the untouched last 30%. Returns the evidence either way.
+ * Tune a strategy's settings with three locked windows:
+ *   research (first 60%): one pass of coordinate search, maximising Sharpe (3+ trades);
+ *   validation (60–80%): the 5 best research candidates (and the defaults) compete; the best validation Sharpe wins;
+ *   final test (last 20%): reported once for the winner and the defaults, never used to choose.
+ * Changing prices in the final 20% cannot change the choice (tested).
  */
 export function optimize(bars, key, opt = {}) {
   if (NOT_OPTIMIZABLE.has(key)) throw new Error('This strategy has no settings to tune here.');
   const strat = STRATEGIES[key];
   const def = { ...strat.params };
-  const mid = Math.floor(bars.length * 0.7);
-  const inBars = bars.slice(0, mid);
-  const score = (p) => {
-    try { const r = backtest(inBars, key, p, opt); return r.metrics && r.metrics.trades >= 3 ? r.metrics.sharpe : -Infinity; } catch { return -Infinity; }
+  const n = bars.length;
+  const c60 = Math.floor(n * 0.6), c80 = Math.floor(n * 0.8);
+  const research = bars.slice(0, c60), throughVal = bars.slice(0, c80);
+  const sharpeOn = (b, p, from) => {
+    try {
+      const r = backtest(b, key, p, opt);
+      const m = metricsOf(b, r.curve, Math.max(r.start, from), b.length - 1, r.trades);
+      return m && (from === 0 ? r.metrics.trades >= 3 : true) ? m.sharpe : -Infinity;
+    } catch { return -Infinity; }
   };
-  let best = { ...def };
-  let bestScore = score(best);
-  const tried = [];
+  const score = (p) => sharpeOn(research, p, 0);
+  const pool = [{ p: { ...def }, s: score(def) }];
+  let best = pool[0];
   for (const k of Object.keys(def)) {
     for (const v of candidates(def[k])) {
-      if (v === best[k]) continue;
-      const p = { ...best, [k]: v };
-      const sc = score(p);
-      tried.push({ k, v, sharpe: sc });
-      if (sc > bestScore + 1e-9) { best = p; bestScore = sc; }
+      if (v === best.p[k]) continue;
+      const p = { ...best.p, [k]: v };
+      const cand = { p, s: score(p) };
+      pool.push(cand);
+      if (cand.s > best.s + 1e-9) best = cand;
     }
   }
+  const uniq = [...new Map(pool.map((x) => [JSON.stringify(x.p), x])).values()].filter((x) => Number.isFinite(x.s)).sort((a, b) => b.s - a.s);
+  const finalists = [...new Map([...uniq.slice(0, 5), pool[0]].map((x) => [JSON.stringify(x.p), x])).values()]
+    .map((x) => ({ ...x, v: sharpeOn(throughVal, x.p, c60) }));
+  const chosen = finalists.reduce((a, b) => (b.v > a.v + 1e-9 ? b : a), finalists.find((x) => JSON.stringify(x.p) === JSON.stringify(def)) || finalists[0]);
   const judge = (p) => {
     const r = backtest(bars, key, p, opt);
-    const sp = splitTest(bars, r);
-    return { inSample: sp.inSample, outSample: sp.outSample, splitDate: sp.splitDate, sharpe: r.metrics.sharpe };
+    const seg = (a, z) => ({ strat: metricsOf(bars, r.curve, Math.max(r.start, a), z, r.trades), bh: metricsOf(bars, r.bh, Math.max(r.start, a), z, []) });
+    return { research: seg(0, c60), validation: seg(c60, c80), final: seg(c80, n - 1), outSample: seg(c80, n - 1), sharpe: r.metrics.sharpe };
   };
-  const a = judge(def), b = judge(best);
-  const changed = Object.keys(def).filter((k) => def[k] !== best[k]);
-  return { key, defaults: def, tuned: best, changed, runs: tried.length + 1, inSampleSharpe: { defaults: score(def), tuned: bestScore }, defaultsResult: a, tunedResult: b, splitDate: a.splitDate };
+  const tuned = chosen.p;
+  const changed = Object.keys(def).filter((k) => def[k] !== tuned[k]);
+  const dates = { validationFrom: bars[c60].t.slice(0, 10), finalFrom: bars[c80].t.slice(0, 10) };
+  return {
+    key, defaults: def, tuned, changed, runs: pool.length, finalists: finalists.map((x) => ({ params: x.p, research: x.s, validation: x.v })),
+    inSampleSharpe: { defaults: pool[0].s, tuned: chosen.s }, validationSharpe: { defaults: finalists.find((x) => JSON.stringify(x.p) === JSON.stringify(def))?.v ?? null, tuned: chosen.v },
+    defaultsResult: judge(def), tunedResult: judge(tuned), splitDate: dates.finalFrom, ...dates,
+  };
 }
 
 // ------------------------------------------------------------------ regime and ensemble helpers

@@ -175,17 +175,19 @@ test('richer metrics: Sortino, Calmar, profit factor and trade extremes are cons
   assert.ok(Number.isFinite(m.sortino) && Number.isFinite(m.calmar));
 });
 
-test('optimizer tunes only on the first 70% and reports unseen results for both settings', async () => {
+test('optimizer: research picks, validation chooses, the final test never influences the choice', async () => {
   const { optimize, candidates } = await import('../strategies.js');
   assert.deepEqual(candidates(50), [25, 38, 50, 63, 75, 100]);
   assert.deepEqual(candidates(2), [1, 2, 3, 4]);
   const bars = demoBars('OPT', '1Day', 1800);
   const o = optimize(bars, 'smaCross');
-  assert.ok(o.runs > 5 && o.inSampleSharpe.tuned >= o.inSampleSharpe.defaults);
-  assert.ok(o.tunedResult.outSample.strat && o.defaultsResult.outSample.strat);
-  // Changing the last 30% must not change which settings were chosen.
-  const changed = bars.map((b, i) => (i > bars.length * 0.71 ? { ...b, o: b.o * 2, h: b.h * 2, l: b.l * 2, c: b.c * 2 } : b));
-  assert.deepEqual(optimize(changed, 'smaCross').tuned, o.tuned);
+  assert.ok(o.runs > 5 && o.finalists.length >= 2 && o.finalists.length <= 6);
+  assert.ok(o.finalists.some((f) => JSON.stringify(f.params) === JSON.stringify(o.defaults)), 'defaults always compete in validation');
+  assert.ok(o.validationSharpe.tuned >= (o.validationSharpe.defaults ?? -Infinity), 'the chosen settings won validation');
+  assert.ok(o.tunedResult.final.strat && o.defaultsResult.final.strat && o.finalFrom > o.validationFrom);
+  const n = bars.length;
+  const changed = bars.map((b, i) => (i > n * 0.81 ? { ...b, o: b.o * 2, h: b.h * 2, l: b.l * 2, c: b.c * 2 } : b));
+  assert.deepEqual(optimize(changed, 'smaCross').tuned, o.tuned, 'final-test prices cannot change the choice');
   assert.throws(() => optimize(bars, 'ml'), /no settings/);
 });
 

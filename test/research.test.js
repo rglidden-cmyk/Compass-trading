@@ -109,3 +109,22 @@ test('evaluate: buy-and-hold is labelled the benchmark; benchmark starts at the 
   const rep = riskReport(r.curve, r.bh, r.start, bars.length - 1, r.trades);
   assert.ok(rep.var95 > 0 && rep.es95 >= rep.var95 && rep.maxDD >= 0 && rep.maxDD <= 1);
 });
+
+test('regime engine: labels, confidence below certainty, evidence, breadth and no look-ahead', async () => {
+  const { prepareRegime, classifyAt, regimeReport, breadthOf, regimeSeries } = await import('../regime.js');
+  const up = Array.from({ length: 700 }, (_, i) => { const c = 100 * 1.001 ** i * (1 + 0.004 * Math.sin(i)); return { t: new Date(Date.UTC(2023, 0, 2) + i * 86400000).toISOString(), o: c, h: c * 1.01, l: c * 0.99, c, v: 1 }; });
+  const down = up.map((b, i) => ({ ...b, o: 400 / b.o, h: 400 / b.l, l: 400 / b.h, c: 400 / b.c }));
+  const a = classifyAt(prepareRegime(up), up.length - 1);
+  assert.equal(a.trend, 'Bull');
+  assert.ok(a.confidence > 0.5 && a.confidence <= 0.9);
+  assert.ok(a.evidence.length >= 6 && a.evidence.some((e) => /200-day/.test(e)));
+  assert.equal(classifyAt(prepareRegime(down), down.length - 1).trend, 'Bear');
+  assert.equal(classifyAt(prepareRegime(up), 100), null, 'warm-up');
+  const s1 = regimeSeries(up), s2 = regimeSeries([...up.slice(0, 600), ...down.slice(600)]);
+  assert.deepEqual(s1.slice(0, 600), s2.slice(0, 600), 'labels at a bar never depend on later bars');
+  const br = breadthOf([up, up, down]);
+  assert.ok(Math.abs(br.above200 - 2 / 3) < 1e-12 && br.n === 3);
+  const rep = regimeReport(up, [up, up, up, up, down]);
+  assert.ok(rep.now.evidence.some((e) => /Breadth/.test(e)) && rep.macro.available === false && rep.limitations.length >= 3);
+  assert.ok(rep.timeline.at(-1).trend === 'Bull' && rep.history.n >= 0);
+});

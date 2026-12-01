@@ -5,6 +5,7 @@ import { evaluate, evaluatePortfolio, alignCurve } from './evaluate.js';
 import { portfolioBacktest, alignSeries, correlationMatrix } from './portfolio.js';
 import { checkDailyBars } from './dataquality.js';
 import { riskReport } from './risk.js';
+import { regimeReport } from './regime.js';
 
 /** The work itself, shared with the main-thread fallback. */
 export function runJob(job) {
@@ -45,6 +46,7 @@ export function runJob(job) {
       evaluation: ev, ewEvaluation: { full: evEW.full, oos: evEW.oos }, spyReport: riskReport(spyCurve, spyCurve, p.start, spyCurve.length - 1), syms: A.syms, corr: correlationMatrix(A), config: p.config,
     };
   }
+  if (job.type === 'regime') return regimeReport(job.bars, job.universe || []);
   if (job.type === 'scan') {
     return job.list.map(({ s, bars, err }) => {
       if (err || !bars) return { s, err: true };
