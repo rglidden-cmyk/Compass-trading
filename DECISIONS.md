@@ -71,3 +71,12 @@ One line per judgement call made during the beta 0.8 build.
 - **No model shipped yet:** `model.js` is `null` until `npm run train` runs on real Alpaca data. The `--demo` mode refuses to write a model, since training on a random walk would only learn noise. On demo data the walk-forward AUC sits near 0.5, as it should.
 - **Super algorithms:** Compass ML, Regime switch and the Super Ensemble (2 of 3 engines: Composite, ML, regime trend). All three pass the same no-look-ahead test as the classics. Their demo-data results mean nothing; judge them on real data in Strategy Lab's out-of-sample column.
 - **Counsel UI:** gauge, signal chips, one-year chart with stop and target, factor bars, 12 key-number tiles, ML card (odds, 60-day trend, skill, scorecard, today's drivers), stop/entry/target ladder, and the 19-strategy poll sorted by out-of-sample edge. The view and the strategy engine load only when a read is requested.
+
+## Improvement pass (Dec 2026)
+
+- **Bug:** with SEC EDGAR unreachable, FA showed a bare "SEC data unavailable" (and `ui_funds` timed out on it). It now explains that prices, charts and the counsel still work, and offers Try again. SEC and Alpaca requests time out after 12–15 s instead of hanging a panel.
+- **Second ML model:** gradient-boosted stumps averaged with the logistic model. Stumps (depth 1) on 16 quantile bins keep it fast in the browser and hard to overfit; refit quarterly in the walk-forward to keep the counsel near 0.3 s. Both models' out-of-sample AUCs are shown so neither hides behind the average.
+- **Backtest stats:** Sortino, Calmar, profit factor, average win/loss, best/worst trade.
+- **Optimizer:** one pass of coordinate search over each setting at 0.5×–2× its default, maximising Sharpe on the first 70% only (at least 3 trades), then both default and tuned settings are judged on the last 30%. If the tuned settings don't win there, it says so and recommends the defaults. The ML strategies and custom rules are excluded; the ML ones already retrain themselves.
+- **Styling:** the counsel's and Strategy Lab's stat tiles use `.stats .tile`, so the sector heatmap's `.tile` keeps its colours.
+- **Not fixed here:** `ui_a11y` needs `npm install` (axe-core), which this environment can't run.

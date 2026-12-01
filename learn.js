@@ -103,6 +103,62 @@ export function predict(model, row) {
   return sigmoid(z);
 }
 
+/**
+ * Gradient-boosted decision stumps (logistic loss, Newton leaf values, histogram splits). Catches thresholds and
+ * non-linear effects the logistic model can't (e.g. "only very high volatility matters"). Trees ignore scale,
+ * so no standardisation. opt: { rounds = 60, lr = 0.1, bins = 16, lambda = 5, minLeaf = 40 }.
+ */
+export function fitGBM(X, y, opt = {}) {
+  const { rounds = 60, lr = 0.1, bins = 16, lambda = 5, minLeaf = 40 } = opt;
+  const n = X.length, d = X[0].length;
+  const edges = [];
+  for (let j = 0; j < d; j++) {
+    const col = X.map((r) => r[j]).sort((a, b) => a - b);
+    const e = [];
+    for (let k = 1; k < bins; k++) { const v = col[Math.floor((k / bins) * (n - 1))]; if (!e.length || v > e.at(-1)) e.push(v); }
+    edges.push(e);
+  }
+  const B = X.map((r) => r.map((v, j) => { const e = edges[j]; let lo = 0, hi = e.length; while (lo < hi) { const m = (lo + hi) >> 1; if (v <= e[m]) hi = m; else lo = m + 1; } return lo; }));
+  const base0 = y.reduce((a, b) => a + b, 0) / n;
+  const base = Math.log(Math.max(1e-6, base0) / Math.max(1e-6, 1 - base0));
+  const F = new Float64Array(n).fill(base);
+  const stumps = [];
+  const gain = new Array(d).fill(0);
+  for (let t = 0; t < rounds; t++) {
+    const g = new Float64Array(n), h = new Float64Array(n);
+    let G = 0, H = 0;
+    for (let k = 0; k < n; k++) { const p = sigmoid(F[k]); g[k] = y[k] - p; h[k] = Math.max(1e-6, p * (1 - p)); G += g[k]; H += h[k]; }
+    let best = null;
+    for (let j = 0; j < d; j++) {
+      const nb = edges[j].length + 1;
+      const gs = new Float64Array(nb), hs = new Float64Array(nb), cs = new Int32Array(nb);
+      for (let k = 0; k < n; k++) { const b = B[k][j]; gs[b] += g[k]; hs[b] += h[k]; cs[b]++; }
+      let GL = 0, HL = 0, CL = 0;
+      for (let b = 0; b < nb - 1; b++) {
+        GL += gs[b]; HL += hs[b]; CL += cs[b];
+        if (CL < minLeaf || n - CL < minLeaf) continue;
+        const GR = G - GL, HR = H - HL;
+        const gn = (GL * GL) / (HL + lambda) + (GR * GR) / (HR + lambda) - (G * G) / (H + lambda);
+        if (!best || gn > best.gain) best = { j, b, thr: edges[j][b], gain: gn, left: GL / (HL + lambda), right: GR / (HR + lambda) };
+      }
+    }
+    if (!best || best.gain <= 1e-9) break;
+    stumps.push({ j: best.j, thr: best.thr, left: best.left * lr, right: best.right * lr });
+    gain[best.j] += best.gain;
+    for (let k = 0; k < n; k++) F[k] += B[k][best.j] <= best.b ? best.left * lr : best.right * lr;
+  }
+  return { kind: 'gbm', base, stumps, gain };
+}
+
+export function predictGBM(m, row) {
+  let z = m.base;
+  for (const s of m.stumps) z += row[s.j] <= s.thr ? s.left : s.right;
+  return sigmoid(z);
+}
+
+/** The ensemble's probability: the average of the logistic model and the boosted stumps (when there are any). */
+export const predictBoth = (lin, gbm, row) => (gbm ? (predict(lin, row) + predictGBM(gbm, row)) / 2 : predict(lin, row));
+
 /** Area under the ROC curve: the chance a random "up" case gets a higher probability than a random "down" one. */
 export function auc(probs, ys) {
   const pairs = probs.map((p, i) => [p, ys[i]]).sort((a, b) => a[0] - b[0]);
@@ -147,15 +203,15 @@ const wfCache = new WeakMap();
  * Returns { prob[], fwd[], refits, start, scorecard, model (the latest fit), importance }.
  */
 export function walkForward(bars, opt = {}) {
-  const o = { h: 20, step: 21, minTrain: 252, window: 0, l2: 0.05, iters: 200, ...opt };
+  const o = { h: 20, step: 21, gbmStep: 63, minTrain: 252, window: 0, l2: 0.05, iters: 200, gbm: true, ...opt };
   const key = JSON.stringify(o);
   const hit = wfCache.get(bars)?.[key];
   if (hit) return hit;
   const F = features(bars);
   const c = bars.map((b) => b.c);
   const fwd = c.map((_, i) => forward(c, i, o.h));
-  const prob = new Array(c.length).fill(null);
-  let model = null, refits = 0, start = null;
+  const prob = new Array(c.length).fill(null), probLin = new Array(c.length).fill(null), probGbm = new Array(c.length).fill(null);
+  let model = null, gbm = null, refits = 0, start = null;
   for (let t = WARMUP; t < c.length; t++) {
     if (model == null || (t - start) % o.step === 0) {
       const lastKnown = t - o.h; // sample i is usable only if i + h <= t
@@ -164,15 +220,30 @@ export function walkForward(bars, opt = {}) {
       for (let i = from; i <= lastKnown; i++) if (F[i] && fwd[i] != null) { X.push(F[i]); y.push(fwd[i] > 0 ? 1 : 0); }
       if (X.length >= o.minTrain && y.some((v) => v) && y.some((v) => !v)) {
         model = fitLogistic(X, y, o);
+        if (o.gbm && (gbm == null || (t - start) % o.gbmStep === 0)) gbm = fitGBM(X, y, o);
         refits++;
         if (start == null) start = t;
       } else if (model == null) continue;
     }
-    if (F[t]) prob[t] = predict(model, F[t]);
+    if (F[t]) {
+      probLin[t] = predict(model, F[t]);
+      if (gbm) probGbm[t] = predictGBM(gbm, F[t]);
+      prob[t] = gbm ? (probLin[t] + probGbm[t]) / 2 : probLin[t];
+    }
   }
-  const res = { prob, fwd, refits, start, model, h: o.h, scorecard: scorecard(prob, fwd), importance: model ? importance(model) : [] };
+  const res = {
+    prob, probLin, probGbm, fwd, refits, start, model, gbm, h: o.h,
+    scorecard: scorecard(prob, fwd), linScorecard: scorecard(probLin, fwd), gbmScorecard: gbm ? scorecard(probGbm, fwd) : null,
+    importance: model ? importance(model) : [], gbmImportance: gbm ? gbmImportance(gbm) : [],
+  };
   wfCache.set(bars, { ...(wfCache.get(bars) || {}), [key]: res });
   return res;
+}
+
+/** Features ranked by how much the boosted stumps' splits on them improved the fit. */
+export function gbmImportance(g) {
+  const tot = g.gain.reduce((a, b) => a + b, 0) || 1;
+  return FEATURES.map(([key, label], j) => ({ key, label, share: g.gain[j] / tot })).sort((a, b) => b.share - a.share);
 }
 
 /** Features ranked by how hard the model leans on them (standardised weights). */
@@ -220,10 +291,16 @@ export function trainPooled(series, opt = {}) {
     return { l2, valAuc: auc(val.X.map((r) => predict(m, r)), val.y) };
   });
   const best = tuning.reduce((a, b) => (b.valAuc > a.valAuc ? b : a));
-  const m = fitLogistic([...fit.X, ...val.X], [...fit.y, ...val.y], { ...o, l2: best.l2 });
-  const sc = scorecard(test.map((t) => predict(m, t.row)), test.map((t) => t.f));
+  const allX = [...fit.X, ...val.X], allY = [...fit.y, ...val.y];
+  const m = fitLogistic(allX, allY, { ...o, l2: best.l2 });
+  const g = fitGBM(allX, allY, { rounds: o.rounds ?? 120 });
+  const fwdT = test.map((t) => t.f);
+  const sc = scorecard(test.map((t) => predictBoth(m, g, t.row)), fwdT);
+  const scLin = scorecard(test.map((t) => predict(m, t.row)), fwdT);
+  const scGbm = scorecard(test.map((t) => predictGBM(g, t.row)), fwdT);
   return {
     version: 1, h: o.h, features: FEATURES.map((f) => f[0]), ...m, l2: best.l2, tuning,
-    trainedOn: used, samples: { fit: fit.X.length, validation: val.X.length, test: test.length }, oos: sc, importance: importance(m),
+    gbm: { base: g.base, stumps: g.stumps }, gbmImportance: gbmImportance(g),
+    trainedOn: used, samples: { fit: fit.X.length, validation: val.X.length, test: test.length }, oos: sc, oosLogistic: scLin, oosBoosted: scGbm, importance: importance(m),
   };
 }

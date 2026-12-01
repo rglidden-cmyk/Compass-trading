@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     const hit = await lookupCik(symbol);
     if (!hit) return send(res, 404, { error: 'No SEC filings for this symbol.' }, 3600);
     const cik = String(hit.cik).padStart(10, '0');
-    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { headers: { 'User-Agent': UA(), accept: 'application/json' } });
+    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { headers: { 'User-Agent': UA(), accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
     if (!r.ok) throw new Error(`SEC ${r.status}`);
     const out = extractFilings(await r.json(), new Date().toISOString().slice(0, 10));
     return send(res, 200, { symbol, name: hit.name, ...out, source: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=&dateb=&owner=include&count=40` }, 21600);

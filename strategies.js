@@ -393,6 +393,50 @@ export const STRATEGIES = {
   },
 };
 
+// ------------------------------------------------------------------ honest optimizer
+/** Candidate values around a default: integers stay whole and at least 1; fractions keep two decimals. */
+export function candidates(v) {
+  const mult = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  const out = mult.map((m) => (Number.isInteger(v) ? Math.max(1, Math.round(v * m)) : +(v * m).toFixed(2)));
+  return [...new Set(out)];
+}
+export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble']);
+
+/**
+ * Tune a strategy's settings on the first 70% of the history only (one pass of coordinate search, maximising
+ * Sharpe), then judge the tuned and default settings on the untouched last 30%. Returns the evidence either way.
+ */
+export function optimize(bars, key, opt = {}) {
+  if (NOT_OPTIMIZABLE.has(key)) throw new Error('This strategy has no settings to tune here.');
+  const strat = STRATEGIES[key];
+  const def = { ...strat.params };
+  const mid = Math.floor(bars.length * 0.7);
+  const inBars = bars.slice(0, mid);
+  const score = (p) => {
+    try { const r = backtest(inBars, key, p, opt); return r.metrics && r.metrics.trades >= 3 ? r.metrics.sharpe : -Infinity; } catch { return -Infinity; }
+  };
+  let best = { ...def };
+  let bestScore = score(best);
+  const tried = [];
+  for (const k of Object.keys(def)) {
+    for (const v of candidates(def[k])) {
+      if (v === best[k]) continue;
+      const p = { ...best, [k]: v };
+      const sc = score(p);
+      tried.push({ k, v, sharpe: sc });
+      if (sc > bestScore + 1e-9) { best = p; bestScore = sc; }
+    }
+  }
+  const judge = (p) => {
+    const r = backtest(bars, key, p, opt);
+    const sp = splitTest(bars, r);
+    return { inSample: sp.inSample, outSample: sp.outSample, splitDate: sp.splitDate, sharpe: r.metrics.sharpe };
+  };
+  const a = judge(def), b = judge(best);
+  const changed = Object.keys(def).filter((k) => def[k] !== best[k]);
+  return { key, defaults: def, tuned: best, changed, runs: tried.length + 1, inSampleSharpe: { defaults: score(def), tuned: bestScore }, defaultsResult: a, tunedResult: b, splitDate: a.splitDate };
+}
+
 // ------------------------------------------------------------------ regime and ensemble helpers
 function regimeCtx(b, p) {
   const c = b.map((x) => x.c);
@@ -547,9 +591,21 @@ export function metricsOf(bars, curve, a, b, trades) {
   const total = seg.at(-1) / seg[0] - 1;
   const closed = trades.filter((t) => t.side === 'sell' && t.i >= a && t.i <= b);
   const inMarket = trades.length ? exposure(trades, a, b) : 1;
+  const down = rets.filter((x) => x < 0);
+  const dsd = Math.sqrt(down.reduce((x, y) => x + y * y, 0) / rets.length);
+  const wins = closed.filter((t) => t.pnlPct > 0), losses = closed.filter((t) => t.pnlPct <= 0);
+  const sumW = wins.reduce((x, t) => x + t.pnlPct, 0), sumL = -losses.reduce((x, t) => x + t.pnlPct, 0);
+  const cagr = years >= 1 ? ((1 + total) ** (1 / years) - 1) * 100 : null;
   return {
     totalPct: total * 100,
-    cagrPct: years >= 1 ? ((1 + total) ** (1 / years) - 1) * 100 : null,
+    cagrPct: cagr,
+    sortino: dsd > 0 ? (mean / dsd) * Math.sqrt(252) : 0,
+    calmar: cagr != null && maxDD > 0 ? cagr / (maxDD * 100) : null,
+    profitFactor: closed.length ? (sumL > 0 ? sumW / sumL : null) : null,
+    avgWinPct: wins.length ? sumW / wins.length : null,
+    avgLossPct: losses.length ? -sumL / losses.length : null,
+    bestTradePct: closed.length ? Math.max(...closed.map((t) => t.pnlPct)) : null,
+    worstTradePct: closed.length ? Math.min(...closed.map((t) => t.pnlPct)) : null,
     maxDDPct: maxDD * 100,
     sharpe: sd > 0 ? (mean / sd) * Math.sqrt(252) : 0,
     trades: closed.length,

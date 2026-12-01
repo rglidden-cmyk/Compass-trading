@@ -139,7 +139,10 @@ Object.assign(PANELS, {
         ${fund ? `<p style="margin:0 0 8px">${esc(sym)} is a ${term('fund', 'fund')}. Funds don't sell products, so they have no revenue, margins or earnings in the usual sense. Their filings mostly report the assets they hold.</p>` : ''}
         ${rows ? `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(sym)} financials"><table><tr><th scope="col" style="text-align:left">Fiscal year</th>${t.years.map((y) => `<th scope="col">${y}</th>`).join('')}</tr>${rows}</table></div>` : '<p class="muted">No annual figures reported.</p>'}
         <p class="muted" style="font-size:12px">${fund ? 'For a fund, look at its holdings, yearly cost and tracking instead.' : 'Tip: look for revenue and cash flow rising together, and margins that hold up. Press <kbd>?</kbd> for the lesson.'}</p>`;
-    } catch (e) { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+    } catch (e) {
+      body.innerHTML = `<p class="muted">Company financials from SEC EDGAR are unavailable right now (${esc(e.message)}). Prices, charts and the counsel still work.</p><button data-retry>Try again</button>`;
+      $('[data-retry]', body).onclick = () => PANELS.FA(body, sym);
+    }
   },
 
   async N(body, sym) {

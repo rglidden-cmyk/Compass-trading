@@ -3,7 +3,7 @@
 // Every figure uses only bars up to and including the latest close, so nothing here can peek ahead.
 import { sma, rsi } from './core.js';
 import { ema, atr, adx, realizedVol, compassVotes, STRATEGIES, backtest, splitTest, regimeAt, superVotes } from './strategies.js';
-import { walkForward, features, predict, explain, FEATURES } from './learn.js';
+import { walkForward, features, predictBoth, explain, FEATURES } from './learn.js';
 import { MODEL } from './model.js';
 
 /** Small seeded RNG (mulberry32), for reproducible tests and random replay dates. */
@@ -159,7 +159,7 @@ export function counsel(bars, opt = {}) {
     const row = F[n];
     if (wf.model && row && wf.prob[n] != null) {
       const pooledOk = o.model && Array.isArray(o.model.w) && o.model.w.length === FEATURES.length;
-      const pooled = pooledOk ? predict(o.model, row) : null;
+      const pooled = pooledOk ? predictBoth(o.model, o.model.gbm, row) : null;
       const sc = wf.scorecard;
       const skill = sc ? clamp((sc.auc - 0.5) / 0.08, 0, 1) : 0;
       const pooledSkill = pooledOk && o.model.oos ? clamp((o.model.oos.auc - 0.5) / 0.08, 0, 1) : 0;
@@ -170,7 +170,8 @@ export function counsel(bars, opt = {}) {
       ml = {
         prob: useP, stockProb: wf.prob[n], pooledProb: pooled, source: pooledOk && pooledSkill >= skill ? 'pooled' : 'stock', h: wf.h,
         skill: useSkill, scorecard: sc, refits: wf.refits, trainedFrom: bars[wf.start - wf.h]?.t ?? null,
-        drivers: explain(wf.model, row).slice(0, 5), importance: wf.importance.slice(0, 6), recent,
+        drivers: explain(wf.model, row).slice(0, 5), importance: wf.importance.slice(0, 6), gbmImportance: wf.gbmImportance.slice(0, 4), recent,
+        models: { logistic: { prob: wf.probLin[n], auc: wf.linScorecard?.auc ?? null }, boosted: wf.gbm ? { prob: wf.probGbm[n], auc: wf.gbmScorecard?.auc ?? null, stumps: wf.gbm.stumps.length } : null },
         pooled: pooledOk ? { trainedOn: o.model.trainedOn?.length || 0, oos: o.model.oos, trainedAt: o.model.trainedAt || null } : null,
       };
       factors.ml = { score: clamp((useP - 0.5) * 4) * Math.max(0.2, useSkill), text: `${(useP * 100).toFixed(0)}% model odds of being higher in ${wf.h} trading days${sc ? `; out of sample it ranked ups above downs ${(sc.auc * 100).toFixed(0)}% of the time (50% = coin flip)` : ''}.` };

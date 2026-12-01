@@ -5,7 +5,7 @@ const UA = () => process.env.SEC_USER_AGENT || 'Compass Beta (set SEC_USER_AGENT
 let tickerMap = null; // cached per warm function instance
 
 async function secJson(url, fetchImpl) {
-  const r = await fetchImpl(url, { headers: { 'User-Agent': UA(), accept: 'application/json' } });
+  const r = await fetchImpl(url, { headers: { 'User-Agent': UA(), accept: 'application/json' }, signal: AbortSignal.timeout(12000) }); // never hang a panel on a slow SEC
   if (!r.ok) throw new Error(`SEC ${r.status}`);
   return r.json();
 }

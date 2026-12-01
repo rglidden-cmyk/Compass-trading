@@ -43,6 +43,7 @@ export async function alpaca(path, fetchImpl = fetch) {
       'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
       accept: 'application/json',
     },
+    signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) {
     const text = await r.text().catch(() => '');

@@ -1,4 +1,4 @@
-import { STRATEGIES, FORMULAS, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
+import { STRATEGIES, FORMULAS, verdict, RULE_INDICATORS, RULE_OPS, NOT_OPTIMIZABLE } from '../strategies.js';
 import { runBacktestJob } from './btworker.js';
 import { clearCharts, svgLine, makeChart, addCandles, describeChart, PRICE_FORMAT, C } from './charts.js';
 import { bars } from './data.js';
@@ -27,7 +27,7 @@ PANELS.BT = async function BT(body, sym) {
         <label>Period <select name="range"><option value="1Y">1 year</option><option value="5Y" selected>5 years</option><option value="MAX">Max (up to 10 years)</option></select></label></div>
       <div class="row"><label>Stop-loss % <input name="stop" type="number" min="0" max="50" step="0.5" value="0" style="width:64px" /></label>
         <label>Cost per trade (bps) <input name="cost" type="number" min="0" max="100" value="5" style="width:64px" /></label></div>
-      <div class="row"><button class="primary">Run backtest</button><button type="button" data-multi>Test on 10 stocks</button><span class="muted" data-btmsg></span></div>
+      <div class="row"><button class="primary">Run backtest</button><button type="button" data-multi>Test on 10 stocks</button><button type="button" data-opt>Optimize settings</button><span class="muted" data-btmsg></span></div>
     </form>
     <div class="bt-out" data-btout><div class="card muted">Pick a strategy and press <b>Run backtest</b>. Every trade is decided at a day's close and filled at the next day's open, so the test can't peek at the future.</div></div>
   </div>`;
@@ -80,6 +80,36 @@ PANELS.BT = async function BT(body, sym) {
       msg.textContent = '';
       S.missions.bt = true; save();
       renderBtResult($('[data-btout]', body), live.bt);
+    } catch (ex) { msg.textContent = ex.message; }
+  };
+
+  $('[data-opt]', form).onclick = async () => {
+    const fd = new FormData(form);
+    const msg = $('[data-btmsg]', form);
+    const key = fd.get('strategy');
+    const s = String(fd.get('sym')).trim().toUpperCase();
+    if (NOT_OPTIMIZABLE.has(key)) { msg.textContent = key === 'custom' ? 'Optimizing works on the built-in strategies.' : 'This strategy has nothing to tune here (the ML ones already retrain themselves).'; return; }
+    msg.textContent = 'Tuning on the first 70%…';
+    const out = $('[data-btout]', body);
+    try {
+      const d = await bars(s, fd.get('range'));
+      const o = await runBacktestJob({ type: 'optimize', bars: d.bars, key, opt: { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) } });
+      msg.textContent = '';
+      clearCharts(out);
+      const st = STRATEGIES[key];
+      const lab = (k) => esc(st.labels?.[k] || PARAM_LABELS[k] || k);
+      const oos = (x) => x.outSample.strat?.totalPct, bh = o.defaultsResult.outSample.bh?.totalPct;
+      const better = oos(o.tunedResult) > oos(o.defaultsResult);
+      out.innerHTML = `<div class="card stack"><h3>Tuning ${esc(st.name)} on ${esc(s)}${d.demo ? ' <span class="badge demo">DEMO DATA</span>' : ''}</h3>
+        <p class="muted" style="margin:0">${o.runs} settings tried, using only data before ${esc(o.splitDate)}, picking the best Sharpe ratio. Then both settings meet data they have never seen.</p>
+        ${o.changed.length ? `<table><tr><th style="text-align:left">Setting</th><th>Default</th><th>Tuned</th></tr>${o.changed.map((k) => `<tr><td style="text-align:left">${lab(k)}</td><td class="mono">${o.defaults[k]}</td><td class="mono">${o.tuned[k]}</td></tr>`).join('')}</table>` : '<p><b>The defaults were already the best of the settings tried.</b></p>'}
+        <table><tr><th style="text-align:left"></th><th>Sharpe, tuning period</th><th>Return, last 30% (unseen)</th><th>Buy &amp; hold, last 30%</th></tr>
+          <tr><td style="text-align:left">Default settings</td><td class="mono">${o.inSampleSharpe.defaults.toFixed(2)}</td><td>${pct(oos(o.defaultsResult))}</td><td>${pct(bh)}</td></tr>
+          <tr><td style="text-align:left">Tuned settings</td><td class="mono">${o.inSampleSharpe.tuned.toFixed(2)}</td><td>${pct(oos(o.tunedResult))}</td><td>${pct(bh)}</td></tr></table>
+        <p>${!o.changed.length ? 'Nothing to change.' : better ? '<b class="up">The tuned settings also did better on the unseen data.</b> That is encouraging, not proof: test them on 10 stocks next.' : '<b class="warn">The tuned settings did no better on the unseen data.</b> That is classic overfitting: the tuning found noise in the past, not an edge. Keep the defaults.'}</p>
+        ${o.changed.length ? '<div class="row"><button data-use>Use tuned settings</button></div>' : ''}</div>`;
+      const use = $('[data-use]', out);
+      if (use) use.onclick = () => { for (const k of o.changed) { const inp = form.querySelector(`[name="p_${k}"]`); if (inp) inp.value = o.tuned[k]; } form.requestSubmit(); };
     } catch (ex) { msg.textContent = ex.message; }
   };
 
@@ -136,6 +166,11 @@ export function renderBtResult(out, bt) {
         <tr><td>Trades</td><td class="mono">${m.trades}</td><td class="mono">1</td><td></td></tr>
         <tr><td>${term('winrate', 'Win rate')}</td><td class="mono">${m.winRate == null ? '—' : (m.winRate * 100).toFixed(0) + '%'}</td><td></td><td></td></tr>
         <tr><td>Time in the market</td><td class="mono">${m.exposurePct.toFixed(0)}%</td><td class="mono">100%</td><td></td></tr></table>
+      <div class="tiles stats">${[
+        ['Sortino ratio', m.sortino?.toFixed(2)], ['Calmar ratio', m.calmar == null ? null : m.calmar.toFixed(2)], ['Profit factor', m.profitFactor == null ? null : m.profitFactor.toFixed(2)],
+        ['Average win', m.avgWinPct == null ? null : s1(m.avgWinPct), 'up'], ['Average loss', m.avgLossPct == null ? null : s1(m.avgLossPct), 'down'],
+        ['Best trade', m.bestTradePct == null ? null : s1(m.bestTradePct), 'up'], ['Worst trade', m.worstTradePct == null ? null : s1(m.worstTradePct), 'down'],
+      ].map(([l, v, c]) => `<div class="tile"><span>${l}</span><b class="${v == null ? '' : c || ''}">${v ?? '—'}</b></div>`).join('')}</div>
       <h4 style="margin:6px 0 0">${term('oos', 'Honesty check')}: before vs after ${sp.splitDate}</h4>
       <table><tr><th>Period</th><th>Strategy</th><th>Buy &amp; hold</th></tr>${segRow('First 70% (where rules usually get tuned)', sp.inSample)}${segRow('Last 30% (the fairer test)', sp.outSample)}</table>
       <ul>${verdict(res, sp).map((v) => `<li>${esc(v)}</li>`).join('')}</ul>

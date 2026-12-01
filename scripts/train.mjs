@@ -45,6 +45,7 @@ console.log(`\nTrained on ${model.trainedOn.length} symbols in ${((Date.now() - 
 console.log(`L2 chosen on validation: ${model.l2} (${model.tuning.map((t) => `${t.l2}→AUC ${t.valAuc.toFixed(3)}`).join(', ')})`);
 console.log(`Out-of-sample test: AUC ${sc.auc.toFixed(3)} (0.5 = coin flip), hit rate ${(sc.hitRate * 100).toFixed(1)}% vs ${(sc.baseRate * 100).toFixed(1)}% of periods that were up anyway.`);
 if (sc.confidentN) console.log(`When the model was over 55% sure (${sc.confidentN} cases): up ${(sc.confidentHit * 100).toFixed(1)}% of the time, average ${sc.confidentFwdPct.toFixed(2)}% vs ${sc.avgFwdPct.toFixed(2)}% overall.`);
+console.log(`  Logistic alone: AUC ${model.oosLogistic.auc.toFixed(3)} · boosted stumps alone: AUC ${model.oosBoosted.auc.toFixed(3)} · averaged (used): AUC ${sc.auc.toFixed(3)}`);
 console.log('Top features:', model.importance.slice(0, 5).map((f) => `${f.label} ${f.weight >= 0 ? '+' : ''}${f.weight.toFixed(2)}`).join(' · '));
 
 if (demo) { console.log('\nDEMO run: model.js not written (a model trained on simulated prices would only learn noise).'); process.exit(0); }

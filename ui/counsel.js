@@ -112,7 +112,7 @@ export async function renderCounsel(box, sym) {
       ${Object.entries(r.factors).map(([k, f]) => `<div class="factor"><span>${FACTOR_NAMES[k]}</span><span class="mono ${cls(f.score)}">${sgn(f.score * 100)}</span>${diverge(f.score)}<span class="why">${esc(f.text)}</span></div>`).join('')}
       ${r.composite ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Compass Composite votes: ${esc(r.composite.text)}.</p>` : ''}
       ${r.ensemble ? `<p class="muted" style="font-size:12px;margin:2px 0 0">Super Ensemble votes: ${esc(r.ensemble.text)}.</p>` : ''}</section>
-    <section><h4>Key numbers</h4><div class="tiles">
+    <section><h4>Key numbers</h4><div class="tiles stats">
       ${tile('Price', money(m.price))}${tile('vs 200-day', pctTxt(m.vsSma200Pct), cls(m.vsSma200Pct))}${tile('12-1 mo momentum', pctTxt(m.mom12_1Pct), cls(m.mom12_1Pct))}
       ${tile('1 month', pctTxt(m.ret1MPct), cls(m.ret1MPct))}${tile('3 months', pctTxt(m.ret3MPct), cls(m.ret3MPct))}${tile('Off 52-wk high', pctTxt(m.offHigh52Pct), cls(m.offHigh52Pct))}
       ${tile('RSI(14)', m.rsi14 == null ? '—' : m.rsi14.toFixed(0))}${tile('ADX(14)', m.adx14 == null ? '—' : m.adx14.toFixed(0))}${tile('ATR(14)', m.atr14 == null ? '—' : `${money(m.atr14)} · ${m.atrPct.toFixed(1)}%`)}
@@ -122,15 +122,19 @@ export async function renderCounsel(box, sym) {
       <div class="ml-top"><div><div class="ml-prob ${ml.prob > 0.55 ? 'up' : ml.prob < 0.45 ? 'down' : ''}">${(ml.prob * 100).toFixed(0)}%</div><div class="muted" style="font-size:12px">odds ${esc(sym)} is higher in ${ml.h} trading days</div></div>
         <div>${spark(ml.recent)}<div class="muted" style="font-size:11px">last ${ml.recent.length} days</div></div>
         <div class="ml-skill"><span>Out-of-sample skill</span><span class="dbar skill" aria-hidden="true"><i class="pos" style="left:0;width:${(ml.skill * 100).toFixed(0)}%"></i></span><b>${ml.skill >= 0.6 ? 'Good' : ml.skill >= 0.25 ? 'Some' : 'Little'}</b></div></div>
-      ${ml.scorecard ? `<div class="tiles">${tile('AUC', ml.scorecard.auc.toFixed(3), ml.scorecard.auc > 0.52 ? 'up' : ml.scorecard.auc < 0.48 ? 'down' : '')}${tile('Hit rate', `${(ml.scorecard.hitRate * 100).toFixed(0)}%`)}${tile('Up anyway', `${(ml.scorecard.baseRate * 100).toFixed(0)}%`)}
+      ${ml.scorecard ? `<div class="tiles stats">${tile('AUC', ml.scorecard.auc.toFixed(3), ml.scorecard.auc > 0.52 ? 'up' : ml.scorecard.auc < 0.48 ? 'down' : '')}${tile('Hit rate', `${(ml.scorecard.hitRate * 100).toFixed(0)}%`)}${tile('Up anyway', `${(ml.scorecard.baseRate * 100).toFixed(0)}%`)}
         ${tile('When >55% sure', ml.scorecard.confidentHit == null ? '—' : `up ${(ml.scorecard.confidentHit * 100).toFixed(0)}%`)}${tile('Avg 20-day move then', pctTxt(ml.scorecard.confidentFwdPct), cls(ml.scorecard.confidentFwdPct))}${tile('Predictions tested', num(ml.scorecard.n, 0))}</div>` : ''}
-      <h5>What drives today's prediction</h5>
+      <h5>Two models, averaged</h5>
+      <div class="tiles stats">${tile('Logistic regression', `${(ml.models.logistic.prob * 100).toFixed(0)}% · AUC ${ml.models.logistic.auc == null ? '—' : ml.models.logistic.auc.toFixed(3)}`)}
+        ${ml.models.boosted ? tile(`Boosted stumps (${ml.models.boosted.stumps})`, `${(ml.models.boosted.prob * 100).toFixed(0)}% · AUC ${ml.models.boosted.auc == null ? '—' : ml.models.boosted.auc.toFixed(3)}`) : ''}
+        ${ml.gbmImportance?.length ? tile('Boosted model splits most on', esc(ml.gbmImportance[0].label)) : ''}</div>
+      <h5>What drives today's prediction (logistic model)</h5>
       ${ml.drivers.map((x) => `<div class="factor"><span>${esc(x.label)}</span><span class="mono ${cls(x.push)}">${sgn(x.push, 2)}</span>${diverge(Math.max(-1, Math.min(1, x.push / 0.5)))}<span class="why">${x.push >= 0 ? 'pushes the odds up' : 'pushes the odds down'}</span></div>`).join('')}
-      <p class="muted" style="font-size:12px;margin:6px 0 0">${ml.source === 'pooled' ? `Using the pooled model trained on ${ml.pooled.trainedOn} stocks${ml.pooled.trainedAt ? ` (${esc(ml.pooled.trainedAt)})` : ''}; this stock's own model says ${(ml.stockProb * 100).toFixed(0)}%.` : `Logistic model on 12 features, refit ${ml.refits} times on only the outcomes known at each date, so every number above is out of sample.${ml.pooled ? '' : ' Run npm run train on real data to add a pooled model trained across ~50 stocks.'}`} AUC 0.5 is a coin flip.</p>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">${ml.source === 'pooled' ? `Using the pooled model trained on ${ml.pooled.trainedOn} stocks${ml.pooled.trainedAt ? ` (${esc(ml.pooled.trainedAt)})` : ''}; this stock's own model says ${(ml.stockProb * 100).toFixed(0)}%.` : `A logistic model (refit monthly, ${ml.refits} times) and gradient-boosted stumps (refit quarterly) on 12 features, trained only on outcomes known at each date, so every number above is out of sample.${ml.pooled ? '' : ' Run npm run train on real data to add a pooled model trained across ~50 stocks.'}`} AUC 0.5 is a coin flip.</p>
     </section>` : ''}
     ${p ? `<section><h4>Paper trade plan</h4>
       ${ladder(p)}
-      ${r.stance.size > 0 ? `<div class="tiles">${tile('Shares', num(p.shares, 0))}${tile('Position', `${money(p.value, 0)}${p.capped ? ' (capped)' : ''}`)}${tile('Risk if stopped', `${money(p.risk, 0)} · ${p.riskPct}%`, 'down')}
+      ${r.stance.size > 0 ? `<div class="tiles stats">${tile('Shares', num(p.shares, 0))}${tile('Position', `${money(p.value, 0)}${p.capped ? ' (capped)' : ''}`)}${tile('Risk if stopped', `${money(p.risk, 0)} · ${p.riskPct}%`, 'down')}
         ${tile('Stop distance', `−${p.stopPct.toFixed(1)}%`)}${tile('Reward : risk', `${p.rewardR} : 1`)}${tile('Size vs full', `${r.stance.size * 100}%`)}</div>
         <div class="row" style="margin-top:8px"><button class="primary" data-plan>Open order ticket with this plan</button></div>`
       : `<p class="muted" style="margin:6px 0">No long entry at this score: the model sizes to zero below +20. If you trade it anyway: stop ${money(p.stop)}, ${num(fullShares(p, eq), 0)} shares at ${S.risk.riskPerTradePct}% risk.</p>`}</section>` : ''}

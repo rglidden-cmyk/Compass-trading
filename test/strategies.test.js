@@ -161,3 +161,30 @@ test('scenarios: real tickers, weekday starts, enough history before and after',
     assert.ok(s.desc.length > 40 && s.practice.length > 20);
   }
 });
+
+test('richer metrics: Sortino, Calmar, profit factor and trade extremes are consistent', async () => {
+  const { backtest } = await import('../strategies.js');
+  const r = backtest(demoBars('MET', '1Day', 1500), 'rsi2');
+  const m = r.metrics;
+  assert.ok(m.trades > 5);
+  assert.ok(m.avgWinPct > 0 && m.avgLossPct <= 0);
+  assert.ok(m.bestTradePct >= m.avgWinPct && m.worstTradePct <= m.avgLossPct);
+  const sells = r.trades.filter((t) => t.side === 'sell');
+  const w = sells.filter((t) => t.pnlPct > 0).reduce((a, t) => a + t.pnlPct, 0), l = -sells.filter((t) => t.pnlPct <= 0).reduce((a, t) => a + t.pnlPct, 0);
+  assert.ok(Math.abs(m.profitFactor - w / l) < 1e-9);
+  assert.ok(Number.isFinite(m.sortino) && Number.isFinite(m.calmar));
+});
+
+test('optimizer tunes only on the first 70% and reports unseen results for both settings', async () => {
+  const { optimize, candidates } = await import('../strategies.js');
+  assert.deepEqual(candidates(50), [25, 38, 50, 63, 75, 100]);
+  assert.deepEqual(candidates(2), [1, 2, 3, 4]);
+  const bars = demoBars('OPT', '1Day', 1800);
+  const o = optimize(bars, 'smaCross');
+  assert.ok(o.runs > 5 && o.inSampleSharpe.tuned >= o.inSampleSharpe.defaults);
+  assert.ok(o.tunedResult.outSample.strat && o.defaultsResult.outSample.strat);
+  // Changing the last 30% must not change which settings were chosen.
+  const changed = bars.map((b, i) => (i > bars.length * 0.71 ? { ...b, o: b.o * 2, h: b.h * 2, l: b.l * 2, c: b.c * 2 } : b));
+  assert.deepEqual(optimize(changed, 'smaCross').tuned, o.tuned);
+  assert.throws(() => optimize(bars, 'ml'), /no settings/);
+});

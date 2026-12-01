@@ -72,3 +72,28 @@ test('pooled training: time split with tuning, and the counsel reports ML skill'
   assert.ok(r.chart.length === 252 && r.chart.at(-1).s200 != null);
   assert.throws(() => trainPooled([{ symbol: 'X', bars: demoBars('X', '1Day', 300, NOW) }]), /Not enough history/);
 });
+
+test('boosted stumps learn a threshold the logistic model would blur, and walk-forward blends both', async () => {
+  const { fitGBM, predictGBM, gbmImportance } = await import('../learn.js');
+  const X = [], y = [];
+  for (let i = 0; i < 1000; i++) { const a = (i * 7919 % 1000) / 1000, b = (i * 104729 % 997) / 997; X.push([a, b]); y.push(a > 0.8 ? 1 : 0); }
+  const g = fitGBM(X, y);
+  assert.ok(predictGBM(g, [0.9, 0.5]) > 0.9 && predictGBM(g, [0.5, 0.5]) < 0.1);
+  assert.ok(g.gain[0] > g.gain[1] * 10);
+  const imp = gbmImportance({ gain: [...g.gain, ...Array(10).fill(0)] });
+  assert.equal(imp[0].key, 'vs50');
+  const wf = walkForward(demoBars('BLEND', '1Day', 900, NOW));
+  const t = wf.prob.length - 1;
+  assert.ok(Math.abs(wf.prob[t] - (wf.probLin[t] + wf.probGbm[t]) / 2) < 1e-12);
+  assert.ok(wf.linScorecard && wf.gbmScorecard);
+});
+
+test('worker jobs: counsel and optimize run off the main thread and survive structuredClone', async () => {
+  const { runJob } = await import('../backtest.worker.js');
+  const bars = demoBars('JOB', '1Day', 900, NOW);
+  const c = runJob({ type: 'counsel', bars, opt: { account: 50000, riskPct: 1 } });
+  assert.deepEqual(structuredClone(c), c);
+  assert.ok(c.ml && c.ml.models.boosted && c.plan);
+  const o = runJob({ type: 'optimize', bars, key: 'faber', opt: {} });
+  assert.deepEqual(structuredClone(o), o);
+});

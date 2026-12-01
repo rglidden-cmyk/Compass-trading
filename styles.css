@@ -260,10 +260,10 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel2); }
 .dbar.skill::after { display: none; }
 .dbar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
 .dbar i.pos { background: var(--up); } .dbar i.neg { background: var(--down); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
-.tile { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--field); }
-.tile span { font-size: 11px; color: var(--muted); }
-.tile b { font-family: var(--mono); font-weight: 500; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.stats .tile { display: grid; gap: 2px; padding: 6px 8px; border-radius: var(--radius); background: var(--field); cursor: default; }
+.stats .tile span { font-size: 11px; color: var(--muted); }
+.stats .tile b { font-weight: 500; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .c-ml { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; background: var(--lift, transparent); }
 .ml-top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .ml-prob { font-family: var(--mono); font-size: 30px; line-height: 1; }
