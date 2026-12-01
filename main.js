@@ -26,6 +26,10 @@ async function boot() {
     live.status = st;
   } catch { /* offline: stay in demo */ }
   const badge = $('#dataBadge');
+  const foot = $('[data-foot-src]');
+  if (foot) foot.textContent = live.status.marketData === 'alpaca'
+    ? 'Prices and news: Alpaca (IEX feed, real-time from one exchange). Financials: SEC EDGAR.'
+    : 'Prices: simulated demo data. Financials: SEC EDGAR.';
   if (live.status.marketData === 'alpaca') { badge.textContent = 'LIVE DATA · IEX'; badge.className = 'badge live'; }
   else {
     badge.textContent = 'DEMO DATA'; badge.className = 'badge demo';

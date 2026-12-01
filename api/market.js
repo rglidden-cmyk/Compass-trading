@@ -2,7 +2,7 @@
 // Uses Alpaca's free market data when ALPACA_KEY_ID / ALPACA_SECRET_KEY are set; otherwise demo data.
 import {
   alpaca, hasAlpaca, cleanSymbol, cleanSymbols, send,
-  demoBars, demoSnapshot, demoNews, DEMO_UNIVERSE, nyInstant, replayDateProblem,
+  demoBars, demoDayBars, demoSnapshot, demoNews, DEMO_UNIVERSE, replayDateProblem,
 } from './_lib.js';
 import { sessionCloseMinutes } from '../calendar.js';
 
@@ -19,10 +19,7 @@ export function inRegularSession(iso, closeMins = 960) {
 /** 5-minute bars for one past trading day (used by Replay). Early-close days end at 13:00. */
 export async function getDayBars(symbol, day, fetchImpl) {
   const closeMins = sessionCloseMinutes(day);
-  if (!hasAlpaca()) {
-    const n = (closeMins - 570) / 5;
-    return { demo: true, timeframe: '5Min', bars: demoBars(`${symbol}:${day}`, '5Min', n, nyInstant(day, closeMins)) };
-  }
+  if (!hasAlpaca()) return { demo: true, timeframe: '5Min', bars: demoDayBars(symbol, day) };
   const q = new URLSearchParams({ timeframe: '5Min', start: `${day}T00:00:00Z`, end: `${day}T23:59:59Z`, limit: '10000', adjustment: 'split', feed: 'iex' });
   const data = await alpaca(`/v2/stocks/${encodeURIComponent(symbol)}/bars?${q}`, fetchImpl);
   const bars = (data.bars || []).filter((b) => inRegularSession(b.t, closeMins)).map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v }));
@@ -34,7 +31,9 @@ export async function getBars(symbol, range, fetchImpl) {
   const tf = days <= 5 ? '5Min' : '1Day';
   if (!hasAlpaca()) {
     const count = tf === '5Min' ? Math.round(days * 78) : range === 'MAX' ? days : Math.min(days * 0.69 | 0, 2600);
-    return { demo: true, timeframe: tf, bars: demoBars(symbol, tf, Math.max(count, 30)) };
+    let bars = demoBars(symbol, tf, Math.max(count, 30));
+    if (days <= 1 && bars.length) { const lastDay = bars.at(-1).t.slice(0, 10); bars = bars.filter((b) => b.t.slice(0, 10) === lastDay); } // 1D: latest session only
+    return { demo: true, timeframe: tf, bars };
   }
   // Ask for extra calendar days so weekends/holidays don't leave a 1D chart empty.
   const start = new Date(Date.now() - (days + (days <= 5 ? 4 : 0)) * 86400000).toISOString();

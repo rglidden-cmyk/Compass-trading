@@ -87,6 +87,34 @@ test('demo data follows the NYSE calendar: trading days only, DST-safe sessions,
   assert.equal(res.body.nextOpen, '2025-07-07');
 });
 
+test('demo prices: realistic levels, one consistent history, intraday that matches the daily bar', async () => {
+  const { demoBars, demoDayBars, demoSnapshot, DEMO_REF } = await import('../api/_lib.js');
+  const now = Date.parse('2026-11-30T23:00:00Z'); // after the close
+  const max = demoBars('GLD', '1Day', 3650, now);
+  const six = demoBars('GLD', '1Day', 126, now);
+  assert.deepEqual(six, max.slice(-126), 'every range is a slice of the same history');
+  const anchor = max.find((b) => b.t.startsWith('2026-11-27'));
+  assert.equal(anchor.c, DEMO_REF.GLD, 'passes through the reference level on the anchor day');
+  const snap = demoSnapshot('GLD', now);
+  assert.equal(snap.price, max.at(-1).c, 'the quote matches the chart');
+  assert.equal(snap.prevClose, max.at(-2).c);
+  assert.ok(snap.price > 200 && snap.price < 600, `GLD looks like GLD (${snap.price})`);
+  assert.deepEqual(demoBars('GLD', '1Day', 50, now), demoBars('GLD', '1Day', 50, now), 'deterministic');
+  const day = max.find((b) => b.t.startsWith('2026-11-24'));
+  const intra = demoDayBars('GLD', '2026-11-24');
+  assert.equal(intra.length, 78);
+  assert.equal(intra[0].o, day.o, 'the session opens at the daily open');
+  assert.equal(intra.at(-1).c, day.c, 'and closes at the daily close');
+  assert.ok(intra.every((b) => b.h <= day.h && b.l >= day.l && b.h >= Math.max(b.o, b.c) && b.l <= Math.min(b.o, b.c)), 'inside the daily range');
+  // During a session the quote follows the latest 5-minute bar.
+  const midday = Date.parse('2026-11-30T17:02:00Z'); // 12:02 ET
+  const live = demoSnapshot('AAPL', midday);
+  const partial = demoDayBars('AAPL', '2026-11-30', midday);
+  assert.equal(partial.length, 30, '9:30 to 12:00 is 30 finished bars');
+  assert.equal(live.price, partial.at(-1).c);
+  assert.equal(live.prevClose, demoBars('AAPL', '1Day', 1, midday)[0].c);
+});
+
 test('market: rejects bad input', async () => {
   for (const url of ['/api/market?fn=bars&symbol=<script>', '/api/market?fn=snapshots&symbols=', '/api/market?fn=nope', '/api/market?fn=bars&symbol=AAPL&day=2099-01-01', '/api/market?fn=bars&symbol=AAPL&day=garbage']) {
     const res = fakeRes();

@@ -4,6 +4,10 @@ import { alertLevels } from '../../alerts.js';
 import { nyToday } from '../../calendar.js';
 import { getAlerts } from '../alerts.js';
 import { icon } from '../theme.js';
+import { isFund, financialRows, priceFacts, FUNDS } from '../../instruments.js';
+
+/** Dollar amounts in billions/millions with a true minus sign: −$2.94B, never $-2.94B. */
+const usd = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v < 0 ? '−' : ''}$${big(Math.abs(v))}`);
 import { api, quotes, bars, news, fundamentals, chg } from '../data.js';
 import { lesson, setSymbol } from '../nav.js';
 import { newsList, etfTable, wireCommon, rerender } from './common.js';
@@ -48,30 +52,34 @@ Object.assign(PANELS, {
     const s = q.status === 'fulfilled' ? q.value[sym] : null;
     if (!s) { body.innerHTML = `<p>No data for <b>${esc(sym)}</b>. Check the ticker.</p>`; return; }
     const hb = h.status === 'fulfilled' ? h.value.bars : [];
-    const vols = hb.slice(-31, -1).map((b) => b.v);
-    const avgVol = vols.length ? vols.reduce((a, b) => a + b, 0) / vols.length : null;
-    const hi52 = hb.length ? Math.max(...hb.map((b) => b.h)) : null;
-    const lo52 = hb.length ? Math.min(...hb.map((b) => b.l)) : null;
     const fa = f.status === 'fulfilled' ? f.value : null;
+    const fund = isFund(sym, fa);
+    const pf = priceFacts(hb, s);
     const last = fa?.years?.[0];
-    const cap = fa?.sharesOutstanding ? fa.sharesOutstanding * s.price : null;
-    const pe = last?.eps > 0 ? s.price / last.eps : null;
-    const relVol = avgVol && s.volume ? s.volume / avgVol : null;
+    const cap = !fund && fa?.sharesOutstanding ? fa.sharesOutstanding * s.price : null;
+    const pe = !fund && last?.eps > 0 ? s.price / last.eps : null;
+    const kv = (k, v) => `<div>${k}</div><div>${v}</div>`;
+    const common = kv(term('open', 'Open'), money(s.open))
+      + kv(term('dayrange', 'Day range'), `${money(s.low)} – ${money(s.high)}`)
+      + kv(term('range52', '1-year range'), `${money(pf.lo52)} – ${money(pf.hi52)}`)
+      + kv(term('rangepos', 'Where in that range'), pf.rangePos == null ? '—' : `${pf.rangePos.toFixed(0)}% of the way up`)
+      + kv(term('yearreturn', '1-year change'), pct(pf.yearReturn))
+      + kv(term('volume', 'Volume'), big(s.volume))
+      + kv(term('relvol', 'Volume vs. usual'), pf.relVol ? pf.relVol.toFixed(1) + '×' : '—');
+    const company = kv(term('marketcap', 'Market cap'), cap ? '$' + big(cap) : '—')
+      + kv(term('pe', 'P/E'), pe ? pe.toFixed(1) : '—')
+      + kv(`${term('eps', 'EPS')} ${last ? '(' + last.year + ')' : ''}`, last?.eps != null ? money(last.eps) : '—')
+      + kv(`${term('revenue', 'Revenue')} ${last ? '(' + last.year + ')' : ''}`, last?.revenue ? usd(last.revenue) : '—');
+    const source = fund
+      ? `<p class="muted" style="font-size:12px">${term('fund', 'Funds')} have no earnings, so there's no P/E or EPS. What matters is what the fund holds, what it costs each year (its expense ratio, in the fund's prospectus) and how closely it tracks its target.</p>`
+      : fa ? `<p class="muted" style="font-size:12px">Fundamentals: <a href="${esc(fa.source)}" target="_blank" rel="noopener">SEC EDGAR</a>, fiscal ${last?.year ?? ''} annual filing.</p>`
+        : '<p class="muted" style="font-size:12px">No SEC fundamentals for this symbol (non-US companies aren\'t covered).</p>';
     body.innerHTML = `
-      <div class="row"><div><div class="muted">${esc(fa?.name || sym)}</div><div class="big">${money(s.price)}</div></div>
+      <div class="row"><div><div class="muted">${esc(fa?.name || sym)}${fund ? ' <span class="badge">FUND</span>' : ''}</div><div class="big">${money(s.price)}</div></div>
       <div style="margin-left:auto;text-align:right">${pct(chg(s))}<div class="muted">${term('change', 'vs. yesterday')}</div></div></div>
-      <div class="kv" style="margin-top:8px">
-        <div>${term('open', 'Open')}</div><div>${money(s.open)}</div>
-        <div>${term('dayrange', 'Day range')}</div><div>${money(s.low)} – ${money(s.high)}</div>
-        <div>${term('range52', '1-year range')}</div><div>${money(lo52)} – ${money(hi52)}</div>
-        <div>${term('volume', 'Volume')}</div><div>${big(s.volume)}</div>
-        <div>${term('relvol', 'Volume vs. usual')}</div><div>${relVol ? relVol.toFixed(1) + '×' : '—'}</div>
-        <div>${term('marketcap', 'Market cap')}</div><div>${cap ? '$' + big(cap) : '—'}</div>
-        <div>${term('pe', 'P/E')}</div><div>${pe ? pe.toFixed(1) : '—'}</div>
-        <div>${term('eps', 'EPS')} ${last ? '(' + last.year + ')' : ''}</div><div>${last?.eps != null ? money(last.eps) : '—'}</div>
-        <div>${term('revenue', 'Revenue')} ${last ? '(' + last.year + ')' : ''}</div><div>${last?.revenue ? '$' + big(last.revenue) : '—'}</div>
-      </div>
-      ${fa ? `<p class="muted" style="font-size:12px">Fundamentals: <a href="${esc(fa.source)}" target="_blank" rel="noopener">SEC EDGAR</a>, fiscal ${last?.year ?? ''} annual filing.</p>` : '<p class="muted" style="font-size:12px">No SEC fundamentals for this symbol (ETFs and non-US companies aren\'t covered).</p>'}
+      ${fund && FUNDS[sym] ? `<p style="margin:6px 0 0"><b>What it is:</b> ${esc(FUNDS[sym])}</p>` : ''}
+      <div class="kv" style="margin-top:8px">${common}${fund ? '' : company}</div>
+      ${source}
       <div class="row" style="margin-top:6px">
         <button data-go="GP">Chart</button><button data-go="N">News</button><button data-go="FA">Financials</button>
         <button data-why>Why did it move?</button><button data-watch>${S.watchlist.includes(sym) ? '★ Watching' : '☆ Watch'}</button>
@@ -85,20 +93,21 @@ Object.assign(PANELS, {
     body.innerHTML = '<p class="muted">Loading SEC filings…</p>';
     try {
       const f = await fundamentals(sym);
-      const ys = [...f.years].reverse();
-      const row = (label, key, fmt) => `<tr><td>${label}</td>${ys.map((y) => `<td class="mono">${fmt(y[key], y)}</td>`).join('')}</tr>`;
-      const usd = (v) => (v == null ? '—' : '$' + big(v));
+      const fund = isFund(sym, f);
+      const t = financialRows(f.years);
+      const cell = (v, kind) => {
+        if (v == null || !Number.isFinite(v)) return '—';
+        if (kind === 'usd') return usd(v);
+        if (kind === 'eps') return money(v);
+        if (kind === 'x') return v.toFixed(2) + '×';
+        return pct(v);
+      };
+      const rows = (fund ? t.rows.filter((r) => ['assets', 'liabilities'].includes(r.key)) : t.rows)
+        .map((r) => `<tr><th scope="row" style="text-align:left;font-weight:400">${term(r.term, r.label)}</th>${r.values.map((v) => `<td class="mono">${cell(v, r.kind)}</td>`).join('')}</tr>`).join('');
       body.innerHTML = `<div class="muted" style="margin-bottom:6px">${esc(f.name)} · annual, from <a href="${esc(f.source)}" target="_blank" rel="noopener">SEC EDGAR</a></div>
-        <table><tr><th>Fiscal year</th>${ys.map((y) => `<th>${y.year}</th>`).join('')}</tr>
-        ${row(term('revenue', 'Revenue'), 'revenue', usd)}
-        ${row(term('netincome', 'Net income'), 'netIncome', usd)}
-        ${row(term('margin', 'Net margin'), 'revenue', (v, y) => (v && y.netIncome != null ? ((y.netIncome / v) * 100).toFixed(1) + '%' : '—'))}
-        ${row(term('eps', 'EPS (diluted)'), 'eps', (v) => (v == null ? '—' : money(v)))}
-        ${row(term('opcf', 'Operating cash flow'), 'opCashFlow', usd)}
-        ${row(term('assets', 'Total assets'), 'assets', usd)}
-        ${row(term('liabilities', 'Total liabilities'), 'liabilities', usd)}
-        ${row(term('equity', 'Shareholder equity'), 'equity', usd)}</table>
-        <p class="muted" style="font-size:12px">Tip: look for revenue and cash flow rising together. Press <kbd>?</kbd> for the lesson.</p>`;
+        ${fund ? `<p style="margin:0 0 8px">${esc(sym)} is a ${term('fund', 'fund')}. Funds don't sell products, so they have no revenue, margins or earnings in the usual sense. Their filings mostly report the assets they hold.</p>` : ''}
+        ${rows ? `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(sym)} financials"><table><tr><th scope="col" style="text-align:left">Fiscal year</th>${t.years.map((y) => `<th scope="col">${y}</th>`).join('')}</tr>${rows}</table></div>` : '<p class="muted">No annual figures reported.</p>'}
+        <p class="muted" style="font-size:12px">${fund ? 'For a fund, look at its holdings, yearly cost and tracking instead.' : 'Tip: look for revenue and cash flow rising together, and margins that hold up. Press <kbd>?</kbd> for the lesson.'}</p>`;
     } catch (e) { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   },
 

@@ -120,6 +120,9 @@ export function createHandler(routes, root = ROOT) {
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv[1]);
 if (isMain) {
+  // Keys can live in a local .env file (git-ignored). Real environment variables win over the file.
+  // The test server (test/devserver.js) never reads it, so tests always run on demo data.
+  try { process.loadEnvFile(join(ROOT, '.env')); console.log('Loaded settings from .env'); } catch { /* no .env: environment variables only */ }
   const port = Number(process.env.PORT || process.argv[2] || 3000);
   const handler = createHandler(await loadRoutes());
   http.createServer(handler).listen(port, () => console.log(`Compass on http://localhost:${port}`));

@@ -91,6 +91,8 @@ h2 { font-weight: 600; letter-spacing: -.01em; }
 .chartmode .side .panel { max-height: 48vh; }
 .chartbox { width: 100%; height: calc(100% - 58px); min-height: 220px; position: relative; }
 .chart-a11y { font-size: 12px; margin: 2px 0 6px; }
+.table-scroll { overflow-x: auto; }
+
 /* Strategy Lab formula disclosure */
 details.formula { margin-top: 6px; color: var(--text); }
 details.formula summary { cursor: pointer; color: var(--muted); font-size: 12px; min-height: 24px; display: list-item; }

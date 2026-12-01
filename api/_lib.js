@@ -92,59 +92,122 @@ export function nyInstant(day, mins) {
 }
 const prevDay = (d) => new Date(Date.parse(d + 'T12:00:00Z') - DAY).toISOString().slice(0, 10);
 
-/**
- * Timestamps for the last `count` bars at or before `now`, on NYSE trading days only:
- * daily bars on each session that has closed, 5-minute bars inside 9:30 to the close (13:00 on early-close days).
- */
-function demoTimes(intraday, count, now) {
-  const out = [];
-  let day = nyDay.format(new Date(now));
-  for (let guard = 0; out.length < count && guard < count * 3 + 30; guard++, day = prevDay(day)) {
-    if (!isTradingDay(day)) continue;
-    const close = sessionCloseMinutes(day);
-    if (!intraday) { if (nyInstant(day, close) <= now) out.push(`${day}T00:00:00.000Z`); continue; }
-    for (let m = close - 5; m >= 570 && out.length < count; m -= 5) {
-      const t = nyInstant(day, m);
-      if (t + 5 * 60000 <= now) out.push(new Date(t).toISOString());
-    }
+// ------------------------------------------------------------------ demo prices
+// Approximate real price levels, so demo mode looks believable. Not live quotes: each symbol's simulated
+// history is scaled so it passes through this level on DEMO_ANCHOR, then keeps wandering from there.
+export const DEMO_REF = {
+  SPY: 660, QQQ: 590, DIA: 460, IWM: 240, EFA: 92, EEM: 52, TLT: 89, GLD: 360,
+  XLK: 280, XLC: 115, XLY: 235, XLP: 79, XLF: 53, XLV: 140, XLI: 150, XLE: 90, XLB: 89, XLU: 85, XLRE: 42, KRE: 62,
+  AAPL: 255, MSFT: 510, NVDA: 180, AMZN: 225, GOOGL: 245, GOOG: 246, META: 720, TSLA: 430, AMD: 165, NFLX: 1200,
+  JPM: 300, XOM: 115, KO: 69, DIS: 113, INTC: 37, WMT: 102, COST: 920, NKE: 70, BA: 215, PYPL: 68, V: 345, MA: 570,
+  UBER: 95, SBUX: 85, MCD: 300, PLTR: 180, CRM: 245, ORCL: 290, ADBE: 350, GME: 25, UNH: 340, JNJ: 180, LLY: 800,
+  PG: 155, BAC: 50, CVX: 155, CAT: 470, BRK_B: 490,
+};
+const DEMO_START = '2010-01-04';
+const DEMO_ANCHOR = '2026-11-27';
+const nextDay = (d) => new Date(Date.parse(d + 'T12:00:00Z') + DAY).toISOString().slice(0, 10);
+const refPrice = (symbol) => DEMO_REF[symbol.replace('.', '_')] ?? 20 + (hashSeed(symbol) % 480);
+const dailyVol = (symbol) => 0.012 + (hashSeed(symbol) % 20) / 1000;
+
+const pathCache = new Map();
+/** One canonical daily path per symbol: every NYSE trading day from 2010 through `lastDay`, scaled to its reference price. */
+function dailyPath(symbol, lastDay) {
+  const end = lastDay > DEMO_ANCHOR ? lastDay : DEMO_ANCHOR;
+  const key = `${symbol}|${end}`;
+  if (pathCache.has(key)) return pathCache.get(key);
+  const rand = rng(hashSeed(symbol + '1Day'));
+  const vol = dailyVol(symbol);
+  const baseVol = 1e6 + (hashSeed(symbol) % 9) * 1e6;
+  const raw = [];
+  let x = 0; // log price
+  let anchorX = null;
+  for (let d = DEMO_START; d <= end; d = nextDay(d)) {
+    if (!isTradingDay(d)) continue;
+    const o = x + vol * 0.15 * gauss(rand); // overnight gap
+    const c = o + 0.0004 + vol * gauss(rand);
+    const h = Math.max(o, c) + Math.abs(gauss(rand)) * vol * 0.4;
+    const l = Math.min(o, c) - Math.abs(gauss(rand)) * vol * 0.4;
+    raw.push({ d, o, h, l, c, v: Math.round(baseVol * (0.6 + rand()) * (1 + 3 * Math.abs(c - x) / vol / 10)) });
+    if (d <= DEMO_ANCHOR) anchorX = c;
+    x = c;
   }
-  return out.reverse();
+  const scale = Math.log(refPrice(symbol)) - anchorX;
+  const px = (v) => +Math.exp(v + scale).toFixed(2);
+  const out = raw.map((b) => ({ day: b.d, t: `${b.d}T00:00:00.000Z`, o: px(b.o), h: px(b.h), l: px(b.l), c: px(b.c), v: b.v }));
+  if (pathCache.size > 300) pathCache.delete(pathCache.keys().next().value);
+  pathCache.set(key, out);
+  return out;
 }
 
-export function demoBars(symbol, timeframe = '1Day', count = 300, now = Date.now()) {
-  const rand = rng(hashSeed(symbol + timeframe));
-  const base = 20 + (hashSeed(symbol) % 480);
-  const intraday = timeframe !== '1Day';
-  const vol = (0.012 + (hashSeed(symbol) % 20) / 1000) * (intraday ? 0.15 : 1);
-  const drift = intraday ? 0 : 0.0004;
-  const bars = [];
-  let price = base;
-  for (const t of demoTimes(intraday, count, now)) {
-    const o = price;
-    const c = Math.max(1, o * Math.exp(drift + vol * gauss(rand)));
-    const h = Math.max(o, c) * (1 + Math.abs(gauss(rand)) * vol * 0.4);
-    const l = Math.min(o, c) * (1 - Math.abs(gauss(rand)) * vol * 0.4);
-    const v = Math.round((1e6 + (hashSeed(symbol) % 9) * 1e6) * (0.6 + rand()) * (intraday ? 0.02 : 1));
-    bars.push({ t, o: +o.toFixed(2), h: +h.toFixed(2), l: +l.toFixed(2), c: +c.toFixed(2), v });
-    price = c;
+/** The last trading day whose session has started (at or after 9:30 ET) by `now`. */
+function lastStartedDay(now) {
+  let d = nyDay.format(new Date(now));
+  for (let i = 0; i < 15; i++, d = prevDay(d)) if (isTradingDay(d) && nyInstant(d, 570) <= now) return d;
+  return d;
+}
+
+/** Daily bars for sessions that have closed by `now`, newest last. */
+function closedDaily(symbol, now) {
+  const today = lastStartedDay(now);
+  const path = dailyPath(symbol, today);
+  return path.filter((b) => b.day < today || (b.day === today && nyInstant(today, sessionCloseMinutes(today)) <= now));
+}
+
+/** 5-minute bars for one session: a Brownian bridge from that day's open to its close, kept inside its high and low. */
+export function demoDayBars(symbol, day, now = Infinity) {
+  if (!isTradingDay(day)) return [];
+  const bar = dailyPath(symbol, day).find((b) => b.day === day);
+  if (!bar) return [];
+  const close = sessionCloseMinutes(day);
+  const n = (close - 570) / 5;
+  const rand = rng(hashSeed(`${symbol}:${day}:5Min`));
+  const lo = Math.log(bar.o), lc = Math.log(bar.c);
+  const step = (Math.log(bar.h) - Math.log(bar.l)) / Math.sqrt(n) / 2;
+  const w = [0];
+  for (let k = 1; k <= n; k++) w.push(w[k - 1] + step * gauss(rand));
+  const pts = w.map((v, k) => Math.exp(lo + (lc - lo) * (k / n) + v - (k / n) * w[n]));
+  const clamp = (p) => Math.min(bar.h, Math.max(bar.l, p));
+  const out = [];
+  const perBar = bar.v / n;
+  for (let k = 0; k < n; k++) {
+    const t = nyInstant(day, 570 + 5 * k);
+    if (t + 5 * 60000 > now) break;
+    const o = clamp(pts[k]), c = clamp(pts[k + 1]);
+    const wig = Math.abs(gauss(rand)) * step * 0.5;
+    const shape = 1.6 - Math.sin((Math.PI * (k + 0.5)) / n) * 1.1; // busier open and close, quieter midday
+    out.push({ t: new Date(t).toISOString(), o: +o.toFixed(2), h: +clamp(Math.max(o, c) * (1 + wig)).toFixed(2), l: +clamp(Math.min(o, c) * (1 - wig)).toFixed(2), c: +c.toFixed(2), v: Math.round(perBar * shape * (0.6 + rand() * 0.8)) });
   }
-  return bars;
+  return out;
+}
+
+/**
+ * Demo bars ending at `now`. Daily: the last `count` closed sessions of the symbol's canonical path, so every
+ * range is a slice of the same history. 5-minute: whole sessions back from the latest, trimmed to `count`.
+ */
+export function demoBars(symbol, timeframe = '1Day', count = 300, now = Date.now()) {
+  if (timeframe === '1Day') return closedDaily(symbol, now).slice(-count).map(({ day, ...b }) => b);
+  const out = [];
+  let d = lastStartedDay(now);
+  for (let guard = 0; out.length < count && guard < 40; guard++, d = prevDay(d)) {
+    if (!isTradingDay(d)) continue;
+    out.unshift(...demoDayBars(symbol, d, now));
+  }
+  return out.slice(-count);
 }
 
 export function demoSnapshot(symbol, now = Date.now()) {
-  const bars = demoBars(symbol, '1Day', 300, now);
-  const last = bars[bars.length - 1];
-  const prev = bars[bars.length - 2];
-  return {
-    symbol,
-    price: last.c,
-    prevClose: prev.c,
-    open: last.o,
-    high: last.h,
-    low: last.l,
-    volume: last.v,
-    time: last.t,
-  };
+  const daily = closedDaily(symbol, now);
+  const today = lastStartedDay(now);
+  const live = daily.at(-1)?.day === today ? [] : demoDayBars(symbol, today, now); // session in progress
+  if (live.length) {
+    return {
+      symbol, price: live.at(-1).c, prevClose: daily.at(-1).c, open: live[0].o,
+      high: Math.max(...live.map((b) => b.h)), low: Math.min(...live.map((b) => b.l)),
+      volume: live.reduce((s, b) => s + b.v, 0), time: live.at(-1).t,
+    };
+  }
+  const last = daily.at(-1), prev = daily.at(-2);
+  return { symbol, price: last.c, prevClose: prev.c, open: last.o, high: last.h, low: last.l, volume: last.v, time: last.t };
 }
 
 export function demoNews(symbols = []) {
