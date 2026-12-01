@@ -201,7 +201,56 @@ export function scorecard(probs, fwd, threshold = 0.5) {
     confidentN: confident.length,
     confidentFwdPct: confident.length ? avg(confident.map((i) => fwd[i])) * 100 : null,
     confidentHit: confident.length ? confident.filter((i) => fwd[i] > 0).length / confident.length : null,
+    ...classification(ps, ys, threshold),
   };
+}
+
+/**
+ * Classification metrics at a threshold, plus log loss, PR-AUC (average precision) and 10-bin calibration.
+ * Remember: accuracy is not profit. These say how well the odds rank and match outcomes, nothing about costs.
+ */
+export function classification(ps, ys, threshold = 0.5) {
+  let tp = 0, fp = 0, fn = 0, tn = 0;
+  ps.forEach((p, k) => { const yhat = p > threshold; if (yhat && ys[k]) tp++; else if (yhat) fp++; else if (ys[k]) fn++; else tn++; });
+  const precision = tp + fp ? tp / (tp + fp) : null, recall = tp + fn ? tp / (tp + fn) : null;
+  const eps = 1e-12;
+  const logLoss = -ps.reduce((a, p, k) => a + (ys[k] ? Math.log(Math.max(eps, p)) : Math.log(Math.max(eps, 1 - p))), 0) / Math.max(1, ps.length);
+  // Average precision: mean precision at each positive, ranking by probability (ties broken by order).
+  const order = ps.map((p, k) => [p, ys[k]]).sort((a, b) => b[0] - a[0]);
+  let hit = 0, apSum = 0;
+  order.forEach(([, y], k) => { if (y) { hit++; apSum += hit / (k + 1); } });
+  const pos = ys.filter(Boolean).length;
+  const bins = Array.from({ length: 10 }, (_, b) => {
+    const inBin = ps.map((p, k) => [p, ys[k]]).filter(([p]) => p >= b / 10 && (b === 9 ? p <= 1 : p < (b + 1) / 10));
+    return { lo: b / 10, n: inBin.length, predicted: inBin.length ? inBin.reduce((a, x) => a + x[0], 0) / inBin.length : null, actual: inBin.length ? inBin.filter((x) => x[1]).length / inBin.length : null };
+  });
+  return {
+    accuracy: (tp + tn) / Math.max(1, ps.length), precision, recall, f1: precision && recall ? (2 * precision * recall) / (precision + recall) : null,
+    logLoss, prAuc: pos ? apSum / pos : null, calibration: bins,
+  };
+}
+
+/**
+ * Purged, embargoed k-fold cross-validation folds over samples with time stamps (López de Prado 2018, ch. 7).
+ * Folds are contiguous blocks of time. A training sample is removed if its label window [t, t + h] overlaps the
+ * test block (purge), or if it starts within `embargo` days after the block (embargo).
+ * times: day numbers (any monotonic unit) for each sample. Returns [{ train: idx[], test: idx[] }].
+ */
+export function purgedKFold(times, k = 5, h = 20, embargo = 20) {
+  const order = times.map((t, i) => i).sort((a, b) => times[a] - times[b]);
+  const uniq = [...new Set(order.map((i) => times[i]))];
+  const folds = [];
+  for (let f = 0; f < k; f++) {
+    const lo = uniq[Math.floor((f * uniq.length) / k)], hi = uniq[Math.floor(((f + 1) * uniq.length) / k) - 1];
+    const test = [], train = [];
+    for (const i of order) {
+      const t = times[i];
+      if (t >= lo && t <= hi) test.push(i);
+      else if (t + h < lo || t > hi + embargo) train.push(i);
+    }
+    folds.push({ train, test, from: lo, to: hi });
+  }
+  return folds;
 }
 
 /**
@@ -291,12 +340,13 @@ export function explain(model, row) {
 /**
  * Pooled training across many stocks (used by scripts/train.mjs). Each stock is split in time into
  * fit (first 56%), validation (next 14%) and test (last 30%), with an h-bar gap between parts so no outcome
- * leaks forward. The L2 strength is chosen on validation, the model is refit on fit + validation, and the
+ * leaks forward. The L2 strength is chosen by purged, embargoed k-fold CV over fit + validation, the model is refit on fit + validation, and the
  * reported scorecard comes only from the untouched test part. series: [{ symbol, bars }].
  */
 export function trainPooled(series, opt = {}) {
-  const o = { h: 20, trainFrac: 0.7, valFrac: 0.2, l2Grid: [0.005, 0.02, 0.05, 0.2, 1], iters: 400, ...opt };
-  const fit = { X: [], y: [] }, val = { X: [], y: [] }, test = [];
+  const o = { h: 20, trainFrac: 0.7, valFrac: 0.2, l2Grid: [0.005, 0.02, 0.05, 0.2, 1], iters: 400, folds: 5, ...opt };
+  const fit = { X: [], y: [], t: [] }, val = { X: [], y: [], t: [] }, test = [];
+  const dayNum = (b) => Math.floor(Date.parse(b.t) / 86400000);
   const used = [];
   for (const { symbol, bars } of series) {
     if (!bars || bars.length < WARMUP + 300) continue;
@@ -309,19 +359,27 @@ export function trainPooled(series, opt = {}) {
     for (const i of idx) {
       const f = forward(c, i, o.h);
       const lab = f > 0 ? 1 : 0;
-      if (i + o.h <= vcut) { fit.X.push(F[i]); fit.y.push(lab); }
-      else if (i > vcut + o.h && i + o.h <= cut) { val.X.push(F[i]); val.y.push(lab); }
+      if (i + o.h <= vcut) { fit.X.push(F[i]); fit.y.push(lab); fit.t.push(dayNum(bars[i])); }
+      else if (i > vcut + o.h && i + o.h <= cut) { val.X.push(F[i]); val.y.push(lab); val.t.push(dayNum(bars[i])); }
       else if (i > cut + o.h) test.push({ row: F[i], f });
     }
     used.push(symbol);
   }
   if (fit.X.length < 500 || val.X.length < 50 || test.length < 50) throw new Error('Not enough history to train: need several stocks with 2+ years each.');
+  // Choose L2 by purged, embargoed k-fold CV over the development data (fit + validation, in calendar time across
+  // all stocks), plus the simple hold-out on validation for reference. The test part is never touched here.
+  const allX = [...fit.X, ...val.X], allY = [...fit.y, ...val.y], allT = [...fit.t, ...val.t];
+  const folds = purgedKFold(allT, o.folds, Math.ceil(o.h * 1.5), Math.ceil(o.h * 1.5)); // trading days → calendar days
   const tuning = o.l2Grid.map((l2) => {
     const m = fitLogistic(fit.X, fit.y, { ...o, l2 });
-    return { l2, valAuc: auc(val.X.map((r) => predict(m, r)), val.y) };
+    const cv = folds.map((fd) => {
+      const mm = fitLogistic(fd.train.map((i) => allX[i]), fd.train.map((i) => allY[i]), { ...o, l2, iters: Math.min(o.iters, 200) });
+      return auc(fd.test.map((i) => predict(mm, allX[i])), fd.test.map((i) => allY[i]));
+    });
+    const mean = cv.reduce((a, b) => a + b, 0) / cv.length;
+    return { l2, valAuc: auc(val.X.map((r) => predict(m, r)), val.y), cvAuc: mean, cvSd: Math.sqrt(cv.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, cv.length - 1)) };
   });
-  const best = tuning.reduce((a, b) => (b.valAuc > a.valAuc ? b : a));
-  const allX = [...fit.X, ...val.X], allY = [...fit.y, ...val.y];
+  const best = tuning.reduce((a, b) => (b.cvAuc > a.cvAuc ? b : a));
   const m = fitLogistic(allX, allY, { ...o, l2: best.l2 });
   const g = fitGBM(allX, allY, { rounds: o.rounds ?? 120 });
   const fwdT = test.map((t) => t.f);
@@ -331,6 +389,6 @@ export function trainPooled(series, opt = {}) {
   return {
     version: 1, h: o.h, features: FEATURES.map((f) => f[0]), ...m, l2: best.l2, tuning,
     gbm: { base: g.base, stumps: g.stumps }, gbmImportance: gbmImportance(g),
-    trainedOn: used, samples: { fit: fit.X.length, validation: val.X.length, test: test.length }, oos: sc, oosLogistic: scLin, oosBoosted: scGbm, importance: importance(m),
+    trainedOn: used, cv: { folds: o.folds, purgeDays: Math.ceil(o.h * 1.5), embargoDays: Math.ceil(o.h * 1.5) }, samples: { fit: fit.X.length, validation: val.X.length, test: test.length }, oos: sc, oosLogistic: scLin, oosBoosted: scGbm, importance: importance(m),
   };
 }

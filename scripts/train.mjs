@@ -42,10 +42,13 @@ model.trainedAt = new Date().toISOString().slice(0, 10);
 model.demo = demo;
 const sc = model.oos;
 console.log(`\nTrained on ${model.trainedOn.length} symbols in ${((Date.now() - t0) / 1000).toFixed(1)}s. Samples: ${model.samples.fit} fit, ${model.samples.validation} validation, ${model.samples.test} test.`);
-console.log(`L2 chosen on validation: ${model.l2} (${model.tuning.map((t) => `${t.l2}→AUC ${t.valAuc.toFixed(3)}`).join(', ')})`);
+console.log(`L2 chosen by ${model.cv.folds}-fold purged CV (purge ${model.cv.purgeDays}d, embargo ${model.cv.embargoDays}d): ${model.l2}`);
+console.log(`  ${model.tuning.map((t) => `${t.l2}: CV AUC ${t.cvAuc.toFixed(3)} ± ${t.cvSd.toFixed(3)} (hold-out ${t.valAuc.toFixed(3)})`).join('\n  ')}`);
 console.log(`Out-of-sample test: AUC ${sc.auc.toFixed(3)} (0.5 = coin flip), hit rate ${(sc.hitRate * 100).toFixed(1)}% vs ${(sc.baseRate * 100).toFixed(1)}% of periods that were up anyway.`);
 if (sc.confidentN) console.log(`When the model was over 55% sure (${sc.confidentN} cases): up ${(sc.confidentHit * 100).toFixed(1)}% of the time, average ${sc.confidentFwdPct.toFixed(2)}% vs ${sc.avgFwdPct.toFixed(2)}% overall.`);
 console.log(`  Logistic alone: AUC ${model.oosLogistic.auc.toFixed(3)} · boosted stumps alone: AUC ${model.oosBoosted.auc.toFixed(3)} · averaged (used): AUC ${sc.auc.toFixed(3)}`);
+console.log(`  Classification at 50%: accuracy ${(sc.accuracy * 100).toFixed(1)}%, precision ${sc.precision == null ? '—' : (sc.precision * 100).toFixed(1) + '%'}, recall ${sc.recall == null ? '—' : (sc.recall * 100).toFixed(1) + '%'}, F1 ${sc.f1 == null ? '—' : sc.f1.toFixed(3)}, log loss ${sc.logLoss.toFixed(4)}, PR-AUC ${sc.prAuc?.toFixed(3)}, Brier ${sc.brier.toFixed(4)}`);
+console.log(`  Calibration (said → happened): ${sc.calibration.filter((b) => b.n >= 50).map((b) => `${(b.predicted * 100).toFixed(0)}%→${(b.actual * 100).toFixed(0)}% (n=${b.n})`).join(', ')}`);
 console.log('Top features:', model.importance.slice(0, 5).map((f) => `${f.label} ${f.weight >= 0 ? '+' : ''}${f.weight.toFixed(2)}`).join(' · '));
 
 if (demo) { console.log('\nDEMO run: model.js not written (a model trained on simulated prices would only learn noise).'); process.exit(0); }

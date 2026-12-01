@@ -142,3 +142,28 @@ test('scan job ranks a list with the full counsel and flags missing data', async
   assert.equal(parseCommand('scan').code, 'SCAN');
   assert.equal(parseCommand('rank my watchlist').code, 'SCAN');
 });
+
+test('purged k-fold: test blocks are contiguous, and no training label window touches a test block', async () => {
+  const { purgedKFold } = await import('../learn.js');
+  const times = Array.from({ length: 500 }, (_, i) => i).flatMap((t) => [t, t]); // two stocks per day
+  const folds = purgedKFold(times, 5, 20, 10);
+  assert.equal(folds.length, 5);
+  assert.equal(folds.reduce((a, f) => a + f.test.length, 0), times.length, 'every sample is tested once');
+  for (const f of folds) {
+    for (const i of f.train) {
+      const t = times[i];
+      assert.ok(t + 20 < f.from || t > f.to + 10, `train sample at ${t} leaks into fold ${f.from}-${f.to}`);
+    }
+  }
+});
+
+test('classification metrics: confusion counts, log loss, PR-AUC and calibration bins', async () => {
+  const { classification } = await import('../learn.js');
+  const c = classification([0.9, 0.8, 0.3, 0.2, 0.7, 0.1], [1, 1, 1, 0, 0, 0]);
+  assert.ok(Math.abs(c.accuracy - 4 / 6) < 1e-12 && Math.abs(c.precision - 2 / 3) < 1e-12 && Math.abs(c.recall - 2 / 3) < 1e-12);
+  assert.ok(Math.abs(c.f1 - 2 / 3) < 1e-12);
+  assert.ok(Math.abs(c.prAuc - (1 + 1 + 3 / 4) / 3) < 1e-12);
+  assert.ok(Math.abs(classification([0.5, 0.5], [1, 0]).logLoss - Math.log(2)) < 1e-12);
+  assert.equal(c.calibration.length, 10);
+  assert.equal(c.calibration[9].n, 1);
+});
