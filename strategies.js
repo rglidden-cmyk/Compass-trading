@@ -1,6 +1,7 @@
 // Compass Strategy Lab - backtest classic trading techniques on past data. Pure logic, shared with tests.
 import { sma, rsi } from './core.js';
 import { walkForward, auc } from './learn.js';
+import { returnsOf, drawdown } from './risk.js';
 import { prepareCore, coreFactors, mlFactor, skillFromAuc, combine } from './factors.js';
 
 export function ema(values, n) {
@@ -674,12 +675,12 @@ export function backtest(bars, key, params = {}, opt = {}) {
 export function metricsOf(bars, curve, a, b, trades) {
   const seg = curve.slice(a, b + 1);
   if (seg.length < 2) return null;
-  const rets = seg.slice(1).map((v, k) => v / seg[k] - 1);
+  // Daily returns and drawdown come from risk.js, the single source of truth for risk measures.
+  // (Sharpe here keeps the population standard deviation used since beta 0.7, so old results stay comparable.)
+  const rets = returnsOf(seg);
   const mean = rets.reduce((x, y) => x + y, 0) / rets.length;
   const sd = Math.sqrt(rets.reduce((x, y) => x + (y - mean) ** 2, 0) / rets.length);
-  let peak = seg[0];
-  let maxDD = 0;
-  for (const v of seg) { peak = Math.max(peak, v); maxDD = Math.max(maxDD, 1 - v / peak); }
+  const maxDD = drawdown(seg).maxDD;
   const years = Math.max((Date.parse(bars[b].t) - Date.parse(bars[a].t)) / (365.25 * 86400000), 1e-9);
   const total = seg.at(-1) / seg[0] - 1;
   const closed = trades.filter((t) => t.side === 'sell' && t.i >= a && t.i <= b);

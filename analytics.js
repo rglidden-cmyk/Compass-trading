@@ -1,4 +1,5 @@
 // Portfolio analytics for the paper account. Pure: no DOM.
+import { drawdown } from './risk.js';
 
 /** Which sector each symbol belongs to, named after the SPDR sector ETFs. Broad index funds and others are grouped separately. */
 export const SECTOR_MAP = {
@@ -24,10 +25,9 @@ export function recordEquity(log, date, equity, spy, max = 400) {
 }
 
 /** Largest fall from a running peak, in percent (a positive number). */
+/** Worst peak-to-trough fall in percent (computed by risk.js, the single source of truth). */
 export function maxDrawdownPct(values) {
-  let peak = -Infinity, dd = 0;
-  for (const v of values) { if (v > peak) peak = v; if (peak > 0) dd = Math.max(dd, (1 - v / peak) * 100); }
-  return dd;
+  return values.length ? drawdown(values).maxDD * 100 : 0;
 }
 
 /**

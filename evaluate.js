@@ -34,7 +34,7 @@ export function evaluate(bars, res, split, opt = {}) {
     });
   return {
     full, oos, splitDate: split.splitDate,
-    stats: { excessAnnual, excessCI: ci, neweyWest: nw, psr: psr(r), dsr: ds.dsr, srStarAnnual: ds.srStarAnnual, trials, oosTrades, oosDays: r.length },
+    stats: { excessAnnual, excessCI: ci, neweyWest: nw, psr: psr(r), dsr: ds.dsr, srStarAnnual: ds.srStarAnnual, trials, oosTrades, oosDays: r.length, breakevenCostBps: breakeven(excessAnnual, oos.turnover, opt.costBps ?? res.costBps) },
     evidence,
   };
 }
@@ -70,7 +70,7 @@ export function evaluatePortfolio(p, bench, opt = {}) {
     oosYears: oos.years, active: true, oosTrades: p.rebalances.filter((x) => x.date >= p.dates[m]).length, oosExcessAnnual: excessAnnual,
     oosMaxDD: oos.maxDD, oosBenchMaxDD: oos.benchMaxDD, oosSharpe: oos.sharpe, oosBenchSharpe: sharpeOf(rb), excessCI: ci, dsr: ds.dsr, trials, robustShare,
   });
-  return { full, oos, splitDate: p.dates[m], years, robustShare, stats: { excessAnnual, excessCI: ci, neweyWest: neweyWestT(active), psr: psr(r), dsr: ds.dsr, trials }, evidence };
+  return { full, oos, splitDate: p.dates[m], years, robustShare, stats: { excessAnnual, excessCI: ci, neweyWest: neweyWestT(active), psr: psr(r), dsr: ds.dsr, trials, breakevenCostBps: breakeven(excessAnnual, p.turnover, p.config?.costBps) }, evidence };
 }
 
 /** Calendar-year returns of a curve and its benchmark from index `a`. A year is complete if it has 240+ days. */
@@ -98,4 +98,13 @@ export function alignCurve(fromDates, fromCurve, toDates, start = 0) {
   const filled = out.map((v) => v ?? firstVal);
   const base = filled[start];
   return filled.map((v, i) => (i < start ? 10000 : (v / base) * 10000));
+}
+
+/**
+ * Cost per trade (bps, each side) at which the out-of-sample excess return would fall to zero, given the
+ * turnover: current cost + excess ÷ turnover. Null when the strategy is behind already or barely trades.
+ */
+export function breakeven(excessAnnual, turnoverPerYear, costBps = 5) {
+  if (!(excessAnnual > 0) || !(turnoverPerYear > 0.05)) return null;
+  return (costBps ?? 5) + (excessAnnual / turnoverPerYear) * 1e4;
 }

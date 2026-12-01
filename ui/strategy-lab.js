@@ -293,6 +293,7 @@ function evidenceHtml(bt) {
       ${tile('Prob. Sharpe > 0', p1(st.psr, 0))}
       ${tile(`Deflated Sharpe (${st.trials} trials)`, p1(st.dsr, 0), st.dsr >= 0.95 ? 'up' : '')}
       ${tile('Out-of-sample trades', st.oosTrades)}
+      ${tile('Break-even cost', st.breakevenCostBps == null ? '—' : `${st.breakevenCostBps.toFixed(0)} bps/side`)}
     </div>
     <h4>Risk (full period · unseen period)</h4>
     <div class="tiles stats">

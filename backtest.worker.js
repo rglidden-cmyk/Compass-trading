@@ -15,7 +15,7 @@ export function runJob(job) {
     try { res = backtest(job.bars, job.key, job.params, job.opt); } catch (e) { throw e instanceof TypeError ? new Error(short) : e; }
     if (res.start >= job.bars.length - 20) throw new Error(short);
     const split = splitTest(job.bars, res);
-    return { res, split, evaluation: evaluate(job.bars, res, split, { trials: job.trials, robustShare: job.robustShare }), quality: checkDailyBars(job.bars) };
+    return { res, split, evaluation: evaluate(job.bars, res, split, { trials: job.trials, robustShare: job.robustShare, costBps: job.opt?.costBps ?? 5 }), quality: checkDailyBars(job.bars) };
   }
   if (job.type === 'multi') {
     return {

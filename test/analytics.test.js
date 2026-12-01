@@ -38,14 +38,14 @@ test('stats with zero, one and many snapshots', () => {
 
 test('expectancy in R uses the stop distance from the real paper engine', () => {
   const acct = newAccount(100000);
-  const risk = { maxPositionPct: 100, maxDailyLossPct: 50, riskPerTradePct: 5, cooloffUntil: 0 };
+  const risk = { maxPositionPct: 100, maxDailyLossPct: 50, riskPerTradePct: 5, cooloffUntil: 0, slippageBps: 0 };
   // Buy 100 at 100 with a stop at 95 (1R = $500), sell at 110: +$1,000 = +2R
   placeOrder(acct, { symbol: 'X', side: 'buy', qty: 100, type: 'market', stop: 95 }, 100, risk);
   acct.orders = [];
   placeOrder(acct, { symbol: 'X', side: 'sell', qty: 100, type: 'market' }, 110, risk);
   // Buy 100 at 100 with a stop at 90 (1R = $1,000), the stop fills at 90: -1R
   placeOrder(acct, { symbol: 'Y', side: 'buy', qty: 100, type: 'market', stop: 90 }, 100, risk);
-  processOrders(acct, { Y: 90 });
+  processOrders(acct, { Y: 90 }, undefined, risk);
   const rs = tradeRs(acct.fills);
   assert.deepEqual(rs.map((t) => Math.round(t.r * 100) / 100), [2, -1]);
   const st = portfolioStats([], acct.fills);

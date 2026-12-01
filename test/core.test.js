@@ -4,6 +4,9 @@ import {
   parseCommand, sma, rsi, newAccount, placeOrder, processOrders, checkOrder, equity, journalStats, DEFAULT_RISK, cancelOrder,
 } from '../core.js';
 
+// Accounting tests check exact cash and P&L, so they run without slippage; costs have their own test.
+const FRICTIONLESS = { ...DEFAULT_RISK, slippageBps: 0, commission: 0 };
+
 test('parser: codes, aliases, names and questions', () => {
   const cases = [
     ['AAPL GP', 'GP', 'AAPL'],
@@ -61,14 +64,14 @@ test('indicators', () => {
 test('paper: market buy, sell with realized P&L, cash and equity', () => {
   const a = newAccount(100000);
   const now = Date.UTC(2026, 10, 30, 15);
-  let r = placeOrder(a, { symbol: 'AAPL', side: 'buy', qty: 10, type: 'market', stop: 190 }, 200, DEFAULT_RISK, {}, now);
+  let r = placeOrder(a, { symbol: 'AAPL', side: 'buy', qty: 10, type: 'market', stop: 190 }, 200, FRICTIONLESS, {}, now);
   assert.ok(r.ok, r.errors.join(';'));
   assert.equal(r.fills.length, 1);
   assert.equal(a.cash, 98000);
   assert.equal(a.positions.AAPL.qty, 10);
   assert.equal(a.orders.length, 1); // protective stop
   assert.equal(equity(a, { AAPL: 210 }), 100100);
-  r = placeOrder(a, { symbol: 'AAPL', side: 'sell', qty: 4, type: 'market' }, 210, DEFAULT_RISK, {}, now);
+  r = placeOrder(a, { symbol: 'AAPL', side: 'sell', qty: 4, type: 'market' }, 210, FRICTIONLESS, {}, now);
   assert.ok(r.ok);
   assert.equal(r.fills[0].realized, 40);
   assert.equal(a.positions.AAPL.qty, 6);
@@ -78,20 +81,20 @@ test('paper: risk checks block bad orders', () => {
   const a = newAccount(100000);
   const now = Date.UTC(2026, 10, 30, 15);
   // concentration: 20% max -> $20k at $100 = 200 shares max
-  let c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 250, type: 'market' }, 100, DEFAULT_RISK, {}, now);
+  let c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 250, type: 'market' }, 100, FRICTIONLESS, {}, now);
   assert.equal(c.ok, false);
   assert.match(c.errors.join(' '), /limit is 20%/);
   // short selling
-  c = checkOrder(a, { symbol: 'X', side: 'sell', qty: 1, type: 'market' }, 100, DEFAULT_RISK, {}, now);
+  c = checkOrder(a, { symbol: 'X', side: 'sell', qty: 1, type: 'market' }, 100, FRICTIONLESS, {}, now);
   assert.equal(c.ok, false);
   // stop above entry
-  c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 10, type: 'market', stop: 120 }, 100, DEFAULT_RISK, {}, now);
+  c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 10, type: 'market', stop: 120 }, 100, FRICTIONLESS, {}, now);
   assert.equal(c.ok, false);
   // cool-off
   c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 1, type: 'market' }, 100, { ...DEFAULT_RISK, cooloffUntil: now + 1000 }, {}, now);
   assert.equal(c.ok, false);
   // per-trade risk warning (not a block)
-  c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 150, type: 'market', stop: 90 }, 100, DEFAULT_RISK, {}, now);
+  c = checkOrder(a, { symbol: 'X', side: 'buy', qty: 150, type: 'market', stop: 90 }, 100, FRICTIONLESS, {}, now);
   assert.equal(c.ok, true);
   assert.ok(c.warnings.some((w) => /per-trade/.test(w)));
 });
@@ -99,7 +102,7 @@ test('paper: risk checks block bad orders', () => {
 test('paper: daily loss lock', () => {
   const a = newAccount(100000);
   const now = Date.UTC(2026, 10, 30, 15);
-  placeOrder(a, { symbol: 'X', side: 'buy', qty: 200, type: 'market', stop: 99 }, 100, DEFAULT_RISK, {}, now);
+  placeOrder(a, { symbol: 'X', side: 'buy', qty: 200, type: 'market', stop: 99 }, 100, FRICTIONLESS, {}, now);
   // price crashes 20% -> -$4,000 = -4% of the day's starting equity
   const c = checkOrder(a, { symbol: 'Y', side: 'buy', qty: 1, type: 'market' }, 10, DEFAULT_RISK, { X: 80 }, now);
   assert.equal(c.ok, false);
@@ -112,17 +115,17 @@ test('paper: daily loss lock', () => {
 test('paper: resting limit fills later, then its stop triggers', () => {
   const a = newAccount(100000);
   const now = Date.UTC(2026, 10, 30, 15);
-  const r = placeOrder(a, { symbol: 'X', side: 'buy', qty: 10, type: 'limit', limit: 95, stop: 90 }, 100, DEFAULT_RISK, {}, now);
+  const r = placeOrder(a, { symbol: 'X', side: 'buy', qty: 10, type: 'limit', limit: 95, stop: 90 }, 100, FRICTIONLESS, {}, now);
   assert.ok(r.ok);
   assert.equal(r.fills.length, 0);
   assert.equal(a.orders.length, 1);
-  assert.equal(processOrders(a, { X: 97 }, now).length, 0);
-  const f1 = processOrders(a, { X: 94 }, now);
+  assert.equal(processOrders(a, { X: 97 }, now, FRICTIONLESS).length, 0);
+  const f1 = processOrders(a, { X: 94 }, now, FRICTIONLESS);
   assert.equal(f1.length, 1);
   assert.equal(a.positions.X.qty, 10);
   assert.equal(a.orders.length, 1);
   assert.equal(a.orders[0].type, 'stop');
-  const f2 = processOrders(a, { X: 89 }, now);
+  const f2 = processOrders(a, { X: 89 }, now, FRICTIONLESS);
   assert.equal(f2.length, 1);
   assert.equal(a.positions.X, undefined);
   assert.equal(a.orders.length, 0);
@@ -135,12 +138,29 @@ test('paper: resting limit fills later, then its stop triggers', () => {
 test('paper: cancel order and stops dropped when position is gone', () => {
   const a = newAccount(100000);
   const now = Date.UTC(2026, 10, 30, 15);
-  placeOrder(a, { symbol: 'X', side: 'buy', qty: 10, type: 'market', stop: 90 }, 100, DEFAULT_RISK, {}, now);
-  placeOrder(a, { symbol: 'X', side: 'sell', qty: 10, type: 'market' }, 101, DEFAULT_RISK, {}, now);
-  processOrders(a, { X: 101 }, now);
+  placeOrder(a, { symbol: 'X', side: 'buy', qty: 10, type: 'market', stop: 90 }, 100, FRICTIONLESS, {}, now);
+  placeOrder(a, { symbol: 'X', side: 'sell', qty: 10, type: 'market' }, 101, FRICTIONLESS, {}, now);
+  processOrders(a, { X: 101 }, now, FRICTIONLESS);
   assert.equal(a.orders.length, 0);
-  placeOrder(a, { symbol: 'Y', side: 'buy', qty: 1, type: 'limit', limit: 50 }, 100, DEFAULT_RISK, {}, now);
+  placeOrder(a, { symbol: 'Y', side: 'buy', qty: 1, type: 'limit', limit: 50 }, 100, FRICTIONLESS, {}, now);
   assert.equal(a.orders.length, 1);
   assert.ok(cancelOrder(a, a.orders[0].id));
   assert.equal(a.orders.length, 0);
+});
+
+test('paper costs: market and stop fills slip against you, limits do not, commission is charged', () => {
+  const risk = { ...DEFAULT_RISK, slippageBps: 10, commission: 1 };
+  const a = newAccount(100000);
+  const now = Date.UTC(2026, 0, 5, 15);
+  const buy = placeOrder(a, { symbol: 'X', side: 'buy', qty: 100, type: 'market', stop: 90 }, 100, risk, {}, now).fills[0];
+  assert.ok(Math.abs(buy.price - 100.1) < 1e-9 && buy.quoted === 100 && buy.fee === 1);
+  assert.ok(Math.abs(a.cash - (100000 - 100 * 100.1 - 1)) < 0.01);
+  const stop = processOrders(a, { X: 89 }, now, risk)[0];
+  assert.ok(Math.abs(stop.price - 89 * 0.999) < 1e-9, 'stop sells below the trigger price');
+  assert.ok(Math.abs(stop.realized - ((89 * 0.999 - 100.1) * 100 - 1)) < 0.01);
+  const b = newAccount(100000);
+  placeOrder(b, { symbol: 'Y', side: 'buy', qty: 10, type: 'limit', limit: 95 }, 100, risk, {}, now);
+  const lim = processOrders(b, { Y: 94 }, now, risk)[0];
+  assert.equal(lim.price, 94, 'limit fills at the market price when better, no slippage');
+  assert.equal(DEFAULT_RISK.slippageBps, 2);
 });

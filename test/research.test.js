@@ -128,3 +128,10 @@ test('regime engine: labels, confidence below certainty, evidence, breadth and n
   assert.ok(rep.now.evidence.some((e) => /Breadth/.test(e)) && rep.macro.available === false && rep.limitations.length >= 3);
   assert.ok(rep.timeline.at(-1).trend === 'Bull' && rep.history.n >= 0);
 });
+
+test('break-even cost: the edge per unit of turnover, added to the current cost', async () => {
+  const { breakeven } = await import('../evaluate.js');
+  assert.equal(breakeven(0.02, 4, 5), 5 + 50, '2% a year over 4× turnover = 50 bps of room per side');
+  assert.equal(breakeven(-0.01, 4, 5), null);
+  assert.equal(breakeven(0.02, 0, 5), null);
+});

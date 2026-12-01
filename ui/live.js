@@ -14,7 +14,7 @@ export async function refreshLive() {
   const syms = [...new Set([...S.watchlist, ...Object.keys(S.acct.positions), ...S.acct.orders.map((o) => o.symbol), S.symbol, 'SPY'])];
   try { await quotes(syms); } catch { return; }
   ensureDay(S.acct, live.prices);
-  const fills = processOrders(S.acct, live.prices);
+  const fills = processOrders(S.acct, live.prices, Date.now(), S.risk);
   // One equity snapshot per New York day, with SPY alongside, for the equity curve and stats.
   S.equityLog = recordEquity(S.equityLog, nyToday(), equity(S.acct, live.prices), live.prices.SPY);
   save();

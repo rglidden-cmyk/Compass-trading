@@ -111,6 +111,7 @@ function render(out, r, ctx) {
         <div class="tile"><span>Deflated Sharpe (${st.trials} trials)</span><b>${p1(st.dsr, 0)}</b></div>
         <div class="tile"><span>Years beating SPY</span><b>${e.robustShare == null ? '—' : `${Math.round(e.robustShare * e.years.filter((y) => y.complete).length)} of ${e.years.filter((y) => y.complete).length}`}</b></div>
         <div class="tile"><span>Information ratio</span><b>${n2(f.informationRatio)}</b></div>
+        <div class="tile"><span>Break-even cost</span><b>${st.breakevenCostBps == null ? '—' : `${st.breakevenCostBps.toFixed(0)} bps/side`}</b></div>
       </div></section>
     <h4 class="sec-h">Compared on the same dates</h4>
     <div class="scan-wrap"><table class="scan"><tr><th style="text-align:left"></th><th>Total</th><th>Per year</th><th>Volatility</th><th>Sharpe</th><th>Worst drop</th><th>Ulcer</th><th>Info ratio</th><th>Turnover</th><th>Last 30%</th></tr>

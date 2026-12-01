@@ -105,7 +105,7 @@ Object.assign(PANELS, {
       <div>${term('expectancy', 'Expectancy')}</div><div>${st.trades ? signed(st.expectancy) : '—'}</div><div>${term('realized', 'Realized P&L')}</div><div>${signed(st.total)}</div></div>
       ${st.trades < 20 ? '<p class="muted" style="font-size:12px">Fewer than 20 closed trades: these stats are still mostly luck.</p>' : ''}
       <h4 style="margin:10px 0 4px">Fills</h4>
-      ${fills.length ? fills.map((f) => `<div class="news-item"><div class="row"><b class="mono">${f.side.toUpperCase()} ${num(f.qty, 2)} ${f.symbol}</b><span class="mono">@ ${money(f.price)}</span>${f.realized != null ? signed(f.realized) : ''}<span class="muted" style="margin-left:auto">${new Date(f.time).toLocaleString()}</span></div>
+      ${fills.length ? fills.map((f) => `<div class="news-item"><div class="row"><b class="mono">${f.side.toUpperCase()} ${num(f.qty, 2)} ${f.symbol}</b><span class="mono">@ ${money(f.price)}</span>${f.slippage || f.fee ? `<span class="muted" title="Simulated slippage and commission">costs ${money((f.slippage || 0) + (f.fee || 0))}</span>` : ''}${f.realized != null ? signed(f.realized) : ''}<span class="muted" style="margin-left:auto">${new Date(f.time).toLocaleString()}</span></div>
         <input data-note="${f.id}" placeholder="Why did you take this trade? What was the plan?" value="${esc(S.notes[f.id] || '')}" style="width:100%;margin-top:4px" /></div>`).join('') : '<p class="muted">Your paper trades appear here automatically.</p>'}`;
     body.oninput = (e) => { const n = e.target.closest('[data-note]'); if (n) { S.notes[n.dataset.note] = n.value.slice(0, 500); save(); } };
   },
@@ -119,7 +119,10 @@ Object.assign(PANELS, {
       <label class="row">Max position size <input name="maxPositionPct" type="number" min="1" max="100" value="${S.risk.maxPositionPct}" style="width:70px" />% of account</label>
       <label class="row">${term('dailyloss', 'Daily loss limit')} <input name="maxDailyLossPct" type="number" min="0.5" max="50" step="0.5" value="${S.risk.maxDailyLossPct}" style="width:70px" />%</label>
       <label class="row">Per-trade risk guide <input name="riskPerTradePct" type="number" min="0.1" max="10" step="0.1" value="${S.risk.riskPerTradePct}" style="width:70px" />%</label>
+      <label class="row" title="Market and stop orders fill this much worse than the last price; limit orders don't slip">Simulated slippage <input name="slippageBps" type="number" min="0" max="100" step="0.5" value="${S.risk.slippageBps ?? 2}" style="width:70px" /> bps</label>
+      <label class="row">Commission per fill $<input name="commission" type="number" min="0" max="50" step="0.01" value="${S.risk.commission ?? 0}" style="width:70px" /></label>
       <button>Save limits</button></form>
+      <p class="muted" style="font-size:12px">Fills are simulated: market and stop orders pay slippage, standing in for the spread and market impact. Nothing is sent to a broker.</p>
       <h4 style="margin:12px 0 4px">Today's loss limit used</h4><div class="bar"><i style="width:${Math.min(used * 100, 100)}%;background:${used > 0.8 ? 'var(--down)' : 'var(--up)'}"></i></div>
       <p class="muted">${(used * 100).toFixed(0)}% of ${money((S.risk.maxDailyLossPct / 100) * day.startEquity)}</p>
       <h4 style="margin:12px 0 4px">Cool-off</h4>
@@ -128,7 +131,7 @@ Object.assign(PANELS, {
       e.preventDefault();
       const fd = new FormData(e.target);
       const next = { ...S.risk };
-      for (const k of ['maxPositionPct', 'maxDailyLossPct', 'riskPerTradePct']) next[k] = Number(fd.get(k));
+      for (const k of ['maxPositionPct', 'maxDailyLossPct', 'riskPerTradePct', 'slippageBps', 'commission']) next[k] = Number(fd.get(k));
       // Loosening limits mid-day is a classic tilt move: allow tightening now, loosening tomorrow is the full product's rule.
       S.risk = next; save(); toast('Risk limits saved.'); rerender(body, 'RISK');
     };

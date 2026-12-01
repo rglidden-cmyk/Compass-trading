@@ -174,7 +174,18 @@ export function rsi(values, n = 14) {
 }
 
 // ------------------------------------------------------------------ paper trading
-export const DEFAULT_RISK = { maxPositionPct: 20, maxDailyLossPct: 3, riskPerTradePct: 1, cooloffUntil: 0 };
+export const DEFAULT_RISK = { maxPositionPct: 20, maxDailyLossPct: 3, riskPerTradePct: 1, cooloffUntil: 0, slippageBps: 2, commission: 0 };
+
+/**
+ * Simulated execution costs. Market and stop orders fill `slippageBps` worse than the last price (buys higher,
+ * sells lower), standing in for the half-spread and impact; limit orders fill at their price or better, with no
+ * slippage. `commission` is a flat dollar fee per fill. Defaults: 2 bps, $0 (as at most US retail brokers).
+ */
+export function execPrice(side, price, type, risk = DEFAULT_RISK) {
+  if (type === 'limit') return price;
+  const bps = (risk?.slippageBps ?? DEFAULT_RISK.slippageBps) / 1e4;
+  return side === 'buy' ? price * (1 + bps) : price * (1 - bps);
+}
 
 export function newAccount(cash = 100000) {
   return { cash, startCash: cash, positions: {}, orders: [], fills: [], day: null, seq: 1 };
@@ -194,22 +205,24 @@ export function ensureDay(acct, prices, now = Date.now()) {
 
 function round(x, d = 4) { const f = 10 ** d; return Math.round(x * f) / f; }
 
-function applyFill(acct, symbol, side, qty, price, now, orderType, stop = null) {
+function applyFill(acct, symbol, side, qty, quoted, now, orderType, stop = null, risk = DEFAULT_RISK) {
+  const price = execPrice(side, quoted, orderType, risk);
+  const fee = Math.max(0, Number(risk?.commission ?? 0));
   const pos = acct.positions[symbol] || { qty: 0, avg: 0 };
   let realized = null;
   if (side === 'buy') {
     const newQty = pos.qty + qty;
     pos.avg = (pos.avg * pos.qty + price * qty) / newQty;
     pos.qty = round(newQty);
-    acct.cash = round(acct.cash - qty * price, 2);
+    acct.cash = round(acct.cash - qty * price - fee, 2);
   } else {
-    realized = round((price - pos.avg) * qty, 2);
+    realized = round((price - pos.avg) * qty - fee, 2);
     pos.qty = round(pos.qty - qty);
-    acct.cash = round(acct.cash + qty * price, 2);
+    acct.cash = round(acct.cash + qty * price - fee, 2);
   }
   if (pos.qty <= 1e-9) delete acct.positions[symbol];
   else acct.positions[symbol] = pos;
-  const fill = { id: acct.seq++, time: new Date(now).toISOString(), symbol, side, qty, price: round(price, 4), realized, orderType };
+  const fill = { id: acct.seq++, time: new Date(now).toISOString(), symbol, side, qty, price: round(price, 4), quoted: round(quoted, 4), fee, slippage: round(Math.abs(price - quoted) * qty, 4), realized, orderType };
   if (side === 'buy' && Number(stop) > 0) fill.stop = Number(stop); // lets analytics measure results in R
   acct.fills.push(fill);
   return fill;
@@ -292,7 +305,7 @@ export function placeOrder(acct, req, price, risk = DEFAULT_RISK, prices = {}, n
     || (req.side === 'buy' && Number(req.limit) >= price)
     || (req.side === 'sell' && Number(req.limit) <= price);
   if (marketable) {
-    fills.push(applyFill(acct, req.symbol, req.side, qty, price, now, req.type, req.side === 'buy' ? req.stop : null));
+    fills.push(applyFill(acct, req.symbol, req.side, qty, price, now, req.type, req.side === 'buy' ? req.stop : null, risk));
     if (req.side === 'buy' && req.stop) {
       acct.orders.push({ id: acct.seq++, symbol: req.symbol, side: 'sell', type: 'stop', qty, stop: Number(req.stop), created: now });
     }
@@ -303,7 +316,7 @@ export function placeOrder(acct, req, price, risk = DEFAULT_RISK, prices = {}, n
 }
 
 /** Check resting orders against new prices; returns the fills that happened. */
-export function processOrders(acct, prices, now = Date.now()) {
+export function processOrders(acct, prices, now = Date.now(), risk = DEFAULT_RISK) {
   const fills = [];
   const keep = [];
   const added = [];
@@ -318,7 +331,7 @@ export function processOrders(acct, prices, now = Date.now()) {
     if (o.type === 'stop') hit = p <= o.stop;
     if (hit) {
       if (o.side === 'buy' && qty * p > acct.cash + 1e-6) { keep.push(o); continue; }
-      fills.push(applyFill(acct, o.symbol, o.side, qty, p, now, o.type, o.side === 'buy' ? o.stop : null));
+      fills.push(applyFill(acct, o.symbol, o.side, qty, p, now, o.type, o.side === 'buy' ? o.stop : null, risk));
       if (o.side === 'buy' && o.stop) added.push({ id: acct.seq++, symbol: o.symbol, side: 'sell', type: 'stop', qty, stop: o.stop, created: now });
     } else keep.push(o);
   }
@@ -330,7 +343,7 @@ export function processOrders(acct, prices, now = Date.now()) {
  * Fill resting orders for one symbol against a full OHLC bar (used by Replay).
  * Gaps are handled realistically: a stop that the open gaps through fills at the open, not at the stop.
  */
-export function fillBar(acct, symbol, bar, now = Date.parse(bar.t)) {
+export function fillBar(acct, symbol, bar, now = Date.parse(bar.t), risk = DEFAULT_RISK) {
   const fills = [];
   const keep = [];
   const added = [];
@@ -344,7 +357,7 @@ export function fillBar(acct, symbol, bar, now = Date.parse(bar.t)) {
     if (o.type === 'limit' && o.side === 'sell' && bar.h >= o.limit) px = Math.max(o.limit, bar.o);
     if (o.type === 'stop' && bar.l <= o.stop) px = Math.min(o.stop, bar.o);
     if (px == null || (o.side === 'buy' && qty * px > acct.cash + 1e-6)) { keep.push(o); continue; }
-    fills.push(applyFill(acct, symbol, o.side, qty, px, now, o.type, o.side === 'buy' ? o.stop : null));
+    fills.push(applyFill(acct, symbol, o.side, qty, px, now, o.type, o.side === 'buy' ? o.stop : null, risk));
     if (o.side === 'buy' && o.stop) added.push({ id: acct.seq++, symbol, side: 'sell', type: 'stop', qty, stop: o.stop, created: now });
   }
   acct.orders = keep.concat(added);
@@ -366,7 +379,7 @@ export function replayStep(r) {
   if (r.done) return [];
   r.i += 1;
   const bar = r.bars[r.i];
-  const fills = fillBar(r.acct, 'X', bar);
+  const fills = fillBar(r.acct, 'X', bar, Date.parse(bar.t), r.risk || DEFAULT_RISK);
   r.curve.push({ i: r.i, equity: equity(r.acct, { X: bar.c }) });
   if (r.i >= r.bars.length - 1) r.done = true;
   return fills;
@@ -374,6 +387,7 @@ export function replayStep(r) {
 
 /** Trade at the close of the current bar. The replay account always uses the internal symbol 'X'. */
 export function replayTrade(r, req, risk = DEFAULT_RISK) {
+  r.risk = risk; // later stop and limit fills in this replay use the same cost settings
   const bar = r.bars[r.i];
   const res = placeOrder(r.acct, { ...req, symbol: 'X' }, bar.c, risk, { X: bar.c }, Date.parse(bar.t));
   if (res.ok && req.side === 'buy') {
