@@ -9,7 +9,7 @@ import { rerender } from './panels/common.js';
 import { PANELS } from './panels/registry.js';
 import { toast } from './shell.js';
 import { WORKSPACES, S, live, load, save } from './state.js';
-import { $, esc, money, num, big, pct, signed, term } from './util.js';
+import { $, esc, money, num, big, pct, signed, term, skeleton } from './util.js';
 
 // ------------------------------------------------------------------ panel shells & views
 export function panelShell(code, sym, idx) {
@@ -146,7 +146,7 @@ export async function renderSimple(view) {
 export async function renderSimpleStock(el) {
   const sym = S.symbol;
   S.missions.lookup = true; save();
-  el.innerHTML = '<p class="muted">Loading…</p>';
+  el.innerHTML = skeleton('Loading…', 6);
   let s;
   try { s = (await quotes([sym]))[sym]; } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   if (!s) { el.innerHTML = `<p>No data for ${esc(sym)}.</p>`; return; }

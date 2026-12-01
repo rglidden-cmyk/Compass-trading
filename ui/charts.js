@@ -1,6 +1,6 @@
 // Charts: one themed factory for every TradingView chart, a registry of live charts for re-theming, and SVG fallbacks.
 import { sma } from '../core.js';
-import { chartOptions } from '../themes.js';
+import { chartOptions, formatPrice, formatVolume } from '../themes.js';
 import { chartSummary, chartRows } from '../chartinfo.js';
 import { esc } from './util.js';
 import { theme } from './theme.js';
@@ -15,6 +15,36 @@ const merge = (a, b) => {
 /** Current chart colours, plus translucent up/down for volume bars. */
 export const C = () => { const t = theme(); return { ...t, upA: t.up + '59', downA: t.down + '59', sma20: t.blue }; };
 
+/** Price-axis format for price series: separators, sensible decimals (never "300000.00"). */
+export const PRICE_FORMAT = { type: 'custom', formatter: formatPrice, minMove: 0.01 };
+
+/**
+ * TradingView-style readout in the chart's top-left corner: open, high, low, close, change and volume for the
+ * candle under the crosshair (the latest one otherwise), plus moving-average values. Visual only: the chart's
+ * text summary and data table carry the same information for screen readers.
+ */
+export function attachLegend(el, chart, candles, data, extras = []) {
+  if (!data.length) return;
+  let box = el.querySelector('.chart-legend');
+  if (!box) { box = document.createElement('div'); box.className = 'chart-legend'; box.setAttribute('aria-hidden', 'true'); el.appendChild(box); }
+  const index = new Map(data.map((b, i) => [b.time, i]));
+  const show = (i) => {
+    const b = data[i];
+    if (!b) return;
+    const prev = data[i - 1]?.close ?? b.open;
+    const ch = prev ? (b.close / prev - 1) * 100 : 0;
+    const cls = ch > 0 ? 'up' : ch < 0 ? 'down' : '';
+    const sign = ch > 0 ? '+' : ch < 0 ? '−' : '';
+    box.innerHTML = `<span class="lg-row">O <b>${formatPrice(b.open)}</b> H <b>${formatPrice(b.high)}</b> L <b>${formatPrice(b.low)}</b> C <b class="${cls}">${formatPrice(b.close)}</b> <b class="${cls}">${sign}${Math.abs(ch).toFixed(2)}%</b>${b.volume != null ? ` Vol <b>${formatVolume(b.volume)}</b>` : ''}</span>`
+      + (extras.length ? `<span class="lg-row">${extras.map((x) => (x.values[i] == null ? '' : `<i style="background:${x.color}"></i>${x.label} <b>${formatPrice(x.values[i])}</b>`)).join(' ')}</span>` : '');
+  };
+  show(data.length - 1);
+  chart.subscribeCrosshairMove((p) => {
+    const i = p && p.time != null ? index.get(typeof p.time === 'object' ? `${p.time.year}-${String(p.time.month).padStart(2, '0')}-${String(p.time.day).padStart(2, '0')}` : p.time) : undefined;
+    show(i ?? data.length - 1);
+  });
+}
+
 /** Create a chart with the theme applied and register it so theme changes and cleanup reach it. */
 export function makeChart(el, opts = {}) {
   const chart = window.LightweightCharts.createChart(el, merge(opts, chartOptions(theme())));
@@ -25,7 +55,7 @@ export function makeChart(el, opts = {}) {
 /** Themed candlestick series (TradingView-style teal and red). */
 export function addCandles(chart) {
   const t = theme();
-  const s = chart.addCandlestickSeries({ upColor: t.up, downColor: t.down, wickUpColor: t.up, wickDownColor: t.down, borderVisible: false });
+  const s = chart.addCandlestickSeries({ upColor: t.up, downColor: t.down, wickUpColor: t.up, wickDownColor: t.down, borderVisible: false, priceFormat: PRICE_FORMAT });
   for (const rec of live.charts) if (rec.chart === chart) rec.candles.push(s);
   return s;
 }
@@ -128,18 +158,22 @@ export function drawChart(el, data, intraday, withSma) {
   });
   const time = (b) => (intraday ? Math.floor(Date.parse(b.t) / 1000) : b.t.slice(0, 10));
   const candles = addCandles(chart);
-  candles.setData(data.map((b) => ({ time: time(b), open: b.o, high: b.h, low: b.l, close: b.c })));
-  const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
+  const ohlc = data.map((b) => ({ time: time(b), open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v }));
+  candles.setData(ohlc.map(({ volume, ...x }) => x));
+  const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
   chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
   vol.setData(data.map((b) => ({ time: time(b), value: b.v, color: b.c >= b.o ? c.upA : c.downA })));
+  const extras = [];
   if (withSma) {
     const closes = data.map((b) => b.c);
-    for (const [n, color] of [[20, '#4ea1ff'], [50, c.accent]]) {
+    for (const [n, color] of [[20, c.blue], [50, c.accent]]) {
       const s = sma(closes, n);
-      const line = chart.addLineSeries({ color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      const line = chart.addLineSeries({ color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, priceFormat: PRICE_FORMAT, crosshairMarkerVisible: false });
       line.setData(data.map((b, i) => (s[i] == null ? null : { time: time(b), value: +s[i].toFixed(4) })).filter(Boolean));
+      extras.push({ label: `SMA ${n}`, color, values: s });
     }
   }
+  attachLegend(el, chart, candles, ohlc, extras);
   chart.timeScale().fitContent();
   return { chart, candles };
 }

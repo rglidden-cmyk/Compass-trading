@@ -91,7 +91,19 @@ h2 { font-weight: 600; letter-spacing: -.01em; }
 .chartmode .side .panel { max-height: 48vh; }
 .chartbox { width: 100%; height: calc(100% - 58px); min-height: 220px; position: relative; }
 .chart-a11y { font-size: 12px; margin: 2px 0 6px; }
+/* Chart legend: the candle under the crosshair. Sits above the plot, clear of the price axis. */
+.chart-legend { position: absolute; top: 4px; left: 6px; right: 70px; z-index: 3; pointer-events: none; font: 11px/1.5 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 0; }
+.chart-legend .lg-row { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: center; }
+.chart-legend b { color: var(--text); font-weight: 500; }
+.chart-legend b.up { color: var(--up); } .chart-legend b.down { color: var(--down); }
+.chart-legend i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 3px; }
 .table-scroll { overflow-x: auto; }
+/* Loading placeholders: flat bars in the panel's shape (no gradients, per the design rules), gently pulsing unless reduced motion is on. */
+.skel { display: grid; gap: 9px; padding: 4px 0; }
+.skel i { display: block; height: 10px; border-radius: 2px; background: var(--hover); animation: skel 1.2s ease-in-out infinite alternate; }
+.skel i:first-of-type { height: 18px; }
+@keyframes skel { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none; opacity: .7; } }
 /* Panels contain their own positioned content. Without this, an absolutely positioned child (like the hidden
    "Actions" label below) escapes the phone's swipe row and makes mobile browsers zoom out. */
 .panel, .pbody { position: relative; }

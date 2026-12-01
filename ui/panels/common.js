@@ -4,7 +4,7 @@ import { refreshLivePanels } from '../live.js';
 import { openCode, setSymbol } from '../nav.js';
 import { PANELS } from './registry.js';
 import { S, save } from '../state.js';
-import { $, esc, money, pct, term, ago } from '../util.js';
+import { $, esc, money, pct, term, ago, skeleton } from '../util.js';
 
 export function newsList(items) {
   if (!items?.length) return '<p class="muted">No recent news.</p>';
@@ -13,7 +13,7 @@ export function newsList(items) {
 }
 
 export async function etfTable(body, list) {
-  body.innerHTML = '<p class="muted">Loading…</p>';
+  body.innerHTML = skeleton('Loading…', 6);
   try {
     const q = await quotes(list.map((x) => x[0]));
     body.innerHTML = `<table><tr><th>${term('etf', 'ETF')}</th><th style="text-align:left">Tracks</th><th>Price</th><th>Today</th></tr>

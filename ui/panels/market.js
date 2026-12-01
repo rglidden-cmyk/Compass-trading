@@ -23,7 +23,7 @@ import { newsList, etfTable, wireCommon, rerender } from './common.js';
 import { PANELS } from './registry.js';
 import { track } from '../practice.js';
 import { INDEX_ETFS, SECTOR_ETFS, S, save } from '../state.js';
-import { $, esc, money, big, pct, term } from '../util.js';
+import { $, esc, money, big, pct, term, skeleton } from '../util.js';
 
 Object.assign(PANELS, {
   async GP(body, sym, opt = {}) {
@@ -56,7 +56,7 @@ Object.assign(PANELS, {
 
   async DES(body, sym) {
     S.missions.lookup = true; save();
-    body.innerHTML = '<p class="muted">Loading…</p>';
+    body.innerHTML = skeleton('Loading…', 8);
     const [q, h, f] = await Promise.allSettled([quotes([sym]), bars(sym, '1Y'), fundamentals(sym)]);
     const s = q.status === 'fulfilled' ? q.value[sym] : null;
     if (!s) { body.innerHTML = `<p>No data for <b>${esc(sym)}</b>. Check the ticker.</p>`; return; }
@@ -99,7 +99,7 @@ Object.assign(PANELS, {
   },
 
   async FA(body, sym) {
-    body.innerHTML = '<p class="muted">Loading SEC filings…</p>';
+    body.innerHTML = skeleton('Loading SEC filings…', 9);
     try {
       const f = await fundamentals(sym);
       const fund = isFund(sym, f);
@@ -126,7 +126,7 @@ Object.assign(PANELS, {
   },
 
   async N(body, sym) {
-    body.innerHTML = '<p class="muted">Loading news…</p>';
+    body.innerHTML = skeleton('Loading news…', 7);
     try {
       const d = await news([sym]);
       body.innerHTML = `<div class="row" style="margin-bottom:6px"><button data-why>Why did ${esc(sym)} move?</button></div>` + newsList(d.news);
@@ -134,13 +134,13 @@ Object.assign(PANELS, {
     } catch (e) { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   },
   async TOP(body) {
-    body.innerHTML = '<p class="muted">Loading headlines…</p>';
+    body.innerHTML = skeleton('Loading headlines…', 7);
     try { body.innerHTML = newsList((await news([])).news); } catch (e) { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   },
 
   async WEI(body) { await etfTable(body, INDEX_ETFS, 'Index'); },
   async SECT(body) {
-    body.innerHTML = '<p class="muted">Loading sectors…</p>';
+    body.innerHTML = skeleton('Loading sectors…', 6);
     try {
       const q = await quotes(SECTOR_ETFS.map((x) => x[0]));
       const items = SECTOR_ETFS.map(([s, n]) => ({ s, n, c: chg(q[s]) })).sort((a, b) => (b.c ?? -99) - (a.c ?? -99));
@@ -154,7 +154,7 @@ Object.assign(PANELS, {
   },
 
   async MOST(body) {
-    body.innerHTML = '<p class="muted">Loading movers…</p>';
+    body.innerHTML = skeleton('Loading movers…', 8);
     try {
       const d = await api('market?fn=movers', 60000);
       const list = (title, arr, showPct) => `<h4 style="margin:6px 0">${title}</h4><table>${arr.slice(0, 6).map((x) => `<tr class="click" data-sym="${esc(x.symbol)}"><td class="mono">${esc(x.symbol)}</td><td class="mono">${x.price ? money(x.price) : ''}</td><td>${showPct ? pct(x.percent_change) : big(x.volume)}</td></tr>`).join('')}</table>`;

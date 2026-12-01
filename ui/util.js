@@ -16,7 +16,10 @@ export const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '');
 const dir = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : 'flat');
 export const pct = (x) => (x == null || isNaN(x) ? '<span>—</span>' : `<span class="${dir(x)}">${sign(+x.toFixed(2))}${Math.abs(x).toFixed(2)}%</span>`);
 export const signed = (x) => (x == null || isNaN(x) ? '—' : `<span class="${dir(x)}">${sign(+x.toFixed(2))}${money(Math.abs(x))}</span>`);
-export const term = (key, label) => `<span class="term" data-term="${key}">${label}</span>`;
+/** Placeholder lines shaped like the content that's loading. The label is read out to screen readers. */
+export const skeleton = (label = 'Loading…', rows = 5) => `<div class="skel" role="status"><span class="sr-only">${label}</span>${
+  Array.from({ length: rows }, (_, i) => `<i style="width:${[92, 64, 80, 48, 72, 56, 86][i % 7]}%"></i>`).join('')}</div>`;
+export const term =(key, label) => `<span class="term" data-term="${key}">${label}</span>`;
 export const ago = (iso) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
   return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;

@@ -16,5 +16,20 @@ export function chartOptions(t = THEMES.dark) {
   };
 }
 
+/** Axis and legend price text: thousands separators; no decimals from 10,000 up, 4 decimals under 1. */
+export function formatPrice(p) {
+  if (p == null || !Number.isFinite(p)) return '—';
+  const a = Math.abs(p);
+  const d = a >= 10000 ? 0 : a >= 1 ? 2 : 4;
+  return (p < 0 ? '−' : '') + a.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+/** Volume in short form: 431.8K, 3.37M, 1.2B. */
+export function formatVolume(v) {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const a = Math.abs(v);
+  return a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'K' : String(Math.round(a));
+}
+
 /** Read a price out of formatted text ("$1,234.50"), or null. Used for tick flashes. */
 export const parsePx = (s) => { const n = Number(String(s).replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) && /\d/.test(s) ? n : null; };

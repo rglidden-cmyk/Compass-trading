@@ -1,6 +1,6 @@
 import { STRATEGIES, FORMULAS, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
 import { runBacktestJob } from './btworker.js';
-import { clearCharts, svgLine, makeChart, addCandles, describeChart, C } from './charts.js';
+import { clearCharts, svgLine, makeChart, addCandles, describeChart, PRICE_FORMAT, C } from './charts.js';
 import { bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { track } from './practice.js';
@@ -130,7 +130,7 @@ export function renderBtResult(out, bt) {
         <button style="margin-left:auto" data-bt-watch>Watch it trade ▶</button></div>
       <div class="bt-chart" data-btprice></div>
       <div class="bt-chart small" data-bteq></div>
-      <div class="muted" style="font-size:12px"><span style="color:#4ea1ff">━</span> strategy account &nbsp; <span style="color:#8b96a5">━</span> buy &amp; hold, both starting at $10,000</div>
+      <div class="eq-legend muted"><span class="key key-acct"></span>Strategy account <span class="key key-spy"></span>Buy &amp; hold, both starting at $10,000</div>
       <table><tr><th>Result</th><th>Strategy</th><th>Buy &amp; hold</th><th>Better</th></tr>
         ${row('Total return', m.totalPct, h.totalPct, s1, (a, b) => a > b)}
         ${row('Yearly return', m.cagrPct, h.cagrPct, s1, (a, b) => a > b)}
@@ -178,8 +178,8 @@ export function drawBtCharts(out, bt, upto) {
   candles.setData(B.map((b) => ({ time: b.t.slice(0, 10), open: b.o, high: b.h, low: b.l, close: b.c })));
   candles.setMarkers(btMarkers(bt, upto));
   const ec = makeChart(eqEl, opts);
-  const sLine = ec.addLineSeries({ color: '#4ea1ff', lineWidth: 2, priceLineVisible: false });
-  const bLine = ec.addLineSeries({ color: '#8b96a5', lineWidth: 1, priceLineVisible: false });
+  const sLine = ec.addLineSeries({ color: C().blue, lineWidth: 2, priceLineVisible: false, priceFormat: PRICE_FORMAT });
+  const bLine = ec.addLineSeries({ color: C().text, lineWidth: 1, lineStyle: 2, priceLineVisible: false, priceFormat: PRICE_FORMAT });
   const pts = (arr) => arr.map((v, i) => ({ time: bt.bars[i].t.slice(0, 10), value: +v.toFixed(2) })).slice(from, upto + 1);
   sLine.setData(pts(bt.res.curve));
   bLine.setData(pts(bt.res.bh));
