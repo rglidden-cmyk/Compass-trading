@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+function fakeRes() {
+  return {
+    statusCode: 0, headers: {}, body: null,
+    setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
+    end(s) { this.body = JSON.parse(s); },
+  };
+}
+const req = (url, extra = {}) => ({ url, method: 'GET', headers: {}, ...extra });
+const json = (data, ok = true, status = 200) => ({ ok, status, json: async () => data, text: async () => JSON.stringify(data) });
+
+const market = (await import('../api/market.js')).default;
+const status = (await import('../api/status.js')).default;
+const { extractAnnual } = await import('../api/fundamentals.js');
+
+test('status reports demo mode with no keys, never leaks values', () => {
+  delete process.env.ALPACA_KEY_ID; delete process.env.ALPACA_SECRET_KEY; delete process.env.ANTHROPIC_API_KEY;
+  const res = fakeRes();
+  status(req('/api/status'), res);
+  assert.equal(res.body.marketData, 'demo');
+  assert.equal(res.body.ask, false);
+});
+
+test('market: demo bars, snapshots, news and movers', async () => {
+  for (const [url, check] of [
+    ['/api/market?fn=bars&symbol=AAPL&range=1Y', (b) => { assert.equal(b.demo, true); assert.ok(b.bars.length > 200); assert.ok(b.bars.every((x) => x.h >= Math.max(x.o, x.c) && x.l <= Math.min(x.o, x.c))); }],
+    ['/api/market?fn=bars&symbol=AAPL&range=1D', (b) => { assert.equal(b.timeframe, '5Min'); assert.ok(b.bars.length >= 30); }],
+    ['/api/market?fn=snapshots&symbols=AAPL,MSFT', (b) => { assert.equal(b.snapshots.length, 2); assert.ok(b.snapshots[0].price > 0); }],
+    ['/api/market?fn=news&symbols=AAPL', (b) => assert.ok(b.news[0].headline.startsWith('[DEMO]'))],
+    ['/api/market?fn=movers', (b) => { assert.equal(b.gainers.length, 5); assert.ok(b.gainers[0].percent_change >= b.losers[0].percent_change); }],
+  ]) {
+    const res = fakeRes();
+    await market(req(url), res);
+    assert.equal(res.statusCode, 200, url);
+    check(res.body);
+  }
+});
+
+test('market: demo data is stable for the same symbol and day', async () => {
+  const a = fakeRes(); const b = fakeRes();
+  await market(req('/api/market?fn=snapshots&symbols=NVDA'), a);
+  await market(req('/api/market?fn=snapshots&symbols=NVDA'), b);
+  assert.equal(a.body.snapshots[0].price, b.body.snapshots[0].price);
+});
+
+test('market: replay history (MAX daily and one past day)', async () => {
+  let res = fakeRes();
+  await market(req('/api/market?fn=bars&symbol=AAPL&range=MAX'), res);
+  assert.equal(res.statusCode, 200);
+  assert.ok(res.body.bars.length > 2000);
+  res = fakeRes();
+  await market(req('/api/market?fn=bars&symbol=AAPL&day=2024-03-15'), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.bars.length, 78);
+  assert.ok(res.body.bars.every((b) => b.t.startsWith('2024-03-15')));
+  assert.match(res.headers['cache-control'], /s-maxage=86400/);
+  const { inRegularSession } = await import('../api/market.js');
+  assert.equal(inRegularSession('2024-03-15T13:35:00Z'), true); // 9:35 ET (daylight time)
+  assert.equal(inRegularSession('2024-01-15T13:35:00Z'), false); // 8:35 ET (standard time)
+  assert.equal(inRegularSession('2024-01-15T20:55:00Z'), true); // 3:55 ET
+});
+
+test('market: rejects bad input', async () => {
+  for (const url of ['/api/market?fn=bars&symbol=<script>', '/api/market?fn=snapshots&symbols=', '/api/market?fn=nope', '/api/market?fn=bars&symbol=AAPL&day=2099-01-01', '/api/market?fn=bars&symbol=AAPL&day=garbage']) {
+    const res = fakeRes();
+    await market(req(url), res);
+    assert.equal(res.statusCode, 400, url);
+  }
+});
+
+test('market: Alpaca responses are mapped correctly', async () => {
+  process.env.ALPACA_KEY_ID = 'k'; process.env.ALPACA_SECRET_KEY = 's';
+  const seen = [];
+  globalThis.fetch = async (url, opts) => {
+    seen.push({ url: String(url), headers: opts?.headers });
+    if (url.includes('/snapshots')) return json({ AAPL: { latestTrade: { p: 201.5, t: '2026-11-27T20:59:00Z' }, dailyBar: { o: 199, h: 202, l: 198, c: 201, v: 5e6 }, prevDailyBar: { c: 200 } } });
+    if (url.includes('/bars')) return json({ bars: [{ t: '2026-11-26T05:00:00Z', o: 1, h: 2, l: 0.5, c: 1.5, v: 10, n: 3, vw: 1.2 }], next_page_token: null });
+    if (url.includes('/news')) return json({ news: [{ headline: 'H', summary: 'S', source: 'benzinga', url: 'https://x', created_at: '2026-11-27T10:00:00Z', symbols: ['AAPL'] }] });
+    if (url.includes('/movers')) return json({ gainers: [{ symbol: 'ABC', price: 3, percent_change: 40, volume: 1e6 }], losers: [] });
+    if (url.includes('most-actives')) return json({ most_actives: [{ symbol: 'NVDA', volume: 9e7, trade_count: 5e5 }] });
+    return json({}, false, 404);
+  };
+  let res = fakeRes();
+  await market(req('/api/market?fn=snapshots&symbols=AAPL'), res);
+  assert.deepEqual(res.body.snapshots[0], { symbol: 'AAPL', price: 201.5, prevClose: 200, open: 199, high: 202, low: 198, volume: 5e6, time: '2026-11-27T20:59:00Z' });
+  assert.equal(seen[0].headers['APCA-API-KEY-ID'], 'k');
+  assert.match(seen[0].url, /feed=iex/);
+  res = fakeRes();
+  await market(req('/api/market?fn=bars&symbol=AAPL&range=1Y'), res);
+  assert.deepEqual(res.body.bars[0], { t: '2026-11-26T05:00:00Z', o: 1, h: 2, l: 0.5, c: 1.5, v: 10 });
+  assert.match(res.headers['cache-control'], /s-maxage=300/);
+  res = fakeRes();
+  await market(req('/api/market?fn=news&symbols=AAPL'), res);
+  assert.equal(res.body.news[0].source, 'benzinga');
+  res = fakeRes();
+  await market(req('/api/market?fn=movers'), res);
+  assert.equal(res.body.gainers[0].symbol, 'ABC');
+  assert.equal(res.body.actives[0].symbol, 'NVDA');
+  // provider error -> 502, not a crash
+  globalThis.fetch = async () => json({ message: 'forbidden' }, false, 403);
+  res = fakeRes();
+  await market(req('/api/market?fn=snapshots&symbols=AAPL'), res);
+  assert.equal(res.statusCode, 502);
+  delete process.env.ALPACA_KEY_ID; delete process.env.ALPACA_SECRET_KEY;
+});
+
+test('fundamentals: picks annual frames and latest concept', () => {
+  const facts = { facts: {
+    'us-gaap': {
+      Revenues: { units: { USD: [{ frame: 'CY2019', val: 50 }] } },
+      RevenueFromContractWithCustomerExcludingAssessedTax: { units: { USD: [
+        { frame: 'CY2023', val: 383 }, { frame: 'CY2024', val: 391 }, { frame: 'CY2024Q3', val: 95 }, { val: 999 },
+      ] } },
+      NetIncomeLoss: { units: { USD: [{ frame: 'CY2023', val: 97 }, { frame: 'CY2024', val: 94 }] } },
+      EarningsPerShareDiluted: { units: { 'USD/shares': [{ frame: 'CY2024', val: 6.08 }] } },
+      Assets: { units: { USD: [{ frame: 'CY2024Q4I', val: 365 }, { frame: 'CY2024Q2I', val: 1 }] } },
+    },
+    dei: { EntityCommonStockSharesOutstanding: { units: { shares: [{ end: '2024-10-18', val: 15e9 }, { end: '2025-01-17', val: 14.9e9 }] } } },
+  } };
+  const out = extractAnnual(facts);
+  assert.equal(out.years[0].year, 2024);
+  assert.equal(out.years[0].revenue, 391);
+  assert.equal(out.years[0].netIncome, 94);
+  assert.equal(out.years[0].eps, 6.08);
+  assert.equal(out.years[0].assets, 365);
+  assert.equal(out.years[1].revenue, 383);
+  assert.equal(out.sharesOutstanding, 14.9e9);
+});
+
+test('ask: disabled without key, grounded call and daily cap with key', async () => {
+  const askMod = await import('../api/ask.js');
+  let res = fakeRes();
+  await askMod.default(req('/api/ask', { method: 'POST', body: { question: 'hi' } }), res);
+  assert.equal(res.body.disabled, true);
+
+  process.env.ANTHROPIC_API_KEY = 'test';
+  process.env.ASK_DAILY_LIMIT = '2';
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push(String(url));
+    if (String(url).includes('anthropic')) {
+      const body = JSON.parse(opts.body);
+      assert.match(body.system, /Never tell the user to buy/);
+      assert.match(body.messages[0].content, /DEMO|price/);
+      return json({ content: [{ type: 'text', text: 'Teaching answer.' }] });
+    }
+    return json({}, false, 500);
+  };
+  const ask = () => { const r = fakeRes(); return askMod.default(req('/api/ask', { method: 'POST', headers: { 'x-forwarded-for': '1.2.3.4' }, body: { question: 'Why did AAPL move?', symbol: 'AAPL' } }), r).then(() => r); };
+  res = await ask();
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.answer, 'Teaching answer.');
+  assert.equal(res.body.grounded.symbol, 'AAPL');
+  assert.ok(res.body.grounded.quote.price > 0); // demo quote used for grounding
+  res = await ask();
+  assert.equal(res.statusCode, 200);
+  res = await ask();
+  assert.equal(res.statusCode, 429);
+  assert.ok(calls.filter((u) => u.includes('anthropic')).length === 2);
+  delete process.env.ANTHROPIC_API_KEY;
+});

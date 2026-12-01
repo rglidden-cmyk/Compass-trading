@@ -1,0 +1,454 @@
+// Compass Strategy Lab - backtest classic trading techniques on past data. Pure logic, shared with tests.
+import { sma, rsi } from './core.js';
+
+export function ema(values, n) {
+  const out = new Array(values.length).fill(null);
+  const k = 2 / (n + 1);
+  let prev = null;
+  for (let i = 0; i < values.length; i++) {
+    if (i === n - 1) { prev = values.slice(0, n).reduce((a, b) => a + b, 0) / n; out[i] = prev; }
+    else if (i >= n) { prev = values[i] * k + prev * (1 - k); out[i] = prev; }
+  }
+  return out;
+}
+
+export function stdev(values, n) {
+  const out = new Array(values.length).fill(null);
+  for (let i = n - 1; i < values.length; i++) {
+    const w = values.slice(i - n + 1, i + 1);
+    const m = w.reduce((a, b) => a + b, 0) / n;
+    out[i] = Math.sqrt(w.reduce((a, b) => a + (b - m) ** 2, 0) / n);
+  }
+  return out;
+}
+
+/** Average True Range (Wilder): first value at bar n = mean of the first n true ranges. */
+export function atr(bars, n) {
+  const out = new Array(bars.length).fill(null);
+  let sum = 0;
+  let prev = null;
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i], pc = bars[i - 1].c;
+    const tr = Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+    if (i < n) { sum += tr; continue; }
+    if (i === n) { prev = (sum + tr) / n; }
+    else prev = (prev * (n - 1) + tr) / n;
+    out[i] = prev;
+  }
+  return out;
+}
+
+/** ADX with +DI / -DI (Wilder). */
+export function adx(bars, n) {
+  const len = bars.length;
+  const res = { adx: new Array(len).fill(null), pdi: new Array(len).fill(null), mdi: new Array(len).fill(null) };
+  let trS = 0, pS = 0, mS = 0, dxSum = 0, adxPrev = null;
+  for (let i = 1; i < len; i++) {
+    const b = bars[i], p = bars[i - 1];
+    const up = b.h - p.h, dn = p.l - b.l;
+    const pdm = up > dn && up > 0 ? up : 0;
+    const mdm = dn > up && dn > 0 ? dn : 0;
+    const tr = Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c));
+    if (i <= n) { trS += tr; pS += pdm; mS += mdm; if (i < n) continue; }
+    else { trS = trS - trS / n + tr; pS = pS - pS / n + pdm; mS = mS - mS / n + mdm; }
+    const pdi = trS ? (100 * pS) / trS : 0;
+    const mdi = trS ? (100 * mS) / trS : 0;
+    res.pdi[i] = pdi; res.mdi[i] = mdi;
+    const dx = pdi + mdi ? (100 * Math.abs(pdi - mdi)) / (pdi + mdi) : 0;
+    if (i < 2 * n) { dxSum += dx; if (i === 2 * n - 1) { adxPrev = dxSum / n; res.adx[i] = adxPrev; } }
+    else { adxPrev = (adxPrev * (n - 1) + dx) / n; res.adx[i] = adxPrev; }
+  }
+  return res;
+}
+
+const midHL = (bars, i, n) => (i >= n - 1 ? (Math.max(...bars.slice(i - n + 1, i + 1).map((x) => x.h)) + Math.min(...bars.slice(i - n + 1, i + 1).map((x) => x.l))) / 2 : null);
+
+/** Ichimoku: conversion (9), base (26), and the cloud as it stands today (spans computed 26 bars ago). */
+export function ichimoku(bars) {
+  const ten = bars.map((_, i) => midHL(bars, i, 9));
+  const kij = bars.map((_, i) => midHL(bars, i, 26));
+  const sb = bars.map((_, i) => midHL(bars, i, 52));
+  const spanA = bars.map((_, i) => (i >= 26 && ten[i - 26] != null && kij[i - 26] != null ? (ten[i - 26] + kij[i - 26]) / 2 : null));
+  const spanB = bars.map((_, i) => (i >= 26 ? sb[i - 26] : null));
+  return { ten, kij, spanA, spanB };
+}
+
+const f2 = (x) => (x == null ? '—' : Number(x).toFixed(2));
+
+/**
+ * Each strategy: prepare(bars, p) -> ctx of indicator arrays; warmup(p) -> first usable bar;
+ * signal(ctx, i, long, p) -> { action: 'buy'|'sell', reason } decided at the CLOSE of bar i,
+ * executed at the OPEN of bar i + 1 (so no strategy can trade on information it didn't have yet).
+ */
+export const STRATEGIES = {
+  buyhold: {
+    name: 'Buy and hold', ref: 'Benchmark', params: {},
+    desc: 'Buy on the first day and never sell. Every other strategy has to beat this after costs to be worth the effort.',
+    prepare: () => ({}), warmup: () => 1,
+    signal: (c, i, long) => (!long ? { action: 'buy', reason: 'Buy and hold: buy once and keep it.' } : null),
+  },
+  smaCross: {
+    name: 'Golden cross (moving-average crossover)', ref: 'Algorithms #323, #325', params: { fast: 50, slow: 200 },
+    desc: 'Own the stock while the fast moving average is above the slow one; sell when it drops below. A classic trend-following rule.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); return { f: sma(c, p.fast), s: sma(c, p.slow) }; },
+    warmup: (p) => Math.max(p.fast, p.slow),
+    signal: (c, i, long, p) => {
+      if (!long && c.f[i] > c.s[i]) return { action: 'buy', reason: `${p.fast}-day average (${f2(c.f[i])}) is above the ${p.slow}-day (${f2(c.s[i])}): uptrend.` };
+      if (long && c.f[i] < c.s[i]) return { action: 'sell', reason: `${p.fast}-day average fell below the ${p.slow}-day: trend turned down.` };
+      return null;
+    },
+  },
+  macd: {
+    name: 'MACD crossover', ref: 'Algorithms #326, Indicators #11', params: { fast: 12, slow: 26, signal: 9 },
+    desc: 'Own the stock while the MACD line is above its signal line (momentum improving); sell when it crosses back below.',
+    prepare: (b, p) => {
+      const c = b.map((x) => x.c);
+      const fe = ema(c, p.fast), se = ema(c, p.slow);
+      const m = c.map((_, i) => (fe[i] != null && se[i] != null ? fe[i] - se[i] : null));
+      const start = m.findIndex((v) => v != null);
+      const sig = new Array(c.length).fill(null);
+      const tail = ema(m.slice(start), p.signal);
+      tail.forEach((v, k) => { sig[start + k] = v; });
+      return { m, sig };
+    },
+    warmup: (p) => p.slow + p.signal,
+    signal: (c, i, long) => {
+      if (c.sig[i] == null) return null;
+      if (!long && c.m[i] > c.sig[i]) return { action: 'buy', reason: `MACD (${f2(c.m[i])}) crossed above its signal line (${f2(c.sig[i])}).` };
+      if (long && c.m[i] < c.sig[i]) return { action: 'sell', reason: 'MACD crossed below its signal line: momentum fading.' };
+      return null;
+    },
+  },
+  rsi2: {
+    name: 'Connors RSI-2 dip buying', ref: 'Algorithms #341', params: { rsiN: 2, entry: 10, exitN: 5, trendN: 200 },
+    desc: 'In a long-term uptrend (price above its 200-day average), buy sharp short-term dips (2-day RSI under 10) and sell on the bounce (close above the 5-day average). A mean-reversion technique.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); return { c, r: rsi(c, p.rsiN), ex: sma(c, p.exitN), tr: sma(c, p.trendN) }; },
+    warmup: (p) => Math.max(p.trendN, p.exitN, p.rsiN + 1),
+    signal: (c, i, long, p) => {
+      if (!long && c.r[i] < p.entry && c.c[i] > c.tr[i]) return { action: 'buy', reason: `RSI(${p.rsiN}) dropped to ${c.r[i].toFixed(0)} while price is above its ${p.trendN}-day average: dip in an uptrend.` };
+      if (long && c.c[i] > c.ex[i]) return { action: 'sell', reason: `Price bounced above its ${p.exitN}-day average: take the rebound.` };
+      return null;
+    },
+  },
+  donchian: {
+    name: 'Turtle breakout (Donchian channel)', ref: 'Algorithms #321, #322', params: { entryN: 20, exitN: 10 },
+    desc: 'The Turtle Traders\' rule: buy when price closes above its highest high of the last 20 days; sell when it closes below its lowest low of the last 10.',
+    prepare: (b, p) => {
+      const hi = b.map((_, i) => (i >= p.entryN ? Math.max(...b.slice(i - p.entryN, i).map((x) => x.h)) : null));
+      const lo = b.map((_, i) => (i >= p.exitN ? Math.min(...b.slice(i - p.exitN, i).map((x) => x.l)) : null));
+      return { c: b.map((x) => x.c), hi, lo };
+    },
+    warmup: (p) => Math.max(p.entryN, p.exitN),
+    signal: (c, i, long, p) => {
+      if (!long && c.c[i] > c.hi[i]) return { action: 'buy', reason: `Closed at ${f2(c.c[i])}, above the ${p.entryN}-day high of ${f2(c.hi[i])}: breakout.` };
+      if (long && c.c[i] < c.lo[i]) return { action: 'sell', reason: `Closed below the ${p.exitN}-day low of ${f2(c.lo[i])}: breakout failed or trend ended.` };
+      return null;
+    },
+  },
+  bollinger: {
+    name: 'Bollinger Band mean reversion', ref: 'Algorithms #169, Indicators #46', params: { n: 20, k: 2 },
+    desc: 'Buy when price closes below the lower Bollinger Band (unusually far below average); sell when it returns to the middle band.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); const m = sma(c, p.n); const sd = stdev(c, p.n); return { c, m, lo: m.map((v, i) => (v == null ? null : v - p.k * sd[i])) }; },
+    warmup: (p) => p.n,
+    signal: (c, i, long, p) => {
+      if (!long && c.c[i] < c.lo[i]) return { action: 'buy', reason: `Closed at ${f2(c.c[i])}, below the lower band (${f2(c.lo[i])}): ${p.k} standard deviations under average.` };
+      if (long && c.c[i] >= c.m[i]) return { action: 'sell', reason: `Back to the ${p.n}-day average (${f2(c.m[i])}): mean reversion done.` };
+      return null;
+    },
+  },
+  tsmom: {
+    name: '12-month time-series momentum', ref: 'Quant #61', params: { lookback: 252, every: 21 },
+    desc: 'Once a month, own the stock if it is up over the past year, otherwise hold cash. The research-backed trend rule used by many managed-futures funds.',
+    prepare: (b) => ({ c: b.map((x) => x.c) }),
+    warmup: (p) => p.lookback,
+    signal: (c, i, long, p) => {
+      if (i % p.every !== 0) return null;
+      const r = c.c[i] / c.c[i - p.lookback] - 1;
+      if (!long && r > 0) return { action: 'buy', reason: `Monthly check: up ${(r * 100).toFixed(1)}% over the lookback, so own it.` };
+      if (long && r <= 0) return { action: 'sell', reason: `Monthly check: down ${(r * 100).toFixed(1)}% over the lookback, so go to cash.` };
+      return null;
+    },
+  },
+  faber: {
+    name: '10-month moving-average timing (Faber)', ref: 'Algorithms #363', params: { n: 200, every: 21 },
+    desc: 'Once a month, own the stock if it closes above its 200-day (about 10-month) average; otherwise hold cash. Designed to sidestep long bear markets.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); return { c, m: sma(c, p.n) }; },
+    warmup: (p) => p.n,
+    signal: (c, i, long, p) => {
+      if (i % p.every !== 0) return null;
+      if (!long && c.c[i] > c.m[i]) return { action: 'buy', reason: `Monthly check: price ${f2(c.c[i])} is above its ${p.n}-day average (${f2(c.m[i])}).` };
+      if (long && c.c[i] < c.m[i]) return { action: 'sell', reason: `Monthly check: price fell below its ${p.n}-day average, so step aside.` };
+      return null;
+    },
+  },
+  emaCross: {
+    name: 'EMA crossover (12/26)', ref: 'Algorithms #323, Indicators #2', params: { fast: 12, slow: 26 },
+    desc: 'A faster version of the golden cross using exponential averages, which react quicker to new prices. More trades, earlier entries, more false signals.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); return { f: ema(c, p.fast), s: ema(c, p.slow) }; },
+    warmup: (p) => Math.max(p.fast, p.slow),
+    signal: (c, i, long, p) => {
+      if (!long && c.f[i] > c.s[i]) return { action: 'buy', reason: `${p.fast}-day EMA (${f2(c.f[i])}) is above the ${p.slow}-day EMA (${f2(c.s[i])}).` };
+      if (long && c.f[i] < c.s[i]) return { action: 'sell', reason: `${p.fast}-day EMA dropped below the ${p.slow}-day EMA.` };
+      return null;
+    },
+  },
+  rsiRev: {
+    name: 'RSI 30/70 oversold bounce', ref: 'Indicators #21', params: { n: 14, entry: 30, exit: 70 },
+    labels: { n: 'RSI period', entry: 'Buy when RSI below', exit: 'Sell when RSI above' },
+    desc: 'The textbook RSI rule: buy when RSI says "oversold" (under 30), sell when it says "overbought" (over 70). Good for learning why textbook signals often fail in strong trends.',
+    prepare: (b, p) => ({ r: rsi(b.map((x) => x.c), p.n) }),
+    warmup: (p) => p.n + 1,
+    signal: (c, i, long, p) => {
+      if (!long && c.r[i] < p.entry) return { action: 'buy', reason: `RSI(${p.n}) is ${c.r[i].toFixed(0)}, below ${p.entry}: "oversold".` };
+      if (long && c.r[i] > p.exit) return { action: 'sell', reason: `RSI(${p.n}) is ${c.r[i].toFixed(0)}, above ${p.exit}: "overbought".` };
+      return null;
+    },
+  },
+  double7: {
+    name: 'Connors Double 7s', ref: 'Algorithms #342', params: { n: 7, trendN: 200 },
+    labels: { n: 'Lookback (days)' },
+    desc: 'Above the 200-day average, buy when the close is the lowest of the last 7 days; sell when it is the highest of the last 7. Simple short-term mean reversion.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); return { c, tr: sma(c, p.trendN) }; },
+    warmup: (p) => Math.max(p.trendN, p.n),
+    signal: (c, i, long, p) => {
+      const w = c.c.slice(i - p.n + 1, i + 1);
+      if (!long && c.c[i] === Math.min(...w) && c.c[i] > c.tr[i]) return { action: 'buy', reason: `Lowest close in ${p.n} days while above the ${p.trendN}-day average.` };
+      if (long && c.c[i] === Math.max(...w)) return { action: 'sell', reason: `Highest close in ${p.n} days: take the bounce.` };
+      return null;
+    },
+  },
+  high52: {
+    name: '52-week high breakout', ref: 'Quant #14', params: { lookback: 252, exitN: 50 },
+    labels: { exitN: 'Exit when below this average' },
+    desc: 'Buy when the stock closes at a new 52-week high (strength often continues); sell when it closes below its 50-day average.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); return { c, m: sma(c, p.exitN) }; },
+    warmup: (p) => Math.max(p.lookback, p.exitN),
+    signal: (c, i, long, p) => {
+      const prior = Math.max(...c.c.slice(i - p.lookback, i));
+      if (!long && c.c[i] > prior) return { action: 'buy', reason: `New 52-week closing high at ${f2(c.c[i])} (previous best ${f2(prior)}).` };
+      if (long && c.c[i] < c.m[i]) return { action: 'sell', reason: `Closed below the ${p.exitN}-day average (${f2(c.m[i])}).` };
+      return null;
+    },
+  },
+  keltner: {
+    name: 'Keltner Channel breakout', ref: 'Algorithms #332, Indicators #49', params: { n: 20, k: 2 },
+    labels: { k: 'Channel width (ATRs)' },
+    desc: 'Buy when price closes above its 20-day EMA plus 2 Average True Ranges (an unusually strong move); sell when it falls back below the EMA.',
+    prepare: (b, p) => { const c = b.map((x) => x.c); const e = ema(c, p.n); const a = atr(b, p.n); return { c, e, up: e.map((v, i) => (v == null || a[i] == null ? null : v + p.k * a[i])) }; },
+    warmup: (p) => p.n + 1,
+    signal: (c, i, long, p) => {
+      if (c.up[i] == null) return null;
+      if (!long && c.c[i] > c.up[i]) return { action: 'buy', reason: `Closed at ${f2(c.c[i])}, above the upper channel (${f2(c.up[i])}): strong breakout.` };
+      if (long && c.c[i] < c.e[i]) return { action: 'sell', reason: `Back below the ${p.n}-day EMA (${f2(c.e[i])}): momentum faded.` };
+      return null;
+    },
+  },
+  adxTrend: {
+    name: 'ADX trend strength', ref: 'Algorithms #330, Indicators #12', params: { n: 14, adxMin: 25 },
+    labels: { n: 'ADX period', adxMin: 'Minimum ADX' },
+    desc: 'Only own the stock when a trend is both up (+DI above -DI) and strong (ADX above 25). Sell when the down-side takes over.',
+    prepare: (b, p) => adx(b, p.n),
+    warmup: (p) => 2 * p.n,
+    signal: (c, i, long, p) => {
+      if (c.adx[i] == null) return null;
+      if (!long && c.adx[i] > p.adxMin && c.pdi[i] > c.mdi[i]) return { action: 'buy', reason: `ADX ${c.adx[i].toFixed(0)} shows a strong trend, and +DI (${c.pdi[i].toFixed(0)}) leads -DI (${c.mdi[i].toFixed(0)}).` };
+      if (long && c.pdi[i] < c.mdi[i]) return { action: 'sell', reason: `-DI moved above +DI: sellers took control.` };
+      return null;
+    },
+  },
+  ichimoku: {
+    name: 'Ichimoku cloud', ref: 'Algorithms #331, Indicators #16', params: {},
+    desc: 'Japanese trend system: buy when price is above the cloud and the conversion line is above the base line; sell when price falls below the cloud.',
+    prepare: (b) => ({ c: b.map((x) => x.c), ...ichimoku(b) }),
+    warmup: () => 78,
+    signal: (c, i, long) => {
+      const a = c.spanA[i], b = c.spanB[i];
+      if (a == null || b == null || c.ten[i] == null) return null;
+      const top = Math.max(a, b), bot = Math.min(a, b);
+      if (!long && c.c[i] > top && c.ten[i] > c.kij[i]) return { action: 'buy', reason: `Price ${f2(c.c[i])} is above the cloud (${f2(top)}) and the conversion line is above the base line.` };
+      if (long && c.c[i] < bot) return { action: 'sell', reason: `Price fell below the cloud (${f2(bot)}).` };
+      return null;
+    },
+  },
+  williams: {
+    name: 'Williams %R dip buying', ref: 'Indicators #24', params: { n: 14, entry: -90, exit: -20, trendN: 200 },
+    labels: { n: '%R period', entry: 'Buy when %R below', exit: 'Sell when %R above' },
+    desc: 'Above the 200-day average, buy when Williams %R is deeply oversold (under -90) and sell when it reaches overbought (above -20).',
+    prepare: (b, p) => {
+      const c = b.map((x) => x.c);
+      const wr = b.map((_, i) => {
+        if (i < p.n - 1) return null;
+        const w = b.slice(i - p.n + 1, i + 1);
+        const hi = Math.max(...w.map((x) => x.h)), lo = Math.min(...w.map((x) => x.l));
+        return hi === lo ? -50 : ((hi - c[i]) / (hi - lo)) * -100;
+      });
+      return { c, wr, tr: sma(c, p.trendN) };
+    },
+    warmup: (p) => Math.max(p.trendN, p.n),
+    signal: (c, i, long, p) => {
+      if (!long && c.wr[i] < p.entry && c.c[i] > c.tr[i]) return { action: 'buy', reason: `%R at ${c.wr[i].toFixed(0)} (deeply oversold) while above the ${p.trendN}-day average.` };
+      if (long && c.wr[i] > p.exit) return { action: 'sell', reason: `%R at ${c.wr[i].toFixed(0)}: overbought, take profits.` };
+      return null;
+    },
+  },
+  custom: {
+    name: 'Build your own rule', ref: 'Your idea', params: {},
+    desc: 'Combine an indicator, a condition and a level for entry and exit. Every rule is tested the same honest way.',
+    prepare: (b, p) => ({ entry: ruleSeries(b, p.entry), exit: ruleSeries(b, p.exit) }),
+    warmup: (p) => Math.max(ruleWarm(p.entry), ruleWarm(p.exit)) + 1,
+    signal: (c, i, long, p) => {
+      if (!long && ruleHit(c.entry, i, p.entry.op)) return { action: 'buy', reason: `Entry rule: ${describeRule(p.entry)}.` };
+      if (long && ruleHit(c.exit, i, p.exit.op)) return { action: 'sell', reason: `Exit rule: ${describeRule(p.exit)}.` };
+      return null;
+    },
+  },
+};
+
+// ------------------------------------------------------------------ custom rules
+export const RULE_INDICATORS = { close: 'Price', sma: 'SMA', ema: 'EMA', rsi: 'RSI', value: 'Number' };
+export const RULE_OPS = { '>': 'is above', '<': 'is below', xa: 'crosses above', xb: 'crosses below' };
+
+function series(bars, spec) {
+  const c = bars.map((x) => x.c);
+  if (spec.k === 'close') return c;
+  if (spec.k === 'sma') return sma(c, spec.n);
+  if (spec.k === 'ema') return ema(c, spec.n);
+  if (spec.k === 'rsi') return rsi(c, spec.n);
+  return c.map(() => Number(spec.v));
+}
+function ruleSeries(bars, rule) { return { a: series(bars, rule.a), b: series(bars, rule.b) }; }
+function ruleWarm(rule) { return Math.max(rule.a.k === 'close' || rule.a.k === 'value' ? 1 : rule.a.n, rule.b.k === 'close' || rule.b.k === 'value' ? 1 : rule.b.n); }
+function ruleHit(s, i, op) {
+  const a = s.a[i], b = s.b[i], pa = s.a[i - 1], pb = s.b[i - 1];
+  if (a == null || b == null) return false;
+  if (op === '>') return a > b;
+  if (op === '<') return a < b;
+  if (pa == null || pb == null) return false;
+  if (op === 'xa') return a > b && pa <= pb;
+  if (op === 'xb') return a < b && pa >= pb;
+  return false;
+}
+const side = (x) => (x.k === 'value' ? String(x.v) : x.k === 'close' ? 'price' : `${RULE_INDICATORS[x.k]}(${x.n})`);
+export function describeRule(r) { return `${side(r.a)} ${RULE_OPS[r.op]} ${side(r.b)}`; }
+
+// ------------------------------------------------------------------ the backtester
+/**
+ * Long-only, fully invested when in a trade. Signals at the close, fills at the next open.
+ * opt: { costBps (per side, default 5), stopPct (0 = off), start (first bar index to trade, default warmup) }
+ */
+export function backtest(bars, key, params = {}, opt = {}) {
+  const strat = STRATEGIES[key];
+  if (!strat) throw new Error('Unknown strategy');
+  const p = { ...strat.params, ...params };
+  const ctx = strat.prepare(bars, p);
+  const warm = Math.max(1, strat.warmup(p));
+  const start = Math.max(warm, opt.start ?? warm);
+  const cost = (opt.costBps ?? 5) / 1e4;
+  const stop = (opt.stopPct ?? 0) / 100;
+  let cash = 10000;
+  let shares = 0;
+  let entry = null;
+  let pending = null;
+  const trades = [];
+  const curve = [];
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    if (pending && i > 0) {
+      if (pending.action === 'buy' && shares === 0) {
+        const px = b.o * (1 + cost);
+        shares = cash / px; cash = 0;
+        entry = { i, price: b.o };
+        trades.push({ side: 'buy', i, t: b.t, price: b.o, reason: pending.reason });
+      } else if (pending.action === 'sell' && shares > 0) {
+        cash = shares * b.o * (1 - cost); shares = 0;
+        trades.push({ side: 'sell', i, t: b.t, price: b.o, reason: pending.reason, pnlPct: (b.o * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i });
+        entry = null;
+      }
+      pending = null;
+    }
+    if (stop > 0 && shares > 0 && b.l <= entry.price * (1 - stop)) {
+      const px = Math.min(b.o, entry.price * (1 - stop));
+      cash = shares * px * (1 - cost); shares = 0;
+      trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Stop-loss: price fell ${(stop * 100).toFixed(1)}% below the entry.`, pnlPct: (px * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i, stop: true });
+      entry = null;
+    }
+    curve.push(cash + shares * b.c);
+    if (i >= start - 1 && i < bars.length - 1) {
+      const s = strat.signal(ctx, i, shares > 0, p);
+      if (s) pending = s;
+    }
+  }
+  const from = Math.max(0, start - 1);
+  const bh = bars.map((b) => (10000 / bars[from].c) * b.c);
+  return { key, params: p, start: from, trades, curve, bh, metrics: metricsOf(bars, curve, from, bars.length - 1, trades), bhMetrics: metricsOf(bars, bh, from, bars.length - 1, []) };
+}
+
+/** Metrics for curve[a..b]. */
+export function metricsOf(bars, curve, a, b, trades) {
+  const seg = curve.slice(a, b + 1);
+  if (seg.length < 2) return null;
+  const rets = seg.slice(1).map((v, k) => v / seg[k] - 1);
+  const mean = rets.reduce((x, y) => x + y, 0) / rets.length;
+  const sd = Math.sqrt(rets.reduce((x, y) => x + (y - mean) ** 2, 0) / rets.length);
+  let peak = seg[0];
+  let maxDD = 0;
+  for (const v of seg) { peak = Math.max(peak, v); maxDD = Math.max(maxDD, 1 - v / peak); }
+  const years = Math.max((Date.parse(bars[b].t) - Date.parse(bars[a].t)) / (365.25 * 86400000), 1e-9);
+  const total = seg.at(-1) / seg[0] - 1;
+  const closed = trades.filter((t) => t.side === 'sell' && t.i >= a && t.i <= b);
+  const inMarket = trades.length ? exposure(trades, a, b) : 1;
+  return {
+    totalPct: total * 100,
+    cagrPct: years >= 1 ? ((1 + total) ** (1 / years) - 1) * 100 : null,
+    maxDDPct: maxDD * 100,
+    sharpe: sd > 0 ? (mean / sd) * Math.sqrt(252) : 0,
+    trades: closed.length,
+    winRate: closed.length ? closed.filter((t) => t.pnlPct > 0).length / closed.length : null,
+    avgTradePct: closed.length ? closed.reduce((x, t) => x + t.pnlPct, 0) / closed.length : null,
+    exposurePct: inMarket * 100,
+    years,
+  };
+}
+
+function exposure(trades, a, b) {
+  let inside = 0;
+  let openAt = null;
+  for (const t of trades) {
+    if (t.side === 'buy') openAt = Math.max(t.i, a);
+    else if (openAt != null) { inside += Math.max(0, Math.min(t.i, b) - openAt); openAt = null; }
+  }
+  if (openAt != null) inside += Math.max(0, b - openAt);
+  return inside / Math.max(1, b - a);
+}
+
+/** Split the tested period: first 70% (where people usually tune) vs last 30% (the honest check). */
+export function splitTest(bars, result, frac = 0.7) {
+  const a = result.start;
+  const b = bars.length - 1;
+  const mid = a + Math.floor((b - a) * frac);
+  return {
+    inSample: { strat: metricsOf(bars, result.curve, a, mid, result.trades), bh: metricsOf(bars, result.bh, a, mid, []) },
+    outSample: { strat: metricsOf(bars, result.curve, mid, b, result.trades), bh: metricsOf(bars, result.bh, mid, b, []) },
+    splitDate: bars[mid].t.slice(0, 10),
+  };
+}
+
+/** Plain-English verdict that teaches what the numbers mean. */
+export function verdict(result, split) {
+  const m = result.metrics, h = result.bhMetrics;
+  const out = [];
+  out.push(m.totalPct > h.totalPct
+    ? `The strategy beat buy-and-hold here (${m.totalPct.toFixed(1)}% vs ${h.totalPct.toFixed(1)}%), after costs.`
+    : `Buy-and-hold beat the strategy here (${h.totalPct.toFixed(1)}% vs ${m.totalPct.toFixed(1)}%), after costs. That is the most common result, and worth knowing before you trade it.`);
+  if (m.maxDDPct < h.maxDDPct - 5) out.push(`It cut the worst drop from ${h.maxDDPct.toFixed(0)}% to ${m.maxDDPct.toFixed(0)}%. Smaller drops are easier to stick with, even when total return is lower.`);
+  if (split && split.inSample.strat && split.outSample.strat) {
+    const ins = split.inSample.strat.totalPct - split.inSample.bh.totalPct;
+    const oos = split.outSample.strat.totalPct - split.outSample.bh.totalPct;
+    if (ins > 0 && oos < 0) out.push(`Warning sign: it beat buy-and-hold before ${split.splitDate} but lagged after. Results that fade on newer data are often luck or overfitting.`);
+    else if (ins > 0 && oos > 0) out.push(`It beat buy-and-hold both before and after ${split.splitDate}, which is more convincing than one good stretch. Next, test it on other stocks.`);
+  }
+  if (m.trades > 0 && m.trades < 10) out.push(`Only ${m.trades} completed trades. That is too few to judge; a handful of lucky trades can make any rule look good.`);
+  if (m.exposurePct < 60) out.push(`It was in the market only ${m.exposurePct.toFixed(0)}% of the time, so part of its job is avoiding risk, not maximizing return.`);
+  out.push('Past results never guarantee future ones. Use this to understand how a technique behaves, not to predict what it will do next.');
+  return out;
+}

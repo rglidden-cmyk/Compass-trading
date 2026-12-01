@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070708" />
+  <script>try{var u=JSON.parse(localStorage.getItem("compass-ui-v1")||"{}");document.documentElement.dataset.theme=u.theme==="light"?"light":"dark";document.documentElement.dataset.density=u.density==="comfortable"?"comfortable":"compact";}catch(e){}</script>
+  <title>Compass Terminal (Beta)</title>
+  <meta name="description" content="A Bloomberg-style trading console for beginners, with TradingView-style charts, Robinhood-simple paper trading and a teacher on every screen." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script defer src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/extras.js"></script>
+  <script type="module" src="/polish.js"></script>
+  <script type="module" src="/shell.js"></script>
+  <script type="module" src="/features.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Compass<span class="beta">beta</span></div>
+    <nav class="modes" aria-label="Mode">
+      <button data-mode="simple">Simple</button>
+      <button data-mode="chart">Chart</button>
+      <button data-mode="terminal">Terminal</button>
+    </nav>
+    <form id="cmdForm" class="cmd" autocomplete="off">
+      <span class="prompt" aria-hidden="true">›</span>
+      <input id="cmd" aria-label="Command line" placeholder="Ticker + code (AAPL GP), plain English, or a question" />
+      <div id="suggest" class="suggest hidden" role="listbox"></div>
+    </form>
+    <div class="badges">
+      <span id="dataBadge" class="badge">…</span>
+      <span class="badge paper" title="All trades use simulated paper money">PAPER</span>
+    </div>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+  <main id="view" class="view"></main>
+  <footer class="foot">
+    Educational beta with simulated paper money. Not investment advice.
+    Data: Alpaca (IEX feed) and SEC EDGAR. Press <kbd>/</kbd> for the command line, <kbd>?</kbd> for a lesson.
+    <a href="#" id="resetLink">Reset paper account</a>
+  </footer>
+  <div id="tip" class="tip hidden" role="tooltip"></div>
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head"><strong id="modalTitle"></strong><button class="close" aria-label="Close">×</button></div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>
