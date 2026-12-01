@@ -4,7 +4,6 @@ import { api, bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { SCENARIOS } from '../scenarios.js';
 import { randomTradingDay, replayDateProblem } from '../calendar.js';
-import { track } from './practice.js';
 import { toast } from './shell.js';
 import { MYSTERY_POOL, S, live, save } from './state.js';
 import { $, esc, money, num, pct, signed, term } from './util.js';
@@ -294,7 +293,6 @@ export function finishReplay(body, rp) {
   S.replays = [...(S.replays || []), { at: Date.now(), label, ret: rep.returnPct, bh: rep.buyHoldPct, dd: rep.maxDrawdownPct, trades: rep.trades }].slice(-30);
   S.missions.replay = true;
   save();
-  if (rp.scenario) track({ type: 'replay', scenario: rp.scenario });
   $('[data-rnote]', body).innerHTML = `<b>Session report</b>
     ${rp.mystery ? `<p>The mystery stock was <b class="mono">${esc(rp.sym)}</b>, ${rp.kind === 'day' ? 'on ' + esc(rp.day) : `from ${startDay} to ${endDay}`}.</p>` : ''}
     <div class="kv"><div>Your return</div><div>${pct(rep.returnPct)}</div><div>Buy &amp; hold</div><div>${pct(rep.buyHoldPct)}</div>

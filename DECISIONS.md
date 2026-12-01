@@ -48,3 +48,16 @@ One line per judgement call made during the beta 0.8 build.
 - **Polish pass, bug found:** the watchlist's visually hidden "Actions" header (position: absolute) escaped the phone's swipe row and made mobile Chrome zoom the whole page out. Panels are now positioning contexts. The phone suite's width check compared against `innerWidth`, which grows when the browser zooms out, so it couldn't catch this; it now checks against the real 390px screen.
 - **Testing:** `npm run test:ui` runs every browser suite against an in-process server that stops when the run ends, so no server is left running. Tests never read `.env`.
 - **Step 1:** The dev server's `/api/` and `/test/` source guard didn't work on Windows paths; it is now separator-agnostic.
+
+## Quant refocus (Dec 2026)
+
+- **Removed:** the Academy (`LEARN`: 12-week course, quizzes, XP, levels) and Skill drills (`DRILL`), with `training.js`, `practice.js` and automatic practice detection. Kept on purpose: Replay, Strategy Lab, paper trading, the tour and the 30-second `?` lessons.
+- **Saved data:** schema v3 deletes `train` and `practice` from saved state; the paper account, journal, alerts, missions and prefs are untouched.
+- **Workspaces:** the LEARN slot became ASK in Morning Briefing and N in Macro Desk.
+- **Trading counsel:** ASK is now the trading counsel. A deterministic quant read (`counsel.js`) runs in the browser on 5 years of daily bars and needs no API key; the AI answers are grounded in the same read, computed server-side so the model never relies on client-supplied numbers.
+- **Counsel weights:** trend 25%, momentum 25%, strategy poll 25%, volatility 15%, mean reversion 10%. Trend and momentum carry the most published evidence; mean reversion is a timing tweak. Strategies that lagged buy-and-hold on the newest 30% vote at half weight rather than not at all, so the poll doesn't shrink to a handful on hard stocks.
+- **Sizing:** long-only, so a bearish score means cash, never a short. Full per-trade risk at ≥ +50, half at ≥ +20, none below. Always capped at the RISK max position.
+- **Model guardrails changed:** the AI may now give a direct view for the paper account, but only from the counsel's stance, stop and size, must say what would change it, and may never suggest more risk than the plan or any leverage.
+- **Performance:** Simple mode scores on a button press, so the first page load still never fetches the strategy engine.
+- **Typing "counsel" or "position size"** opens the counsel without spending an AI question; only real questions auto-ask.
+- **Not done yet:** ECC and the Department of Internal Affairs sources, pending links from the owner.

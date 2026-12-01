@@ -1,28 +1,27 @@
 # Compass Terminal (free beta)
 
-A Bloomberg-style trading console for beginners, with TradingView-style charts, Robinhood-simple paper trading, and a teacher on every screen. Paper money only.
+A Bloomberg-style quant trading console: TradingView-style charts, a 17-strategy backtesting lab, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
 ## What's in the beta
 
 - **Three modes:** Simple, Chart and Terminal (Alt+1/2/3).
 - **Command line:** codes (`AAPL GP`), plain English (`tesla news`), trades (`buy 5 msft`) or questions (`why is nvda down?`).
-- **17 panels:** GP, GIP, DES, FA, N, TOP, WEI, SECT, MOST, W, TRADE, PORT, JRNL, RISK, LEARN, HELP, ASK.
+- **15 panels:** GP, GIP, DES, FA, N, TOP, WEI, SECT, MOST, W, TRADE, PORT, JRNL, RISK, HELP, plus the trading counsel (ASK).
+- **Trading counsel (`ASK`, "counsel", "quant", "position size"):** a quant read of any stock on 5 years of daily bars. It scores the stock from −100 to +100 on five factors (see [The trading counsel](#the-trading-counsel)), shows the Compass Composite's four votes and a poll of all 16 classic strategies with their out-of-sample record, and proposes a paper trade plan: entry at the last close, a stop 2 × ATR(14) below, a 2R target, and a size that risks your RISK per-trade setting (1% by default) scaled by conviction and capped at your max position. One click opens the order ticket with the size and stop filled in. Questions to the counsel are answered by Claude from the same numbers plus the latest quote and headlines.
 - **Explain:** hover any dotted word for a definition, or press `?` for a 30-second lesson.
 - **Paper trading:** $100,000 of paper money, market/limit/stop orders, risk checks (position size, daily loss lock, cool-off) and an auto-journal with stats. Stored in each user's browser.
 - **Replay (`REPLAY`, "practice"):** pick a past date (or a random one), see only what traders saw then, and step forward candle by candle while trading a separate practice account. Daily candles over up to 10 years, or one past day in 5-minute candles. Mystery mode hides the stock, dates and price level. Every session is scored against buy-and-hold with coaching notes. Nine famous scenarios (Feb 2018 volatility shock, Q4 2018, COVID crash, GameStop squeeze, 2022 bear market, 2023 bank crisis, 2023 AI boom, Aug 2024 sell-off, April 2025 tariff shock) load with one click; they need Alpaca keys to show real prices. Replay knows the NYSE calendar for any year: random dates are always trading days, early-close days end at 1:00 pm ET, and picking a holiday names it and offers the next open day.
-- **Academy (`LEARN`):** the full 12-week course. Each week has a short lesson, a 3-question quiz with explanations, and a practice task that opens the right tool (a Replay scenario, a Strategy Lab strategy, a drill). Practice ticks itself when you actually do it: placing a market, a limit and a stop order (week 1), viewing a chart in 3 ranges (week 2), 8 of the last 10 right in the linked drill (weeks 3, 4, 10, 11), running the linked backtest (weeks 5–7; week 7 also needs Test on 10 stocks), 3 trades with journal notes (week 8), or finishing the linked scenario replay (weeks 9, 12). "Mark done manually" stays as a fallback. Quizzes and practice earn XP; six levels from Rookie to Master; progress is saved in the browser and survives a paper-account reset.
 - **Portfolio analytics (`PORT` and Simple mode):** a daily equity snapshot drawn as a curve against SPY (both starting at 100), sector exposure bars, and six stats with Explain tooltips: total return, worst drop, best and worst day, win rate, and expectancy in R (from your stop distances when you set them).
 - **Price alerts (bell, or "Set alert" on any watchlist row and stock page):** a price level, or a percent move from yesterday's close (up, down or either way). Active levels show as dashed lines on the chart. Alerts fire once, or re-arm daily if you tick the box. Checked every 30 seconds while Compass is open, with an on-screen notice and an optional desktop notification.
-- **Skill drills (`DRILL`):** position sizing, trend reading on hidden-price mystery charts, and expectancy, plus a position-size calculator that opens the order ticket with the computed size.
 - **Strategy Lab (`BT`, "backtest"):** test 16 classic techniques (golden cross, EMA cross, MACD, Connors RSI-2, Double 7s, RSI 30/70, Williams %R, Turtle breakout, 52-week high, Keltner, ADX, Ichimoku, Bollinger mean reversion, 12-month momentum, Faber timing, buy-and-hold) or build your own rule. Signals at the close, fills at the next open, costs and optional stop-loss included. Shows an in-sample vs out-of-sample check, a 10-stock robustness test, and a candle-by-candle playback that explains every trade. Backtests run in a Web Worker, so even a 14-year test never freezes the page.
 - **Phones (under 800px):** Simple mode is one column with the stock card first; Terminal becomes a swipeable stack of full-width panels with position dots; the order ticket opens as a bottom sheet; badges and display toggles move into a header menu; every tap target is at least 44px; the status bar shows only the market session; nothing scrolls sideways.
-- **Accessibility (WCAG 2.2 AA):** zero serious or critical axe-core findings on every mode, modal and popover in both themes. Every colour token clears 4.5:1 for text and 3:1 for field borders; every percentage and P&L shows a `+` or `−` sign, not colour alone. There's a skip link, visible 2px focus rings, full keyboard paths (order ticket, Replay, Strategy Lab, quizzes, drills, alerts, rows and tiles), Explain tooltips on focus, and every chart has a text summary plus a "Show data table" toggle.
+- **Accessibility (WCAG 2.2 AA):** zero serious or critical axe-core findings on every mode, modal and popover in both themes. Every colour token clears 4.5:1 for text and 3:1 for field borders; every percentage and P&L shows a `+` or `−` sign, not colour alone. There's a skip link, visible 2px focus rings, full keyboard paths (order ticket, Replay, Strategy Lab, the counsel, alerts, rows and tiles), Explain tooltips on focus, and every chart has a text summary plus a "Show data table" toggle.
 - **Compass Composite, the "super formula" (`BT`):** a 17th strategy that combines four classic edges into one vote. See [The Compass Composite](#the-compass-composite) for exactly what it does and how well it holds up. Every strategy in Strategy Lab now shows its exact rule under "The exact rule".
-- **Fast and locked down:** Lighthouse mobile performance 92–93 (was 80). Replay, Strategy Lab, the Academy and Drills load on first use; price history is cached in IndexedDB; fonts and the chart library are self-hosted; a strict Content-Security-Policy allows nothing but this site.
+- **Fast and locked down:** Lighthouse mobile performance 92–93 (was 80). Replay, Strategy Lab and the counsel's strategy engine load on first use; price history is cached in IndexedDB; fonts and the chart library are self-hosted; a strict Content-Security-Policy allows nothing but this site.
 
 ## Every formula Compass uses
 
-These are the exact rules in the code (`core.js`, `strategies.js`, `training.js`, `analytics.js`, `alerts.js`, `chartinfo.js`), not textbook approximations. `n` is a number of trading days; `c`, `h`, `l`, `o` are close, high, low and open.
+These are the exact rules in the code (`core.js`, `strategies.js`, `counsel.js`, `analytics.js`, `alerts.js`, `chartinfo.js`), not textbook approximations. `n` is a number of trading days; `c`, `h`, `l`, `o` are close, high, low and open.
 
 ### Indicators
 
@@ -98,17 +97,29 @@ All are long-only and fully invested when in a trade. Each decides at a day's cl
 | Account value | cash + Σ shares × latest price |
 | Share of account | order value ÷ account value |
 | Loss if the stop is hit | (entry − stop) × shares |
-| Position size (1% rule) | shares = floor(account × risk% ÷ (entry − stop)), capped at what the cash can buy |
+| Position size (1% rule) | shares = floor(account × risk% ÷ (entry − stop)), capped at the max position % of the account |
 | Order checks | blocked if over the max position % (default 20%), over the cash net of pending buy limits, during the one-hour cool-off, or once today's loss passes the daily limit (default 3% of the day's starting value); warnings for a stop wider than the per-trade risk guide (default 1%), no stop, a limit more than 10% from the price, or an order over 25% of the account |
 | Realized P&L | (sell − average cost) × shares, average cost weighted by shares bought |
 | Journal expectancy | average realized P&L per closed trade |
-| Expectancy drill | win rate × average win − loss rate × 1R |
 | R-multiple | realized P&L ÷ ((entry − stop) × shares), using the stop recorded with the buy |
 | Expectancy in R | average R-multiple; with no stops recorded, the average loss stands in for 1R |
 | Portfolio stats | total return = last ÷ first daily snapshot − 1; best and worst day = largest and smallest day-over-day change; curves rebased so the account and SPY both start at 100 |
 | Sector exposure | value per sector (SPDR sector ETF names) ÷ total invested |
 | Percent alerts | move = price ÷ yesterday's close − 1; fires at ≥ +X%, ≤ −X%, or \|move\| ≥ X% |
-| Trend drill label | t = mean daily log return × N ÷ (σ × √N) over 60 days; up if t > 1.2, down if t < −1.2, range if \|t\| < 0.5, otherwise skipped |
+
+### The trading counsel
+
+`counsel.js`. Every input uses bars up to the latest close only. Each factor scores from −1 to +1; factors without enough history are left out and the weights re-normalised.
+
+| Factor (weight) | Rule |
+| --- | --- |
+| Trend (25%) | ±0.35 for close vs SMA₅₀, ±0.35 for close vs SMA₂₀₀, ±0.3 for SMA₅₀ vs SMA₂₀₀; × 0.6 when ADX₁₄ < 20 |
+| Momentum (25%) | 0.7 × clamp(12-1 month return ÷ 30%) + 0.3 × sign(MACD − signal) |
+| Strategy poll (25%) | 2 × (weighted share of the 16 strategies currently holding − 0.5); a strategy that beat buy-and-hold on the newest 30% of the history counts 1, otherwise 0.5 |
+| Mean reversion (10%) | RSI₁₄ < 30: +0.8, < 40: +0.35, > 65: −0.35, > 75: −0.8; positive readings × 0.4 when close < SMA₂₀₀ |
+| Volatility regime (15%) | σ₂₀ ÷ σ₂₅₂ ≤ 0.9: +0.5, ≤ 1.3: +0.1, ≤ 1.8: −0.5, above: −1 |
+
+Score = 100 × Σ weight × factor ÷ Σ weights used. Stance: ≥ 50 strong long bias (full per-trade risk), ≥ 20 long bias (half), above −20 neutral, above −50 defensive, otherwise strongly defensive (no size: long-only, so bearish means cash). Plan: stop = close − 2 × ATR₁₄, target = close + 2R, shares = floor(account × risk% × stance size ÷ (close − stop)), capped at the max position %.
 
 ### Demo data
 
@@ -169,7 +180,7 @@ The easy way: copy `.env.example` to `.env` in the project folder, fill in the k
 | --- | --- | --- |
 | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` | Free account at alpaca.markets → Paper trading → API keys | Real prices, news and movers (IEX feed) |
 | `SEC_USER_AGENT` | Your name and email, e.g. `Jane Doe jane@example.com` (the SEC requires a contact) | Company financials (recommended) |
-| `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Set a monthly spend limit there. | ASK, the AI analyst |
+| `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Set a monthly spend limit there. | Questions to the trading counsel (the quant read itself needs no key) |
 | `ASK_DAILY_LIMIT` | Questions per person per day (default 10) | Optional |
 | `ASK_GLOBAL_DAILY_LIMIT` | Questions per day across everyone (default 500) | Optional |
 | `ASK_MODEL` | Default `claude-haiku-5-5` | Optional |
@@ -199,9 +210,8 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 
 | Suite | What it proves |
 | --- | --- |
-| `npm test` | Parser, paper engine and risk rules, gap fills, Replay, every strategy has no look-ahead, deterministic demo data on the NYSE calendar, holidays, alerts, analytics, practice detection, saved-state migration, chart summaries, request cache, worker jobs, the server's file allow-list and headers, ASK limits |
-| `ui_check`, `ui_replay`, `ui_bt`, `ui_extras`, `ui_training`, `ui_polish`, `ui_features` | The core flows from beta 0.7 still work |
-| `ui_practice` | A finished COVID replay ticks Academy week 9 by itself |
+| `npm test` | Parser, paper engine and risk rules, gap fills, Replay, every strategy has no look-ahead, deterministic demo data on the NYSE calendar, holidays, alerts, analytics, the counsel's factors, plan and sizing, saved-state migration, chart summaries, request cache, worker jobs, the server's file allow-list and headers, ASK limits |
+| `ui_check`, `ui_replay`, `ui_bt`, `ui_extras`, `ui_polish`, `ui_features` | The core flows from beta 0.7 still work |
 | `ui_a11y` | Zero serious or critical axe findings, every screen, both themes |
 | `ui_keyboard` | Keyboard only: place a trade, step a replay, pass a quiz, use alerts |
 | `ui_alerts` | v1 alerts migrate; row buttons; dashed chart lines; percent alerts |
@@ -219,14 +229,14 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
  index.html ─ boot.js (theme before paint)            static files (allow-list, gzip, ETag, CSP)
      │                                                 /api/market       bars · snapshots · news · movers
  main.js ── ui/ (DOM)                                  /api/fundamentals SEC EDGAR annual facts
-     │       shell · views · panels/* · charts         /api/ask          Claude, grounded in market data, capped
+     │       shell · views · panels/* · charts         /api/ask          Claude, grounded in the counsel's quant read, capped
      │       alerts · analytics · keyboard · tour      /api/status       which sources are on (names only)
-     │       lazy: replay · strategy-lab · learn · drills        │
+     │       lazy: replay · strategy-lab · counsel             │
      │                         │                                 ├── Alpaca (IEX)   or deterministic demo data
      │                         └── backtest.worker.js            ├── SEC EDGAR
      │                                                           └── Upstash Redis (optional ASK counters)
      └── pure modules (no DOM, unit-tested, shared with Node)
-         core · strategies · training · practice · schema · calendar · alerts
+         core · strategies · counsel · schema · calendar · alerts
          analytics · chartinfo · themes · scenarios · fetchcache
  storage: localStorage (state, alerts, theme, tour) · IndexedDB (cached price history)
 ```
@@ -238,7 +248,7 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 - Pure modules (no DOM, unit-tested, also importable from Node):
   - `core.js`: command parser, paper-trading engine, risk checks, Replay engine, indicators, glossary
   - `strategies.js`: the backtester, 16 strategies and the custom rule builder; `backtest.worker.js` runs it off the main thread
-  - `training.js`: the 12-week course, quizzes, XP and levels, drills; `practice.js`: automatic practice detection
+  - `counsel.js`: the trading counsel's factors, strategy poll, stance and sized trade plan
   - `analytics.js`: equity snapshots, portfolio stats, R-multiples, sector exposure
   - `calendar.js`: the NYSE calendar for any year; `alerts.js`: alert rules and migration
   - `schema.js`: saved-state migrations (beta 0.7 data always loads); `chartinfo.js`: chart text summaries

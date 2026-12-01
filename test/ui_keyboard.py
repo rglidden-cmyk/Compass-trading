@@ -6,7 +6,6 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 errors = []
-ANSWERS_W1 = [1, 0, 2]
 
 
 def active(page, sel):
@@ -75,20 +74,13 @@ with sync_playwright() as p:
     assert page.get_attribute("[data-dtable]", "aria-expanded") == "true"
     assert page.locator(".dtable tbody tr").count() > 0
 
-    # 3) Pass the week 1 quiz: open the Academy, reach a week card, answer with arrow keys
-    command(page, "learn")
-    tab_to(page, "[data-week='0']")
+    # 3) Trading counsel: open it, reach the strategy poll and expand it from the keyboard
+    command(page, "aapl counsel")
+    page.wait_for_selector(".counsel", timeout=15000)
+    tab_to(page, ".counsel details summary")
     page.keyboard.press("Enter")
-    page.wait_for_selector("[data-quiz]")
-    for k in range(3):
-        tab_to(page, f"[data-q='{k}'] input")
-        for _ in range(ANSWERS_W1[k]):
-            page.keyboard.press("ArrowDown")
-        page.keyboard.press("Space")
-        assert page.is_checked(f"[data-q='{k}'] input[value='{ANSWERS_W1[k]}']"), f"question {k + 1}"
-    tab_to(page, "[data-quiz] button.primary")
-    page.keyboard.press("Enter")
-    assert "passed" in page.inner_text("[data-qmsg]"), page.inner_text("[data-qmsg]")
+    assert page.evaluate("document.querySelector('.counsel details').open"), "Enter should open the strategy poll"
+    tab_to(page, "[data-ask] input")
 
     # 4) Alerts popover: open from the bell, add an alert, Escape returns focus to the bell
     page.keyboard.press("Escape")

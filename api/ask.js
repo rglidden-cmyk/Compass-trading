@@ -1,8 +1,9 @@
-// POST /api/ask  { question, symbol?, context? }  -> educational answer grounded in market data.
+// POST /api/ask  { question, symbol?, context? }  -> quant counsel answer grounded in market data and the counsel's quant read.
 // Needs ANTHROPIC_API_KEY. Capped per visitor and globally per day to keep beta costs near zero.
 import { createHash } from 'node:crypto';
 import { hasAnthropic, cleanSymbol, send } from './_lib.js';
-import { getSnapshots, getNews } from './market.js';
+import { getSnapshots, getNews, getBars } from './market.js';
+import { counsel, counselBrief } from '../counsel.js';
 
 const PER_USER = () => Number(process.env.ASK_DAILY_LIMIT || 10);
 const GLOBAL = () => Number(process.env.ASK_GLOBAL_DAILY_LIMIT || 500);
@@ -51,20 +52,21 @@ export async function allow(ip, now = new Date()) {
   return true;
 }
 
-export const SYSTEM = `You are ASK, the AI analyst inside Compass, a beginner-friendly trading terminal used for learning and paper trading.
+export const SYSTEM = `You are the Compass trading counsel, a quantitative trading advisor inside Compass, a paper-trading terminal.
 Rules:
-- Teach. Explain concepts in plain English a beginner understands, in at most 180 words.
+- Think like a quant: lead with the COUNSEL score and stance, then the factors that drive it (trend, momentum, mean reversion, volatility regime, strategy poll), then the trade plan. Be direct and specific, in at most 220 words.
 - Use ONLY figures that appear in the DATA block. If a number is not there, say you don't have it rather than guessing.
-- When you use a figure, name where it came from (for example "latest price", or the news headline and source).
-- Never tell the user to buy, sell or hold anything, never give price targets or predictions, and never suggest using more size or leverage. If asked, explain briefly that Compass is for learning, then teach the concept behind the question.
-- For "why did it move" questions, list the likely drivers from the news in the DATA block, say how confident the evidence is, and note that prices often move for reasons no headline explains.
-- Suggest one Compass command that would help them learn more (for example: DES, FA, N, GP, LEARN).
+- Name where each figure came from (for example "the counsel's trend factor", "latest price", or a news headline and its source).
+- You may give a clear view for the user's PAPER account (take the trade, wait, or stay in cash), but base it on the COUNSEL stance and plan, use its stop, target and size, and say what would change the view (for example "a close below the 200-day average").
+- Never promise returns, never suggest more risk than the plan's size or any leverage, and say plainly when signals conflict or a strategy lagged buy-and-hold on the newest data.
+- For "why did it move" questions, list the likely drivers from the news in the DATA block and say how strong the evidence is.
+- Point to one Compass command when useful (GP, BT, FA, N, TRADE, RISK).
 - If the data is marked DEMO, say the figures are simulated.`;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
   if (!hasAnthropic()) {
-    return send(res, 200, { answer: 'ASK is not switched on yet. The site owner needs to set ANTHROPIC_API_KEY on the server. Meanwhile, try LEARN or HELP.', disabled: true });
+    return send(res, 200, { answer: 'ASK is not switched on yet. The site owner needs to set ANTHROPIC_API_KEY on the server. The quant read in the counsel panel still works without it.', disabled: true });
   }
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
@@ -83,10 +85,14 @@ export default async function handler(req, res) {
   const data = { symbol: symbol || null };
   try {
     if (symbol) {
-      const [snap, news] = await Promise.all([getSnapshots([symbol]), getNews([symbol])]);
+      const [snap, news, hist] = await Promise.all([getSnapshots([symbol]), getNews([symbol]), getBars(symbol, '5Y').catch(() => null)]);
       data.demo = snap.demo;
       data.quote = snap.snapshots[0] || null;
       data.news = news.news.slice(0, 8).map((n) => ({ headline: n.headline, source: n.source, time: n.created_at }));
+      const account = Number(body.account) > 0 ? Number(body.account) : 100000;
+      const riskPct = Number(body.riskPct) > 0 && Number(body.riskPct) <= 5 ? Number(body.riskPct) : 1;
+      const brief = hist ? counselBrief(counsel(hist.bars, { account, riskPct })) : null;
+      if (brief) data.counsel = { ...brief, bars: hist.bars.length };
     }
   } catch (err) {
     data.dataError = 'Market data unavailable right now.';
@@ -103,7 +109,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: MODEL(),
-        max_tokens: 500,
+        max_tokens: 700,
         system: SYSTEM,
         messages: [{
           role: 'user',

@@ -24,7 +24,7 @@ export function closeModal() { stopReplayTimer(); live.rp = null; clearInterval(
 export function lesson(code) {
   const d = CODES[code];
   openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${esc(d.name)}: 30-second lesson`, (b) => {
-    b.innerHTML = `<p>${esc(d.lesson)}</p><p class="muted">Next step: open <span class="mono">LEARN</span> for the full 12-week path.</p>`;
+    b.innerHTML = `<p>${esc(d.lesson)}</p><p class="muted">For a quant read of the current stock, open <span class="mono">ASK</span>, the trading counsel.</p>`;
   });
 }
 
@@ -37,11 +37,6 @@ export function openCode(code, sym = S.symbol, opt = {}) {
   }
   if (code === 'BT') {
     openModal('<span class="mono" style="color:var(--accent)">BT</span> · Strategy Lab: try past techniques and algorithms', (b) => PANELS.BT(b, S.symbol), true);
-    return;
-  }
-  if (code === 'LEARN' || code === 'DRILL') {
-    const title = code === 'LEARN' ? 'Academy: the 12-week path' : 'Skill drills';
-    openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${title}`, (b) => PANELS[code](b, S.symbol, { full: true, ...opt }), true);
     return;
   }
   if (S.mode === 'terminal') {
@@ -99,7 +94,7 @@ export function run(input) {
   hideSuggest();
   if (r.error) { toast(esc(r.error)); return; }
   if (r.trade) { openCode('TRADE', r.symbol, { side: r.trade.side, qty: r.trade.qty }); return; }
-  if (r.code === 'ASK') { openCode('ASK', r.symbol, { text: r.text, auto: true }); return; }
+  if (r.code === 'ASK' && r.question) { openCode('ASK', r.symbol, { text: r.text, auto: true }); return; }
   const typedCode = new RegExp(`\\b${r.code}\\b`).test(String(input).toUpperCase()) && String(input).includes(r.code);
   if (!typedCode && r.code !== 'DES') toast(`Tip: the code for this is <span class="mono" style="color:var(--accent)">${r.code}</span>, e.g. <span class="mono">${CODES[r.code].symbol ? esc(r.symbol) + ' ' : ''}${r.code}</span>`);
   openCode(r.code, r.symbol);

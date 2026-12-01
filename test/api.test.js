@@ -219,8 +219,11 @@ test('ask: disabled without key, grounded call and daily cap with key', async ()
     calls.push(String(url));
     if (String(url).includes('anthropic')) {
       const body = JSON.parse(opts.body);
-      assert.match(body.system, /Never tell the user to buy/);
+      assert.match(body.system, /trading counsel/);
+      assert.match(body.system, /PAPER account/);
+      assert.match(body.system, /never suggest more risk than the plan/i);
       assert.match(body.messages[0].content, /DEMO|price/);
+      assert.match(body.messages[0].content, /"counsel":\{"asOf"/, 'the counsel quant read grounds the answer');
       return json({ content: [{ type: 'text', text: 'Teaching answer.' }] });
     }
     return json({}, false, 500);
@@ -231,6 +234,8 @@ test('ask: disabled without key, grounded call and daily cap with key', async ()
   assert.equal(res.body.answer, 'Teaching answer.');
   assert.equal(res.body.grounded.symbol, 'AAPL');
   assert.ok(res.body.grounded.quote.price > 0); // demo quote used for grounding
+  assert.equal(typeof res.body.grounded.counsel.score, 'number');
+  assert.ok(res.body.grounded.counsel.plan.stop < res.body.grounded.counsel.plan.entry);
   res = await ask();
   assert.equal(res.statusCode, 200);
   res = await ask();

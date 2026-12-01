@@ -34,14 +34,10 @@ export const CODES = {
     lesson: 'Replay hides everything after a past date and lets you step forward one candle at a time, trading as you go. It is the safest way to practice: no hindsight, no real money, and hundreds of situations in an hour. Use Mystery mode so you can\'t recognize the stock or remember what happened next, and always compare your result with simply buying and holding.' },
   BT: { name: 'Strategy Lab', level: 2, symbol: true, aliases: ['backtest', 'strategy lab', 'strategies', 'strategy', 'algorithms', 'algorithm', 'algos', 'techniques', 'test a strategy', 'try a strategy'],
     lesson: 'A backtest replays a fixed set of rules on past prices to see how they would have done. It is honest only if the rules trade on information available at the time, include costs, and are judged on data they weren\'t tuned on. The fair benchmark is always simply buying and holding.' },
-  LEARN: { name: 'Academy', level: 1, symbol: false, aliases: ['learn', 'teach me', 'lessons', 'academy', 'course'],
-    lesson: 'The academy is a 12-week path from how markets work to a written trading plan. Each week has a short lesson, a 3-question quiz and a practice task in the console. Passing quizzes and finishing practice earns XP and levels.' },
-  DRILL: { name: 'Skill drills', level: 1, symbol: false, aliases: ['drill', 'drills', 'skill drills', 'training', 'train', 'quiz', 'position size', 'position sizing', 'calculator', 'size calculator'],
-    lesson: 'Drills build the skills that matter most, fast: sizing positions, reading trends without hindsight, and judging whether a strategy has an edge. Every right answer earns XP.' },
   HELP: { name: 'Help', level: 1, symbol: false, aliases: ['help', 'commands', 'what can i do', 'menu'],
     lesson: 'Type a ticker then a code (AAPL GP), or plain English ("apple chart", "my portfolio"). Anything that looks like a question goes to ASK.' },
-  ASK: { name: 'ASK analyst', level: 2, symbol: true, aliases: ['ask'],
-    lesson: 'ASK answers using the data feeds it can see and names its sources. It never tells you what to buy. Treat it like a knowledgeable study partner, and check its sources.' },
+  ASK: { name: 'Trading counsel', level: 2, symbol: true, aliases: ['ask', 'counsel', 'trading counsel', 'quant', 'quant view', 'quant read', 'signals', 'advisor', 'position size', 'position sizing', 'size calculator'],
+    lesson: 'The trading counsel scores a stock from -100 to +100 on five quant factors: trend, 12-1 month momentum, short-term mean reversion, the volatility regime, and a poll of 16 classic strategies weighted by how they held up out of sample. It then proposes a paper trade plan: a stop 2 ATR below price, a 2R target, and a position sized so the stop costs at most 1% of the account. Ask it questions and it answers from the same numbers. It is a model, not a forecast: check the out-of-sample column before trusting any signal.' },
 };
 
 export const NAME_TO_TICKER = {
@@ -127,11 +123,11 @@ export function parseCommand(input, currentSymbol = 'AAPL', extraTickers = []) {
 
   const looksLikeQuestion = /\?$/.test(raw) || /^(why|what|how|is|are|should|when|which|who|explain|compare|can)\b/i.test(raw);
   if (looksLikeQuestion && (code === null || tokens.length >= 4)) {
-    return { code: 'ASK', symbol: symbol || currentSymbol, text: raw };
+    return { code: 'ASK', symbol: symbol || currentSymbol, text: raw, question: true };
   }
   if (!code && symbol) return { code: 'DES', symbol, text: raw };
   if (!code) {
-    if (tokens.length >= 3) return { code: 'ASK', symbol: currentSymbol, text: raw };
+    if (tokens.length >= 3) return { code: 'ASK', symbol: currentSymbol, text: raw, question: true };
     return { error: `I don't know "${raw}" yet. Try HELP, a ticker like AAPL, or ask a question ending with "?".` };
   }
   return { code, symbol: CODES[code].symbol ? (symbol || currentSymbol) : (symbol || currentSymbol), text: raw };
@@ -488,22 +484,6 @@ export const GLOSSARY = {
   sharpe: 'Sharpe ratio: return per unit of ups and downs. Higher is smoother. Above 1 over many years is rare.',
   oos: 'Out-of-sample test: checking a rule on data it was not designed or tuned on. If results collapse there, the original result was probably luck.',
 };
-
-// ------------------------------------------------------------------ academy outline
-export const ACADEMY = [
-  ['How markets work', 'Exchanges, brokers, bid/ask and order types', 'Place 10 paper orders of each type'],
-  ['Reading charts', 'Candles, timeframes, support and resistance', 'Mark key levels on 5 charts a day'],
-  ['Trend and structure', 'Moving averages, higher highs and lows', 'Classify 20 charts as up, down or range'],
-  ['Risk first', 'The 1% rule, stops, R-multiples', 'Size 20 practice trades by hand'],
-  ['Momentum and volatility', 'RSI, MACD, ATR, Bollinger Bands', 'Build a checklist using at most 3 indicators'],
-  ['Pick one setup', 'Pullbacks in a trend, or breakouts', 'Write exact entry, stop and exit rules'],
-  ['Backtesting', 'Testing a setup on past examples', 'Log 100 past examples with results'],
-  ['Journaling and psychology', 'Process over outcome, avoiding tilt', 'Journal every paper trade'],
-  ['Paper trading at real pace', 'Following rules under time pressure', '30+ paper trades by the rules'],
-  ['Going live small', 'Tiny size, same rules', 'Compare live with paper'],
-  ['Review', 'Cut what doesn\'t work', 'Drop your worst setup or time of day'],
-  ['Expand carefully', 'A second setup, or options basics', 'Write version 2 of your plan'],
-];
 
 export const WEEK1 = [
   ['What a stock is', 'A share is a small piece of ownership in a company. Its price moves as buyers and sellers change their view of the company\'s future profits.'],

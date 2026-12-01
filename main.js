@@ -1,6 +1,5 @@
 // Compass Terminal - single browser entry point. Plain ES modules, no build step.
 import { GLOSSARY } from './core.js';
-import { updateXpBadge } from './ui/academy.js';
 import { initCmdline } from './ui/cmdline.js';
 import { refreshLive } from './ui/live.js';
 import { closeModal, lesson } from './ui/nav.js';
@@ -15,7 +14,7 @@ import { renderView } from './ui/views.js';
 import './ui/panels/market.js';
 import './ui/panels/trading.js';
 import './ui/panels/info.js';
-// Replay, Strategy Lab, the Academy and Drills load on first use (see ui/panels/registry.js).
+// Replay and Strategy Lab load on first use (see ui/panels/registry.js).
 
 async function boot() {
   initKeyboard();
@@ -88,7 +87,6 @@ async function boot() {
     if (confirm('Reset your paper account, journal and missions?')) { resetAccount(); renderView(); toast('Paper account reset to $100,000.'); }
   };
 
-  updateXpBadge();
   renderView();
   refreshLive();
   setInterval(refreshLive, 30000);

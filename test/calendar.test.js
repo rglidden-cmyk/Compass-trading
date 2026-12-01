@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOLIDAY_NAMES, EARLY_CLOSE, nyseHolidays, closedReason, isTradingDay, nextOpenDay, randomTradingDay, replayDateProblem, sessionCloseMinutes, isEarlyClose } from '../calendar.js';
-import { rng } from '../training.js';
+import { rng } from '../counsel.js';
 
 test('the NYSE rules reproduce the official 2025-2027 calendar exactly', () => {
   for (const y of [2025, 2026, 2027]) {

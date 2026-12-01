@@ -35,12 +35,14 @@ with sync_playwright() as p:
         page.click("[data-mode=chart]"); settle(page); shot("2_chart")
         page.click("[data-mode=terminal]"); settle(page, 1500); shot("3_terminal")
         page.click("[data-mode=simple]"); settle(page)
-        for code, name in (("SPY REPLAY", "4_replay"), ("BT", "5_lab"), ("LEARN", "6_academy"), ("DRILL", "7_drills")):
+        for code, name in (("SPY REPLAY", "4_replay"), ("BT", "5_lab"), ("AAPL COUNSEL", "6_counsel")):
             page.fill("#cmd", code); page.press("#cmd", "Enter"); settle(page)
             if name == "4_replay":
                 page.select_option("[data-scen]", "covid"); page.click("[data-setup] button.primary"); settle(page, 1500)
                 for _ in range(15): page.keyboard.press("ArrowRight")
                 settle(page)
+            if name == "6_counsel":
+                page.wait_for_selector(".counsel", timeout=15000); settle(page)
             if name == "5_lab":
                 page.click("[data-bt] button.primary"); page.wait_for_selector("[data-btout] table", timeout=15000); settle(page)
             shot(name)

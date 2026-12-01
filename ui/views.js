@@ -1,6 +1,5 @@
 import { CODES, equity, ensureDay, WEEK1 } from '../core.js';
-import { COURSE, nextWeek } from '../training.js';
-import { levelHtml } from './academy.js';
+import { renderCounsel } from './panels/info.js';
 import { analyticsHtml, drawEquityCurve } from './analytics.js';
 import { clearCharts, svgLine, describeChart } from './charts.js';
 import { cache, quotes, bars, news, chg, ask } from './data.js';
@@ -114,9 +113,8 @@ export async function renderSimple(view) {
       </div>
       <div class="card"><h3>Practice on the past</h3><p class="muted" style="margin:0 0 8px">Step through a past date candle by candle and trade with no hindsight, or test a classic strategy on years of history.</p>
         <div class="row"><button class="primary" data-replay>Start a replay</button><button data-bt>Test a strategy on the past</button></div></div>
-      <div class="card"><h3>Your training</h3>${levelHtml(S.train)}
-        ${(() => { const n = nextWeek(S.train); return n == null ? '<p>All 12 weeks done. Keep your edge with daily drills.</p>' : `<p style="margin:8px 0 4px">Up next: <b>Week ${n + 1}: ${esc(COURSE[n].title)}</b></p><p class="muted" style="margin:0 0 8px;font-size:13px">${esc(COURSE[n].goal)}</p>`; })()}
-        <div class="row"><button class="primary" data-learn>Continue the academy</button><button data-drills>Skill drills</button><button data-calc>Position calculator</button></div></div>
+      <div class="card"><h3>Trading counsel · <span class="mono">${esc(S.symbol)}</span></h3><div data-counsel><p class="muted" style="margin:0 0 8px">A quant score from −100 to +100 (trend, momentum, mean reversion, volatility and a 16-strategy poll), with a sized paper-trade plan.</p></div>
+        <div class="row"><button class="primary" data-counsel-run>Score ${esc(S.symbol)}</button><button data-counsel-open>Ask the counsel</button></div></div>
       <div class="card"><h3>Quick tip</h3><b>${esc(WEEK1[lessonI][0])}</b><p>${esc(WEEK1[lessonI][1])}</p>
         <div class="row"><button data-next>Next tip</button></div></div>
       <div class="card"><h3>Ask anything</h3><form class="row" data-ask><input name="q" placeholder="What is a P/E ratio?" style="flex:1" /><button class="primary">Ask</button></form><div data-askout style="margin-top:8px"></div></div>
@@ -124,9 +122,9 @@ export async function renderSimple(view) {
   $('[data-search]', view).onkeydown = (e) => { if (e.key === 'Enter') run(e.target.value); };
   view.querySelectorAll('[data-sym]').forEach((p) => { p.onclick = () => setSymbol(p.dataset.sym); });
   $('[data-next]', view).onclick = () => { S.lessonIdx = (lessonI + 1) % WEEK1.length; save(); renderView(); };
-  $('[data-learn]', view).onclick = () => { const n = nextWeek(S.train); openCode('LEARN', S.symbol, n == null ? {} : { week: n }); };
-  $('[data-drills]', view).onclick = () => openCode('DRILL');
-  $('[data-calc]', view).onclick = () => openCode('DRILL', S.symbol, { drill: 'calc' });
+  $('[data-counsel-open]', view).onclick = () => openCode('ASK');
+  // On request, so the first page load never pulls in the strategy engine.
+  $('[data-counsel-run]', view).onclick = (e) => { e.currentTarget.remove(); renderCounsel($('[data-counsel]', view), S.symbol); };
   $('[data-replay]', view).onclick = () => openCode('REPLAY');
   $('[data-bt]', view).onclick = () => openCode('BT');
   $('[data-ask]', view).onsubmit = async (e) => {

@@ -42,11 +42,11 @@ export async function ask(question, symbol) {
   const today = new Date().toISOString().slice(0, 10);
   if (S.ask.date !== today) S.ask = { date: today, n: 0 };
   const limit = live.status.askDailyLimit || 10;
-  if (S.ask.n >= limit) return { error: `You've used today's ${limit} ASK questions. They reset tomorrow. Try LEARN meanwhile.` };
+  if (S.ask.n >= limit) return { error: `You've used today's ${limit} ASK questions. They reset tomorrow. The counsel's quant read still works without them.` };
   const eq = equity(S.acct, live.prices);
   const context = `Viewing ${symbol || S.symbol}. Paper account equity ${money(eq)}, positions: ${Object.entries(S.acct.positions).map(([s, p]) => `${s} ${p.qty}`).join(', ') || 'none'}.`;
   try {
-    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, symbol, context }) });
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, symbol, context, account: eq, riskPct: S.risk.riskPerTradePct }) });
     const d = await r.json();
     if (!r.ok) return { error: d.error || 'ASK failed' };
     if (!d.disabled) { S.ask.n += 1; save(); }

@@ -3,7 +3,6 @@ import { runBacktestJob } from './btworker.js';
 import { clearCharts, svgLine, makeChart, addCandles, describeChart, PRICE_FORMAT, C } from './charts.js';
 import { bars } from './data.js';
 import { PANELS } from './panels/registry.js';
-import { track } from './practice.js';
 import { MYSTERY_POOL, S, live, save } from './state.js';
 import { $, esc, money, pct, sign, term } from './util.js';
 
@@ -81,7 +80,6 @@ PANELS.BT = async function BT(body, sym) {
       msg.textContent = '';
       S.missions.bt = true; save();
       renderBtResult($('[data-btout]', body), live.bt);
-      track({ type: 'backtest', key, split: true }); // every run shows the in-sample vs out-of-sample check
     } catch (ex) { msg.textContent = ex.message; }
   };
 
@@ -104,7 +102,6 @@ PANELS.BT = async function BT(body, sym) {
     } catch (ex) { msg.textContent = ex.message; return; }
     msg.textContent = '';
     const ok = rows.filter((r) => !r.err);
-    if (ok.length) track({ type: 'backtest', key, multi: true });
     const beat = ok.filter((r) => r.m.totalPct > r.h.totalPct).length;
     const safer = ok.filter((r) => r.m.maxDDPct < r.h.maxDDPct).length;
     out.innerHTML = `<div class="card"><h3>${esc(STRATEGIES[key].name)} on 10 random stocks</h3>

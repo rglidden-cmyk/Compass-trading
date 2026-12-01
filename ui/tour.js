@@ -6,7 +6,7 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const STEPS = [
   { sel: '#cmd', title: 'One box for everything', text: 'Type a ticker and a code like AAPL GP, plain English like "tesla news", or a question ending in "?". Press / to jump here any time.' },
   { sel: '.modes', title: 'Three ways to see the market', text: 'Simple is the friendly home. Chart gives you a big chart. Terminal is the six-panel pro view. Same data, your choice.' },
-  { sel: '.badge.paper', title: 'All paper money', text: 'You start with $100,000 of simulated cash. Practice freely: Replay the past, test strategies and take the Academy. Nothing here is real money or advice.' },
+  { sel: '.badge.paper', title: 'All paper money', text: 'You start with $100,000 of simulated cash. Replay the past, backtest strategies in Strategy Lab, and get a quant read on any stock from the trading counsel (ASK). Nothing here is real money or advice.' },
 ];
 
 function tour(i = 0) {

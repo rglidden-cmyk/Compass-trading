@@ -15,8 +15,8 @@ with sync_playwright() as p:
     page.add_init_script("""window.__long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true });""")
     page.goto(BASE + "/?notour", wait_until="networkidle")
 
-    # Code splitting: Replay, Strategy Lab, Academy and Drills are not fetched on first load
-    for mod in ("/ui/replay.js", "/ui/strategy-lab.js", "/ui/drills.js", "/ui/panels/learn.js", "/strategies.js", "/backtest.worker.js"):
+    # Code splitting: Replay, Strategy Lab, the counsel and the strategy engine are not fetched on first load
+    for mod in ("/ui/replay.js", "/ui/strategy-lab.js", "/counsel.js", "/strategies.js", "/backtest.worker.js"):
         assert not any(u.endswith(mod) for u in requested), f"{mod} loaded before it was needed"
 
     page.fill("#cmd", "bt"); page.press("#cmd", "Enter")
