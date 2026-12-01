@@ -1,8 +1,10 @@
 // Runs Strategy Lab backtests and the counsel's quant read off the main thread so the page never freezes on 10 years of data.
 import { backtest, splitTest, optimize } from './strategies.js';
 import { counsel } from './counsel.js';
-import { evaluate } from './evaluate.js';
+import { evaluate, evaluatePortfolio, alignCurve } from './evaluate.js';
+import { portfolioBacktest, alignSeries, correlationMatrix } from './portfolio.js';
 import { checkDailyBars } from './dataquality.js';
+import { riskReport } from './risk.js';
 
 /** The work itself, shared with the main-thread fallback. */
 export function runJob(job) {
@@ -24,6 +26,25 @@ export function runJob(job) {
   }
   if (job.type === 'optimize') return optimize(job.bars, job.key, job.opt);
   if (job.type === 'counsel') return counsel(job.bars, job.opt);
+  if (job.type === 'portfolio') {
+    const list = job.list.filter((x) => !x.err && x.bars?.length);
+    const quality = Object.fromEntries(list.map((x) => [x.s, checkDailyBars(x.bars).severity]));
+    const usable = list.filter((x) => quality[x.s] !== 'fail');
+    const p = portfolioBacktest(usable, job.cfg);
+    // Benchmarks on the same dates: SPY bought at the first rebalance open, and the equal-weight universe.
+    const spy = portfolioBacktest([{ s: 'SPY', bars: job.bench }], { ...job.cfg, select: 'all', weighting: 'equal', maxWeight: 1, maxSector: 1, rebalance: 1e9 });
+    const spyCurve = alignCurve(spy.dates, spy.curve, p.dates, p.start);
+    const ew = portfolioBacktest(usable, { ...job.cfg, select: 'all', weighting: 'equal', maxWeight: 1, maxSector: 1 });
+    const ewCurve = alignCurve(ew.dates, ew.curve, p.dates, p.start);
+    const ev = evaluatePortfolio(p, spyCurve, { trials: job.trials });
+    const evEW = evaluatePortfolio({ ...ew, curve: ewCurve, start: p.start, dates: p.dates }, spyCurve, { trials: 1 });
+    const A = alignSeries(usable);
+    return {
+      dates: p.dates, start: p.start, curve: p.curve, spy: spyCurve, ew: ewCurve, exposure: p.exposure, rebalances: p.rebalances.slice(-12), rebalanceCount: p.rebalances.length,
+      turnover: p.turnover, costPaid: p.costPaid, gaps: p.gaps, quality, dropped: list.filter((x) => quality[x.s] === 'fail').map((x) => x.s),
+      evaluation: ev, ewEvaluation: { full: evEW.full, oos: evEW.oos }, spyReport: riskReport(spyCurve, spyCurve, p.start, spyCurve.length - 1), syms: A.syms, corr: correlationMatrix(A), config: p.config,
+    };
+  }
   if (job.type === 'scan') {
     return job.list.map(({ s, bars, err }) => {
       if (err || !bars) return { s, err: true };
