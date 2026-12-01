@@ -91,6 +91,11 @@ h2 { font-weight: 600; letter-spacing: -.01em; }
 .chartmode .side .panel { max-height: 48vh; }
 .chartbox { width: 100%; height: calc(100% - 58px); min-height: 220px; position: relative; }
 .chart-a11y { font-size: 12px; margin: 2px 0 6px; }
+/* Strategy Lab formula disclosure */
+details.formula { margin-top: 6px; color: var(--text); }
+details.formula summary { cursor: pointer; color: var(--muted); font-size: 12px; min-height: 24px; display: list-item; }
+details.formula p.mono { font-size: 12px; line-height: 1.55; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; margin: 6px 0 4px; white-space: normal; }
+
 /* Portfolio analytics */
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; }
 .stat { border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; min-width: 0; }

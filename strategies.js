@@ -75,6 +75,34 @@ export function ichimoku(bars) {
 
 const f2 = (x) => (x == null ? '—' : Number(x).toFixed(2));
 
+/** Annualised realized volatility: standard deviation of daily log returns over n days, times √252. */
+export function realizedVol(closes, n) {
+  const out = new Array(closes.length).fill(null);
+  let s = 0, s2 = 0;
+  for (let i = 1; i < closes.length; i++) {
+    const r = Math.log(closes[i] / closes[i - 1]);
+    s += r; s2 += r * r;
+    if (i > n) { const old = Math.log(closes[i - n] / closes[i - n - 1]); s -= old; s2 -= old * old; }
+    if (i >= n) { const m = s / n; out[i] = Math.sqrt(Math.max(0, s2 / n - m * m)) * Math.sqrt(252); }
+  }
+  return out;
+}
+
+/**
+ * The Compass Composite's four votes at bar i, from data up to and including bar i only.
+ * Returns { score, votes: { trend, momentum, align, calm }, mom, volRatio, text } or null during warm-up.
+ */
+export function compassVotes(c, i, p) {
+  if (i < p.momN || c.tr[i] == null || c.f[i] == null || c.s[i] == null || c.vs[i] == null || c.vl[i] == null || !(c.vl[i] > 0)) return null;
+  const mom = c.c[i - p.skipN] / c.c[i - p.momN] - 1;
+  const volRatio = c.vs[i] / c.vl[i];
+  const votes = { trend: c.c[i] > c.tr[i], momentum: mom > 0, align: c.f[i] > c.s[i], calm: volRatio <= p.volCap };
+  const mark = (ok) => (ok ? 'yes' : 'no');
+  const text = `above the ${p.trendN}-day average ${mark(votes.trend)}, 12-1 month momentum ${mom >= 0 ? '+' : '−'}${Math.abs(mom * 100).toFixed(1)}% ${mark(votes.momentum)}, `
+    + `${p.fastN}-day EMA over ${p.slowN}-day ${mark(votes.align)}, volatility ${volRatio.toFixed(2)}× its yearly norm ${mark(votes.calm)}`;
+  return { score: Object.values(votes).filter(Boolean).length, votes, mom, volRatio, text };
+}
+
 /**
  * Each strategy: prepare(bars, p) -> ctx of indicator arrays; warmup(p) -> first usable bar;
  * signal(ctx, i, long, p) -> { action: 'buy'|'sell', reason } decided at the CLOSE of bar i,
@@ -291,6 +319,24 @@ export const STRATEGIES = {
       return null;
     },
   },
+  compass: {
+    name: 'Compass Composite (four-vote ensemble)', ref: 'Compass "super formula": trend + momentum + alignment + calm',
+    params: { trendN: 200, momN: 252, skipN: 21, fastN: 20, slowN: 50, volN: 20, volLongN: 252, volCap: 1.3, entry: 3, exit: 1 },
+    labels: { trendN: 'Trend average (days)', momN: 'Momentum lookback (days)', skipN: 'Skip latest (days)', fastN: 'Fast EMA', slowN: 'Slow EMA', volN: 'Short volatility (days)', volLongN: 'Long volatility (days)', volCap: 'Calm if volatility ratio at most', entry: 'Buy at votes', exit: 'Sell at votes' },
+    desc: 'Four classic edges vote at each close: price above its 200-day average (trend), up over the past year leaving out the latest month (momentum), 20-day EMA above the 50-day (alignment), and volatility no more than 1.3 times its yearly norm (calm). Buy at 3 or 4 votes, sell at 1 or 0. Built to sit out long, violent declines, not to beat buy-and-hold every year.',
+    prepare: (b, p) => {
+      const c = b.map((x) => x.c);
+      return { c, tr: sma(c, p.trendN), f: ema(c, p.fastN), s: ema(c, p.slowN), vs: realizedVol(c, p.volN), vl: realizedVol(c, p.volLongN) };
+    },
+    warmup: (p) => Math.max(p.trendN, p.momN + 1, p.slowN, p.volLongN + 1),
+    signal: (c, i, long, p) => {
+      const v = compassVotes(c, i, p);
+      if (!v) return null;
+      if (!long && v.score >= p.entry) return { action: 'buy', reason: `${v.score} of 4 votes: ${v.text}.` };
+      if (long && v.score <= p.exit) return { action: 'sell', reason: `Only ${v.score} of 4 votes left: ${v.text}.` };
+      return null;
+    },
+  },
   custom: {
     name: 'Build your own rule', ref: 'Your idea', params: {},
     desc: 'Combine an indicator, a condition and a level for entry and exit. Every rule is tested the same honest way.',
@@ -302,6 +348,28 @@ export const STRATEGIES = {
       return null;
     },
   },
+};
+
+/** The exact rule each strategy trades, as a formula. Shown in Strategy Lab and documented in the README. */
+export const FORMULAS = {
+  buyhold: 'Buy at the first open after warm-up; never sell.',
+  smaCross: 'SMAₙ = mean of the last n closes. Hold while SMA_fast > SMA_slow; sell when SMA_fast < SMA_slow.',
+  macd: 'MACD = EMA₁₂ − EMA₂₆; signal = EMA₉ of MACD; EMAₙ uses k = 2 ÷ (n + 1). Hold while MACD > signal.',
+  rsi2: 'RSI = 100 − 100 ÷ (1 + avg gain ÷ avg loss), Wilder-smoothed. Buy when RSI₂ < 10 and close > SMA₂₀₀; sell when close > SMA₅.',
+  donchian: 'Buy when close > highest high of the previous 20 days; sell when close < lowest low of the previous 10.',
+  bollinger: 'Lower band = SMA₂₀ − 2σ₂₀ (σ = standard deviation of closes). Buy when close < lower band; sell when close ≥ SMA₂₀.',
+  tsmom: 'Every 21 days: r = close ÷ close 252 days ago − 1. Own it if r > 0, else cash.',
+  faber: 'Every 21 days: own it if close > SMA₂₀₀, else cash.',
+  emaCross: 'Hold while EMA₁₂ > EMA₂₆; sell when EMA₁₂ < EMA₂₆.',
+  rsiRev: 'Buy when RSI₁₄ < 30; sell when RSI₁₄ > 70.',
+  double7: 'Above SMA₂₀₀: buy when the close is the lowest of the last 7; sell when it is the highest of the last 7.',
+  high52: 'Buy when close > highest close of the previous 252 days; sell when close < SMA₅₀.',
+  keltner: 'Upper channel = EMA₂₀ + 2 × ATR₂₀ (ATR = Wilder average of true range). Buy when close > upper; sell when close < EMA₂₀.',
+  adxTrend: '+DI, −DI and ADX are Wilder-smoothed directional movement (14). Buy when ADX > 25 and +DI > −DI; sell when +DI < −DI.',
+  ichimoku: 'Conversion = (9-day high + low) ÷ 2, base = 26-day, cloud = spans from 26 bars ago. Buy when close > cloud top and conversion > base; sell when close < cloud bottom.',
+  williams: '%R = (highest high₁₄ − close) ÷ (high₁₄ − low₁₄) × −100. Above SMA₂₀₀: buy when %R < −90; sell when %R > −20.',
+  compass: 'Votes: [close > SMA₂₀₀] + [close₂₁ days ago ÷ close₂₅₂ days ago > 1] + [EMA₂₀ > EMA₅₀] + [σ₂₀ ÷ σ₂₅₂ ≤ 1.3], where σₙ = std of daily log returns × √252. Buy at ≥ 3 votes; sell at ≤ 1.',
+  custom: 'Your entry rule and exit rule, each "indicator A [above | below | crosses above | crosses below] indicator B".',
 };
 
 // ------------------------------------------------------------------ custom rules

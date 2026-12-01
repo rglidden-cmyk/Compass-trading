@@ -103,14 +103,49 @@ test('new indicators: ATR, ADX, Ichimoku basics', async () => {
   assert.ok(ich.spanA.at(-1) < up.at(-1).c && ich.ten.at(-1) > ich.kij.at(-1));
 });
 
-test('all 16 strategies trade on a long demo series and alternate buy/sell', () => {
+test('all 17 strategies (16 classics plus the Compass Composite) trade on a long demo series', () => {
   const bars = demoBars('ALL16', '1Day', 2000);
   const keys = Object.keys(STRATEGIES).filter((k) => k !== 'custom');
-  assert.equal(keys.length, 16);
+  assert.equal(keys.length, 17);
   for (const key of keys) {
     const r = backtest(bars, key);
     assert.ok(r.trades.length >= 1, `${key} made no trades`);
   }
+});
+
+test('realized volatility: zero for a steady trend, √252 × daily σ otherwise', async () => {
+  const { realizedVol } = await import('../strategies.js');
+  const steady = Array.from({ length: 40 }, (_, i) => 100 * 1.01 ** i);
+  assert.ok(realizedVol(steady, 20).at(-1) < 1e-9, 'constant daily return has no volatility');
+  assert.equal(realizedVol(steady, 20)[19], null, 'needs n returns');
+  const zig = Array.from({ length: 41 }, (_, i) => 100 * (i % 2 ? 1.02 : 1));
+  const r = Math.log(1.02);
+  assert.ok(Math.abs(realizedVol(zig, 20).at(-1) - r * Math.sqrt(252)) < 1e-9, 'alternating ±2% returns: σ = ln(1.02)');
+});
+
+test('Compass Composite: four votes, buy at 3+, sell at 1 or less, reasons name every vote', async () => {
+  const { compassVotes, FORMULAS } = await import('../strategies.js');
+  const p = STRATEGIES.compass.params;
+  const ctx = (o) => ({ c: Array(300).fill(100), tr: Array(300).fill(90), f: Array(300).fill(101), s: Array(300).fill(100), vs: Array(300).fill(0.2), vl: Array(300).fill(0.2), ...o });
+  const base = ctx({});
+  base.c[299 - p.skipN] = 110; base.c[299 - p.momN] = 100;
+  const all = compassVotes(base, 299, p);
+  assert.equal(all.score, 4);
+  assert.deepEqual(all.votes, { trend: true, momentum: true, align: true, calm: true });
+  assert.match(all.text, /12-1 month momentum \+10\.0% yes/);
+  const stormy = { ...base, vs: Array(300).fill(0.4) }; // volatility 2x normal
+  assert.equal(compassVotes(stormy, 299, p).votes.calm, false);
+  assert.equal(compassVotes(stormy, 299, p).score, 3);
+  assert.equal(STRATEGIES.compass.signal(stormy, 299, false, p).action, 'buy', '3 votes is enough to buy');
+  const weak = { ...stormy, tr: Array(300).fill(120), f: Array(300).fill(99) }; // below trend, EMAs crossed down
+  assert.equal(compassVotes(weak, 299, p).score, 1);
+  assert.equal(STRATEGIES.compass.signal(weak, 299, true, p).action, 'sell');
+  const two = { ...stormy, tr: Array(300).fill(120) };
+  assert.equal(compassVotes(two, 299, p).score, 2);
+  assert.equal(STRATEGIES.compass.signal(two, 299, true, p), null, 'hysteresis: 2 votes keeps a position');
+  assert.equal(STRATEGIES.compass.signal(two, 299, false, p), null, 'and does not open one');
+  assert.equal(compassVotes(base, 100, p), null, 'no votes before the warm-up');
+  for (const k of Object.keys(STRATEGIES)) assert.ok(FORMULAS[k], `${k} has a formula`);
 });
 
 test('scenarios: real tickers, weekday starts, enough history before and after', async () => {

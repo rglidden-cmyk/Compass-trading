@@ -1,4 +1,4 @@
-import { STRATEGIES, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
+import { STRATEGIES, FORMULAS, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
 import { runBacktestJob } from './btworker.js';
 import { clearCharts, svgLine, makeChart, addCandles, describeChart, C } from './charts.js';
 import { bars } from './data.js';
@@ -36,7 +36,8 @@ PANELS.BT = async function BT(body, sym) {
   const drawParams = () => {
     const key = form.strategy.value;
     const st = STRATEGIES[key];
-    $('[data-desc]', form).innerHTML = `${esc(st.desc)} <span class="mono" style="font-size:11px">(${esc(st.ref)})</span>`;
+    $('[data-desc]', form).innerHTML = `${esc(st.desc)} <span class="mono" style="font-size:11px">(${esc(st.ref)})</span>
+      ${FORMULAS[key] ? `<details class="formula"><summary>The exact rule</summary><p class="mono">${esc(FORMULAS[key])}</p><p style="font-size:12px">Decided at each day's close, filled at the next open, costs included.</p></details>` : ''}`;
     const box = $('[data-params]', form);
     if (key === 'custom') {
       const c = S.btCustom || DEFAULT_CUSTOM;
