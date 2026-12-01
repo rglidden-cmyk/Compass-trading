@@ -1,0 +1,11 @@
+node_modules/
+.vercel/
+.env*
+settings.backup.json
+
+# Test screenshots
+screenshots/
+shots/
+test/shots/
+test/*.png
+test-results/
