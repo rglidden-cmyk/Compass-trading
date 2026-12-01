@@ -36,7 +36,7 @@ Severity: **High** = can produce a misleading result; **Medium** = limits resear
 | 7 | Medium | Cost model is one bps number per side; no spread/impact split, no volume constraints, fractional shares | Open; documented |
 | 8 | Medium | Paper trading fills at the last price with no spread or commission | Open, roadmap |
 | 9 | Medium | ML labels overlap (20-day forward returns, daily samples), so the AUC on walk-forward predictions has fewer independent observations than it appears | Documented; Newey-West used for return tests; purged k-fold on the roadmap |
-| 10 | Medium | The strategy poll weights rules by their result on the last 30%, the same window the counsel calls "unseen". Mild selection on the evaluation window | Documented; fix = separate validation and test windows (roadmap) |
+| 10 | Medium | The strategy poll weights rules by their result on the last 30%, the same window the counsel calls "unseen". Mild selection on the evaluation window | **Fixed**: weights from 40–70%, judged on the last 30%; plus White's Reality Check across the poll |
 | 11 | Low | Risk metrics were computed in three places (`metricsOf`, `analytics.js`, counsel) | Partly fixed: `risk.js` is the source for the new risk report; `metricsOf` kept for compatibility (roadmap: route it through `risk.js`) |
 | 12 | Low | `ui_keyboard` had a racy alert step (fixed in the previous pass) | Fixed |
 
@@ -55,7 +55,7 @@ Severity: **High** = can produce a misleading result; **Medium** = limits resear
 | --- | --- | --- |
 | 1 | Portfolio backtester (multi-asset, rebalancing, equal / inverse-vol / risk parity / min variance, asset and sector caps) | **Done**: `portfolio.js`, Portfolio Lab. Open: market-cap weighting, turnover and liquidity limits |
 | 2 | Benchmark library (ETF proxies, labelled, inception warnings) | **Done**: `benchmarks.js` (15 proxies). Open: fund-by-fund comparisons on published histories |
-| 3 | Locked validation windows | **Done** for the optimizer (research 60% / validation 20% / final 20%). Open: the strategy poll's weights still use the last 30% (finding 10) |
+| 3 | Locked validation windows | **Done**: optimizer (research 60% / validation 20% / final 20%), and the counsel's strategy poll is now weighted on 40–70% and judged on the last 30% (finding 10 fixed) |
 | 4 | Purged, embargoed k-fold CV and full classification metrics | **Done**: `purgedKFold`, `classification` |
 | 5 | Experiment registry with reproducibility checks | **Done**: `experiments.js`, EXP panel (browser storage; export JSON). Open: server-side or file-based registry |
 | 6 | Cost model v2 and costs in paper trading | **Partly done**: paper trading slippage and commission; break-even cost per strategy. Open: spread vs impact split, volume caps in backtests |
@@ -73,7 +73,7 @@ Still not done anywhere:
 - Validation on real market data: nothing in this repository has been run on real prices yet.
 - Survivorship-free universes.
 - Factor-adjusted alpha.
-- White's Reality Check / SPA.
+- Hansen's SPA test. (White's Reality Check is done, in the counsel's strategy poll.)
 - Short-side backtests.
 - Intraday backtests.
 - Institutional fund comparisons.

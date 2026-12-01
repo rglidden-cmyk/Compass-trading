@@ -135,3 +135,16 @@ test('break-even cost: the edge per unit of turnover, added to the current cost'
   assert.equal(breakeven(-0.01, 4, 5), null);
   assert.equal(breakeven(0.02, 0, 5), null);
 });
+
+test("White's Reality Check: noise strategies are not significant; a real drift is", async () => {
+  const { realityCheck } = await import('../stats.js');
+  const noise = (seed) => Array.from({ length: 500 }, (_, i) => Math.sin((i + 1) * (seed * 7.13)) * 0.01);
+  const many = Array.from({ length: 10 }, (_, k) => noise(k + 1));
+  const rc = realityCheck(many, { B: 300 });
+  assert.ok(rc.p > 0.05 && rc.K === 10 && rc.n === 500);
+  const strong = [...many, noise(42).map((x) => x + 0.003)];
+  const rc2 = realityCheck(strong, { B: 300 });
+  assert.equal(rc2.best, 10);
+  assert.ok(rc2.p < 0.05);
+  assert.equal(realityCheck([[0.1, 0.2]]), null, 'too short');
+});

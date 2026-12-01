@@ -136,3 +136,34 @@ export function classifyEvidence(e) {
   why.push(`Deflated Sharpe ${(e.dsr * 100).toFixed(0)}% after ${e.trials} trials; beat buy-and-hold on ${Math.round(e.robustShare * 10)} of 10 stocks.`);
   return { label: 'Robust Historical Outperformance', key: 'robust', why };
 }
+
+/**
+ * White's Reality Check (White 2000) for "the best of K strategies beats the benchmark", using the stationary
+ * bootstrap. excess: K arrays of daily excess returns (strategy − benchmark) on the same dates.
+ * Statistic V = max_k √n · mean_k; bootstrap V*_b = max_k √n · (mean*_k − mean_k); p = share of V*_b ≥ V.
+ * A small p means the best strategy's lead is unlikely to be luck from trying K strategies.
+ */
+export function realityCheck(excess, opt = {}) {
+  const { B = 500, block = 20, seed = 13 } = opt;
+  const K = excess.length, n = Math.min(...excess.map((x) => x.length));
+  if (!K || n < 40) return null;
+  const xs = excess.map((x) => x.slice(-n));
+  const means = xs.map((x) => mean(x));
+  const best = means.reduce((bi, m, k) => (m > means[bi] ? k : bi), 0);
+  const V = Math.sqrt(n) * means[best];
+  const rand = rng(seed);
+  let exceed = 0;
+  for (let b = 0; b < B; b++) {
+    const idx = new Array(n);
+    let i = Math.floor(rand() * n);
+    for (let t = 0; t < n; t++) { idx[t] = i; i = rand() < 1 / block ? Math.floor(rand() * n) : (i + 1) % n; }
+    let vb = -Infinity;
+    for (let k = 0; k < K; k++) {
+      let s = 0;
+      for (let t = 0; t < n; t++) s += xs[k][idx[t]];
+      vb = Math.max(vb, Math.sqrt(n) * (s / n - means[k]));
+    }
+    if (vb >= V) exceed++;
+  }
+  return { best, bestMeanAnnual: means[best] * PERIODS, p: exceed / B, K, n, samples: B };
+}

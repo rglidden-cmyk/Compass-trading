@@ -2,7 +2,7 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 125 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 126 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
 
 **Contents:** [What's in the beta](#whats-in-the-beta) · [Using your keys safely](#switch-on-real-data-and-ask) · [Quant methodology](#quant-methodology) · [Every formula](#every-formula-compass-uses) · [The trading counsel](#the-trading-counsel) · [Machine learning](#machine-learning) · [Model card](#model-card-compass-ml) · [The honest optimizer](#the-honest-optimizer) · [Data quality](#data-quality-and-provenance) · [Statistical validation](#statistical-validation) · [Portfolio backtesting](#portfolio-backtesting) · [Market regime](#market-regime) · [Research log](#research-log-and-monitoring) · [Metrics glossary](#metrics-glossary) · [The Compass Composite](#the-compass-composite) · [Run it](#run-it) · [Test it](#test-it) · [Architecture](#how-it-fits-together) · [FAQ](#faq) · [Roadmap](#roadmap)
 
@@ -167,7 +167,7 @@ Risk options (all off by default, so the classic results stay comparable): **vol
 | --- | --- |
 | Trend (20%) | ±0.35 for close vs SMA₅₀, ±0.35 for close vs SMA₂₀₀, ±0.3 for SMA₅₀ vs SMA₂₀₀; × 0.6 when ADX₁₄ < 20 |
 | Momentum (20%) | 0.7 × clamp(12-1 month return ÷ 30%) + 0.3 × sign(MACD − signal) |
-| Strategy poll (20%) | 2 × (weighted share of the 19 strategies currently holding − 0.5); a strategy that beat buy-and-hold on the newest 30% of the history counts 1, otherwise 0.5 |
+| Strategy poll (20%) | 2 × (weighted share of the 19 strategies currently holding − 0.5); a strategy that beat buy-and-hold in an earlier window (40–70% of the history) counts 1, otherwise 0.5, so the poll is never weighted on the newest 30% it is judged on |
 | Machine learning (20%) | clamp(4 × (P(up) − 0.5)) × max(0.2, skill), skill = clamp((out-of-sample AUC − 0.5) ÷ 0.08, 0, 1); uses the pooled model when it has more proven skill than the stock's own |
 | Mean reversion (8%) | RSI₁₄ < 30: +0.8, < 40: +0.35, > 65: −0.35, > 75: −0.8; positive readings × 0.4 when close < SMA₂₀₀ |
 | Volatility regime (12%) | σ₂₀ ÷ σ₂₅₂ ≤ 0.9: +0.5, ≤ 1.3: +0.1, ≤ 1.8: −0.5, above: −1 |
@@ -287,6 +287,7 @@ Changing any price in the final 20% cannot change the chosen settings (tested). 
 | Significance | Newey-West t-statistic of mean daily excess, Bartlett kernel, lag ⌊4(n/100)^(2/9)⌋ | Robust to autocorrelation and heteroskedasticity; \|t\| ≥ 2 is roughly 5% two-sided |
 | Probabilistic Sharpe Ratio | P(true Sharpe > 0) from the observed Sharpe, n, skew and kurtosis (Bailey & López de Prado 2012) | Returns i.i.d. apart from the moments used |
 | Deflated Sharpe Ratio | PSR against the best Sharpe expected from N skill-less trials (Bailey & López de Prado 2014); N = 21 (every Strategy Lab strategy) | Uses the sampling variance 1/(n−1) when trial Sharpes are unknown, which is conservative for short samples |
+| White's Reality Check (counsel strategy poll) | Stationary bootstrap of max over K strategies of √n · mean daily excess on the newest 30% (White 2000), 300 resamples | Tests whether the best of the 19 polled strategies beats buy-and-hold beyond the luck of trying 19; less powerful than Hansen's SPA when many strategies are poor |
 
 **Risk report** (full and unseen period): annualised volatility, 1-day historical VaR and expected shortfall at 95%, Ulcer index, worst drop vs buy-and-hold, recovery time, information ratio, up/down capture, beta to buy-and-hold, turnover per year. Beta and capture are against the same stock's buy-and-hold. **Nothing here is factor-adjusted alpha**; that needs factor return series (roadmap).
 
@@ -464,7 +465,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 125 unit tests
+npm test             # 126 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches
@@ -535,7 +536,7 @@ The full prioritised list, with what is done and what isn't, is in [AUDIT.md](AU
 - **Fundamental factors** (value, quality) built on the point-in-time filing dates
 - **Market-cap weighting, turnover limits and liquidity constraints** in Portfolio Lab
 - **Market-relative ML features** (stock vs SPY and its sector) and a horizon ensemble (5, 20 and 60 days)
-- **Factor-adjusted alpha** (Fama-French factors), White's Reality Check / SPA for the full strategy set
+- **Factor-adjusted alpha** (Fama-French factors) and Hansen's SPA test
 - **Short-side and market-neutral backtests**
 - **ECC and Department of Internal Affairs sources** (pending links)
 

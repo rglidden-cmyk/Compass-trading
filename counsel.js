@@ -2,7 +2,9 @@
 // browser (ASK panel), the server (/api/ask grounds its answers in it) and the tests.
 // Every figure uses only bars up to and including the latest close, so nothing here can peek ahead.
 import { sma, rsi } from './core.js';
-import { ema, atr, adx, realizedVol, compassVotes, STRATEGIES, backtest, splitTest, regimeAt, superVotes } from './strategies.js';
+import { ema, atr, adx, realizedVol, compassVotes, STRATEGIES, backtest, splitTest, regimeAt, superVotes, metricsOf } from './strategies.js';
+import { returnsOf } from './risk.js';
+import { realityCheck } from './stats.js';
 import { walkForward, features, predictBoth, explain, FEATURES } from './learn.js';
 import { MODEL } from './model.js';
 import { clamp, WEIGHTS, stanceFor, prepareCore, coreFactors, mlFactor, skillFromAuc, combine } from './factors.js';
@@ -90,6 +92,8 @@ export function counsel(bars, opt = {}) {
   let poll = null;
   if (o.strategies) {
     const rows = [];
+    const excess = [];
+    const n0 = bars.length - 1, v0 = Math.floor(n0 * 0.4), v1 = Math.floor(n0 * 0.7);
     for (const key of COUNSEL_STRATEGIES) {
       if (!o.ml && (key === 'ml' || key === 'superEnsemble')) continue;
       const st = STRATEGIES[key];
@@ -101,16 +105,25 @@ export function counsel(bars, opt = {}) {
         const sp = splitTest(bars, r);
         const oosEdge = sp.outSample.strat && sp.outSample.bh ? sp.outSample.strat.totalPct - sp.outSample.bh.totalPct : null;
         const edge = r.metrics && r.bhMetrics ? r.metrics.totalPct - r.bhMetrics.totalPct : null;
-        rows.push({ key, name: st.name, long, totalPct: r.metrics?.totalPct ?? null, edgePct: edge, oosEdgePct: oosEdge, sharpe: r.metrics?.sharpe ?? null, maxDDPct: r.metrics?.maxDDPct ?? null });
+        // Weighting window (40–70% of the history) ends where the "newest 30%" begins, so the poll is never
+        // weighted on the same data it is then judged on.
+        const vs = r.start < v1 - 60 ? metricsOf(bars, r.curve, Math.max(r.start, v0), v1, r.trades) : null;
+        const vb = vs ? metricsOf(bars, r.bh, Math.max(r.start, v0), v1, []) : null;
+        const valEdge = vs && vb ? vs.totalPct - vb.totalPct : null;
+        rows.push({ key, name: st.name, long, totalPct: r.metrics?.totalPct ?? null, edgePct: edge, valEdgePct: valEdge, oosEdgePct: oosEdge, sharpe: r.metrics?.sharpe ?? null, maxDDPct: r.metrics?.maxDDPct ?? null });
+        const rs = returnsOf(r.curve.slice(v1)), rb = returnsOf(r.bh.slice(v1));
+        excess.push(rs.map((x, i) => x - rb[i]));
       } catch { /* a strategy that can't run on this history simply doesn't vote */ }
     }
     if (rows.length) {
-      // A rule that lagged buy-and-hold on the newest 30% still votes, at half weight.
-      const w = (r) => (r.oosEdgePct != null && r.oosEdgePct > 0 ? 1 : 0.5);
+      // A rule that lagged buy-and-hold in the weighting window (40–70%) still votes, at half weight.
+      const w = (r) => (r.valEdgePct != null && r.valEdgePct > 0 ? 1 : 0.5);
       const tw = rows.reduce((a, r) => a + w(r), 0);
       const longShare = rows.reduce((a, r) => a + (r.long ? w(r) : 0), 0) / tw;
-      poll = { rows, longCount: rows.filter((r) => r.long).length, total: rows.length, longShare };
-      factors.strategies = { score: clamp((longShare - 0.5) * 2), text: `${poll.longCount} of ${poll.total} classic strategies are holding it now (${Math.round(longShare * 100)}% after weighting for out-of-sample results).` };
+      // White's Reality Check on the newest 30%: is the best strategy's lead more than the luck of trying them all?
+      const rc = excess.length > 1 ? realityCheck(excess, { B: 300 }) : null;
+      poll = { rows, longCount: rows.filter((r) => r.long).length, total: rows.length, longShare, realityCheck: rc ? { ...rc, bestName: rows[rc.best]?.name } : null };
+      factors.strategies = { score: clamp((longShare - 0.5) * 2), text: `${poll.longCount} of ${poll.total} classic strategies are holding it now (${Math.round(longShare * 100)}% after weighting by their record in an earlier window).` };
     }
   }
 
@@ -217,7 +230,7 @@ export function counselBrief(r) {
     regime: r.regime ? { regime: r.regime.regime, trendEngineLong: r.regime.trendLong, volatilityHot: r.regime.hot } : null,
     superEnsemble: r.ensemble ? { yesVotes: r.ensemble.count, of: 3, detail: r.ensemble.text } : null,
     track: r.track ? { scoreStrategyPct: f(r.track.metrics.totalPct, 1), buyHoldPct: f(r.track.bh.totalPct, 1), unseenAfter: r.track.splitDate, unseenScoreStrategyPct: f(r.track.outSample.strat?.totalPct, 1), unseenBuyHoldPct: f(r.track.outSample.bh?.totalPct, 1), holdingNow: r.track.long } : null,
-    strategies: r.poll ? { holding: r.poll.longCount, of: r.poll.total, list: r.poll.rows.map((x) => `${x.name}: ${x.long ? 'in' : 'out'}, out-of-sample vs buy-and-hold ${x.oosEdgePct == null ? 'n/a' : `${x.oosEdgePct >= 0 ? '+' : ''}${x.oosEdgePct.toFixed(1)}%`}`) } : null,
+    strategies: r.poll ? { realityCheckP: r.poll.realityCheck ? Number(r.poll.realityCheck.p.toFixed(2)) : null, bestOnNewestData: r.poll.realityCheck?.bestName ?? null, holding: r.poll.longCount, of: r.poll.total, list: r.poll.rows.map((x) => `${x.name}: ${x.long ? 'in' : 'out'}, out-of-sample vs buy-and-hold ${x.oosEdgePct == null ? 'n/a' : `${x.oosEdgePct >= 0 ? '+' : ''}${x.oosEdgePct.toFixed(1)}%`}`) } : null,
     plan: r.plan ? { entry: f(r.plan.entry), stop: f(r.plan.stop), target: f(r.plan.target), rewardR: r.plan.rewardR, shares: r.plan.shares, riskDollars: f(r.plan.risk, 0), riskPctOfAccount: r.plan.riskPct, volatilityScaling: f(r.plan.volScale) } : null,
     warnings: r.warnings,
   };
