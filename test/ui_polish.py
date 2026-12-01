@@ -6,9 +6,9 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 errors = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
-    page = b.new_page(viewport={"width": 1440, "height": 900})
+    page = b.new_page(bypass_csp=True, viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route("**/unpkg.com/**", lambda r: r.abort()); page.route("**/fonts.g*/**", lambda r: r.abort())
+    page.route("**/vendor/lightweight-charts*", lambda r: r.abort()); page.route("**/fonts.g*/**", lambda r: r.abort())
     page.goto(BASE + "/?notour", wait_until="networkidle")
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.click("[data-ui-theme]")

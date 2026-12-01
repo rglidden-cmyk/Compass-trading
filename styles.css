@@ -1,4 +1,12 @@
 /* Compass: a quiet, dense, terminal-grade look. Neutral greys, one accent, hairlines, tabular numbers. */
+
+/* IBM Plex, self-hosted latin subsets (SIL OFL, vendor/fonts/OFL-IBM-Plex.txt). swap: text shows at once in a fallback. */
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url(/vendor/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url(/vendor/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url(/vendor/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url(/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap; src: url(/vendor/fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2"); }
 :root {
   --bg: #0b0b0c; --panel: #111113; --panel2: #18181b; --line: #26262b; --line2: #34343a; --text: #e9e9ea; --muted: #8a8a93;
   --accent: #ff9f1a; --blue: #6aa8ff; --up: #26a69a; --down: #ef5350; --warn: #e0a43a;
@@ -259,7 +267,10 @@ td.tick-up { animation: tickUp 1.2s ease-out; } td.tick-down { animation: tickDo
 .strip-item { display: flex; gap: 8px; align-items: baseline; flex: 0 0 auto; background: transparent; border: none; border-right: 1px solid var(--line); border-radius: 0; padding: 4px 14px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .strip-item:hover { background: var(--panel2); }
 .strip-item b { color: var(--text); font-weight: 500; }
-.strip-item [data-px] { color: var(--text); font-variant-numeric: tabular-nums; }
+.strip-item [data-px] { color: var(--text); font-variant-numeric: tabular-nums; min-width: 6ch; text-align: right; }
+.strip-item [data-ch] { min-width: 6.5ch; } /* fixed widths: prices arriving never shift the strip */
+/* The Simple stock card loads after first paint; reserving its height keeps the page from jumping (CLS). */
+.simple [data-stock] { min-height: 430px; }
 .strip-item .pos { color: var(--up); } .strip-item .neg { color: var(--down); }
 
 /* status bar */
@@ -308,7 +319,7 @@ body.has-statusbar .toast { bottom: 36px; }
   /* Simple: one column, the stock card first. */
   .simple > .stack:first-child { display: flex; flex-direction: column; gap: 8px; }
   .simple > .stack:first-child > * + * { margin-top: 0; }
-  .simple [data-stock] { order: -1; }
+  .simple [data-stock] { order: -1; min-height: 500px; }
   .view { padding: 8px; }
 
   /* Terminal: a swipeable stack of full-width panels with position dots. */

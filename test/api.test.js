@@ -186,3 +186,38 @@ test('ask: disabled without key, grounded call and daily cap with key', async ()
   assert.ok(calls.filter((u) => u.includes('anthropic')).length === 2);
   delete process.env.ANTHROPIC_API_KEY;
 });
+
+test('ask limits: shared Upstash counters when configured, hashed IPs, memory fallback when it is down', async () => {
+  const { allow, askStore } = await import('../api/ask.js');
+  process.env.ASK_DAILY_LIMIT = '2';
+  process.env.ASK_GLOBAL_DAILY_LIMIT = '500';
+  process.env.UPSTASH_REDIS_REST_URL = 'https://example.upstash.io/';
+  process.env.UPSTASH_REDIS_REST_TOKEN = 'tok';
+  assert.equal(askStore(), 'upstash');
+  const db = new Map();
+  const seen = [];
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(String(url), 'https://example.upstash.io/pipeline');
+    assert.equal(opts.headers.Authorization, 'Bearer tok');
+    const cmds = JSON.parse(opts.body);
+    seen.push(...cmds.map((c) => c[1]));
+    return json(cmds.map(([op, key]) => ({ result: op === 'INCR' ? db.set(key, (db.get(key) || 0) + 1).get(key) : 1 })));
+  };
+  const day = new Date('2026-11-30T12:00:00Z');
+  assert.equal(await allow('9.9.9.9', day), true);
+  assert.equal(await allow('9.9.9.9', day), true);
+  assert.equal(await allow('9.9.9.9', day), false, 'third question of the day is refused');
+  assert.equal(await allow('8.8.8.8', day), true, 'another visitor has their own count');
+  assert.ok(seen.every((k) => k.startsWith('compass:ask:2026-11-30:')));
+  assert.ok(!seen.some((k) => k.includes('9.9.9.9')), 'raw IPs are never stored');
+  assert.equal(db.get('compass:ask:2026-11-30:global'), 4);
+  globalThis.fetch = async () => json({}, false, 500);
+  assert.equal(await allow('7.7.7.7', day), true, 'falls back to this server\'s own counts when Upstash is down');
+  delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  assert.equal(askStore(), 'memory');
+  const st = fakeRes();
+  status(req('/api/status'), st);
+  assert.equal(st.body.version, 'beta-0.8');
+  assert.equal(st.body.askLimitStore, 'memory');
+  assert.ok(!JSON.stringify(st.body).includes('tok'));
+});

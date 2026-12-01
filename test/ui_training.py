@@ -9,10 +9,10 @@ ANSWERS_W1 = [1, 0, 2]
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
-    page = b.new_page(viewport={"width": 1440, "height": 900})
+    page = b.new_page(bypass_csp=True, viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     page.on("console", lambda m: m.type == "error" and "ERR_FAILED" not in m.text and "ERR_TUNNEL" not in m.text and errors.append(f"console: {m.text}"))
-    page.route("**/unpkg.com/**", lambda r: r.abort())
+    page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
     page.goto(BASE + "/?notour", wait_until="networkidle")
     assert "Lv 1" in page.inner_text("#xpBadge")
     assert "Week 1: How markets work" in page.inner_text(".simple")

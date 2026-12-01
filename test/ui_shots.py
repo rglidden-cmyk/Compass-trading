@@ -8,7 +8,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 BLOCK = "--block-cdn" in sys.argv
 W, H = (390, 844) if "--mobile" in sys.argv else (1440, 900)
 errors = []
-IGNORE = ("Failed to load resource", "fonts.g", "unpkg.com")
+IGNORE = ("Failed to load resource", "fonts.g", "lightweight-charts")
 
 
 def settle(page, ms=900):
@@ -23,8 +23,11 @@ with sync_playwright() as p:
         page = ctx.new_page()
         page.on("console", lambda m: errors.append(f"{theme} console: {m.text}") if m.type == "error" and not any(x in m.text for x in IGNORE) else None)
         page.on("pageerror", lambda e: errors.append(f"{theme} pageerror: {e}"))
+        # This suite runs with the real Content-Security-Policy on: any violation fails it.
+        page.expose_function("cspViolation", lambda d: errors.append(f"{theme} CSP violation: {d}"))
+        page.add_init_script("document.addEventListener('securitypolicyviolation', (e) => window.cspViolation(e.violatedDirective + ' ' + e.blockedURI))")
         if BLOCK:
-            page.route("**/unpkg.com/**", lambda r: r.abort())
+            page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
         page.goto(BASE + "/?notour", wait_until="networkidle")
         settle(page)
         shot = lambda name: page.screenshot(path=f"{OUT}/{theme}_{name}.png")

@@ -1,5 +1,8 @@
 // GET /api/status -> which data sources are switched on (never returns key values).
 import { hasAlpaca, hasAnthropic, send } from './_lib.js';
+import { askStore } from './ask.js';
+
+export const VERSION = 'beta-0.8';
 
 export default function handler(req, res) {
   send(res, 200, {
@@ -7,6 +10,7 @@ export default function handler(req, res) {
     ask: hasAnthropic(),
     fundamentals: 'sec-edgar',
     askDailyLimit: Number(process.env.ASK_DAILY_LIMIT || 10),
-    version: 'beta-0.1',
+    askLimitStore: askStore(), // 'upstash' (shared across servers) or 'memory' (per server process)
+    version: VERSION,
   });
 }

@@ -1,0 +1,29 @@
+// Runs Strategy Lab backtests off the main thread so the page never freezes on 10 years of data.
+import { backtest, splitTest } from './strategies.js';
+
+/** The work itself, shared with the main-thread fallback. */
+export function runJob(job) {
+  if (job.type === 'run') {
+    const short = 'Not enough history for these settings. Choose a longer period or shorter averages.';
+    let res;
+    try { res = backtest(job.bars, job.key, job.params, job.opt); } catch (e) { throw e instanceof TypeError ? new Error(short) : e; }
+    if (res.start >= job.bars.length - 20) throw new Error(short);
+    return { res, split: splitTest(job.bars, res) };
+  }
+  if (job.type === 'multi') {
+    return {
+      rows: job.list.map(({ s, bars, err }) => {
+        if (err || !bars) return { s, err: true };
+        try { const r = backtest(bars, job.key, job.params, job.opt); return { s, m: r.metrics, h: r.bhMetrics }; } catch { return { s, err: true }; }
+      }),
+    };
+  }
+  throw new Error('Unknown job');
+}
+
+if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof self.postMessage === 'function') {
+  self.onmessage = (e) => {
+    const { id, job } = e.data;
+    try { self.postMessage({ id, ok: true, out: runJob(job) }); } catch (err) { self.postMessage({ id, ok: false, error: err.message }); }
+  };
+}

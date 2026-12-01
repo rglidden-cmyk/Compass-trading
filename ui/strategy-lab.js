@@ -1,4 +1,5 @@
-import { STRATEGIES, backtest, splitTest, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
+import { STRATEGIES, verdict, RULE_INDICATORS, RULE_OPS } from '../strategies.js';
+import { runBacktestJob } from './btworker.js';
 import { clearCharts, svgLine, makeChart, addCandles, describeChart, C } from './charts.js';
 import { bars } from './data.js';
 import { PANELS } from './panels/registry.js';
@@ -73,9 +74,8 @@ PANELS.BT = async function BT(body, sym) {
       const d = await bars(s, fd.get('range'));
       const key = fd.get('strategy');
       const params = readParams(fd);
-      const res = backtest(d.bars, key, params, { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) });
-      if (res.start >= d.bars.length - 20) throw new Error('Not enough history for these settings. Choose a longer period or shorter averages.');
-      const split = splitTest(d.bars, res);
+      // The backtest runs in a Web Worker, so a 10-year test never freezes the page.
+      const { res, split } = await runBacktestJob({ type: 'run', bars: d.bars, key, params, opt: { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) } });
       live.bt = { sym: s, bars: d.bars, res, split, demo: d.demo };
       msg.textContent = '';
       S.missions.bt = true; save();
@@ -93,15 +93,14 @@ PANELS.BT = async function BT(body, sym) {
     const out = $('[data-btout]', body);
     clearCharts(out);
     out.innerHTML = '<div class="card"><p class="muted">Testing on 10 stocks…</p></div>';
-    const rows = [];
-    for (const s of pool) {
-      msg.textContent = `Testing ${s} (${rows.length + 1}/10)…`;
-      try {
-        const d = await bars(s, fd.get('range'));
-        const r = backtest(d.bars, key, params, { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) });
-        rows.push({ s, m: r.metrics, h: r.bhMetrics });
-      } catch { rows.push({ s, err: true }); }
-    }
+    // Fetch all 10 in parallel, then backtest them together in the worker.
+    msg.textContent = 'Loading 10 stocks…';
+    const list = await Promise.all(pool.map((s) => bars(s, fd.get('range')).then((d) => ({ s, bars: d.bars }), () => ({ s, err: true }))));
+    msg.textContent = 'Testing…';
+    let rows;
+    try {
+      ({ rows } = await runBacktestJob({ type: 'multi', list, key, params, opt: { costBps: Number(fd.get('cost')), stopPct: Number(fd.get('stop')) } }));
+    } catch (ex) { msg.textContent = ex.message; return; }
     msg.textContent = '';
     const ok = rows.filter((r) => !r.err);
     if (ok.length) track({ type: 'backtest', key, multi: true });

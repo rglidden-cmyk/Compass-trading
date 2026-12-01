@@ -1,1 +1,1 @@
-{"name":"compass-beta","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js"},"engines":{"node":"22.x"},"devDependencies":{"axe-core":"^4.14.1"}}
+{"name":"compass-beta","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test test/*.test.js"},"engines":{"node":">=22"},"devDependencies":{"axe-core":"^4.14.1"}}

@@ -4,14 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#070708" />
-  <script>try{var u=JSON.parse(localStorage.getItem("compass-ui-v1")||"{}");document.documentElement.dataset.theme=u.theme==="light"?"light":"dark";document.documentElement.dataset.density=u.density==="comfortable"?"comfortable":"compact";}catch(e){}</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <script src="/boot.js"></script>
   <title>Compass Terminal (Beta)</title>
   <meta name="description" content="A Bloomberg-style trading console for beginners, with TradingView-style charts, Robinhood-simple paper trading and a teacher on every screen." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="preload" href="/vendor/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
-  <script defer src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <!-- Self-hosted TradingView Lightweight Charts 4.2.0 (Apache 2.0, vendor/LICENSE-lightweight-charts.txt). -->
+  <script defer src="/vendor/lightweight-charts.standalone.production.js"></script>
   <script type="module" src="/main.js"></script>
 </head>
 <body>

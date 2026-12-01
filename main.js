@@ -4,7 +4,6 @@ import { updateXpBadge } from './ui/academy.js';
 import { initCmdline } from './ui/cmdline.js';
 import { refreshLive } from './ui/live.js';
 import { closeModal, lesson } from './ui/nav.js';
-import { stepReplay } from './ui/replay.js';
 import { toast, initShell } from './ui/shell.js';
 import { initTheme } from './ui/theme.js';
 import { initAlerts } from './ui/alerts.js';
@@ -15,9 +14,8 @@ import { $, esc } from './ui/util.js';
 import { renderView } from './ui/views.js';
 import './ui/panels/market.js';
 import './ui/panels/trading.js';
-import './ui/panels/learn.js';
-import './ui/drills.js';
-import './ui/strategy-lab.js';
+import './ui/panels/info.js';
+// Replay, Strategy Lab, the Academy and Drills load on first use (see ui/panels/registry.js).
 
 async function boot() {
   initKeyboard();
@@ -48,7 +46,7 @@ async function boot() {
     if (typing) return;
     if (e.key === 'ArrowRight' && live.rp?.body && !$('#modal').classList.contains('hidden') && !live.rp.finished) {
       e.preventDefault();
-      stepReplay(live.rp.body, live.rp, e.shiftKey ? 10 : 1);
+      live.stepReplay?.(live.rp.body, live.rp, e.shiftKey ? 10 : 1); // set by ui/replay.js once a replay is open
       return;
     }
     if (e.key === '/') { e.preventDefault(); cmd.focus(); }

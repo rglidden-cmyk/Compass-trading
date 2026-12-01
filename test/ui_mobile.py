@@ -34,11 +34,11 @@ def targets_ok(page, where):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     for theme in ("dark", "light"):
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
+        ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         ctx.add_init_script(f"localStorage.setItem('compass-ui-v1', JSON.stringify({{theme: '{theme}'}})); localStorage.setItem('compass-tour-v1', 'true');")
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-        page.route("**/unpkg.com/**", lambda r: r.abort())
+        page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
         page.goto(BASE + "/?notour", wait_until="networkidle")
         shot = lambda name: page.screenshot(path=f"{OUT}/m_{theme}_{name}.png")
 

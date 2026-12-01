@@ -8,9 +8,9 @@ errors = []
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
-    page = b.new_page(viewport={"width": 1440, "height": 900})
+    page = b.new_page(bypass_csp=True, viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-    page.route("**/unpkg.com/**", lambda r: r.abort())
+    page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
     page.goto(BASE + "/?notour", wait_until="networkidle")
 
     page.click("[data-bt]")
@@ -38,8 +38,8 @@ with sync_playwright() as p:
     page.wait_for_selector("[data-bt] [name='enak']")
     page.select_option("[data-bt] [name='range']", "5Y")
     page.click("[data-bt] button.primary")
-    page.wait_for_selector("text=Honesty check", timeout=15000)
-    assert "Build your own rule" in page.inner_text("[data-btout]")
+    # Wait for the new result itself: the previous one also says "Honesty check".
+    page.wait_for_function("document.querySelector('[data-btout]').innerText.includes('Build your own rule')", timeout=15000)
 
     # Robustness across 10 stocks
     page.click("[data-multi]")

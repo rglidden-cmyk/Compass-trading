@@ -1,5 +1,6 @@
 // POST /api/ask  { question, symbol?, context? }  -> educational answer grounded in market data.
 // Needs ANTHROPIC_API_KEY. Capped per visitor and globally per day to keep beta costs near zero.
+import { createHash } from 'node:crypto';
 import { hasAnthropic, cleanSymbol, send } from './_lib.js';
 import { getSnapshots, getNews } from './market.js';
 
@@ -7,11 +8,37 @@ const PER_USER = () => Number(process.env.ASK_DAILY_LIMIT || 10);
 const GLOBAL = () => Number(process.env.ASK_GLOBAL_DAILY_LIMIT || 500);
 const MODEL = () => process.env.ASK_MODEL || 'claude-haiku-5-5';
 
-// Best-effort counters (per warm instance). Upgrade to a shared store (e.g. Upstash/Vercel KV) after the beta.
+// Daily caps. With UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN set, the counts live in Upstash Redis
+// (free tier), so they hold across restarts and server instances. Otherwise each server process counts on its
+// own, which is fine for one small server. Visitor IPs are hashed before they're used as keys.
 const counters = { day: '', global: 0, byIp: new Map() };
+export const askStore = () => (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN ? 'upstash' : 'memory');
+const ipKey = (ip) => createHash('sha256').update(`compass|${ip}`).digest('hex').slice(0, 20);
 
-export function allow(ip, now = new Date()) {
+async function sharedCounts(day, ip) {
+  const user = `compass:ask:${day}:ip:${ipKey(ip)}`;
+  const all = `compass:ask:${day}:global`;
+  const r = await fetch(`${process.env.UPSTASH_REDIS_REST_URL.replace(/\/$/, '')}/pipeline`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.UPSTASH_REDIS_REST_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify([['INCR', user], ['EXPIRE', user, '172800'], ['INCR', all], ['EXPIRE', all, '172800']]),
+  });
+  if (!r.ok) throw new Error(`Upstash ${r.status}`);
+  const out = await r.json();
+  const u = Number(out?.[0]?.result), g = Number(out?.[2]?.result);
+  if (!Number.isFinite(u) || !Number.isFinite(g)) throw new Error('Upstash bad reply');
+  return { user: u, global: g };
+}
+
+/** True if this visitor may ask another question today (UTC day). Counts the question when it returns true. */
+export async function allow(ip, now = new Date()) {
   const day = now.toISOString().slice(0, 10);
+  if (askStore() === 'upstash') {
+    try {
+      const c = await sharedCounts(day, ip);
+      return c.user <= PER_USER() && c.global <= GLOBAL();
+    } catch { /* the shared store is down: fall back to this server's own counts */ }
+  }
   if (counters.day !== day) {
     counters.day = day;
     counters.global = 0;
@@ -37,7 +64,7 @@ Rules:
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
   if (!hasAnthropic()) {
-    return send(res, 200, { answer: 'ASK is not switched on yet. The site owner needs to add an ANTHROPIC_API_KEY in Vercel. Meanwhile, try LEARN or HELP.', disabled: true });
+    return send(res, 200, { answer: 'ASK is not switched on yet. The site owner needs to set ANTHROPIC_API_KEY on the server. Meanwhile, try LEARN or HELP.', disabled: true });
   }
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
@@ -50,7 +77,7 @@ export default async function handler(req, res) {
   if (!question) return send(res, 400, { error: 'Empty question' });
 
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-  if (!allow(ip)) return send(res, 429, { error: `Daily ASK limit reached (${PER_USER()} per person in the beta). It resets at midnight UTC.` });
+  if (!(await allow(ip))) return send(res, 429, { error: `Daily ASK limit reached (${PER_USER()} per person in the beta). It resets at midnight UTC.` });
 
   const symbol = cleanSymbol(body.symbol);
   const data = { symbol: symbol || null };

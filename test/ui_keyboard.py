@@ -1,4 +1,4 @@
-﻿"""Keyboard-only browser test: no mouse at all. Places a paper trade, steps a replay, passes a quiz,
+"""Keyboard-only browser test: no mouse at all. Places a paper trade, steps a replay, passes a quiz,
 and opens and closes the alerts popover. Run the dev server first: node test/devserver.js 3123"""
 import os, sys
 from playwright.sync_api import sync_playwright
@@ -33,12 +33,12 @@ def command(page, text):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
-    page = b.new_page(viewport={"width": 1440, "height": 900})
+    page = b.new_page(bypass_csp=True, viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     sec_502 = []  # SEC EDGAR can be unreachable from test machines; the spec lists that 502 as expected
     page.on("response", lambda r: r.status == 502 and "/api/fundamentals" in r.url and sec_502.append(r.url))
     page.on("console", lambda m: m.type == "error" and "ERR_FAILED" not in m.text and "ERR_TUNNEL" not in m.text and not ("502" in m.text and sec_502) and errors.append(f"console: {m.text}"))
-    page.route("**/unpkg.com/**", lambda r: r.abort())
+    page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
     page.goto(BASE + "/?notour", wait_until="networkidle")
 
     # 0) The first Tab lands on the skip link, and it moves focus to the main view

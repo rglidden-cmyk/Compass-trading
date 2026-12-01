@@ -12,12 +12,12 @@ V1 = [{"id": 1700000000000, "sym": "MSFT", "dir": "above", "px": 99999, "done": 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     for theme, cdn in (("dark", False), ("light", True)):
-        ctx = b.new_context(viewport={"width": 1440, "height": 900})
+        ctx = b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
         ctx.add_init_script(f"if (!sessionStorage.getItem('seeded')) {{ sessionStorage.setItem('seeded', '1'); localStorage.setItem('compass-alerts-v1', {json.dumps(json.dumps(V1))}); localStorage.setItem('compass-ui-v1', JSON.stringify({{theme: '{theme}'}})); localStorage.setItem('compass-tour-v1', 'true'); }}")
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         if not cdn:
-            page.route("**/unpkg.com/**", lambda r: r.abort())
+            page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
         page.goto(BASE + "/?notour", wait_until="networkidle")
 
         # 1) Beta 0.7 alerts migrate to v2; the old key is left readable

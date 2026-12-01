@@ -2,7 +2,8 @@ import { CODES, parseCommand } from '../core.js';
 import { clearCharts } from './charts.js';
 import { hideSuggest } from './cmdline.js';
 import { PANELS } from './panels/registry.js';
-import { stopReplayTimer } from './replay.js';
+/** Stop a running replay's playback timer (kept here so closing a modal never loads the Replay module). */
+const stopReplayTimer = () => { if (live.rp?.timer) { clearInterval(live.rp.timer); live.rp.timer = null; } };
 import { toast } from './shell.js';
 import { S, live, save } from './state.js';
 import { $, esc } from './util.js';

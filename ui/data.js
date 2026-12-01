@@ -1,18 +1,22 @@
 import { equity } from '../core.js';
+import { createCachedFetch } from '../fetchcache.js';
+import { idbStore } from './idb.js';
 import { S, live, save } from './state.js';
 import { $, money } from './util.js';
 
 // ------------------------------------------------------------------ data
-export const cache = new Map();
-export async function api(path, ttl = 15000) {
-  const hit = cache.get(path);
-  if (hit && Date.now() - hit.t < ttl) return hit.v;
-  const r = await fetch('/api/' + path);
-  const v = await r.json().catch(() => ({ error: 'Bad response' }));
-  if (!r.ok || v.error) throw new Error(v.error || `HTTP ${r.status}`);
-  cache.set(path, { t: Date.now(), v });
-  return v;
-}
+// Memory cache + in-flight de-duplication for every API call; price bars also persist in IndexedDB.
+const http = createCachedFetch({
+  store: idbStore(),
+  async fetchJson(path) {
+    const r = await fetch('/api/' + path);
+    const v = await r.json().catch(() => ({ error: 'Bad response' }));
+    if (!r.ok || v.error) throw new Error(v.error || `HTTP ${r.status}`);
+    return v;
+  },
+});
+export const cache = http.mem;
+export const api = (path, ttl = 15000, persist = false) => http.get(path, ttl, { persist });
 export async function quotes(symbols) {
   const list = [...new Set(symbols.filter(Boolean))];
   if (!list.length) return {};
@@ -28,7 +32,7 @@ export async function quotes(symbols) {
   }
   return out;
 }
-export const bars = (sym, range) => api(`market?fn=bars&symbol=${encodeURIComponent(sym)}&range=${range}`, range === '1D' || range === '5D' ? 30000 : 300000);
+export const bars = (sym, range) => api(`market?fn=bars&symbol=${encodeURIComponent(sym)}&range=${range}`, range === '1D' || range === '5D' ? 30000 : 300000, true);
 export const news = (syms) => api('market?fn=news&symbols=' + encodeURIComponent(syms.join(',')), 60000);
 export const fundamentals = (sym) => api('fundamentals?symbol=' + encodeURIComponent(sym), 3600000);
 export const chg = (s) => (s && s.prevClose ? ((s.price / s.prevClose) - 1) * 100 : null);

@@ -38,11 +38,11 @@ def cmd(page, text):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     for theme in ("dark", "light"):
-        ctx = b.new_context(viewport={"width": 1440, "height": 900})
+        ctx = b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
         ctx.add_init_script(f"localStorage.setItem('compass-ui-v1', JSON.stringify({{theme: '{theme}'}}));")
         page = ctx.new_page()
         if BLOCK:
-            page.route("**/unpkg.com/**", lambda r: r.abort())
+            page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
         # First-run tour (shown once, before the tour key is set)
         page.goto(BASE + "/", wait_until="networkidle")
         if page.locator(".tour, [data-tour]").count():

@@ -1,0 +1,126 @@
+// Compass production server: static app + API routes, with security headers, gzip and caching.
+// Runs on any Node 22 host. Usage: npm start (PORT env or first argument, default 3000).
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+
+/** Content-Security-Policy: everything from this origin, no inline or eval scripts, no framing. */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'", // the app sets inline style="" attributes for bars and chart sizes
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy': CSP,
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+};
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+};
+const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt']);
+
+/**
+ * Only these public files are ever served: known asset types, no dot-paths (.env, .git), and nothing from
+ * server or test folders. Returns the absolute file path, or null.
+ */
+export function publicFile(urlPath, root = ROOT) {
+  let p;
+  try { p = decodeURIComponent(urlPath); } catch { return null; }
+  if (p === '/' || p === '') p = '/index.html';
+  if (!TYPES[extname(p)] || p.includes('\0')) return null;
+  const segs = p.split('/').filter(Boolean);
+  if (segs.some((s) => s.startsWith('.') || s === '..')) return null;
+  if (['api', 'test', 'node_modules'].includes(segs[0])) return null;
+  if (segs.length === 1 && /^(server|package|package-lock)\./.test(segs[0])) return null;
+  if (extname(p) === '.txt' && segs[0] !== 'vendor') return null; // licences only
+  const file = normalize(join(root, ...segs));
+  return file.startsWith(normalize(root.endsWith(sep) ? root : root + sep)) ? file : null;
+}
+
+/** Cache policy: the page always revalidates; vendored, versioned assets are cached for a week. */
+const cacheFor = (file) => (file.includes(`${sep}vendor${sep}`) ? 'public, max-age=604800' : 'no-cache');
+
+export async function loadRoutes() {
+  return {
+    '/api/market': (await import('./api/market.js')).default,
+    '/api/fundamentals': (await import('./api/fundamentals.js')).default,
+    '/api/ask': (await import('./api/ask.js')).default,
+    '/api/status': (await import('./api/status.js')).default,
+  };
+}
+
+export function createHandler(routes, root = ROOT) {
+  const gzCache = new Map();
+  return async function handle(req, res) {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+    const path = new URL(req.url, 'http://x').pathname;
+    if (routes[path]) {
+      // Compress larger JSON answers (price history can be hundreds of KB).
+      if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+        const end = res.end.bind(res);
+        res.end = (body, ...rest) => {
+          if (body && !res.headersSent && Buffer.byteLength(body) > 1024) {
+            const z = gzipSync(body);
+            res.setHeader('Content-Encoding', 'gzip');
+            res.setHeader('Vary', 'Accept-Encoding');
+            res.setHeader('Content-Length', z.length);
+            return end(z, ...rest);
+          }
+          return end(body, ...rest);
+        };
+      }
+      if (req.method === 'POST') {
+        const chunks = [];
+        let size = 0;
+        for await (const c of req) { size += c.length; if (size > 64 * 1024) { res.statusCode = 413; return res.end('{"error":"Too large"}'); } chunks.push(c); }
+        try { req.body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { req.body = {}; }
+      }
+      return routes[path](req, res);
+    }
+    const file = publicFile(path, root);
+    if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) { res.statusCode = 404; return res.end('Not found'); }
+    try {
+      const st = await stat(file);
+      const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+      res.setHeader('ETag', etag);
+      res.setHeader('Cache-Control', cacheFor(file));
+      res.setHeader('Content-Type', TYPES[extname(file)]);
+      if (req.headers['if-none-match'] === etag) { res.statusCode = 304; return res.end(); }
+      let data = await readFile(file);
+      res.setHeader('Vary', 'Accept-Encoding');
+      if (COMPRESS.has(extname(file)) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+        const key = `${file}|${etag}`;
+        if (!gzCache.has(key)) gzCache.set(key, gzipSync(data, { level: 9 }));
+        data = gzCache.get(key);
+        res.setHeader('Content-Encoding', 'gzip');
+      }
+      res.setHeader('Content-Length', data.length);
+      res.end(req.method === 'HEAD' ? undefined : data);
+    } catch { res.statusCode = 404; res.end('Not found'); }
+  };
+}
+
+const isMain = process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv[1]);
+if (isMain) {
+  const port = Number(process.env.PORT || process.argv[2] || 3000);
+  const handler = createHandler(await loadRoutes());
+  http.createServer(handler).listen(port, () => console.log(`Compass on http://localhost:${port}`));
+}

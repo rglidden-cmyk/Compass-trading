@@ -10,6 +10,8 @@ import { MYSTERY_POOL, S, live, save } from './state.js';
 import { $, esc, money, num, pct, signed, term } from './util.js';
 
 // ------------------------------------------------------------------ Replay: practice on the past
+live.stepReplay = (...a) => stepReplay(...a); // lets the global arrow-key handler step without importing this module up front
+
 PANELS.REPLAY = async function REPLAY(body, sym) {
   stopReplayTimer();
   live.rp = null;
@@ -74,7 +76,7 @@ export async function startReplay({ sym, mystery, kind, date }) {
   if (kind === 'day') {
     for (let tries = 0; tries < 6; tries++) {
       day = date && tries === 0 ? date : randomPastTradingDay();
-      const d = await api(`market?fn=bars&symbol=${sym}&day=${day}`, 86400000);
+      const d = await api(`market?fn=bars&symbol=${sym}&day=${day}`, 7 * 86400000, true); // past sessions never change
       if (d.bars.length >= 30) { bars = d.bars; demo = d.demo; break; }
       if (date) throw new Error(`No regular-session data for ${sym} on ${date} (weekend, holiday or before the data starts). Try another day.`);
     }

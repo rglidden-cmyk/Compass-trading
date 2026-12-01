@@ -24,11 +24,11 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     for theme in ("dark", "light"):
         for n in (0, 1, 30):
-            ctx = b.new_context(viewport={"width": 1440, "height": 900})
+            ctx = b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
             ctx.add_init_script(f"if (!sessionStorage.getItem('seeded')) {{ sessionStorage.setItem('seeded', '1'); localStorage.setItem('compass-beta-v1', {json.dumps(json.dumps(state(n)))}); localStorage.setItem('compass-ui-v1', JSON.stringify({{theme: '{theme}'}})); }}")
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-            page.route("**/unpkg.com/**", lambda r: r.abort())
+            page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
             if n == 0:
                 # No prices means no snapshot gets recorded, so this really is the zero-day state.
                 page.route("**/api/market?fn=snapshots*", lambda r: r.fulfill(status=502, body='{"error":"offline"}', content_type="application/json"))
