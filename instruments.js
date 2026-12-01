@@ -28,7 +28,8 @@ export function isFund(sym, fa) {
 const pctChange = (a, b) => (a != null && b != null && b !== 0 ? ((a - b) / Math.abs(b)) * 100 : null);
 
 /**
- * Financial rows for the FA table, newest year last. Each row: { key, label, term, kind: 'usd'|'pct'|'eps'|'x', values }.
+ * Financial rows for the FA table, newest year last. Each row: { key, label, term, kind, values }, where kind is
+ * 'usd', 'eps', 'x' (a multiple), 'pct' (a change: signed and coloured) or 'level' (a plain percentage like a margin).
  * Rows with no data in any year are dropped, so funds and odd filers don't show walls of dashes.
  */
 export function financialRows(years) {
@@ -38,14 +39,14 @@ export function financialRows(years) {
     { key: 'revenue', label: 'Revenue', term: 'revenue', kind: 'usd', values: ys.map((y) => y.revenue ?? null) },
     { key: 'revGrowth', label: 'Revenue growth', term: 'growth', kind: 'pct', values: ys.map((y, i) => (i ? pctChange(y.revenue, prev(i).revenue) : null)) },
     { key: 'netIncome', label: 'Net income', term: 'netincome', kind: 'usd', values: ys.map((y) => y.netIncome ?? null) },
-    { key: 'margin', label: 'Net margin', term: 'margin', kind: 'pct', values: ys.map((y) => (y.revenue > 0 && y.netIncome != null ? (y.netIncome / y.revenue) * 100 : null)) },
+    { key: 'margin', label: 'Net margin', term: 'margin', kind: 'level', values: ys.map((y) => (y.revenue > 0 && y.netIncome != null ? (y.netIncome / y.revenue) * 100 : null)) },
     { key: 'eps', label: 'EPS (diluted)', term: 'eps', kind: 'eps', values: ys.map((y) => y.eps ?? null) },
     { key: 'epsGrowth', label: 'EPS growth', term: 'growth', kind: 'pct', values: ys.map((y, i) => (i && prev(i).eps > 0 ? pctChange(y.eps, prev(i).eps) : null)) },
     { key: 'opCashFlow', label: 'Operating cash flow', term: 'opcf', kind: 'usd', values: ys.map((y) => (y.opCashFlow ? y.opCashFlow : null)) },
     { key: 'assets', label: 'Total assets', term: 'assets', kind: 'usd', values: ys.map((y) => y.assets ?? null) },
     { key: 'liabilities', label: 'Total liabilities', term: 'liabilities', kind: 'usd', values: ys.map((y) => y.liabilities ?? null) },
     { key: 'equity', label: 'Shareholder equity', term: 'equity', kind: 'usd', values: ys.map((y) => y.equity ?? null) },
-    { key: 'roe', label: 'Return on equity', term: 'roe', kind: 'pct', values: ys.map((y) => (y.equity > 0 && y.netIncome != null ? (y.netIncome / y.equity) * 100 : null)) },
+    { key: 'roe', label: 'Return on equity', term: 'roe', kind: 'level', values: ys.map((y) => (y.equity > 0 && y.netIncome != null ? (y.netIncome / y.equity) * 100 : null)) },
     { key: 'de', label: 'Liabilities to equity', term: 'leverage', kind: 'x', values: ys.map((y) => (y.equity > 0 && y.liabilities != null ? y.liabilities / y.equity : null)) },
   ];
   return { years: ys.map((y) => y.year), rows: rows.filter((r) => r.values.some((v) => v != null && Number.isFinite(v))) };

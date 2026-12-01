@@ -26,7 +26,7 @@ test('status reports demo mode with no keys, never leaks values', () => {
 test('market: demo bars, snapshots, news and movers', async () => {
   for (const [url, check] of [
     ['/api/market?fn=bars&symbol=AAPL&range=1Y', (b) => { assert.equal(b.demo, true); assert.ok(b.bars.length > 200); assert.ok(b.bars.every((x) => x.h >= Math.max(x.o, x.c) && x.l <= Math.min(x.o, x.c))); }],
-    ['/api/market?fn=bars&symbol=AAPL&range=1D', (b) => { assert.equal(b.timeframe, '5Min'); assert.ok(b.bars.length >= 30); }],
+    ['/api/market?fn=bars&symbol=AAPL&range=1D', (b) => { assert.equal(b.timeframe, '5Min'); assert.ok(b.bars.length >= 1 && b.bars.length <= 78, 'one session'); assert.equal(new Set(b.bars.map((x) => x.t.slice(0, 10))).size, 1, 'only the latest session'); }],
     ['/api/market?fn=snapshots&symbols=AAPL,MSFT', (b) => { assert.equal(b.snapshots.length, 2); assert.ok(b.snapshots[0].price > 0); }],
     ['/api/market?fn=news&symbols=AAPL', (b) => assert.ok(b.news[0].headline.startsWith('[DEMO]'))],
     ['/api/market?fn=movers', (b) => { assert.equal(b.gainers.length, 5); assert.ok(b.gainers[0].percent_change >= b.losers[0].percent_change); }],
@@ -112,7 +112,10 @@ test('demo prices: realistic levels, one consistent history, intraday that match
   const partial = demoDayBars('AAPL', '2026-11-30', midday);
   assert.equal(partial.length, 30, '9:30 to 12:00 is 30 finished bars');
   assert.equal(live.price, partial.at(-1).c);
-  assert.equal(live.prevClose, demoBars('AAPL', '1Day', 1, midday)[0].c);
+  const daily = demoBars('AAPL', '1Day', 2, midday);
+  assert.equal(daily[1].t.slice(0, 10), '2026-11-30', "today's unfinished bar comes last during a session");
+  assert.equal(daily[1].c, live.price, 'so the daily chart ends at the live quote');
+  assert.equal(live.prevClose, daily[0].c);
 });
 
 test('market: rejects bad input', async () => {

@@ -112,7 +112,13 @@ All are long-only and fully invested when in a trade. Each decides at a day's cl
 
 ### Demo data
 
-Without market data keys, prices come from a seeded random walk. The seed is a hash of the symbol, the generator is mulberry32, and daily returns are Gaussian with a drift of 0.04% and a volatility of 1.2% to 3.1% depending on the symbol. Bars fall only on NYSE trading days and inside the real session. The same symbol always gives the same prices.
+Without market data keys, prices come from a seeded random walk:
+
+- **One history per symbol.** Each symbol has a single daily history from January 2010 to today, seeded by a hash of the symbol (mulberry32 generator). Daily returns are Gaussian with a drift of 0.04% and a volatility of 1.2% to 3.1% depending on the symbol, plus a small overnight gap.
+- **Realistic levels.** The history is scaled so it passes through an approximate real price level for that symbol on 27 November 2026 (`DEMO_REF` in `api/_lib.js`). These are sensible levels, not live quotes.
+- **Every range is a slice.** 1D through MAX all come from that one history, so charts, quotes and Replay always agree. During a session, today's unfinished bar comes last, as with real data.
+- **Intraday bars.** Each session's 5-minute bars are a random bridge from that day's open to its close, kept inside its high and low, with busier opens and closes.
+- **Real calendar.** Bars fall only on NYSE trading days and inside the real session hours. The same symbol and moment always give the same prices.
 
 ## The Compass Composite
 
@@ -136,8 +142,8 @@ Every setting is editable in Strategy Lab. Every trade explains its votes, for e
 
 **How well it holds up.** These are measured results, not a promise:
 
-- **On demo SPY.** Run with `npm run bench`, 2012–2026, 5 bps per side: +520% vs +359% for buy-and-hold, worst drop 54% vs 61.5%, Sharpe 0.60 vs 0.48.
-- **Across 40 simulated stocks and ETFs.** It beat buy-and-hold's return on only 13 of 40, so the SPY result above was largely luck. It had a smaller worst drop on 28 of 40, cutting it by 6.2 points on average, at a cost of about 1.9 points of yearly return. That return cost is the smallest of the trend rules tested (the golden cross cost 3.8 points and Faber timing 3.7).
+- **On demo SPY.** Run with `npm run bench`, 2012–2026, 5 bps per side: +1,390% vs +2,221% for buy-and-hold, worst drop 50.8% vs 57.0%, Sharpe 0.83 vs 0.82. It gave up return to soften the worst fall, with about the same return per unit of risk.
+- **Across 40 simulated stocks and ETFs.** It beat buy-and-hold's return on only 8 of 40. It had a smaller worst drop on 25 of 40, cutting it by 4.9 points on average, at a cost of about 3.4 points of yearly return. That return cost is the smallest of the trend rules tested: the golden cross and Faber timing each cost 4.5 points, and 12-month momentum 4.9.
 - **What that means.** Demo prices are random walks with no trends to find, so the composite can't show a real edge on them. What these runs show is the property it was built for: it gets out during long, rough declines, and that costs some return in calm, rising markets.
 - **On real prices.** Add Alpaca keys and run `npm run bench` (or `npm run bench -- QQQ`), then use Strategy Lab's 10-stock test.
 
@@ -157,7 +163,7 @@ With no keys set, Compass runs in **demo mode**: simulated, clearly labelled pri
 
 ## Switch on real data and ASK
 
-Set these as environment variables on the server, then restart it. Keys stay on the server; the browser never sees them, and `/api/status` only reports which sources are on.
+The easy way: copy `.env.example` to `.env` in the project folder, fill in the keys you have, and run `npm start`. `.env` is git-ignored, so keys never reach GitHub. On a hosting service, set the same names as environment variables instead; real environment variables win over the file. Keys stay on the server; the browser never sees them, and `/api/status` only reports which sources are on.
 
 | Variable | Where to get it | Needed for |
 | --- | --- | --- |
@@ -183,13 +189,13 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 83 unit tests
+npm test             # 87 unit tests
+npm run test:ui      # all 16 Playwright suites, against a temporary server that stops when they finish
+npm run test:ui -- ui_mobile   # just the suites whose name matches
 npm run bench        # every strategy on 10 years of SPY (real prices with Alpaca keys, otherwise demo)
-node test/devserver.js 3123 &
-for t in test/ui_*.py; do python3 "$t" http://localhost:3123 /tmp; done   # 15 Playwright suites
 ```
 
-On Windows (PowerShell) with uv: set `$env:CHROME="C:\Program Files\Google\Chrome\Application\chrome.exe"`, then run `foreach ($t in Get-ChildItem test\ui_*.py) { uv run --with playwright python $t.FullName http://localhost:3123 $env:TEMP }`. The suites read the Chrome path from `CHROME` (default `/usr/bin/google-chrome`).
+The browser suites need Python with Playwright (`npm run test:ui` uses `uv` automatically if it's installed) and Chrome. Set `CHROME` to Chrome's path if it isn't `/usr/bin/google-chrome`; on Windows that's `$env:CHROME="C:\Program Files\Google\Chrome\Application\chrome.exe"`. Tests always run on demo data, even if you have a `.env` with real keys.
 
 | Suite | What it proves |
 | --- | --- |
@@ -200,7 +206,8 @@ On Windows (PowerShell) with uv: set `$env:CHROME="C:\Program Files\Google\Chrom
 | `ui_keyboard` | Keyboard only: place a trade, step a replay, pass a quiz, use alerts |
 | `ui_alerts` | v1 alerts migrate; row buttons; dashed chart lines; percent alerts |
 | `ui_analytics` | Analytics with zero, one and many daily snapshots, both themes |
-| `ui_mobile` | 390×844 touch: every mode, Replay and the ticket; no sideways scroll; 44px targets |
+| `ui_mobile` | 390×844 touch: every mode, Replay and the ticket; nothing wider than the phone; 44px targets |
+| `ui_funds` | A fund (GLD) shows what it is and skips P/E and EPS; a company (AAPL) shows growth, margins and returns; realistic demo prices |
 | `ui_perf` | Big tools load on demand; no long task during a 14-year backtest or the 10-stock test |
 | `ui_shots` | Every screen in both themes with real charts and the CSP on; fails on any console error or CSP violation |
 

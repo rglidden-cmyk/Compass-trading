@@ -467,6 +467,7 @@ export const GLOSSARY = {
   limit: 'An order that only fills at your price or better.',
   market: 'An order that fills right away at the current price.',
   expectancy: 'Average profit or loss per trade. Positive means your process works over many trades.',
+  month: 'The closing price over roughly the last month (about 21 trading days), drawn as a small line. Green if it ended higher than it started.',
   growth: 'How much this figure rose or fell compared with the year before.',
   roe: 'Return on equity: net income divided by shareholder equity. How much profit the company makes on the money owners have in it.',
   leverage: 'Total liabilities divided by shareholder equity. Above about 2 means the company relies heavily on borrowed money (banks naturally run higher).',

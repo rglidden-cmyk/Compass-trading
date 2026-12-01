@@ -10,10 +10,13 @@ errors = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     page = b.new_page(bypass_csp=True, viewport={"width": 1440, "height": 900})
-    page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
+    # Expected noise only: the chart library this suite blocks on purpose (to test the SVG fallback),
+    # and SEC EDGAR 502s when it can't be reached from the test machine. Every other console error counts.
+    blocked, sec_502 = [], []
+    page.on("response", lambda r: r.status == 502 and "/api/fundamentals" in r.url and sec_502.append(r.url))
+    page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" and not ("ERR_FAILED" in m.text and blocked) and not ("502" in m.text and sec_502) else None)
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-    # No internet here: block the chart CDN and the SEC so the app's fallbacks are exercised quickly.
-    page.route("**/vendor/lightweight-charts*", lambda r: r.abort())
+    page.route("**/vendor/lightweight-charts*", lambda r: (blocked.append(r.request.url), r.abort()))
     page.goto(BASE + "/?notour", wait_until="networkidle")
     page.wait_for_timeout(800)
     page.screenshot(path=f"{OUT}/1_simple.png", full_page=True)

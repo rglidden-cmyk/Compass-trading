@@ -22,8 +22,9 @@ SMALL_TARGETS = """() => {
 
 
 def no_hscroll(page, where):
-    w = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
-    assert w[0] <= w[1], f"{where}: page scrolls sideways ({w[0]} > {w[1]})"
+    # Compare with the real screen width: if content is too wide, mobile Chrome zooms out and innerWidth grows too.
+    w = page.evaluate("[document.documentElement.scrollWidth, innerWidth, innerHeight]")
+    assert w[1] == 390 and w[0] <= 390, f"{where}: page is wider than the phone (content {w[0]}px, layout viewport {w[1]}x{w[2]})"
 
 
 def targets_ok(page, where):

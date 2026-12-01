@@ -92,6 +92,14 @@ h2 { font-weight: 600; letter-spacing: -.01em; }
 .chartbox { width: 100%; height: calc(100% - 58px); min-height: 220px; position: relative; }
 .chart-a11y { font-size: 12px; margin: 2px 0 6px; }
 .table-scroll { overflow-x: auto; }
+/* Panels contain their own positioned content. Without this, an absolutely positioned child (like the hidden
+   "Actions" label below) escapes the phone's swipe row and makes mobile browsers zoom out. */
+.panel, .pbody { position: relative; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+svg.spark { display: block; margin-left: auto; }
+@media (max-width: 420px) { .spark-col { display: none; } }
+/* Row labels in data tables read as labels, not as column headers. */
+th.fa-label { text-align: left; text-transform: none; letter-spacing: 0; font-size: inherit; font-weight: 400; color: var(--text); }
 
 /* Strategy Lab formula disclosure */
 details.formula { margin-top: 6px; color: var(--text); }
@@ -333,8 +341,12 @@ body.has-statusbar .toast { bottom: 36px; }
   .ws-bar .muted { display: none; }
   .grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; grid-auto-rows: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .grid::-webkit-scrollbar { display: none; }
-  .grid .panel { flex: 0 0 100%; scroll-snap-align: start; height: calc(100vh - 230px); min-height: 380px; }
-  .panel-dots { display: flex; justify-content: center; gap: 0; margin-top: 4px; }
+  .view { min-width: 0; overflow-x: clip; }
+  .grid { width: 100%; max-width: 100%; }
+  /* min-width: 0 lets a panel stay one screen wide even when its content (a wide table) is wider; the panel scrolls instead. */
+  .grid .panel { min-width: 0; flex: 0 0 100%; scroll-snap-align: start; height: calc(100vh - 230px); min-height: 380px; }
+  .panel-dots { display: flex; justify-content: center; gap: 0; margin-top: 4px; position: relative; z-index: 2; background: var(--bg); scroll-margin: 140px 0 40px; }
+  .panel-dots button { scroll-margin: 140px 0 40px; }
   .panel-dots button { background: none; border: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0; }
   .panel-dots button i { width: 8px; height: 8px; border-radius: 50%; background: var(--line2); display: block; }
   .panel-dots button[aria-current="true"] i { background: var(--text); }

@@ -6,6 +6,15 @@ import { getAlerts } from '../alerts.js';
 import { icon } from '../theme.js';
 import { isFund, financialRows, priceFacts, FUNDS } from '../../instruments.js';
 
+/** A tiny trend line for a table row; the label carries the same information for screen readers. */
+function sparkSvg(closes) {
+  if (!closes || closes.length < 2) return '';
+  const w = 64, h = 18, lo = Math.min(...closes), hi = Math.max(...closes);
+  const pts = closes.map((c, i) => `${((i / (closes.length - 1)) * w).toFixed(1)},${(h - 2 - ((c - lo) / (hi - lo || 1)) * (h - 4)).toFixed(1)}`).join(' ');
+  const ch = (closes.at(-1) / closes[0] - 1) * 100;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="1 month: ${ch >= 0 ? 'up' : 'down'} ${Math.abs(ch).toFixed(1)}%"><polyline fill="none" stroke="var(${ch >= 0 ? '--up' : '--down'})" stroke-width="1.4" points="${pts}"/></svg>`;
+}
+
 /** Dollar amounts in billions/millions with a true minus sign: −$2.94B, never $-2.94B. */
 const usd = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v < 0 ? '−' : ''}$${big(Math.abs(v))}`);
 import { api, quotes, bars, news, fundamentals, chg } from '../data.js';
@@ -100,10 +109,15 @@ Object.assign(PANELS, {
         if (kind === 'usd') return usd(v);
         if (kind === 'eps') return money(v);
         if (kind === 'x') return v.toFixed(2) + '×';
+        if (kind === 'level') return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%'; // margins are levels, not changes
         return pct(v);
       };
-      const rows = (fund ? t.rows.filter((r) => ['assets', 'liabilities'].includes(r.key)) : t.rows)
-        .map((r) => `<tr><th scope="row" style="text-align:left;font-weight:400">${term(r.term, r.label)}</th>${r.values.map((v) => `<td class="mono">${cell(v, r.kind)}</td>`).join('')}</tr>`).join('');
+      const shown = fund ? t.rows.filter((r) => ['assets', 'liabilities'].includes(r.key)) : t.rows;
+      // Drop year columns with nothing to show (a filing year that hasn't reported these figures yet).
+      const cols = t.years.map((_, i) => i).filter((i) => shown.some((r) => r.values[i] != null && Number.isFinite(r.values[i])));
+      t.years = cols.map((i) => t.years[i]);
+      const rows = shown
+        .map((r) => `<tr><th scope="row" class="fa-label">${term(r.term, r.label)}</th>${cols.map((i) => `<td class="mono">${cell(r.values[i], r.kind)}</td>`).join('')}</tr>`).join('');
       body.innerHTML = `<div class="muted" style="margin-bottom:6px">${esc(f.name)} · annual, from <a href="${esc(f.source)}" target="_blank" rel="noopener">SEC EDGAR</a></div>
         ${fund ? `<p style="margin:0 0 8px">${esc(sym)} is a ${term('fund', 'fund')}. Funds don't sell products, so they have no revenue, margins or earnings in the usual sense. Their filings mostly report the assets they hold.</p>` : ''}
         ${rows ? `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(sym)} financials"><table><tr><th scope="col" style="text-align:left">Fiscal year</th>${t.years.map((y) => `<th scope="col">${y}</th>`).join('')}</tr>${rows}</table></div>` : '<p class="muted">No annual figures reported.</p>'}
@@ -154,8 +168,10 @@ Object.assign(PANELS, {
     body.dataset.live = 'W';
     let q = {};
     try { q = await quotes(S.watchlist); } catch { /* show without prices */ }
-    body.innerHTML = `<table><tr><th>Symbol</th><th>${term('price', 'Price')}</th><th>${term('change', 'Today')}</th><th></th></tr>
-      ${S.watchlist.map((s) => `<tr class="click" data-sym="${s}"><td class="mono">${s === S.symbol ? '▸ ' : ''}${s}</td><td class="mono">${money(q[s]?.price)}</td><td>${pct(chg(q[s]))}</td><td><button type="button" class="icon-btn" data-alert-sym="${s}" data-alert-px="${q[s]?.price ?? ''}" aria-label="Set a price alert for ${s}" title="Set a price alert">${icon('bell')}</button><button class="link" data-rm="${s}" aria-label="Remove ${s}">×</button></td></tr>`).join('')}
+    // 1-month sparklines (cached, so the 30-second refresh costs nothing extra).
+    const month = Object.fromEntries(await Promise.all(S.watchlist.map((s) => bars(s, '1M').then((d) => [s, d.bars.map((b) => b.c)], () => [s, []]))));
+    body.innerHTML = `<table><tr><th>Symbol</th><th class="spark-col">${term('month', '1 month')}</th><th>${term('price', 'Price')}</th><th>${term('change', 'Today')}</th><th><span class="sr-only">Actions</span></th></tr>
+      ${S.watchlist.map((s) => `<tr class="click" data-sym="${s}"><td class="mono">${s === S.symbol ? '▸ ' : ''}${s}</td><td class="spark-col">${sparkSvg(month[s])}</td><td class="mono">${money(q[s]?.price)}</td><td>${pct(chg(q[s]))}</td><td><button type="button" class="icon-btn" data-alert-sym="${s}" data-alert-px="${q[s]?.price ?? ''}" aria-label="Set a price alert for ${s}" title="Set a price alert">${icon('bell')}</button><button class="link" data-rm="${s}" aria-label="Remove ${s}">×</button></td></tr>`).join('')}
       </table><form class="row" style="margin-top:8px" data-add><input name="s" placeholder="Add ticker" style="width:110px" /><button>Add</button></form>`;
     body.onclick = (e) => {
       const rm = e.target.closest('[data-rm]');

@@ -185,7 +185,16 @@ export function demoDayBars(symbol, day, now = Infinity) {
  * range is a slice of the same history. 5-minute: whole sessions back from the latest, trimmed to `count`.
  */
 export function demoBars(symbol, timeframe = '1Day', count = 300, now = Date.now()) {
-  if (timeframe === '1Day') return closedDaily(symbol, now).slice(-count).map(({ day, ...b }) => b);
+  if (timeframe === '1Day') {
+    const daily = closedDaily(symbol, now).map(({ day, ...b }) => b);
+    // During a session, today's unfinished daily bar comes last (as real data feeds do), so charts match the quote.
+    const today = lastStartedDay(now);
+    if (!daily.at(-1)?.t.startsWith(today)) {
+      const live = demoDayBars(symbol, today, now);
+      if (live.length) daily.push({ t: `${today}T00:00:00.000Z`, o: live[0].o, h: Math.max(...live.map((b) => b.h)), l: Math.min(...live.map((b) => b.l)), c: live.at(-1).c, v: live.reduce((s, b) => s + b.v, 0) });
+    }
+    return daily.slice(-count);
+  }
   const out = [];
   let d = lastStartedDay(now);
   for (let guard = 0; out.length < count && guard < 40; guard++, d = prevDay(d)) {
