@@ -2,9 +2,9 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 102 unit tests and 14 browser suites
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 109 unit tests and 14 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
 
-**Contents:** [What's in the beta](#whats-in-the-beta) · [Using your keys safely](#switch-on-real-data-and-ask) · [Quant methodology](#quant-methodology) · [Every formula](#every-formula-compass-uses) · [The trading counsel](#the-trading-counsel) · [Machine learning](#machine-learning) · [Model card](#model-card-compass-ml) · [The honest optimizer](#the-honest-optimizer) · [Metrics glossary](#metrics-glossary) · [The Compass Composite](#the-compass-composite) · [Run it](#run-it) · [Test it](#test-it) · [Architecture](#how-it-fits-together) · [FAQ](#faq) · [Roadmap](#roadmap)
+**Contents:** [What's in the beta](#whats-in-the-beta) · [Using your keys safely](#switch-on-real-data-and-ask) · [Quant methodology](#quant-methodology) · [Every formula](#every-formula-compass-uses) · [The trading counsel](#the-trading-counsel) · [Machine learning](#machine-learning) · [Model card](#model-card-compass-ml) · [The honest optimizer](#the-honest-optimizer) · [Data quality](#data-quality-and-provenance) · [Statistical validation](#statistical-validation) · [Metrics glossary](#metrics-glossary) · [The Compass Composite](#the-compass-composite) · [Run it](#run-it) · [Test it](#test-it) · [Architecture](#how-it-fits-together) · [FAQ](#faq) · [Roadmap](#roadmap)
 
 ## What's in the beta
 
@@ -255,6 +255,43 @@ Without market data keys, prices come from a seeded random walk:
 
 Strategy Lab's **Optimize settings** runs one pass of coordinate search: for each setting in turn it tries 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2× its default (integers rounded, at least 1), keeping the best Sharpe ratio so far, on the first 70% of the history only and requiring at least 3 trades. Then both the defaults and the tuned settings are judged on the last 30%, which the search never saw. If the tuned settings don't win there, Compass says it is overfitting and recommends the defaults. Changing any price in the last 30% cannot change which settings are chosen (tested). The ML strategies, the Counsel score and custom rules are excluded: the first two retrain themselves.
 
+## Data quality and provenance
+
+`dataquality.js`. Every daily bars response from the server carries:
+
+- **Provenance:** provider (`alpaca` or `demo`), kind (`historical` or `simulated`), feed (IEX), adjustment, timeframe, retrieval time, coverage and known limitations.
+- **Quality report:** checks for missing, zero or non-numeric prices; unsorted and duplicate timestamps; bars on weekends or NYSE holidays; missing trading days in the covered range; OHLC inconsistencies; one-day moves over 45% (a likely unadjusted split or bad print); and runs of 5+ identical closes (a dead feed). Each issue is `fail`, `warn` or `info`.
+
+**Adjustment.** Charts and Replay use split-adjusted prices (what actually traded). Research paths (Strategy Lab, the counsel, SCAN, ASK grounding and `npm run train`) request `adjustment=all`: splits *and* dividends. Without dividends, a backtest and its buy-and-hold benchmark are price returns and can't be compared with a total-return index.
+
+**Where it shows.** Strategy Lab's evidence panel and the counsel both show the quality result and the source. The counsel refuses to score a series that fails its checks, and the ASK model is told about any warnings. Simulated data is labelled everywhere, and Strategy Lab stamps it "SIMULATED DATA: NOT EVIDENCE".
+
+**Known limits.** Universes are today's listings (survivorship bias). IEX volume is one exchange's slice. Point-in-time index membership and fundamentals by publication date are not yet available ([AUDIT.md](AUDIT.md), roadmap).
+
+## Statistical validation
+
+`risk.js`, `stats.js`, `evaluate.js`. Every Strategy Lab run is evaluated on the unseen last 30%, using the daily **excess return**: strategy minus buy-and-hold of the same stock, bought at the same open with the same costs.
+
+| Test | Method | Assumptions and caveats |
+| --- | --- | --- |
+| 95% interval for annual excess return | Stationary block bootstrap (Politis & Romano 1994), 400 resamples, mean block 20 days, fixed seed | Keeps autocorrelation and volatility clustering within blocks; assumes the unseen period is representative of itself |
+| Significance | Newey-West t-statistic of mean daily excess, Bartlett kernel, lag ⌊4(n/100)^(2/9)⌋ | Robust to autocorrelation and heteroskedasticity; \|t\| ≥ 2 is roughly 5% two-sided |
+| Probabilistic Sharpe Ratio | P(true Sharpe > 0) from the observed Sharpe, n, skew and kurtosis (Bailey & López de Prado 2012) | Returns i.i.d. apart from the moments used |
+| Deflated Sharpe Ratio | PSR against the best Sharpe expected from N skill-less trials (Bailey & López de Prado 2014); N = 21 (every Strategy Lab strategy) | Uses the sampling variance 1/(n−1) when trial Sharpes are unknown, which is conservative for short samples |
+
+**Risk report** (full and unseen period): annualised volatility, 1-day historical VaR and expected shortfall at 95%, Ulcer index, worst drop vs buy-and-hold, recovery time, information ratio, up/down capture, beta to buy-and-hold, turnover per year. Beta and capture are against the same stock's buy-and-hold. **Nothing here is factor-adjusted alpha**; that needs factor return series (roadmap).
+
+**Evidence classification**, applied in this order:
+
+1. **Insufficient Evidence:** under 1 year of unseen data.
+2. **Underperforming:** negative annual excess return out of sample, or a deeper drawdown *and* a lower Sharpe than buy-and-hold.
+3. **Insufficient Evidence:** ahead, but on fewer than 5 closed trades.
+4. **Competitive:** the 95% bootstrap interval for annual excess return includes zero.
+5. **Promising:** interval above zero, but Deflated Sharpe < 95% or fewer than 7 of 10 stocks beaten (or the 10-stock test not run).
+6. **Robust Historical Outperformance:** interval above zero, Deflated Sharpe ≥ 95%, and beat buy-and-hold on at least 7 of 10 random stocks.
+
+The rules live in `classifyEvidence` and are unit-tested one by one. Buy-and-hold itself is labelled "Benchmark".
+
 ## Metrics glossary
 
 | Metric | Formula | Read it as |
@@ -271,6 +308,12 @@ Strategy Lab's **Optimize settings** runs one pass of coordinate search: for eac
 | AUC | P(score of a random up case > score of a random down case) | 0.5 coin flip, 1.0 perfect ranking |
 | Brier | mean((p − y)²) | Lower is better; 0.25 is always saying 50% |
 | Expectancy (R) | mean(realized P&L ÷ initial risk) | Average result per unit risked |
+| VaR 95% (1 day) | −5th percentile of daily returns (historical) | A loss exceeded on about 1 day in 20 |
+| Expected shortfall 95% | −mean of daily returns at or below that percentile | The average loss on those bad days |
+| Ulcer index | √mean((drawdown %)²) | Depth and length of drawdowns together |
+| Information ratio | annualised mean(excess) ÷ tracking error | Excess return per unit of active risk |
+| Up / down capture | mean(r on benchmark-up days) ÷ mean(benchmark-up r), same for down | Below 1 on the downside is good |
+| Turnover | Σ position fractions traded ÷ years | 2× = the whole account bought and sold once a year |
 
 ## The Compass Composite
 
@@ -341,7 +384,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 102 unit tests
+npm test             # 109 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches
@@ -416,6 +459,7 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 - Pure modules (no DOM, unit-tested, also importable from Node):
   - `core.js`: command parser, paper-trading engine, risk checks, Replay engine, indicators, glossary
   - `strategies.js`: the backtester, 20 strategies, the custom rule builder and the honest optimizer; `backtest.worker.js` runs it off the main thread
+  - `dataquality.js`: daily-bar checks and provenance; `risk.js`: central risk measures; `stats.js`: bootstrap, Newey-West, PSR/DSR, evidence rules; `evaluate.js`: per-backtest evaluation
   - `factors.js`: the counsel's per-bar factor maths, weights and stances (shared with the Counsel-score strategy)
   - `counsel.js`: the trading counsel: today's factors, ML, regime, ensemble, strategy poll, track record and sized trade plan
   - `learn.js`: features, logistic regression, walk-forward predictions, scorecards and pooled training; `model.js`: the trained pooled model (written by `scripts/train.mjs`)
@@ -427,6 +471,7 @@ The browser suites need Python with Playwright (`npm run test:ui` uses `uv` auto
 - `api/`: the four API routes and shared helpers (`_lib.js`)
 - `vendor/`: self-hosted chart library and fonts, with their licences
 - `server.js`: the production server; `test/`: unit tests, the dev server and the browser suites
+- `AUDIT.md`: the repository audit, problems found and the prioritised research roadmap
 - `DECISIONS.md`: every judgement call made while building beta 0.8
 
 Educational beta with simulated paper money. Not investment advice.

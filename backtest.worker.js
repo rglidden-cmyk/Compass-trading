@@ -1,6 +1,8 @@
 // Runs Strategy Lab backtests and the counsel's quant read off the main thread so the page never freezes on 10 years of data.
 import { backtest, splitTest, optimize } from './strategies.js';
 import { counsel } from './counsel.js';
+import { evaluate } from './evaluate.js';
+import { checkDailyBars } from './dataquality.js';
 
 /** The work itself, shared with the main-thread fallback. */
 export function runJob(job) {
@@ -9,7 +11,8 @@ export function runJob(job) {
     let res;
     try { res = backtest(job.bars, job.key, job.params, job.opt); } catch (e) { throw e instanceof TypeError ? new Error(short) : e; }
     if (res.start >= job.bars.length - 20) throw new Error(short);
-    return { res, split: splitTest(job.bars, res) };
+    const split = splitTest(job.bars, res);
+    return { res, split, evaluation: evaluate(job.bars, res, split, { trials: job.trials, robustShare: job.robustShare }), quality: checkDailyBars(job.bars) };
   }
   if (job.type === 'multi') {
     return {

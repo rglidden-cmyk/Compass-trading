@@ -98,3 +98,12 @@ One line per judgement call made during the beta 0.8 build.
 - **SCAN:** ranks up to 25 tickers with the full counsel (track record skipped for speed), in the worker. About 0.35 s per stock.
 - **Strategy Lab form:** grouped into Settings, Market, and Risk and costs.
 - **Flaky test fixed:** `ui_keyboard` created a "rises to $1" alert, which fired on the next price check. It now uses an unreachable level.
+
+## Master-prompt phases 1–3, first slice (Dec 2026)
+
+- **Scope:** the 52-page master prompt is a multi-month programme. This pass did Phase 1 (audit, in `AUDIT.md`) and the parts of Phases 2–3 that most affect whether a result can be trusted: data integrity, benchmark fairness, central risk, statistical validation and evidence labels. Portfolio backtesting, the benchmark library, the experiment registry, purged CV and the cost model v2 are on the roadmap, not claimed.
+- **Dividend adjustment for research only:** charts and Replay show prices as traded; research requests `adjustment=all`. Mixing them would make Replay prices disagree with the quote people see.
+- **Benchmark alignment changed results:** buy-and-hold now starts at the strategy's first tradable open with costs. Earlier numbers in this log and in old screenshots used the previous convention.
+- **Evidence rules order:** "Underperforming" is checked before the trade-count rule, because sitting out a rising market is informative even with few trades; "ahead with few trades" is Insufficient Evidence.
+- **Deflated Sharpe trials = 21** (every Strategy Lab strategy), whatever the user actually tried. It is conservative for someone who tested one idea, and honest for someone who browsed them all.
+- **Not done, on purpose:** no institution's returns were compared and no proprietary method was "reproduced"; that needs published, distribution-adjusted fund histories (Part 4/5 rules).

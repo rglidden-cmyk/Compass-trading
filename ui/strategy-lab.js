@@ -1,7 +1,8 @@
+import { qualityLabel } from '../dataquality.js';
 import { STRATEGIES, FORMULAS, verdict, RULE_INDICATORS, RULE_OPS, NOT_OPTIMIZABLE } from '../strategies.js';
 import { runBacktestJob } from './btworker.js';
 import { clearCharts, svgLine, makeChart, addCandles, describeChart, PRICE_FORMAT, C } from './charts.js';
-import { bars } from './data.js';
+import { researchBars as bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { MYSTERY_POOL, S, live, save } from './state.js';
 import { $, esc, money, pct, sign, term } from './util.js';
@@ -78,8 +79,9 @@ PANELS.BT = async function BT(body, sym) {
       const key = fd.get('strategy');
       const params = readParams(fd);
       // The backtest runs in a Web Worker, so a 10-year test never freezes the page.
-      const { res, split } = await runBacktestJob({ type: 'run', bars: d.bars, key, params, opt: runOpt(fd) });
-      live.bt = { sym: s, bars: d.bars, res, split, demo: d.demo };
+      const robustShare = live.btRobust?.[key] ?? null; // from "Test on 10 stocks" with this strategy, if run
+      const { res, split, evaluation, quality } = await runBacktestJob({ type: 'run', bars: d.bars, key, params, opt: runOpt(fd), robustShare });
+      live.bt = { sym: s, bars: d.bars, res, split, demo: d.demo, evaluation, quality, provenance: d.provenance };
       msg.textContent = '';
       S.missions.bt = true; save();
       renderBtResult($('[data-btout]', body), live.bt);
@@ -136,6 +138,7 @@ PANELS.BT = async function BT(body, sym) {
     msg.textContent = '';
     const ok = rows.filter((r) => !r.err);
     const beat = ok.filter((r) => r.m.totalPct > r.h.totalPct).length;
+    if (ok.length >= 5) live.btRobust = { ...(live.btRobust || {}), [key]: beat / ok.length };
     const safer = ok.filter((r) => r.m.maxDDPct < r.h.maxDDPct).length;
     out.innerHTML = `<div class="card"><h3>${esc(STRATEGIES[key].name)} on 10 random stocks</h3>
       <p><b>Beat buy-and-hold on ${beat} of ${ok.length}.</b> Had a smaller worst drop on ${safer} of ${ok.length}.</p>
@@ -177,6 +180,7 @@ export function renderBtResult(out, bt) {
       <h4 style="margin:6px 0 0">${term('oos', 'Honesty check')}: before vs after ${sp.splitDate}</h4>
       <table><tr><th>Period</th><th>Strategy</th><th>Buy &amp; hold</th></tr>${segRow('First 70% (where rules usually get tuned)', sp.inSample)}${segRow('Last 30% (the fairer test)', sp.outSample)}</table>
       <ul>${verdict(res, sp).map((v) => `<li>${esc(v)}</li>`).join('')}</ul>
+      ${bt.evaluation ? evidenceHtml(bt) : ''}
       <h4 style="margin:6px 0 0">Recent trades and why they happened</h4>
       ${trades.length ? `<table>${trades.map((t) => `<tr><td class="mono">${t.t.slice(0, 10)}</td><td>${t.side === 'buy' ? '<span class="up">Buy</span>' : '<span class="down">Sell</span>'} @ ${money(t.price)}</td><td style="text-align:left;white-space:normal">${esc(t.reason)}</td><td>${t.pnlPct != null ? pct(t.pnlPct) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No trades in this period.</p>'}
     </div>`;
@@ -264,4 +268,46 @@ export function watchBt(out, bt) {
   live.btTimer = setInterval(tick, 120);
   $('[data-wpause]', out).onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Resume' : 'Pause'; };
   $('[data-wend]', out).onclick = () => { clearInterval(live.btTimer); live.btTimer = null; renderBtResult(out, bt); };
+}
+
+const EVIDENCE_TONE = { robust: 'up', promising: 'up', competitive: '', under: 'down', insufficient: 'warn', benchmark: '' };
+
+/** Evidence, risk and data panel for a backtest (all numbers from evaluate.js and dataquality.js in the worker). */
+function evidenceHtml(bt) {
+  const e = bt.evaluation, f = e.full, o = e.oos, st = e.stats;
+  const p1 = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${(x * 100).toFixed(d)}%`);
+  const sg = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(d)}%`);
+  const n2 = (x) => (x == null || !Number.isFinite(x) ? '—' : x.toFixed(2));
+  const tile = (l, v, c = '') => `<div class="tile"><span>${l}</span><b class="${c}">${v}</b></div>`;
+  const q = bt.quality, pv = bt.provenance;
+  return `<section class="evidence ev-${e.evidence.key}">
+    <div class="ev-head"><span class="ev-label ${EVIDENCE_TONE[e.evidence.key]}">${esc(e.evidence.label)}</span><span class="muted">evidence on the unseen data after ${esc(e.splitDate)}</span>${bt.demo ? '<span class="badge demo">SIMULATED DATA: NOT EVIDENCE</span>' : ''}</div>
+    <ul class="ev-why">${e.evidence.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <h4>Statistics (unseen period, strategy minus buy-and-hold, daily)</h4>
+    <div class="tiles stats">
+      ${tile('Excess return / yr', sg(st.excessAnnual), st.excessAnnual > 0 ? 'up' : 'down')}
+      ${tile('95% interval', `${sg(st.excessCI.lo)} to ${sg(st.excessCI.hi)}`)}
+      ${tile('Newey-West t', n2(st.neweyWest.t), Math.abs(st.neweyWest.t) >= 2 ? (st.neweyWest.t > 0 ? 'up' : 'down') : '')}
+      ${tile('Prob. Sharpe > 0', p1(st.psr, 0))}
+      ${tile(`Deflated Sharpe (${st.trials} trials)`, p1(st.dsr, 0), st.dsr >= 0.95 ? 'up' : '')}
+      ${tile('Out-of-sample trades', st.oosTrades)}
+    </div>
+    <h4>Risk (full period · unseen period)</h4>
+    <div class="tiles stats">
+      ${tile('Volatility / yr', `${p1(f.vol, 0)} · ${p1(o.vol, 0)}`)}
+      ${tile('1-day VaR 95%', `${p1(f.var95, 2)} · ${p1(o.var95, 2)}`)}
+      ${tile('Expected shortfall 95%', `${p1(f.es95, 2)} · ${p1(o.es95, 2)}`)}
+      ${tile('Ulcer index', `${n2(f.ulcer)} · ${n2(o.ulcer)}`)}
+      ${tile('Worst drop vs B&amp;H', `${sg(-f.maxDD, 0)} vs ${sg(-f.benchMaxDD, 0)}`)}
+      ${tile('Recovery from worst drop', f.recoveryDays == null ? 'Not yet' : `${f.recoveryDays} days`)}
+      ${tile('Information ratio', `${n2(f.informationRatio)} · ${n2(o.informationRatio)}`)}
+      ${tile('Up / down capture', `${n2(f.upsideCapture)} / ${n2(f.downsideCapture)}`)}
+      ${tile('Beta to B&amp;H', n2(f.beta))}
+      ${tile('Turnover / yr', f.turnover == null ? '—' : `${f.turnover.toFixed(1)}×`)}
+    </div>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">Interval: stationary block bootstrap (400 resamples, 20-day blocks). Deflated Sharpe corrects for trying ${st.trials} strategies (Bailey &amp; López de Prado). Beta and capture are against buy-and-hold of the same stock; this is not factor-adjusted alpha. ${live.btRobust?.[bt.res.key] == null ? 'Run "Test on 10 stocks" with this strategy, then run it again, to add cross-stock robustness to the verdict.' : `10-stock test: beat buy-and-hold on ${Math.round(live.btRobust[bt.res.key] * 10)} of 10.`}</p>
+    <h4>Data</h4>
+    <p class="ev-data ${q?.severity === 'fail' ? 'down' : q?.severity === 'warn' ? 'warn' : ''}">${esc(qualityLabel(q))}${q?.stats?.from ? ` · ${esc(q.stats.from)} → ${esc(q.stats.to)}, ${q.stats.bars} bars` : ''}</p>
+    ${pv ? `<p class="muted" style="font-size:12px;margin:0">Source: ${esc(pv.provider)} (${esc(pv.kind)}), adjustment: ${esc(pv.adjustment)}. ${pv.limitations.map(esc).join(' ')}</p>` : ''}
+  </section>`;
 }

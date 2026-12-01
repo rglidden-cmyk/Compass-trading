@@ -645,7 +645,11 @@ export function backtest(bars, key, params = {}, opt = {}) {
     }
   }
   const from = Math.max(0, start - 1);
-  const bh = bars.map((b) => (10000 / bars[from].c) * b.c);
+  // Benchmark on the same terms as the strategy: bought at the first tradable open (bar `start`), paying the same
+  // cost, and flat at 10,000 before that.
+  const bhIdx = Math.min(start, bars.length - 1);
+  const bhShares = 10000 / (bars[bhIdx].o * (1 + cost));
+  const bh = bars.map((b, i) => (i < bhIdx ? 10000 : bhShares * b.c));
   return { key, params: p, start: from, trades, curve, bh, metrics: metricsOf(bars, curve, from, bars.length - 1, trades), bhMetrics: metricsOf(bars, bh, from, bars.length - 1, []) };
 }
 

@@ -1,5 +1,6 @@
 // GET /api/market?fn=bars|snapshots|news|movers
 // Uses Alpaca's free market data when ALPACA_KEY_ID / ALPACA_SECRET_KEY are set; otherwise demo data.
+import { checkDailyBars, provenance } from '../dataquality.js';
 import {
   alpaca, hasAlpaca, cleanSymbol, cleanSymbols, send,
   demoBars, demoDayBars, demoSnapshot, demoNews, DEMO_UNIVERSE, replayDateProblem,
@@ -26,21 +27,33 @@ export async function getDayBars(symbol, day, fetchImpl) {
   return { demo: false, timeframe: '5Min', bars };
 }
 
-export async function getBars(symbol, range, fetchImpl) {
+/**
+ * Daily or 5-minute bars. adjust: 'split' (default: prices as traded, for charts and Replay) or 'all' (splits and
+ * dividends, for research: backtests, the counsel, training and benchmarks compare total-return style prices).
+ * Daily responses carry provenance and a data-quality report.
+ */
+function withQuality(out, provider, adj) {
+  out.provenance = provenance({ provider, demo: out.demo, adjustment: out.demo ? 'n/a (simulated)' : adj, timeframe: out.timeframe, bars: out.bars, feed: out.demo ? null : 'iex' });
+  if (out.timeframe === '1Day') out.quality = checkDailyBars(out.bars);
+  return out;
+}
+
+export async function getBars(symbol, range, fetchImpl, adjust = 'split') {
+  const adj = adjust === 'all' ? 'all' : 'split';
   const days = RANGES[range] || 366;
   const tf = days <= 5 ? '5Min' : '1Day';
   if (!hasAlpaca()) {
     const count = tf === '5Min' ? Math.round(days * 78) : range === 'MAX' ? days : Math.min(days * 0.69 | 0, 2600);
     let bars = demoBars(symbol, tf, Math.max(count, 30));
     if (days <= 1 && bars.length) { const lastDay = bars.at(-1).t.slice(0, 10); bars = bars.filter((b) => b.t.slice(0, 10) === lastDay); } // 1D: latest session only
-    return { demo: true, timeframe: tf, bars };
+    return withQuality({ demo: true, timeframe: tf, bars }, 'demo', adj);
   }
   // Ask for extra calendar days so weekends/holidays don't leave a 1D chart empty.
   const start = new Date(Date.now() - (days + (days <= 5 ? 4 : 0)) * 86400000).toISOString();
   let token = '';
   let bars = [];
   for (let page = 0; page < 6; page++) {
-    const q = new URLSearchParams({ timeframe: tf, start, limit: '10000', adjustment: 'split', feed: 'iex' });
+    const q = new URLSearchParams({ timeframe: tf, start, limit: '10000', adjustment: adj, feed: 'iex' });
     if (token) q.set('page_token', token);
     const data = await alpaca(`/v2/stocks/${encodeURIComponent(symbol)}/bars?${q}`, fetchImpl);
     bars = bars.concat(data.bars || []);
@@ -52,7 +65,8 @@ export async function getBars(symbol, range, fetchImpl) {
     const lastDay = bars[bars.length - 1].t.slice(0, 10);
     bars = bars.filter((b) => b.t.slice(0, 10) === lastDay);
   }
-  return { demo: false, timeframe: tf, bars: bars.map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v })) };
+  const clean = bars.map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v }));
+  return withQuality({ demo: false, timeframe: tf, bars: clean }, 'alpaca', adj);
 }
 
 export async function getSnapshots(symbols, fetchImpl) {
@@ -133,7 +147,7 @@ export default async function handler(req, res) {
         return send(res, 200, { symbol, day, ...out }, 86400);
       }
       const range = url.searchParams.get('range') || '1Y';
-      const out = await getBars(symbol, range);
+      const out = await getBars(symbol, range, undefined, url.searchParams.get('adj') === 'all' ? 'all' : 'split');
       return send(res, 200, { symbol, range, ...out }, range === '1D' || range === '5D' ? 30 : 300);
     }
     if (fn === 'snapshots') {

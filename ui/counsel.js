@@ -1,6 +1,7 @@
 // The trading counsel's quant read (ASK panel and Simple mode). Loaded on first use; the maths runs in the worker.
 import { equity } from '../core.js';
-import { bars } from './data.js';
+import { qualityLabel } from '../dataquality.js';
+import { researchBars as bars } from './data.js';
 import { runBacktestJob } from './btworker.js';
 import { S, live } from './state.js';
 import { $, esc, money, num, skeleton } from './util.js';
@@ -85,6 +86,7 @@ export async function renderCounsel(box, sym) {
     r = await runBacktestJob({ type: 'counsel', bars: d.bars || [], opt: { account: eq, riskPct: S.risk.riskPerTradePct, maxPositionPct: S.risk.maxPositionPct } });
   } catch { box.innerHTML = '<p class="warn">Price history is unavailable right now, so there is no quant read.</p>'; return; }
   if (!box.isConnected) return;
+  if (d.quality && d.quality.severity === 'fail') { box.innerHTML = `<p class="down">${esc(qualityLabel(d.quality))} The counsel won't score ${esc(sym)} on data that fails its checks.</p>`; return; }
   if (!r) { box.innerHTML = `<p class="muted">Not enough price history for ${esc(sym)} to score it (needs 60 trading days).</p>`; return; }
   const eq = equity(S.acct, live.prices);
   const p = r.plan, m = r.metrics, ml = r.ml;
@@ -146,6 +148,7 @@ export async function renderCounsel(box, sym) {
         ${tile('Sharpe', t.metrics.sharpe.toFixed(2), cls(t.metrics.sharpe))}${tile('Worst drop', `−${t.metrics.maxDDPct.toFixed(0)}% vs −${t.bh.maxDDPct.toFixed(0)}%`)}${tile('Round trips', num(t.trades, 0))}${tile('Holding now', t.long ? 'Yes' : 'No', t.long ? 'up' : '')}</div>
       <p style="font-size:12.5px;margin:4px 0 0">${edge == null ? '' : edge > 0 ? '<b class="up">It beat buy-and-hold on the newest 30% of the history.</b> Encouraging, not a guarantee.' : `<b class="warn">It lagged buy-and-hold on the newest 30% of the history.</b> Treat its read on ${esc(sym)} with extra caution.`} Open <span class="mono">BT</span> and pick "Compass Counsel score" to watch every trade.</p></section>`; })() : ''}
     ${r.warnings.length ? `<ul class="c-warn">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    <p class="c-data ${d.quality?.severity === 'fail' ? 'down' : d.quality?.severity === 'warn' ? 'warn' : 'muted'}">${esc(qualityLabel(d.quality))}${d.provenance ? ` · ${esc(d.provenance.provider)} (${esc(d.provenance.kind)}), adjustment: ${esc(d.provenance.adjustment)}` : ''}</p>
     ${rows.length ? `<details><summary>Strategy poll: ${r.poll.longCount} of ${r.poll.total} holding</summary>
       <table class="poll"><tr><th style="text-align:left">Strategy</th><th>Now</th><th>vs buy &amp; hold</th><th>Newest 30%</th><th>Sharpe</th><th>Worst drop</th></tr>
       ${rows.map((x) => `<tr><td style="text-align:left">${esc(x.name)}</td><td>${x.long ? '<span class="up">In</span>' : '<span class="muted">Out</span>'}</td><td class="${cls(x.edgePct)}">${x.edgePct == null ? '—' : sgn(x.edgePct, 1) + '%'}</td>

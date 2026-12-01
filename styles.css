@@ -456,3 +456,16 @@ body.has-statusbar .toast { bottom: 36px; }
 .bt-group .stack > label.row { display: flex; justify-content: space-between; }
 .bt-actions { gap: 6px; }
 .bt-actions button { flex: 1 1 auto; }
+
+/* evidence panel (Strategy Lab) */
+.evidence { display: grid; gap: 6px; border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: var(--radius); padding: 10px 12px; }
+.evidence.ev-robust, .evidence.ev-promising { border-left-color: var(--up); }
+.evidence.ev-under { border-left-color: var(--down); }
+.evidence.ev-insufficient { border-left-color: var(--warn); }
+.evidence h4 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.ev-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ev-label { font-size: 17px; font-weight: 600; }
+.ev-why { margin: 0; padding-left: 18px; font-size: 13px; }
+.ev-data { margin: 0; font-size: 13px; }
+
+.c-data { font-size: 12px; margin: 0; }

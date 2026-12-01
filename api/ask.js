@@ -63,7 +63,7 @@ Rules:
 - Never promise returns, never suggest more risk than the plan's size or any leverage, and say plainly when signals conflict or a strategy lagged buy-and-hold on the newest data.
 - For "why did it move" questions, list the likely drivers from the news in the DATA block and say how strong the evidence is.
 - Point to one Compass command when useful (GP, BT, FA, N, TRADE, RISK).
-- If the data is marked DEMO, say the figures are simulated.`;
+- If the data is marked DEMO, say the figures are simulated. If dataQuality has warnings, mention them before drawing conclusions.`;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
@@ -87,7 +87,7 @@ export default async function handler(req, res) {
   const data = { symbol: symbol || null };
   try {
     if (symbol) {
-      const [snap, news, hist] = await Promise.all([getSnapshots([symbol]), getNews([symbol]), getBars(symbol, '5Y').catch(() => null)]);
+      const [snap, news, hist] = await Promise.all([getSnapshots([symbol]), getNews([symbol]), getBars(symbol, '5Y', undefined, 'all').catch(() => null)]);
       data.demo = snap.demo;
       data.quote = snap.snapshots[0] || null;
       data.news = news.news.slice(0, 8).map((n) => ({ headline: n.headline, source: n.source, time: n.created_at }));
@@ -95,6 +95,7 @@ export default async function handler(req, res) {
       const riskPct = Number(body.riskPct) > 0 && Number(body.riskPct) <= 5 ? Number(body.riskPct) : 1;
       const brief = hist ? counselBrief(counsel(hist.bars, { account, riskPct })) : null;
       if (brief) data.counsel = { ...brief, bars: hist.bars.length };
+      if (hist) data.dataQuality = { severity: hist.quality?.severity, issues: (hist.quality?.issues || []).map((x) => x.message), source: hist.provenance };
     }
   } catch (err) {
     data.dataError = 'Market data unavailable right now.';

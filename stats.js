@@ -1,0 +1,138 @@
+// Statistical validation: is a backtest result evidence, or noise? Pure: no DOM.
+// Methods and their assumptions are documented in README → "Statistical validation".
+import { mean, sd, PERIODS } from './risk.js';
+
+/** Standard normal CDF (Abramowitz–Stegun 7.1.26 via erf, |error| < 1.5e-7). */
+export function normCdf(x) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(x * x) / 2);
+  return x >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+}
+
+/** Inverse standard normal CDF (Acklam's rational approximation, relative error < 1.2e-9). */
+export function normInv(p) {
+  if (p <= 0) return -Infinity;
+  if (p >= 1) return Infinity;
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const lo = 0.02425;
+  if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+
+export function moments(x) {
+  const m = mean(x), s = sd(x, 0);
+  if (!(s > 0)) return { mean: m, sd: 0, skew: 0, kurt: 3 };
+  const n = x.length;
+  return { mean: m, sd: s, skew: x.reduce((a, v) => a + ((v - m) / s) ** 3, 0) / n, kurt: x.reduce((a, v) => a + ((v - m) / s) ** 4, 0) / n };
+}
+
+/**
+ * t-statistic of the mean with Newey-West (Bartlett kernel) standard errors, robust to autocorrelation and
+ * heteroskedasticity, e.g. from overlapping holding periods. Default lag: floor(4 (n/100)^(2/9)).
+ */
+export function neweyWestT(x, lags = null) {
+  const n = x.length;
+  if (n < 10) return { t: 0, se: null, lags: 0 };
+  const L = lags ?? Math.floor(4 * (n / 100) ** (2 / 9));
+  const m = mean(x);
+  const e = x.map((v) => v - m);
+  let s = e.reduce((a, v) => a + v * v, 0) / n;
+  for (let l = 1; l <= L; l++) {
+    let g = 0;
+    for (let i = l; i < n; i++) g += e[i] * e[i - l];
+    s += 2 * (1 - l / (L + 1)) * (g / n);
+  }
+  const se = Math.sqrt(Math.max(s, 0) / n);
+  return { t: se > 0 ? m / se : 0, se, lags: L };
+}
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/**
+ * Stationary block bootstrap (Politis & Romano, 1994) of a statistic over paired daily series. Blocks of mean
+ * length `block` keep volatility clustering and autocorrelation together. Deterministic for a given seed.
+ * series: array of equal-length arrays; stat: (resampled series...) => number. Returns { lo, hi, median, samples }.
+ */
+export function blockBootstrap(series, stat, opt = {}) {
+  const { B = 400, block = 20, seed = 7, alpha = 0.05 } = opt;
+  const n = series[0].length;
+  const rand = rng(seed);
+  const out = [];
+  for (let b = 0; b < B; b++) {
+    const idx = new Array(n);
+    let i = Math.floor(rand() * n);
+    for (let k = 0; k < n; k++) {
+      idx[k] = i;
+      i = rand() < 1 / block ? Math.floor(rand() * n) : (i + 1) % n;
+    }
+    out.push(stat(...series.map((s) => idx.map((j) => s[j]))));
+  }
+  out.sort((a, b) => a - b);
+  const q = (p) => out[Math.min(out.length - 1, Math.max(0, Math.round(p * (out.length - 1))))];
+  return { lo: q(alpha / 2), hi: q(1 - alpha / 2), median: q(0.5), samples: B };
+}
+
+/**
+ * Probabilistic Sharpe Ratio (Bailey & López de Prado, 2012): the probability that the true Sharpe exceeds srStar,
+ * given the observed per-period Sharpe, sample length, skewness and kurtosis of returns. Inputs are per period
+ * (daily), not annualised.
+ */
+export function psr(r, srStar = 0) {
+  const { mean: m, sd: s, skew, kurt } = moments(r);
+  const n = r.length;
+  if (!(s > 0) || n < 3) return 0.5;
+  const sr = m / s;
+  const denom = Math.sqrt(Math.max(1e-12, 1 - skew * sr + ((kurt - 1) / 4) * sr * sr));
+  return normCdf(((sr - srStar) * Math.sqrt(n - 1)) / denom);
+}
+
+/**
+ * Deflated Sharpe Ratio (Bailey & López de Prado, 2014): PSR against the Sharpe you'd expect from the best of
+ * `trials` strategies with no skill. srVar is the variance of the trials' per-period Sharpes; when unknown it
+ * falls back to the sampling variance of a Sharpe estimate, 1/(n-1) (a conservative-for-small-n simplification).
+ */
+export function deflatedSharpe(r, trials = 1, srVar = null) {
+  const n = r.length;
+  const v = srVar ?? 1 / Math.max(1, n - 1);
+  const N = Math.max(1, trials);
+  const g = 0.5772156649; // Euler–Mascheroni
+  const srStar = N > 1 ? Math.sqrt(v) * ((1 - g) * normInv(1 - 1 / N) + g * normInv(1 - 1 / (N * Math.E))) : 0;
+  return { dsr: psr(r, srStar), srStarAnnual: srStar * Math.sqrt(PERIODS), trials: N };
+}
+
+/**
+ * Evidence classification (Part 20). Transparent rules, applied in order, on the out-of-sample segment:
+ * - Insufficient Evidence: under 1 year out of sample.
+ * - Underperforming: out-of-sample excess return below 0, or worse drawdown AND worse Sharpe than the benchmark.
+ * - Insufficient Evidence: ahead, but on fewer than 5 closed out-of-sample trades.
+ * - Competitive: the 95% bootstrap interval for annual excess return includes 0.
+ * - Promising: interval above 0, but DSR < 0.95 or no multi-stock robustness evidence.
+ * - Robust Historical Outperformance: interval above 0, DSR ≥ 0.95, and beat the benchmark on at least 7 of 10 stocks.
+ */
+export function classifyEvidence(e) {
+  const why = [];
+  if (e.oosYears < 1) { why.push(`Only ${e.oosYears.toFixed(1)} years of unseen data (need 1+).`); return { label: 'Insufficient Evidence', key: 'insufficient', why }; }
+  // Lagging is informative even with few trades: being out of a rising market is a real cost.
+  if (e.oosExcessAnnual < 0) { why.push(`Lagged the benchmark by ${(e.oosExcessAnnual * -100).toFixed(1)}% a year out of sample.`); return { label: 'Underperforming', key: 'under', why }; }
+  if (e.oosMaxDD > e.oosBenchMaxDD && e.oosSharpe < e.oosBenchSharpe) { why.push('Deeper drawdown and lower Sharpe than the benchmark out of sample.'); return { label: 'Underperforming', key: 'under', why }; }
+  // Beating it needs enough decisions to be more than a couple of lucky calls.
+  if (e.active && e.oosTrades < 5) { why.push(`Ahead out of sample, but on only ${e.oosTrades} closed trades (need 5+).`); return { label: 'Insufficient Evidence', key: 'insufficient', why }; }
+  if (!(e.excessCI.lo > 0)) { why.push(`95% interval for annual excess return is ${(e.excessCI.lo * 100).toFixed(1)}% to ${(e.excessCI.hi * 100).toFixed(1)}%, which includes zero.`); return { label: 'Competitive', key: 'competitive', why }; }
+  why.push(`95% interval for annual excess return is above zero (${(e.excessCI.lo * 100).toFixed(1)}% to ${(e.excessCI.hi * 100).toFixed(1)}%).`);
+  if (!(e.dsr >= 0.95) || e.robustShare == null || e.robustShare < 0.7) {
+    if (!(e.dsr >= 0.95)) why.push(`Deflated Sharpe ${(e.dsr * 100).toFixed(0)}% after ${e.trials} trials (need 95%).`);
+    if (e.robustShare == null) why.push('Not yet tested across 10 stocks.');
+    else if (e.robustShare < 0.7) why.push(`Beat buy-and-hold on only ${Math.round(e.robustShare * 10)} of 10 stocks.`);
+    return { label: 'Promising', key: 'promising', why };
+  }
+  why.push(`Deflated Sharpe ${(e.dsr * 100).toFixed(0)}% after ${e.trials} trials; beat buy-and-hold on ${Math.round(e.robustShare * 10)} of 10 stocks.`);
+  return { label: 'Robust Historical Outperformance', key: 'robust', why };
+}

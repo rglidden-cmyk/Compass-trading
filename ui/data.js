@@ -33,6 +33,8 @@ export async function quotes(symbols) {
   return out;
 }
 export const bars = (sym, range) => api(`market?fn=bars&symbol=${encodeURIComponent(sym)}&range=${range}`, range === '1D' || range === '5D' ? 30000 : 300000, true);
+/** Research bars: adjusted for splits and dividends (total-return style), with provenance and a data-quality report. */
+export const researchBars = (sym, range) => api(`market?fn=bars&symbol=${encodeURIComponent(sym)}&range=${range}&adj=all`, 300000, true);
 export const news = (syms) => api('market?fn=news&symbols=' + encodeURIComponent(syms.join(',')), 60000);
 export const fundamentals = (sym) => api('fundamentals?symbol=' + encodeURIComponent(sym), 3600000);
 export const filings = (sym) => api('filings?symbol=' + encodeURIComponent(sym), 6 * 3600000);

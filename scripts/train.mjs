@@ -30,7 +30,7 @@ console.log(`Fetching up to 10 years of daily bars for ${list.length} symbols${d
 const series = [];
 for (const symbol of list) {
   try {
-    const d = await getBars(symbol, 'MAX');
+    const d = await getBars(symbol, 'MAX', undefined, 'all'); // splits and dividends: total-return style
     series.push({ symbol, bars: d.bars });
     process.stdout.write(`  ${symbol} ${d.bars.length} bars\n`);
   } catch (e) { console.warn(`  ${symbol} skipped: ${e.message}`); }

@@ -1,7 +1,7 @@
 // SCAN: the trading counsel on a whole list of stocks, ranked. Loaded on first use; the maths runs in the worker.
 import { equity } from '../core.js';
 import { runBacktestJob } from './btworker.js';
-import { bars } from './data.js';
+import { researchBars as bars } from './data.js';
 import { PANELS } from './panels/registry.js';
 import { S, live } from './state.js';
 import { $, esc, money, num, skeleton } from './util.js';
