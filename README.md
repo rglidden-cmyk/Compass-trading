@@ -567,5 +567,9 @@ The full prioritised list, with what is done and what isn't, is in [AUDIT.md](AU
 - `AUDIT.md`: the repository audit, problems found and the prioritised research roadmap
 - `DECISIONS.md`: every judgement call made while building beta 0.8
 
+## License
+
+Compass is released under the [MIT License](LICENSE). Third-party files in `vendor/` keep their own licences: TradingView Lightweight Charts is Apache 2.0 (`vendor/LICENSE-lightweight-charts.txt`), and the IBM Plex fonts are under the SIL Open Font License. Market data from Alpaca, SEC EDGAR and FRED is subject to each provider's terms, not to this licence.
+
 Educational beta with simulated paper money. Not investment advice.
 
