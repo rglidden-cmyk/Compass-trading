@@ -1,14 +1,16 @@
 // GET /api/status -> which data sources are switched on (never returns key values).
 import { hasAlpaca, hasAnthropic, send } from './_lib.js';
 import { askStore } from './ask.js';
+import { hasFred } from './macro.js';
 
-export const VERSION = 'beta-0.8';
+export const VERSION = 'beta-0.9';
 
 export default function handler(req, res) {
   send(res, 200, {
     marketData: hasAlpaca() ? 'alpaca' : 'demo',
     ask: hasAnthropic(),
     fundamentals: 'sec-edgar',
+    macro: hasFred() ? 'fred' : 'off',
     askDailyLimit: Number(process.env.ASK_DAILY_LIMIT || 10),
     askLimitStore: askStore(), // 'upstash' (shared across servers) or 'memory' (per server process)
     version: VERSION,

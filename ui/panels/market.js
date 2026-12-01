@@ -138,6 +138,7 @@ Object.assign(PANELS, {
       body.innerHTML = `<div class="muted" style="margin-bottom:6px">${esc(f.name)} · annual, from <a href="${esc(f.source)}" target="_blank" rel="noopener">SEC EDGAR</a></div>
         ${fund ? `<p style="margin:0 0 8px">${esc(sym)} is a ${term('fund', 'fund')}. Funds don't sell products, so they have no revenue, margins or earnings in the usual sense. Their filings mostly report the assets they hold.</p>` : ''}
         ${rows ? `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(sym)} financials"><table><tr><th scope="col" style="text-align:left">Fiscal year</th>${t.years.map((y) => `<th scope="col">${y}</th>`).join('')}</tr>${rows}</table></div>` : '<p class="muted">No annual figures reported.</p>'}
+        ${(f.years || []).some((y) => y.filed) ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Filed: ${f.years.filter((y) => y.filed).map((y) => `FY${y.year} on ${esc(y.filed)}`).join(' · ')}. Research tools treat a year's figures as known only from its filing date.</p>` : ''}
         <p class="muted" style="font-size:12px">${fund ? 'For a fund, look at its holdings, yearly cost and tracking instead.' : 'Tip: look for revenue and cash flow rising together, and margins that hold up. Press <kbd>?</kbd> for the lesson.'}</p>`;
     } catch (e) {
       body.innerHTML = `<p class="muted">Company financials from SEC EDGAR are unavailable right now (${esc(e.message)}). Prices, charts and the counsel still work.</p><button data-retry>Try again</button>`;

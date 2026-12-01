@@ -274,7 +274,43 @@ test('ask limits: shared Upstash counters when configured, hashed IPs, memory fa
   assert.equal(askStore(), 'memory');
   const st = fakeRes();
   status(req('/api/status'), st);
-  assert.equal(st.body.version, 'beta-0.8');
+  assert.equal(st.body.version, 'beta-0.9');
   assert.equal(st.body.askLimitStore, 'memory');
   assert.ok(!JSON.stringify(st.body).includes('tok'));
+});
+
+test('fundamentals are point-in-time: each year carries its filing date, and asOf hides unfiled years', async () => {
+  const { asOf } = await import('../api/fundamentals.js');
+  const facts = { facts: { 'us-gaap': {
+    Revenues: { units: { USD: [{ frame: 'CY2023', val: 383, filed: '2024-02-02' }, { frame: 'CY2024', val: 391, filed: '2025-01-31' }] } },
+    NetIncomeLoss: { units: { USD: [{ frame: 'CY2023', val: 97, filed: '2024-02-02' }, { frame: 'CY2024', val: 94, filed: '2025-02-03' }] } },
+  } } };
+  const out = extractAnnual(facts);
+  assert.equal(out.years[0].filed, '2025-02-03', 'a year is public only once all its figures are filed');
+  assert.equal(out.years[1].filed, '2024-02-02');
+  assert.deepEqual(asOf(out.years, '2025-01-31').map((r) => r.year), [2023]);
+  assert.deepEqual(asOf(out.years, '2025-02-03').map((r) => r.year), [2024, 2023]);
+  assert.deepEqual(asOf(out.years, '2023-12-31'), []);
+});
+
+test('macro: unavailable without a key; with one, FRED series become labelled regimes with evidence', async () => {
+  const { getMacro } = await import('../api/macro.js');
+  delete process.env.FRED_API_KEY;
+  assert.equal((await getMacro()).available, false);
+  process.env.FRED_API_KEY = 'test';
+  const months = (n, f) => Array.from({ length: n }, (_, i) => { const d = new Date(Date.UTC(2023, i, 1)); return { date: d.toISOString().slice(0, 10), value: String(f(i)) }; });
+  const daily = (n, f) => Array.from({ length: n }, (_, i) => ({ date: new Date(Date.UTC(2023, 0, 1) + i * 86400000).toISOString().slice(0, 10), value: i % 50 === 7 ? '.' : String(f(i)) }));
+  const series = {
+    DGS10: daily(1000, (i) => 3.5 + i * 0.002), DGS2: daily(1000, (i) => 4.8 - i * 0.0005),
+    CPIAUCSL: months(36, (i) => 300 * 1.003 ** i), UNRATE: months(36, (i) => (i > 30 ? 4.6 : 3.8)), FEDFUNDS: months(36, () => 4.33),
+  };
+  const fetchImpl = async (url) => { const id = new URL(url).searchParams.get('series_id'); return { ok: true, json: async () => ({ observations: series[id] }) }; };
+  const m = await getMacro(fetchImpl, Date.UTC(2025, 9, 1));
+  assert.equal(m.available, true);
+  assert.ok(m.labels.includes('Rising rates'), m.labels.join(', '));
+  assert.ok(m.labels.some((l) => /yield curve/.test(l)));
+  assert.ok(m.inflation && Math.abs(m.inflation.yoy - (1.003 ** 12 - 1)) < 1e-9);
+  assert.ok(m.labour.signal && m.labels.some((l) => /Sahm/.test(l)));
+  assert.ok(m.evidence.length >= 4 && m.errors.length === 0);
+  delete process.env.FRED_API_KEY;
 });

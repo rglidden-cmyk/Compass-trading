@@ -31,27 +31,31 @@ const CONCEPTS = {
 
 export function extractAnnual(facts) {
   const gaap = facts?.facts?.['us-gaap'] || {};
-  const out = {};
+  const out = {}, filed = {};
   for (const [key, spec] of Object.entries(CONCEPTS)) {
     const re = spec.kind === 'duration' ? /^CY(\d{4})$/ : /^CY(\d{4})Q4I$/;
-    let best = {};
+    let best = {}, bestFiled = {};
     for (const tag of spec.tags) {
       const rows = gaap[tag]?.units?.[spec.unit] || [];
-      const byYear = {};
+      const byYear = {}, filedByYear = {};
       for (const row of rows) {
         const m = re.exec(row.frame || '');
-        if (m) byYear[m[1]] = row.val;
+        if (m) { byYear[m[1]] = row.val; filedByYear[m[1]] = row.filed || null; }
       }
       const latest = (o) => Math.max(0, ...Object.keys(o).map(Number));
-      if (latest(byYear) > latest(best)) best = byYear;
+      if (latest(byYear) > latest(best)) { best = byYear; bestFiled = filedByYear; }
     }
     out[key] = best;
+    filed[key] = bestFiled;
   }
   const years = [...new Set(Object.values(out).flatMap((o) => Object.keys(o)))]
     .map(Number).sort((a, b) => b - a).slice(0, 5);
   const table = years.map((y) => {
     const row = { year: y };
     for (const key of Object.keys(CONCEPTS)) row[key] = out[key][y] ?? null;
+    // When the year's figures became public: the latest filing date among them (point-in-time availability).
+    const dates = Object.keys(CONCEPTS).map((k) => filed[k]?.[y]).filter(Boolean).sort();
+    row.filed = dates.at(-1) || null;
     return row;
   });
   const sharesRows = facts?.facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares || [];
@@ -74,4 +78,14 @@ export default async function handler(req, res) {
   } catch (err) {
     return send(res, 502, { error: 'SEC data unavailable', detail: String(err.message || err) });
   }
+}
+
+/**
+ * Point-in-time view: only the fiscal years whose figures had been filed by `date` ('YYYY-MM-DD'). Use this for
+ * any historical test, so a backtest never "knows" a financial statement before it was published. Note: the SEC
+ * frames hold the latest reported value for each year, so a restatement filed later replaces the original figure;
+ * the filing date reflects that later filing, which keeps this conservative (no early knowledge).
+ */
+export function asOf(years, date) {
+  return (years || []).filter((r) => r.filed && r.filed <= date);
 }
