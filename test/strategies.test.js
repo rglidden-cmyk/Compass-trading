@@ -114,7 +114,7 @@ test('all 16 strategies trade on a long demo series and alternate buy/sell', () 
 });
 
 test('scenarios: real tickers, weekday starts, enough history before and after', async () => {
-  const { SCENARIOS } = await import('../extras.js');
+  const { SCENARIOS } = await import('../scenarios.js');
   assert.ok(SCENARIOS.length >= 8);
   const earliest = Date.parse('2017-03-01'); // replay needs ~3 months of daily history before the start
   for (const s of SCENARIOS) {

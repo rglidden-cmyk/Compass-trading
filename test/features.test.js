@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dueAlerts, validAlert } from '../features.js';
-import { marketSession } from '../shell.js';
+import { dueAlerts, validAlert } from '../alerts.js';
+import { marketSession } from '../calendar.js';
 
 test('alerts fire once in the right direction', () => {
   const a = [{ id: 1, sym: 'AAPL', dir: 'above', px: 200 }, { id: 2, sym: 'AAPL', dir: 'below', px: 150 }, { id: 3, sym: 'MSFT', dir: 'below', px: 400, done: true }];

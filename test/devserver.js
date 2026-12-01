@@ -26,7 +26,8 @@ http.createServer(async (req, res) => {
     return routes[path](req, res);
   }
   const file = normalize(join(root, path === '/' ? 'index.html' : path));
-  if (!file.startsWith(root) || file.includes('/api/') || file.includes('/test/')) { res.statusCode = 404; return res.end('Not found'); }
+  // Separator-agnostic so the guard also works on Windows paths.
+  if (!file.startsWith(root) || /[\\/](api|test)[\\/]/.test(file.slice(root.length - 1))) { res.statusCode = 404; return res.end('Not found'); }
   try {
     const data = await readFile(file);
     res.setHeader('Content-Type', types[extname(file)] || 'application/octet-stream');

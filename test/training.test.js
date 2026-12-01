@@ -5,7 +5,7 @@ import {
   rng, positionSize, sizingQuestion, checkSizing, expectancy, expectancyQuestion, trendLabel, trendQuestion,
 } from '../training.js';
 import { parseCommand, CODES } from '../core.js';
-import { SCENARIOS } from '../extras.js';
+import { SCENARIOS } from '../scenarios.js';
 import { STRATEGIES } from '../strategies.js';
 
 test('course: 12 weeks, each with 3 sections, a valid 3-question quiz and a working practice link', () => {

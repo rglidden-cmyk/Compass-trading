@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marketSession } from '../shell.js';
+import { marketSession } from '../calendar.js';
 
 test('market session follows New York time, DST included', () => {
   assert.equal(marketSession(new Date('2026-12-01T15:00:00Z')).state, 'open');   // Tue 10:00 ET (EST)

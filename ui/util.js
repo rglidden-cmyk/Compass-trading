@@ -1,0 +1,20 @@
+
+
+// ------------------------------------------------------------------ utils
+export const $ = (sel, el = document) => el.querySelector(sel);
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const money = (x, d = 2) => (x == null || isNaN(x) ? '—' : (x < 0 ? '-$' : '$') + Math.abs(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+export const num = (x, d = 2) => (x == null || isNaN(x) ? '—' : Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+export const big = (x) => {
+  if (x == null || isNaN(x)) return '—';
+  const a = Math.abs(x);
+  const s = a >= 1e12 ? (a / 1e12).toFixed(2) + 'T' : a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'K' : a.toFixed(0);
+  return (x < 0 ? '-' : '') + s;
+};
+export const pct = (x) => (x == null || isNaN(x) ? '<span>—</span>' : `<span class="${x > 0 ? 'up' : x < 0 ? 'down' : 'flat'}">${Math.abs(x).toFixed(2)}%</span>`);
+export const signed = (x) => (x == null || isNaN(x) ? '—' : `<span class="${x > 0 ? 'up' : x < 0 ? 'down' : 'flat'}">${money(Math.abs(x))}</span>`);
+export const term = (key, label) => `<span class="term" data-term="${key}">${label}</span>`;
+export const ago = (iso) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+};

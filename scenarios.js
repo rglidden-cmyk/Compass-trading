@@ -1,7 +1,4 @@
-// Compass beta add-ons: famous market scenarios for Replay, and friendly setting labels for Strategy Lab.
-// Loaded as its own module so the main app does not need to change.
-import { STRATEGIES } from './strategies.js';
-
+// Famous market scenarios for Replay. Pure data: safe to import in Node.
 export const SCENARIOS = [
   { id: 'volmageddon', sym: 'SPY', start: '2018-01-22', name: 'February 2018 volatility shock',
     desc: 'After a long, calm climb, US stocks dropped about 10% in two weeks in early February 2018 when volatility suddenly spiked.',
@@ -31,48 +28,3 @@ export const SCENARIOS = [
     desc: 'Sweeping tariff announcements on April 2, 2025 triggered a steep multi-day drop, followed by a sharp rebound when some tariffs were paused.',
     practice: 'Headline-driven markets whipsaw. Did your rules keep you out of trouble?' },
 ];
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let demo = true;
-if (typeof document !== 'undefined') fetch('/api/status').then((r) => r.json()).then((s) => { demo = s.marketData !== 'alpaca'; }).catch(() => {});
-
-function enhanceReplaySetup(form) {
-  if (form.dataset.scenarios) return;
-  form.dataset.scenarios = '1';
-  const row = document.createElement('div');
-  row.className = 'stack';
-  row.innerHTML = `<div class="row"><label>Famous scenario <select data-scen>
-      <option value="">None: I'll pick my own stock and date</option>
-      ${SCENARIOS.map((s) => `<option value="${s.id}">${esc(s.name)} · ${s.sym}</option>`).join('')}
-    </select></label></div><div class="muted" data-scen-desc style="font-size:13px"></div>`;
-  form.prepend(row);
-  const sel = row.querySelector('[data-scen]');
-  sel.onchange = () => {
-    const s = SCENARIOS.find((x) => x.id === sel.value);
-    const out = row.querySelector('[data-scen-desc]');
-    if (!s) { out.innerHTML = ''; return; }
-    form.sym.value = s.sym;
-    form.kind.value = 'daily';
-    form.date.value = s.start;
-    form.mystery.checked = false;
-    out.innerHTML = `${esc(s.desc)}<br><b>Practice:</b> ${esc(s.practice)}`
-      + (demo ? '<br><span class="warn">This site is in DEMO mode, so prices are simulated and won\'t match the real event. Add Alpaca keys to replay real history.</span>' : '');
-  };
-}
-
-function relabelParams(form) {
-  const key = form.strategy?.value;
-  const labels = STRATEGIES[key]?.labels;
-  if (!labels) return;
-  form.querySelectorAll('input[name^="p_"]').forEach((input) => {
-    const k = input.name.slice(2);
-    const label = input.closest('label');
-    const text = label?.firstChild;
-    if (labels[k] && text?.nodeType === 3 && text.textContent.trim() !== labels[k]) text.textContent = labels[k] + ' ';
-  });
-}
-
-if (typeof document !== 'undefined') new MutationObserver(() => {
-  document.querySelectorAll('form[data-setup]').forEach(enhanceReplaySetup);
-  document.querySelectorAll('form[data-bt]').forEach(relabelParams);
-}).observe(document.body, { childList: true, subtree: true });

@@ -1,0 +1,104 @@
+import { CODES, parseCommand } from '../core.js';
+import { clearCharts } from './charts.js';
+import { hideSuggest } from './cmdline.js';
+import { PANELS } from './panels/registry.js';
+import { stopReplayTimer } from './replay.js';
+import { toast } from './shell.js';
+import { S, live, save } from './state.js';
+import { $, esc } from './util.js';
+import { panelShell, renderView } from './views.js';
+
+// ------------------------------------------------------------------ navigation
+export function openModal(title, render, wide = false) {
+  clearCharts($('#modalBody'));
+  $('#modal .modal-card').classList.toggle('wide', wide);
+  $('#modalTitle').innerHTML = title;
+  $('#modal').classList.remove('hidden');
+  const body = $('#modalBody');
+  body.innerHTML = '';
+  render(body);
+}
+export function closeModal() { stopReplayTimer(); live.rp = null; clearInterval(live.btTimer); live.btTimer = null; clearCharts($('#modalBody')); $('#modal').classList.add('hidden'); }
+export function lesson(code) {
+  const d = CODES[code];
+  openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${esc(d.name)}: 30-second lesson`, (b) => {
+    b.innerHTML = `<p>${esc(d.lesson)}</p><p class="muted">Next step: open <span class="mono">LEARN</span> for the full 12-week path.</p>`;
+  });
+}
+
+export function openCode(code, sym = S.symbol, opt = {}) {
+  if (CODES[code].symbol && sym) S.symbol = sym;
+  save();
+  if (code === 'REPLAY') {
+    openModal('<span class="mono" style="color:var(--accent)">REPLAY</span> · Practice on the past', (b) => PANELS.REPLAY(b, S.symbol), true);
+    return;
+  }
+  if (code === 'BT') {
+    openModal('<span class="mono" style="color:var(--accent)">BT</span> · Strategy Lab: try past techniques and algorithms', (b) => PANELS.BT(b, S.symbol), true);
+    return;
+  }
+  if (code === 'LEARN' || code === 'DRILL') {
+    const title = code === 'LEARN' ? 'Academy: the 12-week path' : 'Skill drills';
+    openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${title}`, (b) => PANELS[code](b, S.symbol, { full: true, ...opt }), true);
+    return;
+  }
+  if (S.mode === 'terminal') {
+    S.slots[S.focus] = code;
+    save();
+    const panel = document.querySelectorAll('.grid .panel')[S.focus];
+    if (panel) {
+      const fresh = panelShell(code, S.symbol, S.focus);
+      clearCharts(panel);
+      panel.replaceWith(fresh.el);
+      PANELS[code](fresh.body, S.symbol, opt);
+      relink(false);
+      return;
+    }
+    renderView();
+    return;
+  }
+  if (S.mode === 'chart' && (code === 'GP' || code === 'GIP')) { renderView(); return; }
+  if (S.mode === 'simple' && code === 'DES') { renderView(); return; }
+  openModal(`<span class="mono" style="color:var(--accent)">${code}</span> · ${CODES[code].symbol ? esc(S.symbol) + ' · ' : ''}${esc(CODES[code].name)}`, (b) => PANELS[code](b, S.symbol, opt));
+}
+
+export function relink(includeFocused = false) {
+  // Linked panels: every symbol panel follows the current symbol. Skip work if nothing changed.
+  if (!includeFocused && live.linked === S.symbol) return;
+  live.linked = S.symbol;
+  document.querySelectorAll('.grid .panel').forEach((p, i) => {
+    const code = p.dataset.code;
+    if ((!includeFocused && i === S.focus) || !CODES[code].symbol) return;
+    const fresh = panelShell(code, S.symbol, i);
+    clearCharts(p);
+    p.replaceWith(fresh.el);
+    PANELS[code](fresh.body, S.symbol);
+  });
+  const hint = document.querySelector('.ws-bar b.mono');
+  if (hint) hint.textContent = S.symbol;
+}
+
+export function setSymbol(sym, code) {
+  S.symbol = sym;
+  save();
+  if (S.mode === 'terminal') {
+    if (code) return openCode(code, sym);
+    relink(true);
+    return;
+  }
+  if (!$('#modal').classList.contains('hidden')) closeModal();
+  if (code && S.mode !== 'simple' && code !== 'GP' && code !== 'DES') return openCode(code, sym);
+  renderView();
+}
+
+export function run(input) {
+  const r = parseCommand(input, S.symbol, S.watchlist);
+  $('#cmd').value = '';
+  hideSuggest();
+  if (r.error) { toast(esc(r.error)); return; }
+  if (r.trade) { openCode('TRADE', r.symbol, { side: r.trade.side, qty: r.trade.qty }); return; }
+  if (r.code === 'ASK') { openCode('ASK', r.symbol, { text: r.text, auto: true }); return; }
+  const typedCode = new RegExp(`\\b${r.code}\\b`).test(String(input).toUpperCase()) && String(input).includes(r.code);
+  if (!typedCode && r.code !== 'DES') toast(`Tip: the code for this is <span class="mono" style="color:var(--accent)">${r.code}</span>, e.g. <span class="mono">${CODES[r.code].symbol ? esc(r.symbol) + ' ' : ''}${r.code}</span>`);
+  openCode(r.code, r.symbol);
+}
