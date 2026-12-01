@@ -4,6 +4,7 @@ import { BENCHMARKS, UNIVERSES, benchmarkWarnings } from '../benchmarks.js';
 import { SELECTIONS, WEIGHTINGS } from '../portfolio.js';
 import { runBacktestJob } from './btworker.js';
 import { researchBars } from './data.js';
+import { recordExperiment, portfolioArgs } from './expstore.js';
 import { PANELS } from './panels/registry.js';
 import { S, save } from './state.js';
 import { $, esc, num, skeleton } from './util.js';
@@ -31,6 +32,17 @@ function heat(syms, corr) {
   const cell = (v) => { const a = Math.min(1, Math.abs(v)); return `background:color-mix(in srgb, ${v >= 0 ? 'var(--down)' : 'var(--blue)'} ${Math.round(a * 60)}%, transparent)`; };
   return `<div class="scan-wrap"><table class="corr"><tr><th></th>${syms.map((s) => `<th class="mono">${esc(s)}</th>`).join('')}</tr>
     ${corr.map((row, i) => `<tr><th class="mono" style="text-align:left">${esc(syms[i])}</th>${row.map((v) => `<td class="mono" style="${cell(v)}">${v.toFixed(2)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+
+/** Fetch data and run a Portfolio Lab config in the worker (used by the lab and by research-log re-runs). */
+export async function runPortfolio(cfg, syms) {
+  const [list, spy] = await Promise.all([
+    Promise.all(syms.map((s) => researchBars(s, cfg.range).then((d) => ({ s, bars: d.bars, demo: d.demo, provenance: d.provenance }), () => ({ s, err: true })))),
+    researchBars('SPY', cfg.range),
+  ]);
+  const r = await runBacktestJob({ type: 'portfolio', list: list.map(({ s, bars, err }) => ({ s, bars, err })), bench: spy.bars, trials: Object.keys(SELECTIONS).length * Object.keys(WEIGHTINGS).length,
+    cfg: { select: cfg.select, weighting: cfg.weighting, topK: cfg.topK, rebalance: cfg.rebalance, maxWeight: cfg.maxWeight / 100, maxSector: cfg.maxSector / 100, costBps: cfg.costBps } });
+  return { list, spy, r };
 }
 
 PANELS.PLAB = async function PLAB(body) {
@@ -67,15 +79,12 @@ PANELS.PLAB = async function PLAB(body) {
     msg.textContent = `Loading ${syms.length} assets…`;
     out.innerHTML = skeleton('Running the portfolio backtest…', 8);
     try {
-      const [list, spy] = await Promise.all([
-        Promise.all(syms.map((s) => researchBars(s, cfg.range).then((d) => ({ s, bars: d.bars, demo: d.demo, provenance: d.provenance }), () => ({ s, err: true })))),
-        researchBars('SPY', cfg.range),
-      ]);
-      msg.textContent = 'Testing…';
-      const r = await runBacktestJob({ type: 'portfolio', list: list.map(({ s, bars, err }) => ({ s, bars, err })), bench: spy.bars, trials: Object.keys(SELECTIONS).length * Object.keys(WEIGHTINGS).length,
-        cfg: { select: cfg.select, weighting: cfg.weighting, topK: cfg.topK, rebalance: cfg.rebalance, maxWeight: cfg.maxWeight / 100, maxSector: cfg.maxSector / 100, costBps: cfg.costBps } });
+      msg.textContent = 'Loading and testing…';
+      const { list, spy, r } = await runPortfolio(cfg, syms);
       msg.textContent = '';
-      render(out, r, { cfg, demo: list.some((x) => x.demo) || spy.demo, missing: list.filter((x) => x.err).map((x) => x.s), provenance: spy.provenance });
+      const demo = list.some((x) => x.demo) || spy.demo;
+      recordExperiment(portfolioArgs({ cfg, syms, subject: cfg.universe === 'custom' ? syms.join(' ') : UNIVERSES[cfg.universe].name, list, spy, r }));
+      render(out, r, { cfg, demo, missing: list.filter((x) => x.err).map((x) => x.s), provenance: spy.provenance });
     } catch (ex) { msg.textContent = ex.message; out.innerHTML = `<div class="card warn">${esc(ex.message)}</div>`; }
   };
 };

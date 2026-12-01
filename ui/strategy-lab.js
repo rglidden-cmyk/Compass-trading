@@ -1,4 +1,5 @@
 import { qualityLabel } from '../dataquality.js';
+import { recordExperiment, backtestArgs } from './expstore.js';
 import { STRATEGIES, FORMULAS, verdict, RULE_INDICATORS, RULE_OPS, NOT_OPTIMIZABLE } from '../strategies.js';
 import { runBacktestJob } from './btworker.js';
 import { clearCharts, svgLine, makeChart, addCandles, describeChart, PRICE_FORMAT, C } from './charts.js';
@@ -82,6 +83,7 @@ PANELS.BT = async function BT(body, sym) {
       const robustShare = live.btRobust?.[key] ?? null; // from "Test on 10 stocks" with this strategy, if run
       const { res, split, evaluation, quality } = await runBacktestJob({ type: 'run', bars: d.bars, key, params, opt: runOpt(fd), robustShare });
       live.bt = { sym: s, bars: d.bars, res, split, demo: d.demo, evaluation, quality, provenance: d.provenance };
+      live.bt.exp = recordExperiment(backtestArgs({ sym: s, key, params, range: fd.get('range'), opt: runOpt(fd), robustShare, d, out: { res, evaluation, quality } }));
       msg.textContent = '';
       S.missions.bt = true; save();
       renderBtResult($('[data-btout]', body), live.bt);

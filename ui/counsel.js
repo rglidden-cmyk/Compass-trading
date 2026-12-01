@@ -1,6 +1,7 @@
 // The trading counsel's quant read (ASK panel and Simple mode). Loaded on first use; the maths runs in the worker.
 import { equity } from '../core.js';
 import { qualityLabel } from '../dataquality.js';
+import { recordCall } from './expstore.js';
 import { researchBars as bars } from './data.js';
 import { runBacktestJob } from './btworker.js';
 import { S, live } from './state.js';
@@ -88,6 +89,8 @@ export async function renderCounsel(box, sym) {
   if (!box.isConnected) return;
   if (d.quality && d.quality.severity === 'fail') { box.innerHTML = `<p class="down">${esc(qualityLabel(d.quality))} The counsel won't score ${esc(sym)} on data that fails its checks.</p>`; return; }
   if (!r) { box.innerHTML = `<p class="muted">Not enough price history for ${esc(sym)} to score it (needs 60 trading days).</p>`; return; }
+  // Log the call so its 20-day outcome can be scored later (EXP → counsel monitor). Simulated calls are flagged.
+  recordCall({ sym, date: r.asOf.slice(0, 10), score: r.score, stance: r.stance.key, size: r.stance.size, prob: r.ml?.prob ?? null, price: r.metrics.price, demo: !!d.demo });
   const eq = equity(S.acct, live.prices);
   const p = r.plan, m = r.metrics, ml = r.ml;
   const rows = (r.poll?.rows || []).slice().sort((a, b) => (b.oosEdgePct ?? -1e9) - (a.oosEdgePct ?? -1e9));

@@ -39,6 +39,10 @@ export function openCode(code, sym = S.symbol, opt = {}) {
     openModal('<span class="mono" style="color:var(--accent)">BT</span> · Strategy Lab: try past techniques and algorithms', (b) => PANELS.BT(b, S.symbol), true);
     return;
   }
+  if (code === 'EXP') {
+    openModal('<span class="mono" style="color:var(--accent)">EXP</span> · Research log: experiments and counsel monitor', (b) => PANELS.EXP(b, S.symbol, opt), true);
+    return;
+  }
   if (code === 'PLAB') {
     openModal('<span class="mono" style="color:var(--accent)">PLAB</span> · Portfolio Lab: backtest a whole basket against SPY', (b) => PANELS.PLAB(b, S.symbol, opt), true);
     return;
