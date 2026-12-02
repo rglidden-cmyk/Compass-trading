@@ -4,7 +4,7 @@
 
 | Command | What it runs | Time |
 | --- | --- | --- |
-| `npm test` | All `test/*.test.js` with Node's built-in runner (139 tests) | ~10 s |
+| `npm test` | All `test/*.test.js` with Node's built-in runner (151 tests) | ~10 s |
 | `npm run test:ui` | Every `test/ui_*.py` Playwright suite against an in-process server | ~2–3 min |
 | `node test/run-ui.mjs feedback` | Only suites whose name contains `feedback` | seconds |
 | `npm run bench` | Backtest performance benchmark | ~10 s |

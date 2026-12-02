@@ -25,10 +25,20 @@ function getWorker() {
 }
 
 /** Run a job ({ type: 'run' | 'multi', ... }) in the worker; same result shape either way. */
+/** Per-job-type timings and failures in this tab, for the System monitor (SYS). */
+export const jobStats = {};
 export async function runBacktestJob(job) {
-  const out = await runJobRaw(job);
-  trackJob(job, out);
-  return out;
+  const t0 = performance.now();
+  const s = (jobStats[job?.type || '?'] ||= { runs: 0, failures: 0, totalMs: 0, lastMs: null, lastError: null });
+  try {
+    const out = await runJobRaw(job);
+    s.runs++; s.lastMs = Math.round(performance.now() - t0); s.totalMs += s.lastMs;
+    trackJob(job, out);
+    return out;
+  } catch (e) {
+    s.failures++; s.lastError = String(e?.message || e).slice(0, 120);
+    throw e;
+  }
 }
 
 async function runJobRaw(job) {

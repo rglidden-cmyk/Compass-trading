@@ -4,7 +4,11 @@ import { cleanSymbol, send } from './_lib.js';
 const UA = () => process.env.SEC_USER_AGENT || 'Compass Beta (set SEC_USER_AGENT to your name and email)';
 let tickerMap = null; // cached per warm function instance
 
+import { guarded } from '../ingestion/providers.js';
 async function secJson(url, fetchImpl) {
+  return guarded('sec', () => secJsonRaw(url, fetchImpl));
+}
+async function secJsonRaw(url, fetchImpl) {
   const r = await fetchImpl(url, { headers: { 'User-Agent': UA(), accept: 'application/json' }, signal: AbortSignal.timeout(12000) }); // never hang a panel on a slow SEC
   if (!r.ok) throw new Error(`SEC ${r.status}`);
   return r.json();
@@ -27,6 +31,17 @@ const CONCEPTS = {
   assets: { tags: ['Assets'], unit: 'USD', kind: 'instant' },
   liabilities: { tags: ['Liabilities'], unit: 'USD', kind: 'instant' },
   equity: { tags: ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'], unit: 'USD', kind: 'instant' },
+  // Inputs for accounting screens (audit.js: Altman Z'', Beneish M). Missing tags simply leave a screen incomplete.
+  assetsCurrent: { tags: ['AssetsCurrent'], unit: 'USD', kind: 'instant' },
+  liabilitiesCurrent: { tags: ['LiabilitiesCurrent'], unit: 'USD', kind: 'instant' },
+  retainedEarnings: { tags: ['RetainedEarningsAccumulatedDeficit'], unit: 'USD', kind: 'instant' },
+  operatingIncome: { tags: ['OperatingIncomeLoss'], unit: 'USD', kind: 'duration' },
+  receivables: { tags: ['AccountsReceivableNetCurrent'], unit: 'USD', kind: 'instant' },
+  costOfRevenue: { tags: ['CostOfRevenue', 'CostOfGoodsAndServicesSold'], unit: 'USD', kind: 'duration' },
+  sga: { tags: ['SellingGeneralAndAdministrativeExpense'], unit: 'USD', kind: 'duration' },
+  depreciation: { tags: ['DepreciationDepletionAndAmortization', 'DepreciationAndAmortization', 'Depreciation'], unit: 'USD', kind: 'duration' },
+  ppe: { tags: ['PropertyPlantAndEquipmentNet'], unit: 'USD', kind: 'instant' },
+  longTermDebt: { tags: ['LongTermDebtNoncurrent', 'LongTermDebt'], unit: 'USD', kind: 'instant' },
 };
 
 export function extractAnnual(facts) {

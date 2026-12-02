@@ -2,9 +2,11 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 139 unit tests and 16 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 151 unit tests and 17 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
 
 **Already have a backtest? Get a second opinion.** Open **EVID** ("validate my backtest") and drop in a CSV of daily returns from any tool, or run `npm run evidence -- returns.csv --trials 20 --holdout 2023-01-01`. You get a verdict that accounts for the holdout, uncertainty and how many versions you tried. The file is analysed locally and never uploaded. Method: [docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md#evidence-report-on-user-supplied-returns-evid).
+
+**System monitor.** Type `SYS` (or "system monitor") to see each data provider's real health, the processing pipeline and what exists at each stage, and, with your admin token, the founder metrics dashboard and AI cost. Accounting screens (Altman Z'', Beneish M) now appear under **FA**.
 
 **Company and product docs** (strategy, market, proposed initial wedge, MVP, metrics, backlog, engineering standards) are indexed in [docs/README.md](docs/README.md). Compass counts anonymous usage to learn what helps (never tickers, amounts or anything identifying; Do Not Track respected; opt out under **Feedback** in the footer). Details: [docs/startup/PRODUCT_METRICS.md](docs/startup/PRODUCT_METRICS.md).
 
@@ -471,7 +473,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 139 unit tests
+npm test             # 151 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches

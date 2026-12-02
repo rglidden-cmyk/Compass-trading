@@ -1,5 +1,7 @@
 # Compass documentation
 
+**Resuming work? Start with [PROGRESS.md](PROGRESS.md).**
+
 One authoritative file per topic. If two files disagree, the one listed here for that topic wins and the other
 should be fixed.
 
@@ -58,3 +60,28 @@ should be fixed.
 `docs/market/SEGMENT_ANALYSIS.md`, `INITIAL_WEDGE.md` → `startup/`; `docs/market/COMPETITIVE_ALTERNATIVES.md` →
 `startup/COMPETITIVE_ANALYSIS.md`; `docs/business/MARKET_SIZE.md` → `startup/MARKET_ANALYSIS.md`;
 `docs/customers/CUSTOMER_DISCOVERY.md`, `PROBLEM_LIBRARY.md`, `OBJECTIONS.md` → `startup/CUSTOMER_DISCOVERY.md`.
+
+## Platform engineering (Universal Intelligence directive)
+
+| Topic | File |
+| --- | --- |
+| Session continuity: done, current, next, blocked | [PROGRESS.md](PROGRESS.md) |
+| Capability matrix and verification of existing features | [SYSTEM_AUDIT.md](SYSTEM_AUDIT.md) |
+| Eight layers mapped to code, interfaces | [MASTER_ARCHITECTURE.md](MASTER_ARCHITECTURE.md) |
+| Phases 0–10 with status | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Architecture decision records (continues ../DECISIONS.md) | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) |
+| What Compass doesn't do yet | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) |
+
+## YC master prompt file names (document 7)
+
+| Name in the prompt | Authoritative file |
+| --- | --- |
+| docs/STARTUP_MASTER_PLAN.md | [STARTUP_MASTER_PLAN.md](STARTUP_MASTER_PLAN.md) |
+| docs/INITIAL_MARKET_SELECTION.md | [INITIAL_MARKET_SELECTION.md](INITIAL_MARKET_SELECTION.md) |
+| docs/CUSTOMER_DISCOVERY.md | [startup/CUSTOMER_DISCOVERY.md](startup/CUSTOMER_DISCOVERY.md) (+ [customers/](customers/INTERVIEW_TEMPLATE.md)) |
+| docs/MVP_SPECIFICATION.md | [startup/MVP_SPECIFICATION.md](startup/MVP_SPECIFICATION.md) |
+| docs/PRODUCT_METRICS.md | [startup/PRODUCT_METRICS.md](startup/PRODUCT_METRICS.md) |
+| docs/GROWTH_EXPERIMENTS.md | [startup/GROWTH_STRATEGY.md](startup/GROWTH_STRATEGY.md) and [startup/EXPERIMENT_REGISTRY.md](startup/EXPERIMENT_REGISTRY.md) |
+| docs/COMPETITIVE_RESEARCH.md | [startup/COMPETITIVE_ANALYSIS.md](startup/COMPETITIVE_ANALYSIS.md) |
+| docs/YC_STARTUP_PROFILE.md | [startup/YC_APPLICATION_PROFILE.md](startup/YC_APPLICATION_PROFILE.md) |
+| docs/ENGINEERING_BACKLOG.md | [startup/MASTER_BACKLOG.md](startup/MASTER_BACKLOG.md) (P0–P3 and Deferred) and [engineering/TECHNICAL_DEBT.md](engineering/TECHNICAL_DEBT.md) |

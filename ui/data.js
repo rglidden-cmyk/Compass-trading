@@ -17,6 +17,7 @@ const http = createCachedFetch({
   },
 });
 export const cache = http.mem;
+export const cacheStats = http.stats;
 export const api = (path, ttl = 15000, persist = false) => http.get(path, ttl, { persist });
 export async function quotes(symbols) {
   const list = [...new Set(symbols.filter(Boolean))];

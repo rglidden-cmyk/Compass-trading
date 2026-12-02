@@ -12,6 +12,7 @@ const KEY_FORMS = {
 };
 
 /** Pure: turn an EDGAR submissions document into the filings Compass shows. `today` is 'YYYY-MM-DD'. */
+import { guarded } from '../ingestion/providers.js';
 export function extractFilings(sub, today, limit = 8) {
   const r = sub?.filings?.recent || {};
   const n = (r.form || []).length;
@@ -38,7 +39,7 @@ export default async function handler(req, res) {
     const hit = await lookupCik(symbol);
     if (!hit) return send(res, 404, { error: 'No SEC filings for this symbol.' }, 3600);
     const cik = String(hit.cik).padStart(10, '0');
-    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { headers: { 'User-Agent': UA(), accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+    const r = await guarded('sec', async () => { const x = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { headers: { 'User-Agent': UA(), accept: 'application/json' }, signal: AbortSignal.timeout(12000) }); if (!x.ok && x.status >= 500) throw new Error(`SEC ${x.status}`); return x; });
     if (!r.ok) throw new Error(`SEC ${r.status}`);
     const out = extractFilings(await r.json(), new Date().toISOString().slice(0, 10));
     return send(res, 200, { symbol, name: hit.name, ...out, source: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=&dateb=&owner=include&count=40` }, 21600);

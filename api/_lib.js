@@ -1,5 +1,6 @@
 // Shared helpers for the Compass beta API (files starting with "_" are not exposed as routes).
 import { isTradingDay, sessionCloseMinutes, replayDateProblem } from '../calendar.js';
+import { guarded } from '../ingestion/providers.js';
 export { replayDateProblem };
 
 export const ALPACA_DATA = 'https://data.alpaca.markets';
@@ -37,6 +38,10 @@ export function send(res, status, body, cacheSeconds = 0) {
 }
 
 export async function alpaca(path, fetchImpl = fetch) {
+  return guarded('alpaca', () => alpacaRaw(path, fetchImpl));
+}
+
+async function alpacaRaw(path, fetchImpl) {
   const r = await fetchImpl(ALPACA_DATA + path, {
     headers: {
       'APCA-API-KEY-ID': process.env.ALPACA_KEY_ID,

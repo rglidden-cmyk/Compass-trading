@@ -12,7 +12,7 @@
   upload daily returns, get a verdict that accounts for the holdout, uncertainty and how many versions were tried
   ([INITIAL_WEDGE.md](INITIAL_WEDGE.md)).
 - **Team:** one founder (GitHub: rglidden-cmyk), building with AI assistance.
-- **Stage:** pre-launch beta. The engine is tested (139 unit tests, 16 browser suites) but has not yet been run on
+- **Stage:** pre-launch beta. The engine is tested (151 unit tests, 17 browser suites) but has not yet been run on
   real market data.
 - **Code:** https://github.com/rglidden-cmyk/Compass-trading
 

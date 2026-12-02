@@ -45,6 +45,10 @@ export function openCode(code, sym = S.symbol, opt = {}) {
     openModal('<span class="mono" style="color:var(--accent)">EXP</span> · Research log: experiments and counsel monitor', (b) => PANELS.EXP(b, S.symbol, opt), true);
     return;
   }
+  if (code === 'SYS') {
+    openModal('<span class="mono" style="color:var(--accent)">SYS</span> · System monitor', (b) => PANELS.SYS(b, S.symbol, opt), true);
+    return;
+  }
   if (code === 'EVID') {
     openModal('<span class="mono" style="color:var(--accent)">EVID</span> · Evidence report: an honest second opinion on your own backtest', (b) => PANELS.EVID(b, S.symbol, opt), true);
     return;

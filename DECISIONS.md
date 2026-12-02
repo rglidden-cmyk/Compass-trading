@@ -140,3 +140,7 @@ One line per judgement call made during the beta 0.8 build.
 - **Robustness for uploaded returns = calendar years beating the benchmark** (≥ 70% of 3+ complete years), the same rule as Portfolio Lab.
 - **Daily returns only for now**: the risk and statistics modules annualise with 252 periods; weekly/monthly support is backlog B-31.
 - **Home screen gets an "Is your backtest real?" card**; other home content is unchanged pending B-25/B-04 so existing tests and users aren't disrupted.
+
+## Universal Intelligence directive (1 Dec 2026, evening)
+
+Architecture decisions for the platform directive continue as ADRs in [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md): flat structure kept (ADR-001), guarded provider calls with a circuit breaker (ADR-002), event envelope starting with FRED (ADR-003), no agent orchestration yet (ADR-004), no database yet (ADR-005), accounting screens (ADR-006), no mock AI in demo mode (ADR-007).

@@ -60,3 +60,17 @@ a complete, trustworthy answer than writing the checks, and must accept returns 
 Statistics can be copied. Durable advantages would have to come from: a trusted reputation for honest verdicts, a
 public library of tested rules with their verdicts (content and SEO), and the experiment history users accumulate.
 None exists yet.
+
+## Competitor profiles (YC master prompt, Part VIII)
+
+Prices are list prices reported in December 2026; verify before quoting. "Complaints" are themes from reviews and
+forums, not Compass user research (there is none yet).
+
+| Product | Target customer | Main use case | Pricing | Strengths | Weaknesses / complaints | Missing workflow Compass targets |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bloomberg Terminal | Institutional professionals | Real-time data, news, analytics, messaging | About $31,980/yr for a single terminal, $28,320/yr each for two or more, on two-year contracts (https://privateequitylist.com/intelligence/bloomberg-terminal-cost) | Unmatched data breadth, fixed income, messaging network | Cost; steep learning curve; overkill for individuals | Not built for an individual validating their own backtest |
+| TradingView | Retail traders, chartists | Charts, Pine scripts, social ideas | Free tier; paid tiers roughly $13–200/month (aggregators) | Charts, community, broker links | Strategy tester is in-sample by default; no overfitting adjustment | Honest out-of-sample verdict with trial correction |
+| Koyfin | Advisors, self-directed researchers | Fundamentals, dashboards, charts | Free; paid from roughly $39/month (reported) | Clean fundamentals and dashboards | Not a backtester | Strategy validation |
+| Finviz | Retail screeners | Screening, heat maps, quick research | Free; Elite $39.50/month or $299.50/year (https://finviz.com/api-and-exports) | Fast, simple screener; Elite adds real-time data and backtests | Backtesting basic; screen-and-refresh workflow | Statistical evidence for a strategy |
+| Portfolio Visualizer | Allocation researchers | Asset-allocation backtests, Monte Carlo | $360/yr Basic, $660/yr Pro (reported) | Allocation analytics | Limited rule logic | Validation of arbitrary returns from any tool |
+| QuantConnect | Quant coders | Code-first research and live trading | Free tier; Researcher about $60/month (2026 review) | Data depth, engine, community | Validation statistics are left to the user to build | Ready-made, plain-English evidence report on any returns |
