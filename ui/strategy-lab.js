@@ -173,7 +173,9 @@ export function renderBtResult(out, bt) {
         ${row(term('sharpe', 'Sharpe ratio'), m.sharpe, h.sharpe, (x) => x.toFixed(2), (a, b) => a > b)}
         <tr><td>Trades</td><td class="mono">${m.trades}</td><td class="mono">1</td><td></td></tr>
         <tr><td>${term('winrate', 'Win rate')}</td><td class="mono">${m.winRate == null ? '—' : (m.winRate * 100).toFixed(0) + '%'}</td><td></td><td></td></tr>
-        <tr><td>Time in the market</td><td class="mono">${m.exposurePct.toFixed(0)}%</td><td class="mono">100%</td><td></td></tr></table>
+        <tr><td>${res.continuous ? 'Average position (share of account)' : 'Time in the market'}</td><td class="mono">${m.exposurePct.toFixed(0)}%</td><td class="mono">100%</td><td></td></tr>
+        ${res.continuous ? `<tr><td>Turnover (account traded per year)</td><td class="mono">${m.turnoverPerYear == null ? '—' : m.turnoverPerYear.toFixed(1) + '×'}</td><td class="mono">0×</td><td></td></tr><tr><td>Rebalances</td><td class="mono">${m.rebalances}</td><td></td><td></td></tr>` : ''}</table>
+      ${res.continuous ? `<div data-btweights>${weightsSvg(res.weights.slice(res.start), B[res.start].t.slice(0, 10), B.at(-1).t.slice(0, 10))}</div>` : ''}
       <div class="tiles stats">${[
         ['Sortino ratio', m.sortino?.toFixed(2)], ['Calmar ratio', m.calmar == null ? null : m.calmar.toFixed(2)], ['Profit factor', m.profitFactor == null ? null : m.profitFactor.toFixed(2)],
         ['Average win', m.avgWinPct == null ? null : s1(m.avgWinPct), 'up'], ['Average loss', m.avgLossPct == null ? null : s1(m.avgLossPct), 'down'],
@@ -313,4 +315,16 @@ function evidenceHtml(bt) {
     <p class="ev-data ${q?.severity === 'fail' ? 'down' : q?.severity === 'warn' ? 'warn' : ''}">${esc(qualityLabel(q))}${q?.stats?.from ? ` · ${esc(q.stats.from)} → ${esc(q.stats.to)}, ${q.stats.bars} bars` : ''}</p>
     ${pv ? `<p class="muted" style="font-size:12px;margin:0">Source: ${esc(pv.provider)} (${esc(pv.kind)}), adjustment: ${esc(pv.adjustment)}. ${pv.limitations.map(esc).join(' ')}</p>` : ''}
   </section>`;
+}
+
+/** Position size over time for continuous strategies (share of the account invested, 0–100%). */
+function weightsSvg(ws, from, to) {
+  const W = 700, H = 70, n = ws.length;
+  if (n < 2) return '';
+  const step = Math.max(1, Math.floor(n / 700));
+  const pts = ws.map((w, i) => (i % step === 0 || i === n - 1 ? `${((i / (n - 1)) * W).toFixed(1)},${(H - w * (H - 4) - 2).toFixed(1)}` : null)).filter(Boolean);
+  const avg = ws.reduce((a, x) => a + x, 0) / n;
+  return `<figure class="cchart" style="margin:6px 0"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:80px;display:block" role="img" aria-label="Position size over time, average ${(avg * 100).toFixed(0)}% of the account">
+    <polygon fill="var(--accent)" fill-opacity="0.18" points="0,${H} ${pts.join(' ')} ${W},${H}"/><polyline fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${pts.join(' ')}"/></svg>
+    <figcaption class="muted" style="font-size:12px">Position size, 0–100% of the account · ${esc(from)} → ${esc(to)} · average ${(avg * 100).toFixed(0)}%</figcaption></figure>`;
 }

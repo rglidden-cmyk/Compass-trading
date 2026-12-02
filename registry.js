@@ -43,6 +43,13 @@ export function registry(model = MODEL) {
       knownWeaknesses: ['Few samples on short histories', 'Used only when the pooled model is untrained or weaker'],
     },
     {
+      id: 'quant-ensemble-v3', version: '3', family: 'Systematic forecast ensemble: EWMAC trend (4 speeds), breakouts (3), risk-adjusted momentum (2), reversal; scaled forecasts; mean-variance rule weights with shrunk covariance; FDM; volatility-targeted continuous position', status: 'active (Strategy Lab: quantEnsemble)',
+      datasetVersion: 'the bars being analysed', trainingWindow: 'rule weights refit every 21 days on the last 252 days of realised rule returns; forecast scalars on an expanding window',
+      hyperparameters: { volTarget: '20% a year', window: 252, refit: 21, shrinkage: 0.5, fdmCap: 2.5, forecastCap: 20, buffer: '10% of the account' },
+      features: [], horizon: 'daily target position (0–100% of the account)', output: 'Combined forecast (−20…+20) and target weight', metrics: 'per run in Strategy Lab, with turnover and average position',
+      knownWeaknesses: ['Long-only on one instrument: negative forecasts mean cash, not shorts', 'Mean-variance weights are noisy on short windows despite shrinkage', 'Rules are all price-based (no carry, value or fundamentals)', 'Turnover can be high when volatility moves quickly'],
+    },
+    {
       id: 'super-ensemble-v2', version: '2', family: 'Adaptive ensemble of 12 rule strategies + ML: walk-forward Sharpe weights, regime-conditional, correlation-discounted, with abstention', status: 'active (Strategy Lab: superAdaptive)',
       datasetVersion: 'the bars being analysed', trainingWindow: 'trailing 252 days of returns each member already earned, refreshed every 5 days',
       hyperparameters: { window: 252, entry: 0.6, exit: 0.3, minMembers: 3, minWeight: 0.25, shrinkage: 'n ÷ (n + 126)' },

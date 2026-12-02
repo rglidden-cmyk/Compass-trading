@@ -37,7 +37,8 @@ test('every strategy runs on long demo history and produces sane metrics', () =>
     assert.ok(Number.isFinite(m.totalPct) && m.maxDDPct >= 0 && m.maxDDPct <= 100, key);
     assert.ok(m.exposurePct >= 0 && m.exposurePct <= 100.0001, key);
     // trades alternate buy, sell, buy...
-    r.trades.forEach((t, k) => assert.equal(t.side, k % 2 === 0 ? 'buy' : 'sell', `${key} trade ${k}`));
+    if (r.continuous) assert.ok(r.weights.every((w) => w >= 0 && w <= 1.0000001), `${key} weights out of range`);
+    else r.trades.forEach((t, k) => assert.equal(t.side, k % 2 === 0 ? 'buy' : 'sell', `${key} trade ${k}`));
     const s = splitTest(bars, r);
     assert.ok(s.inSample.strat && s.outSample.strat, key);
     assert.ok(verdict(r, s).length >= 2, key);
@@ -103,10 +104,10 @@ test('new indicators: ATR, ADX, Ichimoku basics', async () => {
   assert.ok(ich.spanA.at(-1) < up.at(-1).c && ich.ten.at(-1) > ich.kij.at(-1));
 });
 
-test('all 22 strategies (16 classics, the Composite, ML, Regime switch, both Super Ensembles and the Counsel score) trade on a long demo series', () => {
+test('all 23 strategies (16 classics, the Composite, ML, Regime switch, both Super Ensembles, the Quant Ensemble and the Counsel score) trade on a long demo series', () => {
   const bars = demoBars('ALL16', '1Day', 2000);
   const keys = Object.keys(STRATEGIES).filter((k) => k !== 'custom');
-  assert.equal(keys.length, 22);
+  assert.equal(keys.length, 23);
   for (const key of keys) {
     const r = backtest(bars, key);
     assert.ok(r.trades.length >= 1, `${key} made no trades`);

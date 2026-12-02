@@ -2,7 +2,7 @@
 
 A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 166 unit tests and 20 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 171 unit tests and 21 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
 
 **Already have a backtest? Get a second opinion.** Open **EVID** ("validate my backtest") and drop in a CSV of daily returns from any tool, or run `npm run evidence -- returns.csv --trials 20 --holdout 2023-01-01`. You get a verdict that accounts for the holdout, uncertainty and how many versions you tried. The file is analysed locally and never uploaded. Method: [docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md#evidence-report-on-user-supplied-returns-evid).
 
@@ -11,6 +11,8 @@ A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy
 **Terminal workspaces.** In Terminal mode you can pick a layout (3×2, 2×2, 4×2, 2×3, one large + two, one wide + four, single), change row height, add up to nine panels, drag headers to rearrange, make any panel wider or taller, swap a panel's function from its header, remove panels, and save named layouts that survive reloads. Keyboard: Alt+←/→ moves focus between panels, Alt+Shift+←/→ moves the focused panel, Alt+Shift+W / Alt+Shift+H makes it wider / taller. A built-in **Evidence Lab** workspace opens EVID, the research log, investigations, regime, connections and the system monitor together.
 
 **Super Ensemble v2 (adaptive).** A new strategy alongside the original Super Ensemble: twelve rule strategies plus the ML model, each weighted only by returns it has already earned over the past year (in the current market state when there's enough history), shrunk when the record is short, and discounted when it overlaps with other trusted members. It abstains and stays in cash when no member has earned trust. Tested for no look-ahead. On simulated demo data it beats the original Super Ensemble but not buy-and-hold; that is not evidence either way. Run it on real data with your keys to judge it.
+
+**Quant Ensemble v3 (continuous, volatility-targeted).** The most systematic of the algorithms, built the way managed-futures and systematic equity desks build trend models: ten rules (trend crossovers at four speeds, breakouts at three lengths, risk-adjusted 6- and 12-month momentum, short-term reversal; optionally the ML model) give continuous forecasts scaled to common units; every month the rules are weighted by mean-variance on their own realised returns with a shrunk covariance matrix and no negative weights; a forecast diversification multiplier sizes up blends of uncorrelated rules; and the combined forecast sets a partial position sized to a volatility target (20% a year by default). It trades only when the target moves past a 10% buffer, pays costs on every traded amount, and goes to cash when no rule has an edge. Strategy Lab shows its average position, turnover and a position-size chart. Formulas: `quant.js`; tests check forecast scaling, weights, no look-ahead, accounting and turnover. On simulated demo data it is the best of the three ensembles by Sharpe but still behind buy-and-hold; that proves nothing. Judge it on real data.
 
 **Company and product docs** (strategy, market, proposed initial wedge, MVP, metrics, backlog, engineering standards) are indexed in [docs/README.md](docs/README.md). Compass counts anonymous usage to learn what helps (never tickers, amounts or anything identifying; Do Not Track respected; opt out under **Feedback** in the footer). Details: [docs/startup/PRODUCT_METRICS.md](docs/startup/PRODUCT_METRICS.md).
 
@@ -477,7 +479,7 @@ Before inviting people: read Alpaca's market-data terms about showing data to ot
 
 ```bash
 npm install          # dev-only: axe-core for the accessibility suite
-npm test             # 166 unit tests
+npm test             # 171 unit tests
 npm run train        # train the pooled ML model on real data (needs Alpaca keys)
 npm run test:ui      # all 14 Playwright suites, against a temporary server that stops when they finish
 npm run test:ui -- ui_mobile   # just the suites whose name matches

@@ -3,6 +3,27 @@
 Session continuity file required by the "Universal Intelligence Platform" directive (v3, §1.3 and §23.4). Newest
 entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
 
+## 2026-12-02 (later): Quant Ensemble v3
+
+**State at stop:** `main` green: 171 unit tests; 20 of 21 browser suites (a11y in CI).
+
+**Completed**
+- `quant.js`: continuous forecasts (EWMAC ×4, breakout ×3, risk-adjusted momentum ×2, reversal, optional ML),
+  expanding-window forecast scaling (|f| ≈ 10, cap ±20), monthly mean-variance rule weights with covariance shrunk
+  50% to its diagonal and no negative weights, forecast diversification multiplier (cap 2.5), volatility-targeted
+  long-only position.
+- `targetBacktest` in `strategies.js`: target-weight execution at the next open with a buffer, costs on traded
+  amounts, round-trip results, average position, turnover, rebalance count. Strategies with `target()` use it.
+- `quantEnsemble` strategy, Strategy Lab rows for average position/turnover/rebalances and a position-size chart,
+  registry entry, kept out of the counsel poll. Tests: `test/quant.test.js`, `test/ui_quant.py`.
+- `/api/event` no longer rate-limits development traffic (tests were hitting 429s).
+
+**Demo comparison (simulated, 8 symbols, 1,500 days; not evidence):** Sharpe buy-and-hold 0.52, Super v1 −0.17,
+Super v2 0.18, Quant v3 0.23; max drawdown 56% / 53% / 33% / 36%; Quant v3 average position 31%, turnover 13×/yr.
+
+**Next:** real-data comparison of v1/v2/v3 on the watchlist with the founder's keys; consider forecast smoothing if
+real-data turnover is costly; short positions only with a separate decision (paper only).
+
 ## 2026-12-02: Terminal workspace engine and Super Ensemble v2
 
 **State at stop:** `main` green: 166 unit tests; 19 of 20 browser suites (a11y runs in CI only).

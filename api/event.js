@@ -96,7 +96,8 @@ export default async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
-  if (!rateOk(ip)) return send(res, 429, { error: 'Slow down' });
+  // Local development (tests, the founder's own machine) is not rate limited; production is.
+  if (analyticsEnv(req) === 'production' && !rateOk(ip)) return send(res, 429, { error: 'Slow down' });
   try {
     if (body?.type === 'feedback') {
       const fb = cleanFeedback(body);
