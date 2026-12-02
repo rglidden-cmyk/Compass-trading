@@ -1,13 +1,19 @@
 // POST /api/ask  { question, symbol?, context? }  -> quant counsel answer grounded in market data and the counsel's quant read.
 // Needs ANTHROPIC_API_KEY. Capped per visitor and globally per day to keep beta costs near zero.
 import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, copyFileSync, unlinkSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { hasAnthropic, cleanSymbol, send } from './_lib.js';
 import { getSnapshots, getNews, getBars } from './market.js';
 import { counsel, counselBrief } from '../counsel.js';
+import { info, warn, error as logError } from '../utils/logger.js';
 
 const PER_USER = () => Number(process.env.ASK_DAILY_LIMIT || 10);
 const GLOBAL = () => Number(process.env.ASK_GLOBAL_DAILY_LIMIT || 500);
 const MODEL = () => process.env.ASK_MODEL || 'claude-haiku-5-5';
+
+// Persistent on-disk fallback for rate-limit counters when Upstash is unavailable.
+const COUNTS_FILE = resolve(process.cwd(), 'ask-counts.json');
 
 // Daily caps. With UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN set, the counts live in Upstash Redis
 // (free tier), so they hold across restarts and server instances. Otherwise each server process counts on its
@@ -15,6 +21,43 @@ const MODEL = () => process.env.ASK_MODEL || 'claude-haiku-5-5';
 const counters = { day: '', global: 0, byIp: new Map() };
 export const askStore = () => (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN ? 'upstash' : 'memory');
 const ipKey = (ip) => createHash('sha256').update(`compass|${ip}`).digest('hex').slice(0, 20);
+
+// Load persisted counters from disk (UTC day). Returns null if file missing or day mismatch.
+function loadDiskCounters(day) {
+  try {
+    if (!existsSync(COUNTS_FILE)) return null;
+    const raw = readFileSync(COUNTS_FILE, 'utf8');
+    const data = JSON.parse(raw);
+    if (data.day !== day) return null;
+    // Rehydrate Map from plain object
+    counters.day = data.day;
+    counters.global = data.global || 0;
+    counters.byIp = new Map(Object.entries(data.byIp || {}));
+    return { user: (counters.byIp.get(ipKey('')) || 0), global: counters.global }; // placeholder, real lookup below
+  } catch { return null; }
+}
+
+// Save counters to disk atomically (write temp then rename).
+function saveDiskCounters() {
+  try {
+    const dir = resolve(COUNTS_FILE, '..');
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    const data = {
+      day: counters.day,
+      global: counters.global,
+      byIp: Object.fromEntries(counters.byIp),
+    };
+    const tmp = COUNTS_FILE + '.tmp';
+    writeFileSync(tmp, JSON.stringify(data));
+    // On Windows, rename can fail if target exists; use copy+unlink as fallback.
+    try {
+      renameSync(tmp, COUNTS_FILE);
+    } catch {
+      copyFileSync(tmp, COUNTS_FILE);
+      unlinkSync(tmp);
+    }
+  } catch { /* best-effort */ }
+}
 
 async function sharedCounts(day, ip) {
   const user = `compass:ask:${day}:ip:${ipKey(ip)}`;
@@ -41,14 +84,29 @@ export async function allow(ip, now = new Date()) {
     } catch { /* the shared store is down: fall back to this server's own counts */ }
   }
   if (counters.day !== day) {
-    counters.day = day;
-    counters.global = 0;
-    counters.byIp.clear();
+    loadDiskCounters(day);
+    if (counters.day !== day) {
+      counters.day = day;
+      counters.global = 0;
+      counters.byIp.clear();
+      saveDiskCounters(); // ensure file is created/updated for the new day even if empty-ish
+    }
   }
+  // Check per-user limit FIRST (does not increment global on per-user failure)
   const used = counters.byIp.get(ip) || 0;
-  if (used >= PER_USER() || counters.global >= GLOBAL()) return false;
-  counters.byIp.set(ip, used + 1);
+  if (used >= PER_USER()) {
+    saveDiskCounters();
+    return false;
+  }
+  // Increment global attempt count
   counters.global += 1;
+  // Check global limit AFTER increment (allows exactly GLOBAL successful requests; failed global attempts still increment)
+  if (counters.global > GLOBAL()) {
+    saveDiskCounters();
+    return false;
+  }
+  counters.byIp.set(ip, used + 1);
+  saveDiskCounters();
   return true;
 }
 
@@ -66,8 +124,18 @@ Rules:
 - If the data is marked DEMO, say the figures are simulated. If dataQuality has warnings, mention them before drawing conclusions.`;
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  const startTime = Date.now();
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const requestId = createHash('sha256').update(`${ip}:${startTime}`).digest('hex').slice(0, 12);
+
+  info('ASK request received', { requestId, ip, method: req.method, hasSymbol: !!req.body?.symbol, questionLength: String(req.body?.question || '').length });
+
+  if (req.method !== 'POST') {
+    warn('ASK method not allowed', { requestId, method: req.method });
+    return send(res, 405, { error: 'POST only' });
+  }
   if (!hasAnthropic()) {
+    warn('ASK disabled - no Anthropic key', { requestId });
     return send(res, 200, { answer: 'ASK is not switched on yet. The site owner needs to set ANTHROPIC_API_KEY on the server. The quant read in the counsel panel still works without it.', disabled: true });
   }
   let body = req.body;
@@ -78,13 +146,21 @@ export default async function handler(req, res) {
     try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { body = {}; }
   }
   const question = String(body.question || '').slice(0, 500).trim();
-  if (!question) return send(res, 400, { error: 'Empty question' });
+  if (!question) {
+    warn('ASK empty question', { requestId });
+    return send(res, 400, { error: 'Empty question' });
+  }
 
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-  if (!(await allow(ip))) return send(res, 429, { error: `Daily ASK limit reached (${PER_USER()} per person in the beta). It resets at midnight UTC.` });
+  const allowed = await allow(ip);
+  info('ASK rate-limit check', { requestId, allowed, ip, limit: PER_USER(), globalLimit: GLOBAL(), store: askStore() });
+  if (!allowed) {
+    warn('ASK rate-limit exceeded', { requestId, ip, limit: PER_USER(), globalLimit: GLOBAL() });
+    return send(res, 429, { error: `Daily ASK limit reached (${PER_USER()} per person in the beta). It resets at midnight UTC.` });
+  }
 
   const symbol = cleanSymbol(body.symbol);
   const data = { symbol: symbol || null };
+  let dataFetchOk = true;
   try {
     if (symbol) {
       const [snap, news, hist] = await Promise.all([getSnapshots([symbol]), getNews([symbol]), getBars(symbol, '5Y', undefined, 'all').catch(() => null)]);
@@ -98,8 +174,12 @@ export default async function handler(req, res) {
       if (hist) data.dataQuality = { severity: hist.quality?.severity, issues: (hist.quality?.issues || []).map((x) => x.message), source: hist.provenance };
     }
   } catch (err) {
+    dataFetchOk = false;
     data.dataError = 'Market data unavailable right now.';
+    error('ASK market data fetch failed', err, { requestId, symbol });
   }
+  info('ASK market data fetched', { requestId, symbol, ok: dataFetchOk, hasQuote: !!data.quote, newsCount: data.news?.length || 0, hasCounsel: !!data.counsel, dataError: !!data.dataError });
+
   const userContext = String(body.context || '').slice(0, 1500);
 
   try {
@@ -121,10 +201,17 @@ export default async function handler(req, res) {
       }),
     });
     const out = await r.json();
-    if (!r.ok) return send(res, 502, { error: 'AI service error', detail: out?.error?.message || r.status });
+    if (!r.ok) {
+      error('ASK Anthropic API error', new Error(out?.error?.message || `HTTP ${r.status}`), { requestId, status: r.status });
+      return send(res, 502, { error: 'AI service error', detail: out?.error?.message || r.status });
+    }
     const answer = (out.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+    const durationMs = Date.now() - startTime;
+    info('ASK response sent', { requestId, durationMs, model: MODEL(), answerLength: answer.length, grounded: !!data });
     return send(res, 200, { answer, model: MODEL(), grounded: data });
   } catch (err) {
+    const durationMs = Date.now() - startTime;
+    error('ASK Anthropic request failed', err, { requestId, durationMs });
     return send(res, 502, { error: 'AI service unavailable', detail: String(err.message || err) });
   }
 }
