@@ -114,11 +114,21 @@ export const SELECTIONS = {
 export const WEIGHTINGS = { equal: 'Equal weight', invvol: 'Inverse volatility', riskparity: 'Risk parity (equal risk contribution)', minvar: 'Minimum variance (long-only)' };
 
 /**
- * cfg: { select, topK = 5, weighting, rebalance = 21, maxWeight = 0.35, maxSector = 0.5, costBps = 5, volWindow = 63, sectors }
+ * cfg: { select, topK = 5, weighting, rebalance = 21, maxWeight = 0.35, maxSector = 0.5, spreadBps (default 1), impactBps (default 4), costBps (legacy, default 5), volWindow = 63, sectors }
  * Returns { dates, curve, start, rebalances: [{ date, weights: {sym: w}, why }], turnover (per year), costPaid, gaps, exposure[] }.
  */
 export function portfolioBacktest(series, cfg = {}) {
-  const c = { select: 'all', topK: 5, weighting: 'equal', rebalance: 21, maxWeight: 0.35, maxSector: 0.5, costBps: 5, volWindow: 63, sectors: SECTOR_MAP, ...cfg };
+  // Cost model v2: support both legacy costBps and new spreadBps/impactBps
+  const spread = cfg.spreadBps ?? 1;
+  const impact = cfg.impactBps ?? 4;
+  const legacyCost = cfg.costBps ?? 5;
+  let costPerSide;
+  if (cfg.spreadBps != null || cfg.impactBps != null) {
+    costPerSide = (spread + impact) / 1e4;
+  } else {
+    costPerSide = legacyCost / 1e4;
+  }
+  const c = { select: 'all', topK: 5, weighting: 'equal', rebalance: 21, maxWeight: 0.35, maxSector: 0.5, spreadBps: spread, impactBps: impact, costBps: legacyCost, volWindow: 63, sectors: SECTOR_MAP, ...cfg };
   const A = alignSeries(series);
   const n = A.dates.length, m = A.syms.length;
   const needs = { all: 1, momentum: 253, trend: 200, lowvol: c.volWindow + 1, score: 253 }[c.select] ?? 1;
@@ -127,7 +137,6 @@ export function portfolioBacktest(series, cfg = {}) {
   // Trend filter: 200-day average of the valuation price (an asset needs 200 days of its own history; see targetWeights).
   const sma200 = c.select === 'trend' ? A.mark.map((row) => sma(row.map((v) => v ?? 0), 200)) : null;
   const cores = c.select === 'score' ? series.map((x) => ({ core: prepareCore(x.bars), map: new Map(x.bars.map((b, i) => [day(b.t), i])) })) : null;
-  const cost = c.costBps / 1e4;
   let cash = 10000;
   const shares = new Array(m).fill(0);
   const curve = new Array(n).fill(10000);
@@ -143,13 +152,13 @@ export function portfolioBacktest(series, cfg = {}) {
       let net = val;
       for (let it = 0; it < 4; it++) {
         const tradedValue = A.syms.reduce((a, _, k) => (px[k] == null ? a : a + Math.abs((pending[k] * net) / px[k] - shares[k]) * px[k]), 0);
-        net = val - tradedValue * cost;
+        net = val - tradedValue * costPerSide;
       }
       for (let k = 0; k < m; k++) {
         if (px[k] == null) continue;
         const target = (pending[k] * net) / px[k];
         const dv = Math.abs(target - shares[k]) * px[k];
-        traded += dv / val; costPaid += dv * cost; cash -= (target - shares[k]) * px[k] + dv * cost;
+        traded += dv / val; costPaid += dv * costPerSide; cash -= (target - shares[k]) * px[k] + dv * costPerSide;
         shares[k] = target;
       }
       pending = null;
