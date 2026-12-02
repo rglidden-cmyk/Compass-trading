@@ -103,6 +103,7 @@ export async function renderCounsel(box, sym) {
       <div class="c-gauge">${gauge(r.score)}<div class="counsel-score ${cls(r.score)}">${sgn(r.score)}</div></div>
       <div class="c-verdict"><div class="c-stance ${cls(r.score)}">${esc(r.stance.label)}</div>
         <p>${esc(summary(r))}</p>
+        ${r.decision ? `<p class="c-decision" data-decision style="font-size:13px;margin:4px 0">${r.decision.action === 'abstain' ? `<b class="warn">Ensemble abstains:</b> no sufficiently reliable signal (${esc(r.decision.reasons.join('; '))}).` : `<b class="up">Ensemble signal:</b> ${r.decision.factorsUsed} factors, agreement ${Math.round((r.decision.agreement ?? 0) * 100)}%.`} <details style="display:inline"><summary class="muted" style="display:inline;cursor:pointer">attribution</summary><span class="mono" style="font-size:11px"> ${r.decision.attribution.map((a) => `${esc(a.factor)} ${a.contribution >= 0 ? '+' : ''}${a.contribution}`).join(' · ')} (weights ${r.decision.attribution.map((a) => `${esc(a.factor)} ${Math.round(a.weight * 100)}%`).join(', ')})</span></details></p>` : ''}
         <div class="muted" style="font-size:12px">${esc(sym)} · close ${esc(r.asOf.slice(0, 10))} · ${num(r.bars, 0)} daily bars${d.demo ? ' · <span class="warn">DEMO data</span>' : ''}</div></div>
     </div>
     <p class="c-data muted" data-mkt>Market regime: checking SPY…</p>
@@ -145,7 +146,7 @@ export async function renderCounsel(box, sym) {
     </section>` : ''}
     ${p ? `<section><h4>Paper trade plan</h4>
       ${ladder(p)}
-      ${r.stance.size > 0 ? `<div class="tiles stats">${tile('Shares', num(p.shares, 0))}${tile('Position', `${money(p.value, 0)}${p.capped ? ' (capped)' : ''}`)}${tile('Risk if stopped', `${money(p.risk, 0)} · ${p.riskPct}%`, 'down')}
+      ${r.stance.size > 0 && r.decision?.action !== 'abstain' ? `<div class="tiles stats">${tile('Shares', num(p.shares, 0))}${tile('Position', `${money(p.value, 0)}${p.capped ? ' (capped)' : ''}`)}${tile('Risk if stopped', `${money(p.risk, 0)} · ${p.riskPct}%`, 'down')}
         ${tile('Stop distance', `−${p.stopPct.toFixed(1)}%`)}${tile('Reward : risk', `${p.rewardR} : 1`)}${tile('Size vs full', `${Math.round(r.stance.size * p.volScale * 100)}%`)}</div>
         <p class="muted" style="font-size:12px;margin:4px 0 0">${r.stance.size === 1 ? 'Full' : 'Half'} risk for this stance${p.volScale < 1 ? `, scaled to ${Math.round(p.volScale * 100)}% because volatility (${m.vol20Pct.toFixed(0)}% a year) is above the 30% target` : ''}.</p>
         <div class="row" style="margin-top:8px"><button class="primary" data-plan>Open order ticket with this plan</button></div>`

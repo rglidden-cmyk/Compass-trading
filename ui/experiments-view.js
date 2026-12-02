@@ -1,10 +1,10 @@
 // EXP: the research log (every Strategy Lab and Portfolio Lab run, comparable, exportable and re-runnable) and the
 // counsel monitor (logged counsel reads scored against what happened 20 trading days later).
-import { reproduces, compare, scoreCalls } from '../experiments.js';
+import { reproduces, compare, scoreCalls, importExperiments } from '../experiments.js';
 import { track } from './telemetry.js';
 import { runBacktestJob } from './btworker.js';
 import { researchBars } from './data.js';
-import { experiments, clearExperiments, recordExperiment, backtestArgs, portfolioArgs, calls, clearCalls } from './expstore.js';
+import { experiments, clearExperiments, replaceExperiments, recordExperiment, backtestArgs, portfolioArgs, calls, clearCalls } from './expstore.js';
 import { PANELS } from './panels/registry.js';
 import { $, esc, skeleton } from './util.js';
 
@@ -24,8 +24,24 @@ PANELS.EXP = async function EXP(body, sym, opt = {}) {
 
 function renderRuns(box, body, sym) {
   const list = experiments();
-  if (!list.length) { box.innerHTML = '<p class="muted">No experiments yet. Every evidence report (<span class="mono">EVID</span>) and every run in Strategy Lab (<span class="mono">BT</span>) and Portfolio Lab (<span class="mono">PLAB</span>) is recorded here with its settings and data.</p>'; return; }
-  box.innerHTML = `<div class="row" style="margin-bottom:8px"><button data-compare disabled>Compare 2 selected</button><button data-export>Export JSON</button><button data-clear>Clear log</button><span class="muted" data-xmsg style="font-size:12px"></span></div>
+  const importer = `<label class="btn-like" style="font-size:12px">Import JSON <input type="file" accept=".json,application/json" data-import style="display:none"></label>`;
+  const wireImport = () => {
+    const inp = $('[data-import]', box);
+    if (!inp) return;
+    inp.onchange = async () => {
+      const f = inp.files?.[0];
+      if (!f) return;
+      try {
+        const r = importExperiments(experiments(), JSON.parse(await f.text()));
+        replaceExperiments(r.list);
+        renderRuns(box, body, sym);
+        const m = $('[data-xmsg]', box);
+        if (m) m.textContent = `Imported ${r.added}; ${r.duplicates} already here; ${r.skipped} skipped as invalid.`;
+      } catch (e) { box.insertAdjacentHTML('afterbegin', `<p class="warn" style="font-size:12px">${esc(e.message)}</p>`); }
+    };
+  };
+  if (!list.length) { box.innerHTML = `${importer}<p class="muted">No experiments yet. Every evidence report (<span class="mono">EVID</span>) and every run in Strategy Lab (<span class="mono">BT</span>) and Portfolio Lab (<span class="mono">PLAB</span>) is recorded here with its settings and data.</p>`; wireImport(); return; }
+  box.innerHTML = `<div class="row" style="margin-bottom:8px"><button data-compare disabled>Compare 2 selected</button><button data-export>Export JSON</button>${importer}<button data-clear>Clear log</button><span class="muted" data-xmsg style="font-size:12px"></span></div>
     <div class="scan-wrap"><table class="scan"><thead><tr><th></th><th style="text-align:left">When</th><th style="text-align:left">Type</th><th style="text-align:left">On</th><th style="text-align:left">Rules</th><th>Data</th><th style="text-align:left">Evidence</th><th>Total</th><th>Bench</th><th>Sharpe</th><th>Worst drop</th><th>Unseen excess/yr</th><th>DSR</th><th></th></tr></thead><tbody>
     ${list.map((e, i) => `<tr><td><input type="checkbox" data-sel="${i}" aria-label="Select experiment ${i + 1}" /></td><td style="text-align:left">${when(e.at)}</td><td style="text-align:left">${e.kind === 'backtest' ? 'Strategy' : e.kind === 'evidence' ? 'Evidence' : 'Portfolio'}</td>
       <td style="text-align:left" class="mono">${esc(e.subject)}</td><td style="text-align:left">${esc(what(e))}</td>
@@ -35,6 +51,7 @@ function renderRuns(box, body, sym) {
       <td>${e.kind === 'evidence' ? '<span class="muted" style="font-size:11px" title="Your returns are not stored. Run the file again in EVID; the same fingerprint means the same data.">re-run in EVID</span>' : `<button data-rerun="${i}">Re-run</button>`}</td></tr>`).join('')}</tbody></table></div>
     <div data-xout style="margin-top:10px"></div>
     <p class="muted" style="font-size:12px">Kept in this browser (last 200). Each record holds the exact settings, the data source and coverage, and the app version, so a re-run shows whether it reproduces. A different result on the same settings usually means the data changed (new bars, or keys added).</p>`;
+  wireImport();
   const msg = $('[data-xmsg]', box), out = $('[data-xout]', box);
   const sel = () => [...box.querySelectorAll('[data-sel]:checked')].map((x) => list[Number(x.dataset.sel)]);
   box.querySelectorAll('[data-sel]').forEach((c) => { c.onchange = () => { $('[data-compare]', box).disabled = sel().length !== 2; }; });

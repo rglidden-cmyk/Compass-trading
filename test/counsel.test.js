@@ -88,3 +88,21 @@ test('counselBrief is compact, numeric and JSON-safe for the ASK model', () => {
   assert.ok(JSON.stringify(b).length < 8000);
   assert.equal(counselBrief(null), null);
 });
+
+test('ensemble decision: abstains on neutral scores, too few factors, or strong disagreement; attribution sums to the score', async () => {
+  const { ensembleDecision } = await import('../counsel.js');
+  const { combine } = await import('../factors.js');
+  const f = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { score: v }]));
+  const agree = f({ trend: 0.8, momentum: 0.7, strategies: 0.6, volatility: 0.3 });
+  const d = ensembleDecision(agree, combine(agree));
+  assert.equal(d.action, 'signal');
+  const sum = d.attribution.reduce((s, a) => s + a.contribution, 0);
+  assert.ok(Math.abs(sum - combine(agree)) <= 1, `attribution ${sum} vs score ${combine(agree)}`);
+  assert.ok(Math.abs(d.attribution.reduce((s, a) => s + a.weight, 0) - 1) < 0.01);
+  const split = f({ trend: 1, momentum: 1, strategies: -1, ml: -0.6, volatility: 0.5 });
+  const ds = ensembleDecision(split, combine(split));
+  assert.equal(ds.action, 'abstain');
+  assert.ok(ds.reasons.some((r) => /disagree|neutral/.test(r)));
+  assert.match(ensembleDecision(f({ trend: 1, momentum: 1 }), 100).reasons.join(), /only 2 factor/);
+  assert.match(ensembleDecision(agree, 10).reasons.join(), /neutral band/);
+});

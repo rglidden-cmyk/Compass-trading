@@ -95,5 +95,6 @@ export class EventLog {
   latest(key) { return this.byKey.get(key)?.at(-1) ?? null; }
   asOf(key, t) { const v = (this.byKey.get(key) || []).filter((e) => e.availableAt <= t); return v.at(-1) ?? null; }
   versions(key) { return [...(this.byKey.get(key) || [])]; }
+  keys(filter = () => true) { return [...this.byKey.keys()].filter(filter); }
   get size() { return this.ids.size; }
 }

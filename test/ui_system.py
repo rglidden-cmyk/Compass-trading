@@ -24,9 +24,10 @@ with sync_playwright() as p:
     for name in ["Alpaca", "SEC EDGAR", "FRED", "Anthropic", "demo generator"]:
         assert name in t, f"{name} missing"
     assert "not configured" in t  # no keys in the test server
-    assert page.locator("[data-pipeline] li").count() == 10
+    assert page.locator("[data-pipeline] li").count() == 11
     assert "partial" in page.inner_text("[data-pipeline]")
     assert "evidence" in page.inner_text("[data-jobs]")
+    assert "untrained" in page.inner_text("[data-models]") and "counsel-ensemble" in page.inner_text("[data-models]")
     page.screenshot(path=f"{OUT}/system_monitor.png")
     page.click("[data-tab=founder]")
     page.wait_for_selector("[data-tokform]", timeout=10000)

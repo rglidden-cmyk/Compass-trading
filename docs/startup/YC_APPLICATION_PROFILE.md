@@ -21,7 +21,7 @@ on the command line, and the data never leaves the user's machine.
 **How far along are you?**
 Working beta, open source, deployable. Evidence report on any backtest's returns (browser and CLI), plus built-in
 strategy and portfolio labs, a reproducible research log, anonymous product analytics and in-app feedback. 139
-automated tests and 17 browser test suites pass. Not yet launched; no outside user has run it.
+automated tests and 19 browser test suites pass. Not yet launched; no outside user has run it.
 
 **How many active users or customers do you have?** 0.
 

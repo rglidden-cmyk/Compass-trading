@@ -50,3 +50,20 @@ and engineering decisions are in [../DECISIONS.md](../DECISIONS.md); this file c
 - **Decision:** not built. Without a key, ASK says it is off. A fake answer generator would produce "artificial
   AI-generated insights", which the YC directive forbids and users could mistake for analysis. Tests mock the
   provider instead.
+
+### ADR-008 Point-in-time macro from FRED first releases
+- **Problem:** revised macro values leak hindsight into historical analysis.
+- **Decision:** fetch monthly series twice (latest and `output_type=4` first releases). First releases become events
+  with `publishedAt` = the release date; differing latest values become revisions available from fetch time.
+  `?asOf=` answers from what was published by that date. Daily yields are not double-fetched (rarely revised).
+
+### ADR-009 Knowledge graph starts with SEC self-reported facts only
+- **Problem:** the directive wants supplier, customer and facility relationships with provenance.
+- **Decision:** seed only from EDGAR submissions (company, tickers, SIC industry, regions, former names, key filings);
+  each edge records source URL, field, time, validity and verification. No language-model-inferred edges (the
+  directive forbids them). Built per request and merged in the browser; persistence waits for ADR-005.
+
+### ADR-010 Investigations and model history as files, not a service
+- **Decision:** investigations live in the browser with Markdown export; research-log export/import is validated;
+  model registry history is an append-only `models/history.json` written by `npm run train`. Simple, reviewable in
+  git, no new infrastructure.

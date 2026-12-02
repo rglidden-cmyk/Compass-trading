@@ -3,6 +3,38 @@
 Session continuity file required by the "Universal Intelligence Platform" directive (v3, §1.3 and §23.4). Newest
 entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
 
+## 2026-12-01 (night): "Do everything" pass
+
+**State at stop:** `main` green: 160 unit tests pass; 18 of 19 browser suites pass (`ui_a11y` environment-blocked;
+it now runs in GitHub Actions CI).
+
+**Completed**
+- **Point-in-time macro (B-34):** monthly FRED series (CPI, unemployment, fed funds) fetched as first releases
+  (`output_type=4`) with publication dates; later revisions stored as new versions; `/api/macro?asOf=YYYY-MM-DD` gives
+  the regime as it could have been known on that date (`api/macro.js`, `EventLog.keys`).
+- **Model registry (B-35):** `registry.js` (pooled model, per-stock walk-forward model, counsel ensemble) with
+  version, dataset version, window, hyperparameters, features, metrics, status, weaknesses; `npm run train` now
+  appends to `models/history.json` (never overwrites). Shown in SYS.
+- **Ensemble abstention:** `ensembleDecision()` in `counsel.js`: abstains on neutral scores, fewer than 3 factors,
+  strong disagreement, or an unskilled ML model dominating; full attribution; plan size is zero when abstaining.
+  Shown in the counsel view.
+- **Research workspace:** `investigations.js` + **INV** panel: question, sources (http/https only), notes, calculation
+  snapshots from the research log, conclusion that must state confidence and cite evidence; Markdown export.
+- **Knowledge-graph seed:** `graph.js` from SEC submissions (company, securities, SIC industry, regions, former names,
+  key filings) with per-edge provenance; `/api/filings` returns the fragment; **REL** panel merges current symbol +
+  watchlist and shows same-industry / same-region companies with sources.
+- **Polish:** home "Your research" card replaces missions and the practice card (Replay still one click); new title
+  and description for quant coders (B-25, B-04); `privacy.html` and `terms.html` linked in the footer (B-14);
+  GitHub Actions CI running unit and browser suites including accessibility (B-22); research-log JSON import with
+  validation and de-duplication (B-16).
+
+**Next task:** see IMPLEMENTATION_PLAN.md "What's next" column. Highest leverage without the founder: Probability of
+Backtest Overfitting (CSCV) in the evidence report; quarterly XBRL; filing text retrieval with passage citations
+(10-K risk factors).
+
+**Still blocked on the founder:** keys for live data, Upstash, protected preview deployment approval, interviews,
+ECC / Department of Internal Affairs links, any paid data, lawyer review before charging.
+
 ## 2026-12-01 (evening): Universal Intelligence directive, Phase 0–1 slice
 
 **State at stop:** `main` green: 151 unit tests pass; 16 of 17 browser suites pass (`ui_a11y` cannot run in the

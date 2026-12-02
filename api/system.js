@@ -15,13 +15,14 @@ export const PIPELINE = [
   { stage: 'Global data', status: 'partial', detail: 'Market (Alpaca or demo), filings (SEC EDGAR), macro (FRED). No satellite, shipping, energy, weather or agriculture sources yet.' },
   { stage: 'Provider adapters', status: 'built', detail: 'Registry, health tracking and circuit breaker in ingestion/providers.js' },
   { stage: 'Normalization', status: 'partial', detail: 'Bars, fundamentals and FRED observations are normalised per provider; a shared event envelope exists in ingestion/events.js and is used for macro observations' },
-  { stage: 'Event processing', status: 'partial', detail: 'Idempotent event log with quality checks and quarantine for macro observations; no queue or streaming (not needed at current load)' },
+  { stage: 'Event processing', status: 'partial', detail: 'Idempotent, versioned event log with quality checks and quarantine; FRED first releases and revisions (point in time); no queue or streaming (not needed at current load)' },
+  { stage: 'Knowledge graph', status: 'partial', detail: 'SEC-reported company facts and filings with provenance (graph.js, REL panel); no supplier, customer or facility links yet' },
   { stage: 'Feature engineering', status: 'built', detail: '15 ML features, factor scores, regime inputs (learn.js, counsel.js, regime.js), run in the browser worker' },
   { stage: 'Quant models', status: 'built', detail: '21 strategies, logistic + boosted stumps, portfolio engine, evidence statistics' },
-  { stage: 'Ensemble', status: 'built', detail: 'Counsel factor blend and Super Ensemble vote; abstains as "no edge" when evidence is weak' },
+  { stage: 'Ensemble', status: 'built', detail: 'Counsel factor blend with explicit abstention and attribution; model registry for every model used' },
   { stage: 'Risk validation', status: 'built', detail: 'risk.js metrics, paper-trading limits, evidence gates' },
   { stage: 'AI synthesis', status: 'built', detail: 'ASK, grounded in Compass data, labelled Data / Calculated / Model estimate / Interpretation' },
-  { stage: 'Research output', status: 'built', detail: 'Evidence reports, research log, text/JSON exports, share links' },
+  { stage: 'Research output', status: 'built', detail: 'Evidence reports, research log (export/import), investigations with cited conclusions, share links' },
 ];
 
 export function systemState(req, now = Date.now()) {

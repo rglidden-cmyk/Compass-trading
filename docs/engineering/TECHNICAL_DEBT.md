@@ -7,8 +7,8 @@ live in [../../AUDIT.md](../../AUDIT.md); this page covers engineering debt.
 
 | Check | Result |
 | --- | --- |
-| Unit tests (`npm test`) | 151 / 151 pass (~10 s) |
-| Browser suites (`npm run test:ui`) | 16 / 17 pass; `ui_a11y` can't run here (axe-core not installed, package installs blocked) |
+| Unit tests (`npm test`) | 160 / 160 pass (~10 s) |
+| Browser suites (`npm run test:ui`) | 18 / 19 pass; `ui_a11y` can't run here (axe-core not installed, package installs blocked) |
 | Runtime dependencies | None (Node built-ins only); dev dependency: axe-core |
 | Vendored code | TradingView Lightweight Charts 4.2.0 (Apache-2.0), IBM Plex fonts (OFL) |
 | Size | ~10,000 lines of JS across core, API, UI and tests |
@@ -19,7 +19,7 @@ live in [../../AUDIT.md](../../AUDIT.md); this page covers engineering debt.
 | ID | Area | Debt | Impact | Fix | Priority |
 | --- | --- | --- | --- | --- | --- |
 | T-1 | Tests | `ui_a11y` depends on a local `node_modules/axe-core` and silently can't run in locked environments | Accessibility regressions could slip through | Run it in CI (GitHub Actions with `npm ci`) | P1 |
-| T-2 | Tests | No CI at all; tests run only when someone runs them | Regressions reach `main` | Add a GitHub Actions workflow for `npm test` and UI suites | P1 |
+| T-2 | Tests | ~~No CI~~ Fixed: `.github/workflows/test.yml` runs unit and browser suites on every push | — | — | Done |
 | T-3 | Storage | Research log and paper account live only in the browser | Users lose work on device change or storage clear | Export/import (exists for the log) → optional sync later | P2 |
 | T-4 | Analytics | In-memory event store resets per process (and per Vercel instance) | Founder metrics are incomplete without Upstash | Configure Upstash before inviting users (documented) | P1 (ops) |
 | T-5 | Code | `core.js` CODES still carry `lesson` and `level` fields from the training era | Confusing naming; the lessons are now "explain" text | Rename when the wedge copy is rewritten (B-03) | P3 |

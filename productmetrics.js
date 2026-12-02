@@ -25,7 +25,9 @@ export const EVENTS = {
   evidence_saved: [],                    // a report was saved to the research log
   result_shared: [],                     // copied a share link (summary only)
   shared_view_open: [],                  // someone opened a shared summary link
-  tour_done: [],                         // finished the guided tour (onboarding completion)
+  tour_done: [],
+  investigation_started: [],
+  investigation_concluded: [],                         // finished the guided tour (onboarding completion)
   feedback_sent: ['rating'],
 };
 

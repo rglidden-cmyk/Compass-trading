@@ -1,7 +1,8 @@
 // Train the pooled Compass ML model on real daily bars and save it to model.js for the counsel.
 // Usage: npm run train [-- SYMBOL SYMBOL ...]   (needs ALPACA_KEY_ID and ALPACA_SECRET_KEY in .env)
 //        npm run train -- --demo   only checks the pipeline on simulated data; it never writes model.js
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { historyEntry } from '../registry.js';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { getBars } from '../api/market.js';
@@ -55,4 +56,10 @@ if (demo) { console.log('\nDEMO run: model.js not written (a model trained on si
 const round = (x) => (typeof x === 'number' ? Number(x.toPrecision(6)) : x);
 const clean = JSON.parse(JSON.stringify(model, (k, v) => round(v)));
 writeFileSync(join(ROOT, 'model.js'), `// The pooled Compass ML model, written by \`npm run train\` (scripts/train.mjs). Do not edit by hand.\n// Trained ${model.trainedAt} on ${model.trainedOn.length} symbols. Out-of-sample AUC ${sc.auc.toFixed(3)}.\nexport const MODEL = ${JSON.stringify(clean)};\n`);
-console.log('\nSaved model.js. Commit it so the counsel uses it everywhere.');
+// Model registry history: append, never overwrite (directive §8.6).
+const histPath = join(ROOT, 'models', 'history.json');
+mkdirSync(join(ROOT, 'models'), { recursive: true });
+const history = existsSync(histPath) ? JSON.parse(readFileSync(histPath, 'utf8')) : [];
+history.push(historyEntry(clean));
+writeFileSync(histPath, JSON.stringify(history, null, 2) + '\n');
+console.log('\nSaved model.js and appended models/history.json. Commit both so the counsel uses the model everywhere.');

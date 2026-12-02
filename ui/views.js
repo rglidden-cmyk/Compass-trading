@@ -96,7 +96,6 @@ export function renderChartMode(view) {
 export async function renderSimple(view) {
   const eq = equity(S.acct, live.prices);
   const day = ensureDay(S.acct, live.prices);
-  const m = S.missions;
   const lessonI = Math.min(S.lessonIdx, WEEK1.length - 1);
   view.innerHTML = `<div class="simple">
     <div class="stack">
@@ -110,11 +109,8 @@ export async function renderSimple(view) {
     <div class="stack">
       <div class="card evid-card"><h3>Is your backtest real?</h3><p class="muted" style="margin:0 0 8px">Bring the daily returns from your own backtester (Python, QuantConnect, a spreadsheet). Compass checks the holdout, the bootstrap interval, the Deflated Sharpe for how many versions you tried, and the Reality Check. Analysed in your browser, never uploaded.</p>
         <div class="row"><button class="primary" data-evid>Run an evidence report</button><button data-bt>Or test a built-in strategy</button></div></div>
-      <div class="card"><h3>First-session missions</h3>
-        ${[['lookup', 'Look up a company you use'], ['why', 'Find out why a stock moved today'], ['trade', 'Make your first paper trade'], ['replay', 'Practice on a past date (Replay)'], ['bt', 'Test a classic strategy (Strategy Lab)'], ['pro', 'See the professional view (Terminal)']].map(([k, t]) => `<div class="mission ${m[k] ? 'done' : ''}"><span class="box">${m[k] ? '✓' : ''}</span><span>${t}</span></div>`).join('')}
-      </div>
-      <div class="card"><h3>Practice on the past</h3><p class="muted" style="margin:0 0 8px">Step through a past date candle by candle and trade with no hindsight, or test a classic strategy on years of history.</p>
-        <div class="row"><button class="primary" data-replay>Start a replay</button><button data-bt2>Test a strategy on the past</button></div></div>
+      <div class="card"><h3>Your research</h3><p class="muted" style="margin:0 0 8px">Every evidence report and backtest is saved with its settings and data fingerprint. Collect them into an investigation with your sources, notes and conclusion.</p>
+        <div class="row"><button class="primary" data-inv>Investigations</button><button data-exp>Research log</button><button data-bt2>Strategy Lab</button><button data-sys>System monitor</button><button class="link" data-replay>Replay a past date</button></div></div>
       <div class="card"><h3>Trading counsel · <span class="mono">${esc(S.symbol)}</span></h3><div data-counsel><p class="muted" style="margin:0 0 8px">A quant score from −100 to +100 (trend, momentum, mean reversion, volatility and a 16-strategy poll), with a sized paper-trade plan.</p></div>
         <div class="row"><button class="primary" data-counsel-run>Score ${esc(S.symbol)}</button><button data-counsel-open>Ask the counsel</button><button data-scan>Rank my watchlist</button></div></div>
       <div class="card"><h3>Quick tip</h3><b>${esc(WEEK1[lessonI][0])}</b><p>${esc(WEEK1[lessonI][1])}</p>
@@ -132,6 +128,9 @@ export async function renderSimple(view) {
   $('[data-bt]', view).onclick = () => openCode('BT');
   $('[data-bt2]', view).onclick = () => openCode('BT');
   $('[data-evid]', view).onclick = () => openCode('EVID');
+  $('[data-inv]', view).onclick = () => openCode('INV');
+  $('[data-exp]', view).onclick = () => openCode('EXP');
+  $('[data-sys]', view).onclick = () => openCode('SYS');
   $('[data-ask]', view).onsubmit = async (e) => {
     e.preventDefault();
     const q = e.target.q.value.trim();

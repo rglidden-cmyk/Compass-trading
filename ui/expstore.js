@@ -7,6 +7,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 export const experiments = () => read(EXP);
 export const clearExperiments = () => write(EXP, []);
+export const replaceExperiments = (list) => write(EXP, list);
 export function recordExperiment(args) {
   const rec = experimentRecord(args);
   write(EXP, addExperiment(read(EXP), rec));

@@ -494,3 +494,7 @@ i.key { display: inline-block; width: 10px; height: 10px; vertical-align: middle
 .pipeline { margin: 4px 0 10px; padding-left: 20px; }
 .pipeline li { margin: 4px 0; }
 .pipeline li.pl-partial b { color: var(--warn); }
+
+/* Investigations */
+.inv-items li, .inv-list li { margin: 6px 0; }
+.btn-like { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--field-edge); border-radius: var(--radius); cursor: pointer; }

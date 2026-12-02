@@ -55,3 +55,19 @@ test('counsel monitor: calls resolve after h days, summary and drift alerts foll
   for (let i = 0; i < MAX_CALLS + 10; i++) many = logCall(many, { sym: `S${i}`, date: '2026-01-01' });
   assert.equal(many.length, MAX_CALLS);
 });
+
+test('importing an exported research log validates, de-duplicates and caps', async () => {
+  const { importExperiments, validExperiment, experimentRecord } = await import('../experiments.js');
+  const a = experimentRecord({ kind: 'backtest', subject: 'AAPL', config: { strategy: 'rsi2' }, data: { provider: 'demo' }, results: { evidence: 'Competitive' }, now: 1000 });
+  const b = experimentRecord({ kind: 'evidence', subject: 'mine', config: { trials: 3 }, data: { provider: 'file 12345678' }, results: { evidence: 'Promising' }, now: 2000 });
+  assert.ok(validExperiment(a) && validExperiment(b));
+  const out = importExperiments([a], { experiments: [a, b, { id: 'x', kind: 'hack' }, null] });
+  assert.equal(out.added, 1);
+  assert.equal(out.duplicates, 1);
+  assert.equal(out.skipped, 2);
+  assert.deepEqual(out.list.map((e) => e.id), [b.id, a.id]);
+  assert.equal(importExperiments([], [a]).added, 1); // bare array works too
+  assert.throws(() => importExperiments([], { nope: 1 }), /not a Compass research-log export/);
+  const many = Array.from({ length: 5 }, (_, i) => ({ ...a, id: `id${i}`, at: i }));
+  assert.equal(importExperiments([], many, 3).list.length, 3);
+});

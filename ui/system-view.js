@@ -5,6 +5,7 @@ import { PANELS } from './panels/registry.js';
 import { jobStats } from './btworker.js';
 import { cacheStats } from './data.js';
 import { $, esc } from './util.js';
+import { registry } from '../registry.js';
 
 const TOKEN_KEY = 'compass.adminToken';
 const tokenGet = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
@@ -34,6 +35,12 @@ function clientHtml() {
     ${jobs.length ? `<div class="scan-wrap"><table class="scan" data-jobs><tr><th style="text-align:left">Worker job</th><th>Runs</th><th>Failures</th><th>Avg ms</th><th>Last ms</th><th style="text-align:left">Last error</th></tr>
       ${jobs.map(([k, s]) => `<tr><td style="text-align:left" class="mono">${esc(k)}</td><td>${s.runs}</td><td class="${s.failures ? 'down' : ''}">${s.failures}</td><td>${s.runs ? Math.round(s.totalMs / s.runs) : '—'}</td><td>${s.lastMs ?? '—'}</td><td style="text-align:left" class="muted">${esc(s.lastError || '')}</td></tr>`).join('')}</table></div>`
       : '<p class="muted" style="font-size:12px">No worker jobs in this tab yet (backtests, counsel reads and evidence reports run in a background worker and appear here).</p>'}`;
+}
+
+function modelsHtml() {
+  const fmt = (m) => (m == null ? '—' : typeof m === 'string' ? esc(m) : esc(Object.entries(m).map(([k, v]) => `${k} ${typeof v === 'number' ? +v.toFixed(3) : typeof v === 'object' ? '…' : v}`).join(', ')));
+  return `<h4>Model registry</h4><div class="scan-wrap"><table class="scan" data-models><tr><th style="text-align:left">Model</th><th style="text-align:left">Status</th><th style="text-align:left">Version</th><th style="text-align:left">Metrics</th><th style="text-align:left">Known weaknesses</th></tr>
+    ${registry().map((m) => `<tr><td style="text-align:left"><span class="mono">${esc(m.id)}</span><div class="muted" style="font-size:11px">${esc(m.family)}</div></td><td style="text-align:left" class="${m.status === 'trained' || m.status.startsWith('active') ? 'up' : 'warn'}">${esc(m.status)}</td><td style="text-align:left" class="mono">${esc(m.version ?? '—')}</td><td style="text-align:left;font-size:12px">${fmt(m.metrics)}</td><td style="text-align:left;font-size:12px" class="muted">${esc(m.knownWeaknesses.join('; '))}</td></tr>`).join('')}</table></div>`;
 }
 
 function serverHtml(sys) {
@@ -97,7 +104,7 @@ PANELS.SYS = async function SYS(body, sym, opt = {}) {
   if (tab === 'system') {
     try {
       const sys = await getJson('/api/system', token);
-      out.innerHTML = serverHtml(sys) + clientHtml() + aiHtml(sys.ai);
+      out.innerHTML = serverHtml(sys) + modelsHtml() + clientHtml() + aiHtml(sys.ai);
     } catch (e) {
       out.innerHTML = `<p class="down">Could not reach the server status (${esc(e.message)}).</p>${clientHtml()}`;
     }

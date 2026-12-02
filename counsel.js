@@ -186,6 +186,7 @@ export function counsel(bars, opt = {}) {
 
   const score = combine(factors);
   const stance = stanceFor(score);
+  const decision = ensembleDecision(factors, score, { bars: bars.length, mlSkill: ml?.skill ?? null });
 
   // Trade plan for the paper account: ATR stop, fixed reward in R, risk scaled by conviction.
   let plan = null;
@@ -195,7 +196,7 @@ export function counsel(bars, opt = {}) {
     // Volatility targeting: full risk up to 30% annualised volatility, scaled down above it, so a wild stock
     // never gets the same risk budget as a calm one.
     const volScale = vol20 != null && vol20 > o.volTarget ? o.volTarget / vol20 : 1;
-    const riskPct = +(o.riskPct * stance.size * volScale).toFixed(3);
+    const riskPct = +(o.riskPct * (decision.action === 'abstain' ? 0 : stance.size) * volScale).toFixed(3);
     const sz = positionSize({ account: o.account, riskPct, entry: px, stop, maxPct: o.maxPositionPct });
     plan = { entry: px, stop, target, rewardR: o.rewardR, stopPct: ((px - stop) / px) * 100, riskPct, volScale, ...sz };
   }
@@ -207,7 +208,8 @@ export function counsel(bars, opt = {}) {
   if (poll && poll.longShare > 0.6 && factors.momentum && factors.momentum.score < 0) warnings.push('Strategies and momentum disagree: a trend change may be under way.');
 
   if (ml && ml.skill < 0.15) warnings.push('The ML model has shown little skill on this stock out of sample, so it barely moves the score.');
-  return { asOf: bars[n].t, bars: bars.length, score, stance, factors, metrics, poll, composite, ml, regime, ensemble, track, plan, warnings, chart: chartOf(c, bars) };
+  if (decision.action === 'abstain' && stance.size > 0) warnings.push(`The ensemble abstains despite a ${stance.label.toLowerCase()} score: ${decision.reasons[0]}`);
+  return { asOf: bars[n].t, bars: bars.length, score, stance, decision, factors, metrics, poll, composite, ml, regime, ensemble, track, plan, warnings, chart: chartOf(c, bars) };
 }
 
 /** The last year of closes with its 50- and 200-day averages, for the counsel's chart. */
@@ -234,4 +236,28 @@ export function counselBrief(r) {
     plan: r.plan ? { entry: f(r.plan.entry), stop: f(r.plan.stop), target: f(r.plan.target), rewardR: r.plan.rewardR, shares: r.plan.shares, riskDollars: f(r.plan.risk, 0), riskPctOfAccount: r.plan.riskPct, volatilityScaling: f(r.plan.volScale) } : null,
     warnings: r.warnings,
   };
+}
+
+/**
+ * The ensemble's decision with full attribution (directive v3 §8.7). It may abstain: "no sufficiently reliable
+ * signal". Abstains when the score is inside the neutral band, when fewer than three factors are available, or when
+ * the factors pull hard in opposite directions (both sides contribute at least a third of the absolute total).
+ * Attribution lists each factor's weight, score and share of the final score.
+ */
+export function ensembleDecision(factors, score, ctx = {}) {
+  const used = Object.keys(factors).filter((k) => WEIGHTS[k] != null && Number.isFinite(factors[k]?.score));
+  const wsum = used.reduce((a, k) => a + WEIGHTS[k], 0) || 1;
+  const attribution = used.map((k) => {
+    const contribution = (WEIGHTS[k] * factors[k].score) / wsum * 100;
+    return { factor: k, weight: +(WEIGHTS[k] / wsum).toFixed(3), score: +factors[k].score.toFixed(3), contribution: +contribution.toFixed(1) };
+  }).sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
+  const pos = attribution.filter((a) => a.contribution > 0).reduce((s, a) => s + a.contribution, 0);
+  const neg = -attribution.filter((a) => a.contribution < 0).reduce((s, a) => s + a.contribution, 0);
+  const total = pos + neg;
+  const reasons = [];
+  if (used.length < 3) reasons.push(`only ${used.length} factor(s) could be computed`);
+  if (Math.abs(score) < 20) reasons.push(`the score (${score}) is inside the neutral band of ±20`);
+  if (total > 0 && Math.min(pos, neg) / total >= 1 / 3) reasons.push(`factors disagree: ${pos.toFixed(0)} points for, ${neg.toFixed(0)} against`);
+  if (ctx.mlSkill != null && ctx.mlSkill < 0.15 && attribution[0]?.factor === 'ml') reasons.push('the largest contribution comes from an ML model without proven skill');
+  return { action: reasons.length ? 'abstain' : 'signal', reasons, attribution, factorsUsed: used.length, agreement: total > 0 ? +(Math.abs(pos - neg) / total).toFixed(3) : null, model: 'counsel-ensemble v1' };
 }

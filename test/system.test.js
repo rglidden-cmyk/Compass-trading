@@ -79,3 +79,37 @@ test('quality checks: duplicates dropped, missing/future/unit quarantined, jumps
   assert.ok(q.accepted.some((e) => e.quality.status === 'flagged' && e.observedAt === '2026-05-15'));
   assert.equal(checkEvents([ev('2026-01-01', 1)], { now: '2026-12-01T00:00:00Z', maxAgeDays: 60 }).seriesIssues[0].type, 'stale');
 });
+
+test('FRED point in time: first-release values with publication dates, revisions later, regime as of a date', async () => {
+  process.env.FRED_API_KEY = 'test';
+  const macro = await import('../api/macro.js');
+  const calls = [];
+  const fakeFetch = async (url) => {
+    const u = new URL(url); const id = u.searchParams.get('series_id'); const first = u.searchParams.get('output_type') === '4';
+    calls.push(`${id}${first ? ':first' : ''}`);
+    let obs;
+    if (id === 'UNRATE') obs = first
+      ? [{ date: '2026-09-01', value: '4.1', realtime_start: '2026-10-03' }, { date: '2026-10-01', value: '4.2', realtime_start: '2026-11-07' }]
+      : [{ date: '2026-09-01', value: '4.0' }, { date: '2026-10-01', value: '4.2' }]; // September later revised to 4.0
+    else if (id === 'CPIAUCSL') obs = first ? [{ date: '2025-10-01', value: '320', realtime_start: '2025-11-13' }, { date: '2026-10-01', value: '330', realtime_start: '2026-11-13' }] : [{ date: '2025-10-01', value: '320' }, { date: '2026-10-01', value: '330.5' }];
+    else if (id === 'FEDFUNDS') obs = first ? [{ date: '2026-10-01', value: '4.33', realtime_start: '2026-11-01' }] : [{ date: '2026-10-01', value: '4.33' }];
+    else obs = [{ date: '2026-11-27', value: id === 'DGS10' ? '4.4' : '4.0' }];
+    return { ok: true, status: 200, json: async () => ({ observations: obs }) };
+  };
+  const body = await macro.getMacro(fakeFetch, Date.parse('2026-12-01T12:00:00Z'));
+  assert.ok(calls.includes('UNRATE:first') && calls.includes('CPIAUCSL:first') && !calls.includes('DGS10:first'));
+  assert.equal(body.quality.UNRATE.pointInTime, true);
+  assert.equal(body.quality.UNRATE.revisions, 1); // September 4.1 -> 4.0
+  assert.equal(body.quality.FEDFUNDS.revisions, 0); // same value: duplicate of the first release
+  const key = macro.macroLog.keys((k) => k.includes('|fred:UNRATE|') && k.endsWith('2026-09-01'))[0];
+  assert.equal(macro.macroLog.asOf(key, '2026-10-02T00:00:00Z'), null); // not yet published
+  assert.equal(macro.macroLog.asOf(key, '2026-10-04T00:00:00Z').value, 4.1); // first release
+  assert.equal(macro.macroLog.latest(key).value, 4.0); // revised
+  const pit = macro.seriesAsOf('2026-10-10T00:00:00Z');
+  assert.deepEqual(pit.UNRATE, [{ date: '2026-09-01', v: 4.1 }]);
+  assert.deepEqual(pit.DGS10, []); // daily yields only known from fetch time
+  const asOf = macro.macroAsOf('2026-11-20');
+  assert.equal(asOf.asOf, '2026-11-20');
+  assert.match(asOf.note, /published by 2026-11-20/);
+  delete process.env.FRED_API_KEY;
+});
