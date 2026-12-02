@@ -9,6 +9,16 @@ import { PANELS } from './panels/registry.js';
 import { toast } from './shell.js';
 import { WORKSPACES, S, live, load, save } from './state.js';
 import { $, esc, money, num, big, pct, signed, term, skeleton } from './util.js';
+import { normalize, applyPreset, swap, setPanel, addPanel, removePanel, toggleSpan, gridCss, saveWorkspace, deleteWorkspace, PRESETS, ROW_HEIGHTS, MAX_PANELS } from '../layout.js';
+
+// Terminal workspace state lives in S.layout / S.slots / S.spans; layout.js does the logic.
+const getWs = () => normalize({ layout: S.layout, slots: S.slots, spans: S.spans }, CODES);
+function setWs(ws, focus = S.focus) {
+  S.layout = ws.layout; S.slots = [...ws.slots]; S.spans = ws.spans.map((x) => ({ ...x }));
+  S.focus = Math.max(0, Math.min(focus, ws.slots.length - 1));
+  save(); renderView();
+}
+const PICKABLE = () => Object.entries(CODES).filter(([k]) => PANELS[k] && !['HELP', 'REPLAY', 'BT', 'PLAB'].includes(k));
 
 // ------------------------------------------------------------------ panel shells & views
 export function panelShell(code, sym, idx) {
@@ -19,7 +29,8 @@ export function panelShell(code, sym, idx) {
   const label = `${code}: ${d.symbol ? sym + ' ' : ''}${d.name}`;
   el.setAttribute('role', 'region');
   el.setAttribute('aria-label', label);
-  el.innerHTML = `<div class="phead"><span class="code">${code}</span><span class="title">${d.symbol ? esc(sym) + ' · ' : ''}${esc(d.name)}</span>
+  const tools = idx != null && S.mode === 'terminal' ? `<span class="ptools"><button data-pmove="-1" title="Move left" aria-label="Move ${esc(d.name)} left">◀</button><button data-pmove="1" title="Move right" aria-label="Move ${esc(d.name)} right">▶</button><button data-pspan="w" title="Wider / narrower" aria-label="Make ${esc(d.name)} wider or narrower">↔</button><button data-pspan="h" title="Taller / shorter" aria-label="Make ${esc(d.name)} taller or shorter">↕</button><button data-pswap title="Change function" aria-label="Change the function in this panel">⇄</button><button data-premove title="Remove panel" aria-label="Remove ${esc(d.name)} panel">✕</button></span>` : '';
+  el.innerHTML = `<div class="phead"${tools ? ' draggable="true"' : ''}><span class="code">${code}</span><span class="title">${d.symbol ? esc(sym) + ' · ' : ''}${esc(d.name)}</span>${tools}
     <button data-lesson title="30-second lesson" aria-label="30-second lesson: ${esc(d.name)}">?</button><button data-refresh title="Refresh" aria-label="Refresh ${esc(d.name)}">↻</button></div><div class="pbody" tabindex="0" aria-label="${esc(label)}"></div>`;
   const body = $('.pbody', el);
   $('[data-lesson]', el).onclick = (e) => { e.stopPropagation(); lesson(code); };
@@ -28,8 +39,60 @@ export function panelShell(code, sym, idx) {
     const focusPanel = () => { if (S.focus === idx) return; S.focus = idx; save(); document.querySelectorAll('.grid .panel').forEach((p, i) => p.classList.toggle('focus', i === idx)); };
     el.querySelector('.phead').onclick = focusPanel;
     el.addEventListener('focusin', focusPanel); // keyboard users focus a panel by tabbing into it
+    if (tools) wirePanelTools(el, idx);
   }
   return { el, body };
+}
+
+function wirePanelTools(el, idx) {
+  const stop = (fn) => (e) => { e.stopPropagation(); fn(e); };
+  el.querySelectorAll('[data-pmove]').forEach((b) => { b.onclick = stop(() => { const j = idx + Number(b.dataset.pmove); setWs(swap(getWs(), idx, j), j); }); });
+  el.querySelectorAll('[data-pspan]').forEach((b) => { b.onclick = stop(() => setWs(toggleSpan(getWs(), idx, b.dataset.pspan), idx)); });
+  $('[data-premove]', el).onclick = stop(() => { try { setWs(removePanel(getWs(), idx), Math.max(0, idx - 1)); } catch (err) { toast(err.message); } });
+  $('[data-pswap]', el).onclick = stop(() => {
+    const head = $('.phead', el);
+    if ($('select[data-pick]', head)) return;
+    const sel = document.createElement('select');
+    sel.dataset.pick = '';
+    sel.setAttribute('aria-label', 'Function for this panel');
+    sel.innerHTML = PICKABLE().map(([k, c]) => `<option value="${k}" ${k === S.slots[idx] ? 'selected' : ''}>${k} · ${esc(c.name)}</option>`).join('');
+    sel.onclick = (e) => e.stopPropagation();
+    sel.onchange = () => setWs(setPanel(getWs(), idx, sel.value, CODES), idx);
+    sel.onblur = () => sel.remove();
+    $('.title', head).after(sel);
+    sel.focus();
+  });
+  // Drag a panel header onto another panel to swap them.
+  const head = $('.phead', el);
+  head.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-compass-slot', String(idx)); e.dataTransfer.effectAllowed = 'move'; });
+  el.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/x-compass-slot')) { e.preventDefault(); el.classList.add('drop'); } });
+  el.addEventListener('dragleave', () => el.classList.remove('drop'));
+  el.addEventListener('drop', (e) => {
+    el.classList.remove('drop');
+    const from = Number(e.dataTransfer.getData('text/x-compass-slot'));
+    if (Number.isInteger(from) && from !== idx) { e.preventDefault(); setWs(swap(getWs(), from, idx), idx); }
+  });
+}
+
+/**
+ * Terminal keyboard: Alt+←/→ focuses the previous/next panel; Alt+Shift+←/→ moves the focused panel;
+ * Alt+Shift+W / Alt+Shift+H makes it wider / taller (toggle). Returns true when it handled the key.
+ */
+export function terminalKeys(e) {
+  if (S.mode !== 'terminal' || !e.altKey) return false;
+  const n = S.slots.length;
+  const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+  if (dir && !e.shiftKey) {
+    e.preventDefault();
+    const j = (S.focus + dir + n) % n;
+    S.focus = j; save();
+    document.querySelectorAll('.grid .panel').forEach((p, i) => p.classList.toggle('focus', i === j));
+    document.querySelectorAll('.grid .panel')[j]?.querySelector('.pbody')?.focus();
+    return true;
+  }
+  if (dir && e.shiftKey) { e.preventDefault(); const j = S.focus + dir; if (j >= 0 && j < n) setWs(swap(getWs(), S.focus, j), j); return true; }
+  if (e.shiftKey && (e.code === 'KeyW' || e.code === 'KeyH')) { e.preventDefault(); setWs(toggleSpan(getWs(), S.focus, e.code === 'KeyW' ? 'w' : 'h'), S.focus); return true; }
+  return false;
 }
 
 export function renderView() {
@@ -47,15 +110,43 @@ export function renderTerminal(view) {
   live.linked = S.symbol;
   const bar = document.createElement('div');
   bar.className = 'ws-bar';
-  bar.innerHTML = `<label>Workspace <select data-ws>${Object.entries(WORKSPACES).map(([k, w]) => `<option value="${k}" ${k === S.workspace ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>
-    <span class="muted">Click a panel header to focus it; commands load into the focused panel. Panels are linked to <b class="mono">${esc(S.symbol)}</b>.</span>`;
-  $('[data-ws]', bar).onchange = (e) => { S.workspace = e.target.value; S.slots = [...WORKSPACES[S.workspace].slots]; S.focus = 0; save(); renderView(); };
+  const ws = getWs();
+  S.layout = ws.layout; S.slots = [...ws.slots]; S.spans = ws.spans; if (S.focus >= ws.slots.length) S.focus = 0;
+  const user = S.userWs || [];
+  bar.innerHTML = `<label>Workspace <select data-ws><optgroup label="Built in">${Object.entries(WORKSPACES).map(([k, w]) => `<option value="${k}" ${k === S.workspace ? 'selected' : ''}>${w.name}</option>`).join('')}</optgroup>${user.length ? `<optgroup label="Saved">${user.map((w) => `<option value="${esc(w.id)}" ${w.id === S.workspace ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</optgroup>` : ''}</select></label>
+    <label>Layout <select data-layout>${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${k === ws.layout ? 'selected' : ''}>${p.name}</option>`).join('')}</select></label>
+    <label>Rows <select data-rowh>${Object.keys(ROW_HEIGHTS).map((k) => `<option value="${k}" ${k === (S.rowH || 'normal') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <button data-addpanel ${ws.slots.length >= MAX_PANELS ? 'disabled' : ''}>+ Panel</button>
+    <form data-savews class="row" style="gap:4px"><input name="n" placeholder="Save layout as…" maxlength="40" style="width:140px" aria-label="Name for this workspace"><button type="submit">Save</button></form>
+    ${user.some((w) => w.id === S.workspace) ? '<button data-delws>Delete saved</button>' : ''}
+    <span class="muted">Focus a panel by clicking its header; commands load there. Drag headers to rearrange. Linked to <b class="mono">${esc(S.symbol)}</b>.</span>`;
+  $('[data-ws]', bar).onchange = (e) => {
+    const v = e.target.value;
+    S.workspace = v;
+    const saved = user.find((w) => w.id === v);
+    setWs(saved ? normalize(saved, CODES) : normalize({ layout: '3x2', slots: [...WORKSPACES[v].slots] }, CODES), 0);
+  };
+  $('[data-layout]', bar).onchange = (e) => setWs(applyPreset(getWs(), e.target.value, CODES), 0);
+  $('[data-rowh]', bar).onchange = (e) => { S.rowH = e.target.value; save(); renderView(); };
+  $('[data-addpanel]', bar).onclick = () => { try { const next = addPanel(getWs(), 'W', CODES); setWs(next, next.slots.length - 1); } catch (err) { toast(err.message); } };
+  $('[data-savews]', bar).onsubmit = (e) => {
+    e.preventDefault();
+    try { S.userWs = saveWorkspace(user, new FormData(e.target).get('n'), getWs(), CODES); S.workspace = S.userWs[0].id; save(); toast(`Saved "${S.userWs[0].name}".`); renderView(); } catch (err) { toast(err.message); }
+  };
+  const del = $('[data-delws]', bar);
+  if (del) del.onclick = () => { S.userWs = deleteWorkspace(user, S.workspace); S.workspace = 'research'; save(); toast('Saved workspace deleted.'); renderView(); };
   view.appendChild(bar);
   const grid = document.createElement('div');
   grid.className = 'grid';
+  const css = gridCss(ws, S.rowH);
+  grid.style.gridTemplateColumns = css.columns;
+  grid.style.gridAutoRows = css.autoRows;
+  grid.style.gridAutoFlow = css.flow;
   view.appendChild(grid);
-  S.slots.forEach((code, i) => {
+  ws.slots.forEach((code, i) => {
     const { el, body } = panelShell(code, S.symbol, i);
+    el.style.gridColumn = css.cells[i].column;
+    el.style.gridRow = css.cells[i].row;
     grid.appendChild(el);
     PANELS[code](body, S.symbol).catch((e) => { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
   });
@@ -96,7 +187,6 @@ export function renderChartMode(view) {
 export async function renderSimple(view) {
   const eq = equity(S.acct, live.prices);
   const day = ensureDay(S.acct, live.prices);
-  const m = S.missions;
   const lessonI = Math.min(S.lessonIdx, WEEK1.length - 1);
   view.innerHTML = `<div class="simple">
     <div class="stack">
@@ -108,11 +198,10 @@ export async function renderSimple(view) {
       <div class="card" data-analytics><h3>How you're doing</h3>${analyticsHtml(true)}</div>
     </div>
     <div class="stack">
-      <div class="card"><h3>First-session missions</h3>
-        ${[['lookup', 'Look up a company you use'], ['why', 'Find out why a stock moved today'], ['trade', 'Make your first paper trade'], ['replay', 'Practice on a past date (Replay)'], ['bt', 'Test a classic strategy (Strategy Lab)'], ['pro', 'See the professional view (Terminal)']].map(([k, t]) => `<div class="mission ${m[k] ? 'done' : ''}"><span class="box">${m[k] ? '✓' : ''}</span><span>${t}</span></div>`).join('')}
-      </div>
-      <div class="card"><h3>Practice on the past</h3><p class="muted" style="margin:0 0 8px">Step through a past date candle by candle and trade with no hindsight, or test a classic strategy on years of history.</p>
-        <div class="row"><button class="primary" data-replay>Start a replay</button><button data-bt>Test a strategy on the past</button></div></div>
+      <div class="card evid-card"><h3>Is your backtest real?</h3><p class="muted" style="margin:0 0 8px">Bring the daily returns from your own backtester (Python, QuantConnect, a spreadsheet). Compass checks the holdout, the bootstrap interval, the Deflated Sharpe for how many versions you tried, and the Reality Check. Analysed in your browser, never uploaded.</p>
+        <div class="row"><button class="primary" data-evid>Run an evidence report</button><button data-bt>Or test a built-in strategy</button></div></div>
+      <div class="card"><h3>Your research</h3><p class="muted" style="margin:0 0 8px">Every evidence report and backtest is saved with its settings and data fingerprint. Collect them into an investigation with your sources, notes and conclusion.</p>
+        <div class="row"><button class="primary" data-inv>Investigations</button><button data-exp>Research log</button><button data-bt2>Strategy Lab</button><button data-sys>System monitor</button><button class="link" data-replay>Replay a past date</button></div></div>
       <div class="card"><h3>Trading counsel · <span class="mono">${esc(S.symbol)}</span></h3><div data-counsel><p class="muted" style="margin:0 0 8px">A quant score from −100 to +100 (trend, momentum, mean reversion, volatility and a 16-strategy poll), with a sized paper-trade plan.</p></div>
         <div class="row"><button class="primary" data-counsel-run>Score ${esc(S.symbol)}</button><button data-counsel-open>Ask the counsel</button><button data-scan>Rank my watchlist</button></div></div>
       <div class="card"><h3>Quick tip</h3><b>${esc(WEEK1[lessonI][0])}</b><p>${esc(WEEK1[lessonI][1])}</p>
@@ -128,6 +217,11 @@ export async function renderSimple(view) {
   $('[data-counsel-run]', view).onclick = (e) => { e.currentTarget.remove(); renderCounsel($('[data-counsel]', view), S.symbol); };
   $('[data-replay]', view).onclick = () => openCode('REPLAY');
   $('[data-bt]', view).onclick = () => openCode('BT');
+  $('[data-bt2]', view).onclick = () => openCode('BT');
+  $('[data-evid]', view).onclick = () => openCode('EVID');
+  $('[data-inv]', view).onclick = () => openCode('INV');
+  $('[data-exp]', view).onclick = () => openCode('EXP');
+  $('[data-sys]', view).onclick = () => openCode('SYS');
   $('[data-ask]', view).onsubmit = async (e) => {
     e.preventDefault();
     const q = e.target.q.value.trim();

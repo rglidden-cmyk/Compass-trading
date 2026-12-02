@@ -1,4 +1,5 @@
 import { sma, rsi } from '../../core.js';
+import { accountingScreens } from '../../audit.js';
 import { drawChart, describeChart, drawAlertLevels, clearCharts, etTime } from '../charts.js';
 import { alertLevels } from '../../alerts.js';
 import { nyToday } from '../../calendar.js';
@@ -139,6 +140,7 @@ Object.assign(PANELS, {
         ${fund ? `<p style="margin:0 0 8px">${esc(sym)} is a ${term('fund', 'fund')}. Funds don't sell products, so they have no revenue, margins or earnings in the usual sense. Their filings mostly report the assets they hold.</p>` : ''}
         ${rows ? `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(sym)} financials"><table><tr><th scope="col" style="text-align:left">Fiscal year</th>${t.years.map((y) => `<th scope="col">${y}</th>`).join('')}</tr>${rows}</table></div>` : '<p class="muted">No annual figures reported.</p>'}
         ${(f.years || []).some((y) => y.filed) ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Filed: ${f.years.filter((y) => y.filed).map((y) => `FY${y.year} on ${esc(y.filed)}`).join(' · ')}. Research tools treat a year's figures as known only from its filing date.</p>` : ''}
+        ${fund ? '' : screensHtml(accountingScreens(f.years))}
         <p class="muted" style="font-size:12px">${fund ? 'For a fund, look at its holdings, yearly cost and tracking instead.' : 'Tip: look for revenue and cash flow rising together, and margins that hold up. Press <kbd>?</kbd> for the lesson.'}</p>`;
     } catch (e) {
       body.innerHTML = `<p class="muted">Company financials from SEC EDGAR are unavailable right now (${esc(e.message)}). Prices, charts and the counsel still work.</p><button data-retry>Try again</button>`;
@@ -227,3 +229,19 @@ Object.assign(PANELS, {
     };
   },
 });
+
+// Accounting screens (audit.js) under the financials table: inputs shown, never framed as findings.
+function screensHtml(s) {
+  if (!s) return '';
+  const a = s.altman, b = s.beneish;
+  const tone = { safe: 'up', grey: 'warn', distress: 'down' };
+  const az = a.available ? `<b class="${tone[a.zone]}">${a.z.toFixed(2)}</b> (${a.zone} zone)` : `<span class="muted">not enough data (${esc(a.missing.join(', '))})</span>`;
+  const bm = b.available ? `<b class="${/look closer/.test(b.flag) ? 'down' : /borderline/.test(b.flag) ? 'warn' : ''}">${b.m.toFixed(2)}</b> (${esc(b.flag)})` : `<span class="muted">not enough data (${esc(b.missing.slice(0, 4).join(', '))}${b.missing.length > 4 ? '…' : ''})</span>`;
+  return `<details class="screens" data-screens style="margin:8px 0"><summary>Accounting screens for FY${s.year}</summary>
+    <ul style="margin:6px 0;padding-left:18px;font-size:13px">
+      <li>Altman Z'' (book-equity version): ${az}${a.available ? ` <span class="muted mono" style="font-size:11px">WC/TA ${a.components.workingCapitalToAssets.toFixed(2)} · RE/TA ${a.components.retainedEarningsToAssets.toFixed(2)} · EBIT/TA ${a.components.ebitToAssets.toFixed(2)} · Eq/TL ${a.components.equityToLiabilities.toFixed(2)}</span>` : ''}</li>
+      <li>Beneish M-score: ${bm}${b.available ? ` <span class="muted mono" style="font-size:11px">${Object.entries(b.components).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · ')}</span>` : ''}</li>
+      ${s.cashConversion != null ? `<li>Cash conversion (operating cash flow ÷ net income): <b>${s.cashConversion.toFixed(2)}</b></li>` : ''}
+      ${s.receivablesVsRevenueGrowth ? `<li>Receivables ${pct(s.receivablesVsRevenueGrowth.receivables * 100)} vs revenue ${pct(s.receivablesVsRevenueGrowth.revenue * 100)} year on year</li>` : ''}
+    </ul><p class="muted" style="font-size:12px;margin:0">${esc(s.note)}${b.available && b.longTermDebtAssumedZero ? ' Long-term debt was not reported as a separate tag, so the leverage index treats it as zero.' : ''}</p></details>`;
+}

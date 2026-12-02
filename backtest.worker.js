@@ -1,4 +1,5 @@
 // Runs Strategy Lab backtests and the counsel's quant read off the main thread so the page never freezes on 10 years of data.
+import { parseReturnsCsv, evidenceReport } from './validate.js';
 import { backtest, splitTest, optimize } from './strategies.js';
 import { counsel } from './counsel.js';
 import { evaluate, evaluatePortfolio, alignCurve } from './evaluate.js';
@@ -47,6 +48,7 @@ export function runJob(job) {
     };
   }
   if (job.type === 'regime') return regimeReport(job.bars, job.universe || []);
+  if (job.type === 'evidence') return evidenceReport(parseReturnsCsv(job.text), job.opt || {});
   if (job.type === 'scan') {
     return job.list.map(({ s, bars, err }) => {
       if (err || !bars) return { s, err: true };

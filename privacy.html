@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy · Compass</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="doc-page">
+<main style="max-width:720px;margin:32px auto;padding:0 16px;line-height:1.6">
+  <p><a href="/">← Back to Compass</a></p>
+  <h1>Privacy</h1>
+  <p class="muted">Last updated 1 December 2026. Compass is a beta research tool run by an individual developer. This page describes what the code in the public repository does.</p>
+  <h2>What stays in your browser</h2>
+  <p>Your paper account, watchlist, settings, research log, investigations, price cache and alerts are stored in your browser (localStorage and IndexedDB). They are not sent to Compass's server. Files you analyse with the evidence report (EVID) are read in your browser and never uploaded.</p>
+  <h2>Anonymous usage counts</h2>
+  <p>To learn which tools help, Compass records anonymous events such as "opened the evidence report" or "ran a backtest". Each browser gets a random identifier. Events carry no tickers, prices, amounts, file contents, names, emails or IP addresses. Your browser's referrer is reduced to a category (for example "search" or "reddit"). If your browser sends Do Not Track or Global Privacy Control, nothing is recorded. You can switch counting off under <b>Feedback → "Don't count my usage"</b>.</p>
+  <h2>Feedback</h2>
+  <p>If you send feedback, Compass stores your rating, the type of feedback, your text and, only if you type it, how to reach you. It is used only to improve Compass and to contact you if you asked.</p>
+  <h2>Questions to the AI (ASK)</h2>
+  <p>When you ask a question, the question, the symbol, and Compass's analysis of that symbol are sent to Anthropic to generate the answer. Do not include personal information in questions.</p>
+  <h2>Market and company data</h2>
+  <p>Compass's server requests market data from Alpaca, company filings from the SEC and economic data from FRED on your behalf. Those providers see requests from Compass's server, not from you.</p>
+  <h2>Retention and deletion</h2>
+  <p>Anonymous events and feedback are kept in capped lists (the oldest are removed first). To delete what is in your browser, clear this site's data in your browser settings. To ask for feedback you sent to be deleted, contact the developer through the GitHub repository.</p>
+  <h2>Cookies</h2>
+  <p>Compass sets no cookies.</p>
+</main>
+</body>
+</html>

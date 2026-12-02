@@ -3,6 +3,7 @@ import { sma, rsi } from './core.js';
 import { walkForward, auc } from './learn.js';
 import { returnsOf, drawdown } from './risk.js';
 import { prepareCore, coreFactors, mlFactor, skillFromAuc, combine } from './factors.js';
+import { quantModel } from './quant.js';
 
 export function ema(values, n) {
   const out = new Array(values.length).fill(null);
@@ -382,6 +383,41 @@ export const STRATEGIES = {
       return null;
     },
   },
+  quantEnsemble: {
+    name: 'Compass Quant Ensemble v3 (continuous, volatility-targeted)', ref: 'Systematic trend/momentum forecasts, mean-variance rule weights, forecast diversification multiplier, volatility targeting',
+    params: { volTarget: 20, window: 252, buffer: 10, ml: 0, h: 20 },
+    labels: { volTarget: 'Volatility target (% a year)', window: 'Days of rule returns used for weights', buffer: 'Trade only when the target moves by (% of account)', ml: 'Include the ML model (1 = yes)', h: 'ML horizon (days)' },
+    desc: 'Ten rules (trend crossovers at four speeds, breakouts at three lengths, risk-adjusted 6- and 12-month momentum, short-term reversal; optionally the ML model) each give a continuous forecast, scaled so they speak the same units. Every month the rules are re-weighted by mean-variance on their own realised returns (covariance shrunk toward independence, no negative weights), boosted by a diversification multiplier, and the combined forecast sets a position sized to a volatility target. It holds partial positions, trades only when the target moves past a buffer, and goes to cash when no rule has an edge.',
+    prepare: (b, p) => quantModel(b, { window: p.window, volTarget: (p.volTarget ?? 20) / 100, ml: !!p.ml, h: p.h }),
+    // Rules join as they become ready (scaling needs 250 of their own values); weights need `window` days of returns.
+    warmup: (p) => Math.max(300, (p.window || 252) + 2),
+    target: (c, i) => c.target[i],
+    explain: (c, i) => c.why(i),
+    signal: (c, i, long) => {
+      const t = c.target[i];
+      if (t == null) return null;
+      if (!long && t > 0.05) return { action: 'buy', reason: c.why(i) };
+      if (long && t <= 0.05) return { action: 'sell', reason: c.why(i) };
+      return null;
+    },
+  },
+  superAdaptive: {
+    name: 'Compass Super Ensemble v2 (adaptive weights)', ref: 'Compass: walk-forward reliability weighting, correlation-aware, regime-conditional, with abstention',
+    params: { window: 252, entry: 0.6, exit: 0.3, minMembers: 3, minWeight: 0.25, ml: 1, h: 20 },
+    labels: { window: 'Look-back for member reliability (days)', entry: 'Buy when weighted agreement reaches', exit: 'Sell when weighted agreement falls below', minMembers: 'Members with positive weight needed', minWeight: 'Abstain below total weight', ml: 'Include the ML model (1 = yes)', h: 'ML horizon (days)' },
+    desc: 'Twelve rule strategies and the ML model are members. Every 5 days each member is scored only on returns it has already earned over the look-back (its Sharpe, in the current market state when there is enough history: above or below the 200-day average), shrunk toward zero when the record is short, and divided by how much it overlaps with the other trusted members so that look-alike strategies don\'t outvote everyone. Members with no edge get no weight. Buy when the weighted share of members that are long reaches the entry level; sell when it falls below the exit level, or when no member has earned enough trust (the ensemble abstains and stays in cash).',
+    prepare: (b, p) => adaptivePrepare(b, p),
+    warmup: (p) => 253 + (p.window || 252) + (p.ml ? (p.h || 20) : 0),
+    signal: (c, i, long, p) => {
+      const s = c.score[i];
+      if (s == null) return null;
+      const why = () => c.why(i);
+      if (!long && c.wsum[i] >= p.minWeight && c.nPos[i] >= p.minMembers && s >= p.entry) return { action: 'buy', reason: `Weighted agreement ${(s * 100).toFixed(0)}% (needs ${(p.entry * 100).toFixed(0)}%): ${why()}.` };
+      if (long && c.wsum[i] < p.minWeight) return { action: 'sell', reason: 'No member has earned enough trust recently; the ensemble abstains.' };
+      if (long && s < p.exit) return { action: 'sell', reason: `Weighted agreement fell to ${(s * 100).toFixed(0)}%: ${why()}.` };
+      return null;
+    },
+  },
   counselScore: {
     name: 'Compass Counsel score (the counsel, replayed)', ref: 'Compass: the trading counsel\'s own factors, every day of the history',
     params: { entry: 20, exit: 0, h: 20 },
@@ -444,7 +480,7 @@ export function candidates(v) {
   const out = mult.map((m) => (Number.isInteger(v) ? Math.max(1, Math.round(v * m)) : +(v * m).toFixed(2)));
   return [...new Set(out)];
 }
-export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble', 'counselScore']);
+export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble', 'superAdaptive', 'quantEnsemble', 'counselScore']);
 
 /**
  * Tune a strategy's settings with three locked windows:
@@ -556,6 +592,8 @@ export const FORMULAS = {
   ml: 'P = Platt(½ σ(b + Σ wⱼ zⱼ) + ½ σ(b₀ + Σ stumps)), zⱼ = standardised feature j (15 features); trained on samples i with i + h ≤ t (logistic refit every 21 days, stumps every 63); Platt fit on earlier out-of-sample predictions. Buy when P > 0.55; sell when P < 0.45.',
   regime: 'Trending if ADX₁₄ ≥ 20: hold while close > SMA₂₀₀ and EMA₂₀ > EMA₅₀. Ranging: buy when RSI₂ < 10 and close > SMA₂₀₀, sell when close > SMA₅. Always exit when σ₂₀ ÷ σ₂₅₂ > 1.5.',
   superEnsemble: 'Votes: [Composite ≥ 3 of 4] + [ML P(up) > 0.55] + [close > SMA₂₀₀ and EMA₂₀ > EMA₅₀ and σ₂₀ ÷ σ₂₅₂ ≤ 1.5]. Buy at ≥ 2; sell at 0, or at 1 with close < SMA₂₀₀.',
+  quantEnsemble: 'fₖ = rule forecast scaled to mean |fₖ| = 10 (expanding window), capped ±20: EWMAC(f,4f) = (EMA_f − EMA_4f) ÷ σ_price for f = 8, 16, 32, 64; Breakout(n) = (close − range midpoint) ÷ range for n = 20, 80, 160; Momentum(n) = n-day return ÷ (σ_daily·√n) for n = 126, 252; Reversal = −(close − EMA₅) ÷ σ_price. Monthly: w ∝ max(0, Σ⁻¹μ) on the rules\' realised returns over the window, Σ shrunk 50% to its diagonal; FDM = 1 ÷ √(wᵀCw) ≤ 2.5. F = clip(FDM·Σwₖfₖ, ±20). Target weight = min(1, clip(F ÷ 10, 0, 2) × σ* ÷ σ_ann). Rebalance at the next open when |target − current| > buffer; costs on the traded amount.',
+  superAdaptive: 'Members m = 12 rule strategies (+ ML if on), each long (1) or flat (0) at the close. Every 5 days, on the last W days of returns already earned: Sₘ = Sharpe of member m (in the current state, close vs SMA₂₀₀, when ≥ 60 such days), shrunk by n ÷ (n + 126); wₘ = max(0, Sₘ) ÷ (1 + mean positive correlation with other trusted members). Agreement = Σ wₘ·posₘ ÷ Σ wₘ. Buy when agreement ≥ entry, Σ wₘ ≥ minWeight and ≥ minMembers have wₘ > 0; sell when agreement < exit or Σ wₘ < minWeight.',
   counselScore: 'Score = 100 × Σ wₖ fₖ ÷ Σ wₖ over trend (0.2), momentum (0.2), ML (0.2), volatility (0.12), mean reversion (0.08), each fₖ in [−1, 1] as in the counsel; ML skill from the AUC of predictions already scored. Buy at ≥ +20; sell below 0.',
   custom: 'Your entry rule and exit rule, each "indicator A [above | below | crosses above | crosses below] indicator B".',
 };
@@ -605,18 +643,6 @@ export function backtest(bars, key, params = {}, opt = {}) {
   const ctx = strat.prepare(bars, p);
   const warm = Math.max(1, strat.warmup(p));
   const start = Math.max(warm, opt.start ?? warm);
-
-  // Cost model v2: support both legacy costBps and new spreadBps/impactBps
-  let costPerSide;
-  if (opt.spreadBps != null || opt.impactBps != null) {
-    const spread = opt.spreadBps ?? 1;
-    const impact = opt.impactBps ?? 4;
-    costPerSide = (spread + impact) / 1e4;
-  } else {
-    costPerSide = (opt.costBps ?? 5) / 1e4;
-  }
-
-  const maxVolPct = opt.maxVolumePct ?? 0;
   const stop = (opt.stopPct ?? 0) / 100;
   const trail = opt.trailAtr ?? 0;
   const vt = (opt.volTarget ?? 0) / 100;
@@ -716,7 +742,7 @@ export function metricsOf(bars, curve, a, b, trades) {
   const maxDD = drawdown(seg).maxDD;
   const years = Math.max((Date.parse(bars[b].t) - Date.parse(bars[a].t)) / (365.25 * 86400000), 1e-9);
   const total = seg.at(-1) / seg[0] - 1;
-  const closed = trades.filter((t) => t.side === 'sell' && t.i >= a && t.i <= b);
+  const closed = trades.filter((t) => t.side === 'sell' && t.pnlPct != null && t.i >= a && t.i <= b);
   const inMarket = trades.length ? exposure(trades, a, b) : 1;
   const down = rets.filter((x) => x < 0);
   const dsd = Math.sqrt(down.reduce((x, y) => x + y * y, 0) / rets.length);
@@ -784,4 +810,168 @@ export function verdict(result, split) {
   if (m.exposurePct < 60) out.push(`It was in the market only ${m.exposurePct.toFixed(0)}% of the time, so part of its job is avoiding risk, not maximizing return.`);
   out.push('Past results never guarantee future ones. Use this to understand how a technique behaves, not to predict what it will do next.');
   return out;
+}
+
+// ------------------------------------------------------------------ Super Ensemble v2 (adaptive)
+/** Members of the adaptive ensemble: rule strategies with default parameters (no meta-strategies, no look-ahead). */
+export const ADAPTIVE_MEMBERS = ['smaCross', 'macd', 'rsi2', 'donchian', 'bollinger', 'tsmom', 'faber', 'emaCross', 'keltner', 'adxTrend', 'high52', 'williams'];
+
+/** Long (1) / flat (0) decided at each close by running a strategy's own signals, frictionless. */
+export function memberPositions(bars, key, params = {}) {
+  const st = STRATEGIES[key];
+  const p = { ...st.params, ...params };
+  const ctx = st.prepare(bars, p);
+  const warm = Math.max(1, st.warmup(p));
+  const pos = new Array(bars.length).fill(null);
+  let long = false;
+  for (let i = warm; i < bars.length; i++) {
+    const s = st.signal(ctx, i, long, p);
+    if (s?.action === 'buy') long = true;
+    else if (s?.action === 'sell') long = false;
+    pos[i] = long ? 1 : 0;
+  }
+  return pos;
+}
+
+const sharpeOf = (xs) => {
+  if (xs.length < 20) return 0;
+  let m = 0; for (const x of xs) m += x; m /= xs.length;
+  let v = 0; for (const x of xs) v += (x - m) ** 2; v /= xs.length - 1;
+  return v > 0 ? (m / Math.sqrt(v)) * Math.sqrt(252) : 0;
+};
+const corrOf = (a, b) => {
+  const n = a.length; if (n < 20) return 0;
+  let ma = 0, mb = 0; for (let k = 0; k < n; k++) { ma += a[k]; mb += b[k]; } ma /= n; mb /= n;
+  let sab = 0, saa = 0, sbb = 0;
+  for (let k = 0; k < n; k++) { const x = a[k] - ma, y = b[k] - mb; sab += x * y; saa += x * x; sbb += y * y; }
+  return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : 0;
+};
+
+/**
+ * Weights at bar i use only returns already realised by the close of bar i: member m earned pos[k−1]·r[k] on day k,
+ * for k ≤ i. Recomputed every `step` bars and held in between.
+ */
+export function adaptivePrepare(b, p, step = 5) {
+  const c = b.map((x) => x.c);
+  const n = b.length;
+  const s200 = sma(c, 200);
+  const keys = [...ADAPTIVE_MEMBERS];
+  const pos = keys.map((k) => memberPositions(b, k));
+  if (p.ml) {
+    const prob = walkForward(b, { h: p.h || 20 }).prob;
+    keys.push('ml');
+    pos.push(prob.map((x) => (x == null ? null : x > 0.55 ? 1 : 0)));
+  }
+  const r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));
+  const W = p.window || 252;
+  const score = new Array(n).fill(null), wsum = new Array(n).fill(0), nPos = new Array(n).fill(0);
+  const weightsAt = new Array(n).fill(null);
+  let cur = null;
+  for (let i = 0; i < n; i++) {
+    if (i - W < 201) continue; // need the 200-day state for every day in the window
+    if (cur == null || (i % step) === 0) {
+      const state = c[i] > s200[i];
+      const rets = pos.map((ps) => { const out = []; for (let k = i - W + 1; k <= i; k++) out.push(ps[k - 1] == null ? 0 : ps[k - 1] * r[k]); return out; });
+      const same = []; for (let k = i - W + 1; k <= i; k++) same.push((c[k - 1] > s200[k - 1]) === state);
+      const nSame = same.filter(Boolean).length;
+      const raw = rets.map((xs) => {
+        const sub = nSame >= 60 ? xs.filter((_, j) => same[j]) : xs;
+        const sh = sharpeOf(sub);
+        return Math.max(0, sh) * (sub.length / (sub.length + 126));
+      });
+      const trusted = raw.map((w, m) => (w > 0 ? m : -1)).filter((m) => m >= 0);
+      const w = raw.map((wm, m) => {
+        if (wm <= 0) return 0;
+        const others = trusted.filter((j) => j !== m);
+        if (!others.length) return wm;
+        const pc = others.map((j) => Math.max(0, corrOf(rets[m], rets[j])));
+        return wm / (1 + pc.reduce((a, x) => a + x, 0) / others.length);
+      });
+      cur = w;
+    }
+    weightsAt[i] = cur;
+    let sw = 0, sp = 0, np = 0;
+    for (let m = 0; m < keys.length; m++) {
+      if (pos[m][i] == null || cur[m] <= 0) continue;
+      sw += cur[m]; sp += cur[m] * pos[m][i]; np++;
+    }
+    wsum[i] = sw; nPos[i] = np;
+    score[i] = sw > 0 ? sp / sw : 0;
+  }
+  const why = (i) => {
+    const w = weightsAt[i];
+    if (!w) return 'warming up';
+    const tot = w.reduce((a, x) => a + x, 0) || 1;
+    const top = keys.map((k, m) => ({ k, share: w[m] / tot, long: pos[m][i] === 1 })).filter((x) => x.share > 0).sort((a, b) => b.share - a.share).slice(0, 3);
+    return top.length ? `top members ${top.map((x) => `${STRATEGIES[x.k]?.name?.split(' (')[0] || 'ML model'} ${(x.share * 100).toFixed(0)}% ${x.long ? 'long' : 'flat'}`).join(', ')}` : 'no trusted members';
+  };
+  return { score, wsum, nPos, weightsAt, keys, why };
+}
+
+// ------------------------------------------------------------------ continuous (target-weight) backtests
+/**
+ * For strategies that set a target weight (0–1 of the account) at each close instead of all-in/all-out signals.
+ * The target decided at the close of bar i is traded at the open of bar i+1, only when it differs from the current
+ * weight by more than the buffer (or goes to zero), paying `cost` on the traded amount. Round trips (from flat to
+ * invested and back to flat) are reported as trades with their result; partial adjustments carry the weights.
+ * Stops and the separate volatility-target option don't apply: the strategy sizes itself.
+ */
+export function targetBacktest(bars, key, strat, ctx, p, start, cost) {
+  const buffer = (p.buffer ?? 10) / 100;
+  let cash = 10000, shares = 0, pending = null;
+  let tripStart = null, tripCost = 0, tripProceeds = 0;
+  const trades = [], curve = [], weights = [];
+  let traded = 0;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    if (pending != null && i > 0) {
+      const eq = cash + shares * b.o;
+      const w = eq > 0 ? (shares * b.o) / eq : 0;
+      const tgt = pending.w;
+      if ((tgt <= 0.0001 && shares > 0) || (Math.abs(tgt - w) > buffer)) {
+        const desiredValue = tgt * eq;
+        const delta = desiredValue - shares * b.o;
+        if (delta > 0) {
+          const spend = Math.min(cash, delta);
+          const px = b.o * (1 + cost);
+          const add = spend / px;
+          if (shares === 0) { tripStart = { i, t: b.t }; tripCost = 0; tripProceeds = 0; }
+          shares += add; cash -= spend; tripCost += spend; traded += spend / eq;
+          trades.push({ side: 'buy', i, t: b.t, price: b.o, weightFrom: w, weightTo: tgt, reason: `Target ${(tgt * 100).toFixed(0)}% of the account (from ${(w * 100).toFixed(0)}%): ${pending.reason}`, frac: tgt });
+        } else if (delta < 0) {
+          const sell = tgt <= 0.0001 ? shares : Math.min(shares, -delta / b.o);
+          const proceeds = sell * b.o * (1 - cost);
+          shares -= sell; cash += proceeds; tripProceeds += proceeds; traded += (sell * b.o) / eq;
+          const closed = shares <= 1e-12;
+          if (closed) shares = 0;
+          const t = { side: 'sell', i, t: b.t, price: b.o, weightFrom: w, weightTo: closed ? 0 : tgt, reason: `${closed ? 'Exit to cash' : `Trim to ${(tgt * 100).toFixed(0)}%`} (from ${(w * 100).toFixed(0)}%): ${pending.reason}` };
+          if (closed && tripStart) { t.pnlPct = (tripProceeds / tripCost) * 100 - 100; t.bars = i - tripStart.i; tripStart = null; }
+          else t.pnlPct = null;
+          trades.push(t);
+        }
+      }
+      pending = null;
+    }
+    const eqClose = cash + shares * b.c;
+    curve.push(eqClose);
+    weights.push(eqClose > 0 ? (shares * b.c) / eqClose : 0);
+    if (i >= start - 1 && i < bars.length - 1) {
+      const tgt = strat.target(ctx, i, p);
+      if (tgt != null) pending = { w: Math.max(0, Math.min(1, tgt)), reason: strat.explain ? strat.explain(ctx, i, p) : '' };
+    }
+  }
+  const from = Math.max(0, start - 1);
+  const bhIdx = Math.min(start, bars.length - 1);
+  const bhShares = 10000 / (bars[bhIdx].o * (1 + cost));
+  const bh = bars.map((b, i) => (i < bhIdx ? 10000 : bhShares * b.c));
+  const metrics = metricsOf(bars, curve, from, bars.length - 1, trades);
+  if (metrics) {
+    const seg = weights.slice(from);
+    metrics.exposurePct = (seg.reduce((a, x) => a + x, 0) / Math.max(1, seg.length)) * 100;
+    metrics.avgWeightPct = metrics.exposurePct;
+    // Turnover: sum of traded amounts as a fraction of the account at the time, per year (1 = the whole account once).
+    metrics.turnoverPerYear = metrics.years > 0 ? traded / metrics.years : null;
+    metrics.rebalances = trades.filter((t) => t.i >= from).length;
+  }
+  return { key, params: p, start: from, trades, curve, bh, weights, continuous: true, metrics, bhMetrics: metricsOf(bars, bh, from, bars.length - 1, []) };
 }

@@ -1,0 +1,380 @@
+// Evidence report for returns produced anywhere (Python, QuantConnect, Backtrader, vectorbt, a spreadsheet).
+// Quant coders keep their own backtester; Compass gives the second opinion: out-of-sample excess return with a
+// bootstrap interval, Newey-West t, Probabilistic and Deflated Sharpe for the number of variants tried, White's
+// Reality Check across the variants, calendar-year robustness, and the same evidence labels as Strategy Lab.
+// Pure: no DOM, no network. Used by the EVID panel (in the worker) and by scripts/evidence.mjs.
+import { riskReport, PERIODS, mean } from './risk.js';
+import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck } from './stats.js';
+import { normInv } from './stats.js';
+
+export const MAX_ROWS = 20000;
+const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)\b/i;
+/** Fama-French / Carhart factor columns (e.g. pasted from Ken French's data library), matched by name. */
+const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$/i;
+const factorKey = (name) => name.toLowerCase().replace(/\s*(%|\(%\))$/, '').replace(/[-_ ]/g, '').replace('mktrf', 'mkt_rf').replace('umd', 'mom').replace('wml', 'mom');
+const GAMMA = 0.5772156649;
+
+function normDate(s) {
+  const t = String(s).trim().replace(/^"|"$/g, '');
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = t.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // US month/day/year
+  if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
+
+/** How a numeric column is written: daily returns as decimals, as percents, or an equity / price curve. */
+export function columnKind(name, values) {
+  if (/%|pct|percent/i.test(name)) return 'percent';
+  const v = values.filter(Number.isFinite);
+  if (v.length && v.every((x) => x > 0) && median(v) > 0.5) return 'equity';
+  return 'returns';
+}
+
+function toReturns(kind, values) {
+  if (kind === 'percent') return values.map((x) => x / 100);
+  if (kind === 'equity') return values.slice(1).map((x, i) => (values[i] > 0 ? x / values[i] - 1 : NaN));
+  return values;
+}
+
+/**
+ * Parse CSV text: first column dates, a header row, then numeric columns. The strategy is the first numeric column
+ * not named like a benchmark; a column named benchmark / spy / market / index is the benchmark; any other numeric
+ * columns are variants you also tried (they feed the Reality Check and the trial count). Comma, semicolon or tab.
+ */
+export function parseReturnsCsv(text) {
+  const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  if (lines.length < 3) throw new Error('Need a header row and at least two rows of data.');
+  if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}); the limit is ${MAX_ROWS}.`);
+  const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
+  if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
+  const rows = lines.slice(1).map((l) => l.split(delim));
+  const dates = rows.map((r) => normDate(r[0]));
+  const bad = dates.findIndex((d) => !d);
+  if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
+  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, raw: rows.map((r) => Number(String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').replace('%', ''))) }));
+  const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.raw.length * 0.9);
+  if (!numeric.length) throw new Error('No numeric column found after the date column.');
+  const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
+  const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
+  const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
+  if (!others.length) throw new Error('Only a benchmark column was found; add your strategy returns.');
+  const conv = (c) => { const kind = columnKind(c.name, c.raw); return { name: c.name, kind, r: toReturns(kind, c.raw) }; };
+  const strat = conv(others[0]);
+  const variants = others.slice(1).map(conv);
+  const b = bench ? conv(bench) : null;
+  // Factor files (Ken French) are in percent; daily decimal returns are tiny. Detect per column.
+  // One factor file uses one unit, so if any factor column looks like percent, all are treated as percent.
+  const looksPct = (c) => /%/.test(c.name) || mean(c.raw.filter(Number.isFinite).map(Math.abs)) > 0.1;
+  const pct = factorCols.some(looksPct);
+  const factors = factorCols.map((c) => ({ name: c.name, key: factorKey(c.name), percent: pct, r: c.raw.map((x) => (pct ? x / 100 : x)) }));
+  // Equity columns lose their first row; align everything to the shortest series from the end.
+  const n = Math.min(strat.r.length, ...(b ? [b.r.length] : []), ...variants.map((v) => v.r.length), ...factors.map((f) => f.r.length));
+  const tail = (x) => x.slice(x.length - n);
+  return {
+    dates: tail(dates), strategy: { ...strat, r: tail(strat.r) }, benchmark: b && { ...b, r: tail(b.r) },
+    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim,
+  };
+}
+
+/** Rows per year from the median gap between dates: daily 252, weekly 52, monthly 12; null if irregular. */
+export function periodicity(dates) {
+  if (dates.length < 2) return null;
+  const gaps = dates.slice(1).map((d, i) => (Date.parse(d) - Date.parse(dates[i])) / 86400000).sort((a, b) => a - b);
+  const g = gaps[gaps.length >> 1];
+  if (g <= 1.6) return { name: 'daily', ppy: 252 };
+  if (g >= 5 && g <= 9) return { name: 'weekly', ppy: 52 };
+  if (g >= 25 && g <= 35) return { name: 'monthly', ppy: 12 };
+  return null;
+}
+const MIN_ROWS = { daily: 60, weekly: 52, monthly: 36 };
+
+/** Problems that make a report meaningless (errors) or that the user should know about (warnings). */
+export function checkSeries(dates, r, bench) {
+  const errors = [], warnings = [];
+  for (let i = 1; i < dates.length; i++) {
+    if (dates[i] <= dates[i - 1]) { errors.push(`Dates must increase with no duplicates (row with ${dates[i]}).`); break; }
+  }
+  const nonFinite = r.findIndex((x) => !Number.isFinite(x));
+  if (nonFinite >= 0) errors.push(`Return on ${dates[nonFinite]} is missing or not a number.`);
+  if (bench && bench.some((x) => !Number.isFinite(x))) errors.push('The benchmark column has missing or non-numeric values.');
+  const per = periodicity(dates);
+  if (!per) errors.push('Rows must be daily, weekly or monthly with regular spacing (the median gap between dates is neither).');
+  else if (r.length < MIN_ROWS[per.name]) errors.push(`Only ${r.length} ${per.name} returns; need at least ${MIN_ROWS[per.name]}.`);
+  if (!errors.length) {
+    const m = mean(r), s = Math.sqrt(mean(r.map((x) => (x - m) ** 2)));
+    if (!(s > 0)) errors.push('Returns never change; nothing to test.');
+    if (r.some((x) => Math.abs(x) > (per.name === 'daily' ? 0.5 : 1))) warnings.push(`Some ${per.name} returns are above ${per.name === 'daily' ? 50 : 100}%. If your column is in percent, name it with "%" or "pct".`);
+    if (r.length < per.ppy) warnings.push('Less than a year of data: every statistic here is very uncertain.');
+    if (per.name !== 'daily') warnings.push(`${per.name[0].toUpperCase() + per.name.slice(1)} returns: annualised with ${per.ppy} periods a year; tail-risk figures are per ${per.name.replace('ly', '')}.`);
+    const zeros = r.filter((x) => x === 0).length / r.length;
+    if (zeros > 0.5) warnings.push(`${Math.round(zeros * 100)}% of days have a return of exactly zero (mostly in cash?). Statistics use every day, including flat ones.`);
+  }
+  return { errors, warnings };
+}
+
+const curveOf = (r) => { const c = [10000]; for (const x of r) c.push(c.at(-1) * (1 + x)); return c; };
+
+/** Calendar-year returns; a year is complete with at least 90% of a full year's rows. dates/curves share indexes. */
+function yearlyP(dates, curve, bench, ppy) {
+  const out = [];
+  let y = null, s = 0, n = 0;
+  for (let i = 1; i < dates.length; i++) {
+    const yr = dates[i].slice(0, 4);
+    if (yr !== y) {
+      if (y) out.push({ year: y, ret: curve[i - 1] / curve[s] - 1, bench: bench[i - 1] / bench[s] - 1, complete: n >= 0.9 * ppy });
+      y = yr; s = i - 1; n = 0;
+    }
+    n++;
+  }
+  if (y) out.push({ year: y, ret: curve.at(-1) / curve[s] - 1, bench: bench.at(-1) / bench[s] - 1, complete: n >= 0.9 * ppy });
+  return out;
+}
+
+/** riskReport annualises with 252 periods; rescale its annualised fields for weekly or monthly data. */
+function rescale(rep, ppy) {
+  if (ppy === PERIODS) return rep;
+  const k = ppy / PERIODS, rk = Math.sqrt(k);
+  const out = { ...rep };
+  for (const f of ['vol', 'downsideDev', 'trackingError', 'sharpe', 'informationRatio']) if (Number.isFinite(out[f])) out[f] *= rk;
+  if (Number.isFinite(out.alphaAnnual)) out.alphaAnnual *= k;
+  return out;
+}
+
+/**
+ * Minimum backtest length (Bailey, Borwein, López de Prado & Zhu 2014): years of data needed before an annual Sharpe
+ * of `srAnnual` beats what the best of `trials` skill-less versions would show by luck.
+ */
+export function minBacktestYears(srAnnual, trials) {
+  if (!(trials > 1) || !(srAnnual > 0)) return 0;
+  const e = (1 - GAMMA) * normInv(1 - 1 / trials) + GAMMA * normInv(1 - 1 / (trials * Math.E));
+  return (e * e) / (srAnnual * srAnnual);
+}
+
+/** Periods of holdout needed for the mean excess return to reach t = 1.96 (i.i.d. approximation). */
+export function holdoutNeeded(active) {
+  const m = mean(active), sd = Math.sqrt(active.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, active.length - 1));
+  if (!(m > 0) || !(sd > 0)) return null;
+  return Math.ceil(((1.96 * sd) / m) ** 2);
+}
+
+/** Ordinary least squares with an intercept. Returns coefficients, standard errors, t-stats and R². */
+export function ols(y, X) {
+  const n = y.length, k = X[0].length + 1;
+  const A = X.map((row) => [1, ...row]);
+  const XtX = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => A.reduce((s, r) => s + r[i] * r[j], 0)));
+  const Xty = Array.from({ length: k }, (_, i) => A.reduce((s, r, t) => s + r[i] * y[t], 0));
+  const inv = invert(XtX);
+  if (!inv) return null;
+  const b = inv.map((row) => row.reduce((s, v, j) => s + v * Xty[j], 0));
+  const resid = y.map((v, t) => v - A[t].reduce((s, x, j) => s + x * b[j], 0));
+  const sse = resid.reduce((s, e) => s + e * e, 0), ym = mean(y), sst = y.reduce((s, v) => s + (v - ym) ** 2, 0);
+  const s2 = sse / Math.max(1, n - k);
+  const se = inv.map((row, i) => Math.sqrt(Math.max(0, row[i] * s2)));
+  return { b, se, t: b.map((v, i) => (se[i] > 0 ? v / se[i] : 0)), r2: sst > 0 ? 1 - sse / sst : 0, n };
+}
+function invert(M) {
+  const n = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-14) return null;
+    [A[c], A[p]] = [A[p], A[c]];
+    const d = A[c][c];
+    for (let j = 0; j < 2 * n; j++) A[c][j] /= d;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; for (let j = 0; j < 2 * n; j++) A[r][j] -= f * A[c][j]; }
+  }
+  return A.map((r) => r.slice(n));
+}
+
+/** Factor regression of the strategy's excess return (over rf if given) on the supplied factor columns. */
+function factorModel(r, factors, ppy) {
+  const rf = factors.find((f) => f.key === 'rf');
+  const fs = factors.filter((f) => f.key !== 'rf');
+  if (!fs.length || r.length < 30) return null;
+  const y = r.map((x, i) => x - (rf ? rf.r[i] : 0));
+  const res = ols(y, r.map((_, i) => fs.map((f) => f.r[i])));
+  if (!res) return null;
+  return {
+    factors: fs.map((f) => f.name), riskFree: rf ? rf.name : null,
+    alphaAnnual: res.b[0] * ppy, alphaT: res.t[0],
+    loadings: fs.map((f, j) => ({ factor: f.name, beta: res.b[j + 1], t: res.t[j + 1] })), r2: res.r2, n: res.n,
+  };
+}
+
+/**
+ * opt: { trials (variants you tried in total, ≥ 1), holdoutStart (YYYY-MM-DD: the first day you did NOT tune on),
+ *        seed }. Without a declared holdout, the last 30% is used and the verdict can't be "Robust", because we
+ *        can't know whether you tuned on it.
+ */
+export function evidenceReport(parsed, opt = {}) {
+  const { dates, strategy, benchmark, variants = [], factors = [] } = parsed;
+  const r = strategy.r;
+  const rb = benchmark ? benchmark.r : r.map(() => 0);
+  const { errors, warnings } = checkSeries(dates, r, benchmark?.r);
+  if (errors.length) return { ok: false, errors, warnings };
+  const per = periodicity(dates), ppy = per.ppy;
+  const block = Math.max(3, Math.round((20 * ppy) / PERIODS));
+  const trialsIn = Math.max(1, Math.floor(Number(opt.trials) || 1));
+  const trials = Math.max(trialsIn, 1 + variants.length);
+  if (trialsIn < 1 + variants.length) warnings.push(`You listed ${variants.length} variant column(s), so trials is at least ${1 + variants.length}.`);
+  if (trialsIn === 1 && !variants.length) warnings.push('Trials is 1: the Deflated Sharpe assumes this was the only version you ever tried. If you tried others, enter how many.');
+  if (!benchmark) warnings.push('No benchmark column, so excess return is measured against cash (0%). Add a "benchmark" column (e.g. SPY daily returns) for a fair comparison.');
+
+  // Curves have one more point than returns; point i+1 is the value after dates[i].
+  const curve = curveOf(r), bcurve = curveOf(rb);
+  const cDates = [dates[0], ...dates];
+  const n = r.length;
+  let m; // first OOS return index
+  const declared = Boolean(opt.holdoutStart && normDate(opt.holdoutStart));
+  if (declared) {
+    const h = normDate(opt.holdoutStart);
+    m = dates.findIndex((d) => d >= h);
+    if (m < 0) return { ok: false, errors: [`The holdout start ${h} is after your last date (${dates.at(-1)}).`], warnings };
+    if (m < 20) warnings.push('Almost all of the data is in the holdout; the in-sample part is too short to compare.');
+  } else {
+    m = Math.floor(n * 0.7);
+  }
+  const a = 0, b = curve.length - 1, mc = m; // curve index of the value before the first OOS return is m
+  const full = rescale(riskReport(curve, bcurve, a, b, [], n / ppy), ppy);
+  const oos = rescale(riskReport(curve, bcurve, mc, b, [], (n - m) / ppy), ppy);
+  const rO = r.slice(m), rbO = rb.slice(m);
+  const active = rO.map((x, i) => x - rbO[i]);
+  const excessAnnual = mean(active) * ppy;
+  const minCI = ppy >= PERIODS ? 40 : ppy >= 52 ? 26 : 12;
+  const ci = active.length >= minCI ? blockBootstrap([active], (x) => mean(x) * ppy, { seed: opt.seed ?? 11, block }) : { lo: -Infinity, hi: Infinity, median: excessAnnual };
+  const ds = deflatedSharpe(rO, trials);
+  const years = yearlyP(cDates, curve, bcurve, ppy);
+  const complete = years.filter((y) => y.complete);
+  const robustShare = complete.length >= 3 ? complete.filter((y) => y.ret > y.bench).length / complete.length : null;
+  const sh = (x) => { const mm = mean(x); const s = Math.sqrt(x.reduce((acc, v) => acc + (v - mm) ** 2, 0) / Math.max(1, x.length - 1)); return s > 0 ? (mm / s) * Math.sqrt(ppy) : 0; };
+  let evidence = classifyEvidence({
+    oosYears: oos.years, active: false, oosTrades: null, oosExcessAnnual: excessAnnual, oosMaxDD: oos.maxDD, oosBenchMaxDD: oos.benchMaxDD,
+    oosSharpe: oos.sharpe, oosBenchSharpe: sh(rbO), excessCI: ci, dsr: ds.dsr, trials, robustShare,
+  });
+  // classifyEvidence words robustness as "stocks"; for a returns file it is calendar years.
+  evidence = { ...evidence, why: evidence.why.map((w) => w.replace('Not yet tested across 10 stocks.', 'Fewer than 3 complete calendar years, so year-by-year robustness is unknown.')
+    .replace(/Beat buy-and-hold on only (\d+) of 10 stocks\./, (_, k) => `Beat the benchmark in only ${k * 10}% of complete calendar years (need 70%).`)
+    .replace(/beat buy-and-hold on (\d+) of 10 stocks\./, (_, k) => `beat the benchmark in ${k * 10}% of complete calendar years.`)) };
+  if (!declared && evidence.key === 'robust') {
+    evidence = { label: 'Promising', key: 'promising', why: [...evidence.why, 'No holdout date was declared, so we can\'t rule out that the last 30% was used for tuning. Enter the first date you did not tune on to allow a "Robust" verdict.'] };
+  }
+  let rc = null;
+  if (variants.length) {
+    const ex = [r, ...variants.map((v) => v.r)].map((x) => x.slice(m).map((v, i) => v - rbO[i]));
+    rc = realityCheck(ex, { seed: opt.seed ?? 13, block });
+    if (rc) { rc.names = [strategy.name, ...variants.map((v) => v.name)]; rc.bestMeanAnnual *= ppy / PERIODS; }
+  }
+  // What it would take: minimum backtest length for this Sharpe and trial count, and holdout needed for t = 1.96.
+  const oosSharpe = oos.sharpe;
+  const minYears = minBacktestYears(oosSharpe, trials);
+  const needN = holdoutNeeded(active);
+  const sufficiency = {
+    minBacktestYears: minYears, haveYears: n / ppy, enough: minYears <= n / ppy,
+    holdoutPeriodsNeeded: needN, holdoutPeriodsHave: n - m,
+    moreMonthsNeeded: needN == null ? null : Math.max(0, Math.ceil(((needN - (n - m)) / ppy) * 12)),
+  };
+  const fm = factors.length ? factorModel(r, factors, ppy) : null;
+  if (factors.length && !fm) warnings.push('Factor columns were found but the regression could not run (too few rows or collinear factors).');
+  return {
+    ok: true, warnings, evidence,
+    meta: {
+      frequency: per.name, periodsPerYear: ppy,
+      from: dates[0], to: dates.at(-1), returns: n, holdoutStart: dates[m], holdoutDeclared: declared, oosReturns: n - m,
+      strategy: strategy.name, strategyKind: strategy.kind, benchmark: benchmark?.name ?? null, variants: variants.map((v) => v.name), trials,
+    },
+    full, oos, years, robustShare,
+    stats: { excessAnnual, excessCI: ci, neweyWest: neweyWestT(active), psr: psr(rO), dsr: ds.dsr, srStarAnnual: ds.srStarAnnual * Math.sqrt(ppy / PERIODS), trials },
+    realityCheck: rc, sufficiency, factorModel: fm,
+    curve: { dates: cDates, strategy: curve, benchmark: bcurve },
+  };
+}
+
+/** Plain-text report for the command line. */
+export function formatReport(rep) {
+  if (!rep.ok) return ['Could not build a report:', ...rep.errors.map((e) => `  - ${e}`), ...rep.warnings.map((w) => `  ! ${w}`)].join('\n');
+  const p = (x, d = 1) => (Number.isFinite(x) ? `${(x * 100).toFixed(d)}%` : '—');
+  const s = rep.stats, mt = rep.meta;
+  const lines = [
+    `COMPASS EVIDENCE REPORT  ${mt.strategy}${mt.benchmark ? ` vs ${mt.benchmark}` : ' vs cash'}  ${mt.from} → ${mt.to} (${mt.returns} ${mt.frequency} returns)`,
+    '',
+    `Verdict: ${rep.evidence.label.toUpperCase()}`,
+    ...rep.evidence.why.map((w) => `  - ${w}`),
+    '',
+    `Out of sample: from ${mt.holdoutStart} (${mt.oosReturns} periods, ${mt.holdoutDeclared ? 'declared holdout' : 'last 30%, not declared'})`,
+    `  Excess return / yr     ${p(s.excessAnnual)}   95% interval ${p(s.excessCI.lo)} to ${p(s.excessCI.hi)}`,
+    `  Newey-West t           ${Number.isFinite(s.neweyWest.t) ? s.neweyWest.t.toFixed(2) : '—'}`,
+    `  Prob. Sharpe > 0       ${p(s.psr, 0)}`,
+    `  Deflated Sharpe        ${p(s.dsr, 0)} after ${s.trials} trial(s)`,
+    `  Sharpe (strategy/bm)   ${rep.oos.sharpe.toFixed(2)}`,
+    `  Max drawdown (str/bm)  ${p(-rep.oos.maxDD, 0)} / ${p(-rep.oos.benchMaxDD, 0)}`,
+    '',
+    `Full period: Sharpe ${rep.full.sharpe.toFixed(2)}, volatility ${p(rep.full.vol, 0)}, max drawdown ${p(-rep.full.maxDD, 0)}, 1-day VaR95 ${p(rep.full.var95, 2)}`,
+    rep.robustShare == null ? 'Calendar years: fewer than 3 complete years.' : `Calendar years beating the benchmark: ${Math.round(rep.robustShare * 100)}% of complete years.`,
+  ];
+  const su = rep.sufficiency;
+  if (su) {
+    if (su.minBacktestYears > 0) lines.push(`Minimum backtest length for a Sharpe of ${rep.oos.sharpe.toFixed(2)} after ${s.trials} trials: ${su.minBacktestYears.toFixed(1)} years (you have ${su.haveYears.toFixed(1)}).`);
+    if (su.moreMonthsNeeded != null) lines.push(su.moreMonthsNeeded === 0 ? 'Holdout length: long enough for the excess return to reach t = 1.96 at its current size.' : `Holdout length: about ${su.moreMonthsNeeded} more months of live or untouched data needed for t = 1.96 at the current excess return.`);
+  }
+  if (rep.factorModel) {
+    const f = rep.factorModel;
+    lines.push(`Factor-adjusted alpha: ${p(f.alphaAnnual)} a year (t = ${f.alphaT.toFixed(2)}), R² ${f.r2.toFixed(2)}; loadings ${f.loadings.map((l) => `${l.factor} ${l.beta.toFixed(2)} (t ${l.t.toFixed(1)})`).join(', ')}.`);
+  }
+  if (rep.realityCheck) lines.push(`White's Reality Check over ${rep.realityCheck.K} variants: best is "${rep.realityCheck.names[rep.realityCheck.best]}", p = ${rep.realityCheck.p.toFixed(3)}${rep.realityCheck.p < 0.05 ? ' (unlikely to be luck from trying them all)' : ' (could be luck from trying them all)'}`);
+  if (rep.warnings.length) lines.push('', 'Warnings:', ...rep.warnings.map((w) => `  ! ${w}`));
+  lines.push('', 'Historical analysis of the returns you supplied. Not a forecast and not investment advice.');
+  return lines.join('\n');
+}
+
+// ------------------------------------------------------------------ share links (summary only, never the returns)
+const b64e = (str) => {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const b64d = (s) => {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+};
+const num = (x) => (Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null);
+const LABELS = { insufficient: 'Insufficient Evidence', under: 'Underperforming', competitive: 'Competitive', promising: 'Promising', robust: 'Robust Historical Outperformance' };
+
+/** The shareable part of a report: verdict, reasons and headline numbers. No return series. */
+export function reportSummary(rep) {
+  const s = rep.stats, m = rep.meta;
+  return {
+    v: 1, key: rep.evidence.key, why: rep.evidence.why.slice(0, 6),
+    strategy: m.strategy, benchmark: m.benchmark, frequency: m.frequency, from: m.from, to: m.to, n: m.returns,
+    holdout: m.holdoutStart, declared: m.holdoutDeclared, trials: s.trials,
+    excess: num(s.excessAnnual), lo: num(s.excessCI.lo), hi: num(s.excessCI.hi), nwt: num(s.neweyWest.t), psr: num(s.psr), dsr: num(s.dsr),
+    sharpe: num(rep.oos.sharpe), dd: num(rep.oos.maxDD), bdd: num(rep.oos.benchMaxDD),
+    alpha: rep.factorModel ? num(rep.factorModel.alphaAnnual) : null, alphaT: rep.factorModel ? num(rep.factorModel.alphaT) : null,
+    rcp: rep.realityCheck ? num(rep.realityCheck.p) : null,
+  };
+}
+
+export const encodeSummary = (sum) => b64e(JSON.stringify(sum));
+
+/** Decode and validate a shared summary; returns null if it isn't one. Strings are length-capped (callers escape). */
+export function decodeSummary(token) {
+  try {
+    if (typeof token !== 'string' || token.length > 6000) return null;
+    const o = JSON.parse(b64d(token));
+    if (!o || o.v !== 1 || !Object.hasOwn(LABELS, o.key) || !Array.isArray(o.why)) return null;
+    const str = (x, n = 200) => (typeof x === 'string' ? x.slice(0, n) : null);
+    const nums = ['n', 'trials', 'excess', 'lo', 'hi', 'nwt', 'psr', 'dsr', 'sharpe', 'dd', 'bdd', 'alpha', 'alphaT', 'rcp'];
+    const out = { v: 1, key: o.key, label: LABELS[o.key], why: o.why.slice(0, 6).map((w) => str(w, 300)).filter(Boolean),
+      strategy: str(o.strategy, 80), benchmark: str(o.benchmark, 80), frequency: ['daily', 'weekly', 'monthly'].includes(o.frequency) ? o.frequency : 'daily',
+      from: str(o.from, 10), to: str(o.to, 10), holdout: str(o.holdout, 10), declared: o.declared === true };
+    for (const k of nums) out[k] = Number.isFinite(o[k]) ? o[k] : null;
+    return out;
+  } catch { return null; }
+}

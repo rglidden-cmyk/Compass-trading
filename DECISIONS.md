@@ -119,3 +119,28 @@ One line per judgement call made during the beta 0.8 build.
 - **Macro: FRED only, key required, mock-tested:** the audit environment can't reach FRED, so the adapter is tested with recorded-shape fake responses and documented as unverified on live data.
 - **Paper slippage 2 bps by default, limits exempt:** a small, realistic half-spread for liquid US stocks. Accounting tests run frictionless explicitly, so they still check exact P&L; a separate test checks the costs.
 - **Counsel reads on simulated data are logged but flagged,** and the monitor excludes them unless asked.
+
+## Startup directive v3.0: measurement and wedge (Dec 2026)
+
+- **Anonymous first-party analytics instead of a third-party tool:** a random browser id, an allow-list of events and props, no tickers, amounts, IPs or names. Keeps the CSP at `connect-src 'self'`, adds no dependency and no cookie banner. Do Not Track and Global Privacy Control are honoured, and there is an opt-out.
+- **Activation = ran a backtest** (Strategy Lab or Portfolio Lab), because every run is saved to the research log, which matches the directive's example "successfully running and saving a reproducible backtest".
+- **North star = Weekly Retained Research Users:** research actions in this week and the previous one.
+- **Founder metrics behind `ADMIN_TOKEN`,** off by default; constant-time comparison.
+- **No `keepalive` on event requests and the reply is read:** otherwise Chromium leaves the request open in DevTools and Playwright's network-idle waits never finish. Losing an event fired as a tab closes is acceptable.
+- **Wedge recommended, not chosen:** "test my rule honestly" for self-directed investors (docs/startup/INITIAL_WEDGE.md). The founder decides; no MVP restructuring of the UI until then.
+- **Docs consolidated** under `docs/startup`, `docs/customers` and `docs/engineering` with one authoritative file per topic (docs/README.md maps the directive's file names).
+
+## Wedge decision: independent quant coders (1 Dec 2026)
+
+- **Founder chose segment A (independent quant coders)** over the agent's recommendation (no-code rule testers). Recorded in docs/startup/INITIAL_WEDGE.md with both cases.
+- **Compass validates returns from any backtester rather than asking coders to move their code.** A CSV of daily returns (decimals, percent or equity curve; optional benchmark and variant columns) is the interface, so it works with Python, QuantConnect, Backtrader, vectorbt and spreadsheets, and needs no market data licence.
+- **Analysis stays in the browser (worker) and on the user's machine (CLI).** Users' returns are never uploaded; only an anonymous `evidence_report_run` event with the source (file/paste/sample) is counted.
+- **No declared holdout → no "Robust" verdict.** Compass can't know which part of uploaded returns was used for tuning.
+- **Trials can't be lower than 1 + the number of variant columns** provided.
+- **Robustness for uploaded returns = calendar years beating the benchmark** (≥ 70% of 3+ complete years), the same rule as Portfolio Lab.
+- **Daily returns only for now**: the risk and statistics modules annualise with 252 periods; weekly/monthly support is backlog B-31.
+- **Home screen gets an "Is your backtest real?" card**; other home content is unchanged pending B-25/B-04 so existing tests and users aren't disrupted.
+
+## Universal Intelligence directive (1 Dec 2026, evening)
+
+Architecture decisions for the platform directive continue as ADRs in [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md): flat structure kept (ADR-001), guarded provider calls with a circuit breaker (ADR-002), event envelope starting with FRED (ADR-003), no agent orchestration yet (ADR-004), no database yet (ADR-005), accounting screens (ADR-006), no mock AI in demo mode (ADR-007).

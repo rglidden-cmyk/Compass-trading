@@ -66,6 +66,8 @@ export async function loadRoutes() {
     '/api/ask': (await import('./api/ask.js')).default,
     '/api/status': (await import('./api/status.js')).default,
     '/api/macro': (await import('./api/macro.js')).default,
+    '/api/event': (await import('./api/event.js')).default,
+    '/api/system': (await import('./api/system.js')).default,
   };
 }
 

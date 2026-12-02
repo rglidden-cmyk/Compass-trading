@@ -2,7 +2,7 @@
 import { GLOSSARY } from './core.js';
 import { initCmdline } from './ui/cmdline.js';
 import { refreshLive } from './ui/live.js';
-import { closeModal, lesson } from './ui/nav.js';
+import { closeModal, lesson, openCode } from './ui/nav.js';
 import { toast, initShell } from './ui/shell.js';
 import { initTheme } from './ui/theme.js';
 import { initAlerts } from './ui/alerts.js';
@@ -10,7 +10,9 @@ import { initTour } from './ui/tour.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { S, live, save, resetAccount } from './ui/state.js';
 import { $, esc } from './ui/util.js';
-import { renderView } from './ui/views.js';
+import { renderView, terminalKeys } from './ui/views.js';
+import { track, setDataSource, visitSource } from './ui/telemetry.js';
+import { openFeedback } from './ui/feedback.js';
 import './ui/panels/market.js';
 import './ui/panels/trading.js';
 import './ui/panels/info.js';
@@ -24,6 +26,8 @@ async function boot() {
     const st = await (await fetch('/api/status')).json();
     live.status = st;
   } catch { /* offline: stay in demo */ }
+  setDataSource(live.status.marketData);
+  track('app_open', { mode: S.mode, ...visitSource() });
   const badge = $('#dataBadge');
   const foot = $('[data-foot-src]');
   if (foot) foot.textContent = live.status.marketData === 'alpaca'
@@ -52,6 +56,7 @@ async function boot() {
       live.stepReplay?.(live.rp.body, live.rp, e.shiftKey ? 10 : 1); // set by ui/replay.js once a replay is open
       return;
     }
+    if (terminalKeys(e)) return;
     if (e.key === '/') { e.preventDefault(); cmd.focus(); }
     if (e.key === '?') {
       e.preventDefault();
@@ -82,12 +87,16 @@ async function boot() {
 
   $('#modal .close').onclick = closeModal;
   $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+  $('#feedbackLink').onclick = (e) => { e.preventDefault(); openFeedback(); };
   $('#resetLink').onclick = (e) => {
     e.preventDefault();
     if (confirm('Reset your paper account, journal and missions?')) { resetAccount(); renderView(); toast('Paper account reset to $100,000.'); }
   };
 
   renderView();
+  // Shared evidence summary links: /#evid=<summary>. Only the summary is in the link, never anyone's returns.
+  const shared = location.hash.match(/^#evid=([A-Za-z0-9_-]{10,6000})$/);
+  if (shared) openCode('EVID', S.symbol, { shared: shared[1] });
   refreshLive();
   setInterval(refreshLive, 30000);
   initAlerts();

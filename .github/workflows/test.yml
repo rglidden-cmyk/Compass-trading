@@ -1,0 +1,27 @@
+# Runs the unit tests and the browser suites on every push and pull request.
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Browser suites (including accessibility)
+        run: CHROME="$(python -c 'from playwright.sync_api import sync_playwright as p; s=p().start(); print(s.chromium.executable_path); s.stop()')" npm run test:ui

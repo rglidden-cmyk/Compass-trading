@@ -11,9 +11,10 @@ with sync_playwright() as p:
     page.route("**/vendor/lightweight-charts*", lambda r: r.abort()); page.route("**/fonts.g*/**", lambda r: r.abort())
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_selector(".tour")
-    assert "1 of 3" in page.inner_text(".tour")
+    assert "1 of 4" in page.inner_text(".tour")
     page.screenshot(path=f"{OUT}/60_tour.png")
-    page.click("[data-tnext]"); assert "2 of 3" in page.inner_text(".tour")
+    page.click("[data-tnext]"); assert "2 of 4" in page.inner_text(".tour")
+    page.click("[data-tnext]"); assert "backtest real" in page.inner_text(".tour")
     page.click("[data-tnext]"); page.click("[data-tnext]")
     assert page.locator(".tour").count() == 0 and page.locator(".tour-ring").count() == 0
     page.reload(wait_until="networkidle"); page.wait_for_timeout(1000)

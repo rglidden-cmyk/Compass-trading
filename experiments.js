@@ -109,3 +109,31 @@ export function scoreCalls(calls, barsBySym, h = 20) {
     alerts,
   };
 }
+
+const KINDS = new Set(['backtest', 'portfolio', 'evidence']);
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+
+/** Is this a well-formed experiment record (as exported by Compass)? */
+export function validExperiment(e) {
+  return isObj(e) && typeof e.id === 'string' && e.id.length <= 120 && KINDS.has(e.kind) && Number.isFinite(e.at)
+    && typeof e.subject === 'string' && isObj(e.config) && isObj(e.data) && isObj(e.results);
+}
+
+/**
+ * Merge an exported file ({ experiments: [...] } or a bare array) into the log: invalid records are skipped,
+ * records already present (same id) are kept once, newest first, capped. Returns { list, added, skipped, duplicates }.
+ */
+export function importExperiments(list, file, max = MAX_EXPERIMENTS) {
+  const incoming = Array.isArray(file) ? file : Array.isArray(file?.experiments) ? file.experiments : null;
+  if (!incoming) throw new Error('This file is not a Compass research-log export.');
+  const have = new Set((list || []).map((e) => e.id));
+  let skipped = 0, duplicates = 0;
+  const fresh = [];
+  for (const e of incoming) {
+    if (!validExperiment(e)) { skipped++; continue; }
+    if (have.has(e.id)) { duplicates++; continue; }
+    have.add(e.id); fresh.push(e);
+  }
+  const merged = [...(list || []), ...fresh].sort((a, b) => b.at - a.at).slice(0, max);
+  return { list: merged, added: fresh.length, skipped, duplicates };
+}

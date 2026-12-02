@@ -1,0 +1,127 @@
+# Progress log (read this first when resuming)
+
+Session continuity file required by the "Universal Intelligence Platform" directive (v3, §1.3 and §23.4). Newest
+entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
+
+## 2026-12-02 (later): Quant Ensemble v3
+
+**State at stop:** `main` green: 171 unit tests; 20 of 21 browser suites (a11y in CI).
+
+**Completed**
+- `quant.js`: continuous forecasts (EWMAC ×4, breakout ×3, risk-adjusted momentum ×2, reversal, optional ML),
+  expanding-window forecast scaling (|f| ≈ 10, cap ±20), monthly mean-variance rule weights with covariance shrunk
+  50% to its diagonal and no negative weights, forecast diversification multiplier (cap 2.5), volatility-targeted
+  long-only position.
+- `targetBacktest` in `strategies.js`: target-weight execution at the next open with a buffer, costs on traded
+  amounts, round-trip results, average position, turnover, rebalance count. Strategies with `target()` use it.
+- `quantEnsemble` strategy, Strategy Lab rows for average position/turnover/rebalances and a position-size chart,
+  registry entry, kept out of the counsel poll. Tests: `test/quant.test.js`, `test/ui_quant.py`.
+- `/api/event` no longer rate-limits development traffic (tests were hitting 429s).
+
+**Demo comparison (simulated, 8 symbols, 1,500 days; not evidence):** Sharpe buy-and-hold 0.52, Super v1 −0.17,
+Super v2 0.18, Quant v3 0.23; max drawdown 56% / 53% / 33% / 36%; Quant v3 average position 31%, turnover 13×/yr.
+
+**Next:** real-data comparison of v1/v2/v3 on the watchlist with the founder's keys; consider forecast smoothing if
+real-data turnover is costly; short positions only with a separate decision (paper only).
+
+## 2026-12-02: Terminal workspace engine and Super Ensemble v2
+
+**State at stop:** `main` green: 166 unit tests; 19 of 20 browser suites (a11y runs in CI only).
+
+**Completed**
+- `layout.js` workspace engine (presets, 1–9 panels, spans, swap/add/remove/change, saved workspaces) wired into
+  Terminal mode: layout and row-height pickers, panel header tools, drag-to-swap, keyboard (Alt+←/→, Alt+Shift+←/→,
+  Alt+Shift+W/H), saved layouts that persist, new "Evidence Lab" built-in workspace. EVID, EXP, INV and SYS now load
+  into the focused panel in Terminal mode (modal elsewhere). Tests: `test/layout.test.js`, `test/ui_terminal.py`.
+- `superAdaptive` strategy (Super Ensemble v2): walk-forward member reliability, regime-conditional, shrinkage,
+  correlation discount, abstention; excluded from the counsel poll (meta-strategy); in the model registry.
+  Tests: no look-ahead, uptrend/downtrend behaviour. Demo comparison (8 symbols, 1,500 days, simulated):
+  buy-and-hold Sharpe 0.52, v1 −0.17, v2 0.18; v2 max drawdown 33% vs 53–56%. Not evidence; thresholds deliberately
+  not tuned on demo data.
+
+**Next:** run v1/v2 on real data with the founder's keys (`npm run train` + Strategy Lab watchlist run) and record
+results in the research log; then decide whether v2 replaces v1 in the counsel.
+
+## 2026-12-01 (night): "Do everything" pass
+
+**State at stop:** `main` green: 160 unit tests pass; 18 of 19 browser suites pass (`ui_a11y` environment-blocked;
+it now runs in GitHub Actions CI).
+
+**Completed**
+- **Point-in-time macro (B-34):** monthly FRED series (CPI, unemployment, fed funds) fetched as first releases
+  (`output_type=4`) with publication dates; later revisions stored as new versions; `/api/macro?asOf=YYYY-MM-DD` gives
+  the regime as it could have been known on that date (`api/macro.js`, `EventLog.keys`).
+- **Model registry (B-35):** `registry.js` (pooled model, per-stock walk-forward model, counsel ensemble) with
+  version, dataset version, window, hyperparameters, features, metrics, status, weaknesses; `npm run train` now
+  appends to `models/history.json` (never overwrites). Shown in SYS.
+- **Ensemble abstention:** `ensembleDecision()` in `counsel.js`: abstains on neutral scores, fewer than 3 factors,
+  strong disagreement, or an unskilled ML model dominating; full attribution; plan size is zero when abstaining.
+  Shown in the counsel view.
+- **Research workspace:** `investigations.js` + **INV** panel: question, sources (http/https only), notes, calculation
+  snapshots from the research log, conclusion that must state confidence and cite evidence; Markdown export.
+- **Knowledge-graph seed:** `graph.js` from SEC submissions (company, securities, SIC industry, regions, former names,
+  key filings) with per-edge provenance; `/api/filings` returns the fragment; **REL** panel merges current symbol +
+  watchlist and shows same-industry / same-region companies with sources.
+- **Polish:** home "Your research" card replaces missions and the practice card (Replay still one click); new title
+  and description for quant coders (B-25, B-04); `privacy.html` and `terms.html` linked in the footer (B-14);
+  GitHub Actions CI running unit and browser suites including accessibility (B-22); research-log JSON import with
+  validation and de-duplication (B-16).
+
+**Next task:** see IMPLEMENTATION_PLAN.md "What's next" column. Highest leverage without the founder: Probability of
+Backtest Overfitting (CSCV) in the evidence report; quarterly XBRL; filing text retrieval with passage citations
+(10-K risk factors).
+
+**Still blocked on the founder:** keys for live data, Upstash, protected preview deployment approval, interviews,
+ECC / Department of Internal Affairs links, any paid data, lawyer review before charging.
+
+## 2026-12-01 (evening): Universal Intelligence directive, Phase 0–1 slice
+
+**State at stop:** `main` green: 151 unit tests pass; 16 of 17 browser suites pass (`ui_a11y` cannot run in the
+agent environment because `axe-core` is not installed and package installs are blocked; it is not a code failure).
+
+**Completed this session**
+- Resumed the paused work, fixed its last failing test, committed and pushed (`427ff98`): evidence report v2
+  (weekly/monthly, minimum backtest length, holdout needed, factor-adjusted alpha, share links, research-log
+  records) and the full product-metrics set.
+- Phase 0: repository audit and capability matrix ([SYSTEM_AUDIT.md](SYSTEM_AUDIT.md)); architecture mapping
+  ([MASTER_ARCHITECTURE.md](MASTER_ARCHITECTURE.md)); plan ([IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md));
+  decisions ([TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md)); limitations ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
+- Phase 1 foundations, all connected to real data flows:
+  - `ingestion/providers.js`: provider registry (Alpaca, SEC EDGAR, FRED, Anthropic, demo) with coverage, auth,
+    rate limits, licence; `guarded()` health tracking, error classification and circuit breaker, wired into every
+    outbound call (`api/_lib.js`, `api/fundamentals.js`, `api/filings.js`, `api/macro.js`, `api/ask.js`).
+  - `ingestion/events.js`: standard event envelope (bitemporal timestamps, schema version, provenance), quality
+    engine with configurable quarantine policy, idempotent versioned event log. Used by `/api/macro` for FRED.
+  - `ingestion/ai.js`: task-based model policy (`AI_MODEL_<TASK>`), per-request token/latency/failure tracking,
+    cost estimate when prices are configured. ASK now records usage and labels Data / Calculated / Model estimate /
+    Interpretation.
+  - `/api/system` + **SYS System monitor** panel: provider health, circuit state, latency, last error, the
+    processing pipeline with honest built/partial status, this tab's cache and worker counters, AI usage (admin),
+    and a **Founder metrics** tab (product dashboard from `/api/event`).
+  - `audit.js`: Altman Z'' and Beneish M-score screens from SEC XBRL, shown in **FA** with inputs and a
+    "not evidence of wrongdoing" note. New XBRL concepts added to `api/fundamentals.js`.
+- Docs for the YC master prompt (document 7): [STARTUP_MASTER_PLAN.md](STARTUP_MASTER_PLAN.md),
+  [INITIAL_MARKET_SELECTION.md](INITIAL_MARKET_SELECTION.md), competitor profiles for Finviz, Bloomberg, Koyfin.
+
+**Files changed:** `ingestion/*` (new), `api/system.js` (new), `audit.js` (new), `ui/system-view.js` (new),
+`api/_lib.js`, `api/ask.js`, `api/fundamentals.js`, `api/filings.js`, `api/macro.js`, `fetchcache.js`, `ui/data.js`,
+`ui/btworker.js`, `ui/nav.js`, `ui/panels/registry.js`, `ui/panels/market.js`, `core.js`, `server.js`, `styles.css`,
+tests `test/system.test.js`, `test/audit.test.js`, `test/ui_system.py`, docs listed above.
+
+**Tests executed:** `npm test` (151/151), `npm run test:ui` (16/17; a11y environment-blocked).
+
+**Next task (in order, see IMPLEMENTATION_PLAN.md):**
+1. Point-in-time FRED vintages (ALFRED `output_type=4`) so macro features have true first-release dates.
+2. Model registry as a first-class module (the pooled ML model, its version, training window, features, metrics).
+3. Ensemble abstention made explicit in the counsel output ("no reliable signal") with attribution record.
+4. Research workspace ("investigations": question, sources, calculations, notes, conclusion) built on the research log.
+5. Knowledge-graph seed limited to SEC-sourced relationships (company ↔ filings ↔ facts), with provenance.
+
+**Blocked on the founder:** real API keys for live runs (Alpaca, FRED, Anthropic), Upstash for persistent metrics,
+ECC and Department of Internal Affairs links, choice of any paid data (satellite, shipping, options), and whether
+the platform breadth in this directive should change the quant-coder wedge decided on 2026-12-01.
+
+## 2026-12-01 (afternoon): YC directive v3.0 and wedge decision
+
+Analytics and feedback, startup docs, founder chose quant coders, EVID evidence report and CLI. See git history
+`4e19113`, `ac487d6` and DECISIONS.md.

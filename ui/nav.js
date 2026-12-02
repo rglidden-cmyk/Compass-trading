@@ -1,3 +1,4 @@
+import { track } from './telemetry.js';
 import { CODES, parseCommand } from '../core.js';
 import { clearCharts } from './charts.js';
 import { hideSuggest } from './cmdline.js';
@@ -29,6 +30,7 @@ export function lesson(code) {
 }
 
 export function openCode(code, sym = S.symbol, opt = {}) {
+  track('panel_open', { code });
   if (CODES[code].symbol && sym) S.symbol = sym;
   save();
   if (code === 'REPLAY') {
@@ -39,8 +41,20 @@ export function openCode(code, sym = S.symbol, opt = {}) {
     openModal('<span class="mono" style="color:var(--accent)">BT</span> · Strategy Lab: try past techniques and algorithms', (b) => PANELS.BT(b, S.symbol), true);
     return;
   }
-  if (code === 'EXP') {
+  if (code === 'EXP' && (S.mode !== 'terminal' || opt.modal)) {
     openModal('<span class="mono" style="color:var(--accent)">EXP</span> · Research log: experiments and counsel monitor', (b) => PANELS.EXP(b, S.symbol, opt), true);
+    return;
+  }
+  if (code === 'INV' && (S.mode !== 'terminal' || opt.modal)) {
+    openModal('<span class="mono" style="color:var(--accent)">INV</span> · Investigations', (b) => PANELS.INV(b, S.symbol, opt), true);
+    return;
+  }
+  if (code === 'SYS' && (S.mode !== 'terminal' || opt.modal)) {
+    openModal('<span class="mono" style="color:var(--accent)">SYS</span> · System monitor', (b) => PANELS.SYS(b, S.symbol, opt), true);
+    return;
+  }
+  if (code === 'EVID' && (S.mode !== 'terminal' || opt.modal)) {
+    openModal('<span class="mono" style="color:var(--accent)">EVID</span> · Evidence report: an honest second opinion on your own backtest', (b) => PANELS.EVID(b, S.symbol, opt), true);
     return;
   }
   if (code === 'PLAB') {
