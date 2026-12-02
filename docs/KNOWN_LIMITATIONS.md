@@ -25,7 +25,7 @@ removes or adds a limitation.
 - System monitor counters are per server process since start.
 - One AI task (ASK); no agents or document text intelligence. The knowledge graph holds only SEC self-reported facts (no suppliers, customers or facilities) and is rebuilt per session. No legal engine; accounting is screens only.
 - Investigations and the research log live in one browser (export/import as files).
-- No customisable panel resizing or saved multiple workspaces (six fixed slots).
+- Terminal panels resize in grid steps (1–2 columns/rows), not by free dragging of borders.
 - `ui_a11y` cannot run in the agent environment (axe-core not installed).
 
 ## Business

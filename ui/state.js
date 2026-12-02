@@ -11,6 +11,7 @@ export const WORKSPACES = {
   trader: { name: 'Day Trader Lite', slots: ['GIP', 'MOST', 'W', 'TRADE', 'PORT', 'JRNL'] },
   macro: { name: 'Macro Desk', slots: ['WEI', 'SECT', 'TOP', 'GP', 'W', 'N'] },
   quant: { name: 'Quant Research', slots: ['REGIME', 'SCAN', 'ASK', 'GP', 'DATA', 'EXP'] },
+  lab: { name: 'Evidence Lab', slots: ['EVID', 'EXP', 'INV', 'REGIME', 'REL', 'SYS'] },
 };
 export const INDEX_ETFS = [['SPY', 'S&P 500 (US large caps)'], ['QQQ', 'Nasdaq-100 (US tech-heavy)'], ['DIA', 'Dow Jones 30'], ['IWM', 'Russell 2000 (US small caps)'], ['EFA', 'Developed markets ex-US'], ['EEM', 'Emerging markets'], ['TLT', 'Long US Treasuries'], ['GLD', 'Gold']];
 export const SECTOR_ETFS = [['XLK', 'Technology'], ['XLC', 'Communication'], ['XLY', 'Consumer discretionary'], ['XLP', 'Consumer staples'], ['XLF', 'Financials'], ['XLV', 'Health care'], ['XLI', 'Industrials'], ['XLE', 'Energy'], ['XLB', 'Materials'], ['XLU', 'Utilities'], ['XLRE', 'Real estate']];
@@ -18,7 +19,7 @@ export const SECTOR_ETFS = [['XLK', 'Technology'], ['XLC', 'Communication'], ['X
 export function defaults() {
   return {
     mode: 'simple', symbol: 'AAPL', watchlist: ['AAPL', 'MSFT', 'NVDA', 'SPY', 'TSLA'],
-    workspace: 'research', slots: [...WORKSPACES.research.slots], focus: 0, range: '6M', smaOn: true,
+    workspace: 'research', slots: [...WORKSPACES.research.slots], layout: '3x2', spans: [], rowH: 'normal', userWs: [], focus: 0, range: '6M', smaOn: true,
     acct: newAccount(100000), risk: { ...DEFAULT_RISK }, missions: { lookup: false, why: false, trade: false, replay: false, pro: false }, replays: [],
     ask: { date: '', n: 0 }, notes: {}, lessonIdx: 0,
     schemaVersion: SCHEMA_VERSION, equityLog: [], prefs: { reducedMotion: 'system' },

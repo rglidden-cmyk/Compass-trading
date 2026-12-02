@@ -16,9 +16,9 @@ waits for the founder.
 | 5 Knowledge graph | Entities, relationships, provenance, queries | Seeded | SEC-sourced graph (company, securities, industry, regions, former names, filings) with per-edge provenance; REL panel; related-by-industry/region queries | Supplier/customer links need a licensed source; persistence needs a database | Yes, for data and a database |
 | 6 AI orchestration | Providers, agents, tools, verification | Foundations | Model policy, cost/latency tracking, labelled statements | Add a second task only with a measurable workflow (e.g. "explain this evidence report") | No |
 | 7 Document intelligence | PDF, XBRL, statements, legal docs, search, citations | Partial (XBRL facts) | XBRL extraction with filing dates | Filing text retrieval with passage citations for one filing type (10-K risk factors) | No |
-| 8 Professional terminal | Workspaces, charts, research panels, command bar, telemetry | Mostly done | Six-panel terminal, command line, SYS, INV investigations, REL connections | Saved layouts / resizable panels | No |
+| 8 Professional terminal | Workspaces, charts, research panels, command bar, telemetry | Mostly done | Configurable terminal (layouts, 1–9 panels, resize, drag, saved workspaces, keyboard), command line, SYS, INV, REL | Free-form border resizing if users ask | No |
 | 9 Business readiness | Usage analytics, cost controls, workflows, packaging | Mostly done | Product metrics, founder dashboard, AI caps and cost tracking | Pricing only after retention evidence | Yes, pricing |
-| 10 Hardening | Tests, performance, security, deployment, docs | Ongoing | 160 unit tests, 19 browser suites, CI on GitHub Actions, CSP, rate limits, privacy and terms pages | Load testing on a preview deployment | Public release |
+| 10 Hardening | Tests, performance, security, deployment, docs | Ongoing | 166 unit tests, 20 browser suites, CI on GitHub Actions, CSP, rate limits, privacy and terms pages | Load testing on a preview deployment | Public release |
 
 ## Why alternative data and agents are not first
 

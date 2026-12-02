@@ -43,6 +43,13 @@ export function registry(model = MODEL) {
       knownWeaknesses: ['Few samples on short histories', 'Used only when the pooled model is untrained or weaker'],
     },
     {
+      id: 'super-ensemble-v2', version: '2', family: 'Adaptive ensemble of 12 rule strategies + ML: walk-forward Sharpe weights, regime-conditional, correlation-discounted, with abstention', status: 'active (Strategy Lab: superAdaptive)',
+      datasetVersion: 'the bars being analysed', trainingWindow: 'trailing 252 days of returns each member already earned, refreshed every 5 days',
+      hyperparameters: { window: 252, entry: 0.6, exit: 0.3, minMembers: 3, minWeight: 0.25, shrinkage: 'n ÷ (n + 126)' },
+      features: [], horizon: 'daily position', output: 'Weighted share of trusted members that are long (0–1)', metrics: 'per run in Strategy Lab (out-of-sample split, Deflated Sharpe)',
+      knownWeaknesses: ['Members share price-only inputs, so diversification is limited', 'Weights chase recent performance; regime shifts hurt it', 'Thresholds are judgement, not fitted (fitting them on demo data would be overfitting)'],
+    },
+    {
       id: 'counsel-ensemble', version: '1', family: 'Weighted blend of factor scores with abstention', status: 'active',
       datasetVersion: 'the bars being analysed', trainingWindow: 'none (fixed weights)', hyperparameters: { weights: WEIGHTS, abstainBelow: 20 },
       features: Object.keys(WEIGHTS).map((key) => ({ key, label: key })), horizon: 'current stance', output: 'Score −100…+100, stance, decision (signal or abstain) with attribution',

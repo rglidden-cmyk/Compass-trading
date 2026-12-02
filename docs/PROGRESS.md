@@ -3,6 +3,24 @@
 Session continuity file required by the "Universal Intelligence Platform" directive (v3, §1.3 and §23.4). Newest
 entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
 
+## 2026-12-02: Terminal workspace engine and Super Ensemble v2
+
+**State at stop:** `main` green: 166 unit tests; 19 of 20 browser suites (a11y runs in CI only).
+
+**Completed**
+- `layout.js` workspace engine (presets, 1–9 panels, spans, swap/add/remove/change, saved workspaces) wired into
+  Terminal mode: layout and row-height pickers, panel header tools, drag-to-swap, keyboard (Alt+←/→, Alt+Shift+←/→,
+  Alt+Shift+W/H), saved layouts that persist, new "Evidence Lab" built-in workspace. EVID, EXP, INV and SYS now load
+  into the focused panel in Terminal mode (modal elsewhere). Tests: `test/layout.test.js`, `test/ui_terminal.py`.
+- `superAdaptive` strategy (Super Ensemble v2): walk-forward member reliability, regime-conditional, shrinkage,
+  correlation discount, abstention; excluded from the counsel poll (meta-strategy); in the model registry.
+  Tests: no look-ahead, uptrend/downtrend behaviour. Demo comparison (8 symbols, 1,500 days, simulated):
+  buy-and-hold Sharpe 0.52, v1 −0.17, v2 0.18; v2 max drawdown 33% vs 53–56%. Not evidence; thresholds deliberately
+  not tuned on demo data.
+
+**Next:** run v1/v2 on real data with the founder's keys (`npm run train` + Strategy Lab watchlist run) and record
+results in the research log; then decide whether v2 replaces v1 in the counsel.
+
 ## 2026-12-01 (night): "Do everything" pass
 
 **State at stop:** `main` green: 160 unit tests pass; 18 of 19 browser suites pass (`ui_a11y` environment-blocked;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRATEGIES, backtest, splitTest, verdict, ema, describeRule } from '../strategies.js';
+import { STRATEGIES, backtest, splitTest, verdict, ema, describeRule, FORMULAS, NOT_OPTIMIZABLE } from '../strategies.js';
 import { parseCommand } from '../core.js';
 import { demoBars } from '../api/_lib.js';
 
@@ -103,10 +103,10 @@ test('new indicators: ATR, ADX, Ichimoku basics', async () => {
   assert.ok(ich.spanA.at(-1) < up.at(-1).c && ich.ten.at(-1) > ich.kij.at(-1));
 });
 
-test('all 21 strategies (16 classics, the Composite, ML, Regime switch, the Super Ensemble and the Counsel score) trade on a long demo series', () => {
+test('all 22 strategies (16 classics, the Composite, ML, Regime switch, both Super Ensembles and the Counsel score) trade on a long demo series', () => {
   const bars = demoBars('ALL16', '1Day', 2000);
   const keys = Object.keys(STRATEGIES).filter((k) => k !== 'custom');
-  assert.equal(keys.length, 21);
+  assert.equal(keys.length, 22);
   for (const key of keys) {
     const r = backtest(bars, key);
     assert.ok(r.trades.length >= 1, `${key} made no trades`);
@@ -215,4 +215,40 @@ test('ATR trailing stop exits below the best close, then waits for the strategy 
     const next = r.trades.find((t) => t.side === 'buy' && t.i > s.i);
     if (next) assert.ok(next.i > s.i + 1);
   }
+});
+
+test('Super Ensemble v2: weights use only returns already earned (no look-ahead)', async () => {
+  const { adaptivePrepare } = await import('../strategies.js');
+  const bars = demoBars('ADAPT', '1Day', 1100);
+  const p = { ...STRATEGIES.superAdaptive.params, ml: 0 };
+  const full = adaptivePrepare(bars, p);
+  const cut = 900;
+  const part = adaptivePrepare(bars.slice(0, cut), p);
+  let checked = 0;
+  for (let i = 0; i < cut; i++) {
+    if (part.score[i] == null) { assert.equal(full.score[i], null); continue; }
+    assert.ok(Math.abs(part.score[i] - full.score[i]) < 1e-12, `score differs at ${i}`);
+    assert.ok(Math.abs(part.wsum[i] - full.wsum[i]) < 1e-12, `weight differs at ${i}`);
+    checked++;
+  }
+  assert.ok(checked > 300, `only ${checked} bars checked`);
+});
+
+test('Super Ensemble v2: trusts members that earned returns, discounts look-alikes, abstains when nobody has', async () => {
+  const { adaptivePrepare, ADAPTIVE_MEMBERS } = await import('../strategies.js');
+  // A steady uptrend: trend followers earn returns and get weight; agreement is high.
+  const up = Array.from({ length: 800 }, (_, i) => { const c = 100 * Math.exp(0.0008 * i + 0.01 * Math.sin(i / 7)); return { t: `d${i}`, o: c, h: c * 1.005, l: c * 0.995, c, v: 1e6 }; });
+  const a = adaptivePrepare(up, { ...STRATEGIES.superAdaptive.params, ml: 0 });
+  const last = up.length - 1;
+  assert.ok(a.wsum[last] > 0, 'someone should be trusted in a clean uptrend');
+  assert.ok(a.score[last] >= 0.6, `agreement ${a.score[last]}`);
+  assert.equal(a.keys.length, ADAPTIVE_MEMBERS.length);
+  // A steady downtrend: being long loses, so no member earns positive weight -> abstain (score 0, wsum 0).
+  const down = up.map((b, i) => { const c = 100 * Math.exp(-0.0008 * i + 0.01 * Math.sin(i / 7)); return { ...b, o: c, h: c * 1.005, l: c * 0.995, c }; });
+  const d = adaptivePrepare(down, { ...STRATEGIES.superAdaptive.params, ml: 0 });
+  assert.ok(d.wsum[last] < STRATEGIES.superAdaptive.params.minWeight, `weight ${d.wsum[last]} should be below the abstain threshold`);
+  const bt = backtest(down, 'superAdaptive', { ml: 0 });
+  assert.ok(bt.trades.filter((t) => t.side === 'buy' || t.action === 'buy').length <= 2, 'should mostly stay in cash in a downtrend');
+  assert.match(FORMULAS.superAdaptive, /correlation/);
+  assert.ok(NOT_OPTIMIZABLE.has('superAdaptive'));
 });

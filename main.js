@@ -10,7 +10,7 @@ import { initTour } from './ui/tour.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { S, live, save, resetAccount } from './ui/state.js';
 import { $, esc } from './ui/util.js';
-import { renderView } from './ui/views.js';
+import { renderView, terminalKeys } from './ui/views.js';
 import { track, setDataSource, visitSource } from './ui/telemetry.js';
 import { openFeedback } from './ui/feedback.js';
 import './ui/panels/market.js';
@@ -56,6 +56,7 @@ async function boot() {
       live.stepReplay?.(live.rp.body, live.rp, e.shiftKey ? 10 : 1); // set by ui/replay.js once a replay is open
       return;
     }
+    if (terminalKeys(e)) return;
     if (e.key === '/') { e.preventDefault(); cmd.focus(); }
     if (e.key === '?') {
       e.preventDefault();

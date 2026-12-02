@@ -5,7 +5,7 @@ import { FEATURES } from '../learn.js';
 
 test('registry lists every model with the same fields; the untrained pooled model says so', () => {
   const r = registry(null);
-  assert.deepEqual(r.map((m) => m.id), ['pooled-direction', 'per-stock-walk-forward', 'counsel-ensemble']);
+  assert.deepEqual(r.map((m) => m.id), ['pooled-direction', 'per-stock-walk-forward', 'super-ensemble-v2', 'counsel-ensemble']);
   for (const m of r) for (const k of ['id', 'version', 'family', 'status', 'features', 'horizon', 'knownWeaknesses']) assert.ok(k in m, `${m.id} lacks ${k}`);
   assert.equal(r[0].status, 'untrained');
   assert.equal(r[0].features.length, FEATURES.length);
