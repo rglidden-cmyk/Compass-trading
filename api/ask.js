@@ -1,5 +1,6 @@
 // POST /api/ask  { question, symbol?, context? }  -> quant counsel answer grounded in market data and the counsel's quant read.
 // Needs ANTHROPIC_API_KEY. Capped per visitor and globally per day to keep beta costs near zero.
+import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, copyFileSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,6 +8,14 @@ import { hasAnthropic, cleanSymbol, send } from './_lib.js';
 import { getSnapshots, getNews, getBars } from './market.js';
 import { counsel, counselBrief } from '../counsel.js';
 import { info, warn, error as logError } from '../utils/logger.js';
+
+const AskSchema = z.object({
+  question: z.string().trim().min(1).max(500),
+  symbol: z.string().optional(),
+  context: z.string().optional(),
+  account: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).optional(),
+  riskPct: z.union([z.number(), z.string().regex(/^\d+(\.\d+)?$/).transform(Number)]).optional(),
+});
 
 const PER_USER = () => Number(process.env.ASK_DAILY_LIMIT || 10);
 const GLOBAL = () => Number(process.env.ASK_GLOBAL_DAILY_LIMIT || 500);
@@ -145,11 +154,16 @@ export default async function handler(req, res) {
     for await (const c of req) chunks.push(c);
     try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { body = {}; }
   }
-  const question = String(body.question || '').slice(0, 500).trim();
-  if (!question) {
-    warn('ASK empty question', { requestId });
-    return send(res, 400, { error: 'Empty question' });
+
+  const parsed = AskSchema.safeParse(body);
+  if (!parsed.success) {
+    warn('ASK invalid request parameters', { requestId, errors: parsed.error.format() });
+    return send(res, 400, { error: 'Invalid request parameters', details: parsed.error.format() });
   }
+
+  const { question, context: userContextRaw } = parsed.data;
+  const symbol = cleanSymbol(parsed.data.symbol);
+  const data = { symbol: symbol || null };
 
   const allowed = await allow(ip);
   info('ASK rate-limit check', { requestId, allowed, ip, limit: PER_USER(), globalLimit: GLOBAL(), store: askStore() });
@@ -158,8 +172,6 @@ export default async function handler(req, res) {
     return send(res, 429, { error: `Daily ASK limit reached (${PER_USER()} per person in the beta). It resets at midnight UTC.` });
   }
 
-  const symbol = cleanSymbol(body.symbol);
-  const data = { symbol: symbol || null };
   let dataFetchOk = true;
   try {
     if (symbol) {
@@ -167,8 +179,9 @@ export default async function handler(req, res) {
       data.demo = snap.demo;
       data.quote = snap.snapshots[0] || null;
       data.news = news.news.slice(0, 8).map((n) => ({ headline: n.headline, source: n.source, time: n.created_at }));
-      const account = Number(body.account) > 0 ? Number(body.account) : 100000;
-      const riskPct = Number(body.riskPct) > 0 && Number(body.riskPct) <= 5 ? Number(body.riskPct) : 1;
+      const account = Number(parsed.data.account) > 0 ? Number(parsed.data.account) : 100000;
+      const riskPctInput = Number(parsed.data.riskPct);
+      const riskPct = riskPctInput > 0 && riskPctInput <= 5 ? riskPctInput : 1;
       const brief = hist ? counselBrief(counsel(hist.bars, { account, riskPct })) : null;
       if (brief) data.counsel = { ...brief, bars: hist.bars.length };
       if (hist) data.dataQuality = { severity: hist.quality?.severity, issues: (hist.quality?.issues || []).map((x) => x.message), source: hist.provenance };
@@ -180,7 +193,7 @@ export default async function handler(req, res) {
   }
   info('ASK market data fetched', { requestId, symbol, ok: dataFetchOk, hasQuote: !!data.quote, newsCount: data.news?.length || 0, hasCounsel: !!data.counsel, dataError: !!data.dataError });
 
-  const userContext = String(body.context || '').slice(0, 1500);
+  const userContext = String(parsed.data.context || '').slice(0, 1500);
 
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
