@@ -103,8 +103,21 @@ export function alignCurve(fromDates, fromCurve, toDates, start = 0) {
 /**
  * Cost per trade (bps, each side) at which the out-of-sample excess return would fall to zero, given the
  * turnover: current cost + excess ÷ turnover. Null when the strategy is behind already or barely trades.
+ *
+ * Accepts either a number (legacy costBps) or an object { spreadBps, impactBps }.
+ * When object is provided, total cost = spreadBps + impactBps.
  */
 export function breakeven(excessAnnual, turnoverPerYear, costBps = 5) {
   if (!(excessAnnual > 0) || !(turnoverPerYear > 0.05)) return null;
-  return (costBps ?? 5) + (excessAnnual / turnoverPerYear) * 1e4;
+
+  // Support both legacy number and new object format { spreadBps, impactBps }
+  let totalCostBps;
+  if (typeof costBps === 'object' && costBps !== null) {
+    const { spreadBps = 0, impactBps = 0 } = costBps;
+    totalCostBps = spreadBps + impactBps;
+  } else {
+    totalCostBps = costBps ?? 5;
+  }
+
+  return totalCostBps + (excessAnnual / turnoverPerYear) * 1e4;
 }

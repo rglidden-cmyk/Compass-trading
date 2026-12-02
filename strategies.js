@@ -628,8 +628,13 @@ export function describeRule(r) { return `${side(r.a)} ${RULE_OPS[r.op]} ${side(
 // ------------------------------------------------------------------ the backtester
 /**
  * Long-only, fully invested when in a trade. Signals at the close, fills at the next open.
- * opt: { costBps (per side, default 5), stopPct (0 = off), trailAtr (ATR multiple for a trailing stop, 0 = off),
- *        volTarget (annualised %, 0 = off: size each entry to min(1, target ÷ σ₂₀) of equity), start (first bar to trade) }
+ * opt: {
+ *   costBps (per side, default 5) - legacy single cost parameter,
+ *   spreadBps (default 1), impactBps (default 4) - new split cost model (total = spread + impact),
+ *   maxVolumePct (0..1, default 0 = no cap) - max % of daily volume per trade,
+ *   stopPct (0 = off), trailAtr (ATR multiple for trailing stop, 0 = off),
+ *   volTarget (annualised %, 0 = off), start (first bar to trade)
+ * }
  */
 export function backtest(bars, key, params = {}, opt = {}) {
   const strat = STRATEGIES[key];
@@ -638,8 +643,6 @@ export function backtest(bars, key, params = {}, opt = {}) {
   const ctx = strat.prepare(bars, p);
   const warm = Math.max(1, strat.warmup(p));
   const start = Math.max(warm, opt.start ?? warm);
-  const cost = (opt.costBps ?? 5) / 1e4;
-  if (strat.target) return targetBacktest(bars, key, strat, ctx, p, start, cost);
   const stop = (opt.stopPct ?? 0) / 100;
   const trail = opt.trailAtr ?? 0;
   const vt = (opt.volTarget ?? 0) / 100;
@@ -657,17 +660,34 @@ export function backtest(bars, key, params = {}, opt = {}) {
     const b = bars[i];
     if (pending && i > 0) {
       if (pending.action === 'buy' && shares === 0) {
-        const px = b.o * (1 + cost);
+        // Apply volume cap if configured
+        let frac = 1;
+        if (maxVolPct > 0 && b.v > 0) {
+          const maxShares = (b.v * maxVolPct) / b.o;
+          const targetShares = cash / (b.o * (1 + costPerSide));
+          frac = Math.min(1, maxShares / targetShares);
+        }
+
+        const px = b.o * (1 + costPerSide);
         // Volatility targeting: invest only target ÷ σ₂₀ of the account (decided with yesterday's σ), rest in cash.
         const sig = volS ? volS[i - 1] : null;
-        const frac = vt > 0 && sig > 0 ? Math.min(1, vt / sig) : 1;
+        const volFrac = vt > 0 && sig > 0 ? Math.min(1, vt / sig) : 1;
+        frac = Math.min(frac, volFrac);
+
         shares = (cash * frac) / px; cash -= cash * frac;
         entry = { i, price: b.o, frac };
         peak = b.o;
-        trades.push({ side: 'buy', i, t: b.t, price: b.o, reason: frac < 1 ? `${pending.reason} Sized to ${(frac * 100).toFixed(0)}% of the account to hold volatility near ${(vt * 100).toFixed(0)}% a year.` : pending.reason, frac });
+        let reason = pending.reason;
+        if (frac < 1) {
+          const reasons = [];
+          if (volFrac < 1) reasons.push(`Sized to ${(volFrac * 100).toFixed(0)}% of the account to hold volatility near ${(vt * 100).toFixed(0)}% a year.`);
+          if (maxVolPct > 0 && frac < volFrac) reasons.push(`Capped at ${(maxVolPct * 100).toFixed(0)}% of daily volume.`);
+          reason += ' ' + reasons.join(' ');
+        }
+        trades.push({ side: 'buy', i, t: b.t, price: b.o, reason, frac });
       } else if (pending.action === 'sell' && shares > 0) {
-        cash += shares * b.o * (1 - cost); shares = 0;
-        trades.push({ side: 'sell', i, t: b.t, price: b.o, reason: pending.reason, pnlPct: (b.o * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i });
+        cash += shares * b.o * (1 - costPerSide); shares = 0;
+        trades.push({ side: 'sell', i, t: b.t, price: b.o, reason: pending.reason, pnlPct: (b.o * (1 - costPerSide)) / (entry.price * (1 + costPerSide)) * 100 - 100, bars: i - entry.i });
         entry = null;
       }
       pending = null;
@@ -677,16 +697,16 @@ export function backtest(bars, key, params = {}, opt = {}) {
       const level = peak - trail * atrS[i - 1];
       if (b.l <= level) {
         const px = Math.min(b.o, level);
-        cash += shares * px * (1 - cost); shares = 0;
-        trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Trailing stop: price fell ${trail} ATR below its best close since entry.`, pnlPct: (px * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i, stop: true });
+        cash += shares * px * (1 - costPerSide); shares = 0;
+        trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Trailing stop: price fell ${trail} ATR below its best close since entry.`, pnlPct: (px * (1 - costPerSide)) / (entry.price * (1 + costPerSide)) * 100 - 100, bars: i - entry.i, stop: true });
         entry = null; stoppedOut = true;
       }
     }
     if (shares > 0) peak = Math.max(peak, b.c);
     if (stop > 0 && shares > 0 && b.l <= entry.price * (1 - stop)) {
       const px = Math.min(b.o, entry.price * (1 - stop));
-      cash += shares * px * (1 - cost); shares = 0;
-      trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Stop-loss: price fell ${(stop * 100).toFixed(1)}% below the entry.`, pnlPct: (px * (1 - cost)) / (entry.price * (1 + cost)) * 100 - 100, bars: i - entry.i, stop: true });
+      cash += shares * px * (1 - costPerSide); shares = 0;
+      trades.push({ side: 'sell', i, t: b.t, price: px, reason: `Stop-loss: price fell ${(stop * 100).toFixed(1)}% below the entry.`, pnlPct: (px * (1 - costPerSide)) / (entry.price * (1 + costPerSide)) * 100 - 100, bars: i - entry.i, stop: true });
       entry = null; stoppedOut = true;
     }
     curve.push(cash + shares * b.c);
@@ -705,9 +725,9 @@ export function backtest(bars, key, params = {}, opt = {}) {
   // Benchmark on the same terms as the strategy: bought at the first tradable open (bar `start`), paying the same
   // cost, and flat at 10,000 before that.
   const bhIdx = Math.min(start, bars.length - 1);
-  const bhShares = 10000 / (bars[bhIdx].o * (1 + cost));
+  const bhShares = 10000 / (bars[bhIdx].o * (1 + costPerSide));
   const bh = bars.map((b, i) => (i < bhIdx ? 10000 : bhShares * b.c));
-  return { key, params: p, start: from, trades, curve, bh, metrics: metricsOf(bars, curve, from, bars.length - 1, trades), bhMetrics: metricsOf(bars, bh, from, bars.length - 1, []) };
+  return { key, params: p, start: from, trades, curve, bh, metrics: metricsOf(bars, curve, from, bars.length - 1, trades), bhMetrics: metricsOf(bars, bh, from, bars.length - 1, []), costPerSide };
 }
 
 /** Metrics for curve[a..b]. */

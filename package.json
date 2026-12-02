@@ -1,1 +1,0 @@
-{"name":"compass-beta","private":true,"license":"MIT","type":"module","scripts":{"start":"node server.js","test":"node --test test/*.test.js","bench":"node test/benchmark.js","test:ui":"node test/run-ui.mjs","train":"node scripts/train.mjs","evidence":"node scripts/evidence.mjs"},"engines":{"node":">=22"},"devDependencies":{"axe-core":"^4.14.1"}}
