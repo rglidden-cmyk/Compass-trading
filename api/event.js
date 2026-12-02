@@ -65,6 +65,18 @@ export function adminOk(header) {
   return timingSafeEqual(a, b);
 }
 
+/**
+ * Which analytics bucket this request belongs to (directive: separate development and production analytics).
+ * ANALYTICS_ENV wins; then Vercel's VERCEL_ENV (only 'production' counts as production); then the Host header.
+ */
+export function analyticsEnv(req) {
+  const forced = process.env.ANALYTICS_ENV;
+  if (forced === 'production' || forced === 'development') return forced;
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === 'production' ? 'production' : 'development';
+  const host = String(req.headers?.host || '').toLowerCase();
+  return /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(host) || host.endsWith('.localhost') || host.endsWith('.test') ? 'development' : 'production';
+}
+
 /** Test helper: empties the in-memory store. */
 export function _reset() { mem.events = []; mem.feedback = []; mem.rate.clear(); }
 
@@ -74,7 +86,8 @@ export default async function handler(req, res) {
     if (!adminOk(req.headers.authorization)) return send(res, 401, { error: 'Not authorized' });
     try {
       const [events, feedback] = await Promise.all([readAll('events'), readAll('feedback')]);
-      return send(res, 200, { store: eventStore(), ...summarize(events, feedback) });
+      const env = ['production', 'development', 'all'].includes(new URL(req.url || '/', 'http://x').searchParams.get('env')) ? new URL(req.url, 'http://x').searchParams.get('env') : 'production';
+      return send(res, 200, { store: eventStore(), ...summarize(events, feedback, { env }) });
     } catch (e) {
       return send(res, 502, { error: `Could not read metrics: ${e.message}` });
     }
@@ -87,11 +100,12 @@ export default async function handler(req, res) {
   try {
     if (body?.type === 'feedback') {
       const fb = cleanFeedback(body);
+      if (fb) fb.env = analyticsEnv(req);
       if (!fb) return send(res, 400, { error: 'Feedback needs a rating or some text' });
       await push('feedback', fb);
       return send(res, 200, { ok: true });
     }
-    const ev = cleanEvent(body);
+    const ev = cleanEvent(body, Date.now(), analyticsEnv(req));
     if (!ev) return send(res, 400, { error: 'Unknown event' });
     await push('events', ev);
     return send(res, 200, { ok: true });

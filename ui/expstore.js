@@ -1,5 +1,5 @@
 // Browser storage for the experiment registry and the counsel call log (kept out of the main saved state).
-import { addExperiment, experimentRecord, logCall } from '../experiments.js';
+import { addExperiment, experimentRecord, logCall, hash } from '../experiments.js';
 
 const EXP = 'compass-experiments-v1', CALLS = 'compass-calls-v1';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
@@ -33,5 +33,16 @@ export function portfolioArgs({ cfg, syms, subject, list, spy, r }) {
     kind: 'portfolio', subject, config: { ...cfg, syms },
     data: { provider: spy.provenance?.provider || (demo ? 'demo' : 'unknown'), kind: demo ? 'simulated' : 'historical', from: r.dates[0], to: r.dates.at(-1), bars: list.reduce((a, x) => a + (x.bars?.length || 0), 0), quality: Object.values(r.quality).includes('warn') ? 'warn' : 'ok' },
     results: { evidence: r.evaluation.evidence.label, totalPct: (r.curve.at(-1) / r.curve[r.start] - 1) * 100, bhTotalPct: (r.spy.at(-1) / r.spy[r.start] - 1) * 100, sharpe: r.evaluation.full.sharpe, maxDDPct: r.evaluation.full.maxDD * 100, turnover: r.turnover, oosExcessAnnual: r.evaluation.stats.excessAnnual, dsr: r.evaluation.stats.dsr },
+  };
+}
+
+/** Record arguments for an evidence report on user-supplied returns. The returns are not stored, only a fingerprint. */
+export function evidenceArgs(rep, text) {
+  const m = rep.meta, s = rep.stats;
+  return {
+    kind: 'evidence', subject: m.strategy,
+    config: { trials: m.trials, holdout: m.holdoutDeclared ? m.holdoutStart : null, benchmark: m.benchmark, variants: m.variants, frequency: m.frequency },
+    data: { provider: `file ${hash(text)}`, kind: 'user-supplied', from: m.from, to: m.to, bars: m.returns, quality: rep.warnings.length ? 'warn' : 'ok' },
+    results: { evidence: rep.evidence.label, totalPct: (rep.curve.strategy.at(-1) / 10000 - 1) * 100, bhTotalPct: (rep.curve.benchmark.at(-1) / 10000 - 1) * 100, sharpe: rep.full.sharpe, maxDDPct: rep.full.maxDD * 100, oosExcessAnnual: s.excessAnnual, dsr: s.dsr },
   };
 }

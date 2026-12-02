@@ -485,3 +485,7 @@ i.key { display: inline-block; width: 10px; height: 10px; vertical-align: middle
 .fb textarea { resize: vertical; min-height: 96px; }
 .fb .fb-rate { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 0; }
 .fb .fb-rate label { display: inline-flex; gap: 4px; margin: 0 10px 0 0; align-items: center; }
+
+/* Evidence report */
+.snip { background: var(--field); border: 1px solid var(--field-edge); border-radius: var(--radius); padding: 8px 10px; overflow-x: auto; font-size: 11.5px; line-height: 1.45; white-space: pre; max-height: 260px; }
+[data-shared] { margin-bottom: 12px; }

@@ -11,7 +11,8 @@ test('cleanEvent keeps only known names, valid ids and allowed props', () => {
   assert.equal(cleanEvent({ id: 'short', name: 'app_open' }), null);
   assert.equal(cleanEvent({ id: 'Has Spaces And Caps!!', name: 'app_open' }), null);
   const e = cleanEvent({ id: ID, name: 'backtest_run', props: { strategy: 'smaCross', data: 'demo', symbol: 'AAPL', email: 'x@y.z' } }, 5);
-  assert.deepEqual(e, { id: ID, name: 'backtest_run', ts: 5, props: { strategy: 'smaCross', data: 'demo' } });
+  assert.deepEqual(e, { id: ID, name: 'backtest_run', ts: 5, env: 'production', props: { strategy: 'smaCross', data: 'demo' } });
+  assert.equal(cleanEvent({ id: ID, name: 'app_open' }, 1, 'development').env, 'development');
   assert.deepEqual(cleanEvent({ id: ID, name: 'panel_open', props: { code: '<script>' } }).props, {});
   for (const props of Object.values(EVENTS)) assert.ok(!props.includes('symbol'), 'no event may carry a ticker');
 });
@@ -97,4 +98,55 @@ test('admin token must be long; rate limit trips after 60 a minute', () => {
   for (let i = 0; i < 70; i++) if (rateOk('9.9.9.9', 120000)) ok++;
   assert.equal(ok, 60);
   assert.equal(rateOk('9.9.9.9', 180000), true); // next minute
+});
+
+test('directive metrics: env separation, acquisition, D1/D7/D30, cohorts, product funnel and its largest drop-off', async () => {
+  const { refBucket } = await import('../productmetrics.js');
+  const { analyticsEnv } = await import('../api/event.js');
+  const now = Date.UTC(2026, 11, 2, 12);
+  const ev = (id, name, ts, props = {}, env = 'production') => ({ id, name, ts, env, props });
+  const A = 'a'.repeat(16), B = 'b'.repeat(16), C = 'c'.repeat(16), D = 'd'.repeat(16), DEV = 'e'.repeat(16);
+  const t0 = now - 40 * DAY;
+  const events = [
+    ev(A, 'app_open', t0, { src: 'reddit-post', ref: 'reddit' }), ev(A, 'evidence_report_run', t0 + 60000, { source: 'file' }), ev(A, 'result_shared', t0 + 120000),
+    ev(A, 'app_open', t0 + DAY), ev(A, 'evidence_report_run', t0 + 8 * DAY, { source: 'file' }), ev(A, 'evidence_report_run', t0 + 31 * DAY, { source: 'paste' }),
+    ev(B, 'app_open', t0, { ref: 'search' }), ev(B, 'evidence_report_run', t0 + 30000, { source: 'sample' }), ev(B, 'evidence_report_error', t0 + 40000, { source: 'file' }),
+    ev(C, 'app_open', now - DAY, { ref: 'none' }), ev(C, 'tour_done', now - DAY),
+    ev(D, 'app_open', now, { ref: 'github' }), ev(D, 'backtest_run', now + 1000),
+    ev(DEV, 'app_open', now, {}, 'development'), ev(DEV, 'evidence_report_run', now, { source: 'file' }, 'development'),
+  ];
+  const s = summarize(events, [{ id: B, rating: 5 }], { now });
+  assert.equal(s.visitors, 4, 'development visitor excluded');
+  assert.equal(summarize(events, [], { now, env: 'all' }).visitors, 5);
+  assert.equal(summarize(events, [], { now, env: 'development' }).visitors, 1);
+  assert.equal(s.acquisition.channels['src:reddit-post'].firstValue, 1);
+  assert.equal(s.acquisition.channels['ref:search'].activated, 1);
+  assert.equal(s.acquisition.channels['ref:search'].firstValue, 0, 'sample is not first value');
+  assert.equal(s.activation.activated, 3);   // A (file), B (sample), D (backtest)
+  assert.equal(s.activation.firstValue, 2);  // A, D
+  assert.equal(s.activation.workflowCompletionPct, 80); // 4 runs (3 by A, 1 sample by B), 1 error
+  assert.equal(s.activation.onboardingCompletedPct, 25);
+  assert.deepEqual([s.retention.d1.eligible, s.retention.d1.pct], [3, 33.3]); // A,B,C eligible; A back on day 1
+  assert.deepEqual([s.retention.d7.eligible, s.retention.d7.pct], [2, 50]);   // A,B; A on day 8
+  assert.equal(s.retention.d30.eligible, 0); // nobody is 59+ days old
+  assert.equal(s.productFunnel.steps.signup, null);
+  assert.equal(s.productFunnel.steps.payment, null);
+  assert.equal(s.productFunnel.steps.repeatedValue, 1); // A has value in 3 different weeks
+  assert.equal(s.productFunnel.steps.recommendation, 2); // A shared, B rated 5
+  assert.ok(s.productFunnel.largestDropOff && typeof s.productFunnel.largestDropOff.conversion === 'number');
+  assert.equal(s.engagement.repeatSessionVisitors, 1);
+  assert.equal(s.engagement.shares, 1);
+  assert.ok(s.retention.weeklyCohorts.length >= 2);
+  // Referrer buckets and environment detection
+  assert.equal(refBucket('www.google.com'), 'search');
+  assert.equal(refBucket('old.reddit.com'), 'reddit');
+  assert.equal(refBucket(''), 'none');
+  assert.equal(refBucket('compass.app', 'compass.app'), 'internal');
+  assert.equal(refBucket('example.org'), 'other');
+  delete process.env.VERCEL_ENV; delete process.env.ANALYTICS_ENV;
+  assert.equal(analyticsEnv({ headers: { host: 'localhost:3000' } }), 'development');
+  assert.equal(analyticsEnv({ headers: { host: 'compass.example.com' } }), 'production');
+  process.env.VERCEL_ENV = 'preview';
+  assert.equal(analyticsEnv({ headers: { host: 'compass.example.com' } }), 'development');
+  delete process.env.VERCEL_ENV;
 });

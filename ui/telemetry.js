@@ -2,7 +2,7 @@
 // - A random id is made in this browser; nothing identifies the person.
 // - Nothing is sent when Do Not Track / Global Privacy Control is on, or after the visitor opts out.
 // - Events go only to this site's own /api/event. Failures are ignored: analytics never breaks the app.
-import { EVENTS } from '../productmetrics.js';
+import { EVENTS, refBucket } from '../productmetrics.js';
 
 const ID_KEY = 'compass.anonId';
 const OPT_KEY = 'compass.analyticsOff';
@@ -33,6 +33,16 @@ export function anonId() {
     s?.setItem(ID_KEY, id);
   }
   return id;
+}
+
+/** Where this visit came from: a ?src= campaign slug and a referrer bucket (never the full referrer URL). */
+export function visitSource() {
+  try {
+    const src = new URLSearchParams(location.search).get('src');
+    let host = '';
+    try { host = document.referrer ? new URL(document.referrer).hostname : ''; } catch { /* bad referrer */ }
+    return { ...(src && /^[a-z0-9-]{1,24}$/.test(src) ? { src } : {}), ref: refBucket(host, location.hostname) };
+  } catch { return {}; }
 }
 
 /** Record a product event. Unknown names are dropped here as well as on the server. */

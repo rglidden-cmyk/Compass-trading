@@ -2,7 +2,7 @@
 import { GLOSSARY } from './core.js';
 import { initCmdline } from './ui/cmdline.js';
 import { refreshLive } from './ui/live.js';
-import { closeModal, lesson } from './ui/nav.js';
+import { closeModal, lesson, openCode } from './ui/nav.js';
 import { toast, initShell } from './ui/shell.js';
 import { initTheme } from './ui/theme.js';
 import { initAlerts } from './ui/alerts.js';
@@ -11,7 +11,7 @@ import { initKeyboard } from './ui/keyboard.js';
 import { S, live, save, resetAccount } from './ui/state.js';
 import { $, esc } from './ui/util.js';
 import { renderView } from './ui/views.js';
-import { track, setDataSource } from './ui/telemetry.js';
+import { track, setDataSource, visitSource } from './ui/telemetry.js';
 import { openFeedback } from './ui/feedback.js';
 import './ui/panels/market.js';
 import './ui/panels/trading.js';
@@ -27,7 +27,7 @@ async function boot() {
     live.status = st;
   } catch { /* offline: stay in demo */ }
   setDataSource(live.status.marketData);
-  track('app_open', { mode: S.mode });
+  track('app_open', { mode: S.mode, ...visitSource() });
   const badge = $('#dataBadge');
   const foot = $('[data-foot-src]');
   if (foot) foot.textContent = live.status.marketData === 'alpaca'
@@ -93,6 +93,9 @@ async function boot() {
   };
 
   renderView();
+  // Shared evidence summary links: /#evid=<summary>. Only the summary is in the link, never anyone's returns.
+  const shared = location.hash.match(/^#evid=([A-Za-z0-9_-]{10,6000})$/);
+  if (shared) openCode('EVID', S.symbol, { shared: shared[1] });
   refreshLive();
   setInterval(refreshLive, 30000);
   initAlerts();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReturnsCsv, evidenceReport, checkSeries, columnKind, formatReport } from '../validate.js';
+import { parseReturnsCsv, evidenceReport, checkSeries, columnKind, formatReport, periodicity, minBacktestYears, holdoutNeeded, ols } from '../validate.js';
 import { PERIODS, mean } from '../risk.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -51,7 +51,9 @@ test('checkSeries catches unsorted dates, gaps, non-numbers and non-daily data',
   assert.match(checkSeries(d, [...series(79, 1, 0, 0.01), NaN]).errors.join(), /not a number/);
   assert.match(checkSeries(d.slice(0, 30), series(30, 1, 0, 0.01)).errors.join(), /at least 60/);
   const weekly = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 7 * i)).toISOString().slice(0, 10));
-  assert.match(checkSeries(weekly, series(80, 1, 0, 0.01)).errors.join(), /daily returns/);
+  assert.deepEqual(checkSeries(weekly, series(80, 1, 0, 0.01)).errors, []); // weekly is supported
+  const irregular = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 15 * i)).toISOString().slice(0, 10));
+  assert.match(checkSeries(irregular, series(80, 1, 0, 0.01)).errors.join(), /regular spacing/);
   assert.match(checkSeries(d, series(80, 1, 0, 0.01).map((x, i) => (i === 3 ? 2 : x))).warnings.join(), /percent/);
 });
 
@@ -115,4 +117,82 @@ test('the report is deterministic (same input, same numbers)', () => {
   const b = evidenceReport(parseReturnsCsv(text), { trials: 3 });
   assert.deepEqual(a.stats, b.stats);
   assert.deepEqual(a.evidence, b.evidence);
+});
+
+test('weekly and monthly returns are annualised with 52 and 12 periods', () => {
+  const wk = Array.from({ length: 300 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 7 * i)).toISOString().slice(0, 10));
+  const mo = Array.from({ length: 120 }, (_, i) => new Date(Date.UTC(2010, i, 28)).toISOString().slice(0, 10));
+  assert.equal(periodicity(wk).ppy, 52);
+  assert.equal(periodicity(mo).ppy, 12);
+  const s = series(300, 21, 0.003, 0.02), bm = series(300, 22, 0.002, 0.02);
+  const rep = evidenceReport(parseReturnsCsv(csv(wk, { s, benchmark: bm })), { holdoutStart: wk[200] });
+  assert.equal(rep.meta.frequency, 'weekly');
+  const manual = mean(s.slice(200).map((x, i) => x - bm[200 + i])) * 52;
+  assert.ok(Math.abs(rep.stats.excessAnnual - manual) < 1e-12);
+  // Annual volatility: sample sd × √52
+  const r = s; const m = mean(r); const sd = Math.sqrt(r.reduce((a, x) => a + (x - m) ** 2, 0) / (r.length - 1));
+  assert.ok(Math.abs(rep.full.vol - sd * Math.sqrt(52)) < 1e-9);
+  assert.match(rep.warnings.join(), /52 periods/);
+  const mrep = evidenceReport(parseReturnsCsv(csv(mo, { s: series(120, 23, 0.01, 0.04), benchmark: series(120, 24, 0.008, 0.04) })));
+  assert.equal(mrep.ok, true);
+  assert.equal(mrep.meta.periodsPerYear, 12);
+  assert.ok(mrep.years.filter((y) => y.complete).length >= 8);
+});
+
+test('minimum backtest length, holdout needed and OLS behave as the formulas say', () => {
+  assert.equal(minBacktestYears(1, 1), 0);
+  assert.ok(minBacktestYears(1, 100) > minBacktestYears(1, 10));
+  assert.ok(minBacktestYears(2, 100) < minBacktestYears(1, 100));
+  // Scale: years needed ∝ 1/SR²
+  assert.ok(Math.abs(minBacktestYears(0.5, 50) / minBacktestYears(1, 50) - 4) < 1e-9);
+  // t = mean/sd·√n ≥ 1.96 → n = (1.96·sd/mean)²
+  const a = [0.02, 0, 0.01, -0.01, 0.03];
+  const m = mean(a), sd = Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / 4);
+  assert.equal(holdoutNeeded(a), Math.ceil((1.96 * sd / m) ** 2));
+  assert.equal(holdoutNeeded([-0.01, -0.02, 0]), null);
+  // Exact linear relation is recovered
+  const X = Array.from({ length: 50 }, (_, i) => [Math.sin(i), Math.cos(i * 1.3)]);
+  const y = X.map(([u, v]) => 0.5 + 2 * u - 3 * v);
+  const fit = ols(y, X);
+  fit.b.forEach((v, i) => assert.ok(Math.abs(v - [0.5, 2, -3][i]) < 1e-9));
+  assert.ok(fit.r2 > 0.999999);
+});
+
+test('factor columns (Ken French style, in percent) give factor-adjusted alpha and loadings', () => {
+  const n = 1200; const d = weekdays(n);
+  const mkt = series(n, 31, 0.0004, 0.01), smb = series(n, 32, 0, 0.005), rf = d.map(() => 0.0001);
+  const s = mkt.map((x, i) => 0.0002 + rf[i] + 1.1 * x - 0.4 * smb[i] + 0.002 * gauss(rng(40000 + i)));
+  const text = csv(d, { strategy: s, 'Mkt-RF': mkt.map((x) => (x * 100).toFixed(6)), SMB: smb.map((x) => (x * 100).toFixed(6)), RF: rf.map((x) => (x * 100).toFixed(6)) });
+  const p = parseReturnsCsv(text);
+  assert.deepEqual(p.variants, []); // factors are not variants
+  assert.equal(p.factors.length, 3);
+  const rep = evidenceReport(p, { trials: 3 });
+  const f = rep.factorModel;
+  assert.ok(f, 'no factor model');
+  assert.ok(Math.abs(f.loadings[0].beta - 1.1) < 0.05, `mkt beta ${f.loadings[0].beta}`);
+  assert.ok(Math.abs(f.loadings[1].beta + 0.4) < 0.08, `smb beta ${f.loadings[1].beta}`);
+  assert.ok(Math.abs(f.alphaAnnual - 0.0002 * 252) < 0.03, `alpha ${f.alphaAnnual}`);
+  assert.equal(f.riskFree, 'RF');
+  assert.match(formatReport(rep), /Factor-adjusted alpha/);
+});
+
+test('share summaries carry the verdict and numbers, never the returns, and reject tampering', async () => {
+  const { reportSummary, encodeSummary, decodeSummary } = await import('../validate.js');
+  const n = 900; const d = weekdays(n);
+  const rep = evidenceReport(parseReturnsCsv(csv(d, { s: series(n, 51, 0.0005, 0.01), benchmark: series(n, 52, 0.0003, 0.01) })), { trials: 4 });
+  const sum = reportSummary(rep);
+  const token = encodeSummary(sum);
+  assert.ok(token.length < 2000);
+  assert.ok(!/[+/=]/.test(token), 'URL-safe');
+  const back = decodeSummary(token);
+  assert.equal(back.key, rep.evidence.key);
+  assert.equal(back.trials, 4);
+  assert.equal(back.label, rep.evidence.label);
+  assert.ok(!JSON.stringify(back).includes(String(rep.curve.strategy[5])), 'curve leaked');
+  assert.equal(decodeSummary('not-base64!!'), null);
+  assert.equal(decodeSummary(encodeSummary({ ...sum, key: 'guaranteed' })), null);
+  assert.equal(decodeSummary(encodeSummary({ ...sum, v: 2 })), null);
+  const evil = decodeSummary(encodeSummary({ ...sum, strategy: 'x'.repeat(500), excess: 'NaN' }));
+  assert.equal(evil.strategy.length, 80);
+  assert.equal(evil.excess, null);
 });

@@ -11,7 +11,7 @@ import { $, esc, skeleton } from './util.js';
 const sg = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}`);
 const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
 const when = (ms) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-const what = (e) => (e.kind === 'backtest' ? `${e.config.strategy}${Object.keys(e.config.params || {}).length ? ` (${Object.entries(e.config.params).map(([k, v]) => `${k} ${typeof v === 'object' ? '…' : v}`).join(', ')})` : ''}` : `${e.config.select} · ${e.config.weighting} · top ${e.config.topK} · every ${e.config.rebalance}d`);
+const what = (e) => (e.kind === 'evidence' ? `your returns · ${e.config.trials} trial(s)${e.config.holdout ? ` · holdout ${e.config.holdout}` : ''}${e.config.benchmark ? ` · vs ${e.config.benchmark}` : ''}` : e.kind === 'backtest' ? `${e.config.strategy}${Object.keys(e.config.params || {}).length ? ` (${Object.entries(e.config.params).map(([k, v]) => `${k} ${typeof v === 'object' ? '…' : v}`).join(', ')})` : ''}` : `${e.config.select} · ${e.config.weighting} · top ${e.config.topK} · every ${e.config.rebalance}d`);
 
 PANELS.EXP = async function EXP(body, sym, opt = {}) {
   const tab = opt.tab || 'runs';
@@ -24,15 +24,15 @@ PANELS.EXP = async function EXP(body, sym, opt = {}) {
 
 function renderRuns(box, body, sym) {
   const list = experiments();
-  if (!list.length) { box.innerHTML = '<p class="muted">No experiments yet. Every run in Strategy Lab (<span class="mono">BT</span>) and Portfolio Lab (<span class="mono">PLAB</span>) is recorded here with its settings and data.</p>'; return; }
+  if (!list.length) { box.innerHTML = '<p class="muted">No experiments yet. Every evidence report (<span class="mono">EVID</span>) and every run in Strategy Lab (<span class="mono">BT</span>) and Portfolio Lab (<span class="mono">PLAB</span>) is recorded here with its settings and data.</p>'; return; }
   box.innerHTML = `<div class="row" style="margin-bottom:8px"><button data-compare disabled>Compare 2 selected</button><button data-export>Export JSON</button><button data-clear>Clear log</button><span class="muted" data-xmsg style="font-size:12px"></span></div>
     <div class="scan-wrap"><table class="scan"><thead><tr><th></th><th style="text-align:left">When</th><th style="text-align:left">Type</th><th style="text-align:left">On</th><th style="text-align:left">Rules</th><th>Data</th><th style="text-align:left">Evidence</th><th>Total</th><th>Bench</th><th>Sharpe</th><th>Worst drop</th><th>Unseen excess/yr</th><th>DSR</th><th></th></tr></thead><tbody>
-    ${list.map((e, i) => `<tr><td><input type="checkbox" data-sel="${i}" aria-label="Select experiment ${i + 1}" /></td><td style="text-align:left">${when(e.at)}</td><td style="text-align:left">${e.kind === 'backtest' ? 'Strategy' : 'Portfolio'}</td>
+    ${list.map((e, i) => `<tr><td><input type="checkbox" data-sel="${i}" aria-label="Select experiment ${i + 1}" /></td><td style="text-align:left">${when(e.at)}</td><td style="text-align:left">${e.kind === 'backtest' ? 'Strategy' : e.kind === 'evidence' ? 'Evidence' : 'Portfolio'}</td>
       <td style="text-align:left" class="mono">${esc(e.subject)}</td><td style="text-align:left">${esc(what(e))}</td>
-      <td>${e.data.kind === 'simulated' ? '<span class="badge demo">SIM</span>' : `<span class="badge live">${esc(e.data.provider)}</span>`}</td>
+      <td>${e.data.kind === 'simulated' ? '<span class="badge demo">SIM</span>' : e.data.kind === 'user-supplied' ? `<span class="badge" title="Fingerprint of your file: the same value means the same data">${esc(e.data.provider)}</span>` : `<span class="badge live">${esc(e.data.provider)}</span>`}</td>
       <td style="text-align:left">${esc(e.results.evidence)}</td><td class="${cls(e.results.totalPct)}">${sg(e.results.totalPct, 0)}%</td><td>${sg(e.results.bhTotalPct, 0)}%</td>
       <td>${e.results.sharpe?.toFixed(2) ?? '—'}</td><td>−${e.results.maxDDPct?.toFixed(0)}%</td><td class="${cls(e.results.oosExcessAnnual)}">${sg((e.results.oosExcessAnnual ?? 0) * 100)}%</td><td>${e.results.dsr == null ? '—' : `${(e.results.dsr * 100).toFixed(0)}%`}</td>
-      <td><button data-rerun="${i}">Re-run</button></td></tr>`).join('')}</tbody></table></div>
+      <td>${e.kind === 'evidence' ? '<span class="muted" style="font-size:11px" title="Your returns are not stored. Run the file again in EVID; the same fingerprint means the same data.">re-run in EVID</span>' : `<button data-rerun="${i}">Re-run</button>`}</td></tr>`).join('')}</tbody></table></div>
     <div data-xout style="margin-top:10px"></div>
     <p class="muted" style="font-size:12px">Kept in this browser (last 200). Each record holds the exact settings, the data source and coverage, and the app version, so a re-run shows whether it reproduces. A different result on the same settings usually means the data changed (new bars, or keys added).</p>`;
   const msg = $('[data-xmsg]', box), out = $('[data-xout]', box);
