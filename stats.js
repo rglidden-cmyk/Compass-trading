@@ -108,6 +108,21 @@ export function minTrackRecord(r, srStar = 0, conf = 0.95) {
 }
 
 /**
+ * Haircut Sharpe ratio (Harvey & Liu 2015, "Backtesting", JPM), Bonferroni version: turn the annual Sharpe into a
+ * t-statistic over `years`, raise its p-value for `trials` tests, and turn the adjusted p back into a Sharpe.
+ * Returns { sharpe, haircut } where haircut is the share of the Sharpe removed (0–1).
+ */
+export function haircutSharpe(srAnnual, years, trials = 1) {
+  if (!(srAnnual > 0) || !(years > 0)) return { sharpe: Math.min(0, srAnnual || 0), haircut: srAnnual > 0 ? 1 : 0 };
+  const t = srAnnual * Math.sqrt(years);
+  const p = 2 * (1 - normCdf(t));
+  const pAdj = Math.min(1, Math.max(1, trials) * p);
+  const tAdj = pAdj >= 1 ? 0 : normInv(1 - pAdj / 2);
+  const sr = Math.max(0, tAdj) / Math.sqrt(years);
+  return { sharpe: sr, haircut: 1 - sr / srAnnual };
+}
+
+/**
  * Deflated Sharpe Ratio (Bailey & López de Prado, 2014): PSR against the Sharpe you'd expect from the best of
  * `trials` strategies with no skill. srVar is the variance of the trials' per-period Sharpes; when unknown it
  * falls back to the sampling variance of a Sharpe estimate, 1/(n-1) (a conservative-for-small-n simplification).

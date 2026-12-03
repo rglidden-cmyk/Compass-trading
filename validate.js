@@ -153,7 +153,8 @@ function rescale(rep, ppy) {
  * of `srAnnual` beats what the best of `trials` skill-less versions would show by luck.
  */
 export function minBacktestYears(srAnnual, trials) {
-  if (!(trials > 1) || !(srAnnual > 0)) return 0;
+  if (!(srAnnual > 0)) return Infinity; // no edge: no amount of data makes the claim
+  if (!(trials > 1)) return 0;
   const e = (1 - GAMMA) * normInv(1 - 1 / trials) + GAMMA * normInv(1 - 1 / (trials * Math.E));
   return (e * e) / (srAnnual * srAnnual);
 }
@@ -322,7 +323,8 @@ export function formatReport(rep) {
   ];
   const su = rep.sufficiency;
   if (su) {
-    if (su.minBacktestYears > 0) lines.push(`Minimum backtest length for a Sharpe of ${rep.oos.sharpe.toFixed(2)} after ${s.trials} trials: ${su.minBacktestYears.toFixed(1)} years (you have ${su.haveYears.toFixed(1)}).`);
+    if (su.minBacktestYears === Infinity) lines.push(`Out-of-sample Sharpe is ${rep.oos.sharpe.toFixed(2)}: no length of data can show an edge that isn't there.`);
+    else if (su.minBacktestYears > 0) lines.push(`Minimum backtest length for a Sharpe of ${rep.oos.sharpe.toFixed(2)} after ${s.trials} trials: ${su.minBacktestYears.toFixed(1)} years (you have ${su.haveYears.toFixed(1)}).`);
     if (su.moreMonthsNeeded != null) lines.push(su.moreMonthsNeeded === 0 ? 'Holdout length: long enough for the excess return to reach t = 1.96 at its current size.' : `Holdout length: about ${su.moreMonthsNeeded} more months of live or untouched data needed for t = 1.96 at the current excess return.`);
   }
   if (rep.factorModel) {

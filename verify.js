@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo } from './stats.js';
+import { pbo, haircutSharpe } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -233,6 +233,7 @@ export function verify(input, meta = {}) {
       pbo: pboRes ? pboRes.pbo : null, robustShare: rep.robustShare,
       minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,
       minTrackYears: rep.sufficiency.minTrackYears,
+      reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),
       realityCheckP: rep.realityCheck?.p ?? null,
       spaP: rep.realityCheck?.spa?.p ?? null,
     },

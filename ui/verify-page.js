@@ -146,6 +146,7 @@ function reportHtml(rep) {
     <div>
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
+      ${s.haircut && s.reportedSharpe > 0 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : ''}
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)} · ${m.returns} ${esc(m.frequency)} returns · ${m.trials} version${m.trials === 1 ? '' : 's'} tried · holdout from ${esc(m.holdoutStart)}${m.holdoutDeclared ? '' : ' (not declared)'}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code></p>
     </div>
   </div>

@@ -217,3 +217,16 @@ test('minimum track record: stronger Sharpe needs fewer periods; no edge needs f
   // Normal returns, per-period SR 0.1: n* ≈ 1 + (1 + 0.5·0.01)·(1.645/0.1)² ≈ 273.
   assert.ok(Math.abs(strong - 1 - (1.645 / (0.002 / 0.01)) ** 2) < 40);
 });
+
+test('haircut Sharpe: more tries and shorter history cut more; one try on long data cuts little', async () => {
+  const { haircutSharpe } = await import('../stats.js');
+  const one = haircutSharpe(1, 20, 1), many = haircutSharpe(1, 20, 100), short = haircutSharpe(1, 3, 100);
+  assert.ok(Math.abs(one.sharpe - 1) < 1e-3);
+  assert.ok(many.sharpe < one.sharpe && short.sharpe < many.sharpe);
+  assert.ok(short.haircut > 0.5);
+});
+
+test('minimum backtest length: no edge can never be proven', () => {
+  assert.equal(minBacktestYears(-0.4, 40), Infinity);
+  assert.equal(minBacktestYears(0, 1), Infinity);
+});

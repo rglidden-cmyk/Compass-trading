@@ -44,6 +44,7 @@ training data only, and every option tried is counted in `research/trials.json`.
 | White (2000), *A Reality Check for Data Snooping*, Econometrica | Bootstrap test of the best of many rules | **Used**: Reality Check |
 | Hansen (2005), *A Test for Superior Predictive Ability*, JBES | More powerful version of White's test | **Used**: SPA p-value in reports |
 | Harvey, Liu & Zhu (2016), *…and the Cross-Section of Expected Returns*, RFS | With hundreds of factors tested, a t-statistic above 3 is needed | **Used**: strict thresholds and trial counts |
+| Harvey & Liu (2015), *Backtesting*, JPM | Haircut a Sharpe ratio for the number of tests | **Used**: "Sharpe as reported → after correcting for tries" |
 | Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure* | Family-wise error control | **Used**: Quant League |
 | Politis & Romano (1994), *The Stationary Bootstrap*, JASA | Bootstrap that keeps time dependence | **Used**: block bootstrap |
 | Lo (2002), *The Statistics of Sharpe Ratios*, FAJ | Sharpe standard errors with serial correlation | **Used**: Sharpe confidence intervals |
