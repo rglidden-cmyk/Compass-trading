@@ -184,3 +184,14 @@ vercel --prod             # deploy to your production link
 
 - The links for **ECC** and the **Department of Internal Affairs**, so they can be added as sources.
 - After Part 4, the printout from `npm run train`, so the model's real-data results can be checked.
+
+## If `git pull` fails ("untracked working tree files would be overwritten")
+
+Your folder has files or commits that GitHub doesn't, often from a Claude Code session that didn't push. Run:
+
+```
+npm run sync
+```
+
+It saves your local commits on a `backup/<date>` branch and your changed or new files in the git stash, then
+matches GitHub exactly. Your `.env` (keys) is never touched. Add `-- --dry` to see what it would do first.
