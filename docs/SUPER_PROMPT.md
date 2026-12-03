@@ -13,6 +13,10 @@ heavy computation runs in a browser Web Worker. One person uses it, for private 
 **Goal:** make the trading algorithm beat more of the 10 rival playbooks in the Quant League on **real data**, and
 make the terminal faster and nicer to use. Leave the repository green, committed, pushed and documented.
 
+**Read `docs/ALGO_IMPROVEMENT_PLAYBOOK.md` first.** It is the detailed manual behind this plan: the diagnosis, every
+algorithm idea with code and tests, the sprint checklists, a worked example and a reference implementation of
+v3.1 (Appendix A). When a phase below names an item, follow the matching playbook section.
+
 Work through the phases below **in order**, and the steps inside each phase in order too. Each numbered step is
 small. Do it, check it, then move on. Do not skip the checks.
 
