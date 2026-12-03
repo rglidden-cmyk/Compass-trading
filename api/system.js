@@ -27,7 +27,7 @@ export const PIPELINE = [
 ];
 
 export function systemState(req, now = Date.now()) {
-  const configured = { alpaca: hasAlpaca(), sec: true, fred: hasFred(), anthropic: hasAnthropic(), ai: hasAnyAI(), aiProvider: providerOrder()[0] || null, demo: !hasAlpaca() };
+  const configured = { alpaca: hasAlpaca(), sec: true, fred: hasFred(), anthropic: hasAnthropic(), groq: Boolean(process.env.GROQ_API_KEY), ai: hasAnyAI(), aiProvider: providerOrder()[0] || null, demo: !hasAlpaca() };
   const out = {
     generatedAt: new Date(now).toISOString(), uptimeSeconds: Math.round((now - STARTED) / 1000),
     scope: 'This server process only (resets on restart; each serverless instance has its own).',

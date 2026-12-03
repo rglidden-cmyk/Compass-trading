@@ -33,6 +33,12 @@ export const REGISTRY = {
     auth: ['ANTHROPIC_API_KEY'], licence: 'Paid per token; Compass caps use per visitor and per day',
     docs: 'https://docs.claude.com',
   },
+  groq: {
+    name: 'Groq', kind: 'ai', datasets: ['ASK answers grounded in Compass data'],
+    instruments: 'n/a', geography: 'n/a', history: 'n/a', live: 'per request', rateLimit: 'free tier: per-minute and per-day caps',
+    auth: ['GROQ_API_KEY'], licence: 'Free tier; free tiers may use prompts per the provider terms',
+    docs: 'https://console.groq.com/docs',
+  },
   demo: {
     name: 'Compass demo generator', kind: 'simulated', datasets: ['bars', 'snapshots', 'news headlines'],
     instruments: 'any symbol', geography: 'n/a', history: 'generated', live: 'generated', rateLimit: 'none',

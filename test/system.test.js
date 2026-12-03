@@ -21,7 +21,7 @@ test('guarded records latency and outcome, opens the circuit after repeated fail
   st = providerStatus({ alpaca: true }, t).find((p) => p.id === 'alpaca');
   assert.equal(st.health, 'ok');
   assert.equal(providerStatus({}, t).find((p) => p.id === 'fred').health, 'not configured');
-  assert.deepEqual(Object.keys(REGISTRY).sort(), ['alpaca', 'anthropic', 'demo', 'fred', 'sec']);
+  assert.deepEqual(Object.keys(REGISTRY).sort(), ['alpaca', 'anthropic', 'demo', 'fred', 'groq', 'sec']);
   assert.equal(classifyError(new Error('Alpaca 429')), 'rate_limit');
   assert.equal(classifyError(new Error('HTTP 401')), 'auth');
   assert.equal(classifyError(Object.assign(new Error('x'), { name: 'TimeoutError' })), 'timeout');
