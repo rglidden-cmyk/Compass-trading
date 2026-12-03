@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { quantModel, scaleForecasts, combineWeights, solve, ewmaVol, rawForecasts } from '../quant.js';
 import { STRATEGIES, backtest, targetBacktest, FORMULAS, NOT_OPTIMIZABLE } from '../strategies.js';
 import { demoBars } from '../api/_lib.js';
-import { COUNSEL_STRATEGIES } from '../counsel.js';
 
 const series = (fn, n = 900) => Array.from({ length: n }, (_, i) => { const c = fn(i); return { t: new Date(Date.UTC(2015, 0, 1) + i * 86400000).toISOString().slice(0, 10), o: c, h: c * 1.004, l: c * 0.996, c, v: 1e6 }; });
 
@@ -91,6 +90,5 @@ test('continuous backtest: holds partial positions, charges costs on traded amou
   assert.ok(smooth.metrics.turnoverPerYear < rough.metrics.turnoverPerYear, `smoothing should cut turnover: ${smooth.metrics.turnoverPerYear} vs ${rough.metrics.turnoverPerYear}`);
   assert.match(FORMULAS.quantEnsemble, /FDM/);
   assert.ok(NOT_OPTIMIZABLE.has('quantEnsemble'));
-  assert.ok(!COUNSEL_STRATEGIES.includes('quantEnsemble'), 'meta-strategy kept out of the counsel poll');
   assert.ok(STRATEGIES.quantEnsemble.target);
 });

@@ -142,3 +142,8 @@ pre.code code { background: none; border: 0; padding: 0; }
   body { background: #fff; color: #000; }
   .panel { border: 0; }
 }
+
+.doc { max-width: 720px; margin: 48px auto; padding: 0 20px; }
+.doc h2 { font-size: var(--t-lg); margin-top: var(--s5); }
+.doc p { color: var(--text); }
+.doc .muted { color: var(--muted); }

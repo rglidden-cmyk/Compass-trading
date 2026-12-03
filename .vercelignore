@@ -6,3 +6,5 @@ scripts/
 .env*
 *.md
 server.js
+# Market data is only for the local training scripts; don't expose it as a public function.
+api/market.js

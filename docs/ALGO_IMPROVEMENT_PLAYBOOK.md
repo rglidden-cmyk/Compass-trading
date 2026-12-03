@@ -1,5 +1,10 @@
 # COMPASS ALGORITHM IMPROVEMENT PLAYBOOK
 
+> **Note (2026-12-03):** the repository is now Compass Verify plus the algorithm. Modules this playbook mentions
+> from the old terminal (portfolio.js, evaluate.js, regime.js, the Strategy Lab and Portfolio Lab UI) were removed;
+> they're in git history. Quant v3.1 (`quant31.js`) and the training scripts (`npm run train-quant`, `npm run
+> holdout`) are built.
+
 A long, step-by-step guide to making Compass's trading algorithm (Quant Ensemble v3 and its successors) better,
 written so a person or a Claude Code session can follow it item by item.
 

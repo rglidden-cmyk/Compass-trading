@@ -5,8 +5,6 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
-import { track, setDataSource } from './telemetry.js';
-import { refBucket } from '../productmetrics.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -195,7 +193,7 @@ async function check(input, meta, source) {
     try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; } catch { /* report says why */ }
     last = { input, meta, report: rep, returns };
     out.innerHTML = reportHtml(rep);
-    if (rep.ok) { track('verify_run', { source }); if (returns) buildCloud(returns, bench); }
+    if (rep.ok && returns) buildCloud(returns, bench);
     out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
     out.innerHTML = `<div class="flag">Could not check this file: ${esc(e.message)}</div>`;
@@ -205,13 +203,13 @@ async function onReportAction(act) {
   if (!last?.report?.ok) return;
   const rep = last.report;
   const slug = (rep.meta.name || 'strategy').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-  if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); track('verify_exported'); }
-  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); track('verify_exported'); }
+  if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); }
+  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); }
   if (act === 'print') window.print();
   if (act === 'register') {
     if (!last.returns) return toast('Registering needs the original returns.');
     const rec = register(rep, last.returns, { name: rep.meta.name, today: today() });
-    const all = loadTracks(); all[rec.id] = rec; saveTracks(all); renderTracks(); track('verify_registered');
+    const all = loadTracks(); all[rec.id] = rec; saveTracks(all); renderTracks();
     toast('Registered. Add live returns in "Track forward".');
     $('#track').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
   }
@@ -258,7 +256,6 @@ async function screenMany(items, source) {
     sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
-    track('verify_batch_run', { source });
   } catch (e) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; }
 }
 async function filesToItems(files) {
@@ -315,7 +312,7 @@ async function onTrackFile(e) {
   let p; try { p = parseReturnsCsv(await file.text()); } catch (err) { return toast(err.message); }
   const { record, added, skipped } = append(rec, p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })));
   if (!checkChain(record)) return toast('The chain did not verify; nothing was saved.');
-  all[rec.id] = record; saveTracks(all); renderTracks(); track('verify_tracked');
+  all[rec.id] = record; saveTracks(all); renderTracks();
   toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
 }
 
@@ -330,8 +327,7 @@ function wireDrop(zone, input, picker, onFiles) {
   zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
 function init() {
-  try { track('verify_open', { ref: refBucket(document.referrer ? new URL(document.referrer).host : '', location.host) }); } catch { /* ignore */ }
-  setDataSource('demo');
+  try { } catch { /* ignore */ }
   wireCloud();
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
     const csv = await files[0].text();
@@ -356,7 +352,7 @@ function init() {
     if (b && lastBatch) {
       const head = 'strategy,verdict,score,oos_sharpe,deflated_sharpe,max_drawdown,pass,failed_rules,report_id';
       const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}; return [r.id, r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), num(s.fullMaxDrawdown, 3), r.screen.pass, `"${r.screen.failed.join('; ')}"`, r.report.id || ''].join(','); });
-      download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); track('verify_exported'); return;
+      download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const tr = e.target.closest('tr[data-id]');
     if (tr && lastBatch) { const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; }

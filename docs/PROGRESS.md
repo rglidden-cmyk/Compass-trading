@@ -202,3 +202,25 @@ FOUNDER TO-DO:
 2. Fill the [FOUNDER: ...] gaps in docs/startup/YC_APPLICATION_DRAFT.md.
 3. 10 buyer conversations (BUYER_DISCOVERY_PLAN.md).
 4. Lawyer questions (LEGAL_CHECKLIST.md).
+
+## 2026-12-03 (morning): repository cut down to the quant algorithm checker
+
+The founder asked to remove everything except the checker. CHECKPOINT: the slim version is done and pushed; next,
+run `npm run train-quant` and `npm run holdout` on the founder's machine, then the buyer conversations.
+
+- **Kept:**
+  - Compass Verify: the page (now `/`), the engine, the API, forward tracking and the Python client.
+  - The algorithm: Quant v3 and v3.1, the backtester, the Quant League, and the training, holdout, research,
+    league, evidence and sync scripts.
+  - The YC and startup docs.
+- **Removed (still in git history):**
+  - the terminal, counsel, ASK/Groq, charts, paper trading and replay;
+  - portfolio, regime, alerts, the graph, investigations, the system monitor and analytics/telemetry;
+  - their tests, docs and prompts;
+  - the chart library.
+- The page no longer records any analytics. Privacy and terms are rewritten for what remains.
+- `server.js` serves the page and `/api/verify`. `api/market.js` stays for the scripts and is excluded from Vercel.
+- **Tests:** 75 unit tests pass. Browser tests: `ui_verify` passes, and `ui_a11y` was rewritten to audit this page
+  (it runs in CI).
+- **CI history:** the accessibility audit had failed on every run since it was added (terminal header buttons under
+  24 px). It was fixed before the cut, and the old screens are now gone.

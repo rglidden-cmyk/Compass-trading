@@ -1,4 +1,4 @@
-// Compass production server: static app + API routes, with security headers, gzip and caching.
+// Compass Verify server: the checker page + /api/verify, with security headers, gzip and caching.
 // Runs on any Node 22 host. Usage: npm start (PORT env or first argument, default 3000).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -60,14 +60,6 @@ const cacheFor = (file) => (file.includes(`${sep}vendor${sep}`) ? 'public, max-a
 
 export async function loadRoutes() {
   return {
-    '/api/market': (await import('./api/market.js')).default,
-    '/api/fundamentals': (await import('./api/fundamentals.js')).default,
-    '/api/filings': (await import('./api/filings.js')).default,
-    '/api/ask': (await import('./api/ask.js')).default,
-    '/api/status': (await import('./api/status.js')).default,
-    '/api/macro': (await import('./api/macro.js')).default,
-    '/api/event': (await import('./api/event.js')).default,
-    '/api/system': (await import('./api/system.js')).default,
     '/api/verify': (await import('./api/verify.js')).default,
   };
 }

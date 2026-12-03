@@ -25,7 +25,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("request", lambda r: r.method == "POST" and posts.append(r.url))
-    page.goto(BASE + "/verify.html", wait_until="networkidle")
+    page.goto(BASE + "/", wait_until="networkidle")
     wait(page, "window.__verifyReady === true")
 
     # Hero cloud draws something (non-transparent pixels) within a few seconds.
@@ -85,14 +85,14 @@ with sync_playwright() as p:
 
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})
-    m.goto(BASE + "/verify.html", wait_until="networkidle")
+    m.goto(BASE + "/", wait_until="networkidle")
     over = m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert over <= 1, f"horizontal overflow {over}px"
     m.screenshot(path=f"{OUT}/verify_mobile.png", full_page=False)
 
     # Reduced motion: still renders without errors.
     r = b.new_context(reduced_motion="reduce").new_page()
-    r.goto(BASE + "/verify.html", wait_until="networkidle")
+    r.goto(BASE + "/", wait_until="networkidle")
     wait(r, "window.__verifyReady === true")
 
     assert not errors, errors
