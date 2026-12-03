@@ -16,7 +16,8 @@ Notable changes, newest first.
 
 ### Checker
 - **Prop-firm challenge simulator:** pass, breach and out-of-time odds under editable rules, replayed from the
-  strategy's own returns; also a sortable column in the batch screen and the CSV export, and `meta.challenge` in the API.
+  strategy's own returns, with static or trailing loss limits, an optional consistency rule and a position-size
+  sweep; also a sortable column in the batch screen and the CSV export, and `meta.challenge` in the API.
 - Haircut Sharpe (Harvey & Liu): "Sharpe as reported → after correcting for tries" at the top of every report.
 - Hansen's SPA test beside White's Reality Check.
 - Minimum track record length (how long a record must be to show the edge is real).

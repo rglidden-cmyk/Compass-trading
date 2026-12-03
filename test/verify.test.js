@@ -141,5 +141,17 @@ test('challenge simulator: a strong steady edge passes more, a wild one breaches
   assert.ok(b.breach > a.breach);
   assert.ok(Math.abs(a.pass + a.breach + a.timeout - 1) < 1e-9);
   assert.equal(challengeSim(steady.slice(0, 30)), null);
-  assert.deepEqual(sanitizeChallenge({ target: 'x', maxDaily: -1, maxLoss: 5, days: 9999 }), { target: 0.1, maxDaily: 0.05, maxLoss: 0.1, days: 30 });
+  assert.deepEqual(sanitizeChallenge({ target: 'x', maxDaily: -1, maxLoss: 5, days: 9999 }), { target: 0.1, maxDaily: 0.05, maxLoss: 0.1, days: 30, drawdown: 'static', consistency: null });
+});
+
+test('challenge rules: trailing limits breach at least as often; consistency only removes passes; size trades pass for breach', async () => {
+  const { challengeSim, challengeSizes } = await import('../stats.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const g = lcg(5), r = Array.from({ length: 1500 }, () => 0.0015 + 0.01 * gauss(g));
+  const st = challengeSim(r), tr = challengeSim(r, { drawdown: 'trailing' }), co = challengeSim(r, { consistency: 0.2 });
+  assert.ok(tr.breach >= st.breach);
+  assert.ok(co.pass <= st.pass && co.inconsistent > 0);
+  assert.ok(Math.abs(co.pass + co.breach + co.inconsistent + co.timeout - 1) < 1e-9);
+  const z = challengeSizes(r);
+  assert.ok(z[0].breach <= z.at(-1).breach && z[0].pass <= z.at(-1).pass);
 });

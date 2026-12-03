@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe, challengeSim } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -44,7 +44,8 @@ const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 /** Challenge rules from user input, clamped to sane ranges (fractions, not percent). */
 export function sanitizeChallenge(c = {}) {
   const f = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) && x > lo && x <= hi ? x : d; };
-  return { target: f(c?.target, 0, 1, 0.10), maxDaily: f(c?.maxDaily, 0, 1, 0.05), maxLoss: f(c?.maxLoss, 0, 1, 0.10), days: Math.round(f(c?.days, 0, 500, 30)) };
+  return { target: f(c?.target, 0, 1, 0.10), maxDaily: f(c?.maxDaily, 0, 1, 0.05), maxLoss: f(c?.maxLoss, 0, 1, 0.10), days: Math.round(f(c?.days, 0, 500, 30)),
+    drawdown: c?.drawdown === 'trailing' ? 'trailing' : 'static', consistency: c?.consistency == null || c.consistency === '' ? null : f(c.consistency, 0, 1, null) };
 }
 const sharpe = (x, ppy) => { const s = sd(x); return s > 0 ? (mean(x) / s) * Math.sqrt(ppy) : 0; };
 
@@ -248,6 +249,7 @@ export function verify(input, meta = {}) {
       minTrackYears: rep.sufficiency.minTrackYears,
       // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
       challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
+      challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),
       realityCheckP: rep.realityCheck?.p ?? null,
       spaP: rep.realityCheck?.spa?.p ?? null,
@@ -301,7 +303,7 @@ export function splitBatchCsv(text) {
 export function verifyBatch(items, thresholds = DEFAULT_THRESHOLDS) {
   const ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
   const rows = items.map((it) => {
-    const rep = verify(it.csv != null ? { csv: it.csv } : it, { ...(it.meta || {}), name: it.meta?.name || it.id });
+    const rep = verify(it.csv != null ? { csv: it.csv } : it, { ...(it.meta || {}), batch: true, name: it.meta?.name || it.id });
     return { id: it.id, report: rep, screen: screen(rep, thresholds) };
   });
   rows.sort((a, b) => (ORDER[a.report.verdict.key] - ORDER[b.report.verdict.key]) || (b.report.score.score - a.report.score.score));

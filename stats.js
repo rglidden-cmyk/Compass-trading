@@ -111,29 +111,42 @@ export function minTrackRecord(r, srStar = 0, conf = 0.95) {
  * Prop-firm challenge simulator. Replays the strategy's own daily returns (stationary block bootstrap, so streaks
  * and volatility clusters are kept) through a challenge: reach `target` total profit within `days` trading days,
  * without losing more than `maxDaily` in one day or falling more than `maxLoss` below the starting balance
- * (static drawdown, the common rule). Returns shares of paths that pass, breach or time out, and median days to pass.
+ * (`drawdown: 'static'`) or below the highest balance so far (`'trailing'`). `consistency` (0–1, optional) also
+ * requires that no single day made more than that share of the final profit. `size` scales every return
+ * (1 = as given). Returns shares of paths that pass, breach, fail consistency or time out.
  */
 export function challengeSim(r, opt = {}) {
-  const { target = 0.10, maxDaily = 0.05, maxLoss = 0.10, days = 30, B = 2000, block = 10, seed = 23 } = opt;
+  const { target = 0.10, maxDaily = 0.05, maxLoss = 0.10, days = 30, drawdown = 'static', consistency = null, size = 1, B = 2000, block = 10, seed = 23 } = opt;
   const n = r.length;
   if (n < 60) return null;
   const rand = rng(seed);
-  let pass = 0, breach = 0, dailyBreach = 0;
+  let pass = 0, breach = 0, dailyBreach = 0, inconsistent = 0;
   const passDays = [];
   for (let b = 0; b < B; b++) {
-    let eq = 1, i = Math.floor(rand() * n), out = 'timeout';
+    let eq = 1, peak = 1, best = 0, i = Math.floor(rand() * n), out = 'timeout';
     for (let d = 1; d <= days; d++) {
-      const x = r[i];
+      const x = r[i] * size;
       i = rand() < 1 / block ? Math.floor(rand() * n) : (i + 1) % n;
       const before = eq; eq *= 1 + x;
-      if ((before - eq) / before >= maxDaily || eq <= 1 - maxLoss) { out = 'breach'; if ((before - eq) / before >= maxDaily) dailyBreach++; break; }
-      if (eq >= 1 + target) { out = 'pass'; passDays.push(d); break; }
+      best = Math.max(best, eq - before);
+      // Static: floor at start − maxLoss. Trailing: floor follows the highest balance by maxLoss (in starting-balance
+      // terms) and locks at the starting balance once reached, the common prop-firm rule.
+      const floor = drawdown === 'trailing' ? Math.min(peak, 1 + maxLoss) - maxLoss : 1 - maxLoss;
+      if ((before - eq) / before >= maxDaily) { out = 'breach'; dailyBreach++; break; }
+      if (eq <= floor) { out = 'breach'; break; }
+      peak = Math.max(peak, eq);
+      if (eq >= 1 + target) { out = consistency && best > consistency * (eq - 1) ? 'inconsistent' : 'pass'; if (out === 'pass') passDays.push(d); break; }
     }
-    if (out === 'pass') pass++; else if (out === 'breach') breach++;
+    if (out === 'pass') pass++; else if (out === 'breach') breach++; else if (out === 'inconsistent') inconsistent++;
   }
   passDays.sort((a, b) => a - b);
-  return { pass: pass / B, breach: breach / B, timeout: (B - pass - breach) / B, dailyBreach: dailyBreach / B,
-    medianDaysToPass: passDays.length ? passDays[passDays.length >> 1] : null, rules: { target, maxDaily, maxLoss, days }, samples: B };
+  return { pass: pass / B, breach: breach / B, inconsistent: inconsistent / B, timeout: (B - pass - breach - inconsistent) / B, dailyBreach: dailyBreach / B,
+    medianDaysToPass: passDays.length ? passDays[passDays.length >> 1] : null, rules: { target, maxDaily, maxLoss, days, drawdown, consistency, size }, samples: B };
+}
+
+/** The same challenge at several position sizes: shows the size at which pass odds stop rising and breaches take over. */
+export function challengeSizes(r, opt = {}, sizes = [0.5, 1, 1.5, 2]) {
+  return sizes.map((size) => { const c = challengeSim(r, { ...opt, size, B: 1000 }); return c && { size, pass: c.pass, breach: c.breach }; }).filter(Boolean);
 }
 
 /**

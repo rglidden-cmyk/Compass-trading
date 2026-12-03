@@ -124,20 +124,25 @@ function readMetaForm() {
   const n = (k) => { const v = f.get(k); return v === '' || v == null ? undefined : Number(v); };
   const pc = (k) => { const v = n(k); return v == null ? undefined : v / 100; };
   return { name: f.get('name') || undefined, trials: n('trials'), holdoutStart: f.get('holdoutStart') || undefined, turnoverPerYear: n('turnoverPerYear'), live: f.get('live') === 'on',
-    challenge: { target: pc('cTarget'), maxDaily: pc('cDaily'), maxLoss: pc('cLoss'), days: n('cDays') } };
+    challenge: { target: pc('cTarget'), maxDaily: pc('cDaily'), maxLoss: pc('cLoss'), days: n('cDays'), drawdown: f.get('cDrawdown') || 'static', consistency: pc('cConsistency') } };
 }
 function fillMetaForm(m) {
   const form = $('#metaForm');
   form.name.value = m.name || ''; form.trials.value = m.trials || 1; form.holdoutStart.value = m.holdoutStart || '';
   form.turnoverPerYear.value = m.turnoverPerYear ?? ''; form.live.checked = !!m.live;
 }
-function challengeHtml(c) {
+function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
   const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
   return `<div class="challenge"><h3>Prop-firm challenge, replayed from these returns</h3>
-    <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below the start. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
-    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('time', c.timeout, 'Out of time')}</div>
-    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span><span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div></div>`;
+    <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
+    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
+    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div>
+    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.</p>` : ''}</div>`;
+}
+function bestSize(sizes) {
+  const ok = sizes.filter((z) => z.breach < 0.15);
+  return (ok.length ? ok : sizes).reduce((a, b) => (b.pass > a.pass ? b : a));
 }
 function gauge(score, tone) {
   const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;
@@ -180,7 +185,7 @@ function reportHtml(rep) {
     <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
   </div>
-  ${s.challenge ? challengeHtml(s.challenge) : ''}
+  ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
   ${rep.costs ? `<h3 style="margin-top:20px">Trading costs (turnover ${num(m.turnoverPerYear, 1)}× a year)</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>` : ''}
   <div class="actions">
     <button type="button" data-act="json">Download JSON</button>

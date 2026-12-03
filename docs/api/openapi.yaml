@@ -27,12 +27,14 @@ components:
         live: { type: boolean, description: "True only if the returns come from live or forward-tracked trading." }
         challenge:
           type: object
-          description: "Prop-firm challenge rules for the simulator (daily data only). Fractions, not percent. Defaults shown. The result is in stats.challenge: pass, breach, timeout, dailyBreach, medianDaysToPass."
+          description: "Prop-firm challenge rules for the simulator (daily data only). Fractions, not percent. Defaults shown. The result is in stats.challenge (pass, breach, inconsistent, timeout, dailyBreach, medianDaysToPass) and, for single checks, stats.challengeSizes (pass and breach at 0.5×, 1×, 1.5× and 2× size)."
           properties:
             target: { type: number, default: 0.10, description: "Profit target, e.g. 0.10 = +10%." }
             maxDaily: { type: number, default: 0.05, description: "Largest allowed loss in one day." }
             maxLoss: { type: number, default: 0.10, description: "Largest allowed fall below the starting balance." }
             days: { type: integer, default: 30, description: "Trading days allowed." }
+            drawdown: { type: string, enum: [static, trailing], default: static, description: "Loss limit from the starting balance, or trailing the highest balance (locking at the start)." }
+            consistency: { type: number, description: "Optional: no single day may make more than this share of the final profit (e.g. 0.3)." }
     ReturnsInput:
       oneOf:
         - type: object

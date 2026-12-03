@@ -450,3 +450,7 @@ pre.code .c { color: var(--muted); }
 .clegend { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .9375rem; }
 .clegend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 0; }
 .clegend strong { color: var(--text); font-weight: 500; margin-left: 4px; }
+.cs-cons { background: var(--accent); }
+.csizes { margin-top: var(--s4); max-width: 560px; }
+.csizes tr.me td { color: var(--text); }
+.meta select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 9px 12px; min-height: 44px; }
