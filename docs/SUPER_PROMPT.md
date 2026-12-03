@@ -105,7 +105,7 @@ small. Do it, check it, then move on. Do not skip the checks.
 
 ---
 
-## PHASE 2: Item A0, free AI provider for ASK (25 min)
+## PHASE 2: Item A0, free AI provider for ASK (DONE on 2026-12-02: ingestion/llm.js; skip unless broken)
 
 **Why:** ASK only works with a paid Anthropic key. Free tiers from Gemini, Groq, OpenRouter, or a local Ollama make it
 free.

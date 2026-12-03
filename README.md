@@ -455,7 +455,7 @@ The easy way: copy `.env.example` to `.env` in the project folder, fill in the k
 | --- | --- | --- |
 | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` | Free account at alpaca.markets → Paper trading → API keys | Real prices, news and movers (IEX feed) |
 | `SEC_USER_AGENT` | Your name and email, e.g. `Jane Doe jane@example.com` (the SEC requires a contact) | Company financials (recommended) |
-| `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Set a monthly spend limit there. | Questions to the trading counsel (the quant read itself needs no key) |
+| `AI_PROVIDER` + `GROQ_API_KEY` | Free at console.groq.com → API Keys. Or use `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_URL`, or `ANTHROPIC_API_KEY` (paid; set a spend limit). | Questions to the trading counsel (the quant read itself needs no key). If one provider is rate-limited, the next configured one is tried. |
 | `ASK_DAILY_LIMIT` | Questions per person per day (default 10) | Optional |
 | `ASK_GLOBAL_DAILY_LIMIT` | Questions per day across everyone (default 500) | Optional |
 | `ASK_MODEL` | Default `claude-haiku-5-5` | Optional |

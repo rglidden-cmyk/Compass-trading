@@ -3,6 +3,7 @@
 // actually exist. With "Authorization: Bearer <ADMIN_TOKEN>" it also returns AI usage and cost.
 // Everything here is observed by this server process since it started; nothing is simulated.
 import { hasAlpaca, hasAnthropic, send } from './_lib.js';
+import { hasAnyAI, providerOrder } from '../ingestion/llm.js';
 import { hasFred } from './macro.js';
 import { adminOk } from './event.js';
 import { providerStatus } from '../ingestion/providers.js';
@@ -26,7 +27,7 @@ export const PIPELINE = [
 ];
 
 export function systemState(req, now = Date.now()) {
-  const configured = { alpaca: hasAlpaca(), sec: true, fred: hasFred(), anthropic: hasAnthropic(), demo: !hasAlpaca() };
+  const configured = { alpaca: hasAlpaca(), sec: true, fred: hasFred(), anthropic: hasAnthropic(), ai: hasAnyAI(), aiProvider: providerOrder()[0] || null, demo: !hasAlpaca() };
   const out = {
     generatedAt: new Date(now).toISOString(), uptimeSeconds: Math.round((now - STARTED) / 1000),
     scope: 'This server process only (resets on restart; each serverless instance has its own).',

@@ -82,7 +82,8 @@ Skip this for a private test. If you later open Compass to other people on Verce
    ALPACA_SECRET_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
    SEC_USER_AGENT=Jane Doe jane@example.com
    FRED_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   ANTHROPIC_API_KEY=sk-ant-xxxxxxxx
+   AI_PROVIDER=groq
+   GROQ_API_KEY=gsk_xxxxxxxx
    ```
    For `FRED_API_KEY`, delete the `#` at the start of its line so it's switched on.
 4. Save the file.
@@ -137,7 +138,7 @@ The repository is ready for Vercel: the `api/` folder becomes serverless functio
    - **Install Command:** leave default
 4. Open **Environment Variables** on the same screen and add each key from your `.env`, one per row:
    - `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY`, `SEC_USER_AGENT`, `FRED_API_KEY`
-   - `ANTHROPIC_API_KEY` (optional; keep your spend limit low)
+   - `AI_PROVIDER=groq` and `GROQ_API_KEY` for ASK (free at console.groq.com), or `ANTHROPIC_API_KEY` (paid; keep your spend limit low)
    - For a test version, also set `ASK_DAILY_LIMIT=5` and `ASK_GLOBAL_DAILY_LIMIT=50`.
 5. Click **Deploy**. After about a minute you get a link like `compass-trading-xxxx.vercel.app`.
 6. **Set the Node version:** go to Project → **Settings**, open **Build and Deployment** (on older dashboards, **General**), find **Node.js Version**, choose **22.x**, and redeploy if it was different.

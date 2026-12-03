@@ -154,3 +154,13 @@ The goal is for the algorithm to outperform established quant traders. To measur
 - **Method:** same bars and costs for all. Judged only on the last 30% of a common window. A paired stationary block bootstrap tests the Sharpe difference, with a Holm correction across the 10 rivals.
 - **Demo result:** beats 0 of 10 with significance; ahead of 3 on mean holdout Sharpe. That's expected, since demo data is a random walk with drift, where whatever stays fully invested wins.
 - **Rule:** no tuning on demo. The first real-data league run, with Alpaca keys set, is the baseline any algorithm change must beat. Count every variant tried, which feeds the Deflated Sharpe.
+
+## 2026-12-02 (evening): ASK runs on Groq (free)
+
+- New `ingestion/llm.js`: one adapter for Groq, Gemini, OpenRouter, Ollama (all OpenAI-style) and Anthropic.
+  - Chosen with `AI_PROVIDER`; falls back to the next configured provider on 429, 5xx or network errors.
+  - Keys go only in request headers, never into errors or logs.
+- `api/ask.js` uses it. `/api/status` and `/api/system` report the active provider.
+- Groq's default model is `openai/gpt-oss-120b` (override with `GROQ_MODEL`). Reasoning effort is low, with extra token room so the reasoning doesn't use up the answer.
+- `.env.example`, SETUP and README updated. Tests: `test/llm.test.js` plus a Groq ASK test in `api.test.js` (193/193).
+- Not yet tested against the live Groq API from this workspace, because outside network access is off here. The first real check happens on the founder's machine.

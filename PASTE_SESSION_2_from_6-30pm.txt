@@ -19,8 +19,8 @@ Work in this order, pushing after each step:
    `npm run league -- --challenger quantEnsemble31` ONCE. Record the result honestly (before vs after
    "Beats N of 10"), even if worse. Never rerun the holdout with changed settings. Push.
    If there is no real data, say so in PROGRESS and skip this step.
-3. PHASE 2 of docs/SUPER_PROMPT.md: free AI provider for ASK (Gemini, Groq, OpenRouter, Ollama) with
-   mocked-fetch tests. Push.
+3. ASK already supports Groq (ingestion/llm.js, done). If GROQ_API_KEY is set, run `npm start` and check that one
+   ASK question gets an answer; fix anything broken. Push.
 4. PHASE 3: research harness (playbook Appendix D). Push.
 5. Write the v3.1 section in docs/engineering/QUANT_METHODOLOGY.md. Push.
 6. Then keep going through the remaining super prompt phases (5, then 7: ALGO panel, chart position band,

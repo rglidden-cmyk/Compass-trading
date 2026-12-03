@@ -244,6 +244,30 @@ test('ask: disabled without key, grounded call and daily cap with key', async ()
   delete process.env.ANTHROPIC_API_KEY;
 });
 
+test('ask: works with Groq instead of Anthropic', async () => {
+  const askMod = await import('../api/ask.js');
+  delete process.env.ANTHROPIC_API_KEY;
+  process.env.AI_PROVIDER = 'groq';
+  process.env.GROQ_API_KEY = 'test-groq';
+  process.env.ASK_DAILY_LIMIT = '50';
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('api.groq.com')) {
+      const body = JSON.parse(opts.body);
+      assert.match(body.messages[0].content, /trading counsel/);
+      assert.match(body.messages[1].content, /QUESTION/);
+      return json({ choices: [{ message: { content: 'Groq answer.' } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+    }
+    return json({}, false, 500);
+  };
+  const res = fakeRes();
+  await askMod.default(req('/api/ask', { method: 'POST', headers: { 'x-forwarded-for': '9.9.9.9' }, body: { question: 'What is the trend?' } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.answer, 'Groq answer.');
+  assert.equal(res.body.provider, 'groq');
+  assert.equal(res.body.usage.inputTokens, 100);
+  delete process.env.GROQ_API_KEY; delete process.env.AI_PROVIDER;
+});
+
 test('ask limits: shared Upstash counters when configured, hashed IPs, memory fallback when it is down', async () => {
   const { allow, askStore } = await import('../api/ask.js');
   process.env.ASK_DAILY_LIMIT = '2';
