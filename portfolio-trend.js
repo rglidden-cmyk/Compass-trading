@@ -59,7 +59,7 @@ function corrMatrix(R, ids, from, to) {
  * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756).
  */
 export function trendPortfolio(series, opt = {}) {
-  const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, ...opt };
+  const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, xsTilt: 0, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
   const T = dates.length;
   const models = Object.fromEntries(ids.map((id) => [id, quantModel31(series[id], { volTarget: p.assetVolTarget, ...(p.model || {}) })]));
@@ -95,11 +95,19 @@ export function trendPortfolio(series, opt = {}) {
           inst = { ids: live, w: Object.fromEntries(live.map((id, k) => [id, wi[k]])), idm: q > 0 ? Math.min(2.5, 1 / Math.sqrt(q)) : 1 };
           lastFit = t;
         }
+        // Cross-sectional momentum tilt (Asness, Moskowitz & Pedersen 2013): rank live assets by their 12-month return
+        // skipping the latest month, map ranks to [-1, 1], and multiply each weight by (1 + xsTilt × rank). Off by default.
+        const tilt = {};
+        if (p.xsTilt) {
+          const mom = live.map((id) => { const a = close[id][t - YEAR], b = close[id][t - 21]; return a && b ? b / a - 1 : null; });
+          const ok = live.map((id, k) => [id, mom[k]]).filter(([, m]) => m != null).sort((x, y) => x[1] - y[1]);
+          ok.forEach(([id], k) => { tilt[id] = ok.length > 1 ? 1 + p.xsTilt * ((2 * k) / (ok.length - 1) - 1) : 1; });
+        }
         const want = {};
         let gross = 0;
         for (const id of ids) {
           const tg = target(id, t), wi = inst.w[id];
-          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget), 0, p.maxAsset);
+          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget) * (tilt[id] ?? 1), 0, p.maxAsset);
           gross += want[id];
         }
         let scale = gross > p.maxGross ? p.maxGross / gross : 1;

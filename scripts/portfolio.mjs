@@ -28,17 +28,18 @@ const T = base.dates.length, cut = Math.floor(T * 0.7);
 const count = (label, m) => { if (demo) return; trials.families.trendPortfolio = (trials.families.trendPortfolio || 0) + 1; trials.log.push({ date: new Date().toISOString().slice(0, 10), family: 'trendPortfolio', variant: label, window: 'first 70% of dates', sharpe: +m.sharpe.toFixed(4) }); };
 
 // Training: choose the portfolio volatility target (10% or 12%) by training Sharpe.
-const cands = [0.10, 0.12].map((v) => ({ v, res: run({ volTarget: v }) }));
-cands.forEach((c) => { c.train = seg(c.res, 0, cut); count(`volTarget ${c.v}`, c.train); });
+// Choose the vol target (10% or 12%) and whether to add the cross-sectional momentum tilt, on training dates only.
+const cands = [0.10, 0.12].flatMap((v) => [0, 0.5].map((x) => ({ v, x, res: run({ volTarget: v, xsTilt: x }) })));
+cands.forEach((c) => { c.train = seg(c.res, 0, cut); count(`volTarget ${c.v} xsTilt ${c.x}`, c.train); });
 const pick = cands.sort((a, b) => b.train.sharpe - a.train.sharpe)[0];
 
 // Aggressive (~30%/yr) setting: smallest vol target in a grid whose TRAINING CAGR reaches 30% (up to 2× gross).
 const grid = [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5];
 let aggr = null;
-for (const v of grid) { const res = run({ volTarget: v, maxGross: 2, maxAsset: 0.6 }); const tr = seg(res, 0, cut); if (!aggr || tr.cagr < 0.3) aggr = { v, res, train: tr }; if (tr.cagr >= 0.3) break; }
+for (const v of grid) { const res = run({ volTarget: v, maxGross: 2, maxAsset: 0.6, xsTilt: pick.x }); const tr = seg(res, 0, cut); if (!aggr || tr.cagr < 0.3) aggr = { v, res, train: tr }; if (tr.cagr >= 0.3) break; }
 count(`aggressive volTarget ${aggr.v}`, aggr.train);
 
-const cfgId = fnv1a(JSON.stringify({ v: pick.v, model, universe: universe.asOf }));
+const cfgId = fnv1a(JSON.stringify({ v: pick.v, x: pick.x, overlay: 'both', model, universe: universe.asOf }));
 const prior = log.runs.filter((r) => r.type === 'portfolio' && r.configId === cfgId && !r.demo);
 if (prior.length && !FORCE && !demo) { console.error(`This portfolio configuration was already judged on the holdout (${prior.map((r) => r.date).join(', ')}). Use --force only if you understand it overfits the holdout.`); process.exit(3); }
 
@@ -51,7 +52,7 @@ const H = { portfolio: seg(pick.res, cut, T - 1), aggressive: seg(aggr.res, cut,
 const pct = (x) => (x == null ? '—' : `${(x * 100).toFixed(1)}%`);
 const lines = [`${STAMP(demo)} · ${Object.keys(series).length} ETFs · holdout ${base.dates[cut]} → ${base.dates[T - 1]} · costs 5 bps`, '',
   `${'Strategy'.padEnd(34)}${'Sharpe'.padStart(8)}${'CAGR'.padStart(9)}${'Vol'.padStart(8)}${'Max DD'.padStart(9)}`];
-for (const [k, m] of Object.entries(H)) if (m) lines.push(`${(k === 'portfolio' ? `Trend portfolio (vol target ${pick.v * 100}%)` : k === 'aggressive' ? `Aggressive (vol ${aggr.v * 100}%, ≤2× gross)` : k).padEnd(34)}${m.sharpe.toFixed(2).padStart(8)}${pct(m.cagr).padStart(9)}${pct(m.vol).padStart(8)}${pct(m.maxDD).padStart(9)}`);
+for (const [k, m] of Object.entries(H)) if (m) lines.push(`${(k === 'portfolio' ? `Trend portfolio (vol ${pick.v * 100}%${pick.x ? ', +XS tilt' : ''})` : k === 'aggressive' ? `Aggressive (vol ${aggr.v * 100}%, ≤2× gross)` : k).padEnd(34)}${m.sharpe.toFixed(2).padStart(8)}${pct(m.cagr).padStart(9)}${pct(m.vol).padStart(8)}${pct(m.maxDD).padStart(9)}`);
 lines.push('', `Aggressive setting: chosen on training dates to reach ~30%/yr (training CAGR ${pct(aggr.train.cagr)}, training max drawdown ${pct(aggr.train.maxDD)}). On the holdout its worst drawdown was ${pct(H.aggressive.maxDD)}. It uses borrowing; paper only.`);
 lines.push(`Turnover: ${pick.res.turnoverPerYear.toFixed(1)}× a year. Idle cash earns 0% here (conservative).`, 'Past results do not predict future results. Research and paper trading only.');
 console.log(lines.join('\n'));

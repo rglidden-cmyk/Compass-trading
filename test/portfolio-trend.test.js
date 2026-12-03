@@ -77,3 +77,13 @@ test('risk overlay both ways: a sparse book is scaled up toward its vol target, 
   assert.ok(Math.abs(both.metrics.vol - 0.1) < Math.abs(down.metrics.vol - 0.1), `both ${both.metrics.vol} down ${down.metrics.vol}`);
   for (const w of both.weights) assert.ok(Object.values(w).reduce((a, b) => a + b, 0) <= 1 + 1e-9);
 });
+
+test('cross-sectional tilt: leans toward the stronger assets, without look-ahead', () => {
+  const s = {};
+  for (let k = 0; k < 5; k++) s[`D${k}`] = randomWalk(2200, { seed: 40 + k, drift: 0.0002 + 0.0003 * k, vol: 0.01 });
+  const flat = trendPortfolio(s), tilted = trendPortfolio(s, { xsTilt: 0.5 });
+  const share = (r, id) => { let a = 0, n = 0; for (const w of r.weights.slice(r.start)) { const g = Object.values(w).reduce((x, y) => x + y, 0); if (g > 0) { a += w[id] / g; n++; } } return a / n; };
+  assert.ok(share(tilted, 'D4') > share(flat, 'D4'));
+  const cut = 1900, pre = trendPortfolio(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.slice(0, cut)])), { xsTilt: 0.5 });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], tilted.weights[t]);
+});
