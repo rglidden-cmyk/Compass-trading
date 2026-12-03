@@ -75,6 +75,20 @@ export function dataFlags(dates, r, opts = {}) {
     const ac = den > 0 ? num / den : 0;
     if (ac > 0.4) flags.push({ id: 'autocorr', level: 'warning', text: `Returns are strongly autocorrelated (${ac.toFixed(2)}), typical of stale or smoothed prices; the Sharpe ratio is probably overstated.` });
   }
+  // 4b. Drawdown too shallow for its own returns: shuffle the same returns 200 times (seeded) and compare the worst
+  // drawdown. Real paths land in the middle of that range; a path calmer than 99% of its own shuffles suggests
+  // smoothed marks, hidden losses or a path that was picked after the fact (cf. Magdon-Ismail et al. 2004).
+  if (r.length >= 250) {
+    const dd = (x) => { let eq = 1, pk = 1, m = 0; for (const v of x) { eq *= 1 + v; if (eq > pk) pk = eq; m = Math.max(m, 1 - eq / pk); } return m; };
+    const obs = dd(r);
+    let a = 2463534242 >>> 0; const rand = () => { a ^= a << 13; a >>>= 0; a ^= a >> 17; a ^= a << 5; a >>>= 0; return a / 4294967296; };
+    const x = r.slice(); let below = 0; const B = 200;
+    for (let b = 0; b < B; b++) {
+      for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const tmp = x[i]; x[i] = x[j]; x[j] = tmp; }
+      if (dd(x) <= obs) below++;
+    }
+    if (obs > 0 && below / B < 0.01) flags.push({ id: 'drawdown-shallow', level: 'warning', text: `The worst drawdown (${(obs * 100).toFixed(1)}%) is smaller than in 99% of random reorderings of the same returns. Real records rarely look this smooth: check for smoothed prices, hidden losses, or a path chosen after the fact.` });
+  }
   // 5. Calendar gaps: missing stretches of data hide drawdowns.
   if (daily) {
     let gaps = 0;

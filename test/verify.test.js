@@ -105,3 +105,17 @@ test('pbo: noise is high, a dominant edge is near zero, deterministic', () => {
   assert.equal(pbo([[1]]), null);
   assert.equal(fnv1a('compass'), fnv1a('compass'));
 });
+
+test('shallow-drawdown flag: a sorted (too smooth) path is flagged, a random order is not', async () => {
+  const { dataFlags } = await import('../verify.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const g = lcg(21), r = Array.from({ length: 600 }, () => 0.0004 + 0.01 * gauss(g));
+  const dates = Array.from({ length: 600 }, (_, i) => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10));
+  // Interleave losses evenly between gains: the same returns, arranged so losses never cluster.
+  // Each loss placed right after the largest remaining gain, leftover gains spread through: losses never pile up.
+  const gains = r.filter((x) => x >= 0).sort((a, b) => b - a), losses = r.filter((x) => x < 0).sort((a, b) => a - b);
+  const smooth = [];
+  while (gains.length || losses.length) { if (gains.length) smooth.push(gains.shift()); if (losses.length) smooth.push(losses.shift()); }
+  assert.ok(dataFlags(dates, smooth).some((f) => f.id === 'drawdown-shallow'));
+  assert.ok(!dataFlags(dates, r).some((f) => f.id === 'drawdown-shallow'));
+});

@@ -52,3 +52,7 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
   statistics; forward tracking is the defence.
 - Heuristic flags can misfire (for example, genuine market-neutral strategies with high hit rates).
 - Statistics on short histories are weak whatever the verdict; the minimum-length check says how weak.
+
+## Shallow-drawdown check
+
+The same returns are shuffled 200 times (fixed seed) and the worst drawdown of each shuffle is measured. If the real path's worst drawdown is smaller than in 99% of shuffles, a warning (`drawdown-shallow`) is raised: real records rarely look that smooth, and it can mean smoothed prices, hidden losses or a path chosen after the fact. Needs at least 250 returns.
