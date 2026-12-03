@@ -1,0 +1,297 @@
+// Compass Verify: the strategy-verification engine for firms that fund, list or promote traders.
+// Input: a strategy's periodic returns (from a CSV or JSON) plus what the submitter claims about it.
+// Output: one structured, deterministic VERIFICATION REPORT: a verdict, a 0–100 skill score with a documented
+// formula, the evidence behind it, and data-quality / look-ahead flags.
+// Builds on validate.js (evidence report), stats.js (PSR, DSR, bootstrap, Reality Check, PBO).
+// Pure: no DOM, no network, no clock. The same inputs always give the same report (and report id).
+//
+// "Verified" never means "will make money": it means the returns provided pass the statistical checks below.
+// Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
+// trading unless the strategy is forward-tracked (see track.js).
+import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
+import { pbo } from './stats.js';
+
+export const ENGINE_VERSION = 'verify-1.0';
+
+export const VERDICTS = {
+  verified: { label: 'Verified', tone: 'good', blurb: 'Out-of-sample results beat the benchmark with statistical confidence after accounting for the number of versions tried.' },
+  promising: { label: 'Promising', tone: 'ok', blurb: 'Ahead out of sample, but the evidence is not yet strong enough to rule out luck.' },
+  unproven: { label: 'Unproven', tone: 'neutral', blurb: 'Not enough evidence either way: too short, too few independent results, or no clear lead.' },
+  overfit: { label: 'Likely overfit', tone: 'bad', blurb: 'The pattern of results looks like a lucky pick from many tries rather than a real edge.' },
+  data: { label: 'Data problem', tone: 'bad', blurb: 'The returns have problems that must be fixed before any verdict means anything.' },
+  under: { label: 'Underperforming', tone: 'bad', blurb: 'Out of sample, it did worse than the benchmark.' },
+};
+
+/** Default pass thresholds a firm can override (batch screening). */
+export const DEFAULT_THRESHOLDS = { minYears: 2, minScore: 60, minDsr: 0.9, maxDrawdown: 0.35, maxPbo: 0.4 };
+
+/** 32-bit FNV-1a over a string, hex. Small, deterministic, identical in Node and browsers. Not a security hash. */
+export function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+/** Report id: engine version + a hash of every input that affects the result. */
+export function reportId(dates, r, meta) {
+  const body = JSON.stringify({ v: ENGINE_VERSION, d: dates, r: r.map((x) => Math.round(x * 1e10) / 1e10), m: meta });
+  return `cv-${fnv1a(body)}${fnv1a(body.split('').reverse().join(''))}`;
+}
+
+const mean = (x) => x.reduce((s, v) => s + v, 0) / (x.length || 1);
+const sd = (x) => { const m = mean(x); return Math.sqrt(x.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, x.length - 1)); };
+const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const sharpe = (x, ppy) => { const s = sd(x); return s > 0 ? (mean(x) / s) * Math.sqrt(ppy) : 0; };
+
+/**
+ * Data-quality and look-ahead flags that statistics alone would miss.
+ * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
+ * opts.prices: optional aligned daily returns of the instrument traded (same dates), for the look-ahead check.
+ */
+export function dataFlags(dates, r, opts = {}) {
+  const flags = [];
+  const per = periodicity(dates);
+  const ppy = per?.ppy ?? 252;
+  const daily = per?.name === 'daily';
+  // 1. Impossible or extreme single-period returns.
+  const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length;
+  if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} period(s) with a return above ${daily ? 50 : 100}%: check units (percent vs decimal) or data errors.` });
+  // 2. Suspiciously high Sharpe for the frequency: usually look-ahead, stale prices or a bug.
+  const s = sharpe(r, ppy);
+  if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `Full-period Sharpe of ${s.toFixed(1)} is far above what real daily-bar strategies achieve; look for look-ahead, survivorship or a backtest bug.` });
+  else if (s > 2.5) flags.push({ id: 'sharpe-high', level: 'warning', text: `Full-period Sharpe of ${s.toFixed(1)} is unusually high; verify there is no look-ahead before trusting it.` });
+  // 3. Too-good hit rate: almost never losing is a classic sign of peeking at the answer.
+  const active = r.filter((x) => x !== 0);
+  if (active.length >= 50) {
+    const win = active.filter((x) => x > 0).length / active.length;
+    if (win > 0.8) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
+    else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of active periods are gains, which is unusually high.` });
+  }
+  // 4. Smoothed returns: strong positive autocorrelation suggests stale marks or smoothing, which flatters Sharpe.
+  if (r.length >= 60) {
+    const m = mean(r); let num = 0, den = 0;
+    for (let i = 1; i < r.length; i++) num += (r[i] - m) * (r[i - 1] - m);
+    for (const x of r) den += (x - m) ** 2;
+    const ac = den > 0 ? num / den : 0;
+    if (ac > 0.4) flags.push({ id: 'autocorr', level: 'warning', text: `Returns are strongly autocorrelated (${ac.toFixed(2)}), typical of stale or smoothed prices; the Sharpe ratio is probably overstated.` });
+  }
+  // 5. Calendar gaps: missing stretches of data hide drawdowns.
+  if (daily) {
+    let gaps = 0;
+    for (let i = 1; i < dates.length; i++) if ((Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 864e5 > 10) gaps++;
+    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap(s) of more than 10 calendar days between rows; missing periods can hide losses.` });
+  }
+  // 6. Look-ahead against the traded instrument's own prices: a daily strategy's sign should not match the same
+  //    day's price move far more often than chance allows.
+  if (opts.prices && opts.prices.length === r.length) {
+    let agree = 0, n = 0;
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], b = opts.prices[i];
+      if (a === 0 || b === 0 || !Number.isFinite(b)) continue;
+      n++; if (Math.sign(a) === Math.sign(b)) agree++;
+    }
+    if (n >= 50) {
+      const share = agree / n;
+      // For a long-or-flat strategy, agreement is 100% by construction; the check only applies if it also shorts.
+      const shorts = r.some((x, i) => x !== 0 && opts.prices[i] !== 0 && Math.sign(x) !== Math.sign(opts.prices[i]));
+      if (shorts && share > 0.75) flags.push({ id: 'same-day', level: 'critical', text: `The strategy's gains and losses match the instrument's same-day direction ${Math.round(share * 100)}% of the time, including when short: it appears to know each day's move in advance (look-ahead).` });
+    }
+  }
+  return flags;
+}
+
+/**
+ * Sharpe after extra trading costs, when turnover is known.
+ * turnoverPerYear: account traded per year (e.g. 5 = five times the account). bps: cost per side.
+ */
+export function costSensitivity(r, ppy, turnoverPerYear, bpsList = [0, 5, 10, 20]) {
+  if (!(turnoverPerYear >= 0)) return null;
+  return bpsList.map((bps) => {
+    const drag = (turnoverPerYear * bps) / 1e4 / ppy;
+    const adj = r.map((x) => x - drag);
+    return { bps, sharpe: sharpe(adj, ppy), annualReturn: mean(adj) * ppy };
+  });
+}
+
+/**
+ * Skill score 0–100 (documented formula, also in docs/VERIFY_METHOD.md):
+ *   40 × Deflated Sharpe (0–1)
+ * + 20 × clip(out-of-sample Sharpe ÷ 1.0, 0, 1)
+ * + 15 × share of complete calendar years beating the benchmark (7.5 if fewer than 3 complete years)
+ * + 15 × (1 − PBO) (7.5 when no variants were supplied)
+ * + 10 × clip(years of data ÷ minimum backtest length, 0, 1)
+ * − 15 per critical data flag − 5 per warning, then clipped to 0–100.
+ */
+export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, minYears, flags }) {
+  const parts = {
+    dsr: 40 * clip(Number.isFinite(dsr) ? dsr : 0, 0, 1),
+    oosSharpe: 20 * clip((oosSharpe || 0) / 1, 0, 1),
+    years: robustShare == null ? 7.5 : 15 * robustShare,
+    pbo: pboValue == null ? 7.5 : 15 * (1 - pboValue),
+    length: 10 * (Number.isFinite(minYears) && minYears > 0 ? clip(haveYears / minYears, 0, 1) : (minYears === 0 ? 1 : 0)),
+  };
+  const penalty = flags.reduce((s, f) => s + (f.level === 'critical' ? 15 : 5), 0);
+  const raw = Object.values(parts).reduce((a, b) => a + b, 0) - penalty;
+  return { score: Math.round(clip(raw, 0, 100)), parts, penalty };
+}
+
+/**
+ * Verify one strategy.
+ * input: { csv } or { dates, returns, benchmark?, variants?: [{name, returns}] }
+ * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices }
+ */
+export function verify(input, meta = {}) {
+  let parsed;
+  if (input.csv != null) {
+    try { parsed = parseReturnsCsv(input.csv); } catch (e) { return failure([e.message || 'Could not read the CSV.'], meta); }
+  } else {
+    const dates = (input.dates || []).map(String);
+    const r = (input.returns || []).map(Number);
+    if (!dates.length || dates.length !== r.length) return failure(['dates and returns must be arrays of the same, non-zero length.'], meta);
+    parsed = {
+      dates,
+      strategy: { name: meta.name || 'strategy', r, kind: 'returns' },
+      benchmark: input.benchmark ? { name: 'benchmark', r: input.benchmark.map(Number) } : null,
+      variants: (input.variants || []).map((v, i) => ({ name: v.name || `variant ${i + 1}`, r: v.returns.map(Number) })),
+      factors: [],
+    };
+  }
+  const { dates } = parsed;
+  const r = parsed.strategy.r;
+  const rep = evidenceReport(parsed, { trials: meta.trials, holdoutStart: meta.holdoutStart, seed: 11 });
+  const cleanMeta = { name: meta.name || parsed.strategy.name, trials: rep.ok ? rep.meta.trials : Math.max(1, Number(meta.trials) || 1), holdoutStart: meta.holdoutStart || null, turnoverPerYear: meta.turnoverPerYear ?? null, live: !!meta.live, symbol: meta.symbol || null };
+  const id = reportId(dates, r, cleanMeta);
+  if (!rep.ok) return { ...failure(rep.errors, meta), id };
+
+  const flags = dataFlags(dates, r, { prices: meta.prices });
+  const ppy = rep.meta.periodsPerYear;
+  // PBO when variant columns exist: the strategy plus its variants as the candidate set.
+  let pboRes = null;
+  if (parsed.variants?.length) {
+    const cols = [r, ...parsed.variants.map((v) => v.r)];
+    const M = r.map((_, t) => cols.map((c) => c[t]));
+    pboRes = pbo(M, { S: r.length >= 16 * 20 ? 16 : 8 });
+  }
+  const isRet = r.slice(0, r.length - rep.meta.oosReturns);
+  const isSharpe = isRet.length > 20 ? sharpe(isRet, ppy) : null;
+  const oosSharpe = rep.oos.sharpe;
+  const score = skillScore({
+    dsr: rep.stats.dsr, oosSharpe, robustShare: rep.robustShare, pboValue: pboRes?.pbo ?? null,
+    haveYears: rep.sufficiency.haveYears, minYears: rep.sufficiency.minBacktestYears, flags,
+  });
+
+  // Verdict: data problems first, then overfitting signs, then the evidence ladder.
+  const reasons = [];
+  let key;
+  const critical = flags.filter((f) => f.level === 'critical');
+  const decay = isSharpe != null && isSharpe > 1 && oosSharpe < 0.3 * isSharpe;
+  if (critical.length) { key = 'data'; reasons.push(...critical.map((f) => f.text)); }
+  else if ((pboRes && pboRes.pbo > 0.5) || (cleanMeta.trials >= 10 && rep.stats.dsr < 0.5) || decay) {
+    key = 'overfit';
+    if (pboRes && pboRes.pbo > 0.5) reasons.push(`Probability of backtest overfitting is ${Math.round(pboRes.pbo * 100)}%: the best version in-sample usually lands in the bottom half out of sample.`);
+    if (cleanMeta.trials >= 10 && rep.stats.dsr < 0.5) reasons.push(`After ${cleanMeta.trials} tries, the Deflated Sharpe is only ${Math.round(rep.stats.dsr * 100)}%: the result is consistent with picking the luckiest of many versions.`);
+    if (decay) reasons.push(`Sharpe fell from ${isSharpe.toFixed(2)} before the holdout to ${oosSharpe.toFixed(2)} after it, the typical signature of overfitting.`);
+  } else if (rep.evidence.key === 'under') { key = 'under'; reasons.push(...rep.evidence.why); }
+  else if (rep.evidence.key === 'robust' && rep.stats.dsr >= 0.95 && (!pboRes || pboRes.pbo < 0.3) && score.score >= 70) { key = 'verified'; reasons.push(...rep.evidence.why); }
+  else if (rep.evidence.key === 'robust' || rep.evidence.key === 'promising') { key = 'promising'; reasons.push(...rep.evidence.why); }
+  else { key = 'unproven'; reasons.push(...rep.evidence.why); }
+  if (!rep.meta.holdoutDeclared) reasons.push('No holdout date was declared, so the last 30% was used as the out-of-sample period; declare the date you stopped tuning for a stronger check.');
+
+  const improve = [];
+  if (!rep.meta.holdoutDeclared) improve.push('Declare the date you stopped tuning (holdout start).');
+  if (cleanMeta.trials <= 1) improve.push('State honestly how many versions were tried; one is rarely true.');
+  if (!rep.sufficiency.enough && Number.isFinite(rep.sufficiency.minBacktestYears)) improve.push(`Provide at least ${rep.sufficiency.minBacktestYears.toFixed(1)} years of data for this Sharpe and number of tries (have ${rep.sufficiency.haveYears.toFixed(1)}).`);
+  if (rep.sufficiency.moreMonthsNeeded > 0) improve.push(`About ${rep.sufficiency.moreMonthsNeeded} more months of out-of-sample data would make the lead statistically clear if it continues.`);
+  if (!cleanMeta.live) improve.push('Forward-track it: register the strategy and add live paper results; a track record that grows after registration is the strongest evidence.');
+  if (!parsed.benchmark) improve.push('Add a benchmark column (e.g. SPY daily returns) so excess return is measured fairly.');
+  if (cleanMeta.turnoverPerYear == null) improve.push('Give the turnover per year so cost sensitivity can be checked.');
+
+  return {
+    ok: true, id, engine: ENGINE_VERSION,
+    verdict: { key, ...VERDICTS[key] }, reasons, improve, flags,
+    score,
+    meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
+    stats: {
+      inSampleSharpe: isSharpe, oosSharpe, oosAnnualReturn: annualised(r.slice(r.length - rep.meta.oosReturns), ppy), oosMaxDrawdown: rep.oos.maxDD, fullMaxDrawdown: rep.full.maxDD,
+      excessAnnual: rep.stats.excessAnnual, excessCI: rep.stats.excessCI, psr: rep.stats.psr, dsr: rep.stats.dsr, trials: rep.stats.trials,
+      pbo: pboRes ? pboRes.pbo : null, robustShare: rep.robustShare,
+      minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,
+      realityCheckP: rep.realityCheck?.p ?? null,
+    },
+    costs: costSensitivity(r, ppy, cleanMeta.turnoverPerYear),
+    evidence: rep,
+    disclaimer: 'Compass verified the returns provided. It did not see the code and cannot confirm the returns came from real trading unless forward-tracked. Past results do not predict future results. Research and paper trading only; not investment advice.',
+  };
+}
+
+function failure(errors, meta) {
+  return { ok: false, verdict: { key: 'data', ...VERDICTS.data }, reasons: errors, errors, flags: [], score: { score: 0, parts: {}, penalty: 0 }, meta: { name: meta.name || 'strategy' } };
+}
+
+/** Does a report pass a firm's thresholds? Returns { pass, failed: [reasons] }. */
+export function screen(report, t = DEFAULT_THRESHOLDS) {
+  const failed = [];
+  if (!report.ok) return { pass: false, failed: ['Could not be verified'] };
+  if (report.verdict.key === 'data' || report.verdict.key === 'overfit') failed.push(report.verdict.label);
+  if (report.stats.haveYears < t.minYears) failed.push(`Under ${t.minYears} years of data`);
+  if (report.score.score < t.minScore) failed.push(`Skill score below ${t.minScore}`);
+  if (!(report.stats.dsr >= t.minDsr)) failed.push(`Deflated Sharpe below ${Math.round(t.minDsr * 100)}%`);
+  if (report.stats.fullMaxDrawdown > t.maxDrawdown) failed.push(`Drawdown above ${Math.round(t.maxDrawdown * 100)}%`);
+  if (report.stats.pbo != null && report.stats.pbo > t.maxPbo) failed.push(`Overfitting probability above ${Math.round(t.maxPbo * 100)}%`);
+  return { pass: failed.length === 0, failed };
+}
+
+/**
+ * Split one long CSV with a strategy_id column (date,strategy_id,return[,benchmark]) into per-strategy CSVs.
+ * Returns [{ id, csv }]. Other CSV shapes should be verified one file at a time.
+ */
+export function splitBatchCsv(text) {
+  const lines = String(text).replace(/\r/g, '').split('\n').filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const head = lines[0].split(',').map((h) => h.trim());
+  const idCol = head.findIndex((h) => /^(strategy[_ ]?id|strategy|id|name|trader)$/i.test(h));
+  if (idCol < 0) return [];
+  const rest = head.filter((_, i) => i !== idCol).join(',');
+  const groups = new Map();
+  for (const line of lines.slice(1)) {
+    const cells = line.split(',');
+    const id = (cells[idCol] || '').trim();
+    if (!id) continue;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(cells.filter((_, i) => i !== idCol).join(','));
+  }
+  return [...groups].map(([id, rows]) => ({ id, csv: [rest, ...rows].join('\n') }));
+}
+
+/** Verify many strategies and rank them: verdict order, then skill score. items: [{ id, csv | dates+returns, meta }]. */
+export function verifyBatch(items, thresholds = DEFAULT_THRESHOLDS) {
+  const ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
+  const rows = items.map((it) => {
+    const rep = verify(it.csv != null ? { csv: it.csv } : it, { ...(it.meta || {}), name: it.meta?.name || it.id });
+    return { id: it.id, report: rep, screen: screen(rep, thresholds) };
+  });
+  rows.sort((a, b) => (ORDER[a.report.verdict.key] - ORDER[b.report.verdict.key]) || (b.report.score.score - a.report.score.score));
+  return { rows, passed: rows.filter((x) => x.screen.pass).length, total: rows.length, thresholds };
+}
+
+/** Compact public summary for share pages and badges (no return series). */
+export function publicSummary(rep) {
+  if (!rep.ok) return null;
+  return {
+    id: rep.id, engine: rep.engine, name: rep.meta.name, verdict: rep.verdict.key, label: rep.verdict.label, score: rep.score.score,
+    from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, trials: rep.meta.trials, live: rep.meta.live,
+    oosSharpe: round(rep.stats.oosSharpe, 2), dsr: round(rep.stats.dsr, 3), pbo: rep.stats.pbo == null ? null : round(rep.stats.pbo, 2),
+    maxDD: round(rep.stats.fullMaxDrawdown, 3), holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared,
+  };
+}
+const annualised = (x, ppy) => (x.length ? x.reduce((e, v) => e * (1 + v), 1) ** (ppy / x.length) - 1 : null);
+const round = (x, d) => (Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 ** d : null);
+
+/** SVG badge "Compass Verify | Verified 82" for READMEs and listings. Text is escaped. */
+export function badgeSvg(sum) {
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const color = { verified: '#1f9d55', promising: '#3b82f6', unproven: '#6b7280', under: '#b45309', overfit: '#dc2626', data: '#dc2626' }[sum?.verdict] || '#6b7280';
+  const right = sum ? `${sum.label} ${sum.score}` : 'not verified';
+  const lw = 104, rw = Math.max(70, 8 + right.length * 7);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${lw + rw}" height="20" role="img" aria-label="Compass Verify: ${esc(right)}"><title>Compass Verify: ${esc(right)}</title><rect width="${lw}" height="20" fill="#111827"/><rect x="${lw}" width="${rw}" height="20" fill="${color}"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11"><text x="8" y="14">Compass Verify</text><text x="${lw + 6}" y="14">${esc(right)}</text></g></svg>`;
+}

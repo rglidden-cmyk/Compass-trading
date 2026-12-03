@@ -167,3 +167,60 @@ export function realityCheck(excess, opt = {}) {
   }
   return { best, bestMeanAnnual: means[best] * PERIODS, p: exceed / B, K, n, samples: B };
 }
+
+/**
+ * Probability of Backtest Overfitting via combinatorially symmetric cross-validation (Bailey, Borwein,
+ * López de Prado & Zhu 2017). M: T rows (periods) × N columns (variants) of returns. The rows are cut into S equal
+ * blocks; for each way of choosing S/2 blocks as in-sample (all C(S, S/2) when ≤ maxCombos, else a seeded sample),
+ * the in-sample best variant by Sharpe is ranked out of sample: ω = rank / (N + 1), λ = ln(ω / (1 − ω)).
+ * PBO = share of λ ≤ 0 (the in-sample winner lands at or below the out-of-sample median).
+ */
+export function pbo(M, { S = 16, maxCombos = 1000, seed = 7 } = {}) {
+  const T = M.length, N = M[0]?.length || 0;
+  if (N < 2 || T < S * 5) return null;
+  if (S % 2) S -= 1;
+  const size = Math.floor(T / S);
+  const blocks = Array.from({ length: S }, (_, b) => [b * size, b === S - 1 ? T : (b + 1) * size]);
+  // Per block and variant: sum, sum of squares and count, so each split's Sharpe is cheap.
+  const agg = blocks.map(([a, b]) => {
+    const s = new Array(N).fill(0), q = new Array(N).fill(0);
+    for (let t = a; t < b; t++) for (let j = 0; j < N; j++) { const x = M[t][j]; s[j] += x; q[j] += x * x; }
+    return { s, q, n: b - a };
+  });
+  const sharpeOf = (idx) => {
+    const out = new Array(N);
+    let n = 0; for (const k of idx) n += agg[k].n;
+    for (let j = 0; j < N; j++) {
+      let s = 0, q = 0; for (const k of idx) { s += agg[k].s[j]; q += agg[k].q[j]; }
+      const m = s / n, v = q / n - m * m;
+      out[j] = v > 0 ? m / Math.sqrt(v) : 0;
+    }
+    return out;
+  };
+  // Enumerate or sample half-splits.
+  const half = S / 2, combos = [];
+  const total = (() => { let c = 1; for (let i = 0; i < half; i++) c = (c * (S - i)) / (i + 1); return c; })();
+  if (total <= maxCombos) {
+    const rec = (start, pick) => { if (pick.length === half) { combos.push([...pick]); return; } for (let i = start; i < S; i++) { pick.push(i); rec(i + 1, pick); pick.pop(); } };
+    rec(0, []);
+  } else {
+    let a = seed >>> 0; const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const seen = new Set();
+    while (combos.length < maxCombos) {
+      const idx = Array.from({ length: S }, (_, i) => i);
+      for (let i = S - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      const pick = idx.slice(0, half).sort((x, y) => x - y), key = pick.join(',');
+      if (!seen.has(key)) { seen.add(key); combos.push(pick); }
+    }
+  }
+  const logits = [];
+  for (const ins of combos) {
+    const set = new Set(ins), oos = blocks.map((_, k) => k).filter((k) => !set.has(k));
+    const isS = sharpeOf(ins), osS = sharpeOf(oos);
+    let best = 0; for (let j = 1; j < N; j++) if (isS[j] > isS[best]) best = j;
+    let below = 0; for (let j = 0; j < N; j++) if (osS[j] < osS[best]) below++;
+    const omega = (below + 1) / (N + 1);
+    logits.push(Math.log(omega / (1 - omega)));
+  }
+  return { pbo: logits.filter((l) => l <= 0).length / logits.length, logits, combos: combos.length, blocks: S, variants: N };
+}

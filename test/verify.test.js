@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a } from '../verify.js';
+import { pbo } from '../stats.js';
+import { lcg, gauss } from './helpers/synthetic.js';
+
+// Business-day dates from 2012, n rows.
+function dates(n) {
+  const out = []; let t = Date.UTC(2012, 0, 2);
+  while (out.length < n) { const d = new Date(t); if (d.getUTCDay() % 6) out.push(d.toISOString().slice(0, 10)); t += 864e5; }
+  return out;
+}
+const series = (n, seed, mu, vol) => { const r = lcg(seed); return Array.from({ length: n }, () => mu + vol * gauss(r)); };
+
+const N = 2520; // ~10 years
+const D = dates(N);
+const bench = series(N, 99, 0.0003, 0.011);
+
+test('honest edge: verified or promising, score high, deterministic id', () => {
+  const r = series(N, 1, 0.0006, 0.004).map((x, i) => x + bench[i]); // benchmark plus a steady, modest alpha
+  const a = verify({ dates: D, returns: r, benchmark: bench }, { name: 'honest', trials: 3, holdoutStart: D[Math.floor(N * 0.7)] });
+  const b = verify({ dates: D, returns: r, benchmark: bench }, { name: 'honest', trials: 3, holdoutStart: D[Math.floor(N * 0.7)] });
+  assert.equal(a.ok, true);
+  assert.ok(['verified', 'promising'].includes(a.verdict.key), a.verdict.key + ' ' + a.reasons.join(' | '));
+  assert.ok(a.score.score >= 55, `score ${a.score.score}`);
+  assert.equal(a.id, b.id);
+  assert.deepEqual(a.score, b.score);
+});
+
+test('pure noise picked as the best of 40 variants: likely overfit', () => {
+  const vars = Array.from({ length: 40 }, (_, k) => series(N, 200 + k, 0.0002, 0.01));
+  const sh = (x) => x.reduce((s, v) => s + v, 0);
+  const isEnd = Math.floor(N * 0.7);
+  vars.sort((x, y) => sh(y.slice(0, isEnd)) - sh(x.slice(0, isEnd)));
+  const [best, ...rest] = vars;
+  const rep = verify({ dates: D, returns: best, benchmark: bench, variants: rest.map((v, i) => ({ name: `v${i}`, returns: v })) }, { name: 'lucky', trials: 40 });
+  assert.equal(rep.ok, true);
+  assert.ok(['overfit', 'under', 'unproven'].includes(rep.verdict.key), rep.verdict.key);
+  assert.ok(rep.stats.pbo != null && rep.stats.pbo > 0.3, `pbo ${rep.stats.pbo}`);
+  assert.ok(rep.score.score < 60, `score ${rep.score.score}`);
+});
+
+test('look-ahead: knows each day\'s direction (long and short) → data problem', () => {
+  const px = series(N, 7, 0.0003, 0.012);
+  const peek = px.map((x) => Math.abs(x) * 0.8); // always on the right side of the same day's move
+  const rep = verify({ dates: D, returns: peek }, { name: 'peeker', trials: 1, prices: px });
+  assert.equal(rep.verdict.key, 'data');
+  assert.ok(rep.flags.some((f) => f.id === 'win-rate' || f.id === 'sharpe-too-high'));
+});
+
+test('bad data: extreme returns and unreadable CSV are reported, not verified', () => {
+  const r = series(N, 3, 0.0004, 0.01); r[100] = 3; // +300% in a day
+  assert.equal(verify({ dates: D, returns: r }, {}).verdict.key, 'data');
+  const bad = verify({ csv: 'hello\nworld' }, {});
+  assert.equal(bad.ok, false);
+  assert.equal(bad.verdict.key, 'data');
+});
+
+test('same-day check only fires when the strategy also shorts', () => {
+  const px = series(600, 5, 0.0003, 0.012);
+  const longOnly = px.map((x) => (x > -1 ? 0.5 * x : 0));
+  assert.ok(!dataFlags(dates(600), longOnly, { prices: px }).some((f) => f.id === 'same-day'));
+});
+
+test('skill score formula: bounds and penalties', () => {
+  const top = skillScore({ dsr: 1, oosSharpe: 2, robustShare: 1, pboValue: 0, haveYears: 10, minYears: 2, flags: [] });
+  assert.equal(top.score, 100);
+  const pen = skillScore({ dsr: 1, oosSharpe: 2, robustShare: 1, pboValue: 0, haveYears: 10, minYears: 2, flags: [{ level: 'critical' }, { level: 'warning' }] });
+  assert.equal(pen.score, 80);
+  assert.equal(skillScore({ dsr: 0, oosSharpe: -1, robustShare: 0, pboValue: 1, haveYears: 0, minYears: 5, flags: [{ level: 'critical' }] }).score, 0);
+});
+
+test('batch: split one CSV by strategy_id, rank, screen with thresholds', () => {
+  const rows = ['date,strategy_id,return,benchmark'];
+  const good = series(N, 11, 0.0009, 0.008), meh = series(N, 12, 0.0001, 0.012);
+  for (let i = 0; i < N; i++) { rows.push(`${D[i]},alpha,${good[i]},${bench[i]}`); rows.push(`${D[i]},beta,${meh[i]},${bench[i]}`); }
+  const parts = splitBatchCsv(rows.join('\n'));
+  assert.deepEqual(parts.map((p) => p.id).sort(), ['alpha', 'beta']);
+  const res = verifyBatch(parts.map((p) => ({ id: p.id, csv: p.csv, meta: { trials: 2 } })));
+  assert.equal(res.total, 2);
+  assert.equal(res.rows[0].id, 'alpha');
+  assert.ok(res.rows[0].report.score.score >= res.rows[1].report.score.score);
+  const strict = screen(res.rows[0].report, { minYears: 50, minScore: 0, minDsr: 0, maxDrawdown: 1, maxPbo: 1 });
+  assert.equal(strict.pass, false);
+});
+
+test('public summary and badge carry no return series and escape text', () => {
+  const rep = verify({ dates: D, returns: series(N, 1, 0.0009, 0.008), benchmark: bench }, { name: '<script>x</script>', trials: 2 });
+  const sum = publicSummary(rep);
+  assert.ok(!('returns' in sum) && !JSON.stringify(sum).includes('curve'));
+  const svg = badgeSvg({ ...sum, label: '<b>Verified</b>' });
+  assert.ok(!svg.includes('<b>') && svg.includes('&lt;b&gt;'));
+  assert.match(badgeSvg(null), /not verified/);
+});
+
+test('pbo: noise is high, a dominant edge is near zero, deterministic', () => {
+  const r = lcg(3); const noise = Array.from({ length: 1600 }, () => Array.from({ length: 12 }, () => 0.01 * gauss(r)));
+  const a = pbo(noise), b = pbo(noise);
+  assert.ok(a.pbo > 0.35, `noise pbo ${a.pbo}`);
+  assert.equal(a.pbo, b.pbo);
+  const edge = noise.map((row) => row.map((x, j) => (j === 0 ? x + 0.003 : x)));
+  assert.ok(pbo(edge).pbo < 0.1);
+  assert.equal(pbo([[1]]), null);
+  assert.equal(fnv1a('compass'), fnv1a('compass'));
+});
