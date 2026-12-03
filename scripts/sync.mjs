@@ -8,8 +8,16 @@
 //  3. If you have changed or new (untracked, not git-ignored) files, saves them with `git stash -u`
 //     (restore with `git stash list` / `git stash apply`).
 //  4. Resets the folder to origin/main.
-// Git-ignored files (.env with your keys, node_modules, logs) are never touched.
+// Git-ignored files (.env with your keys, node_modules, logs) are never touched. Research records with more local
+// entries than GitHub's are put back after the reset (see RECORDS).
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+// Research records are append-only logs of real runs (holdouts, trials, the paper record). Keep whichever copy has
+// more entries, local or GitHub, so syncing can never make a holdout look unused or drop paper-record days.
+const RECORDS = { 'research/holdouts.json': (j) => j.runs?.length ?? 0, 'research/trials.json': (j) => j.log?.length ?? 0, 'research/paper.json': (j) => j.entries?.length ?? 0 };
+const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const keep = Object.fromEntries(Object.keys(RECORDS).filter(existsSync).map((f) => [f, readFileSync(f, 'utf8')]));
 
 const dry = process.argv.includes('--dry');
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -35,6 +43,10 @@ if (dirty) {
 }
 if (branch !== 'main') run('checkout', 'main');
 run('reset', '--hard', 'origin/main');
+if (!dry) for (const [f, text] of Object.entries(keep)) {
+  const local = JSON.parse(text), remote = existsSync(f) ? readJson(f) : null;
+  if (!remote || RECORDS[f](local) > RECORDS[f](remote)) { writeFileSync(f, text); console.log(`Kept your local ${f} (more entries than GitHub's).`); }
+}
 console.log(dry ? '\nDry run: nothing changed.' : `\nUp to date with GitHub (${git('log', '-1', '--format=%h %s')}).`);
 if (ahead > 0) console.log(`Your old commits: git log backup/${stamp}`);
 if (dirty) console.log('Your old files: git stash list   (restore one with: git stash apply stash@{0})');

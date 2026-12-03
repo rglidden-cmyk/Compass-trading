@@ -59,8 +59,9 @@ lines.push('', `Aggressive setting: chosen on training dates to reach ~30%/yr (t
 // (2) year by year; (3) the worst 10% of 21-day SPY periods ("crisis alpha", Hurst, Ooi & Pedersen 2017).
 const rets = (curve) => { const x = []; for (let t = cut + 1; t < T; t++) x.push(curve[t] / curve[t - 1] - 1); return x; };
 const pr = rets(pick.res.curve);
+let lead = null;
 if (mix6040) {
-  const test = pairedSharpeTest([{ a: pr, b: rets(mix6040.curve) }], { B: 400 });
+  const test = lead = pairedSharpeTest([{ a: pr, b: rets(mix6040.curve) }], { B: 400 });
   lines.push('', `Lead over 60/40 (Sharpe difference ${test.diff.toFixed(3)}): p = ${test.p.toFixed(3)} ${test.p < 0.05 ? '(unlikely to be luck)' : '(could be luck)'}`);
 }
 const years = {};
@@ -77,7 +78,7 @@ if (spy) {
 lines.push(`Turnover: ${pick.res.turnoverPerYear.toFixed(1)}× a year. Idle cash earns 0% here (conservative).`, 'Past results do not predict future results. Research and paper trading only.');
 console.log(lines.join('\n'));
 if (!demo) {
-  log.runs.push({ type: 'portfolio', date: new Date().toISOString().slice(0, 10), configId: cfgId, forced: prior.length > 0, volTarget: pick.v, aggressiveVolTarget: aggr.v, holdout: H });
+  log.runs.push({ type: 'portfolio', date: new Date().toISOString().slice(0, 10), configId: cfgId, forced: prior.length > 0, volTarget: pick.v, xsTilt: pick.x, aggressiveVolTarget: aggr.v, holdout: H, leadVs6040: lead, holdoutFrom: base.dates[cut], holdoutTo: base.dates[T - 1] });
   writeFileSync(join(ROOT, 'research/holdouts.json'), JSON.stringify(log, null, 2));
   writeFileSync(join(ROOT, 'research/trials.json'), JSON.stringify(trials, null, 2));
 }

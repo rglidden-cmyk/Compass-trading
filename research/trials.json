@@ -1,6 +1,46 @@
 {
   "asOf": "2026-12-03",
   "note": "Every variant run on REAL data counts, failures included. The total feeds the Deflated Sharpe. Demo runs are not counted.",
-  "families": { "quantEnsemble": 1, "quantEnsemble31": 0 },
-  "log": []
+  "families": {
+    "quantEnsemble": 1,
+    "quantEnsemble31": 0,
+    "trendPortfolio": 5
+  },
+  "log": [
+    {
+      "date": "2026-12-03",
+      "family": "trendPortfolio",
+      "variant": "volTarget 0.1 xsTilt 0",
+      "window": "first 70% of dates",
+      "sharpe": 1.0764
+    },
+    {
+      "date": "2026-12-03",
+      "family": "trendPortfolio",
+      "variant": "volTarget 0.1 xsTilt 0.5",
+      "window": "first 70% of dates",
+      "sharpe": 0.898
+    },
+    {
+      "date": "2026-12-03",
+      "family": "trendPortfolio",
+      "variant": "volTarget 0.12 xsTilt 0",
+      "window": "first 70% of dates",
+      "sharpe": 0.9988
+    },
+    {
+      "date": "2026-12-03",
+      "family": "trendPortfolio",
+      "variant": "volTarget 0.12 xsTilt 0.5",
+      "window": "first 70% of dates",
+      "sharpe": 0.9259
+    },
+    {
+      "date": "2026-12-03",
+      "family": "trendPortfolio",
+      "variant": "aggressive volTarget 0.5",
+      "window": "first 70% of dates",
+      "sharpe": 0.7402
+    }
+  ]
 }

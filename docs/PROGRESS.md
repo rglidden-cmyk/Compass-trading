@@ -4,6 +4,20 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-03 (afternoon): first real-data result and the paper record
+
+- Founder ran `npm run portfolio` on real Alpaca data (12:28 PT). Training chose a 10% vol target with no
+  cross-sectional tilt (5 variants logged). One-shot holdout: Sharpe 1.28, 10.1%/yr, 7.8% vol, 8.4% max drawdown,
+  against 60/40 at 0.90 / 9.2% / 10.5%, equal weight 1.17 / 12.4% / 11.3%, SPY 0.81 / 13.1% / 18.7%. The aggressive
+  setting reached 17.2%/yr with a 16.8% drawdown. Records committed from the founder's machine.
+- That holdout is now used. No further tuning may be judged on it.
+- `npm run paper`: forward, hash-chained paper record of the frozen configuration. `npm run sync` now keeps local
+  research records when they have more entries than GitHub's.
+- Later `npm run portfolio` runs save the bootstrap test of the lead over 60/40 and the holdout dates.
+
+**Next:** the founder runs `npm run paper` after each trading day and commits `research/paper.json`. After about
+6–12 months, the forward record can be checked by Compass Verify itself.
+
 ## 2026-12-03: Compass Verify, portfolio and research pass
 
 **State at stop:** `main` green: 85 unit tests, browser suites and the accessibility audit pass in CI.

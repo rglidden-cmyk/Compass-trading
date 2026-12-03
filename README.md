@@ -40,8 +40,8 @@ npm start
 
 Then open **http://localhost:3000**. Press `Ctrl + C` in the terminal to stop it.
 
-Already have the repo? Run `npm run sync` to get the newest version. It backs up anything local first and never
-touches `.env`.
+Already have the repo? Run `npm run sync` to get the newest version. It backs up anything local first, never
+touches `.env`, and keeps your research records (holdouts, trials, paper record).
 
 ## What it checks
 
@@ -92,6 +92,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run train-quant` | Tunes Quant Ensemble v3.1 on the oldest 70% of each ETF's history only. Every attempt is logged. |
 | `npm run holdout` | Judges it **once** on the newest 30% against 10 published quant playbooks (the Quant League). |
 | `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
+| `npm run paper` | Forward paper record: books yesterday's weights against today's closes and sets new weights, in a hash-chained file (`research/paper.json`). Never trades. `npm run paper -- --check` verifies the chain. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
 
@@ -113,8 +114,24 @@ year by year, and how the portfolio did in the stock market's worst months.
 The full map of papers, and what is used, optional or left out with reasons, is in
 [docs/research/LITERATURE.md](docs/research/LITERATURE.md).
 
-> There are no real-data results in this README yet. Results on simulated data only check the code. Real evidence
-> comes from running `npm run portfolio` and `npm run holdout` with market data, once.
+### First real-data result (3 December 2026)
+
+The portfolio's settings were chosen on the first 70% of dates (5 variants tried, all logged in
+`research/trials.json`), then judged **once** on the untouched last 30%. Real Alpaca daily data, 25 ETFs, 5 bps costs.
+
+| Holdout (last 30% of dates) | Sharpe | Return a year | Volatility | Worst drawdown |
+| --- | --- | --- | --- | --- |
+| **Compass trend portfolio** (10% vol target) | **1.28** | 10.1% | 7.8% | **8.4%** |
+| Aggressive setting (≤2× gross, paper only) | 1.04 | 17.2% | 16.7% | 16.8% |
+| 60/40 (SPY/IEF) | 0.90 | 9.2% | 10.4% | 10.5% |
+| Equal weight, all 25 ETFs | 1.17 | 12.4% | 10.4% | 11.3% |
+| SPY | 0.81 | 13.1% | 17.1% | 18.7% |
+
+**What this does and doesn't show.** The portfolio had the best risk-adjusted return and the smallest drawdown of
+the five. It did *not* have the highest raw return: SPY and equal weight earned more, with larger losses. The
+aggressive setting reached about 17% a year, not 30%. This is one holdout period: the statistical test of the lead
+over 60/40 was not saved for this run (later runs save it), and one period can't rule out luck. The record source is
+`research/holdouts.json`. From now on the evidence that matters is the forward paper record (`npm run paper`).
 
 ## How we keep results honest
 
