@@ -643,6 +643,12 @@ export function backtest(bars, key, params = {}, opt = {}) {
   const ctx = strat.prepare(bars, p);
   const warm = Math.max(1, strat.warmup(p));
   const start = Math.max(warm, opt.start ?? warm);
+  // Cost model v2: spreadBps + impactBps per side when either is given, else the legacy costBps (default 5).
+  const costPerSide = (opt.spreadBps != null || opt.impactBps != null)
+    ? ((opt.spreadBps ?? 1) + (opt.impactBps ?? 4)) / 1e4
+    : (opt.costBps ?? 5) / 1e4;
+  const maxVolPct = Math.max(0, Number(opt.maxVolumePct) || 0);
+  if (strat.target) return targetBacktest(bars, key, strat, ctx, p, start, costPerSide);
   const stop = (opt.stopPct ?? 0) / 100;
   const trail = opt.trailAtr ?? 0;
   const vt = (opt.volTarget ?? 0) / 100;

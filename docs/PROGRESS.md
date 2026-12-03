@@ -133,3 +133,16 @@ the platform breadth in this directive should change the quant-coder wedge decid
 
 Analytics and feedback, startup docs, founder chose quant coders, EVID evidence report and CLI. See git history
 `4e19113`, `ac487d6` and DECISIONS.md.
+
+## 2026-12-02 (late): repaired main after PR #1
+
+PR #1 (merged on GitHub) left main unable to run. Fixed while keeping its useful ideas:
+- `api/ask.js` was cut off after `await r.json()` (no response, no catch, unbalanced braces). Restored the response and error handling.
+- Replaced the `zod` schema (no dependency was installed and Compass has zero runtime deps) with an exported `validateAsk()` that applies the same rules.
+- `error(...)` was called while imported as `logError`. Fixed.
+- Logs and counters held raw IP addresses. They now use the hashed visitor id only.
+- Disk counters wrote `ask-counts.json` into the working folder on every call, which breaks on Vercel. Now opt-in via `ASK_COUNTS_FILE`. Only allowed questions count toward the global cap.
+- `utils/logger.js` now writes real one-line JSON, is off in production and under `node --test`, and can be redirected with `COMPASS_LOG_FILE` or turned off with `COMPASS_LOG=0`.
+- `package.json` was emptied, and `.gitignore` was re-saved as UTF-16, so git stopped ignoring `.env*`. Both restored, and `logs/` and `ask-counts.json` are now ignored too.
+- `backtest()` lost its `costPerSide`/`maxVolPct` definitions and the target-strategy routing. Restored, and spread plus impact cost inputs are now accepted.
+- Results: `npm test` 185/185. Browser suites: 20/21, with `ui_a11y` needing axe-core, which this workspace couldn't install (CI does).
