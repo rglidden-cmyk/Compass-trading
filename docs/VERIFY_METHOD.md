@@ -1,0 +1,53 @@
+# Compass Verify: method
+
+Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every verdict. Engine `verify-1.0`.
+
+## Inputs
+- **Returns:** periodic returns (daily, weekly or monthly), as decimals, a % column, or an equity curve.
+- **Optional benchmark column:** cash (0%) is used if it's missing.
+- **Optional variant columns:** the other versions tried.
+- **Claims:** versions tried (`trials`), holdout start (the first date not used for tuning), turnover per year,
+  and live or forward-tracked yes/no.
+
+## Steps
+1. **Evidence report** (`validate.js`): splits at the declared holdout (or the last 30%) and computes:
+   - out-of-sample excess return with a block-bootstrap 95% interval;
+   - Newey–West t-statistic;
+   - PSR, and the Deflated Sharpe for the number of trials;
+   - White's Reality Check across variants;
+   - calendar-year robustness and minimum backtest length.
+2. **PBO** (`stats.js pbo`), when variant columns exist: combinatorially symmetric cross-validation over 16 blocks
+   (1,000 sampled splits, seeded).
+3. **Data and look-ahead flags** (`dataFlags`):
+   - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
+     active periods are gains; gains matching the instrument's same-day direction over 75% of the time, including
+     when short (only checked when prices are given).
+   - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
+     more than 10 days.
+4. **Skill score** (0–100):
+   `40·DSR + 20·clip(OOS Sharpe/1, 0, 1) + 15·(share of complete years beating the benchmark; 7.5 if under 3)
+   + 15·(1 − PBO; 7.5 without variants) + 10·clip(years/min backtest years, 0, 1) − 15 per critical flag
+   − 5 per warning`, clipped to 0–100. Any critical flag caps it at 25.
+5. **Verdict**, in this order:
+   1. **Data problem:** any critical flag.
+   2. **Likely overfit:** PBO > 50%, or Deflated Sharpe < 50% after 10+ tries, or Sharpe falling from above 1
+      before the holdout to under 30% of that after it.
+   3. **Underperforming:** the evidence report says it lagged the benchmark out of sample.
+   4. **Verified:** the evidence report rates it robust, Deflated Sharpe ≥ 95%, PBO < 30% (if known) and score ≥ 70.
+   5. **Promising:** the evidence report rates it promising or robust.
+   6. **Unproven:** everything else.
+
+## Determinism and records
+- **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10) and the claims. The same
+  inputs always give the same id and report.
+- **Forward tracking** (`track.js`): registration freezes the public summary. Each appended return extends an FNV
+  hash chain from a genesis hash, so editing, removing or reordering history breaks the chain. The live cumulative
+  return is compared with the backtest's out-of-sample mean ± 1.645·sd·√n (a 90% band).
+- **Signed badges** (`api/verify.js`): an HMAC-SHA256 of the public summary with `VERIFY_SIGNING_SECRET`. Badges show
+  the verdict only when the signature matches.
+
+## Limits (say these to buyers)
+- Compass sees returns, not code or trades. A fabricated returns series that is internally consistent can pass the
+  statistics; forward tracking is the defence.
+- Heuristic flags can misfire (for example, genuine market-neutral strategies with high hit rates).
+- Statistics on short histories are weak whatever the verdict; the minimum-length check says how weak.

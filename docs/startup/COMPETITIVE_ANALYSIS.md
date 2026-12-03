@@ -74,3 +74,24 @@ forums, not Compass user research (there is none yet).
 | Finviz | Retail screeners | Screening, heat maps, quick research | Free; Elite $39.50/month or $299.50/year (https://finviz.com/api-and-exports) | Fast, simple screener; Elite adds real-time data and backtests | Backtesting basic; screen-and-refresh workflow | Statistical evidence for a strategy |
 | Portfolio Visualizer | Allocation researchers | Asset-allocation backtests, Monte Carlo | $360/yr Basic, $660/yr Pro (reported) | Allocation analytics | Limited rule logic | Validation of arbitrary returns from any tool |
 | QuantConnect | Quant coders | Code-first research and live trading | Free tier; Researcher about $60/month (2026 review) | Data depth, engine, community | Validation statistics are left to the user to build | Ready-made, plain-English evidence report on any returns |
+
+## Update 2026-12-03: the B2B verification angle (Compass Verify)
+
+The target buyer changed from the individual quant coder to **firms that fund, list or promote traders**.
+Alternatives as those firms see them (desk research; re-check before relying on any cell):
+
+| Alternative | What it does well | Why a firm might still pay Compass |
+| --- | --- | --- |
+| **In-house rules** (profit targets, max drawdown, minimum trading days in a "challenge") | Simple, already built, easy to explain to applicants | Rewards lucky runs and big bets; no correction for how many attempts; no look-ahead or data checks; no forward record |
+| **falsify-quant** (open-source Python, PyPI) | Very close idea for individuals: tells you whether a backtest's edge is real and counts every run; free | Built for the trader checking their own work, not for a firm screening hundreds; no batch screening with firm rules, signed badges or forward-tracking records |
+| **TradingView PBO / selection-bias calculators** (open-source scripts) | Free, inside the tool traders already use | Calculators, not a verdict pipeline; no data-quality checks, batch or record |
+| **R `pbo` package, Bailey et al.'s online demonstration tools** | The original research methods, free | Research code; a firm needs an operated product, not a library |
+| **StrategyQuant / Build Alpha robustness tests** (Monte Carlo, parameter perturbation, walk-forward) | Deep robustness testing inside strategy-building software | Sold to strategy builders, run by the person who wants the strategy to pass; not a neutral third-party verdict |
+| **QuantConnect, backtesting libraries (vectorbt, Backtrader), QuantStats/pyfolio** | Excellent backtesting and tear sheets | Produce the backtest; don't adjudicate whether to trust it |
+| **mlfinlab-style commercial libraries** | Advanced López de Prado methods | Library for quants, not a screening product for firms |
+| **Audited track records** (accountants, broker statements, platforms like Myfxbook) | Verify that trades happened | Don't say whether the results show skill or luck; Compass complements them |
+
+**Honest assessment:** the statistics are not proprietary; the papers and free tools exist. What could make Compass
+defensible is (1) a neutral, repeatable verdict built for firms' workflow (batch, thresholds, API, badges), and
+(2) the forward-tracked records, which become more valuable the longer they run. Whether firms will pay is unproven
+until the buyer conversations in `BUYER_DISCOVERY_PLAN.md` happen.
