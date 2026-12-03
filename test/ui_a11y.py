@@ -80,5 +80,5 @@ for (rid, impact), f in sorted(found.items(), key=lambda kv: (order.get(kv[0][1]
     for s in f["sample"]:
         print("    " + s)
 json.dump({f"{k[0]}|{k[1]}": {"nodes": v["nodes"], "screens": sorted(v["screens"])} for k, v in found.items()}, open(os.path.join(OUT, "a11y.json"), "w"), indent=1)
-assert not bad, f"{len(bad)} serious/critical axe rules failing"
+assert not bad, f"{len(bad)} serious/critical axe rules failing: " + " || ".join(f"{k[0]} ({k[1]}) on {sorted(v['screens'])[:3]}: {v['sample'][:2]}" for k, v in bad.items())
 print("A11Y CHECK PASSED")
