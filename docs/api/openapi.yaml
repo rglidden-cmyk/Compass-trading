@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: Compass Verify API
+  version: "1.0"
+  description: |
+    Verify trading strategies from their returns: a verdict (Verified / Promising / Unproven / Likely overfit /
+    Data problem / Underperforming), a 0–100 skill score with a documented formula (docs/VERIFY_METHOD.md),
+    statistics (Deflated Sharpe, PBO, bootstrap interval, minimum backtest length) and data-quality and
+    look-ahead flags. Nothing you send is stored.
+    Compass verifies the returns provided. It does not see code and cannot confirm returns came from real trading
+    unless forward-tracked. Past results do not predict future results. Research and paper trading only.
+servers:
+  - url: /api
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, description: "API key (VERIFY_API_KEYS on the server). Required for batch; required for everything when keys are configured." }
+  schemas:
+    Meta:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        trials: { type: integer, minimum: 1, description: "How many versions were tried (drives the Deflated Sharpe). Be honest." }
+        holdoutStart: { type: string, format: date, description: "First date NOT used for tuning." }
+        turnoverPerYear: { type: number, description: "Account traded per year (5 = five times), for cost sensitivity." }
+        live: { type: boolean, description: "True only if the returns come from live or forward-tracked trading." }
+    ReturnsInput:
+      oneOf:
+        - type: object
+          required: [csv]
+          properties:
+            csv: { type: string, description: "date,return[,benchmark][,variant columns...] — decimals, % columns, or an equity curve" }
+        - type: object
+          required: [dates, returns]
+          properties:
+            dates: { type: array, items: { type: string, format: date } }
+            returns: { type: array, items: { type: number }, description: "Periodic returns as decimals (0.01 = 1%)" }
+            benchmark: { type: array, items: { type: number } }
+            variants:
+              type: array
+              items: { type: object, properties: { name: { type: string }, returns: { type: array, items: { type: number } } } }
+    Report:
+      type: object
+      properties:
+        ok: { type: boolean }
+        id: { type: string, description: "Deterministic: hash of inputs and engine version" }
+        engine: { type: string }
+        verdict: { type: object, properties: { key: { enum: [verified, promising, unproven, overfit, data, under] }, label: { type: string }, blurb: { type: string } } }
+        reasons: { type: array, items: { type: string } }
+        improve: { type: array, items: { type: string } }
+        flags: { type: array, items: { type: object, properties: { id: { type: string }, level: { enum: [critical, warning] }, text: { type: string } } } }
+        score: { type: object, properties: { score: { type: integer }, parts: { type: object }, penalty: { type: number } } }
+        stats: { type: object }
+        costs: { type: [array, "null"] }
+        token: { type: [string, "null"], description: "Signed public summary for badges and share cards (when the server has a signing secret)" }
+        disclaimer: { type: string }
+paths:
+  /verify:
+    get:
+      summary: Badge (SVG) or public card (JSON) for a signed summary token
+      security: []
+      parameters:
+        - { in: query, name: badge, schema: { type: string } }
+        - { in: query, name: card, schema: { type: string } }
+      responses:
+        "200": { description: "SVG badge, card JSON, or API info" }
+    post:
+      summary: Verify one strategy, or a batch (with an API key)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - allOf: [{ $ref: "#/components/schemas/ReturnsInput" }, { $ref: "#/components/schemas/Meta" }]
+                - type: object
+                  required: [batch]
+                  properties:
+                    batch:
+                      type: array
+                      maxItems: 200
+                      items: { allOf: [{ type: object, properties: { id: { type: string }, meta: { $ref: "#/components/schemas/Meta" } } }, { $ref: "#/components/schemas/ReturnsInput" }] }
+                    thresholds:
+                      type: object
+                      properties: { minYears: { type: number }, minScore: { type: number }, minDsr: { type: number }, maxDrawdown: { type: number }, maxPbo: { type: number } }
+      responses:
+        "200": { description: "Report, or { rows: [{ id, screen, report }], passed, total, thresholds } for a batch" }
+        "400": { description: "Missing returns" }
+        "401": { description: "API key required" }
+        "413": { description: "Too large (2 MB body, 200 strategies)" }
+        "422": { description: "Data problem (report with verdict data)" }
+        "429": { description: "Rate limited" }

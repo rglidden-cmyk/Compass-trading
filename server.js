@@ -68,6 +68,7 @@ export async function loadRoutes() {
     '/api/macro': (await import('./api/macro.js')).default,
     '/api/event': (await import('./api/event.js')).default,
     '/api/system': (await import('./api/system.js')).default,
+    '/api/verify': (await import('./api/verify.js')).default,
   };
 }
 
@@ -94,7 +95,8 @@ export function createHandler(routes, root = ROOT) {
       if (req.method === 'POST') {
         const chunks = [];
         let size = 0;
-        for await (const c of req) { size += c.length; if (size > 64 * 1024) { res.statusCode = 413; return res.end('{"error":"Too large"}'); } chunks.push(c); }
+        const limit = path === '/api/verify' ? 2 * 1024 * 1024 : 64 * 1024;
+        for await (const c of req) { size += c.length; if (size > limit) { res.statusCode = 413; return res.end('{"error":"Too large"}'); } chunks.push(c); }
         try { req.body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { req.body = {}; }
       }
       return routes[path](req, res);
