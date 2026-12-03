@@ -332,7 +332,6 @@ pre.code { background: var(--bg2); border-color: var(--line); color: var(--text2
 .grid4 { perspective: 1200px; }
 .words { perspective: 600px; }
 .words-track { transform: rotateX(18deg); transform-origin: 50% 100%; }
-.grid4 h3, .grid4 .ico { transform: translateZ(24px); }
 .grid4 article { transform-style: preserve-3d; }
 @media (prefers-reduced-motion: reduce) { .tilt, .reveal.in.tilt { transform: none; } }
 
@@ -370,3 +369,59 @@ pre.code { background: var(--bg2); border-color: var(--line); color: var(--text2
   .parts td { border: 0; padding: 0; width: auto !important; }
   .parts td:first-child { grid-column: 1 / -1; }
 }
+
+/* ---- Polish pass ---- */
+/* How it works: numbered, evenly padded cards */
+.grid4 { counter-reset: q; }
+.grid4 article, .grid4 article + article { padding: var(--s6) var(--s5); counter-increment: q; }
+.grid4 article::before { content: "0" counter(q); display: block; font-family: var(--mono); font-size: .75rem; color: var(--muted); letter-spacing: .1em; margin-bottom: var(--s5); }
+.grid4 article { transition: background var(--dur) var(--ease); }
+.grid4 article:hover { background: var(--bg2); }
+.grid4 .ico { margin-bottom: var(--s5); }
+@media (max-width: 1024px) { .grid4 article:nth-child(3) { padding-left: var(--s5); } }
+@media (max-width: 560px) { .grid4 article, .grid4 article + article { padding: var(--s5) 0; } .grid4 article:hover { background: transparent; } }
+
+/* What it catches */
+.catches-sec { padding: var(--s8) 0 var(--s7); border-top: 1px solid var(--line); scroll-margin-top: 88px; }
+.catches { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s4); }
+.catch { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: var(--s4); min-height: 0;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); color: var(--text2); font-weight: 400; cursor: pointer; }
+.catch:hover { border-color: var(--line2); }
+.catch svg { width: 100%; height: 110px; margin-bottom: var(--s3); background: linear-gradient(180deg, #0b0b0d, #070708); border-radius: var(--r-md); border: 1px solid var(--line); }
+.catch svg path { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.catch svg .bg { stroke: #3d3d42; stroke-width: 1; }
+.catch svg .hl { stroke: var(--accent); stroke-width: 2; }
+.catch svg .good { stroke: var(--good); stroke-width: 2; }
+.catch svg .cut { stroke: var(--muted); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.catch-tag { font-family: var(--mono); font-size: .6875rem; letter-spacing: .12em; text-transform: uppercase; color: var(--bad); border: 1px solid currentColor; border-radius: var(--r-pill); padding: 1px 8px; }
+.catch:last-child .catch-tag { color: var(--good); }
+.catch-title { font-size: 1.25rem; color: var(--text); letter-spacing: -.01em; }
+.catch-body { font-size: .875rem; color: var(--muted); line-height: 1.55; flex: 1; }
+.catch-go { font-size: .8125rem; color: var(--text); margin-top: var(--s2); opacity: .7; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.catch:hover .catch-go { opacity: 1; transform: translateX(3px); }
+@media (max-width: 1024px) { .catches { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .catches { grid-template-columns: 1fr; } }
+
+/* Code colours */
+pre.code .k { color: var(--accent); }
+pre.code .s { color: #a7f3d0; }
+pre.code .c { color: var(--muted); }
+
+/* Empty state */
+.empty { border: 1px dashed var(--line2); border-radius: var(--r-lg); padding: var(--s6); text-align: center; }
+.empty svg { width: 160px; height: 54px; margin: 0 auto var(--s3); display: block; }
+.empty .e-line { fill: none; stroke: var(--text2); stroke-width: 1.6; }
+.empty .e-dash { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 3 4; }
+.empty .e-dot { fill: var(--accent); }
+.empty p { margin: 4px auto; max-width: 52ch; }
+
+/* Footer */
+.vfoot-in { padding-top: var(--s8); }
+.fgrid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: var(--s6); padding-bottom: var(--s7); border-bottom: 1px solid var(--line); }
+.fgrid h3 { font-family: var(--mono); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 500; margin: 0 0 var(--s3); }
+.fgrid nav { display: flex; flex-direction: column; gap: 10px; }
+.fgrid nav a { color: var(--text2); text-decoration: none; width: fit-content; }
+.fgrid nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.vfoot .fine { font-size: .8125rem; max-width: 90ch; margin: var(--s5) 0 0; }
+.vfoot-in::after { content: "Compass"; display: block; font-size: clamp(4rem, 17vw, 15rem); font-weight: 500; letter-spacing: -.06em; line-height: .8; margin: var(--s7) 0 -0.08em; color: #18181b; user-select: none; }
+@media (max-width: 860px) { .fgrid { grid-template-columns: 1fr 1fr; } .fgrid > div:first-child { grid-column: 1 / -1; } }

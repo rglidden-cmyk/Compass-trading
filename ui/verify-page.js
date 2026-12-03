@@ -288,7 +288,7 @@ function bandSvg(b) {
 }
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
-  if (!all.length) { el.innerHTML = '<p class="muted">Nothing tracked yet. Check a strategy above, then choose "Track this strategy forward".</p>'; return; }
+  if (!all.length) { el.innerHTML = '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p></div>'; return; }
   const STATUS = { inside: ['Inside the expected band', 'pass'], above: ['Above the expected band', 'pass'], below: ['Below the expected band: investigate', 'fail'], 'too-early': ['Too early to judge (under 20 periods)', ''] };
   el.innerHTML = all.map((rec) => {
     const b = band(rec); const [st, cls] = STATUS[b.status];
@@ -339,6 +339,7 @@ function init() {
   });
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
     const s = sampleCsv(b.dataset.sample); fillMetaForm(s.meta); check({ csv: s.csv }, s.meta, 'sample');
+    if (b.closest('.catches')) document.getElementById('check').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => screenMany(await filesToItems(files), 'file'));
@@ -366,7 +367,7 @@ function init() {
   renderTracks();
   // 3D: the probability surface behind the hero, and cards that lean toward the pointer.
   startScene(document.getElementById('scene'));
-  tilt('.grid4 article, .hero-viz, .platforms', 6);
+  tilt('.grid4 article, .hero-viz, .platforms, .catch', 6);
 
   // Gentle reveal of sections as they scroll in.
   if ('IntersectionObserver' in window && !reduced()) {
