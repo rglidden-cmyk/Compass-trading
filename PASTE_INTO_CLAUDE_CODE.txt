@@ -1,0 +1,12 @@
+Read docs/SUPER_PROMPT.md and follow it exactly, phase by phase, from PHASE 0 to PHASE 9.
+It tells you to read docs/ALGO_IMPROVEMENT_PLAYBOOK.md first. Use it as the detailed manual for every item.
+
+Key rules:
+- Never print, log or commit my API keys.
+- Never tune on demo data, and label demo results SIMULATED.
+- Paper trading only; never place real orders.
+- Commit after every item and push after every two.
+- Stop starting new items at about 75% of a 5-hour window, then do the hand-off.
+
+Start with PHASE 1: run the tests, check whether real data is available, and record the baseline
+Quant League score before changing any code.
