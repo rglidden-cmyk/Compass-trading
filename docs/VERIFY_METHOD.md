@@ -14,7 +14,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    - out-of-sample excess return with a block-bootstrap 95% interval;
    - Newey–West t-statistic;
    - PSR, and the Deflated Sharpe for the number of trials;
-   - White's Reality Check across variants;
+   - White's Reality Check across variants, and Hansen's SPA test (studentised, and less easily swamped by
+     clearly bad variants);
    - calendar-year robustness and minimum backtest length.
 2. **PBO** (`stats.js pbo`), when variant columns exist: combinatorially symmetric cross-validation over 16 blocks
    (1,000 sampled splits, seeded).

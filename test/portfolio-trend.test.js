@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trendPortfolio, alignBars, fixedMix, summarize } from '../portfolio-trend.js';
+import { trendPortfolio, alignBars, fixedMix, summarize, shrinkCorr } from '../portfolio-trend.js';
 import { trending, randomWalk, lcg, gauss } from './helpers/synthetic.js';
 
 // Independent trending assets with different cycles (uncorrelated trends), plus one that starts later.
@@ -86,4 +86,12 @@ test('cross-sectional tilt: leans toward the stronger assets, without look-ahead
   assert.ok(share(tilted, 'D4') > share(flat, 'D4'));
   const cut = 1900, pre = trendPortfolio(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.slice(0, cut)])), { xsTilt: 0.5 });
   for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], tilted.weights[t]);
+});
+
+test('correlation shrinkage: short noisy windows shrink more than long ones', () => {
+  const r = lcg(5), mk = (L) => { const R = {}; const ids = ['a', 'b', 'c', 'd']; for (const id of ids) R[id] = [null, ...Array.from({ length: L }, () => 0.01 * gauss(r))]; return { R, ids }; };
+  const corr = ({ R, ids }, L) => ids.map((a) => ids.map((b) => { if (a === b) return 1; let sab = 0, saa = 0, sbb = 0; for (let t = 1; t <= L; t++) { sab += R[a][t] * R[b][t]; saa += R[a][t] ** 2; sbb += R[b][t] ** 2; } return sab / Math.sqrt(saa * sbb); }));
+  const s = mk(40), l = mk(2000);
+  const ls = shrinkCorr(s.R, s.ids, 1, 40, corr(s, 40)).lambda, ll = shrinkCorr(l.R, l.ids, 1, 2000, corr(l, 2000)).lambda;
+  assert.ok(ls > ll, `short ${ls} long ${ll}`);
 });

@@ -1,7 +1,32 @@
 # Progress log (read this first when resuming)
 
-Session continuity file required by the "Universal Intelligence Platform" directive (v3, §1.3 and §23.4). Newest
-entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
+Newest entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
+Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
+removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
+
+## 2026-12-03: Compass Verify, portfolio and research pass
+
+**State at stop:** `main` green: 85 unit tests, browser suites and the accessibility audit pass in CI.
+
+**Completed**
+- Repo cut down to Compass Verify (the checker), the algorithm, training scripts and startup docs.
+- Website: night editorial redesign (black canvas, large type, hairline rules, drifting word band) and a 3D layer:
+  a live probability-surface scene behind the hero (`ui/scene3d.js`, no libraries), pointer-driven 3D tilt on cards,
+  perspective word band. Reduced-motion users get a still frame.
+- Algorithm: `portfolio-trend.js`, a 25-ETF diversified trend portfolio (cluster weights, IDM with Schäfer–Strimmer
+  correlation shrinkage, portfolio vol target, two-way risk overlay, optional cross-sectional momentum tilt, costs,
+  caps, buffer). `npm run portfolio` trains on the first 70% of dates (4 trials counted) and judges once on the last 30%.
+- Checker: Hansen's SPA test reported next to White's Reality Check.
+- `docs/research/LITERATURE.md`: the papers behind Compass and what is used, optional or left out.
+- README rewritten.
+
+**Not done / needs the founder**
+- Real-data runs (`npm run train-quant`, `npm run holdout`, `npm run portfolio`) need Alpaca keys on the founder's
+  machine. Until then there is no real-data evidence for any of the algorithm changes.
+- GitHub repo description and topics must be set by hand (the API returned 403).
+- Buyer conversations; `[FOUNDER: ...]` gaps in the YC draft; lawyer questions.
+
+**Next:** paste the real-data outputs; then decide on carry and value signals, which need yield or futures data.
 
 ## 2026-12-02 (evening): Quant v3 smoothing + super prompt
 
@@ -224,9 +249,3 @@ run `npm run train-quant` and `npm run holdout` on the founder's machine, then t
   (it runs in CI).
 - **CI history:** the accessibility audit had failed on every run since it was added (terminal header buttons under
   24 px). It was fixed before the cut, and the old screens are now gone.
-
-## Diversified trend portfolio (new)
-
-`npm run portfolio` runs the 25-ETF trend portfolio (`portfolio-trend.js`) on real data: it picks a 10% or 12% volatility target on the first 70% of dates, then judges it once on the last 30% against 60/40, equal weight and SPY. It also reports an aggressive paper-only setting aimed at ~30% a year, with its drawdown. Results count as evidence only on real data and only the first holdout run.
-
-The portfolio now has a risk overlay: it estimates the whole book's volatility from past data only and scales it toward the target (down when assets start moving together, up when the book is too sparse), never past 100% invested unless borrowing is chosen. Tested on synthetic data only so far.

@@ -5,6 +5,7 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
+import { startScene, tilt } from './scene3d.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -162,6 +163,7 @@ function reportHtml(rep) {
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${Number.isFinite(s.minBacktestYears) ? num(s.minBacktestYears, 1) : '∞'}</td></tr>
       ${s.realityCheckP != null ? `<tr><td>Reality Check p (best of the versions)</td><td class="n">${num(s.realityCheckP, 3)}</td></tr>` : ''}
+      ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}
     </tbody></table></div>
     <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
@@ -360,6 +362,10 @@ function init() {
   $('#trackList').addEventListener('click', onTrackAction);
   $('#trackList').addEventListener('change', onTrackFile);
   renderTracks();
+  // 3D: the probability surface behind the hero, and cards that lean toward the pointer.
+  startScene(document.getElementById('scene'));
+  tilt('.grid4 article, .hero-viz, .platforms', 6);
+
   // Gentle reveal of sections as they scroll in.
   if ('IntersectionObserver' in window && !reduced()) {
     const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -10% 0px' });

@@ -219,6 +219,7 @@ export function verify(input, meta = {}) {
       pbo: pboRes ? pboRes.pbo : null, robustShare: rep.robustShare,
       minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,
       realityCheckP: rep.realityCheck?.p ?? null,
+      spaP: rep.realityCheck?.spa?.p ?? null,
     },
     costs: costSensitivity(r, ppy, cleanMeta.turnoverPerYear),
     evidence: rep,

@@ -1,82 +1,163 @@
 # Compass Verify
 
-**Separate skill from luck in trading strategies.** Compass Verify checks a strategy's returns and tells you whether
-the edge is real, or whether it's the luckiest of many tries, a look-ahead bug, bad data, or just the market. It's
-built for firms that fund, list or promote traders (prop firms, strategy marketplaces, copy-trading apps, trading
-communities, AI strategy tools), and anyone can use it free to check their own backtest.
+[![test](https://github.com/rglidden-cmyk/Compass-trading/actions/workflows/test.yml/badge.svg)](https://github.com/rglidden-cmyk/Compass-trading/actions/workflows/test.yml)
+![licence](https://img.shields.io/badge/licence-MIT-black)
+![node](https://img.shields.io/badge/node-22%2B-black)
+![dependencies](https://img.shields.io/badge/runtime%20deps-0-black)
 
-> Beta · research only, not investment advice · Node 22, no build step, no runtime dependencies · tests run on every push
+**Separate skill from luck before you fund a trader.**
 
-## What it does
+Most backtests are the best of many tries. Compass Verify checks a strategy's returns and tells you whether the edge is
+real, or whether it comes from luck, a look-ahead bug, bad data, trading costs or simply the market going up.
 
-- **Check one strategy:** drop a CSV of dates and returns. You get:
-  - a verdict: Verified, Promising, Unproven, Likely overfit, Data problem or Underperforming;
-  - a 0–100 skill score with a public formula, and the reasons behind both;
-  - look-ahead and data flags, the Deflated Sharpe for every version tried, and the probability of backtest
-    overfitting (PBO);
-  - cost sensitivity, and what would make the case more convincing.
-- **Screen many:** batch-check up to 200 strategies against your own pass rules, ranked, with reasons, and exported
-  to CSV.
-- **Track forward:** register a strategy and append live results to a tamper-evident hash chain, compared with what
-  the backtest implied.
-- **API:** `POST /api/verify` (single or batch) with API keys, plus signed "Verified by Compass" badges.
-- **Python:** `clients/python`: `from compass_verify import verify`.
+It's built for firms that fund, list or promote traders: prop firms, strategy marketplaces, copy-trading apps and trading
+communities. Anyone can use it free to check their own backtest.
 
-Files are processed in the browser and never uploaded. No analytics, no cookies.
-Method: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md) · API: [docs/api/openapi.yaml](docs/api/openapi.yaml).
+> Beta. Research and paper trading only, not investment advice. Files are processed in your browser and never uploaded.
+> No analytics, no cookies.
+
+## Contents
+
+- [Quick start](#quick-start)
+- [What it checks](#what-it-checks)
+- [Using it](#using-it)
+- [The Compass algorithm](#the-compass-algorithm)
+- [How we keep results honest](#how-we-keep-results-honest)
+- [Repository map](#repository-map)
+- [Tests](#tests)
+- [Docs](#docs)
 
 ## Quick start
 
+You need [Node.js 22 or newer](https://nodejs.org).
+
 ```
+git clone https://github.com/rglidden-cmyk/Compass-trading.git
+cd Compass-trading
 npm install
-npm start            # then open http://localhost:3000
+npm start
 ```
 
-If `git pull` ever fails, run `npm run sync`. It backs up anything local, matches GitHub, and never touches `.env`.
+Then open **http://localhost:3000**. Press `Ctrl + C` in the terminal to stop it.
 
-## The quant algorithm (Quant Ensemble v3 / v3.1)
+Already have the repo? Run `npm run sync` to get the newest version. It backs up anything local first and never
+touches `.env`.
 
-The repository also contains Compass's own systematic trend algorithm and the tools to improve it honestly. These
-need Alpaca keys in `.env` (copy `.env.example`).
+## What it checks
+
+| Question | How Compass answers it |
+| --- | --- |
+| **Is it luck?** | Deflated Sharpe ratio (corrects for every version tried), probability of backtest overfitting (PBO), White's Reality Check and Hansen's SPA test, minimum backtest length. |
+| **Did it peek?** | Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, gains that match the same day's move. |
+| **Does it survive costs?** | The result at 0, 5, 10 and 20 basis points per trade, from the stated turnover. |
+| **Is it just the market?** | Returns against a benchmark and a factor regression. |
+| **Does it hold up forward?** | Register it, then add live results. Each row extends a hash chain, so the record can't be edited without it showing. |
+
+Every report gives a verdict (Verified, Promising, Unproven, Likely overfit, Data problem or Underperforming), a 0–100
+skill score with a published formula, and the reasons behind both. The full method is in
+[docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
+
+## Using it
+
+**In the browser.** Drop a CSV of dates and returns, or try one of the samples. Practice files are in
+[`examples/`](examples/).
+
+**Screen many at once.** Upload up to 200 strategies, set your own pass rules, and export the ranked results to CSV.
+
+**API.** `POST /api/verify` (single or batch), with API keys and signed "Verified by Compass" badges. See
+[docs/api/openapi.yaml](docs/api/openapi.yaml).
+
+```
+curl -X POST http://localhost:3000/api/verify \
+  -H "content-type: application/json" \
+  -d '{"dates": ["2024-01-02", "..."], "returns": [0.004, "..."], "trials": 12}'
+```
+
+**Python.** In [`clients/python`](clients/python):
+
+```python
+from compass_verify import verify
+report = verify(df["returns"], trials=12)
+```
+
+**Command line.** `npm run evidence -- returns.csv --trials 20`
+
+## The Compass algorithm
+
+The repository also holds Compass's own trend-following research system, used to test the checker on itself.
+It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 
 | Command | What it does |
 | --- | --- |
-| `npm run train-quant` | Tries improvements on the oldest 70% of each ETF's history only, and keeps only those that help on most symbols. Every attempt is counted in `research/trials.json`. |
-| `npm run holdout` | Judges the trained version **once** on the newest 30%, against 10 published quant playbooks (the Quant League). |
-| `npm run league` | The Quant League on any symbols: `npm run league -- SPY TLT GLD --challenger quantEnsemble31`. |
+| `npm run train-quant` | Tunes Quant Ensemble v3.1 on the oldest 70% of each ETF's history only. Every attempt is logged. |
+| `npm run holdout` | Judges it **once** on the newest 30% against 10 published quant playbooks (the Quant League). |
+| `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
+| `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
-| `npm run evidence -- returns.csv --trials 20` | The evidence report on any returns file, from the command line. |
 
-Manual: [docs/ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md). Formulas:
-[docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md).
+**What the portfolio does** (`portfolio-trend.js`), with the research behind each step:
 
-## Tests
+1. **Trend signals on each asset** at several speeds. Time-series momentum: Moskowitz, Ooi & Pedersen (2012); Hurst,
+   Ooi & Pedersen (2017).
+2. **Diversify by correlation clusters**, with correlations shrunk toward their average to cut noise (Schäfer &
+   Strimmer 2005; Ledoit & Wolf 2004).
+3. **Target portfolio volatility** with a risk overlay that cuts risk when assets start moving together and adds it
+   when the book is too thin, never past 100% invested (Moreira & Muir 2017; Barroso & Santa-Clara 2015).
+4. **Optional cross-asset momentum tilt** toward the strongest assets (Asness, Moskowitz & Pedersen 2013). Training
+   decides whether it is switched on.
+5. **Costs, caps and a no-trade buffer** so small changes don't trigger trades.
 
-`npm test` runs the unit tests and `npm run test:ui` runs the browser tests (Playwright; the accessibility audit
-needs `npm install` for axe-core). GitHub Actions runs both, plus the Python client tests.
+The full map of papers, and what is used, optional or left out with reasons, is in
+[docs/research/LITERATURE.md](docs/research/LITERATURE.md).
 
-## Company docs
+> There are no real-data results in this README yet. Results on simulated data only check the code. Real evidence
+> comes from running `npm run portfolio` and `npm run holdout` with market data, once.
 
-The YC draft, buyer discovery plan, pricing hypotheses and lawyer questions are in [docs/startup/](docs/startup/).
-Progress and next steps: [docs/PROGRESS.md](docs/PROGRESS.md).
+## How we keep results honest
 
-## Layout
+- **Train on the past, test once on the future.** Tuning uses the first 70% of history; the last 30% is judged once
+  and recorded in `research/holdouts.json`. Re-running a holdout is refused unless forced, and forced runs are marked.
+- **Count every try.** Every variant is logged in `research/trials.json` and fed into the Deflated Sharpe.
+- **Fixed universe.** The 25 ETFs in `research/universe.json` were chosen before seeing results.
+- **Simulated means simulated.** Demo data is labelled SIMULATED everywhere and is never used for tuning.
+- **No real orders.** Compass never places trades. Research and paper trading only.
+
+## Repository map
 
 | Path | Contents |
 | --- | --- |
-| `index.html`, `verify.css`, `ui/` | The checker page |
-| `verify.js`, `verify.worker.js`, `cloud.js`, `track.js` | Verification engine, worker, outcome cloud, forward tracking |
-| `validate.js`, `stats.js`, `risk.js` | Evidence report and statistics (PSR, DSR, bootstrap, Reality Check, PBO) |
-| `api/verify.js` | The API (`server.js` serves it locally; Vercel deploys it as a function) |
-| `quant.js`, `quant31.js`, `strategies.js`, `league.js` | The algorithm, the backtester and the Quant League |
-| `scripts/` | Training, holdout, research, league, evidence and sync commands |
-| `clients/python/` | Python client (not published) |
-| `research/` | Fixed universe, trials ledger, and dated results |
+| `index.html`, `verify.css`, `ui/` | The website (Verify page, 3D hero scene, samples) |
+| `verify.js`, `verify.worker.js`, `cloud.js`, `track.js` | Verification engine, background worker, outcome cloud, forward tracking |
+| `validate.js`, `stats.js`, `risk.js` | Statistics: PSR, Deflated Sharpe, bootstrap, Reality Check, SPA, PBO |
+| `api/verify.js`, `server.js` | The API (Vercel function) and local server |
+| `quant.js`, `quant31.js`, `portfolio-trend.js` | The algorithm and the diversified portfolio |
+| `strategies.js`, `league.js` | Backtester and the Quant League |
+| `scripts/` | Training, holdout, portfolio, research, league, evidence and sync commands |
+| `clients/python/` | Python client |
+| `research/` | Fixed universe, trials ledger, holdout records |
+| `examples/` | Practice CSV files |
+| `docs/` | Method, API, research, startup docs |
 
-MIT licence. Past results do not predict future results.
+## Tests
 
-## Diversified trend portfolio (new)
+```
+npm test          # unit tests (statistics, engine, algorithm, API)
+npm run test:ui   # browser tests with Playwright, including an accessibility audit
+```
 
-`npm run portfolio` runs the 25-ETF trend portfolio (`portfolio-trend.js`) on real data: it picks a 10% or 12% volatility target on the first 70% of dates, then judges it once on the last 30% against 60/40, equal weight and SPY. It also reports an aggressive paper-only setting aimed at ~30% a year, with its drawdown. Results count as evidence only on real data and only the first holdout run.
+GitHub Actions runs both on every push, plus the Python client tests.
 
-The portfolio now has a risk overlay: it estimates the whole book's volatility from past data only and scales it toward the target (down when assets start moving together, up when the book is too sparse), never past 100% invested unless borrowing is chosen. Tested on synthetic data only so far.
+## Docs
+
+| Doc | What's in it |
+| --- | --- |
+| [VERIFY_METHOD.md](docs/VERIFY_METHOD.md) | How verdicts and the skill score are computed |
+| [research/LITERATURE.md](docs/research/LITERATURE.md) | The research behind Compass |
+| [ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md) | How to improve the algorithm without fooling yourself |
+| [engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md) | Algorithm formulas |
+| [PROGRESS.md](docs/PROGRESS.md) | What's done and what's next |
+| [startup/](docs/startup/) | YC draft, buyer discovery, pricing, legal checklist |
+
+## Licence
+
+MIT. Past results do not predict future results. Nothing here is investment advice.

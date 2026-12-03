@@ -196,3 +196,13 @@ test('share summaries carry the verdict and numbers, never the returns, and reje
   assert.equal(evil.strategy.length, 80);
   assert.equal(evil.excess, null);
 });
+
+test('Hansen SPA: a real edge gets a small p; pure noise does not', async () => {
+  const { spaTest } = await import('../stats.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const mk = (r, mu) => Array.from({ length: 1500 }, () => mu + 0.01 * gauss(r));
+  const a = lcg(3), b = lcg(5);
+  const edge = spaTest([mk(a, 0.0015), mk(a, 0), mk(a, -0.001)]), noise = spaTest([mk(b, 0), mk(b, 0), mk(b, 0)]);
+  assert.ok(edge.p < 0.05, `edge p ${edge.p}`);
+  assert.ok(noise.p > 0.05, `noise p ${noise.p}`);
+});

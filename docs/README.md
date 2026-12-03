@@ -5,6 +5,7 @@
 | Progress, checkpoint and next steps | [PROGRESS.md](PROGRESS.md) |
 | How verdicts and the skill score are computed | [VERIFY_METHOD.md](VERIFY_METHOD.md) |
 | API reference | [api/openapi.yaml](api/openapi.yaml) |
+| The research behind Compass | [research/LITERATURE.md](research/LITERATURE.md) |
 | The quant algorithm: formulas | [engineering/QUANT_METHODOLOGY.md](engineering/QUANT_METHODOLOGY.md) |
 | The quant algorithm: how to improve it honestly | [ALGO_IMPROVEMENT_PLAYBOOK.md](ALGO_IMPROVEMENT_PLAYBOOK.md) |
 | YC application draft | [startup/YC_APPLICATION_DRAFT.md](startup/YC_APPLICATION_DRAFT.md) |

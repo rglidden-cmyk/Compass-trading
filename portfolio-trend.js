@@ -91,7 +91,8 @@ export function trendPortfolio(series, opt = {}) {
           const wi = new Array(live.length).fill(0);
           for (const g of cl) for (const k of g) wi[k] = 1 / cl.length / g.length;
           let q = 0;
-          for (let i = 0; i < live.length; i++) for (let j = 0; j < live.length; j++) q += wi[i] * wi[j] * Math.max(0, M[i][j]);
+          const S = shrinkCorr(R, live, Math.max(1, t - p.window + 1), t, M).M; // steadier IDM
+          for (let i = 0; i < live.length; i++) for (let j = 0; j < live.length; j++) q += wi[i] * wi[j] * Math.max(0, S[i][j]);
           inst = { ids: live, w: Object.fromEntries(live.map((id, k) => [id, wi[k]])), idm: q > 0 ? Math.min(2.5, 1 / Math.sqrt(q)) : 1 };
           lastFit = t;
         }
@@ -143,6 +144,25 @@ export function trendPortfolio(series, opt = {}) {
   const rets = []; for (let t = s + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
   const years = Math.max(1e-9, (T - 1 - s) / YEAR);
   return { dates, ids, curve, weights, start: s, turnoverPerYear: traded / years, metrics: summarize(rets) };
+}
+
+/**
+ * Shrink a correlation matrix toward its average off-diagonal correlation with the analytic intensity of
+ * Schäfer & Strimmer (2005) (the correlation form of Ledoit & Wolf 2004). Less noise means a steadier IDM.
+ */
+export function shrinkCorr(R, ids, from, to, M) {
+  const n = ids.length; if (n < 3) return { M, lambda: 0 };
+  const Z = ids.map((id) => { const x = []; for (let t = from; t <= to; t++) x.push(R[id][t] ?? 0); const m = x.reduce((a, b) => a + b, 0) / x.length; const sd = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1)) || 1; return x.map((v) => (v - m) / sd); });
+  const L = Z[0].length;
+  let bar = 0, cnt = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { bar += M[i][j]; cnt++; } bar /= cnt;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    let wm = 0; for (let t = 0; t < L; t++) wm += Z[i][t] * Z[j][t]; wm /= L;
+    let q = 0; for (let t = 0; t < L; t++) q += (Z[i][t] * Z[j][t] - wm) ** 2;
+    num += (L / (L - 1) ** 3) * q; den += (M[i][j] - bar) ** 2;
+  }
+  const lambda = den > 0 ? Math.min(1, Math.max(0, num / den)) : 1;
+  return { M: M.map((row, i) => row.map((c, j) => (i === j ? 1 : lambda * bar + (1 - lambda) * c))), lambda };
 }
 
 function exAnteVol(R, w, ids, t, L) {

@@ -169,6 +169,40 @@ export function realityCheck(excess, opt = {}) {
 }
 
 /**
+ * Hansen's test for Superior Predictive Ability (Hansen 2005). Like White's Reality Check, but each variant's lead is
+ * studentised, and clearly bad variants are left out of the null (they can no longer make the best look like luck).
+ * excess: K arrays of excess returns. T = max(0, max_k √n·d̄_k/ω_k). Bootstrap with the consistent recentring
+ * g_k = d̄_k · 1{√n·d̄_k/ω_k ≥ −√(2 ln ln n)}. Returns { p, T, K, n } (p = share of T*_b ≥ T).
+ */
+export function spaTest(excess, opt = {}) {
+  const { B = 500, block = 20, seed = 17 } = opt;
+  const K = excess.length, n = Math.min(...excess.map((x) => x.length));
+  if (!K || n < 40) return null;
+  const xs = excess.map((x) => x.slice(-n));
+  const means = xs.map((x) => mean(x));
+  const rand = rng(seed);
+  const boots = Array.from({ length: K }, () => new Float64Array(B));
+  for (let b = 0; b < B; b++) {
+    const idx = new Array(n);
+    let i = Math.floor(rand() * n);
+    for (let t = 0; t < n; t++) { idx[t] = i; i = rand() < 1 / block ? Math.floor(rand() * n) : (i + 1) % n; }
+    for (let k = 0; k < K; k++) { let s = 0; for (let t = 0; t < n; t++) s += xs[k][idx[t]]; boots[k][b] = Math.sqrt(n) * (s / n - means[k]); }
+  }
+  // ω_k: bootstrap standard deviation of √n·(d̄*_k − d̄_k).
+  const omega = boots.map((z) => { let m = 0; for (const v of z) m += v; m /= B; let q = 0; for (const v of z) q += (v - m) ** 2; return Math.sqrt(q / Math.max(1, B - 1)) || 1e-12; });
+  const T = Math.max(0, ...means.map((m, k) => (Math.sqrt(n) * m) / omega[k]));
+  const thr = -Math.sqrt(2 * Math.log(Math.log(n)));
+  const g = means.map((m, k) => ((Math.sqrt(n) * m) / omega[k] >= thr ? m : 0));
+  let exceed = 0;
+  for (let b = 0; b < B; b++) {
+    let tb = 0;
+    for (let k = 0; k < K; k++) tb = Math.max(tb, (boots[k][b] + Math.sqrt(n) * (means[k] - g[k])) / omega[k]);
+    if (tb >= T) exceed++;
+  }
+  return { p: exceed / B, T, K, n, samples: B };
+}
+
+/**
  * Probability of Backtest Overfitting via combinatorially symmetric cross-validation (Bailey, Borwein,
  * López de Prado & Zhu 2017). M: T rows (periods) × N columns (variants) of returns. The rows are cut into S equal
  * blocks; for each way of choosing S/2 blocks as in-sample (all C(S, S/2) when ≤ maxCombos, else a seeded sample),

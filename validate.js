@@ -4,7 +4,7 @@
 // Reality Check across the variants, calendar-year robustness, and the same evidence labels as Strategy Lab.
 // Pure: no DOM, no network. Used by the EVID panel (in the worker) and by scripts/evidence.mjs.
 import { riskReport, PERIODS, mean } from './risk.js';
-import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck } from './stats.js';
+import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck, spaTest } from './stats.js';
 import { normInv } from './stats.js';
 
 export const MAX_ROWS = 20000;
@@ -270,7 +270,7 @@ export function evidenceReport(parsed, opt = {}) {
   if (variants.length) {
     const ex = [r, ...variants.map((v) => v.r)].map((x) => x.slice(m).map((v, i) => v - rbO[i]));
     rc = realityCheck(ex, { seed: opt.seed ?? 13, block });
-    if (rc) { rc.names = [strategy.name, ...variants.map((v) => v.name)]; rc.bestMeanAnnual *= ppy / PERIODS; }
+    if (rc) { rc.names = [strategy.name, ...variants.map((v) => v.name)]; rc.bestMeanAnnual *= ppy / PERIODS; rc.spa = spaTest(ex, { seed: (opt.seed ?? 13) + 4, block }); }
   }
   // What it would take: minimum backtest length for this Sharpe and trial count, and holdout needed for t = 1.96.
   const oosSharpe = oos.sharpe;
@@ -329,6 +329,7 @@ export function formatReport(rep) {
     lines.push(`Factor-adjusted alpha: ${p(f.alphaAnnual)} a year (t = ${f.alphaT.toFixed(2)}), R² ${f.r2.toFixed(2)}; loadings ${f.loadings.map((l) => `${l.factor} ${l.beta.toFixed(2)} (t ${l.t.toFixed(1)})`).join(', ')}.`);
   }
   if (rep.realityCheck) lines.push(`White's Reality Check over ${rep.realityCheck.K} variants: best is "${rep.realityCheck.names[rep.realityCheck.best]}", p = ${rep.realityCheck.p.toFixed(3)}${rep.realityCheck.p < 0.05 ? ' (unlikely to be luck from trying them all)' : ' (could be luck from trying them all)'}`);
+  if (rep.realityCheck?.spa) lines.push(`Hansen's SPA test (stricter about weak variants): p = ${rep.realityCheck.spa.p.toFixed(3)}`);
   if (rep.warnings.length) lines.push('', 'Warnings:', ...rep.warnings.map((w) => `  ! ${w}`));
   lines.push('', 'Historical analysis of the returns you supplied. Not a forecast and not investment advice.');
   return lines.join('\n');
