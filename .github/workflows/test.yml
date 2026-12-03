@@ -22,9 +22,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install playwright
-      - run: python -m playwright install --with-deps chromium
+      # GitHub's Ubuntu runners ship Google Chrome, so use it instead of downloading a browser (that took ~13 minutes).
+      # Falls back to Playwright's own Chromium only if Chrome is missing.
       - name: Browser suites (including accessibility)
-        run: CHROME="$(python -c 'from playwright.sync_api import sync_playwright as p; s=p().start(); print(s.chromium.executable_path); s.stop()')" npm run test:ui
+        run: |
+          if command -v google-chrome >/dev/null; then export CHROME="$(command -v google-chrome)"; else
+            python -m playwright install --with-deps chromium
+            export CHROME="$(python -c 'from playwright.sync_api import sync_playwright as p; s=p().start(); print(s.chromium.executable_path); s.stop()')"; fi
+          npm run test:ui
   python-client:
     runs-on: ubuntu-latest
     timeout-minutes: 10
