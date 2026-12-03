@@ -255,7 +255,7 @@ button.link { color: var(--text); }
 /* Drifting word band */
 .words { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; padding: var(--s5) 0; margin: var(--s6) calc(50% - 50vw); width: 100vw; }
 .words-track { display: flex; gap: var(--s7); width: max-content; animation: drift 60s linear infinite; }
-.words span { font-size: clamp(2rem, 5vw, 4rem); font-weight: 300; letter-spacing: -.03em; color: #3a3a3e; white-space: nowrap; }
+.words span { font-size: clamp(2rem, 5vw, 4rem); font-weight: 300; letter-spacing: -.03em; color: #6b6b70; white-space: nowrap; }
 .words span:nth-child(3n+1) { color: var(--text); }
 .words span:nth-child(7n+3) { color: var(--accent); }
 @keyframes drift { to { transform: translateX(-50%); } }
