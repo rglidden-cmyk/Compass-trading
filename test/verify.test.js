@@ -119,3 +119,14 @@ test('shallow-drawdown flag: a sorted (too smooth) path is flagged, a random ord
   assert.ok(dataFlags(dates, smooth).some((f) => f.id === 'drawdown-shallow'));
   assert.ok(!dataFlags(dates, r).some((f) => f.id === 'drawdown-shallow'));
 });
+
+test('pennies flag: frequent small wins with rare large losses is called tail risk, not look-ahead', async () => {
+  const { dataFlags } = await import('../verify.js');
+  const { lcg } = await import('./helpers/synthetic.js');
+  const g = lcg(31);
+  const r = Array.from({ length: 800 }, () => (g() < 0.9 ? 0.002 + 0.001 * g() : -0.02 - 0.03 * g()));
+  const dates = Array.from({ length: 800 }, (_, i) => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10));
+  const ids = dataFlags(dates, r).map((f) => f.id);
+  assert.ok(ids.includes('pennies'));
+  assert.ok(!ids.includes('win-rate'));
+});

@@ -64,7 +64,15 @@ export function dataFlags(dates, r, opts = {}) {
   const active = r.filter((x) => x !== 0);
   if (active.length >= 50) {
     const win = active.filter((x) => x > 0).length / active.length;
-    if (win > 0.8) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
+    // 3b. "Picking up pennies": many small wins, rare large losses (martingale, grid, averaging down, short options).
+    // A high win rate with strongly negative skew is a tail-risk profile, not look-ahead: say that instead.
+    const g = active.filter((x) => x > 0), l = active.filter((x) => x < 0);
+    const am = mean(active), asd = sd(active);
+    const skew = asd > 0 ? active.reduce((a, x) => a + ((x - am) / asd) ** 3, 0) / active.length : 0;
+    const ratio = g.length && l.length ? -mean(l) / mean(g) : 0, worst = l.length ? -Math.min(...l) : 0;
+    if (win > 0.6 && skew < -1 && ratio > 2.5) {
+      flags.push({ id: 'pennies', level: 'warning', text: `${Math.round(win * 100)}% of periods are gains, but the average loss is ${ratio.toFixed(1)}× the average gain and returns are strongly skewed to the downside (skew ${skew.toFixed(1)}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost ${(worst * 100).toFixed(1)}%. Sharpe understates this risk; size it by the worst loss, not by volatility.` });
+    } else if (win > 0.8) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
     else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of active periods are gains, which is unusually high.` });
   }
   // 4. Smoothed returns: strong positive autocorrelation suggests stale marks or smoothing, which flatters Sharpe.

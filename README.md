@@ -48,7 +48,7 @@ touches `.env`.
 | Question | How Compass answers it |
 | --- | --- |
 | **Is it luck?** | Deflated Sharpe ratio (corrects for every version tried), probability of backtest overfitting (PBO), White's Reality Check and Hansen's SPA test, the haircut Sharpe (the reported Sharpe after correcting for tries), minimum backtest length, and the track record needed to be 95% sure the edge is real. |
-| **Did it peek?** | Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, gains that match the same day's move, and drawdowns too shallow to be believable for the returns shown. |
+| **Did it peek?** | Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, gains that match the same day's move, drawdowns too shallow to be believable for the returns shown, and martingale-style "small wins, rare big losses" profiles. |
 | **Does it survive costs?** | The result at 0, 5, 10 and 20 basis points per trade, from the stated turnover. |
 | **Is it just the market?** | Returns against a benchmark and a factor regression. |
 | **Does it hold up forward?** | Register it, then add live results. Each row extends a hash chain, so the record can't be edited without it showing. |
