@@ -1,5 +1,5 @@
-COMPASS SUPER PROMPT (one prompt for everything): train the algorithm, turn Compass into a YC-ready product,
-and give it a world-class 3D design.
+COMPASS SUPER PROMPT (one prompt for everything): train the algorithm, turn Compass into a YC-ready strategy-
+verification product for firms that fund or list traders, and give it a world-class 3D design.
 Paste this into Claude Code, opened in the compass-trading folder. It runs until my usage runs out (it may stop
 suddenly, with no warning). If a previous session already did some of this, continue from its checkpoint.
 
@@ -32,6 +32,9 @@ HARD RULES
 - Never write files into the working folder at runtime (Vercel is read-only). Log hashed visitor ids, never IPs.
 - Keep every existing feature working: terminal, counsel, ASK (Groq), Strategy Lab, Portfolio Lab, Quant League,
   evidence report.
+- "Verified" never means "will make money". Every verification report and badge says: past results don't
+  predict future results; research and paper trading only; not investment advice; Compass verifies the data
+  it was given.
 
 ALGORITHM HONESTY RULES (these make "better" real, not luck)
 - Never tune on DEMO (simulated) data. Label any demo result "SIMULATED DATA: NOT EVIDENCE".
@@ -124,53 +127,81 @@ Read playbook Parts 1.3, 1.4, 3, 5 (Sprints 0–5, 7) and Appendices A–D first
 2.7 Validation: pbo() (CSCV) in stats.js with tests (playbook 4.6), shown in the research report and EVID. Push.
 
 ############################################################################################################
-# 3. MAKE IT A YC-READY PRODUCT: "the honesty layer for quant coders" (≈1.5 hours)
+# 3. MAKE IT A YC-READY PRODUCT: "strategy verification for firms that fund or list traders" (≈2 hours)
 ############################################################################################################
-Positioning: "Most backtests lie. Compass tells quant coders whether their strategy's edge is real: no look-ahead,
-costs included, corrected for how many versions they tried, and ranked against the classic published
-strategies." The terminal, counsel and algorithm become the "Pro workspace" behind this front door.
+WHY THIS ANGLE: "is my backtest real?" tools for individual traders already exist (falsify-quant on PyPI, free
+TradingView PBO calculators, StrategyQuant robustness tests), and individuals pay little. The buyer with money and
+a painful problem is a BUSINESS that must decide which traders or strategies to fund, list or promote:
+  - prop trading firms and funded-trader programs (which applicants have real skill vs lucky runs?);
+  - strategy marketplaces and copy-trading apps (which listed strategies are overfit or misleading?);
+  - trading-education and signal communities (verify claims before promoting them);
+  - AI strategy-generation tools (verify every generated strategy before showing it to users).
+POSITIONING: "Compass verifies trading strategies. Firms that fund, list or promote traders use Compass to separate
+skill from luck: no look-ahead, costs included, corrected for how many tries, compared with classic strategies,
+and followed forward in paper trading to build a track record that's hard to fake."
+The terminal, counsel and algorithm become the "Pro workspace"; the individual "check my backtest" page becomes
+the free top of the funnel that feeds the verification product.
 
-3.1 Front door (index.html): "Is your backtest real?"
-  - One big "Drop your returns CSV" area (drag-and-drop plus file picker) and "Try a sample", which loads one
-    honest and one overfit example, both clearly labelled.
-  - The four checks in plain words, and an "Open the Pro workspace" link.
-  - Browser test.
-3.2 Forgiving CSV import (validate.js plus a preview):
-  - Reads daily returns (decimal or %), equity curves, and trade lists (converted to daily).
-  - Auto-detects pandas, QuantConnect, TradingView strategy tester, Backtrader and generic Date,Return exports,
-    with fixtures in test/fixtures/ and a test for each.
-  - The preview flags gaps, duplicates and >50% daily moves, with fix-it hints.
-  - Asks: "How many versions did you try?" and "When did you stop tuning?" (one-line explanations).
-  - CSVs are processed in the browser and never stored on the server by default.
-3.3 Verdict page (build on ui/evidence-view.js):
-  - A plain-English verdict with the 3 reasons that drove it.
-  - Deflated Sharpe, PBO, bootstrap interval, costs at 0/5/10/20 bps, minimum backtest length, and the Quant
-    League rank when a symbol is given.
-  - "What would make this more convincing".
-  - A clean public evidence card (summary only, with the "Compass never saw the code" disclaimer), a README
-    badge (SVG), and PDF/JSON/Markdown export.
-  - Browser test for upload → verdict → share.
-3.4 Python client: clients/python/compass_evidence/.
-  - A one-file module using only numpy and pandas: `report(series, trials=20)` plus a CLI
-    `compass-evidence returns.csv --trials 20 --holdout 2023-01-01`.
-  - pytest tests, a README with a 3-line quickstart, and pyproject.toml.
-  - DO NOT publish. Also prepare `npx compass-evidence` via the package.json bin field (DO NOT publish).
-3.5 API: POST /api/evidence (CSV or JSON in, report JSON out), with a size limit and rate limit, no storage, and
-    tests.
-3.6 Activation metrics with the existing productmetrics.js (anonymous; never send CSV content):
-  - Track visit → upload/sample → verdict → share/export → return within 7 days.
-  - North star: weekly users who get a verdict on their OWN data. Show it in founder metrics.
-  - First-value time under 2 minutes, measured in a browser test.
-  - A one-question "Was this useful?" after the verdict.
-3.7 Startup docs (honest drafts, with [FOUNDER: ...] gaps):
-  - docs/startup/YC_APPLICATION_DRAFT.md, with a 1-minute demo-video script.
-  - docs/startup/USER_FINDING_PLAN.md: a 14-day plan for 10 conversations and 10 weekly users, with draft posts
-    and DMs (NEVER sent) that respect each community's rules, and a 5-question interview script.
-  - docs/startup/PRICING_PLAN.md (prices are hypotheses).
-  - Refreshed COMPETITIVE_ANALYSIS.md (QuantConnect, TradingView, vectorbt, QuantStats/pyfolio, Portfolio
-    Visualizer, Composer; fair about what each does better).
-  - docs/startup/LEGAL_CHECKLIST.md: questions for a lawyer only (investment-advice risk, data licences,
-    privacy, terms).
+3.1 Verification engine (the core, reused everywhere), as verify.js plus tests:
+  - Input: a strategy's returns (CSV/JSON) with metadata: trials claimed, holdout date, instrument(s), costs
+    assumed, live-or-backtest flag.
+  - Output: a structured VERIFICATION REPORT: verdict (Verified / Promising / Unproven / Likely overfit / Data
+    problem) and the reasons, plus Deflated Sharpe, PBO when variants are given, bootstrap interval, cost
+    sensitivity, minimum track length, look-ahead and data-quality flags (gaps, duplicates, impossible returns,
+    returns that don't match the stated instrument's prices when a symbol is given), the Quant League rank, and a
+    "skill score" 0–100 with its exact formula documented.
+  - Deterministic: the same input gives the same report (seeded bootstrap), with a report id = hash of the inputs
+    and the engine version.
+  - Tests for each verdict path, with synthetic fixtures (an honest strategy, an overfit one, one with
+    look-ahead, one with bad data).
+3.2 Batch screening for firms (the B2B product):
+  - Upload MANY strategies at once (a ZIP of CSVs or one long CSV with a strategy_id column).
+  - Get a ranked table: verdict, skill score, the key flags; sortable and filterable; export to CSV and PDF.
+  - Firm-level setting: pass thresholds (e.g. min track length, min Deflated Sharpe, max drawdown), saved per
+    workspace in the browser.
+  - Browser test with 50 synthetic strategies, finishing in under 10 s in the worker.
+3.3 Forward tracking (the moat: a track record that's hard to fake):
+  - A firm or trader "registers" a strategy: Compass freezes its report (id, timestamp, inputs hash), then
+    appends new daily returns over time (manual upload or API), and shows live paper performance vs the
+    backtest's expected band (playbook 4.6.4).
+  - Divergence alerts when live results fall outside the expected band.
+  - Storage: local-first (IndexedDB) by default. Server storage only behind an option that stays off until the
+    founder sets up storage; design the data model and API anyway.
+  - Tests: register → append → band check; freezing can't be edited afterwards (a hash chain).
+3.4 API for platforms (marketplaces, copy-trading, AI strategy tools):
+  - POST /api/verify (single) and POST /api/verify/batch: JSON in, verification report out. API-key auth through
+    an env var list (VERIFY_API_KEYS), rate limits, size limits, no storage by default. OpenAPI spec in
+    docs/api/openapi.yaml, plus curl and Python examples.
+  - A small embeddable "Verified by Compass" badge/card (SVG plus a public summary page) that platforms can show
+    next to a strategy. The summary only carries the disclaimer "Compass verified the returns provided; it did
+    not see the code or confirm the returns came from real trading unless marked live-tracked."
+3.5 Python client: clients/python/compass_verify/ with verify(returns, trials=…) and verify_batch(df).
+  - Runs locally with numpy/pandas, or calls the API when a key is set.
+  - pytest tests and a quickstart. pyproject.toml ready. DO NOT publish.
+3.6 Free top of funnel (individuals): the "Is your backtest real?" page.
+  - Drag-and-drop CSV, "Try a sample" (honest vs overfit examples, clearly labelled), a plain-English verdict
+    using the same engine, and a share card.
+  - A soft call to action: "Run a prop firm, marketplace or trading community? Screen strategies in bulk."
+3.7 Activation metrics (existing productmetrics.js; anonymous; never send uploaded data):
+  - Individuals: upload → verdict → share.
+  - Firms: batch upload → threshold set → export → return within 7 days.
+  - North star: strategies verified per week by firms (with individuals' own-data verdicts as a secondary).
+3.8 Startup docs (honest drafts, with [FOUNDER: ...] gaps; NEVER invent customers or quotes):
+  - docs/startup/YC_APPLICATION_DRAFT.md for the B2B verification angle, with a 1-minute demo script (batch
+    upload of 50 strategies → ranked verdicts → one strategy's report → forward tracking).
+  - docs/startup/BUYER_DISCOVERY_PLAN.md: a 14-day plan to talk to 10 potential buyers. Name the buyer types
+    and how to find them (prop/funded-trader firms, strategy marketplaces, copy-trading apps, trading
+    communities, AI strategy tools); draft emails and DMs (NEVER send); a 6-question interview about how they
+    screen traders and strategies today, what a bad pick costs them, who decides, and their budget; and a
+    pilot offer ("screen your last 100 applicants free and compare with what happened").
+  - docs/startup/PRICING_PLAN.md: per-strategy screening, monthly firm plans and API tiers (all hypotheses to
+    test in interviews).
+  - docs/startup/COMPETITIVE_ANALYSIS.md, refreshed and fair: falsify-quant, StrategyQuant/Build Alpha
+    robustness tests, QuantConnect, TradingView calculators, QuantStats/pyfolio, mlfinlab, in-house prop-firm
+    rules (profit targets and drawdown limits). Say what each does better and why a firm would still pay Compass.
+  - docs/startup/LEGAL_CHECKLIST.md: questions for a lawyer only (does a "verified" label create liability or
+    imply endorsement or advice, data licences, privacy and retention of firms' uploaded data, terms of service,
+    disclaimers on badges).
 Push after each step.
 
 ############################################################################################################
@@ -202,11 +233,12 @@ Push after each step.
      links for ρ > 0.6. Fallback: the matrix table.
   d. (Optional) equity terrain ribbon with drawdown valleys vs buy-and-hold. Fallback: the 2D chart.
 4.5 Landing page sections, in order:
-  1. Hero with the cloud.
+  1. Hero with the cloud. Headline for firms: "Separate skill from luck before you fund a trader."
+     A secondary link for individuals: "Check your own backtest free".
   2. How it works (3 steps, CSS/SVG).
   3. The four checks.
   4. Robustness surface teaser.
-  5. "For Python users" with a copy-button snippet.
+  5. "For platforms": batch screening, API and the Verified badge, with a copy-button Python/curl snippet.
   6. Pro workspace preview.
   7. Honest footer: methodology, "not investment advice", privacy, terms.
 
@@ -230,6 +262,7 @@ Push after each step.
   - the performance numbers;
   - the next 3 steps.
 - "NEEDS FOUNDER APPROVAL": deploy, publish Python/npm packages, post the drafts, contact people, any spend.
-- "FOUNDER TO-DO": the [FOUNDER: ...] gaps, 10 user conversations, the lawyer questions.
+- "FOUNDER TO-DO": the [FOUNDER: ...] gaps, 10 BUYER conversations (prop firms, marketplaces, copy-trading,
+  communities), the free pilot offer, the lawyer questions.
 - Push, and give me a short summary: what got better, the league result before and after, the 30% profile's
   expected drawdown, and the 3 best screenshots' paths.
