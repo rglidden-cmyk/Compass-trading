@@ -25,3 +25,16 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Browser suites (including accessibility)
         run: CHROME="$(python -c 'from playwright.sync_api import sync_playwright as p; s=p().start(); print(s.chromium.executable_path); s.stop()')" npm run test:ui
+  python-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: clients/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy pandas pytest
+      - run: python -m pytest -q tests

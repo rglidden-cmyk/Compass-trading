@@ -1,6 +1,18 @@
 # Compass documentation
 
-**Resuming work? Start with [PROGRESS.md](PROGRESS.md). For a long improvement session, paste [SUPER_PROMPT.md](SUPER_PROMPT.md) into Claude Code.**
+**Resuming work? Start with [PROGRESS.md](PROGRESS.md). For a long improvement session, paste [prompts/SUPER_PROMPT_HOME.txt](prompts/SUPER_PROMPT_HOME.txt) into Claude Code (see [prompts/README.md](prompts/README.md)).**
+
+## Compass Verify (the product)
+
+| Topic | File |
+| --- | --- |
+| Exactly how verdicts and the skill score are computed | [VERIFY_METHOD.md](VERIFY_METHOD.md) |
+| API reference | [api/openapi.yaml](api/openapi.yaml) |
+| Algorithm improvement manual (training, holdout, ideas) | [ALGO_IMPROVEMENT_PLAYBOOK.md](ALGO_IMPROVEMENT_PLAYBOOK.md) |
+| YC application draft (B2B verification) | [startup/YC_APPLICATION_DRAFT.md](startup/YC_APPLICATION_DRAFT.md) |
+| Buyer discovery plan (10 conversations) | [startup/BUYER_DISCOVERY_PLAN.md](startup/BUYER_DISCOVERY_PLAN.md) |
+| Pricing hypotheses (B2B) | [startup/PRICING_PLAN.md](startup/PRICING_PLAN.md) |
+| Questions for a lawyer | [startup/LEGAL_CHECKLIST.md](startup/LEGAL_CHECKLIST.md) |
 
 One authoritative file per topic. If two files disagree, the one listed here for that topic wins and the other
 should be fixed.
@@ -13,7 +25,7 @@ should be fixed.
 | Mission, strategy, bets, risks | [startup/COMPANY_STRATEGY.md](startup/COMPANY_STRATEGY.md) |
 | Market, market size (TAM/SAM/SOM), data licensing | [startup/MARKET_ANALYSIS.md](startup/MARKET_ANALYSIS.md) |
 | Segment scoring matrix | [startup/SEGMENT_ANALYSIS.md](startup/SEGMENT_ANALYSIS.md) |
-| Initial wedge (pending founder decision) | [startup/INITIAL_WEDGE.md](startup/INITIAL_WEDGE.md) |
+| Initial wedge (now: firms that fund or list traders; see YC_APPLICATION_DRAFT) | [startup/INITIAL_WEDGE.md](startup/INITIAL_WEDGE.md) |
 | Competitors and alternatives | [startup/COMPETITIVE_ANALYSIS.md](startup/COMPETITIVE_ANALYSIS.md) |
 | Feature-by-feature product audit | [startup/PRODUCT_AUDIT.md](startup/PRODUCT_AUDIT.md) |
 | MVP definition, journey, scope | [startup/MVP_SPECIFICATION.md](startup/MVP_SPECIFICATION.md) |
@@ -25,7 +37,7 @@ should be fixed.
 | Pricing hypotheses | [startup/PRICING_RESEARCH.md](startup/PRICING_RESEARCH.md) |
 | Cost model | [startup/UNIT_ECONOMICS.md](startup/UNIT_ECONOMICS.md) |
 | Business and product experiments | [startup/EXPERIMENT_REGISTRY.md](startup/EXPERIMENT_REGISTRY.md) |
-| YC application draft (honest) | [startup/YC_APPLICATION_PROFILE.md](startup/YC_APPLICATION_PROFILE.md) |
+| Earlier YC draft (individual quant coders; superseded by YC_APPLICATION_DRAFT) | [startup/YC_APPLICATION_PROFILE.md](startup/YC_APPLICATION_PROFILE.md) |
 
 ## Customer research (`customers/`)
 
@@ -85,3 +97,7 @@ should be fixed.
 | docs/COMPETITIVE_RESEARCH.md | [startup/COMPETITIVE_ANALYSIS.md](startup/COMPETITIVE_ANALYSIS.md) |
 | docs/YC_STARTUP_PROFILE.md | [startup/YC_APPLICATION_PROFILE.md](startup/YC_APPLICATION_PROFILE.md) |
 | docs/ENGINEERING_BACKLOG.md | [startup/MASTER_BACKLOG.md](startup/MASTER_BACKLOG.md) (P0–P3 and Deferred) and [engineering/TECHNICAL_DEBT.md](engineering/TECHNICAL_DEBT.md) |
+
+## Archive (`archive/`)
+
+Old one-off files kept for history: the original one-shot prompt and the PR #1 notes.

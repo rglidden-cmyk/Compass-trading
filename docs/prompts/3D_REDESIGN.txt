@@ -93,7 +93,7 @@ WebGL is available; fallback present when WebGL is forced off with a ?nogl query
 Push after each scene.
 
 === PART C: THE MARKETING PAGES ===
-9. Landing page structure (keep the "Is your backtest real?" positioning from PASTE_YC_REVAMP.txt if it's already
+9. Landing page structure (keep the "Is your backtest real?" positioning from docs/prompts/archive-YC_REVAMP.txt if it's already
    in; otherwise build it now):
    1. Hero: headline, subhead, the luck-vs-skill cloud, and two buttons ("Check your backtest" / "Try a sample").
    2. "How it works" in 3 steps with small animated illustrations (CSS/SVG, not 3D).

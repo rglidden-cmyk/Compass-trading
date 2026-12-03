@@ -1,6 +1,9 @@
 COMPASS SUPER PROMPT (one prompt for everything): train the algorithm, turn Compass into a YC-ready strategy-
 verification product for firms that fund or list traders, and give it a world-class 3D design.
-Paste this into Claude Code, opened in the compass-trading folder. It runs until my usage runs out (it may stop
+Paste this into Claude Code, opened in the compass-trading folder. First run `npm run sync` (or `git pull`).
+Already built on 2026-12-03 (don't rebuild; improve or extend): quant31.js, verify.js, api/verify.js, track.js,
+verify.html, scripts/train-quant.mjs, holdout.mjs, research.mjs, sync.mjs, clients/python, the startup docs in
+section 3.7. Real-data training (npm run train-quant, then npm run holdout ONCE) is the top priority. It runs until my usage runs out (it may stop
 suddenly, with no warning). If a previous session already did some of this, continue from its checkpoint.
 
 ############################################################################################################

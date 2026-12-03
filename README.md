@@ -25,7 +25,12 @@ backtesting lab with machine learning, Quant Ensembles v3 and v3.1, a quant trad
 
 Every attempt is counted in `research/trials.json`. Details: [docs/ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md).
 
-> **Status:** beta · paper money only · Node 22, no build step, no runtime dependencies · 220+ unit tests, 22 browser suites, Python tests · audit and roadmap in [AUDIT.md](AUDIT.md)
+> **Status:** beta · paper money only · Node 22, no build step, no runtime dependencies · 220+ unit tests, 22 browser suites, Python tests, all run by GitHub Actions on every push.
+
+**Quick start:** `npm install`, copy `.env.example` to `.env` and add your keys, then `npm start` and open
+http://localhost:3000/verify.html (Compass Verify) or http://localhost:3000 (Pro workspace). If `git pull` ever
+fails, run `npm run sync`. Docs index: [docs/README.md](docs/README.md); progress and next steps:
+[docs/PROGRESS.md](docs/PROGRESS.md); Claude Code prompts: [docs/prompts/](docs/prompts/README.md).
 
 **Already have a backtest? Get a second opinion.** Open **EVID** ("validate my backtest") and drop in a CSV of daily returns from any tool, or run `npm run evidence -- returns.csv --trials 20 --holdout 2023-01-01`. You get a verdict that accounts for the holdout, uncertainty and how many versions you tried. The file is analysed locally and never uploaded. Method: [docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md#evidence-report-on-user-supplied-returns-evid).
 
