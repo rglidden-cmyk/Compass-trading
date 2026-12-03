@@ -8,7 +8,7 @@ import { rerender } from './panels/common.js';
 import { PANELS } from './panels/registry.js';
 import { toast } from './shell.js';
 import { WORKSPACES, S, live, load, save } from './state.js';
-import { $, esc, money, num, big, pct, signed, term, skeleton } from './util.js';
+import { $, esc, mdLite, money, num, big, pct, signed, term, skeleton } from './util.js';
 import { normalize, applyPreset, swap, setPanel, addPanel, removePanel, toggleSpan, gridCss, saveWorkspace, deleteWorkspace, PRESETS, ROW_HEIGHTS, MAX_PANELS } from '../layout.js';
 
 // Terminal workspace state lives in S.layout / S.slots / S.spans; layout.js does the logic.
@@ -229,7 +229,7 @@ export async function renderSimple(view) {
     const out = $('[data-askout]', view);
     out.innerHTML = '<p class="muted">Thinking…</p>';
     const d = await ask(q, S.symbol);
-    out.innerHTML = d.error ? `<p class="warn">${esc(d.error)}</p>` : `<div class="answer">${esc(d.answer)}</div>`;
+    out.innerHTML = d.error ? `<p class="warn">${esc(d.error)}</p>` : `<div class="answer">${mdLite(d.answer)}</div>`;
   };
   renderSimpleStock($('[data-stock]', view));
   renderSimplePositions($('[data-pos]', view));

@@ -24,3 +24,20 @@ export const ago = (iso) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
   return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 };
+
+/**
+ * Light markdown for AI answers: escapes everything first, then turns **bold**, `code`, "# heading" lines and
+ * "- " / "* " bullets into safe markup. Only these fixed tags are produced, so model text can never inject HTML.
+ * Newlines are kept (the .answer box uses white-space: pre-wrap).
+ */
+export function mdLite(text) {
+  return String(text ?? '').split('\n').map((line) => {
+    let s = esc(line);
+    const h = s.match(/^\s{0,3}#{1,6}\s+(.*)$/);
+    if (h) s = `<strong>${h[1]}</strong>`;
+    s = s.replace(/^(\s*)[-*]\s+/, '$1• ');
+    s = s.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/`([^`]+?)`/g, '<code>$1</code>');
+    return s;
+  }).join('\n');
+}
