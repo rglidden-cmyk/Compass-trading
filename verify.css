@@ -18,7 +18,7 @@
 }
 @media (prefers-color-scheme: light) {
   :root { --bg: #f7f8fa; --bg2: #eef1f5; --card: #ffffff; --line: #dde2ea; --line2: #c7cfdb; --text: #0e1116; --muted: #4f5866;
-    --accent: #b35c00; --accent-ink: #ffffff; --good: #0f7a4b; --ok: #1f5fbf; --neutral: #5b6472; --bad: #c22f2f; color-scheme: light; }
+    --accent: #9a4d00; --accent-ink: #ffffff; --good: #0f7a4b; --ok: #1f5fbf; --neutral: #5b6472; --bad: #c22f2f; color-scheme: light; }
 }
 @media (prefers-reduced-motion: reduce) { :root { --dur: 0ms; } }
 

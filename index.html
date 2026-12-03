@@ -58,7 +58,7 @@
         <h2 id="checkTitle">Check one strategy</h2>
         <p>Drop a CSV of dates and returns (decimals, a % column, or an equity curve). Optional columns: <code>benchmark</code>, and extra columns for each other version you tried.</p>
       </div>
-      <div class="drop" id="drop1" tabindex="0" role="button" aria-label="Drop a returns CSV here, or press Enter to choose a file">
+      <div class="drop" id="drop1">
         <p><strong>Drop a returns CSV</strong> or <button type="button" class="link" id="pick1">choose a file</button></p>
         <p class="muted">Exports from pandas, QuantConnect, TradingView, Backtrader or a spreadsheet work.</p>
         <input type="file" id="file1" accept=".csv,.txt,text/csv" hidden />
@@ -92,7 +92,7 @@
         <label>Max overfitting % <input name="maxPbo" type="number" min="0" max="100" step="1" value="40" /></label>
         <label title="Applied to every strategy unless its file says otherwise.">Versions tried (each) <input name="trials" type="number" min="1" step="1" value="10" /></label>
       </form>
-      <div class="drop" id="drop2" tabindex="0" role="button" aria-label="Drop strategy CSV files here, or press Enter to choose files">
+      <div class="drop" id="drop2">
         <p><strong>Drop strategy CSVs</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
         <p class="muted">Up to 200 strategies. Everything runs in your browser.</p>
         <input type="file" id="file2" accept=".csv,.txt,text/csv" multiple hidden />

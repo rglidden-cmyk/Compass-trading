@@ -319,7 +319,6 @@ async function onTrackFile(e) {
 // ---------- wiring ----------
 function wireDrop(zone, input, picker, onFiles) {
   zone.addEventListener('click', (e) => { if (e.target === zone || e.target.closest('p')) input.click(); });
-  zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   picker.addEventListener('click', (e) => { e.stopPropagation(); input.click(); });
   input.addEventListener('change', () => { if (input.files?.length) onFiles([...input.files]); input.value = ''; });
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
