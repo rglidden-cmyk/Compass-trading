@@ -1,0 +1,43 @@
+# Forward paper record: runs `npm run paper` after each US trading day and commits research/paper.json.
+# GitHub's timestamped commits make the record hard to backfill. Nothing is ever traded.
+#
+# Setup (once, by the repo owner): GitHub → Settings → Secrets and variables → Actions → New repository secret:
+#   ALPACA_KEY_ID and ALPACA_SECRET_KEY (free Alpaca market-data keys). Without them this job skips itself.
+name: paper record
+on:
+  schedule:
+    - cron: '23 22 * * 1-5' # 22:23 UTC on weekdays, after the US close (21:00 UTC in winter, 20:00 in summer)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: paper-record
+  cancel-in-progress: false
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Book today and set new weights
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          if [ -z "$ALPACA_KEY_ID" ] || [ -z "$ALPACA_SECRET_KEY" ]; then
+            echo "::notice::Alpaca secrets are not set, so the paper record was skipped. See the setup note at the top of this file."
+            exit 0
+          fi
+          npm run paper
+          npm run paper -- --check
+      - name: Commit the record
+        run: |
+          git config user.name "compass-paper-bot"
+          git config user.email "compass-paper-bot@users.noreply.github.com"
+          git add research/paper.json 2>/dev/null || exit 0
+          git diff --cached --quiet && { echo "Nothing new."; exit 0; }
+          git commit -m "Paper record $(date -u +%F)"
+          git push

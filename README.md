@@ -92,7 +92,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run train-quant` | Tunes Quant Ensemble v3.1 on the oldest 70% of each ETF's history only. Every attempt is logged. |
 | `npm run holdout` | Judges it **once** on the newest 30% against 10 published quant playbooks (the Quant League). |
 | `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
-| `npm run paper` | Forward paper record: books yesterday's weights against today's closes and sets new weights, in a hash-chained file (`research/paper.json`). Never trades. `npm run paper -- --check` verifies the chain. |
+| `npm run paper` | Forward paper record (also runs automatically on GitHub every weekday once the Alpaca secrets are added; see `.github/workflows/paper.yml`): books yesterday's weights against today's closes and sets new weights, in a hash-chained file (`research/paper.json`). Never trades. `npm run paper -- --check` verifies the chain. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
 
