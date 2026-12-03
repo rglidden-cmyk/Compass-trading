@@ -34,7 +34,9 @@ if (demo) { console.error('No real data (Alpaca keys missing in .env). The paper
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
 const res = trendPortfolio(series, { volTarget: config.volTarget, xsTilt: config.xsTilt });
 const T = res.dates.length - 1, today = res.dates[T].slice(0, 10);
-const closes = Object.fromEntries(Object.keys(series).map((id) => [id, series[id].at(-1).c]));
+// Prices are looked up again from the data provider on each run and never stored: the Alpaca licence restricts
+// redistribution, and this file is public. Only weights, returns and equity are recorded.
+const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 
 const next = book ?? { version: 'paper-1', started: today, genesis: fnv1a(`compass-paper:${today}:${config.configId}`), config, entries: [] };
 const last = next.entries.at(-1);
@@ -42,10 +44,10 @@ if (last && last.date >= today) { console.log(`Already up to date (${last.date})
 
 // Book the return of the previous weights from the previous closes to today's closes.
 let ret = 0;
-if (last) for (const [id, w] of Object.entries(last.weights)) if (w && last.closes[id] && closes[id]) ret += w * (closes[id] / last.closes[id] - 1);
+if (last) for (const [id, w] of Object.entries(last.weights)) { const a = closeOn(id, last.date), b = closeOn(id, today); if (w && a && b) ret += w * (b / a - 1); }
 const equity = (last?.equity ?? 1) * (1 + ret);
 const weights = Object.fromEntries(Object.entries(res.weights[T]).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));
-const entry = { date: today, ret: +ret.toFixed(6), equity: +equity.toFixed(6), weights, closes };
+const entry = { date: today, ret: +ret.toFixed(6), equity: +equity.toFixed(6), weights };
 entry.hash = hashOf(last?.hash ?? next.genesis, entry);
 next.entries.push(entry);
 writeFileSync(FILE, JSON.stringify(next, null, 2));

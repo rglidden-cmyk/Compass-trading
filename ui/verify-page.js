@@ -365,6 +365,8 @@ function init() {
   $('#trackList').addEventListener('click', onTrackAction);
   $('#trackList').addEventListener('change', onTrackFile);
   renderTracks();
+  loadOwnRecord();
+
   // 3D: the probability surface behind the hero, and cards that lean toward the pointer.
   startScene(document.getElementById('scene'));
   tilt('.grid4 article, .hero-viz, .platforms, .catch', 6);
@@ -379,3 +381,32 @@ function init() {
 init();
 
 export { DEFAULT_THRESHOLDS, publicSummary };
+
+/** "We test ourselves": the real holdout result and the forward paper record, read from the published files. */
+async function loadOwnRecord() {
+  const el = document.getElementById('ownRecord'); if (!el) return;
+  const get = async (u) => { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? r.json() : null; } catch { return null; } };
+  const [hold, paper] = await Promise.all([get('/research/holdouts.json'), get('/research/paper.json')]);
+  const run = hold?.runs?.find((r) => r.type === 'portfolio' && !r.forced);
+  const pc = (x) => `${(x * 100).toFixed(1)}%`;
+  let html = '';
+  if (run) {
+    const rows = [['Compass trend portfolio', run.holdout.portfolio, true], ['60/40', run.holdout['60/40']], ['Equal weight', run.holdout['equal weight']], ['SPY', run.holdout.SPY]].filter((x) => x[1]);
+    html += `<div class="own-card"><h3>Holdout result <span class="tag">Real data · judged once · ${esc(run.date)}</span></h3>
+      <table><thead><tr><th>Last 30% of dates</th><th class="n">Sharpe</th><th class="n">Return / yr</th><th class="n">Worst drop</th></tr></thead><tbody>
+      ${rows.map(([n, m, me]) => `<tr${me ? ' class="me"' : ''}><td>${n}</td><td class="n">${m.sharpe.toFixed(2)}</td><td class="n">${pc(m.cagr)}</td><td class="n">${pc(m.maxDD)}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="muted small-note">Best risk-adjusted return and smallest drawdown of the four, not the highest raw return. One period can't rule out luck, which is why the forward record matters.</p></div>`;
+  }
+  const E = paper?.entries || [];
+  if (E.length > 1) {
+    const eq = E.map((e) => e.equity), lo = Math.min(...eq), hi = Math.max(...eq), W = 300, H = 90;
+    const pts = eq.map((v, i) => `${(i / (eq.length - 1)) * W},${H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 12)}`).join(' ');
+    html += `<div class="own-card"><h3>Forward paper record <span class="tag">since ${esc(paper.started)}</span></h3>
+      <svg viewBox="0 0 ${W} ${H}" class="own-spark" aria-label="Paper equity curve" role="img" preserveAspectRatio="none"><polyline points="${pts}"/></svg>
+      <p class="own-big num">${pc(eq.at(-1) - 1)}</p><p class="muted small-note">${E.length - 1} trading days booked · each entry chained to the last · paper only</p></div>`;
+  } else {
+    html += `<div class="own-card"><h3>Forward paper record <span class="tag">starting</span></h3><p class="muted">The daily paper record begins after its first full trading day. Every day is committed to GitHub with a timestamp, so it can't be backfilled.</p></div>`;
+  }
+  el.innerHTML = html;
+}

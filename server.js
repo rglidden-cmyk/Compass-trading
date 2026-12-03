@@ -33,9 +33,11 @@ export const SECURITY_HEADERS = {
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
-const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt']);
+const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json']);
+/** The only JSON files served: Compass's own published research records (shown on the page). */
+const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json']);
 
 /**
  * Only these public files are ever served: known asset types, no dot-paths (.env, .git), and nothing from
@@ -51,6 +53,7 @@ export function publicFile(urlPath, root = ROOT) {
   if (['api', 'test', 'node_modules'].includes(segs[0])) return null;
   if (segs.length === 1 && /^(server|package|package-lock)\./.test(segs[0])) return null;
   if (extname(p) === '.txt' && segs[0] !== 'vendor') return null; // licences only
+  if (extname(p) === '.json' && !PUBLIC_JSON.has(segs.join('/'))) return null; // only the published research records
   const file = normalize(join(root, ...segs));
   return file.startsWith(normalize(root.endsWith(sep) ? root : root + sep)) ? file : null;
 }
@@ -112,7 +115,11 @@ export function createHandler(routes, root = ROOT) {
       }
       res.setHeader('Content-Length', data.length);
       res.end(req.method === 'HEAD' ? undefined : data);
-    } catch { res.statusCode = 404; res.end('Not found'); }
+    } catch {
+      // A published research record that doesn't exist yet (e.g. the paper record before its first day) is "null".
+      if (extname(file) === '.json') { res.setHeader('Content-Type', TYPES['.json']); res.setHeader('Cache-Control', 'no-cache'); return res.end('null'); }
+      res.statusCode = 404; res.end('Not found');
+    }
   };
 }
 
