@@ -50,7 +50,7 @@ export function registry(model = MODEL) {
       knownWeaknesses: ['Long-only on one instrument: negative forecasts mean cash, not shorts', 'Mean-variance weights are noisy on short windows despite shrinkage', 'Rules are all price-based (no carry, value or fundamentals)', 'Turnover can be high when volatility moves quickly'],
     },
     {
-      id: 'quant-ensemble-v3.1', version: '3.1', family: 'Quant Ensemble v3 rules with clustered, capped rule weights, rule-level costs, forecast-based FDM and a volatility floor', status: 'experimental (Strategy Lab: quantEnsemble31); not used by the counsel until it passes the holdout on real data',
+      id: 'quant-ensemble-v3.1', version: '3.1', family: 'Quant Ensemble v3 rules with clustered, capped rule weights, rule-level costs, forecast-based FDM and a volatility floor', status: 'experimental (Strategy Lab: quantEnsemble31)',
       datasetVersion: 'the bars being analysed', trainingWindow: 'rule weights refit yearly on the last 3 years; forecast scalars on an expanding window',
       hyperparameters: { volTarget: '20% a year', window: 756, refit: 252, weights: 'handcrafted (correlation clusters)', maxRuleWeight: '25%', ruleCosts: true, fdmFrom: 'forecasts (ρ ≥ 0)', volFloor: '5th percentile', floor: 0 },
       features: [], horizon: 'daily target position (0–100% of the account)', output: 'Combined forecast (−20…+20) and target weight', metrics: 'Quant League and research harness on real data (docs/ALGO_IMPROVEMENT_PLAYBOOK.md)',
