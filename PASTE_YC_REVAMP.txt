@@ -1,0 +1,117 @@
+COMPASS YC REVAMP — turn Compass into "the honesty layer for quant coders".
+Run this in Claude Code, opened in the compass-trading folder. It runs until my usage runs out (it may stop suddenly).
+
+=== THE NEW POSITIONING ===
+"Most backtests lie. Compass tells quant coders whether their strategy's edge is real: no look-ahead, costs
+included, corrected for how many versions they tried, and ranked against the classic published strategies."
+- Primary user (the wedge): quant coders: people who write trading strategies in Python, QuantConnect,
+  TradingView/Pine or similar, and have a returns series or a backtest they want to trust.
+- Core job: "Upload my backtest returns → get an honest verdict in under 2 minutes → share it."
+- The existing private terminal, counsel, Strategy Lab and Quant League stay. They become the "Pro workspace"
+  behind the evidence product, not the front door.
+
+=== SAVE CONSTANTLY ===
+- After EVERY finished step: npm test, then `git add -A && git commit && git push origin main`. Confirm each push.
+- Never leave more than ~15 minutes of work unpushed.
+- Keep a "YC REVAMP CHECKPOINT" at the top of today's docs/PROGRESS.md entry: done / half-done / exact next step.
+- Never commit failing tests.
+
+=== HARD RULES ===
+- Do NOT deploy publicly, publish npm packages, post anywhere, email or message anyone, create accounts, or spend
+  money. Prepare those things as drafts and list them for me to approve. (These need my explicit OK.)
+- Never invent users, quotes, interviews, traction, revenue or testimonials. Where the YC docs need facts only I
+  know, write [FOUNDER: fill in ...].
+- No return promises anywhere ("make 30%", "beat X"). Compass judges evidence; it doesn't sell returns.
+- Not investment advice: copy must say research and paper trading only. Flag anything that could look like
+  personalised investment advice for a lawyer to review.
+- Keys only in .env; never print or commit them. No new runtime dependencies. Strict CSP (no inline handlers or
+  scripts); escape all user text in HTML. Uploaded CSVs are processed in the browser by default and never stored
+  on the server unless the user opts in.
+
+=== START ===
+1. `git pull`. Read docs/startup/*.md (especially INITIAL_WEDGE, MVP_SPECIFICATION, YC_APPLICATION_PROFILE,
+   PRODUCT_METRICS), docs/customers/INTERVIEW_TEMPLATE.md, ui/evidence-view.js, validate.js, scripts/evidence.mjs,
+   league.js and index.html. Write a 10-line plan into PROGRESS. Push.
+
+=== PART A: THE PRODUCT (the 2-minute "aha") ===
+2. New front door. Rewrite the landing view of index.html for the new positioning:
+   - Headline: "Is your backtest real?" Subhead: one sentence on what Compass checks.
+   - One big action: "Drop your returns CSV" (drag-and-drop plus file picker), and a "Try a sample" button that
+     loads a bundled example (one honest strategy and one overfit strategy, both clearly labelled as examples).
+   - Below: the 4 checks in plain words (luck vs skill after N tries, look-ahead and data problems, costs,
+     ranking vs 10 classic strategies), and "Open the Pro workspace" linking to the existing terminal.
+   - Mobile-friendly; no layout shift; keyboard accessible. Browser test.
+3. Make the CSV importer forgiving (validate.js parseReturnsCsv plus a UI preview):
+   - Accept: daily returns (decimal or %), an equity curve, or trade lists with dates and P&L (convert to daily).
+   - Auto-detect exports from pandas (index_label=date), QuantConnect, TradingView strategy tester, Backtrader,
+     and a generic Date,Return CSV. Put sample files for each in test/fixtures/ and test every one.
+   - Show a preview: detected columns, date range, frequency, and anything suspicious (gaps, duplicate dates,
+     returns > 50% in a day), with a fix-it hint for each.
+   - Ask two honest questions before the verdict: "How many versions did you try?" (drives the Deflated Sharpe)
+     and "When did you stop tuning?" (the holdout date). Explain each in one line.
+4. The verdict page (build on ui/evidence-view.js):
+   - One big plain-English verdict at the top (Robust / Promising / Competitive / Insufficient / Underperforming)
+     with the 3 reasons that drove it.
+   - Then: Deflated Sharpe, PBO (implement pbo() from playbook Part 4.6 if it doesn't exist yet), bootstrap
+     interval, costs sensitivity (0, 5, 10, 20 bps), minimum backtest length, the regime breakdown if prices are
+     given, and the Quant League rank when the user gives a symbol (run the 10 rivals on that symbol).
+   - "What would make this more convincing" section with concrete next steps.
+   - Share: improve the existing summary share link into a clean public "evidence card" page (summary only, with
+     the disclaimer that Compass never saw the code), plus a PNG/SVG badge the user can paste into a README.
+   - Export: PDF (print stylesheet), JSON, Markdown.
+   Browser tests for upload → verdict → share.
+5. Python first-class (most quant coders live in Python):
+   - Create clients/python/compass_evidence/ with a single-file module and a tiny CLI:
+     `compass-evidence returns.csv --trials 20 --holdout 2023-01-01` that runs the same checks locally using only
+     numpy and pandas (port the core of stats.js and validate.js; document any differences), or posts to the
+     Compass API when a URL is configured.
+   - Also `from compass_evidence import report; report(df["strategy"], trials=20)` for notebooks, printing the
+     verdict and returning a dict.
+   - pyproject.toml ready for PyPI, but DO NOT publish. Add tests (pytest) and a README with a 3-line quickstart.
+   - Keep the Node CLI (scripts/evidence.mjs) in sync and prepare package.json "bin" for `npx compass-evidence`
+     (do not publish).
+6. API: POST /api/evidence accepting CSV or JSON returns, returning the report JSON. Size limit, rate limit
+   (reuse the ASK limiter pattern), no storage by default. Tests.
+
+=== PART B: ACTIVATION AND METRICS ===
+7. Define and track (with the existing productmetrics.js and telemetry, anonymous, no CSV content ever sent):
+   visit → upload or sample → verdict viewed → shared or exported → came back within 7 days. North star:
+   weekly users who get a verdict on their OWN data. Show it in the founder metrics view. Tests.
+8. Onboarding: replace the terminal tour for first-time visitors with a 3-step hint on the new front door.
+   First-value time target: under 2 minutes. Measure it in the browser test.
+9. Feedback: after the verdict, one question ("Was this verdict useful? yes/no + optional note") using the
+   existing feedback module.
+
+=== PART C: THE STARTUP DOCS (honest drafts) ===
+10. docs/startup/YC_APPLICATION_DRAFT.md: answers to the standard YC questions (what you're making, who for, why
+    now, competitors and why you're different, how you'll make money, what you've learned). Use only facts from
+    the repo and docs; put [FOUNDER: ...] wherever real-world facts are needed (users, interviews, background,
+    time commitment). Include a 1-minute demo-video script that shows upload → verdict → share.
+11. docs/startup/USER_FINDING_PLAN.md: a 14-day plan to get 10 user conversations and the first 10 weekly users:
+    - where quant coders are (r/algotrading, QuantConnect forum, quant Discord/Slack groups, GitHub repos
+      with backtests, Python finance communities);
+    - draft posts and DMs (DRAFTS ONLY, never send), written as asking for feedback, not selling, each with the
+      community's self-promotion rules noted;
+    - the interview script (from INTERVIEW_TEMPLATE.md) tightened to 5 questions about how they validate
+      backtests today and what that costs them;
+    - a daily checklist and a simple log format (docs/customers/discovery-log.csv).
+12. docs/startup/PRICING_PLAN.md: free tier (public data, limited reports) vs Pro (private reports, API, Python
+    client limits, Quant League on any symbol, the terminal). Mark all prices as hypotheses to test.
+13. docs/startup/COMPETITIVE_ANALYSIS.md: refresh for this positioning (QuantConnect, TradingView, Backtrader,
+    vectorbt, QuantStats/pyfolio, Portfolio Visualizer, Composer). Be fair: say what each does better.
+14. docs/startup/LEGAL_CHECKLIST.md: questions for a lawyer (investment-advice risk of the counsel and any
+    "verdict" wording, data licences for Alpaca/SEC/FRED display, privacy for uploaded files, terms of service).
+    No legal conclusions; just the questions and the risky features.
+
+=== PART D: POLISH ===
+15. README rewrite: new positioning first, a 30-second quickstart (web, Python, CLI), screenshots of the new
+    front door and verdict, then "Pro workspace" features, then the honest-evidence methodology.
+16. Visual pass on the new front door and verdict page (use the frontend-design skill if available): consistent
+    type scale and spacing, clear empty/loading/error states, dark and light themes, 1280 px and mobile.
+    Screenshots before and after into docs/screenshots/.
+
+=== HAND-OFF (whenever you sense the session ending, and at the end) ===
+- PROGRESS: what changed, test counts, what's next.
+- A "NEEDS FOUNDER APPROVAL" list: deploy, publish to PyPI/npm, post the drafts, contact interviewees, any spend.
+- A "FOUNDER TO-DO" list: the [FOUNDER: ...] gaps in the YC draft, the 10 conversations, the lawyer questions.
+- Push, and give me a short summary.
