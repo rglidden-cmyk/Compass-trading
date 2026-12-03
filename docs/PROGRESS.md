@@ -228,3 +228,5 @@ run `npm run train-quant` and `npm run holdout` on the founder's machine, then t
 ## Diversified trend portfolio (new)
 
 `npm run portfolio` runs the 25-ETF trend portfolio (`portfolio-trend.js`) on real data: it picks a 10% or 12% volatility target on the first 70% of dates, then judges it once on the last 30% against 60/40, equal weight and SPY. It also reports an aggressive paper-only setting aimed at ~30% a year, with its drawdown. Results count as evidence only on real data and only the first holdout run.
+
+The portfolio now has a risk overlay: it estimates the whole book's volatility from past data only and scales it toward the target (down when assets start moving together, up when the book is too sparse), never past 100% invested unless borrowing is chosen. Tested on synthetic data only so far.

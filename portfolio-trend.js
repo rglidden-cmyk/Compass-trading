@@ -59,7 +59,7 @@ function corrMatrix(R, ids, from, to) {
  * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756).
  */
 export function trendPortfolio(series, opt = {}) {
-  const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, ...opt };
+  const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
   const T = dates.length;
   const models = Object.fromEntries(ids.map((id) => [id, quantModel31(series[id], { volTarget: p.assetVolTarget, ...(p.model || {}) })]));
@@ -102,9 +102,24 @@ export function trendPortfolio(series, opt = {}) {
           want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget), 0, p.maxAsset);
           gross += want[id];
         }
-        const scale = gross > p.maxGross ? p.maxGross / gross : 1;
+        let scale = gross > p.maxGross ? p.maxGross / gross : 1;
+        // Risk overlay. Per-asset vol targets misjudge portfolio risk: they understate it when assets start moving
+        // together (a crisis) and overstate it when few assets have signals or they offset each other. Estimate the
+        // planned book's vol from history up to t only (70% last 3 months, 30% the long window) and scale the whole
+        // book toward the target: down always ('down' or 'both'); up by at most maxScaleUp ('both'), and never past
+        // maxGross, so it cannot borrow unless maxGross > 1 was chosen.
+        if (p.riskOverlay && gross > 0) {
+          const ev = exAnteVol(R, want, ids, t, 63) ** 2 * 0.7 + exAnteVol(R, want, ids, t, p.window) ** 2 * 0.3;
+          const v = Math.sqrt(ev) * scale;
+          if (v > 0) {
+            let k = p.volTarget / v;
+            if (p.riskOverlay !== 'both') k = Math.min(1, k);
+            k = Math.min(k, p.maxScaleUp, p.maxGross / (gross * scale));
+            scale *= k;
+          }
+        }
         for (const id of ids) {
-          const nw = want[id] * scale;
+          const nw = Math.min(p.maxAsset, want[id] * scale);
           if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
             const d = Math.abs(nw - w[id]);
             traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
@@ -120,6 +135,15 @@ export function trendPortfolio(series, opt = {}) {
   const rets = []; for (let t = s + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
   const years = Math.max(1e-9, (T - 1 - s) / YEAR);
   return { dates, ids, curve, weights, start: s, turnoverPerYear: traded / years, metrics: summarize(rets) };
+}
+
+function exAnteVol(R, w, ids, t, L) {
+  let n = 0, m = 0, q = 0;
+  for (let d = Math.max(1, t - L + 1); d <= t; d++) {
+    let r = 0; for (const id of ids) if (w[id] && R[id][d] != null) r += w[id] * R[id][d];
+    n++; const dm = r - m; m += dm / n; q += dm * (r - m);
+  }
+  return n > 1 ? Math.sqrt((q / (n - 1)) * YEAR) : 0;
 }
 
 export function summarize(r) {

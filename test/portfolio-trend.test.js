@@ -50,3 +50,30 @@ test('accounting: a fixed 100% single-asset mix with zero cost equals buy-and-ho
   assert.ok(Math.abs(m.curve.at(-1) - bh) < 1e-9, `${m.curve.at(-1)} vs ${bh}`);
   assert.equal(summarize([]).sharpe, 0);
 });
+
+test('risk overlay: when assets suddenly move together, the portfolio stays within its vol target', () => {
+  // 6 assets with steady uptrends and independent noise, then the last 600 days share one common, larger shock.
+  const n = 2600, k = 6, r = lcg(77), s = {};
+  const common = Array.from({ length: n }, () => gauss(r));
+  for (let a = 0; a < k; a++) {
+    let px = 100; const bars = [];
+    for (let i = 0; i < n; i++) {
+      const crisis = i >= n - 600;
+      const ret = 0.0006 + (crisis ? 0.016 * common[i] + 0.004 * gauss(r) : 0.009 * gauss(r));
+      const o = px; px *= Math.exp(ret);
+      bars.push({ t: new Date(Date.UTC(2010, 0, 4) + i * 864e5).toISOString(), o, h: Math.max(o, px), l: Math.min(o, px), c: px, v: 1e6 });
+    }
+    s[`C${a}`] = bars;
+  }
+  const vol = (res) => { const x = []; for (let t = n - 600; t < n; t++) x.push(res.curve[t] / res.curve[t - 1] - 1); return summarize(x).vol; };
+  const on = trendPortfolio(s, { volTarget: 0.1 }), off = trendPortfolio(s, { volTarget: 0.1, riskOverlay: false });
+  assert.ok(vol(on) < vol(off), `on ${vol(on)} off ${vol(off)}`);
+  assert.ok(vol(off) > 0.1 && vol(on) <= 0.1, `on ${vol(on)} off ${vol(off)}`); // without it the crisis breaks the target; with it, it holds
+});
+
+test('risk overlay both ways: a sparse book is scaled up toward its vol target, never past 100% invested', () => {
+  const s = universe(6);
+  const both = trendPortfolio(s, { volTarget: 0.1 }), down = trendPortfolio(s, { volTarget: 0.1, riskOverlay: 'down' });
+  assert.ok(Math.abs(both.metrics.vol - 0.1) < Math.abs(down.metrics.vol - 0.1), `both ${both.metrics.vol} down ${down.metrics.vol}`);
+  for (const w of both.weights) assert.ok(Object.values(w).reduce((a, b) => a + b, 0) <= 1 + 1e-9);
+});
