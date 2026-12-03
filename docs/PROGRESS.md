@@ -146,3 +146,11 @@ PR #1 (merged on GitHub) left main unable to run. Fixed while keeping its useful
 - `package.json` was emptied, and `.gitignore` was re-saved as UTF-16, so git stopped ignoring `.env*`. Both restored, and `logs/` and `ask-counts.json` are now ignored too.
 - `backtest()` lost its `costPerSide`/`maxVolPct` definitions and the target-strategy routing. Restored, and spread plus impact cost inputs are now accepted.
 - Results: `npm test` 185/185. Browser suites: 20/21, with `ui_a11y` needing axe-core, which this workspace couldn't install (CI does).
+
+## 2026-12-02 (night): Quant League
+
+The goal is for the algorithm to outperform established quant traders. To measure that honestly I added `league.js` and `npm run league`.
+- **Setup:** Quant v3 against 10 published playbooks: Moskowitz-Ooi-Pedersen TSMOM, Faber, Turtles, George-Hwang 52-week high, golden cross, MACD, Wilder ADX, Keltner, Connors RSI-2 and Bollinger. Buy-and-hold is shown for context.
+- **Method:** same bars and costs for all. Judged only on the last 30% of a common window. A paired stationary block bootstrap tests the Sharpe difference, with a Holm correction across the 10 rivals.
+- **Demo result:** beats 0 of 10 with significance; ahead of 3 on mean holdout Sharpe. That's expected, since demo data is a random walk with drift, where whatever stays fully invested wins.
+- **Rule:** no tuning on demo. The first real-data league run, with Alpaca keys set, is the baseline any algorithm change must beat. Count every variant tried, which feeds the Deflated Sharpe.
