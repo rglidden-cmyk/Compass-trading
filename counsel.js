@@ -41,7 +41,7 @@ export const expectancy = (winRate, avgWin, avgLoss) => winRate * avgWin - (1 - 
 // Strategies the counsel polls. Buy-and-hold is the benchmark, not a vote; custom rules have no fixed meaning.
 // The counsel's own score replays as a strategy; it is shown as a track record, not polled (it would vote for itself).
 // Meta-strategies built from other strategies (superAdaptive) are left out of the poll so members aren't counted twice.
-export const COUNSEL_STRATEGIES = Object.keys(STRATEGIES).filter((k) => k !== 'buyhold' && k !== 'custom' && k !== 'counselScore' && k !== 'superAdaptive' && k !== 'quantEnsemble');
+export const COUNSEL_STRATEGIES = Object.keys(STRATEGIES).filter((k) => k !== 'buyhold' && k !== 'custom' && k !== 'counselScore' && k !== 'superAdaptive' && k !== 'quantEnsemble' && k !== 'quantEnsemble31');
 
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
 const pct = (a, b) => (a != null && b ? (a / b - 1) * 100 : null);

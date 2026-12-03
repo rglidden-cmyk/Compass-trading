@@ -4,6 +4,7 @@ import { walkForward, auc } from './learn.js';
 import { returnsOf, drawdown } from './risk.js';
 import { prepareCore, coreFactors, mlFactor, skillFromAuc, combine } from './factors.js';
 import { quantModel } from './quant.js';
+import { quantModel31 } from './quant31.js';
 
 export function ema(values, n) {
   const out = new Array(values.length).fill(null);
@@ -401,6 +402,33 @@ export const STRATEGIES = {
       return null;
     },
   },
+  quantEnsemble31: {
+    name: 'Compass Quant Ensemble v3.1 (experimental)',
+    ref: 'v3 + clustered, capped rule weights; rule-level costs; forecast-based FDM; volatility floor; optional long-bias floor and aggressive profile',
+    params: { volTarget: 20, window: 756, buffer: 10, smooth: 5, ml: 0, h: 20, weights: 'handcrafted', refit: 252, ruleCosts: 1, maxRuleWeight: 25, fdmFrom: 'forecasts', volFloorPct: 5, floor: 0, offset: 0 },
+    labels: {
+      volTarget: 'Volatility target (% a year)', window: 'Days of history for rule weights', buffer: 'Trade only when the target moves by (% of account)',
+      smooth: 'Forecast smoothing (days)', ml: 'Include the ML model as a rule (1 = yes)', h: 'ML horizon (days)', weights: 'Rule weights (mv, shrunk, handcrafted)',
+      refit: 'Days between weight refits', ruleCosts: 'Charge each rule its trading costs (1 = yes)', maxRuleWeight: 'Max weight of one rule (%)',
+      fdmFrom: 'Diversification multiplier from (returns, forecasts)', volFloorPct: 'Volatility floor percentile (%)', floor: 'Long-bias floor (0 = off)', offset: 'Forecast offset (0 = off)',
+    },
+    desc: 'Experimental successor to v3 with the same rules. Rule weights are grouped by similarity and capped instead of chasing recent returns, fast rules pay their own trading costs, and volatility has a floor so quiet spells do not cause oversized positions. Settings are chosen on older data and judged once on newer data (docs/ALGO_IMPROVEMENT_PLAYBOOK.md).',
+    prepare: (b, p) => quantModel31(b, {
+      window: p.window, refit: p.refit, volTarget: (p.volTarget ?? 20) / 100, smooth: p.smooth, ml: !!p.ml, h: p.h,
+      weights: p.weights, ruleCosts: !!p.ruleCosts, maxRuleWeight: (p.maxRuleWeight ?? 100) / 100, fdmFrom: p.fdmFrom,
+      volFloorPct: p.volFloorPct == null || p.volFloorPct === '' ? null : p.volFloorPct / 100, floor: p.floor, offset: p.offset,
+    }),
+    warmup: (p) => Math.max(300, (p.window || 252) + 2),
+    target: (c, i) => c.target[i],
+    explain: (c, i) => c.why(i),
+    signal: (c, i, long) => {
+      const t = c.target[i];
+      if (t == null) return null;
+      if (!long && t > 0.05) return { action: 'buy', reason: c.why(i) };
+      if (long && t <= 0.05) return { action: 'sell', reason: c.why(i) };
+      return null;
+    },
+  },
   superAdaptive: {
     name: 'Compass Super Ensemble v2 (adaptive weights)', ref: 'Compass: walk-forward reliability weighting, correlation-aware, regime-conditional, with abstention',
     params: { window: 252, entry: 0.6, exit: 0.3, minMembers: 3, minWeight: 0.25, ml: 1, h: 20 },
@@ -480,7 +508,7 @@ export function candidates(v) {
   const out = mult.map((m) => (Number.isInteger(v) ? Math.max(1, Math.round(v * m)) : +(v * m).toFixed(2)));
   return [...new Set(out)];
 }
-export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble', 'superAdaptive', 'quantEnsemble', 'counselScore']);
+export const NOT_OPTIMIZABLE = new Set(['buyhold', 'custom', 'ml', 'superEnsemble', 'superAdaptive', 'quantEnsemble', 'quantEnsemble31', 'counselScore']);
 
 /**
  * Tune a strategy's settings with three locked windows:
@@ -593,6 +621,7 @@ export const FORMULAS = {
   regime: 'Trending if ADX₁₄ ≥ 20: hold while close > SMA₂₀₀ and EMA₂₀ > EMA₅₀. Ranging: buy when RSI₂ < 10 and close > SMA₂₀₀, sell when close > SMA₅. Always exit when σ₂₀ ÷ σ₂₅₂ > 1.5.',
   superEnsemble: 'Votes: [Composite ≥ 3 of 4] + [ML P(up) > 0.55] + [close > SMA₂₀₀ and EMA₂₀ > EMA₅₀ and σ₂₀ ÷ σ₂₅₂ ≤ 1.5]. Buy at ≥ 2; sell at 0, or at 1 with close < SMA₂₀₀.',
   quantEnsemble: 'fₖ = rule forecast scaled to mean |fₖ| = 10 (expanding window), capped ±20: EWMAC(f,4f) = (EMA_f − EMA_4f) ÷ σ_price for f = 8, 16, 32, 64; Breakout(n) = (close − range midpoint) ÷ range for n = 20, 80, 160; Momentum(n) = n-day return ÷ (σ_daily·√n) for n = 126, 252; Reversal = −(close − EMA₅) ÷ σ_price. Monthly: w ∝ max(0, Σ⁻¹μ) on the rules\' realised returns over the window, Σ shrunk 50% to its diagonal; FDM = 1 ÷ √(wᵀCw) ≤ 2.5. F = EWMA_smooth(clip(FDM·Σwₖfₖ, ±20)). Target weight = min(1, clip(F ÷ 10, 0, 2) × σ* ÷ σ), σ = 0.7·σ₃₆ + 0.3·σ₂₅₂. Rebalance at the next open when |target − current| > buffer; costs on the traded amount.',
+  quantEnsemble31: 'Same rules and scaling as v3. Yearly: rules grouped by forecast correlation (average linkage, merge above ρ = 0.7), equal weight per group then per rule, each weight capped (25%) and renormalised; optional rule costs subtract |Δposition| × cost from each rule\'s returns. FDM = 1 ÷ √(wᵀCw) with C from forecast correlations floored at 0, ≤ 2.5. σ = max(0.7·σ₃₆ + 0.3·σ₂₅₂, 5th percentile of its own history). F = EWMA_smooth(clip(FDM·Σwₖfₖ + offset, ±20)); target = min(1, clip(F ÷ 10, 0, 2) × σ* ÷ σ), raised to floor × σ* ÷ σ when F > 0 if a floor is set.',
   superAdaptive: 'Members m = 12 rule strategies (+ ML if on), each long (1) or flat (0) at the close. Every 5 days, on the last W days of returns already earned: Sₘ = Sharpe of member m (in the current state, close vs SMA₂₀₀, when ≥ 60 such days), shrunk by n ÷ (n + 126); wₘ = max(0, Sₘ) ÷ (1 + mean positive correlation with other trusted members). Agreement = Σ wₘ·posₘ ÷ Σ wₘ. Buy when agreement ≥ entry, Σ wₘ ≥ minWeight and ≥ minMembers have wₘ > 0; sell when agreement < exit or Σ wₘ < minWeight.',
   counselScore: 'Score = 100 × Σ wₖ fₖ ÷ Σ wₖ over trend (0.2), momentum (0.2), ML (0.2), volatility (0.12), mean reversion (0.08), each fₖ in [−1, 1] as in the counsel; ML skill from the AUC of predictions already scored. Buy at ≥ +20; sell below 0.',
   custom: 'Your entry rule and exit rule, each "indicator A [above | below | crosses above | crosses below] indicator B".',

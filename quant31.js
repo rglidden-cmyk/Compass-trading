@@ -1,0 +1,171 @@
+// quant31.js — Compass Quant Ensemble v3.1 (experimental).
+// Same pipeline as v3 (quant.js) with these options, each OFF when its value equals v3's:
+//   weights:      'mv' (v3) | 'shrunk' | 'handcrafted'
+//   refit:        days between weight refits (v3: 21)
+//   ruleCosts:    charge each rule its own trading cost before weighting (v3: false)
+//   costPerSide:  fraction per side used by ruleCosts (default 0.0005)
+//   maxRuleWeight: cap on any rule's weight (v3: 1 = no cap)
+//   fdmFrom:      'returns' (v3) | 'forecasts'
+//   volFloorPct:  floor the vol forecast at this percentile of its own history (v3: null = off)
+//   floor:        long-bias floor as a multiple of the vol-scaled position (v3: 0)
+//   offset:       constant added to the combined forecast (v3: 0)
+// Every value at bar i uses only data up to bar i. See docs/ALGO_IMPROVEMENT_PLAYBOOK.md Parts 3 and 5.
+import { rawForecasts, scaleForecasts, combineWeights, ewmaVol } from './quant.js';
+
+const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+/** Cap each weight and renormalise, redistributing excess proportionally (Part 3.3.3). */
+export function capAndRenormalise(w, cap) {
+  const K = w.length;
+  if (!K) return w;
+  if (cap * K < 1) cap = 1 / K;
+  let x = w.map((v) => Math.max(0, v));
+  const s0 = x.reduce((a, v) => a + v, 0);
+  if (!(s0 > 0)) return x;
+  x = x.map((v) => v / s0);
+  for (let it = 0; it < 50; it++) {
+    const over = x.map((v) => v > cap + 1e-12);
+    if (!over.some(Boolean)) break;
+    const excess = x.reduce((a, v, i) => a + (over[i] ? v - cap : 0), 0);
+    const free = x.reduce((a, v, i) => a + (over[i] ? 0 : v), 0);
+    x = x.map((v, i) => (over[i] ? cap : free > 0 ? v + (excess * v) / free : v));
+  }
+  return x;
+}
+
+/** Average-linkage clustering on a correlation matrix (Part 3.3.4). */
+export function clusterRules(corr, threshold = 0.7) {
+  let cl = corr.map((_, i) => [i]);
+  const link = (A, B) => { let s = 0; for (const i of A) for (const j of B) s += corr[i][j]; return s / (A.length * B.length); };
+  while (cl.length > 2) {
+    let best = -Infinity, bi = -1, bj = -1;
+    for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) {
+      const l = link(cl[i], cl[j]); if (l > best) { best = l; bi = i; bj = j; }
+    }
+    if (best < threshold) break;
+    cl[bi] = cl[bi].concat(cl[bj]); cl.splice(bj, 1);
+  }
+  return cl;
+}
+
+/** Pairwise correlation over indices where both series are non-null. */
+function corrPair(a, b, from, to) {
+  let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+  for (let t = from; t <= to; t++) {
+    const x = a[t], y = b[t];
+    if (x == null || y == null) continue;
+    n++; sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y;
+  }
+  if (n < 30) return 0;
+  const cov = sab / n - (sa / n) * (sb / n), va = saa / n - (sa / n) ** 2, vb = sbb / n - (sb / n) ** 2;
+  return va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0;
+}
+
+/** Forecast correlation matrix over [from, to] with negatives floored at 0. */
+function forecastCorr(f, from, to) {
+  const K = f.length;
+  const C = Array.from({ length: K }, () => new Array(K).fill(0));
+  for (let i = 0; i < K; i++) for (let j = i; j < K; j++) {
+    const v = i === j ? 1 : Math.max(0, corrPair(f[i], f[j], from, to));
+    C[i][j] = C[j][i] = v;
+  }
+  return C;
+}
+
+const fdmOf = (w, C, cap = 2.5) => {
+  let q = 0;
+  for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) q += w[i] * w[j] * C[i][j];
+  return q > 0 ? Math.min(cap, 1 / Math.sqrt(q)) : 1;
+};
+
+export function quantModel31(bars, p = {}) {
+  const window = Math.max(60, p.window ?? 252), refit = p.refit ?? 21, vt = p.volTarget ?? 0.2;
+  const mode = p.weights ?? 'mv', cap = p.maxRuleWeight ?? 1, cps = p.costPerSide ?? 0.0005;
+  const c = bars.map((b) => b.c), n = c.length;
+  const { names, raw } = rawForecasts(bars, { ml: !!p.ml, h: p.h ?? 20 });
+  const f = scaleForecasts(raw);
+  const K = names.length;
+  const r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));
+
+  // Volatility: v3 blend, plus an optional floor at a percentile of its own history up to i.
+  const vFast = ewmaVol(c), vSlow = ewmaVol(c, 252);
+  const vol = vFast.map((v, i) => (v == null ? null : vSlow[i] == null ? v : 0.7 * v + 0.3 * vSlow[i]));
+  if (p.volFloorPct != null) {
+    const hist = [];
+    for (let i = 0; i < n; i++) {
+      if (vol[i] == null) continue;
+      hist.push(vol[i]);
+      if (hist.length >= 252) {
+        // O(n log n) per step is fine for a sketch; replace with a running order statistic if slow.
+        const s = [...hist].sort((a, b) => a - b);
+        const fl = s[Math.floor(p.volFloorPct * (s.length - 1))];
+        vol[i] = Math.max(vol[i], fl);
+      }
+    }
+  }
+
+  const sa = 2 / ((p.smooth ?? 5) + 1);
+  let Fs = null, cur = null;
+  const combined = new Array(n).fill(null), target = new Array(n).fill(null);
+  const weightsAt = new Array(n).fill(null), fdmAt = new Array(n).fill(null);
+
+  for (let i = 0; i < n; i++) {
+    const first = i - window + 1;
+    if (first < 2) continue;
+    if (cur == null || i % refit === 0) {
+      // Rule returns over the window: v3 uses (f/10)·r; ruleCosts also charges each rule its own trades.
+      const R = [];
+      for (let k = 0; k < K; k++) {
+        const xs = [];
+        let prev = 0;
+        for (let t = first; t <= i; t++) {
+          const pos = f[k][t - 1] == null ? 0 : f[k][t - 1] / 10;
+          let ret = pos * r[t];
+          if (p.ruleCosts) {
+            const lp = clip(pos, 0, 2);
+            ret -= Math.abs(lp - prev) * cps;
+            prev = lp;
+          }
+          xs.push(ret);
+        }
+        R.push(xs);
+      }
+      const base = combineWeights(R);
+      let w = base.w;
+      if (mode === 'shrunk') {
+        const a = window / (window + 750), eq = 1 / K;
+        w = w.map((x) => a * x + (1 - a) * eq);
+      } else if (mode === 'handcrafted') {
+        const C = forecastCorr(f, first, i);
+        const cl = clusterRules(C, 0.7);
+        w = new Array(K).fill(0);
+        for (const g of cl) for (const k of g) w[k] = 1 / cl.length / g.length;
+      }
+      if (cap < 1) w = capAndRenormalise(w, cap);
+      const fdm = (p.fdmFrom ?? 'returns') === 'forecasts' ? fdmOf(w, forecastCorr(f, first, i)) : base.fdm;
+      cur = { w, fdm };
+    }
+    weightsAt[i] = cur.w; fdmAt[i] = cur.fdm;
+
+    let F = 0, any = false;
+    for (let k = 0; k < K; k++) if (f[k][i] != null && cur.w[k] > 0) { F += cur.w[k] * f[k][i]; any = true; }
+    if (!any) { combined[i] = 0; target[i] = 0; Fs = 0; continue; }
+    F = clip(cur.fdm * F + (p.offset ?? 0), -20, 20);
+    Fs = Fs == null ? F : sa * F + (1 - sa) * Fs;
+    F = Fs; combined[i] = F;
+
+    const scale = vol[i] > 0 ? vt / vol[i] : 0;
+    let tgt = clip(clip(F / 10, 0, 2) * scale, 0, 1);
+    if ((p.floor ?? 0) > 0 && F > 0) tgt = Math.max(tgt, Math.min(1, p.floor * scale));
+    target[i] = tgt;
+  }
+
+  const why = (i) => {
+    const w = weightsAt[i];
+    if (!w) return 'warming up';
+    const top = names.map((nm, k) => ({ nm, c: f[k][i] != null ? w[k] * f[k][i] : 0, w: w[k] }))
+      .filter((x) => x.w > 0).sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, 3);
+    return `v3.1 forecast ${combined[i] == null ? '—' : combined[i].toFixed(1)} (FDM ${fdmAt[i].toFixed(2)}, vol ${vol[i] ? (vol[i] * 100).toFixed(0) : '?'}%); top ${top.map((x) => `${x.nm} ${x.c >= 0 ? '+' : ''}${x.c.toFixed(1)}`).join(', ') || 'none'}`;
+  };
+  return { names, forecasts: f, combined, target, weightsAt, fdmAt, vol, why };
+}
