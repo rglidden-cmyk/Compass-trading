@@ -1,0 +1,33 @@
+# Changelog
+
+Notable changes, newest first.
+
+## 2026-12-03
+
+### Algorithm and evidence
+- **First real-data result.** The 25-ETF trend portfolio was judged once on the untouched last 30% of real data:
+  Sharpe 1.28 and an 8.4% worst drawdown, against 60/40 at 0.90 and 10.5%, and SPY at 0.81 and 18.7%.
+- **Forward paper record** (`npm run paper`). The champion runs beside pre-registered challengers (cross-sectional
+  tilt, 12% vol, no overlay, aggressive) and benchmarks. It is hash-chained, booked daily by a GitHub Action, never
+  trades and stores no prices. `--report` judges each book with Compass Verify.
+- **Diversified trend portfolio** (`portfolio-trend.js`) with correlation clusters, a shrunk-correlation IDM, a
+  portfolio vol target, a two-way risk overlay, an optional cross-sectional momentum tilt, costs, caps and a buffer.
+- `npm run portfolio` reports significance against 60/40, year-by-year results and the worst-months check.
+
+### Checker
+- Haircut Sharpe (Harvey & Liu): "Sharpe as reported → after correcting for tries" at the top of every report.
+- Hansen's SPA test beside White's Reality Check.
+- Minimum track record length (how long a record must be to show the edge is real).
+- New flags: drawdown too shallow to be believable (permutation test), and martingale / "picking up pennies" tail
+  risk, no longer mistaken for look-ahead.
+- Fix: strategies with no edge were credited with "enough data".
+
+### Website
+- Night editorial design with a 3D probability-surface hero, pointer tilt and a perspective word band.
+- "What it catches" gallery with one-click examples, a "We test ourselves" section with the real result, a research
+  section, a full footer, and phone layouts for report and batch tables.
+
+### Project
+- Repository cut down to the checker, the algorithm and the startup docs.
+- README rewritten with screenshots. CI is about 10× faster because it uses the runner's Chrome.
+- `npm run sync` keeps local research records.

@@ -15,7 +15,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   research records when they have more entries than GitHub's.
 - Later `npm run portfolio` runs save the bootstrap test of the lead over 60/40 and the holdout dates.
 
-**Next:** the founder runs `npm run paper` after each trading day and commits `research/paper.json`. After about
+- Paper record upgraded before its first day: champion plus pre-registered challengers (XS tilt, 12% vol, no
+  overlay, aggressive) and benchmarks (60/40, SPY); `--report` judges each with Compass Verify; the site shows the
+  champion against 60/40. README now has screenshots; SECURITY.md and CHANGELOG.md added.
+
+**Next:** the founder adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
+the record every weekday. After about
 6–12 months, the forward record can be checked by Compass Verify itself.
 
 ## 2026-12-03: Compass Verify, portfolio and research pass

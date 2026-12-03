@@ -400,13 +400,16 @@ async function loadOwnRecord() {
   }
   const E = paper?.entries || [];
   if (E.length > 1) {
-    const eq = E.map((e) => e.equity), lo = Math.min(...eq), hi = Math.max(...eq), W = 300, H = 90;
-    const pts = eq.map((v, i) => `${(i / (eq.length - 1)) * W},${H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 12)}`).join(' ');
+    const line = (id) => E.map((e) => e.books?.[id]?.equity ?? e.equity ?? 1);
+    const me = line('champion'), bm = paper.books?.['60-40'] ? line('60-40') : null;
+    const all = [...me, ...(bm || [])], lo = Math.min(...all), hi = Math.max(...all), W = 300, H = 90;
+    const pts = (eq) => eq.map((v, i) => `${(i / (eq.length - 1)) * W},${H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 12)}`).join(' ');
     html += `<div class="own-card"><h3>Forward paper record <span class="tag">since ${esc(paper.started)}</span></h3>
-      <svg viewBox="0 0 ${W} ${H}" class="own-spark" aria-label="Paper equity curve" role="img" preserveAspectRatio="none"><polyline points="${pts}"/></svg>
-      <p class="own-big num">${pc(eq.at(-1) - 1)}</p><p class="muted small-note">${E.length - 1} trading days booked · each entry chained to the last · paper only</p></div>`;
+      <svg viewBox="0 0 ${W} ${H}" class="own-spark" aria-label="Paper equity curve of the champion${bm ? ' against 60/40' : ''}" role="img" preserveAspectRatio="none">${bm ? `<polyline class="bm" points="${pts(bm)}"/>` : ''}<polyline points="${pts(me)}"/></svg>
+      <p class="own-big num">${pc(me.at(-1) - 1)}</p>
+      <p class="muted small-note">${bm ? `60/40 over the same days: ${pc(bm.at(-1) - 1)}. ` : ''}${E.length - 1} trading days · ${Object.keys(paper.books || {}).length} books tracked side by side · each day chained to the last · paper only</p></div>`;
   } else {
-    html += `<div class="own-card"><h3>Forward paper record <span class="tag">starting</span></h3><p class="muted">The daily paper record begins after its first full trading day. Every day is committed to GitHub with a timestamp, so it can't be backfilled.</p></div>`;
+    html += `<div class="own-card"><h3>Forward paper record <span class="tag">starting</span></h3><p class="muted">The daily paper record begins after its first full trading day. The champion runs beside pre-registered challengers and benchmarks, and every day is committed to GitHub with a timestamp, so it can't be backfilled.</p></div>`;
   }
   el.innerHTML = html;
 }

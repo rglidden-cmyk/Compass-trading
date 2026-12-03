@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-// Forward paper record of the trend portfolio. Run it once a day or so after the market closes:
-//   npm run paper
-// Each run (1) books the return of the weights set last time, using today's closes, and (2) sets new weights from
-// data up to today only. Entries form a hash chain, so the record can't be edited without `npm run paper -- --check`
-// noticing. Nothing is ever traded: this is paper only. Runs with no new trading day add nothing.
+// Forward paper record: the frozen champion, a few pre-registered challengers, and benchmarks, side by side.
+//   npm run paper            -> book the latest trading day for every book, then set new weights (data up to today)
+//   npm run paper -- --check -> verify the hash chain
+//   npm run paper -- --report -> judge every book's forward returns with Compass Verify (needs 60+ trading days)
+// Runs automatically on GitHub after each US trading day (.github/workflows/paper.yml). Nothing is ever traded.
+//
+// Why challengers: the real holdout has been used once, so no new idea may be judged on it. Instead, each candidate
+// improvement is registered HERE, before any forward data exists, and earns (or fails to earn) its place on days
+// nobody has seen yet. The set is fixed when the record starts; every book counts as a trial when it is judged.
 import { writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, fetchUniverse, loadJson } from './_data.mjs';
@@ -13,48 +17,82 @@ import { fnv1a } from '../verify.js';
 const FILE = join(ROOT, 'research/paper.json');
 const universe = loadJson('research/universe.json', null);
 const holdouts = loadJson('research/holdouts.json', { runs: [] });
-const book = existsSync(FILE) ? loadJson('research/paper.json', null) : null;
+const record = existsSync(FILE) ? loadJson('research/paper.json', null) : null;
 const hashOf = (prev, e) => fnv1a(prev + JSON.stringify({ ...e, hash: undefined }));
+const FINANCING = 0.05; // a year, on anything borrowed above 100% invested (aggressive book only)
 
 if (process.argv.includes('--check')) {
-  if (!book) { console.log('No paper record yet.'); process.exit(0); }
-  let prev = book.genesis, ok = true;
-  for (const e of book.entries) { if (hashOf(prev, e) !== e.hash) { ok = false; console.log(`Chain BROKEN at ${e.date}`); break; } prev = e.hash; }
-  if (ok) console.log(`Chain intact: ${book.entries.length} entries since ${book.started}.`);
+  if (!record) { console.log('No paper record yet.'); process.exit(0); }
+  let prev = record.genesis, ok = true;
+  for (const e of record.entries) { if (hashOf(prev, e) !== e.hash) { ok = false; console.log(`Chain BROKEN at ${e.date}`); break; } prev = e.hash; }
+  if (ok) console.log(`Chain intact: ${record.entries.length} entries since ${record.started}.`);
   process.exit(ok ? 0 : 1);
 }
 
-// The configuration is frozen at the one chosen on training data and judged on the holdout. It is not re-tuned.
+if (process.argv.includes('--report')) {
+  if (!record || record.entries.length < 61) { console.log(`Compass Verify needs at least 60 forward trading days; the record has ${Math.max(0, (record?.entries.length ?? 1) - 1)}.`); process.exit(0); }
+  const { verify } = await import('../verify.js');
+  const E = record.entries.slice(1), trend = Object.values(record.books).filter((b) => b.kind === 'trend').length;
+  console.log(`Forward record ${record.started} → ${E.at(-1).date} (${E.length} days). Each trend book is judged as one of ${trend} tries, against SPY.\n`);
+  for (const [id, def] of Object.entries(record.books)) {
+    if (id === 'spy') continue;
+    const csv = ['date,strategy,benchmark', ...E.map((e) => `${e.date},${e.books[id]?.ret ?? 0},${e.books.spy?.ret ?? 0}`)].join('\n');
+    const rep = verify({ csv }, { name: def.label, trials: def.kind === 'trend' ? trend : 1, holdoutStart: record.started, live: true });
+    const st = rep.stats || {};
+    console.log(`${id.padEnd(12)} ${(rep.verdict?.label ?? 'n/a').padEnd(18)} score ${String(rep.score?.score ?? '-').padStart(3)}  Sharpe ${(st.reportedSharpe ?? 0).toFixed(2).padStart(5)}  total ${((E.at(-1).books[id]?.equity ?? 1) * 100 - 100).toFixed(1)}%`);
+  }
+  console.log('\nPast results do not predict future results. Paper only.');
+  process.exit(0);
+}
+
 const judged = holdouts.runs.find((r) => r.type === 'portfolio' && !r.forced);
-if (!judged) { console.error('Run `npm run portfolio` once first: the paper record follows the configuration it chose.'); process.exit(2); }
-const config = book?.config ?? { volTarget: judged.volTarget, xsTilt: judged.xsTilt ?? 0, configId: judged.configId };
+if (!judged) { console.error('Run `npm run portfolio` once first: the champion is the configuration it chose.'); process.exit(2); }
+const champ = { volTarget: judged.volTarget, xsTilt: judged.xsTilt ?? 0 };
+
+/** Pre-registered books, fixed when the record starts (stored in the record itself). */
+const BOOKS = {
+  champion: { label: 'Champion (frozen holdout configuration)', kind: 'trend', opt: champ },
+  'xs-tilt': { label: 'Challenger: + cross-sectional momentum tilt', kind: 'trend', opt: { ...champ, xsTilt: 0.5 } },
+  'vol-12': { label: 'Challenger: 12% volatility target', kind: 'trend', opt: { ...champ, volTarget: 0.12 } },
+  'no-overlay': { label: 'Ablation: without the risk overlay', kind: 'trend', opt: { ...champ, riskOverlay: false } },
+  aggressive: { label: 'Aggressive (up to 2× gross, financing charged)', kind: 'trend', opt: { ...champ, volTarget: judged.aggressiveVolTarget ?? 0.3, maxGross: 2, maxAsset: 0.6 } },
+  '60-40': { label: 'Benchmark: 60% SPY / 40% IEF', kind: 'fixed', weights: { SPY: 0.6, IEF: 0.4 } },
+  spy: { label: 'Benchmark: SPY', kind: 'fixed', weights: { SPY: 1 } },
+};
 
 const { demo, data } = await fetchUniverse(universe.symbols);
-if (demo) { console.error('No real data (Alpaca keys missing in .env). The paper record only uses real data.'); process.exit(2); }
+if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
-const res = trendPortfolio(series, { volTarget: config.volTarget, xsTilt: config.xsTilt });
-const T = res.dates.length - 1, today = res.dates[T].slice(0, 10);
-// Prices are looked up again from the data provider on each run and never stored: the Alpaca licence restricts
-// redistribution, and this file is public. Only weights, returns and equity are recorded.
+// Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
+const today = series[Object.keys(series)[0]].at(-1).t.slice(0, 10);
 
-const next = book ?? { version: 'paper-1', started: today, genesis: fnv1a(`compass-paper:${today}:${config.configId}`), config, entries: [] };
-const last = next.entries.at(-1);
+const rec = record ?? { version: 'paper-2', started: today, genesis: fnv1a(`compass-paper:${today}:${judged.configId}`), champion: champ, books: BOOKS, entries: [] };
+const last = rec.entries.at(-1);
 if (last && last.date >= today) { console.log(`Already up to date (${last.date}). Nothing added.`); process.exit(0); }
+const years = last ? (Date.parse(today) - Date.parse(last.date)) / (365.25 * 864e5) : 0;
 
-// Book the return of the previous weights from the previous closes to today's closes.
-let ret = 0;
-if (last) for (const [id, w] of Object.entries(last.weights)) { const a = closeOn(id, last.date), b = closeOn(id, today); if (w && a && b) ret += w * (b / a - 1); }
-const equity = (last?.equity ?? 1) * (1 + ret);
-const weights = Object.fromEntries(Object.entries(res.weights[T]).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));
-const entry = { date: today, ret: +ret.toFixed(6), equity: +equity.toFixed(6), weights };
-entry.hash = hashOf(last?.hash ?? next.genesis, entry);
-next.entries.push(entry);
-writeFileSync(FILE, JSON.stringify(next, null, 2));
+const books = {};
+for (const [id, def] of Object.entries(rec.books)) {
+  const prev = last?.books?.[id];
+  let ret = 0;
+  if (prev) {
+    let gross = 0;
+    for (const [sym, w] of Object.entries(prev.weights)) { const a = closeOn(sym, last.date), b = closeOn(sym, today); if (w && a && b) ret += w * (b / a - 1); gross += w; }
+    if (gross > 1) ret -= (gross - 1) * FINANCING * years;
+  }
+  let weights = def.kind === 'fixed' ? Object.fromEntries(Object.entries(def.weights).filter(([s]) => series[s])) : trendPortfolio(series, def.opt).weights.at(-1);
+  weights = Object.fromEntries(Object.entries(weights).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));
+  books[id] = { ret: +ret.toFixed(6), equity: +((prev?.equity ?? 1) * (1 + ret)).toFixed(6), weights };
+}
+const entry = { date: today, books };
+entry.hash = hashOf(last?.hash ?? rec.genesis, entry);
+rec.entries.push(entry);
+writeFileSync(FILE, JSON.stringify(rec, null, 2));
 
 const pct = (x) => `${(x * 100).toFixed(2)}%`;
-const days = next.entries.length - 1;
-console.log(`REAL DATA · paper record since ${next.started} · ${days} period${days === 1 ? '' : 's'} booked`);
-console.log(`Today ${today}: ${last ? `return ${pct(ret)}, ` : ''}equity ${equity.toFixed(4)} (started at 1.0000)`);
-console.log(`New weights: ${Object.entries(weights).sort((a, b) => b[1] - a[1]).map(([k, w]) => `${k} ${pct(w)}`).join(', ') || 'all cash'}`);
-console.log('Paper only. Nothing was traded. Commit research/paper.json to keep the dated record.');
+const n = rec.entries.length - 1;
+console.log(`REAL DATA · paper record since ${rec.started} · ${n} period${n === 1 ? '' : 's'} booked · ${today}`);
+for (const [id, b] of Object.entries(books)) console.log(`${id.padEnd(12)} ${last ? `today ${pct(b.ret).padStart(7)}  ` : ''}total ${pct(b.equity - 1).padStart(7)}`);
+console.log(`Champion weights: ${Object.entries(books.champion.weights).sort((a, b) => b[1] - a[1]).map(([k, w]) => `${k} ${pct(w)}`).join(', ') || 'all cash'}`);
+console.log('Paper only. Nothing was traded.');

@@ -435,5 +435,6 @@ pre.code .c { color: var(--muted); }
 .own-card tr.me td:first-child { box-shadow: inset 2px 0 0 var(--accent); padding-left: 12px; }
 .own-spark { width: 100%; height: 90px; }
 .own-spark polyline { fill: none; stroke: var(--good); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.own-spark polyline.bm { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .own-big { font-size: 2.5rem; letter-spacing: -.03em; color: var(--text); margin: var(--s3) 0 0; }
 @media (max-width: 860px) { .own-grid { grid-template-columns: 1fr; } }

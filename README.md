@@ -7,6 +7,8 @@
 
 **Separate skill from luck before you fund a trader.**
 
+![Compass Verify](docs/img/hero.png)
+
 Most backtests are the best of many tries. Compass Verify checks a strategy's returns and tells you whether the edge is
 real, or whether it comes from luck, a look-ahead bug, bad data, trading costs or simply the market going up.
 
@@ -54,7 +56,13 @@ touches `.env`, and keeps your research records (holdouts, trials, paper record)
 | **Does it hold up forward?** | Register it, then add live results. Each row extends a hash chain, so the record can't be edited without it showing. |
 
 Every report gives a verdict (Verified, Promising, Unproven, Likely overfit, Data problem or Underperforming), a 0–100
-skill score with a published formula, and the reasons behind both. The full method is in
+skill score with a published formula, and the reasons behind both.
+
+![A report: the best of 40 tries is flagged as likely overfit, and its Sharpe is cut from 0.75 to 0.11 after correcting for the tries](docs/img/verdict.png)
+
+The page has four one-click examples of what it catches: a lucky pick, look-ahead, a martingale bot and a real edge.
+
+![What it catches](docs/img/catches.png) The full method is in
 [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
 
 ## Using it
@@ -63,6 +71,8 @@ skill score with a published formula, and the reasons behind both. The full meth
 [`examples/`](examples/).
 
 **Screen many at once.** Upload up to 200 strategies, set your own pass rules, and export the ranked results to CSV.
+
+<img src="docs/img/batch.png" alt="Batch screen of 30 simulated applicants, ranked by verdict and score" width="720">
 
 **API.** `POST /api/verify` (single or batch), with API keys and signed "Verified by Compass" badges. See
 [docs/api/openapi.yaml](docs/api/openapi.yaml).
@@ -92,7 +102,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run train-quant` | Tunes Quant Ensemble v3.1 on the oldest 70% of each ETF's history only. Every attempt is logged. |
 | `npm run holdout` | Judges it **once** on the newest 30% against 10 published quant playbooks (the Quant League). |
 | `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
-| `npm run paper` | Forward paper record (also runs automatically on GitHub every weekday once the Alpaca secrets are added; see `.github/workflows/paper.yml`): books yesterday's weights against today's closes and sets new weights, in a hash-chained file (`research/paper.json`). Never trades. `npm run paper -- --check` verifies the chain. |
+| `npm run paper` | Forward paper record of the champion, challengers and benchmarks (runs automatically on GitHub every weekday once the Alpaca secrets are added). Hash-chained, never trades. `--check` verifies the chain; `--report` judges each book with Compass Verify. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
 
@@ -133,6 +143,25 @@ aggressive setting reached about 17% a year, not 30%. This is one holdout period
 over 60/40 was not saved for this run (later runs save it), and one period can't rule out luck. The record source is
 `research/holdouts.json`. From now on the evidence that matters is the forward paper record (`npm run paper`).
 
+### The forward paper record
+
+Because the holdout has been used, new ideas can't be judged on it. Instead they're **pre-registered** as challengers
+and paper-traded beside the frozen champion from the same day, on days nobody has seen yet:
+
+| Book | What it tests |
+| --- | --- |
+| Champion | The configuration chosen in training and judged on the holdout (10% vol target, no tilt) |
+| Challenger: XS tilt | Adds the cross-sectional momentum tilt |
+| Challenger: 12% vol | A higher risk target |
+| Ablation: no overlay | The same portfolio without the risk overlay, to show what the overlay is worth |
+| Aggressive | Up to 2× gross with 5% a year financing charged (paper only) |
+| 60/40, SPY | Benchmarks |
+
+A GitHub Action books every weekday after the US close and commits the result, so the record is timestamped and
+can't be backfilled. `npm run paper -- --report` runs Compass Verify on each book once there are 60+ days, counting
+every trend book as a try. Prices are never stored, only weights and returns, because the market-data licence
+restricts redistribution.
+
 ## How we keep results honest
 
 - **Train on the past, test once on the future.** Tuning uses the first 70% of history; the last 30% is judged once
@@ -167,6 +196,15 @@ npm run test:ui   # browser tests with Playwright, including an accessibility au
 
 GitHub Actions runs both on every push, plus the Python client tests.
 
+## Status
+
+| Area | State |
+| --- | --- |
+| Checker (website, API, Python) | Working beta, tested on every push |
+| Algorithm | First real holdout passed on risk-adjusted terms (see above); forward record starting |
+| Customers | Discovery stage: no paying customers yet |
+| Deployment | Runs locally; not publicly deployed |
+
 ## Docs
 
 | Doc | What's in it |
@@ -176,6 +214,8 @@ GitHub Actions runs both on every push, plus the Python client tests.
 | [ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md) | How to improve the algorithm without fooling yourself |
 | [engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md) | Algorithm formulas |
 | [PROGRESS.md](docs/PROGRESS.md) | What's done and what's next |
+| [CHANGELOG.md](CHANGELOG.md) | Notable changes by date |
+| [SECURITY.md](SECURITY.md) | Keys, data handling and how to report a problem |
 | [startup/](docs/startup/) | YC draft, buyer discovery, pricing, legal checklist |
 
 ## Licence
