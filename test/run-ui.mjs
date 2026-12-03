@@ -44,6 +44,7 @@ try {
     const why = ok ? last : ((r.stderr || r.stdout).trim().split('\n').filter((l) => /Error|assert/i.test(l)).slice(-2).join(' | ') || last);
     results.push({ s, ok, secs: Math.round((Date.now() - t0) / 1000), why });
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${s.padEnd(18)} ${String(results.at(-1).secs).padStart(4)}s  ${why.slice(0, 160)}`);
+    if (!ok) console.log(`----- ${s} output (last 40 lines) -----\n${(r.stdout + '\n' + r.stderr).trim().split('\n').slice(-40).join('\n')}\n-----`);
   }
 } finally {
   server.close();
