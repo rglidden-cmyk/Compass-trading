@@ -27,6 +27,9 @@ noticeably better, and to leave the repo green and documented.
 2. Run `npm test` and `npm run test:ui`. Record the counts. (`ui_a11y` only runs where `axe-core` is installed; that
    is not a failure.)
 3. Check whether real data is available: is `ALPACA_KEY_ID` set in `.env`? Never print, log or commit key values.
+   If it is, run `npm run league` and `npm run bench` and save the output as the **baseline** in `docs/PROGRESS.md`.
+   The Quant League (Quant v3 vs 10 published playbooks, Holm-corrected) is the scoreboard: an algorithm change
+   only counts as better if it raises the number of rivals beaten on real data.
 4. Write your plan of 8–10 items at the top of a new `docs/PROGRESS.md` entry before changing code.
 
 ## 2. Non-negotiable rules
@@ -48,7 +51,12 @@ noticeably better, and to leave the repo green and documented.
 
 ## 3. Algorithm work items (pick in this order; skip ones blocked by missing keys)
 
-**A1. Real-data research harness (if keys exist).** `scripts/research.mjs`: fetch adjusted daily bars for a fixed,
+**A0. Free AI provider for ASK.** Add an `AI_PROVIDER` switch (`anthropic` default, `gemini`, `groq`, `openrouter`,
+`ollama`) to `api/ask.js` via one OpenAI-compatible adapter in `ingestion/ai.js`, keys from `GEMINI_API_KEY`,
+`GROQ_API_KEY`, `OPENROUTER_API_KEY` or `OLLAMA_URL`; fall back to the next configured provider on 429/5xx; keep the
+daily caps, usage recording and the system prompt. Document it in `.env.example` and README. Tests with mocked fetch.
+
+**A1. Real-data research harness (if keys exist).** Build on `league.js`. `scripts/research.mjs`: fetch adjusted daily bars for a fixed,
 dated universe (SPY, QQQ, IWM, sector ETFs, and 30 large US stocks), run every ensemble (`superEnsemble`,
 `superAdaptive`, `quantEnsemble`) and buy-and-hold with costs, and write a dated JSON + Markdown report to
 `research/` with full-period and holdout (last 30%) Sharpe, CAGR, max drawdown, turnover, Deflated Sharpe for the
@@ -111,7 +119,8 @@ main views before and after.
 1. Purpose written in the code comment and the right doc (`QUANT_METHODOLOGY.md` for methods, README for features).
 2. Unit tests (and a truncation test for anything time-series), browser test for UI.
 3. `npm test` and `npm run test:ui` pass (except environment-blocked a11y).
-4. No new runtime dependencies; CSP intact; no secrets.
+4. No new runtime dependencies (no zod, no npm packages at runtime); CSP intact; no secrets; no raw IPs in logs;
+   no writes to the working folder at runtime (Vercel is read-only).
 5. Committed with a clear message; `docs/PROGRESS.md` updated (done / tests / next).
 
 ## 6. Final hand-off (last 15 minutes)
