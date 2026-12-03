@@ -224,3 +224,7 @@ run `npm run train-quant` and `npm run holdout` on the founder's machine, then t
   (it runs in CI).
 - **CI history:** the accessibility audit had failed on every run since it was added (terminal header buttons under
   24 px). It was fixed before the cut, and the old screens are now gone.
+
+## Diversified trend portfolio (new)
+
+`npm run portfolio` runs the 25-ETF trend portfolio (`portfolio-trend.js`) on real data: it picks a 10% or 12% volatility target on the first 70% of dates, then judges it once on the last 30% against 60/40, equal weight and SPY. It also reports an aggressive paper-only setting aimed at ~30% a year, with its drawdown. Results count as evidence only on real data and only the first holdout run.

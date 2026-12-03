@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { trendPortfolio, alignBars, fixedMix, summarize } from '../portfolio-trend.js';
+import { trending, randomWalk, lcg, gauss } from './helpers/synthetic.js';
+
+// Independent trending assets with different cycles (uncorrelated trends), plus one that starts later.
+function universe(n = 6, len = 2600) {
+  const s = {};
+  for (let k = 0; k < n; k++) s[`A${k}`] = trending(len, { seed: 10 + k, period: 380 + 60 * k, amp: 0.3 });
+  return s;
+}
+
+test('alignBars: union of dates, null before an asset exists, carried forward after', () => {
+  const a = randomWalk(50, { seed: 1 }), b = randomWalk(30, { seed: 2 }).map((x, i) => ({ ...x, t: a[i + 20].t }));
+  const { dates, close } = alignBars({ a, b });
+  assert.equal(dates.length, 50);
+  assert.equal(close.b[0], null);
+  assert.ok(close.b[25] > 0);
+});
+
+test('weights respect caps and gross limit on every day', () => {
+  const r = trendPortfolio(universe(), { maxAsset: 0.25, maxGross: 1 });
+  for (const w of r.weights) {
+    const vals = Object.values(w);
+    assert.ok(vals.every((x) => x >= 0 && x <= 0.25 + 1e-12));
+    assert.ok(vals.reduce((a, b) => a + b, 0) <= 1 + 1e-9);
+  }
+});
+
+test('no look-ahead: weights on a prefix equal the full run', () => {
+  const s = universe(4, 2200);
+  const full = trendPortfolio(s);
+  const cut = 1800;
+  const pre = trendPortfolio(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.slice(0, cut)])));
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], full.weights[t], `t=${t}`);
+});
+
+test('diversification: the portfolio beats the average single-asset trend Sharpe on uncorrelated trends', () => {
+  const s = universe(6);
+  const port = trendPortfolio(s);
+  const singles = Object.keys(s).map((k) => trendPortfolio({ [k]: s[k] }, { maxAsset: 1 }).metrics.sharpe);
+  const avg = singles.reduce((a, b) => a + b, 0) / singles.length;
+  assert.ok(port.metrics.sharpe > avg, `portfolio ${port.metrics.sharpe.toFixed(2)} vs single avg ${avg.toFixed(2)}`);
+});
+
+test('accounting: a fixed 100% single-asset mix with zero cost equals buy-and-hold', () => {
+  const a = randomWalk(400, { seed: 3 });
+  const m = fixedMix({ a }, { a: 1 }, { costBps: 0, start: 0 });
+  const bh = a.at(-1).c / a[0].c;
+  assert.ok(Math.abs(m.curve.at(-1) - bh) < 1e-9, `${m.curve.at(-1)} vs ${bh}`);
+  assert.equal(summarize([]).sharpe, 0);
+});

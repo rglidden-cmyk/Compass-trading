@@ -1,0 +1,157 @@
+// Diversified trend portfolio (docs/ALGO_IMPROVEMENT_PLAYBOOK.md Part 4.1): run the Quant Ensemble on many different
+// assets at once and combine them. The single biggest structural improvement available: a trend rule with Sharpe
+// ~0.3 on one asset can reach roughly SR × √(N / (1 + (N−1)ρ̄)) across N weakly correlated assets.
+//
+// Every decision at the close of day t uses data up to t only; the weights then earn day t+1's returns.
+//   1. Per asset: quantModel31 target (0–1 of capital at the asset volatility target).
+//   2. Instrument weights, refit yearly on the trailing 3 years: assets clustered by return correlation (average
+//      linkage, merge above ρ = 0.7), equal weight per cluster, then per asset in the cluster.
+//   3. Instrument diversification multiplier IDM = 1 / √(wᵀρw) (ρ floored at 0, capped at 2.5).
+//   4. Weight_a = w_a × IDM × target_a × (portfolio vol target ÷ asset vol target), capped per asset and in total.
+//   5. Rebalance monthly; skip changes smaller than the buffer; pay costs on every traded amount; idle cash earns 0
+//      (conservative: a real account would earn the T-bill rate).
+// Pure: no DOM, no network. Deterministic.
+import { quantModel31, clusterRules } from './quant31.js';
+
+const YEAR = 252;
+const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+/** Align bars by date. Returns { dates, ids, close[id][t] (null before an asset exists), idx[id] (bar index per t) }. */
+export function alignBars(series) {
+  const ids = Object.keys(series);
+  const all = new Set();
+  for (const id of ids) for (const b of series[id]) all.add(b.t.slice(0, 10));
+  const dates = [...all].sort();
+  const pos = new Map(dates.map((d, i) => [d, i]));
+  const close = {}, idx = {};
+  for (const id of ids) {
+    close[id] = new Array(dates.length).fill(null);
+    idx[id] = new Array(dates.length).fill(null);
+    series[id].forEach((b, k) => { const t = pos.get(b.t.slice(0, 10)); close[id][t] = b.c; idx[id][t] = k; });
+    // Carry the last known bar forward over holidays/missing days after an asset starts (no return on those days).
+    let last = null, lastK = null;
+    for (let t = 0; t < dates.length; t++) {
+      if (close[id][t] != null) { last = close[id][t]; lastK = idx[id][t]; } else if (last != null) { close[id][t] = last; idx[id][t] = lastK; }
+    }
+  }
+  return { dates, ids, close, idx };
+}
+
+function corrMatrix(R, ids, from, to) {
+  const n = ids.length, M = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) for (let j = i; j < n; j++) {
+    if (i === j) { M[i][j] = 1; continue; }
+    let k = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+    for (let t = from; t <= to; t++) {
+      const a = R[ids[i]][t], b = R[ids[j]][t];
+      if (a == null || b == null) continue;
+      k++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b;
+    }
+    let c = 0;
+    if (k > 60) { const cov = sab / k - (sa / k) * (sb / k), va = saa / k - (sa / k) ** 2, vb = sbb / k - (sb / k) ** 2; c = va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0; }
+    M[i][j] = M[j][i] = c;
+  }
+  return M;
+}
+
+/**
+ * series: { SYM: bars }. Options: model (quantModel31 params), volTarget (portfolio, default 0.12), assetVolTarget
+ * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756).
+ */
+export function trendPortfolio(series, opt = {}) {
+  const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, ...opt };
+  const { dates, ids, close, idx } = alignBars(series);
+  const T = dates.length;
+  const models = Object.fromEntries(ids.map((id) => [id, quantModel31(series[id], { volTarget: p.assetVolTarget, ...(p.model || {}) })]));
+  const R = Object.fromEntries(ids.map((id) => [id, close[id].map((c, t) => (t > 0 && c != null && close[id][t - 1] != null ? c / close[id][t - 1] - 1 : null))]));
+  const target = (id, t) => { const k = idx[id][t]; return k == null ? null : models[id].target[k] ?? null; };
+
+  const weights = new Array(T).fill(null);
+  let w = Object.fromEntries(ids.map((id) => [id, 0]));
+  let inst = null, lastFit = -Infinity;
+  const curve = new Array(T).fill(1);
+  let eq = 1, traded = 0, start = null;
+  for (let t = 0; t < T; t++) {
+    // 1. earn today's returns with yesterday's weights
+    if (t > 0) {
+      let r = 0;
+      let gross = 0;
+      for (const id of ids) { if (w[id] && R[id][t] != null) r += w[id] * R[id][t]; gross += w[id]; }
+      // Borrowing above 100% invested (only possible when maxGross > 1) pays financing on the borrowed part.
+      if (gross > 1) r -= (gross - 1) * p.financing / YEAR;
+      eq *= 1 + r;
+    }
+    // 2. decide new weights at today's close (monthly), using data up to t only
+    if (t >= p.window && (t - p.window) % p.rebalance === 0) {
+      const live = ids.filter((id) => target(id, t) != null);
+      if (live.length) {
+        if (!inst || t - lastFit >= YEAR) {
+          const M = corrMatrix(R, live, Math.max(1, t - p.window + 1), t);
+          const cl = clusterRules(M.map((row) => row.map((x) => Math.max(0, x))), 0.7);
+          const wi = new Array(live.length).fill(0);
+          for (const g of cl) for (const k of g) wi[k] = 1 / cl.length / g.length;
+          let q = 0;
+          for (let i = 0; i < live.length; i++) for (let j = 0; j < live.length; j++) q += wi[i] * wi[j] * Math.max(0, M[i][j]);
+          inst = { ids: live, w: Object.fromEntries(live.map((id, k) => [id, wi[k]])), idm: q > 0 ? Math.min(2.5, 1 / Math.sqrt(q)) : 1 };
+          lastFit = t;
+        }
+        const want = {};
+        let gross = 0;
+        for (const id of ids) {
+          const tg = target(id, t), wi = inst.w[id];
+          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget), 0, p.maxAsset);
+          gross += want[id];
+        }
+        const scale = gross > p.maxGross ? p.maxGross / gross : 1;
+        for (const id of ids) {
+          const nw = want[id] * scale;
+          if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
+            const d = Math.abs(nw - w[id]);
+            traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
+          }
+        }
+        if (start == null) start = t;
+      }
+    }
+    curve[t] = eq;
+    weights[t] = { ...w };
+  }
+  const s = start ?? T - 1;
+  const rets = []; for (let t = s + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
+  const years = Math.max(1e-9, (T - 1 - s) / YEAR);
+  return { dates, ids, curve, weights, start: s, turnoverPerYear: traded / years, metrics: summarize(rets) };
+}
+
+export function summarize(r) {
+  const n = r.length;
+  if (!n) return { sharpe: 0, cagr: 0, vol: 0, maxDD: 0 };
+  const m = r.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, n - 1));
+  let e = 1, pk = 1, dd = 0; for (const x of r) { e *= 1 + x; pk = Math.max(pk, e); dd = Math.max(dd, 1 - e / pk); }
+  return { sharpe: sd > 0 ? (m / sd) * Math.sqrt(YEAR) : 0, cagr: e ** (YEAR / n) - 1, vol: sd * Math.sqrt(YEAR), maxDD: dd };
+}
+
+/** Fixed-weight benchmark rebalanced monthly (e.g. 60/40 SPY/IEF, or equal weight). weights: { SYM: w }. */
+export function fixedMix(series, weights, { rebalance = 21, costBps = 5, start = 0 } = {}) {
+  const { dates, close } = alignBars(series);
+  const ids = Object.keys(weights);
+  const T = dates.length;
+  let w = Object.fromEntries(ids.map((id) => [id, 0]));
+  let eq = 1; const curve = new Array(T).fill(1);
+  for (let t = 0; t < T; t++) {
+    if (t > 0) {
+      let r = 0;
+      for (const id of ids) { const a = close[id][t], b = close[id][t - 1]; if (a != null && b != null && w[id]) r += w[id] * (a / b - 1); }
+      eq *= 1 + r;
+      // weights drift with prices until the next rebalance
+      for (const id of ids) { const a = close[id][t], b = close[id][t - 1]; if (a != null && b != null && w[id]) w[id] *= (a / b) / (1 + r); }
+    }
+    if (t >= start && (t - start) % rebalance === 0) {
+      const live = ids.filter((id) => close[id][t] != null);
+      const sum = live.reduce((a, id) => a + weights[id], 0) || 1;
+      for (const id of ids) { const nw = live.includes(id) ? weights[id] / sum : 0; eq -= eq * Math.abs(nw - w[id]) * (costBps / 1e4); w[id] = nw; }
+    }
+    curve[t] = eq;
+  }
+  return { dates, curve };
+}

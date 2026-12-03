@@ -74,3 +74,7 @@ Progress and next steps: [docs/PROGRESS.md](docs/PROGRESS.md).
 | `research/` | Fixed universe, trials ledger, and dated results |
 
 MIT licence. Past results do not predict future results.
+
+## Diversified trend portfolio (new)
+
+`npm run portfolio` runs the 25-ETF trend portfolio (`portfolio-trend.js`) on real data: it picks a 10% or 12% volatility target on the first 70% of dates, then judges it once on the last 30% against 60/40, equal weight and SPY. It also reports an aggressive paper-only setting aimed at ~30% a year, with its drawdown. Results count as evidence only on real data and only the first holdout run.
