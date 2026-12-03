@@ -47,7 +47,7 @@ touches `.env`.
 
 | Question | How Compass answers it |
 | --- | --- |
-| **Is it luck?** | Deflated Sharpe ratio (corrects for every version tried), probability of backtest overfitting (PBO), White's Reality Check and Hansen's SPA test, minimum backtest length. |
+| **Is it luck?** | Deflated Sharpe ratio (corrects for every version tried), probability of backtest overfitting (PBO), White's Reality Check and Hansen's SPA test, minimum backtest length, and the track record needed to be 95% sure the edge is real. |
 | **Did it peek?** | Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, gains that match the same day's move. |
 | **Does it survive costs?** | The result at 0, 5, 10 and 20 basis points per trade, from the stated turnover. |
 | **Is it just the market?** | Returns against a benchmark and a factor regression. |
@@ -106,6 +106,9 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 4. **Optional cross-asset momentum tilt** toward the strongest assets (Asness, Moskowitz & Pedersen 2013). Training
    decides whether it is switched on.
 5. **Costs, caps and a no-trade buffer** so small changes don't trigger trades.
+
+`npm run portfolio` also reports whether the lead over 60/40 is more than luck (paired block bootstrap), results
+year by year, and how the portfolio did in the stock market's worst months.
 
 The full map of papers, and what is used, optional or left out with reasons, is in
 [docs/research/LITERATURE.md](docs/research/LITERATURE.md).

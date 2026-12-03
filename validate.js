@@ -4,7 +4,7 @@
 // Reality Check across the variants, calendar-year robustness, and the same evidence labels as Strategy Lab.
 // Pure: no DOM, no network. Used by the EVID panel (in the worker) and by scripts/evidence.mjs.
 import { riskReport, PERIODS, mean } from './risk.js';
-import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck, spaTest } from './stats.js';
+import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck, spaTest, minTrackRecord } from './stats.js';
 import { normInv } from './stats.js';
 
 export const MAX_ROWS = 20000;
@@ -278,6 +278,7 @@ export function evidenceReport(parsed, opt = {}) {
   const needN = holdoutNeeded(active);
   const sufficiency = {
     minBacktestYears: minYears, haveYears: n / ppy, enough: minYears <= n / ppy,
+    minTrackYears: minTrackRecord(r) / ppy, // years of returns like these needed for 95% confidence that Sharpe > 0
     holdoutPeriodsNeeded: needN, holdoutPeriodsHave: n - m,
     moreMonthsNeeded: needN == null ? null : Math.max(0, Math.ceil(((needN - (n - m)) / ppy) * 12)),
   };

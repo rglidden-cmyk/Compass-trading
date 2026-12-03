@@ -161,6 +161,7 @@ function reportHtml(rep) {
       <tr><td>Deflated Sharpe (after ${s.trials} tries)</td><td class="n">${pct(s.dsr, 0)}</td></tr>
       <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
+      ${s.minTrackYears != null ? `<tr><td>Track record needed to be 95% sure the edge is above zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? `${num(s.minTrackYears, 1)} yrs` : 'never (no edge)'}</td></tr>` : ''}
       <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${Number.isFinite(s.minBacktestYears) ? num(s.minBacktestYears, 1) : '∞'}</td></tr>
       ${s.realityCheckP != null ? `<tr><td>Reality Check p (best of the versions)</td><td class="n">${num(s.realityCheckP, 3)}</td></tr>` : ''}
       ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}

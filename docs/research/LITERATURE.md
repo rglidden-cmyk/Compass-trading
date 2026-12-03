@@ -13,7 +13,7 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Paper | What it found | In Compass |
 |---|---|---|
 | Moskowitz, Ooi & Pedersen (2012), *Time Series Momentum*, JFE | An asset's own past 12-month return predicts its next month, across 58 futures | **Used**: core of `quant.js` / `quant31.js` |
-| Hurst, Ooi & Pedersen (2017), *A Century of Evidence on Trend-Following Investing*, JPM | Trend worked in each decade since 1880, best in large bear markets | **Used**: justification for the long-history design |
+| Hurst, Ooi & Pedersen (2017), *A Century of Evidence on Trend-Following Investing*, JPM | Trend worked in each decade since 1880, best in large bear markets | **Used**: long-history design, and the worst-months check in `npm run portfolio` |
 | Baltas & Kosowski (2013/2020), trend-following and volatility estimation | Better volatility estimates and multi-speed signals improve trend portfolios | **Used**: multi-speed rules, vol scaling |
 | Baz, Granger, Harvey, Le Roux & Rattray (2015), *Dissecting Investment Strategies in the Cross Section and Time Series* | Trend, carry and value, defined consistently across asset classes | **Used**: forecast scaling and blending |
 | Jegadeesh & Titman (1993), *Returns to Buying Winners and Selling Losers*, JF | Cross-sectional 3–12 month momentum in stocks | **Option**: 12-1 month ranking in the tilt |
@@ -28,7 +28,7 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Moreira & Muir (2017), *Volatility-Managed Portfolios*, JF | Cutting exposure when volatility is high raises Sharpe for many factors | **Used**: risk overlay |
 | Harvey, Hoyle, Korgaonkar, Rattray, Sargaison & Van Hemert (2018), *The Impact of Volatility Targeting*, JPM | Vol targeting reliably reduces tail risk; Sharpe gains mainly in risk assets | **Used**: portfolio vol target |
 | DeMiguel, Garlappi & Uppal (2009), *Optimal Versus Naive Diversification*, RFS | 1/N beats most optimisers out of sample | **Used**: equal weight within clusters; equal weight is a benchmark |
-| Ledoit & Wolf (2004), *Honey, I Shrunk the Sample Covariance Matrix*, JPM | Shrinking the sample covariance improves out-of-sample risk | **Not used yet**: correlations are only used for clustering, where noise matters less |
+| Ledoit & Wolf (2004), *Honey, I Shrunk the Sample Covariance Matrix*, JPM; Schäfer & Strimmer (2005) | Shrinking the sample covariance improves out-of-sample risk | **Used**: correlation shrinkage for the IDM |
 | López de Prado (2016), *Building Diversified Portfolios that Outperform Out of Sample*, JPM (HRP) | Hierarchical clustering allocation avoids matrix inversion | **Not used**: later out-of-sample comparisons are mixed; Compass uses a simpler cluster split |
 | Carver (2015), *Systematic Trading* (book) | Forecast scaling, diversification multipliers, buffering | **Used**: IDM, FDM, buffer |
 | Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, JF | Trade partly toward the target to save costs | **Used** in simpler form: the no-trade buffer |
@@ -38,11 +38,11 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Paper | What it found | In Compass |
 |---|---|---|
 | Bailey & López de Prado (2014), *The Deflated Sharpe Ratio*, JPM | Correct a Sharpe ratio for how many versions were tried | **Used**: `validate.js` |
-| Bailey & López de Prado (2012), *The Sharpe Ratio Efficient Frontier*, J. Risk | Probabilistic Sharpe ratio, with skew and fat tails | **Used**: PSR |
+| Bailey & López de Prado (2012), *The Sharpe Ratio Efficient Frontier*, J. Risk | Probabilistic Sharpe ratio and minimum track record length, with skew and fat tails | **Used**: PSR and MinTRL |
 | Bailey, Borwein, López de Prado & Zhu (2017), *The Probability of Backtest Overfitting*, J. Comp. Finance | CSCV estimate of how often the best in-sample variant underperforms | **Used**: PBO |
 | Bailey, Borwein, López de Prado & Zhu (2014), *Pseudo-Mathematics and Financial Charlatanism*, Notices AMS | Minimum backtest length for a given number of trials | **Used**: MinBTL |
 | White (2000), *A Reality Check for Data Snooping*, Econometrica | Bootstrap test of the best of many rules | **Used**: Reality Check |
-| Hansen (2005), *A Test for Superior Predictive Ability*, JBES | More powerful version of White's test | **Not used yet** |
+| Hansen (2005), *A Test for Superior Predictive Ability*, JBES | More powerful version of White's test | **Used**: SPA p-value in reports |
 | Harvey, Liu & Zhu (2016), *…and the Cross-Section of Expected Returns*, RFS | With hundreds of factors tested, a t-statistic above 3 is needed | **Used**: strict thresholds and trial counts |
 | Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure* | Family-wise error control | **Used**: Quant League |
 | Politis & Romano (1994), *The Stationary Bootstrap*, JASA | Bootstrap that keeps time dependence | **Used**: block bootstrap |

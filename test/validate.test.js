@@ -206,3 +206,14 @@ test('Hansen SPA: a real edge gets a small p; pure noise does not', async () => 
   assert.ok(edge.p < 0.05, `edge p ${edge.p}`);
   assert.ok(noise.p > 0.05, `noise p ${noise.p}`);
 });
+
+test('minimum track record: stronger Sharpe needs fewer periods; no edge needs forever', async () => {
+  const { minTrackRecord } = await import('../stats.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const r = lcg(9), mk = (mu) => Array.from({ length: 2000 }, () => mu + 0.01 * gauss(r));
+  const strong = minTrackRecord(mk(0.002)), weak = minTrackRecord(mk(0.0005));
+  assert.ok(strong < weak, `${strong} vs ${weak}`);
+  assert.equal(minTrackRecord(mk(-0.001)), Infinity);
+  // Normal returns, per-period SR 0.1: n* ≈ 1 + (1 + 0.5·0.01)·(1.645/0.1)² ≈ 273.
+  assert.ok(Math.abs(strong - 1 - (1.645 / (0.002 / 0.01)) ** 2) < 40);
+});

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { ROOT, fetchUniverse, loadJson, STAMP } from './_data.mjs';
 import { trendPortfolio, fixedMix, summarize } from '../portfolio-trend.js';
 import { fnv1a } from '../verify.js';
+import { pairedSharpeTest } from '../league.js';
 
 const DEMO = process.argv.includes('--demo'), FORCE = process.argv.includes('--force');
 const universe = loadJson('research/universe.json', { asOf: 'default', symbols: ['SPY', 'IEF', 'TLT', 'GLD', 'EFA', 'EEM'] });
@@ -54,6 +55,25 @@ const lines = [`${STAMP(demo)} · ${Object.keys(series).length} ETFs · holdout 
   `${'Strategy'.padEnd(34)}${'Sharpe'.padStart(8)}${'CAGR'.padStart(9)}${'Vol'.padStart(8)}${'Max DD'.padStart(9)}`];
 for (const [k, m] of Object.entries(H)) if (m) lines.push(`${(k === 'portfolio' ? `Trend portfolio (vol ${pick.v * 100}%${pick.x ? ', +XS tilt' : ''})` : k === 'aggressive' ? `Aggressive (vol ${aggr.v * 100}%, ≤2× gross)` : k).padEnd(34)}${m.sharpe.toFixed(2).padStart(8)}${pct(m.cagr).padStart(9)}${pct(m.vol).padStart(8)}${pct(m.maxDD).padStart(9)}`);
 lines.push('', `Aggressive setting: chosen on training dates to reach ~30%/yr (training CAGR ${pct(aggr.train.cagr)}, training max drawdown ${pct(aggr.train.maxDD)}). On the holdout its worst drawdown was ${pct(H.aggressive.maxDD)}. It uses borrowing; paper only.`);
+// Honesty checks on the holdout: (1) is the Sharpe lead over 60/40 more than luck? (paired block bootstrap)
+// (2) year by year; (3) the worst 10% of 21-day SPY periods ("crisis alpha", Hurst, Ooi & Pedersen 2017).
+const rets = (curve) => { const x = []; for (let t = cut + 1; t < T; t++) x.push(curve[t] / curve[t - 1] - 1); return x; };
+const pr = rets(pick.res.curve);
+if (mix6040) {
+  const test = pairedSharpeTest([{ a: pr, b: rets(mix6040.curve) }], { B: 400 });
+  lines.push('', `Lead over 60/40 (Sharpe difference ${test.diff.toFixed(3)}): p = ${test.p.toFixed(3)} ${test.p < 0.05 ? '(unlikely to be luck)' : '(could be luck)'}`);
+}
+const years = {};
+for (let t = cut + 1; t < T; t++) { const y = base.dates[t].slice(0, 4); (years[y] ||= { p: 1, b: 1 }); years[y].p *= pick.res.curve[t] / pick.res.curve[t - 1]; if (mix6040) years[y].b *= mix6040.curve[t] / mix6040.curve[t - 1]; }
+lines.push('', 'Year      Portfolio    60/40');
+for (const [y, v] of Object.entries(years)) lines.push(`${y}      ${pct(v.p - 1).padStart(8)} ${mix6040 ? pct(v.b - 1).padStart(8) : ''}`);
+if (spy) {
+  const win = [];
+  for (let t = cut + 21; t < T; t += 21) win.push({ s: spy.curve[t] / spy.curve[t - 21] - 1, p: pick.res.curve[t] / pick.res.curve[t - 21] - 1 });
+  const worst = win.sort((a, b) => a.s - b.s).slice(0, Math.max(1, Math.round(win.length * 0.1)));
+  const avg = (k) => worst.reduce((a, w) => a + w[k], 0) / worst.length;
+  lines.push('', `Worst ${worst.length} SPY months of the holdout: SPY averaged ${pct(avg('s'))}, the portfolio ${pct(avg('p'))}.`);
+}
 lines.push(`Turnover: ${pick.res.turnoverPerYear.toFixed(1)}× a year. Idle cash earns 0% here (conservative).`, 'Past results do not predict future results. Research and paper trading only.');
 console.log(lines.join('\n'));
 if (!demo) {

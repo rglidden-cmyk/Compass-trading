@@ -95,6 +95,19 @@ export function psr(r, srStar = 0) {
 }
 
 /**
+ * Minimum Track Record Length (Bailey & López de Prado, 2012): how many periods of returns, with this Sharpe, skew
+ * and kurtosis, are needed before we can say with `conf` confidence that the true Sharpe beats srStar.
+ * n* = 1 + (1 − γ₃·SR + (γ₄ − 1)/4·SR²)·(z_conf / (SR − SR*))². Infinity when SR ≤ SR*.
+ */
+export function minTrackRecord(r, srStar = 0, conf = 0.95) {
+  const { mean: m, sd: s, skew, kurt } = moments(r);
+  if (!(s > 0)) return Infinity;
+  const sr = m / s;
+  if (sr <= srStar) return Infinity;
+  return 1 + Math.max(1e-12, 1 - skew * sr + ((kurt - 1) / 4) * sr * sr) * (normInv(conf) / (sr - srStar)) ** 2;
+}
+
+/**
  * Deflated Sharpe Ratio (Bailey & López de Prado, 2014): PSR against the Sharpe you'd expect from the best of
  * `trials` strategies with no skill. srVar is the variance of the trials' per-period Sharpes; when unknown it
  * falls back to the sampling variance of a Sharpe estimate, 1/(n-1) (a conservative-for-small-n simplification).

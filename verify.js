@@ -218,6 +218,7 @@ export function verify(input, meta = {}) {
       excessAnnual: rep.stats.excessAnnual, excessCI: rep.stats.excessCI, psr: rep.stats.psr, dsr: rep.stats.dsr, trials: rep.stats.trials,
       pbo: pboRes ? pboRes.pbo : null, robustShare: rep.robustShare,
       minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,
+      minTrackYears: rep.sufficiency.minTrackYears,
       realityCheckP: rep.realityCheck?.p ?? null,
       spaP: rep.realityCheck?.spa?.p ?? null,
     },
