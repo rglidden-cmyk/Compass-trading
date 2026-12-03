@@ -63,6 +63,18 @@ Push after each step.
 13. Decide by playbook Part 1.3: adopt / keep as option / reject. Write the honest result into
     docs/engineering/QUANT_METHODOLOGY.md. Push.
 
+=== RETURN TARGET: aim for 30% a year (paper only) ===
+The owner's target is about 30% a year. Reach it the honest way: maximise risk-adjusted skill (Sharpe) first in
+the steps above, THEN scale risk. Never tune signals to chase return.
+13b. Add an "aggressive" profile option to the trained version (default OFF): a higher volTarget and, only for the
+     diversified ETF portfolio, leverage up to maxLev with a financing cost of the T-bill rate + 1% a year on the
+     borrowed part (playbook 3.7). On TRAINING data only, find the volTarget that gives ~30% CAGR (count it as one
+     trial), then report on the HOLDOUT once: CAGR, Sharpe, max drawdown, worst 12 months, and the share of years
+     below 0%.
+13c. In PROGRESS and in the Strategy Lab description, state plainly: "Targets ~30%/yr by taking more risk; expected
+     worst drawdown about X%." If 30% needs a likely drawdown above 50%, say so clearly, and also report the
+     risk level that keeps the worst drawdown near 30%, with its expected return. Push.
+
 === IF TIME REMAINS: the biggest structural upgrade ===
 14. Playbook Sprint 7: the diversified trend portfolio (portfolio-trend.js) across the 15 ETFs, using the trained
     configuration per asset, with tests (accounting, caps, truncation). Choose only the portfolio volatility
