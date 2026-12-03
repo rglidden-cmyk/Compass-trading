@@ -1,0 +1,377 @@
+// Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
+// Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
+// for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
+import { sampleCsv, sampleBatch } from './verify-samples.js';
+import { register, append, band, checkChain } from '../track.js';
+import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
+import { parseReturnsCsv } from '../validate.js';
+import { track, setDataSource } from './telemetry.js';
+import { refBucket } from '../productmetrics.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pct = (x, d = 1) => (Number.isFinite(x) ? `${(x * 100).toFixed(d)}%` : '—');
+const num = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
+const today = () => new Date().toISOString().slice(0, 10);
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function toast(msg) {
+  const t = $('#vtoast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function download(name, text, type = 'text/plain') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- worker client ----------
+let worker = null, seq = 0;
+const waiting = new Map();
+function getWorker() {
+  if (worker !== null) return worker;
+  try {
+    worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => { const w = waiting.get(e.data.id); if (!w) return; waiting.delete(e.data.id); e.data.ok ? w.resolve(e.data.out) : w.reject(new Error(e.data.error)); };
+    worker.onerror = () => { for (const w of waiting.values()) w.reject(new Error('Worker failed')); waiting.clear(); worker = false; };
+  } catch { worker = false; }
+  return worker;
+}
+async function run(job) {
+  const w = getWorker();
+  if (w) return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); w.postMessage({ id, job }); });
+  const v = await import('../verify.js');
+  if (job.type === 'verify') return v.verify(job.input, job.meta);
+  if (job.type === 'batch') return v.verifyBatch(job.items, job.thresholds);
+  const c = await import('../cloud.js'); return c.outcomeCloud(job.r, job.bench, job.opts);
+}
+
+// ---------- outcome cloud (3D projection on a 2D canvas; no libraries) ----------
+const cloud = { data: null, angle: 0.6, raf: 0, visible: true, drag: null };
+function drawCloud() {
+  const cv = $('#cloud'); if (!cv || !cloud.data?.points?.length) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.clientWidth || 560, h = cv.clientHeight || 420;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const good = css.getPropertyValue('--good').trim() || '#3ccf8e', bad = css.getPropertyValue('--bad').trim() || '#ff6b6b';
+  const accent = css.getPropertyValue('--accent').trim() || '#ffad33', muted = css.getPropertyValue('--muted').trim() || '#9aa3b2';
+  const { points, actual, axes } = cloud.data;
+  const norm = (v, [lo, hi]) => (hi > lo ? ((v - lo) / (hi - lo)) * 2 - 1 : 0);
+  const ca = Math.cos(cloud.angle), sa = Math.sin(cloud.angle), tilt = 0.42, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const proj = (p) => {
+    const x = norm(p.vol, axes.vol), y = norm(p.ret, axes.ret), z = norm(p.dd, axes.dd);
+    const xr = x * ca - z * sa, zr = x * sa + z * ca;
+    const yr = y * ct - zr * st, zz = y * st + zr * ct;
+    const s = 1 / (2.6 - zz * 0.6), k = Math.min(w, h) * 0.78;
+    return { X: w / 2 + xr * k * s, Y: h / 2 - yr * k * s, depth: zz, s };
+  };
+  // Axes
+  ctx.strokeStyle = muted; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+  for (const [a, b] of [[{ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[0] }, { vol: axes.vol[1], ret: axes.ret[0], dd: axes.dd[0] }],
+    [{ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[0] }, { vol: axes.vol[0], ret: axes.ret[1], dd: axes.dd[0] }],
+    [{ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[0] }, { vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }]]) {
+    const A = proj(a), B = proj(b); ctx.beginPath(); ctx.moveTo(A.X, A.Y); ctx.lineTo(B.X, B.Y); ctx.stroke();
+  }
+  ctx.globalAlpha = 0.8; ctx.fillStyle = muted; ctx.font = '11px "IBM Plex Sans", sans-serif';
+  const L = (p, t) => { const P = proj(p); ctx.fillText(t, P.X + 4, P.Y - 4); };
+  L({ vol: axes.vol[1], ret: axes.ret[0], dd: axes.dd[0] }, 'volatility'); L({ vol: axes.vol[0], ret: axes.ret[1], dd: axes.dd[0] }, 'annual return'); L({ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }, 'max drawdown');
+  // Points, back to front
+  const P = points.map((p) => ({ p, ...proj(p) })).sort((a, b) => a.depth - b.depth);
+  for (const q of P) {
+    ctx.globalAlpha = 0.25 + 0.5 * (q.depth + 1) / 2;
+    ctx.fillStyle = q.p.beats ? good : bad;
+    ctx.beginPath(); ctx.arc(q.X, q.Y, 1.6 + 2.2 * q.s, 0, Math.PI * 2); ctx.fill();
+  }
+  const A = proj(actual);
+  ctx.globalAlpha = 1; ctx.fillStyle = accent; ctx.strokeStyle = accent;
+  ctx.beginPath(); ctx.arc(A.X, A.Y, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(A.X, A.Y, 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = '600 12px "IBM Plex Sans", sans-serif'; ctx.fillText('the backtest', A.X + 14, A.Y + 4);
+  ctx.globalAlpha = 1; ctx.fillStyle = muted; ctx.font = '11px "IBM Plex Sans", sans-serif';
+  ctx.fillText(`${Math.round(cloud.data.share * 100)}% of resampled histories beat the benchmark`, 12, h - 12);
+}
+function loop() {
+  cancelAnimationFrame(cloud.raf);
+  if (!cloud.visible || document.hidden || reduced()) { drawCloud(); return; }
+  if (!cloud.drag) cloud.angle += 0.0035;
+  drawCloud();
+  cloud.raf = requestAnimationFrame(loop);
+}
+async function buildCloud(r, bench) {
+  try { cloud.data = await run({ type: 'cloud', r, bench, opts: { count: 600 } }); loop(); } catch { /* the caption explains the idea without the picture */ }
+}
+function wireCloud() {
+  const cv = $('#cloud'); if (!cv) return;
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { cloud.visible = e.isIntersecting; loop(); }).observe(cv);
+  document.addEventListener('visibilitychange', loop);
+  cv.tabIndex = 0;
+  cv.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { cloud.angle += e.key === 'ArrowLeft' ? -0.15 : 0.15; drawCloud(); e.preventDefault(); } });
+  cv.addEventListener('pointerdown', (e) => { cloud.drag = { x: e.clientX, a: cloud.angle }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (cloud.drag) { cloud.angle = cloud.drag.a + (e.clientX - cloud.drag.x) * 0.01; drawCloud(); } });
+  cv.addEventListener('pointerup', () => { cloud.drag = null; loop(); });
+  window.addEventListener('resize', drawCloud);
+  const s = sampleCsv('honest');
+  const p = parseReturnsCsv(s.csv);
+  buildCloud(p.strategy.r, p.benchmark?.r);
+}
+
+// ---------- single check ----------
+let last = null; // { input, meta, report, returns }
+function readMetaForm() {
+  const f = new FormData($('#metaForm'));
+  const n = (k) => { const v = f.get(k); return v === '' || v == null ? undefined : Number(v); };
+  return { name: f.get('name') || undefined, trials: n('trials'), holdoutStart: f.get('holdoutStart') || undefined, turnoverPerYear: n('turnoverPerYear'), live: f.get('live') === 'on' };
+}
+function fillMetaForm(m) {
+  const form = $('#metaForm');
+  form.name.value = m.name || ''; form.trials.value = m.trials || 1; form.holdoutStart.value = m.holdoutStart || '';
+  form.turnoverPerYear.value = m.turnoverPerYear ?? ''; form.live.checked = !!m.live;
+}
+function gauge(score, tone) {
+  const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;
+  const color = `var(--${tone === 'good' ? 'good' : tone === 'ok' ? 'ok' : tone === 'bad' ? 'bad' : 'neutral'})`;
+  return `<svg class="gauge" viewBox="0 0 112 112" role="img" aria-label="Skill score ${score} out of 100"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 56 56)"/><text x="56" y="62" text-anchor="middle" font-size="26" font-weight="600">${score}</text><text x="56" y="80" text-anchor="middle" font-size="10" fill="var(--muted)">skill score</text></svg>`;
+}
+function reportHtml(rep) {
+  if (!rep.ok) {
+    return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+  }
+  const s = rep.stats, m = rep.meta;
+  const parts = [['Deflated Sharpe (luck-adjusted confidence)', rep.score.parts.dsr, 40], ['Out-of-sample Sharpe', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfit (1 − PBO)', rep.score.parts.pbo, 15], ['Enough data for this claim', rep.score.parts.length, 10]];
+  return `
+  <div class="verdict t-${rep.verdict.tone}">
+    ${gauge(rep.score.score, rep.verdict.tone)}
+    <div>
+      <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
+      <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
+      <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)} · ${m.returns} ${esc(m.frequency)} returns · ${m.trials} version${m.trials === 1 ? '' : 's'} tried · holdout from ${esc(m.holdoutStart)}${m.holdoutDeclared ? '' : ' (not declared)'}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code></p>
+    </div>
+  </div>
+  ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
+  <div class="cols">
+    <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div><h3>What would make it more convincing</h3><ul class="reasons">${rep.improve.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing obvious: keep tracking it forward.</li>'}</ul></div>
+  </div>
+  <div class="cols">
+    <div><h3>Key numbers</h3><table><tbody>
+      <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
+      <tr><td>Excess return a year (95% range)</td><td class="n">${pct(s.excessAnnual)} (${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</td></tr>
+      <tr><td>Deflated Sharpe (after ${s.trials} tries)</td><td class="n">${pct(s.dsr, 0)}</td></tr>
+      <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
+      <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
+      <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${Number.isFinite(s.minBacktestYears) ? num(s.minBacktestYears, 1) : '∞'}</td></tr>
+      ${s.realityCheckP != null ? `<tr><td>Reality Check p (best of the versions)</td><td class="n">${num(s.realityCheckP, 3)}</td></tr>` : ''}
+    </tbody></table></div>
+    <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
+      ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
+  </div>
+  ${rep.costs ? `<h3 style="margin-top:20px">Trading costs (turnover ${num(m.turnoverPerYear, 1)}× a year)</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>` : ''}
+  <div class="actions">
+    <button type="button" data-act="json">Download JSON</button>
+    <button type="button" data-act="md">Download summary (.md)</button>
+    <button type="button" data-act="print">Print / save PDF</button>
+    <button type="button" data-act="register" class="primary">Track this strategy forward</button>
+    <button type="button" data-act="badge">Get a signed badge</button>
+  </div>
+  <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
+}
+function markdown(rep) {
+  const s = rep.stats, m = rep.meta;
+  return [`# Compass Verify: ${m.name}`, '', `**${rep.verdict.label}**, skill score **${rep.score.score}/100** (report \`${rep.id}\`, ${rep.engine})`, '',
+    `${m.from} → ${m.to}, ${m.returns} ${m.frequency} returns, ${m.trials} versions tried, holdout from ${m.holdoutStart}${m.holdoutDeclared ? '' : ' (not declared)'}.`, '',
+    '## Why', ...rep.reasons.map((x) => `- ${x}`), '', '## Flags', ...(rep.flags.length ? rep.flags.map((f) => `- ${f.level}: ${f.text}`) : ['- none']), '',
+    '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`, '',
+    '## To make it more convincing', ...rep.improve.map((x) => `- ${x}`), '', `_${rep.disclaimer}_`, ''].join('\n');
+}
+async function check(input, meta, source) {
+  const out = $('#result1');
+  out.innerHTML = '<p class="muted">Checking…</p>';
+  try {
+    const rep = await run({ type: 'verify', input, meta });
+    let returns = null, bench = null;
+    try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; } catch { /* report says why */ }
+    last = { input, meta, report: rep, returns };
+    out.innerHTML = reportHtml(rep);
+    if (rep.ok) { track('verify_run', { source }); if (returns) buildCloud(returns, bench); }
+    out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  } catch (e) {
+    out.innerHTML = `<div class="flag">Could not check this file: ${esc(e.message)}</div>`;
+  }
+}
+async function onReportAction(act) {
+  if (!last?.report?.ok) return;
+  const rep = last.report;
+  const slug = (rep.meta.name || 'strategy').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); track('verify_exported'); }
+  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); track('verify_exported'); }
+  if (act === 'print') window.print();
+  if (act === 'register') {
+    if (!last.returns) return toast('Registering needs the original returns.');
+    const rec = register(rep, last.returns, { name: rep.meta.name, today: today() });
+    const all = loadTracks(); all[rec.id] = rec; saveTracks(all); renderTracks(); track('verify_registered');
+    toast('Registered. Add live returns in "Track forward".');
+    $('#track').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  }
+  if (act === 'badge') {
+    try {
+      const r = await fetch('/api/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...last.input, ...last.meta }) });
+      const body = await r.json();
+      if (!r.ok) return toast(body.error || 'The server could not sign this report.');
+      if (!body.token) return toast('Badge signing is not set up on this server yet (VERIFY_SIGNING_SECRET).');
+      const url = `${location.origin}/api/verify?badge=${body.token}`;
+      await navigator.clipboard?.writeText(`![Compass Verify](${url})`).catch(() => {});
+      toast('Badge Markdown copied.');
+    } catch { toast('Could not reach the server for a signed badge.'); }
+  }
+}
+
+// ---------- batch ----------
+let lastBatch = null, sortKey = null;
+function readThresholds() {
+  const f = new FormData($('#thresholds'));
+  const n = (k, d) => { const v = Number(f.get(k)); return Number.isFinite(v) ? v : d; };
+  return {
+    thresholds: { minYears: n('minYears', 2), minScore: n('minScore', 60), minDsr: n('minDsr', 80) / 100, maxDrawdown: n('maxDrawdown', 35) / 100, maxPbo: n('maxPbo', 40) / 100 },
+    trials: Math.max(1, Math.floor(n('trials', 10))),
+  };
+}
+function batchHtml(res) {
+  const rows = [...res.rows];
+  if (sortKey) rows.sort(sortKey);
+  return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. Click a column to sort; click a row for its full report.</span></p>
+  <div class="tablewrap"><table class="sortable"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th class="n" data-sort="sharpe">OOS Sharpe</th><th class="n" data-sort="dsr">Deflated Sharpe</th><th class="n" data-sort="dd">Max DD</th><th data-sort="pass">Your rules</th></tr></thead><tbody>
+  ${rows.map((r) => { const rep = r.report; const s = rep.stats || {}; return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}</td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${num(s.oosSharpe)}</td><td class="n">${pct(s.dsr, 0)}</td><td class="n">${pct(s.fullMaxDrawdown, 0)}</td><td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`; }).join('')}
+  </tbody></table></div>
+  <div class="actions"><button type="button" data-bact="csv">Export results (.csv)</button></div>
+  <div id="batchDetail"></div>`;
+}
+async function screenMany(items, source) {
+  const out = $('#result2');
+  const { thresholds, trials } = readThresholds();
+  out.innerHTML = `<p class="muted">Screening ${items.length} strategies…</p>`;
+  const t0 = performance.now();
+  try {
+    lastBatch = await run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, ...(it.meta || {}) } })), thresholds });
+    sortKey = null;
+    out.innerHTML = batchHtml(lastBatch);
+    out.dataset.ms = String(Math.round(performance.now() - t0));
+    track('verify_batch_run', { source });
+  } catch (e) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; }
+}
+async function filesToItems(files) {
+  const items = [];
+  for (const f of files) {
+    const text = await f.text();
+    const split = splitBatchCsv(text);
+    if (split.length) items.push(...split.map((x) => ({ id: x.id, csv: x.csv })));
+    else items.push({ id: f.name.replace(/\.(csv|txt)$/i, ''), csv: text });
+  }
+  return items.slice(0, 200);
+}
+
+// ---------- tracking (browser storage; records can be exported) ----------
+const TKEY = 'compass-verify-tracks-v1';
+function loadTracks() { try { return JSON.parse(localStorage.getItem(TKEY) || '{}'); } catch { return {}; } }
+function saveTracks(all) { try { localStorage.setItem(TKEY, JSON.stringify(all)); } catch { toast('This browser blocked storage; export the record to keep it.'); } }
+function bandSvg(b) {
+  if (!b.path.length) return '<p class="muted">No live returns yet.</p>';
+  const W = 600, H = 120, xs = b.path.map((_, i) => (i / Math.max(1, b.path.length - 1)) * W);
+  const all = b.path.flatMap((p) => [p.lo, p.hi, p.cum]); const lo = Math.min(...all, 0), hi = Math.max(...all, 0);
+  const y = (v) => H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 12);
+  const area = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].hi).toFixed(1)}`).join('L')}L${xs.map((x, i) => [x, i]).reverse().map(([x, i]) => `${x.toFixed(1)},${y(b.path[i].lo).toFixed(1)}`).join('L')}Z`;
+  const line = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].cum).toFixed(1)}`).join('L')}`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live cumulative return against the backtest's 90% expected band"><path d="${area}" fill="var(--ok)" opacity=".15"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)" stroke-dasharray="4 4"/></svg>`;
+}
+function renderTracks() {
+  const el = $('#trackList'); const all = Object.values(loadTracks());
+  if (!all.length) { el.innerHTML = '<p class="muted">Nothing tracked yet. Check a strategy above, then choose "Track this strategy forward".</p>'; return; }
+  const STATUS = { inside: ['Inside the expected band', 'pass'], above: ['Above the expected band', 'pass'], below: ['Below the expected band: investigate', 'fail'], 'too-early': ['Too early to judge (under 20 periods)', ''] };
+  el.innerHTML = all.map((rec) => {
+    const b = band(rec); const [st, cls] = STATUS[b.status];
+    return `<div class="trackcard" data-track="${esc(rec.id)}">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">registered ${esc(rec.registeredAt)} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · chain ${b.chainOk ? '<span class="pass">intact ✓</span>' : '<span class="fail">BROKEN ✗</span>'}</span></div>
+      <p class="${cls}" style="margin:6px 0">${st} · ${b.n} live periods (${num(b.months, 1)} months) · live Sharpe ${num(b.liveSharpe)} vs expected ${num(b.expectedSharpe)}</p>
+      ${bandSvg(b)}
+      <div class="actions">
+        <label class="btn" style="cursor:pointer">Add live returns (date,return CSV)<input type="file" accept=".csv,.txt" data-append hidden /></label>
+        <button type="button" data-texport>Export record</button>
+        <button type="button" data-tdelete>Remove</button>
+      </div></div>`;
+  }).join('');
+}
+async function onTrackAction(e) {
+  const card = e.target.closest('[data-track]'); if (!card) return;
+  const all = loadTracks(); const rec = all[card.dataset.track]; if (!rec) return;
+  if (e.target.matches('[data-texport]')) download(`${rec.id}.json`, JSON.stringify(rec, null, 2), 'application/json');
+  if (e.target.matches('[data-tdelete]')) { delete all[rec.id]; saveTracks(all); renderTracks(); }
+}
+async function onTrackFile(e) {
+  if (!e.target.matches('[data-append]')) return;
+  const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
+  const file = e.target.files?.[0]; if (!file || !rec) return;
+  let p; try { p = parseReturnsCsv(await file.text()); } catch (err) { return toast(err.message); }
+  const { record, added, skipped } = append(rec, p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })));
+  if (!checkChain(record)) return toast('The chain did not verify; nothing was saved.');
+  all[rec.id] = record; saveTracks(all); renderTracks(); track('verify_tracked');
+  toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
+}
+
+// ---------- wiring ----------
+function wireDrop(zone, input, picker, onFiles) {
+  zone.addEventListener('click', (e) => { if (e.target === zone || e.target.closest('p')) input.click(); });
+  zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  picker.addEventListener('click', (e) => { e.stopPropagation(); input.click(); });
+  input.addEventListener('change', () => { if (input.files?.length) onFiles([...input.files]); input.value = ''; });
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
+}
+function init() {
+  try { track('verify_open', { ref: refBucket(document.referrer ? new URL(document.referrer).host : '', location.host) }); } catch { /* ignore */ }
+  setDataSource('demo');
+  wireCloud();
+  wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
+    const csv = await files[0].text();
+    const meta = { ...readMetaForm(), name: readMetaForm().name || files[0].name.replace(/\.(csv|txt)$/i, '') };
+    check({ csv }, meta, 'file');
+  });
+  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
+    const s = sampleCsv(b.dataset.sample); fillMetaForm(s.meta); check({ csv: s.csv }, s.meta, 'sample');
+  }));
+  $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
+  wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => screenMany(await filesToItems(files), 'file'));
+  $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch(), 'sample'));
+  $('#result2').addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-sort]');
+    if (th && lastBatch) {
+      const k = th.dataset.sort, ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
+      const val = (r) => ({ id: r.id, verdict: ORDER[r.report.verdict.key], score: -r.report.score.score, sharpe: -(r.report.stats?.oosSharpe ?? -9), dsr: -(r.report.stats?.dsr ?? -9), dd: r.report.stats?.fullMaxDrawdown ?? 9, pass: r.screen.pass ? 0 : 1 })[k];
+      sortKey = (a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0);
+      $('#result2').innerHTML = batchHtml(lastBatch); return;
+    }
+    const b = e.target.closest('[data-bact]');
+    if (b && lastBatch) {
+      const head = 'strategy,verdict,score,oos_sharpe,deflated_sharpe,max_drawdown,pass,failed_rules,report_id';
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}; return [r.id, r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), num(s.fullMaxDrawdown, 3), r.screen.pass, `"${r.screen.failed.join('; ')}"`, r.report.id || ''].join(','); });
+      download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); track('verify_exported'); return;
+    }
+    const tr = e.target.closest('tr[data-id]');
+    if (tr && lastBatch) { const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; }
+  });
+  $('#result2').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) e.target.click(); });
+  $('#trackList').addEventListener('click', onTrackAction);
+  $('#trackList').addEventListener('change', onTrackFile);
+  renderTracks();
+  // Gentle reveal of sections as they scroll in.
+  if ('IntersectionObserver' in window && !reduced()) {
+    const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -10% 0px' });
+    document.querySelectorAll('.checks article, .platforms').forEach((el) => { el.classList.add('reveal'); io.observe(el); });
+  }
+  window.__verifyReady = true;
+}
+init();
+
+export { DEFAULT_THRESHOLDS, publicSummary };

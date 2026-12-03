@@ -115,7 +115,7 @@ export default async function handler(req, res) {
       if (!summary) return send(res, 400, { error: 'Invalid card token' });
       return send(res, 200, { summary, signed, disclaimer: 'Compass verified the returns provided. It did not see the code and cannot confirm the returns came from real trading unless forward-tracked. Past results do not predict future results. Research and paper trading only; not investment advice.' });
     }
-    return send(res, 200, { engine: 'Compass Verify', docs: '/docs/api/openapi.yaml', thresholds: DEFAULT_THRESHOLDS, auth: apiKeys().length ? 'Bearer API key' : 'open (development)' });
+    return send(res, 200, { engine: 'Compass Verify', docs: 'docs/api/openapi.yaml in the repository', thresholds: DEFAULT_THRESHOLDS, auth: apiKeys().length ? 'Bearer API key' : 'open (development)' });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST with returns, or GET ?badge= / ?card=' });
 

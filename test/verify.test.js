@@ -66,7 +66,9 @@ test('skill score formula: bounds and penalties', () => {
   const top = skillScore({ dsr: 1, oosSharpe: 2, robustShare: 1, pboValue: 0, haveYears: 10, minYears: 2, flags: [] });
   assert.equal(top.score, 100);
   const pen = skillScore({ dsr: 1, oosSharpe: 2, robustShare: 1, pboValue: 0, haveYears: 10, minYears: 2, flags: [{ level: 'critical' }, { level: 'warning' }] });
-  assert.equal(pen.score, 80);
+  assert.equal(pen.score, 25); // a critical flag caps the score
+  const warn = skillScore({ dsr: 1, oosSharpe: 2, robustShare: 1, pboValue: 0, haveYears: 10, minYears: 2, flags: [{ level: 'warning' }] });
+  assert.equal(warn.score, 95);
   assert.equal(skillScore({ dsr: 0, oosSharpe: -1, robustShare: 0, pboValue: 1, haveYears: 0, minYears: 5, flags: [{ level: 'critical' }] }).score, 0);
 });
 

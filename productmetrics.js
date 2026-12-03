@@ -29,17 +29,23 @@ export const EVENTS = {
   investigation_started: [],
   investigation_concluded: [],                         // finished the guided tour (onboarding completion)
   feedback_sent: ['rating'],
+  verify_open: ['ref'],                  // Compass Verify page opened
+  verify_run: ['source'],                // one strategy verified (source: file | sample)
+  verify_batch_run: ['source'],          // a batch screen ran (firms)
+  verify_exported: [],                   // a report or screen was downloaded
+  verify_registered: [],                 // a strategy was registered for forward tracking
+  verify_tracked: [],                    // live returns were appended to a tracked strategy
 };
 
 /** Delivering value: a report on the user's own returns (not the sample), or a saved backtest. */
-export const isValue = (e) => (e.name === 'evidence_report_run' && e.props?.source !== 'sample') || e.name === 'backtest_run' || e.name === 'portfolio_backtest_run';
+export const isValue = (e) => ((e.name === 'evidence_report_run' || e.name === 'verify_run' || e.name === 'verify_batch_run') && e.props?.source !== 'sample') || e.name === 'backtest_run' || e.name === 'portfolio_backtest_run';
 
 /** Events that count as doing research: the basis of the north star metric. */
 /** The activation event(s). */
-export const ACTIVATION_EVENTS = new Set(['evidence_report_run', 'backtest_run', 'portfolio_backtest_run']);
+export const ACTIVATION_EVENTS = new Set(['evidence_report_run', 'backtest_run', 'portfolio_backtest_run', 'verify_run', 'verify_batch_run']);
 
 export const RESEARCH_EVENTS = new Set([
-  'evidence_report_run', 'counsel_read', 'backtest_run', 'optimize_run', 'multi_run', 'portfolio_backtest_run', 'scan_run', 'ask_sent', 'experiment_reproduced',
+  'evidence_report_run', 'verify_run', 'verify_batch_run', 'verify_tracked', 'counsel_read', 'backtest_run', 'optimize_run', 'multi_run', 'portfolio_backtest_run', 'scan_run', 'ask_sent', 'experiment_reproduced',
 ]);
 
 const ID_RE = /^[a-z0-9]{16,40}$/;

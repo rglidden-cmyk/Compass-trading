@@ -1,0 +1,100 @@
+"""Compass Verify page: hero cloud, single checks on the three samples, register + track, batch screen of 30,
+sorting and detail, mobile layout, CSP intact (no bypass), and no upload of the user's data."""
+import os, sys, time
+from playwright.sync_api import sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
+OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
+
+def wait(page, expr, timeout=20000):
+    """Poll with page.evaluate: wait_for_function needs eval, which the strict CSP (correctly) blocks."""
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        try:
+            if page.evaluate(expr):
+                return
+        except Exception:
+            pass
+        time.sleep(0.15)
+    raise AssertionError(f"timed out waiting for: {expr[:80]}")
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    page = b.new_page(viewport={"width": 1366, "height": 900})  # CSP enforced: no bypass
+    errors, posts = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("request", lambda r: r.method == "POST" and posts.append(r.url))
+    page.goto(BASE + "/verify.html", wait_until="networkidle")
+    wait(page, "window.__verifyReady === true")
+
+    # Hero cloud draws something (non-transparent pixels) within a few seconds.
+    wait(page, """() => { const c = document.querySelector('#cloud'); if (!c) return false;
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
+      for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) n++; return n > 20; }""", 15000)
+    page.screenshot(path=f"{OUT}/verify_hero.png")
+
+    # Honest sample → a positive verdict and all report sections.
+    page.click("[data-sample=honest]")
+    page.wait_for_selector("#result1 [data-verdict]", timeout=20000)
+    v = page.inner_text("#result1 [data-verdict]").strip()
+    assert v in ("Verified", "Promising"), v
+    txt = page.inner_text("#result1")
+    for s in ("Why", "What would make it more convincing", "Key numbers", "How the score is made", "Trading costs", "simulated"):
+        assert s.lower() in txt.lower(), f"missing {s}"
+    page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
+
+    # Overfit sample → not verified, PBO shown.
+    page.click("[data-sample=overfit]")
+    wait(page, "document.querySelector('#result1 [data-verdict]') && document.querySelector('#result1').innerText.includes('Best of 40')", 30000)
+    v2 = page.inner_text("#result1 [data-verdict]").strip()
+    assert v2 in ("Likely overfit", "Unproven", "Underperforming"), v2
+    assert "needs variant columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
+
+    # Look-ahead sample → data problem with a flag.
+    page.click("[data-sample=peek]")
+    wait(page, "document.querySelector('#result1').innerText.includes('Peeks at the future')", 20000)
+    assert page.inner_text("#result1 [data-verdict]").strip() == "Data problem"
+    assert page.query_selector("#result1 .flag"), "no flag shown"
+
+    # Register the honest one and see it in Track forward with an intact chain.
+    page.click("[data-sample=honest]")
+    wait(page, "document.querySelector('#result1').innerText.includes('Steady edge')", 20000)
+    page.click("#result1 [data-act=register]")
+    page.wait_for_selector("#trackList [data-track]")
+    assert "intact" in page.inner_text("#trackList"), page.inner_text("#trackList")[:200]
+
+    # Batch: 30 sample applicants ranked within the time budget.
+    t0 = time.time()
+    page.click("#sampleBatch")
+    page.wait_for_selector("#result2 tbody tr", timeout=30000)
+    rows = page.query_selector_all("#result2 tbody tr")
+    assert len(rows) == 30, len(rows)
+    ms = int(page.get_attribute("#result2", "data-ms") or "0")
+    assert ms < 15000, f"batch took {ms} ms"
+    first = page.inner_text("#result2 tbody tr:first-child")
+    assert "Verified" in first or "Promising" in first, first
+    assert "Data problem" in page.inner_text("#result2"), "the two broken applicants should be flagged"
+    page.click("#result2 th[data-sort=dd]")
+    page.focus("#result2 tbody tr:first-child"); page.keyboard.press("Enter")  # keyboard path (rows are focusable)
+    page.wait_for_selector("#batchDetail [data-verdict]")
+    page.screenshot(path=f"{OUT}/verify_batch.png", full_page=False)
+
+    # Only analytics POSTs leave the page: never the returns.
+    assert all(u.endswith("/api/event") for u in posts), posts
+
+    # Mobile: no horizontal overflow, hero stacks.
+    m = b.new_page(viewport={"width": 390, "height": 844})
+    m.goto(BASE + "/verify.html", wait_until="networkidle")
+    over = m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert over <= 1, f"horizontal overflow {over}px"
+    m.screenshot(path=f"{OUT}/verify_mobile.png", full_page=False)
+
+    # Reduced motion: still renders without errors.
+    r = b.new_context(reduced_motion="reduce").new_page()
+    r.goto(BASE + "/verify.html", wait_until="networkidle")
+    wait(r, "window.__verifyReady === true")
+
+    assert not errors, errors
+    print("ui_verify ok", {"batch_ms": ms, "verdicts": [v, v2]})
+    b.close()

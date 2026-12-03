@@ -23,7 +23,7 @@ export const VERDICTS = {
 };
 
 /** Default pass thresholds a firm can override (batch screening). */
-export const DEFAULT_THRESHOLDS = { minYears: 2, minScore: 60, minDsr: 0.9, maxDrawdown: 0.35, maxPbo: 0.4 };
+export const DEFAULT_THRESHOLDS = { minYears: 2, minScore: 60, minDsr: 0.8, maxDrawdown: 0.35, maxPbo: 0.4 };
 
 /** 32-bit FNV-1a over a string, hex. Small, deterministic, identical in Node and browsers. Not a security hash. */
 export function fnv1a(str) {
@@ -120,7 +120,8 @@ export function costSensitivity(r, ppy, turnoverPerYear, bpsList = [0, 5, 10, 20
  * + 15 × share of complete calendar years beating the benchmark (7.5 if fewer than 3 complete years)
  * + 15 × (1 − PBO) (7.5 when no variants were supplied)
  * + 10 × clip(years of data ÷ minimum backtest length, 0, 1)
- * − 15 per critical data flag − 5 per warning, then clipped to 0–100.
+ * − 15 per critical data flag − 5 per warning, then clipped to 0–100; any critical flag also caps the score at 25,
+ *   because statistics computed on broken data mean nothing.
  */
 export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, minYears, flags }) {
   const parts = {
@@ -132,7 +133,8 @@ export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, m
   };
   const penalty = flags.reduce((s, f) => s + (f.level === 'critical' ? 15 : 5), 0);
   const raw = Object.values(parts).reduce((a, b) => a + b, 0) - penalty;
-  return { score: Math.round(clip(raw, 0, 100)), parts, penalty };
+  const cap = flags.some((f) => f.level === 'critical') ? 25 : 100;
+  return { score: Math.round(clip(raw, 0, cap)), parts, penalty };
 }
 
 /**
