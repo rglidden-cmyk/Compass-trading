@@ -86,6 +86,9 @@ test('continuous backtest: holds partial positions, charges costs on traded amou
   assert.ok(loose.metrics.turnoverPerYear < tight.metrics.turnoverPerYear, `${loose.metrics.turnoverPerYear} vs ${tight.metrics.turnoverPerYear}`);
   assert.equal(tight.continuous, true);
   assert.ok(tight.trades.every((t) => t.weightTo >= 0 && t.weightTo <= 1));
+  const rough = backtest(qb, 'quantEnsemble', { buffer: 10, window: 300, smooth: 1 });
+  const smooth = backtest(qb, 'quantEnsemble', { buffer: 10, window: 300, smooth: 10 });
+  assert.ok(smooth.metrics.turnoverPerYear < rough.metrics.turnoverPerYear, `smoothing should cut turnover: ${smooth.metrics.turnoverPerYear} vs ${rough.metrics.turnoverPerYear}`);
   assert.match(FORMULAS.quantEnsemble, /FDM/);
   assert.ok(NOT_OPTIMIZABLE.has('quantEnsemble'));
   assert.ok(!COUNSEL_STRATEGIES.includes('quantEnsemble'), 'meta-strategy kept out of the counsel poll');

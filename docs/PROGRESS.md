@@ -3,6 +3,14 @@
 Session continuity file required by the "Universal Intelligence Platform" directive (v3, §1.3 and §23.4). Newest
 entry first. When resuming: read this file, then `git log -5`, then run `npm test` before changing anything.
 
+## 2026-12-02 (evening): Quant v3 smoothing + super prompt
+
+- Quant Ensemble v3: combined forecast smoothed (EWMA, `smooth` = 5 days) and sizing volatility blended
+  (0.7·σ₃₆ + 0.3·σ₂₅₂). Demo turnover fell from 13× to 5.6× a year (principled change, not tuned on demo data).
+  Test added: more smoothing → less turnover. 171 unit tests pass.
+- `docs/SUPER_PROMPT.md`: a paced plan for one long Claude Code session (algorithm items A1–A6, terminal items
+  T1–T5, rules, definition of done, hand-off). Start the next session with it.
+
 ## 2026-12-02 (later): Quant Ensemble v3
 
 **State at stop:** `main` green: 171 unit tests; 20 of 21 browser suites (a11y in CI).

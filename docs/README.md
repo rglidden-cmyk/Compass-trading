@@ -1,6 +1,6 @@
 # Compass documentation
 
-**Resuming work? Start with [PROGRESS.md](PROGRESS.md).**
+**Resuming work? Start with [PROGRESS.md](PROGRESS.md). For a long improvement session, paste [SUPER_PROMPT.md](SUPER_PROMPT.md) into Claude Code.**
 
 One authoritative file per topic. If two files disagree, the one listed here for that topic wins and the other
 should be fixed.

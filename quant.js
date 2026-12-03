@@ -16,9 +16,11 @@
 //    with no edge get zero. If no rule has an edge, the combined forecast is 0 (abstain).
 // 4. Diversification multiplier: FDM = 1 ÷ √(wᵀ C w) with C the rules' correlation matrix, capped at 2.5, so a
 //    blend of uncorrelated rules isn't under-sized.
-// 5. Position: combined F = clip(FDM · Σ wₖ fₖ, −20, 20). Long-only target weight = clip(F ÷ 10, 0, 2) × σ* ÷ σ_ann,
+// 5. Smoothing: the combined forecast is an EWMA (span 5 by default) and sizing uses 0.7·σ₃₆ + 0.3·σ₂₅₂, both to
+//    cut turnover from noise.
+// 6. Position: combined F = clip(FDM · Σ wₖ fₖ, −20, 20). Long-only target weight = clip(F ÷ 10, 0, 2) × σ* ÷ σ_ann,
 //    capped at 1 (no leverage), where σ* is the volatility target and σ_ann the instrument's annualised volatility.
-// 6. Execution (in strategies.js): trade to the target at the next open only when it moves by more than the buffer,
+// 7. Execution (in strategies.js): trade to the target at the next open only when it moves by more than the buffer,
 //    paying costs on the traded amount. This keeps turnover and costs down.
 
 import { ema } from './strategies.js';
@@ -151,7 +153,12 @@ export function quantModel(bars, p = {}) {
   const f = scaleForecasts(raw);
   const K = names.length;
   const r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));
-  const vol = ewmaVol(c);
+  // Sizing volatility blends a fast (36-day) and a slow (1-year) estimate so the position doesn't jump with every
+  // volatility spike: σ = 0.7·σ_fast + 0.3·σ_slow.
+  const vFast = ewmaVol(c), vSlow = ewmaVol(c, 252);
+  const vol = vFast.map((v, i) => (v == null ? null : vSlow[i] == null ? v : 0.7 * v + 0.3 * vSlow[i]));
+  const sa = 2 / ((p.smooth ?? 5) + 1);
+  let Fs = null;
   const combined = new Array(n).fill(null), target = new Array(n).fill(null), weightsAt = new Array(n).fill(null), fdmAt = new Array(n).fill(null);
   let cur = null;
   for (let i = 0; i < n; i++) {
@@ -170,8 +177,11 @@ export function quantModel(bars, p = {}) {
     weightsAt[i] = cur.w; fdmAt[i] = cur.fdm;
     let F = 0, any = false;
     for (let k = 0; k < K; k++) if (f[k][i] != null && cur.w[k] > 0) { F += cur.w[k] * f[k][i]; any = true; }
-    if (!any) { combined[i] = 0; target[i] = 0; continue; }
+    if (!any) { combined[i] = 0; target[i] = 0; Fs = 0; continue; }
     F = clip(cur.fdm * F, -20, 20);
+    // Smooth the combined forecast (EWMA, span `smooth`) to cut turnover; span 1 = no smoothing.
+    Fs = Fs == null ? F : sa * F + (1 - sa) * Fs;
+    F = Fs;
     combined[i] = F;
     const scale = vol[i] > 0 ? vt / vol[i] : 0;
     target[i] = clip(clip(F / 10, 0, 2) * scale, 0, 1);
