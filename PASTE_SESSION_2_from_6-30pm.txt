@@ -1,0 +1,29 @@
+SESSION 2 OF 2 — starts 6:30 PM and runs until my usage limit runs out (it may stop suddenly, with no warning).
+Because it can stop at any moment, SAVE CONSTANTLY:
+- After EVERY finished step: npm test, then `git add -A && git commit && git push origin main`. Confirm each push.
+- Never leave more than ~15 minutes of work unpushed.
+- After every push, update the "CHECKPOINT" section at the top of today's docs/PROGRESS.md entry:
+  what is done, what is half-done, and the exact next step.
+- Never commit failing tests: revert a breaking change or put it behind an option that is off by default.
+
+Rules: never print, log or commit API keys; never tune on demo data (label demo results SIMULATED);
+paper trading only, never place real orders; no new runtime dependencies; keep the CSP strict.
+
+First: `git pull`, then read the "SESSION 1 HAND-OFF" section of docs/PROGRESS.md and continue from there.
+Use docs/ALGO_IMPROVEMENT_PLAYBOOK.md as the detailed manual.
+
+Work in this order, pushing after each step:
+1. Finish anything session 1 left half-done (tests green first). Push.
+2. If real data is available: finish choosing v3.1's floor setting on the TRAINING window (at most 3 variants
+   in total, all recorded in research/trials.json), write the chosen configuration into PROGRESS, then run
+   `npm run league -- --challenger quantEnsemble31` ONCE. Record the result honestly (before vs after
+   "Beats N of 10"), even if worse. Never rerun the holdout with changed settings. Push.
+   If there is no real data, say so in PROGRESS and skip this step.
+3. PHASE 2 of docs/SUPER_PROMPT.md: free AI provider for ASK (Gemini, Groq, OpenRouter, Ollama) with
+   mocked-fetch tests. Push.
+4. PHASE 3: research harness (playbook Appendix D). Push.
+5. Write the v3.1 section in docs/engineering/QUANT_METHODOLOGY.md. Push.
+6. Then keep going through the remaining super prompt phases (5, then 7: ALGO panel, chart position band,
+   worker cache), pushing after each item, until the usage runs out.
+
+Whenever you finish a step, give me a one-line status: what's done and whether it's pushed.
