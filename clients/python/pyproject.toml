@@ -1,0 +1,15 @@
+[project]
+name = "compass-verify"
+version = "0.1.0"
+description = "Check whether a trading strategy's edge is real: look-ahead and data checks, Deflated Sharpe, PBO, skill score."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.23", "pandas>=1.5"]
+
+[project.scripts]
+compass-verify = "compass_verify.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
