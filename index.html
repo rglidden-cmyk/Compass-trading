@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#08090b" />
+  <meta name="theme-color" content="#f8fafc" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Compass Verify: separate skill from luck before you fund a trader</title>
-  <meta name="description" content="Compass Verify screens trading strategies for prop firms, strategy marketplaces and trading communities: look-ahead and data checks, costs, corrections for how many versions were tried, and forward tracking. Research and paper trading only." />
-  <link rel="preload" href="/vendor/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <meta name="description" content="Compass Verify screens trading strategies for prop firms, strategy marketplaces and trading communities: look-ahead and data checks, costs, corrections for how many versions were tried, and forward tracking. Research only." />
+  <link rel="preload" href="/vendor/fonts/plus-jakarta-sans-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/verify.css" />
   <script type="module" src="/ui/verify-page.js"></script>
@@ -15,74 +15,85 @@
 <body>
   <a class="skip" href="#main">Skip to main content</a>
   <header class="vtop">
-    <a class="vbrand" href="/"><span class="vmark" aria-hidden="true"></span>Compass <b>Verify</b></a>
-    <nav aria-label="Sections">
-      <a href="#check">Check one</a>
-      <a href="#batch">Screen many</a>
-      <a href="#track">Track</a>
-      <a href="#how">How it works</a>
-      
-    </nav>
+    <div class="vtop-in">
+      <a class="vbrand" href="/"><span class="vmark" aria-hidden="true"></span>Compass <b>Verify</b></a>
+      <nav aria-label="Sections">
+        <a href="#check">Check one</a>
+        <a href="#batch">Screen many</a>
+        <a href="#track">Track</a>
+        <a href="#platforms">API</a>
+      </nav>
+      <a class="btn primary sm" href="#batch">Screen strategies</a>
+    </div>
   </header>
 
   <main id="main">
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero-copy">
         <p class="eyebrow">For prop firms, strategy marketplaces and trading communities</p>
-        <h1 id="heroTitle">Separate skill from luck<br />before you fund a trader.</h1>
-        <p class="lede">Most backtests are the best of many tries. Compass Verify checks a strategy's returns for look-ahead and data problems, charges realistic costs, corrects for how many versions were tried, and keeps tracking it forward so the record can't be quietly rewritten.</p>
+        <h1 id="heroTitle">Separate skill from luck before you fund a trader.</h1>
+        <p class="lede">Most backtests are the best of many tries. Compass Verify checks a strategy's returns for look-ahead and bad data, charges realistic costs, corrects for every version tried, and tracks it forward so the record can't be quietly rewritten.</p>
         <div class="cta">
           <a class="btn primary" href="#batch">Screen strategies in bulk</a>
-          <a class="btn" href="#check">Check your own backtest free</a>
+          <a class="btn ghost" href="#check">Check your own backtest free</a>
         </div>
-        <p class="fine">Your files are processed in your browser and never uploaded. No analytics, no cookies. Research only; not investment advice.</p>
+        <ul class="trust" aria-label="Privacy">
+          <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>Files never leave your browser</li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>No analytics, no cookies</li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/></svg>Methods from published research</li>
+        </ul>
       </div>
-      <figure class="hero-viz" aria-labelledby="cloudCap">
-        <canvas id="cloud" width="560" height="420" role="img" aria-label="Thousands of possible outcomes of one strategy, shown as a rotating cloud of points; the actual backtest is a single highlighted point."></canvas>
-        <figcaption id="cloudCap">One backtest is one draw from a cloud of possible outcomes. Each dot is a resampled history of the sample strategy (return × volatility × drawdown); the bright dot is the backtest as reported. <span class="tag">Simulated sample</span></figcaption>
+      <figure class="hero-viz glass" aria-labelledby="cloudCap">
+        <div class="viz-head"><span class="dot" aria-hidden="true"></span><span>Outcome cloud</span><span class="tag">Simulated sample</span></div>
+        <canvas id="cloud" width="560" height="420" role="img" aria-label="Hundreds of possible outcomes of one strategy, shown as a rotating cloud of points; the actual backtest is a single highlighted point. Drag or use the arrow keys to rotate."></canvas>
+        <figcaption id="cloudCap">One backtest is one draw from a cloud of possible outcomes. Each dot is a resampled history (return × volatility × drawdown); the highlighted dot is the backtest as reported.</figcaption>
       </figure>
     </section>
 
     <section class="checks" aria-labelledby="checksTitle" id="how">
-      <h2 id="checksTitle">Four questions every strategy has to answer</h2>
+      <p class="eyebrow center">How it works</p>
+      <h2 id="checksTitle" class="center">Four questions every strategy has to answer</h2>
       <div class="grid4">
-        <article><h3>Is it luck?</h3><p>Deflated Sharpe and the probability of backtest overfitting account for every version that was tried, not just the one shown.</p></article>
-        <article><h3>Did it peek?</h3><p>Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, and moves that match the same day's price.</p></article>
-        <article><h3>Does it survive costs?</h3><p>The result at 0, 5, 10 and 20 basis points of trading cost, from the stated turnover.</p></article>
-        <article><h3>Does it hold up forward?</h3><p>Register it, then add live paper results. Each new row extends a hash chain, so history can't be edited without it showing.</p></article>
+        <article><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/></svg></span><h3>Is it luck?</h3><p>Deflated Sharpe and the probability of backtest overfitting account for every version that was tried, not just the one shown.</p></article>
+        <article><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v3l2 2"/></svg></span><h3>Did it peek?</h3><p>Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, and gains that match the same day's move.</p></article>
+        <article><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><h3>Does it survive costs?</h3><p>The result at 0, 5, 10 and 20 basis points of trading cost, from the stated turnover.</p></article>
+        <article><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><h3>Does it hold up forward?</h3><p>Register it, then add live results. Each new row extends a hash chain, so history can't be edited without it showing.</p></article>
       </div>
     </section>
 
     <section id="check" class="panel" aria-labelledby="checkTitle">
       <div class="panel-head">
+        <p class="eyebrow">Free</p>
         <h2 id="checkTitle">Check one strategy</h2>
-        <p>Drop a CSV of dates and returns (decimals, a % column, or an equity curve). Optional columns: <code>benchmark</code>, and extra columns for each other version you tried.</p>
+        <p>Drop a CSV of dates and returns (decimals, a % column, or an equity curve). Optional columns: <code>benchmark</code>, and one column for each other version you tried.</p>
       </div>
       <div class="drop" id="drop1">
-        <p><strong>Drop a returns CSV</strong> or <button type="button" class="link" id="pick1">choose a file</button></p>
+        <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+        <p><strong>Drop a returns CSV here</strong> or <button type="button" class="link" id="pick1">choose a file</button></p>
         <p class="muted">Exports from pandas, QuantConnect, TradingView, Backtrader or a spreadsheet work.</p>
         <input type="file" id="file1" accept=".csv,.txt,text/csv" hidden />
       </div>
       <div class="samples" role="group" aria-label="Samples">
         <span class="muted">Or try a sample:</span>
-        <button type="button" data-sample="honest">Steady edge</button>
-        <button type="button" data-sample="overfit">Best of 40 tries</button>
-        <button type="button" data-sample="peek">Peeks at the future</button>
+        <button type="button" class="chip" data-sample="honest">Steady edge</button>
+        <button type="button" class="chip" data-sample="overfit">Best of 40 tries</button>
+        <button type="button" class="chip" data-sample="peek">Peeks at the future</button>
       </div>
       <form id="metaForm" class="meta" autocomplete="off">
         <label>Name <input name="name" placeholder="My strategy" maxlength="80" /></label>
         <label title="Every version you backtested, including the ones you threw away. Be honest: this drives the luck correction.">Versions tried <input name="trials" type="number" min="1" step="1" value="1" /></label>
         <label title="The first date you did NOT use to choose settings.">Stopped tuning on <input name="holdoutStart" type="date" /></label>
         <label title="How many times the account is traded per year, e.g. 5.">Turnover / year <input name="turnoverPerYear" type="number" min="0" step="0.1" placeholder="optional" /></label>
-        <label class="chk"><input name="live" type="checkbox" /> These are live or forward-tracked results</label>
+        <label class="chk"><input name="live" type="checkbox" /> Live or forward-tracked results</label>
       </form>
       <div id="result1" class="result" aria-live="polite"></div>
     </section>
 
     <section id="batch" class="panel" aria-labelledby="batchTitle">
       <div class="panel-head">
+        <p class="eyebrow">For firms</p>
         <h2 id="batchTitle">Screen many strategies</h2>
-        <p>Drop several CSV files at once, or one CSV with a <code>strategy_id</code> column (<code>date,strategy_id,return[,benchmark]</code>). Set your firm's pass rules; Compass ranks every strategy and shows why each one passed or failed.</p>
+        <p>Drop several CSV files at once, or one CSV with a <code>strategy_id</code> column (<code>date,strategy_id,return[,benchmark]</code>). Set your pass rules; Compass ranks every strategy and shows why each passed or failed.</p>
       </div>
       <form id="thresholds" class="meta" autocomplete="off">
         <label>Min years <input name="minYears" type="number" min="0" step="0.5" value="2" /></label>
@@ -93,35 +104,50 @@
         <label title="Applied to every strategy unless its file says otherwise.">Versions tried (each) <input name="trials" type="number" min="1" step="1" value="10" /></label>
       </form>
       <div class="drop" id="drop2">
-        <p><strong>Drop strategy CSVs</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
+        <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <p><strong>Drop strategy CSVs here</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
         <p class="muted">Up to 200 strategies. Everything runs in your browser.</p>
         <input type="file" id="file2" accept=".csv,.txt,text/csv" multiple hidden />
       </div>
-      <div class="samples"><span class="muted">Or</span> <button type="button" id="sampleBatch">screen 30 sample applicants</button></div>
+      <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button></div>
       <div id="result2" class="result" aria-live="polite"></div>
     </section>
 
     <section id="track" class="panel" aria-labelledby="trackTitle">
       <div class="panel-head">
+        <p class="eyebrow">The record</p>
         <h2 id="trackTitle">Track forward</h2>
         <p>Register a checked strategy, then add new returns as they happen. Compass compares them with what the backtest implied and keeps a tamper-evident chain. Records are kept in this browser only; export them to keep a copy.</p>
       </div>
       <div id="trackList" class="result"></div>
     </section>
 
-    <section class="platforms" aria-labelledby="apiTitle">
-      <h2 id="apiTitle">For platforms</h2>
-      <p>Verify every listed strategy automatically with the API, and show a signed "Verified by Compass" badge next to it. Badges show the verdict only when the signature matches, so they can't be copied onto a different result.</p>
-<pre class="code"><code>curl -X POST https://YOUR-COMPASS/api/verify \
-  -H "Authorization: Bearer $COMPASS_KEY" -H "content-type: application/json" \
-  -d '{"dates": [...], "returns": [...], "trials": 12, "holdoutStart": "2024-01-02"}'</code></pre>
-      <p class="muted">Python: <code>from compass_verify import verify; verify(df["returns"], trials=12)</code> (in <code>clients/python</code>).</p>
+    <section class="platforms" id="platforms" aria-labelledby="apiTitle">
+      <div>
+        <p class="eyebrow">For platforms</p>
+        <h2 id="apiTitle">Verify every listing automatically</h2>
+        <p>Call the API for each strategy and show a signed "Verified by Compass" badge next to it. Badges show the verdict only when the signature matches, so they can't be copied onto a different result.</p>
+        <p class="muted">Python: <code>from compass_verify import verify; verify(df["returns"], trials=12)</code></p>
+      </div>
+<pre class="code" tabindex="0" aria-label="Example API call"><code>curl -X POST https://YOUR-COMPASS/api/verify \
+  -H "Authorization: Bearer $COMPASS_KEY" \
+  -H "content-type: application/json" \
+  -d '{"dates": [...], "returns": [...],
+       "trials": 12, "holdoutStart": "2024-01-02"}'</code></pre>
+    </section>
+
+    <section class="cta-band" aria-labelledby="ctaTitle">
+      <h2 id="ctaTitle">See what your last 100 applicants really were.</h2>
+      <p>Drop their returns into the screener. It takes seconds, and nothing leaves your browser.</p>
+      <a class="btn primary" href="#batch">Start screening</a>
     </section>
   </main>
 
   <footer class="vfoot">
-    <p>Compass verifies the returns it is given. It does not see code and cannot confirm returns came from real trading unless they are forward-tracked. "Verified" means the statistics passed, not that the strategy will make money. Past results do not predict future results. Research and paper trading only; not investment advice.</p>
-    <p><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+    <div class="vfoot-in">
+      <p>Compass verifies the returns it is given. It does not see code and cannot confirm returns came from real trading unless they are forward-tracked. "Verified" means the statistics passed, not that the strategy will make money. Past results do not predict future results. Research only; not investment advice.</p>
+      <p><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · MIT licence</p>
+    </div>
   </footer>
   <div id="vtoast" class="vtoast" role="status" hidden></div>
 </body>
