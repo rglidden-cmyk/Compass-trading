@@ -54,6 +54,8 @@ const BOOKS = {
   champion: { label: 'Champion (frozen holdout configuration)', kind: 'trend', opt: champ },
   'xs-tilt': { label: 'Challenger: + cross-sectional momentum tilt', kind: 'trend', opt: { ...champ, xsTilt: 0.5 } },
   'vol-12': { label: 'Challenger: 12% volatility target', kind: 'trend', opt: { ...champ, volTarget: 0.12 } },
+  'slow-only': { label: 'Challenger: medium and slow signals only (short-horizon trend has weakened in recent studies)', kind: 'trend', opt: { ...champ, model: { exclude: ['EWMAC 8/', 'Breakout 20', 'Reversal'] } } },
+  weekly: { label: 'Challenger: rebalance weekly instead of monthly', kind: 'trend', opt: { ...champ, rebalance: 5 } },
   'no-overlay': { label: 'Ablation: without the risk overlay', kind: 'trend', opt: { ...champ, riskOverlay: false } },
   aggressive: { label: 'Aggressive (up to 2× gross, financing charged)', kind: 'trend', opt: { ...champ, volTarget: judged.aggressiveVolTarget ?? 0.3, maxGross: 2, maxAsset: 0.6 } },
   '60-40': { label: 'Benchmark: 60% SPY / 40% IEF', kind: 'fixed', weights: { SPY: 0.6, IEF: 0.4 } },

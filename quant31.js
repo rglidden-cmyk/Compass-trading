@@ -82,7 +82,10 @@ export function quantModel31(bars, p = {}) {
   const window = Math.max(60, p.window ?? 252), refit = p.refit ?? 21, vt = p.volTarget ?? 0.2;
   const mode = p.weights ?? 'mv', cap = p.maxRuleWeight ?? 1, cps = p.costPerSide ?? 0.0005;
   const c = bars.map((b) => b.c), n = c.length;
-  const { names, raw } = rawForecasts(bars, { ml: !!p.ml, h: p.h ?? 20 });
+  // Optional: drop rules whose name starts with any prefix in p.exclude (e.g. ['EWMAC 8/', 'Reversal']).
+  const all = rawForecasts(bars, { ml: !!p.ml, h: p.h ?? 20 });
+  const keep = all.names.map((nm, k) => (p.exclude?.some((x) => nm.startsWith(x)) ? -1 : k)).filter((k) => k >= 0);
+  const names = keep.map((k) => all.names[k]), raw = keep.map((k) => all.raw[k]);
   const f = scaleForecasts(raw);
   const K = names.length;
   const r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));

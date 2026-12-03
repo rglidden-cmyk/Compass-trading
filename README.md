@@ -104,6 +104,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run holdout` | Judges it **once** on the newest 30% against 10 published quant playbooks (the Quant League). |
 | `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
 | `npm run paper` | Forward paper record of the champion, challengers and benchmarks (runs automatically on GitHub every weekday once the Alpaca secrets are added). Hash-chained, never trades. `--check` verifies the chain; `--report` judges each book with Compass Verify. |
+| `npm run robustness` | Checks whether the champion sits on a plateau or a spike: 36 nearby settings, training dates only. A diagnostic: it never changes the champion. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
 
@@ -154,6 +155,8 @@ and paper-traded beside the frozen champion from the same day, on days nobody ha
 | Champion | The configuration chosen in training and judged on the holdout (10% vol target, no tilt) |
 | Challenger: XS tilt | Adds the cross-sectional momentum tilt |
 | Challenger: 12% vol | A higher risk target |
+| Challenger: slow only | Drops the fastest signals, which recent studies find have weakened |
+| Challenger: weekly | Rebalances weekly instead of monthly: faster reactions against higher costs |
 | Ablation: no overlay | The same portfolio without the risk overlay, to show what the overlay is worth |
 | Aggressive | Up to 2× gross with 5% a year financing charged (paper only) |
 | 60/40, SPY | Benchmarks |

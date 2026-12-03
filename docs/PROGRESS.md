@@ -19,7 +19,10 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   overlay, aggressive) and benchmarks (60/40, SPY); `--report` judges each with Compass Verify; the site shows the
   champion against 60/40. README now has screenshots; SECURITY.md and CHANGELOG.md added.
 
-**Next:** the founder adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
+- Added challengers `slow-only` and `weekly` before the record's first day; `npm run robustness` (plateau check on
+  training dates; never selects anything).
+
+**Next:** the founder runs `npm run robustness` once and pastes the verdict; and adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
 the record every weekday. After about
 6–12 months, the forward record can be checked by Compass Verify itself.
 

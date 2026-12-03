@@ -58,11 +58,20 @@ function corrMatrix(R, ids, from, to) {
  * series: { SYM: bars }. Options: model (quantModel31 params), volTarget (portfolio, default 0.12), assetVolTarget
  * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756).
  */
+const MODEL_CACHE = new WeakMap();
+
 export function trendPortfolio(series, opt = {}) {
   const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, xsTilt: 0, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
   const T = dates.length;
-  const models = Object.fromEntries(ids.map((id) => [id, quantModel31(series[id], { volTarget: p.assetVolTarget, ...(p.model || {}) })]));
+  // Per-asset models depend only on the bars and model settings, so they are cached across portfolio variants.
+  const mkey = JSON.stringify({ vt: p.assetVolTarget, m: p.model || {} });
+  let byKey = MODEL_CACHE.get(series); if (!byKey) MODEL_CACHE.set(series, (byKey = new Map()));
+  const models = Object.fromEntries(ids.map((id) => {
+    const k = `${id}|${mkey}`;
+    if (!byKey.has(k)) byKey.set(k, quantModel31(series[id], { volTarget: p.assetVolTarget, ...(p.model || {}) }));
+    return [id, byKey.get(k)];
+  }));
   const R = Object.fromEntries(ids.map((id) => [id, close[id].map((c, t) => (t > 0 && c != null && close[id][t - 1] != null ? c / close[id][t - 1] - 1 : null))]));
   const target = (id, t) => { const k = idx[id][t]; return k == null ? null : models[id].target[k] ?? null; };
 

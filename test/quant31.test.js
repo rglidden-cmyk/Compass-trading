@@ -78,3 +78,12 @@ test('regime switch: the drawdown is smaller than buy-and-hold', () => {
   const r = backtest(bars, 'quantEnsemble31', {}, { costBps: 5 });
   assert.ok(r.metrics.maxDDPct < r.bhMetrics.maxDDPct);
 });
+
+test('exclude: dropping rules by name prefix removes them from the blend', async () => {
+  const { quantModel31 } = await import('../quant31.js');
+  const { trending } = await import('./helpers/synthetic.js');
+  const bars = trending(900, { seed: 3 });
+  const all = quantModel31(bars), slow = quantModel31(bars, { exclude: ['EWMAC 8/', 'Breakout 20', 'Reversal'] });
+  assert.ok(slow.names.length === all.names.length - 3, `${slow.names}`);
+  assert.ok(!slow.names.some((n) => n.startsWith('Reversal')));
+});

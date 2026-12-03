@@ -10,6 +10,9 @@ Notable changes, newest first.
 - **Forward paper record** (`npm run paper`). The champion runs beside pre-registered challengers (cross-sectional
   tilt, 12% vol, no overlay, aggressive) and benchmarks. It is hash-chained, booked daily by a GitHub Action, never
   trades and stores no prices. `--report` judges each book with Compass Verify.
+- Two more pre-registered challengers (slow signals only; weekly rebalancing) and `npm run robustness`, a
+  training-dates-only plateau check around the champion. Per-asset models are cached across portfolio variants.
+- Rule exclusion option in Quant v3.1 (`exclude: ['EWMAC 8/', ...]`).
 - **Diversified trend portfolio** (`portfolio-trend.js`) with correlation clusters, a shrunk-correlation IDM, a
   portfolio vol target, a two-way risk overlay, an optional cross-sectional momentum tilt, costs, caps and a buffer.
 - `npm run portfolio` reports significance against 60/40, year-by-year results and the worst-months check.

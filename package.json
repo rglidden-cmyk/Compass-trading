@@ -15,7 +15,8 @@
     "train": "node scripts/train.mjs",
     "sync": "node scripts/sync.mjs",
     "portfolio": "node scripts/portfolio.mjs",
-    "paper": "node scripts/paper.mjs"
+    "paper": "node scripts/paper.mjs",
+    "robustness": "node scripts/robustness.mjs"
   },
   "engines": {
     "node": ">=22"
