@@ -1,0 +1,6 @@
+{
+  "asOf": "2026-12-03",
+  "note": "Fixed research universe. Do not change it after seeing results: changing the universe is a hidden trial. 15 diversified ETFs (playbook Part 4.1.2) plus the 11 SPDR sector ETFs.",
+  "symbols": ["SPY", "QQQ", "IWM", "EFA", "EEM", "IEF", "TLT", "TIP", "LQD", "HYG", "GLD", "DBC", "UUP", "VNQ", "XLE",
+              "XLB", "XLC", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"]
+}

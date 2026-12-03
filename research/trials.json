@@ -1,0 +1,6 @@
+{
+  "asOf": "2026-12-03",
+  "note": "Every variant run on REAL data counts, failures included. The total feeds the Deflated Sharpe. Demo runs are not counted.",
+  "families": { "quantEnsemble": 1, "quantEnsemble31": 0 },
+  "log": []
+}

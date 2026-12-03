@@ -12,3 +12,6 @@ shots/
 test/shots/
 test/*.png
 test-results/
+
+# Simulated research runs (never evidence)
+research/*SIMULATED*
