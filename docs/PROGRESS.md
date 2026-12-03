@@ -164,3 +164,41 @@ The goal is for the algorithm to outperform established quant traders. To measur
 - Groq's default model is `openai/gpt-oss-120b` (override with `GROQ_MODEL`). Reasoning effort is low, with extra token room so the reasoning doesn't use up the answer.
 - `.env.example`, SETUP and README updated. Tests: `test/llm.test.js` plus a Groq ASK test in `api.test.js` (193/193).
 - Not yet tested against the live Groq API from this workspace, because outside network access is off here. The first real check happens on the founder's machine.
+
+## 2026-12-03: built the super prompt's plan directly (Claude)
+
+CHECKPOINT: done = items below; next = the founder runs the real-data training on their machine (this workspace has
+no internet access), then buyer conversations.
+
+- **Quant v3.1** (`quant31.js`, `quantEnsemble31`):
+  - What's new: clustered and capped rule weights, rule costs, FDM from forecasts, a volatility floor, an optional
+    long-bias floor and an optional forecast offset.
+  - Tests: equivalence with v3, no look-ahead, caps, and mechanism tests on synthetic trends and random walks.
+  - Registered as experimental; kept out of the counsel.
+- **Compass Verify engine** (`verify.js`): verdicts, a documented skill score, data and look-ahead flags, PBO via
+  CSCV (`stats.js pbo`), cost sensitivity, batch screening, public summary and badge.
+- **Verify API** (`api/verify.js`): single and batch, API keys, rate limits, 2 MB bodies, HMAC-signed summary tokens
+  for badges and cards, OpenAPI spec.
+- **Forward tracking** (`track.js`): registration, an append-only hash chain, and a live-vs-expected band.
+- **`/verify.html`:**
+  - an outcome-cloud hero (3D projection on canvas, no libraries, paused off-screen, static under reduced motion);
+  - check one, screen many (30 applicants in about 1 s), track forward, the API section;
+  - runs in a worker. Browser test `ui_verify.py` runs with the CSP enforced.
+- **Real-data training:** `npm run train-quant` (staged; training window only; trials counted), `npm run holdout`
+  (one shot, recorded, refuses reruns), `npm run research` (dated report). `league` now loads `.env` and uses
+  dividend-adjusted bars. Fixed universe in `research/universe.json` (25 ETFs).
+- **Python client** (`clients/python`): local mode matches the JS statistics to 1e-7; API mode; batch; CLI; pytest.
+  NOT published.
+- **Startup docs:** YC_APPLICATION_DRAFT (B2B), BUYER_DISCOVERY_PLAN (draft outreach, never sent), PRICING_PLAN
+  (hypotheses), LEGAL_CHECKLIST (questions only), competitive update, VERIFY_METHOD.
+- **Fix:** wide tables no longer push modals off-screen.
+- **Not done:** anything needing real data (no internet here); vendored three.js (not downloadable here, so the hero
+  uses a canvas projection instead); the full 3D/design-system pass across the Pro workspace.
+
+NEEDS FOUNDER APPROVAL: deploying publicly, publishing the Python package, sending any outreach.
+
+FOUNDER TO-DO:
+1. On your machine: `git pull`, then `npm run train-quant`, then `npm run holdout` once, and send the output.
+2. Fill the [FOUNDER: ...] gaps in docs/startup/YC_APPLICATION_DRAFT.md.
+3. 10 buyer conversations (BUYER_DISCOVERY_PLAN.md).
+4. Lawyer questions (LEGAL_CHECKLIST.md).

@@ -1,8 +1,31 @@
-# Compass Terminal (free beta)
+# Compass: Verify trading strategies, plus a quant research terminal
 
-A Bloomberg-style quant trading console: TradingView-style charts, a 21-strategy backtesting lab with machine learning, a quant trading counsel that scores any stock and sizes a trade plan, and paper trading. Paper money only.
+**Compass Verify** separates skill from luck in trading strategies, for firms that fund, list or promote traders
+(prop firms, strategy marketplaces, copy-trading apps, trading communities, AI strategy tools) and for anyone checking
+their own backtest. Open `/verify.html` to:
+- **check one strategy:** drop a returns CSV and get a verdict, a 0–100 skill score with a public formula,
+  look-ahead and data flags, the Deflated Sharpe for every version tried, the probability of backtest overfitting,
+  and cost sensitivity;
+- **screen many:** batch-check strategies against your firm's pass rules;
+- **track forward:** register a strategy and append live results to a tamper-evident chain;
+- **use the API:** `POST /api/verify` with API keys and signed "Verified by Compass" badges.
 
-> **Status:** free beta · paper money only · Node 22, no build step, no runtime dependencies · 171 unit tests and 21 browser suites · audit and roadmap in [AUDIT.md](AUDIT.md)
+Python: `clients/python` (`from compass_verify import verify`). Method: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
+API: [docs/api/openapi.yaml](docs/api/openapi.yaml). Files are processed in the browser; nothing is stored.
+
+The **Pro workspace** (`/`) is the Bloomberg-style quant terminal: TradingView-style charts, a 24-strategy
+backtesting lab with machine learning, Quant Ensembles v3 and v3.1, a quant trading counsel, the Quant League
+(your algorithm vs 10 published playbooks), and paper trading. Paper money only.
+
+**Train the algorithm on real data** (needs Alpaca keys in `.env`):
+1. `npm run train-quant`: tries improvements on the oldest 70% of each ETF's history only, and keeps only the ones
+   that help.
+2. `npm run holdout`: judges the trained version ONCE on the newest 30%, against the 10 rival playbooks.
+3. `npm run research`: a dated report of everything.
+
+Every attempt is counted in `research/trials.json`. Details: [docs/ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md).
+
+> **Status:** beta · paper money only · Node 22, no build step, no runtime dependencies · 220+ unit tests, 22 browser suites, Python tests · audit and roadmap in [AUDIT.md](AUDIT.md)
 
 **Already have a backtest? Get a second opinion.** Open **EVID** ("validate my backtest") and drop in a CSV of daily returns from any tool, or run `npm run evidence -- returns.csv --trials 20 --holdout 2023-01-01`. You get a verdict that accounts for the holdout, uncertainty and how many versions you tried. The file is analysed locally and never uploaded. Method: [docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md#evidence-report-on-user-supplied-returns-evid).
 
