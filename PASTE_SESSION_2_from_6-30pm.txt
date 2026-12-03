@@ -1,29 +1,75 @@
-SESSION 2 OF 2 — starts 6:30 PM and runs until my usage limit runs out (it may stop suddenly, with no warning).
-Because it can stop at any moment, SAVE CONSTANTLY:
+SESSION 2 OF 2 — TRAIN THE ALGORITHM ON REAL DATA AND MAKE IT MUCH BETTER.
+Starts 6:30 PM and runs until my usage limit runs out (it may stop suddenly, with no warning).
+
+=== SAVE CONSTANTLY (usage can end at any moment) ===
 - After EVERY finished step: npm test, then `git add -A && git commit && git push origin main`. Confirm each push.
 - Never leave more than ~15 minutes of work unpushed.
 - After every push, update the "CHECKPOINT" section at the top of today's docs/PROGRESS.md entry:
-  what is done, what is half-done, and the exact next step.
+  what is done, what is half-done, the exact next step, and the trials count so far.
 - Never commit failing tests: revert a breaking change or put it behind an option that is off by default.
 
-Rules: never print, log or commit API keys; never tune on demo data (label demo results SIMULATED);
-paper trading only, never place real orders; no new runtime dependencies; keep the CSP strict.
+=== RULES (these are what make "better" real, not luck) ===
+- Real data is ON: .env has Alpaca keys (marketData = alpaca). Never print, log or commit any key.
+- TRAIN on the first 70% of each symbol's history ONLY. The last 30% is the HOLDOUT: touch it only where
+  this prompt says "HOLDOUT", and only once per candidate version.
+- Count EVERY variant you run on real data in research/trials.json (including failures). The Deflated Sharpe uses it.
+- Hard cap for this session: 20 training variants in total. Prefer structural changes over parameter tweaks.
+- Costs always on (5 bps per side, plus a run at 10 bps). Truncation test (no look-ahead) for every new option.
+- Keep v3 (quantEnsemble) unchanged; improvements go in new versions or options that are off by default.
+- Paper trading only; never place real orders. No new runtime dependencies. Keep the CSP strict.
+- Report results honestly, even when worse. Never rerun a holdout with changed settings.
 
-First: `git pull`, then read the "SESSION 1 HAND-OFF" section of docs/PROGRESS.md and continue from there.
-Use docs/ALGO_IMPROVEMENT_PLAYBOOK.md as the detailed manual.
+=== START ===
+1. `git pull`. Read the "SESSION 1 HAND-OFF" in docs/PROGRESS.md and finish anything half-done (tests green).
+   Read docs/ALGO_IMPROVEMENT_PLAYBOOK.md Parts 1.3, 1.4, 3 and 5 (Sprints 2–5 and 7). It is the manual.
+2. If Session 1 didn't record it: run `npm run league` and save it in PROGRESS as BASELINE (this is the score
+   to beat). Push.
 
-Work in this order, pushing after each step:
-1. Finish anything session 1 left half-done (tests green first). Push.
-2. If real data is available: finish choosing v3.1's floor setting on the TRAINING window (at most 3 variants
-   in total, all recorded in research/trials.json), write the chosen configuration into PROGRESS, then run
-   `npm run league -- --challenger quantEnsemble31` ONCE. Record the result honestly (before vs after
-   "Beats N of 10"), even if worse. Never rerun the holdout with changed settings. Push.
-   If there is no real data, say so in PROGRESS and skip this step.
-3. ASK already supports Groq (ingestion/llm.js, done). If GROQ_API_KEY is set, run `npm start` and check that one
-   ASK question gets an answer; fix anything broken. Push.
-4. PHASE 3: research harness (playbook Appendix D). Push.
-5. Write the v3.1 section in docs/engineering/QUANT_METHODOLOGY.md. Push.
-6. Then keep going through the remaining super prompt phases (5, then 7: ALGO panel, chart position band,
-   worker cache), pushing after each item, until the usage runs out.
+=== TRAINING PHASE A: build a training harness (20 min) ===
+3. Create scripts/train-quant.mjs:
+   - Loads .env, fetches real bars for research/universe.json (create it if missing: the 15 diversified ETFs from
+     playbook Part 4.1.2 plus the 11 sector ETFs; never change the list after seeing results).
+   - Takes a list of named configurations for quantEnsemble31 and, for each, backtests ONLY the first 70% of each
+     symbol (pass bars.slice(0, cut)), with 5 bps costs.
+   - Prints and saves research/train-<date>.json: per config, mean Sharpe across symbols, % of symbols improved
+     vs v3, mean turnover, mean max drawdown, and Sharpe at 10 bps.
+   - Appends every config run to research/trials.json automatically.
+   - Unit test with synthetic bars that it never reads past the cut. Push.
 
-Whenever you finish a step, give me a one-line status: what's done and whether it's pushed.
+=== TRAINING PHASE B: train the improvements, one at a time (≈60 min) ===
+Run each on TRAINING data only, keep what helps, and build up the best configuration step by step.
+"Helps" = mean training Sharpe up by at least 0.02 AND improved on at least 55% of symbols AND turnover not
+more than 1.5× v3. Record every result in PROGRESS.
+4. Robust weights (playbook 3.3): weights 'handcrafted' vs 'shrunk' (cap 25%), refit yearly, FDM from
+   forecasts. (2 variants)
+5. Costs inside the model (3.4): ruleCosts on. (1 variant)
+6. Volatility (3.5): build volmodels.js and pick the vol model by QLIKE on training data (no trading trials used),
+   then 1 trading variant with the winner plus a 5th-percentile vol floor.
+7. Buffer (3.9): 'avgpos-edge' trade-to-edge buffer. (1 variant)
+8. Long-bias floor (3.6): floor 0.3, floor 0.5, offset 3. (3 variants)
+9. New rules (Part 2), each as an option: trend dip (2.4), 12-1 momentum (2.3), smoothed breakout (2.2),
+   trend quality as a filter (2.6). Check correlation first; skip any rule >0.9 correlated with an existing one.
+   (up to 4 variants)
+10. ML: run `npm run train` to retrain the pooled ML model on real data (it saves model.js), then test
+    `ml: 1` inside the best configuration as ONE variant. Keep it only if it passes the "helps" rule.
+Push after each step.
+
+=== HOLDOUT: one shot ===
+11. Write the final trained configuration into PROGRESS BEFORE testing it. Make it the default params of
+    quantEnsemble31 (or quantEnsemble32 if Session 1 already used 31), registered as "experimental".
+12. HOLDOUT, once: `npm run league -- --challenger <it>` and the same at `--cost 10`.
+    Record: BASELINE "Beats N of 10" → now "Beats M of 10", mean holdout Sharpe vs v3 and buy-and-hold,
+    turnover, Deflated Sharpe with the total trials. Push.
+13. Decide by playbook Part 1.3: adopt / keep as option / reject. Write the honest result into
+    docs/engineering/QUANT_METHODOLOGY.md. Push.
+
+=== IF TIME REMAINS: the biggest structural upgrade ===
+14. Playbook Sprint 7: the diversified trend portfolio (portfolio-trend.js) across the 15 ETFs, using the trained
+    configuration per asset, with tests (accounting, caps, truncation). Choose only the portfolio volatility
+    target (10% or 12%) on training data, then run its holdout once against 60/40 and the rivals. Push after
+    each part.
+15. Then continue with playbook Sprint 6 (PBO) and the ALGO panel (super prompt PHASE 7), pushing after each.
+
+After each step, give me one line: what's done, the key number, and whether it's pushed.
+At the end (or if you sense the session ending), make sure PROGRESS has: BASELINE vs NOW league result,
+trials used, the final configuration, and the next 3 steps.
