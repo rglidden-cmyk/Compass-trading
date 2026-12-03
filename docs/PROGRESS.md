@@ -22,7 +22,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - Added challengers `slow-only` and `weekly` before the record's first day; `npm run robustness` (plateau check on
   training dates; never selects anything).
 
-**Next:** the founder runs `npm run robustness` once and pastes the verdict; and adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
+- Founder ran `npm run robustness` (real data, 15:57 PT): MIXED. 53% of 36 neighbours within 0.15 Sharpe; champion
+  1.08 vs median 0.93; 42-day rebalancing consistently worse (0.49–0.83).
+- Quarterly retrain loop: `npm run paper -- --retrain` and a quarterly schedule in the paper Action. Retrained
+  configurations become new books judged only on later days; candidates logged as trials.
+
+**Next:** the founder adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
 the record every weekday. After about
 6–12 months, the forward record can be checked by Compass Verify itself.
 

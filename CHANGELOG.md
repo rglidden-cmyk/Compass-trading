@@ -12,6 +12,8 @@ Notable changes, newest first.
   trades and stores no prices. `--report` judges each book with Compass Verify.
 - Two more pre-registered challengers (slow signals only; weekly rebalancing) and `npm run robustness`, a
   training-dates-only plateau check around the champion. Per-asset models are cached across portfolio variants.
+- Quarterly retrain loop: retrain on all data to date, register the winner as a new challenger judged only on
+  later days (automatic in the paper Action). First real robustness check: mixed (see README).
 - Rule exclusion option in Quant v3.1 (`exclude: ['EWMAC 8/', ...]`).
 - **Diversified trend portfolio** (`portfolio-trend.js`) with correlation clusters, a shrunk-correlation IDM, a
   portfolio vol target, a two-way risk overlay, an optional cross-sectional momentum tilt, costs, caps and a buffer.

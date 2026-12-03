@@ -2,6 +2,7 @@
 // Forward paper record: the frozen champion, a few pre-registered challengers, and benchmarks, side by side.
 //   npm run paper            -> book the latest trading day for every book, then set new weights (data up to today)
 //   npm run paper -- --check -> verify the hash chain
+//   npm run paper -- --retrain -> quarterly: retrain on all data to date and register the result as a new challenger
 //   npm run paper -- --report -> judge every book's forward returns with Compass Verify (needs 60+ trading days)
 // Runs automatically on GitHub after each US trading day (.github/workflows/paper.yml). Nothing is ever traded.
 //
@@ -36,12 +37,43 @@ if (process.argv.includes('--report')) {
   console.log(`Forward record ${record.started} → ${E.at(-1).date} (${E.length} days). Each trend book is judged as one of ${trend} tries, against SPY.\n`);
   for (const [id, def] of Object.entries(record.books)) {
     if (id === 'spy') continue;
-    const csv = ['date,strategy,benchmark', ...E.map((e) => `${e.date},${e.books[id]?.ret ?? 0},${e.books.spy?.ret ?? 0}`)].join('\n');
-    const rep = verify({ csv }, { name: def.label, trials: def.kind === 'trend' ? trend : 1, holdoutStart: record.started, live: true });
+    const Eb = E.filter((e, i) => e.books[id] && (i > 0 ? E[i - 1].books[id] : record.entries[0].books[id])); // days this book was live
+    if (Eb.length < 60) { console.log(`${id.padEnd(16)} needs 60 days (has ${Eb.length}; started ${def.since ?? record.started})`); continue; }
+    const csv = ['date,strategy,benchmark', ...Eb.map((e) => `${e.date},${e.books[id].ret},${e.books.spy?.ret ?? 0}`)].join('\n');
+    const rep = verify({ csv }, { name: def.label, trials: def.kind === 'trend' ? trend + (def.retrainTrials ?? 0) : 1, holdoutStart: Eb[0].date, live: true });
     const st = rep.stats || {};
-    console.log(`${id.padEnd(12)} ${(rep.verdict?.label ?? 'n/a').padEnd(18)} score ${String(rep.score?.score ?? '-').padStart(3)}  Sharpe ${(st.reportedSharpe ?? 0).toFixed(2).padStart(5)}  total ${((E.at(-1).books[id]?.equity ?? 1) * 100 - 100).toFixed(1)}%`);
+    console.log(`${id.padEnd(16)} ${(rep.verdict?.label ?? 'n/a').padEnd(18)} score ${String(rep.score?.score ?? '-').padStart(3)}  Sharpe ${(st.reportedSharpe ?? 0).toFixed(2).padStart(5)}  total ${((Eb.at(-1).books[id]?.equity ?? 1) * 100 - 100).toFixed(1)}%`);
   }
   console.log('\nPast results do not predict future results. Paper only.');
+  process.exit(0);
+}
+
+// Quarterly retrain: choose settings on ALL data up to today, freeze them, and register them as a NEW book that is
+// judged only on days after today. Old books are never changed. Every candidate counts in research/trials.json.
+if (process.argv.includes('--retrain')) {
+  if (!record) { console.error('The paper record has not started yet; run `npm run paper` first.'); process.exit(2); }
+  const { writeFileSync: w } = await import('node:fs');
+  const quarter = (d) => `${d.slice(0, 4)}q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
+  const { demo: dm, data: dd } = await fetchUniverse(universe.symbols, { log: () => {} });
+  if (dm) { console.error('No real data. Retraining only uses real data.'); process.exit(2); }
+  const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
+  const day = S[Object.keys(S)[0]].at(-1).t.slice(0, 10), id = `retrain-${quarter(day)}`;
+  if (record.books[id]) { console.log(`${id} is already registered (since ${record.books[id].since}). Nothing to do.`); process.exit(0); }
+  const { summarize } = await import('../portfolio-trend.js');
+  const trials = loadJson('research/trials.json', { families: {}, log: [] });
+  const cands = [];
+  for (const volTarget of [0.08, 0.1, 0.12, 0.14]) for (const rebalance of [10, 21]) for (const xsTilt of [0, 0.5]) {
+    const res = trendPortfolio(S, { volTarget, rebalance, xsTilt });
+    const r = []; for (let t = res.start + 1; t < res.dates.length; t++) r.push(res.curve[t] / res.curve[t - 1] - 1);
+    const m = summarize(r); cands.push({ opt: { volTarget, rebalance, xsTilt }, sharpe: m.sharpe });
+    trials.families.retrain = (trials.families.retrain || 0) + 1;
+    trials.log.push({ date: day, family: 'retrain', variant: `${id} vol ${volTarget} reb ${rebalance} xs ${xsTilt}`, window: `all data to ${day}`, sharpe: +m.sharpe.toFixed(4) });
+  }
+  const best = cands.sort((a, b) => b.sharpe - a.sharpe)[0];
+  record.books[id] = { label: `Retrained ${quarter(day).toUpperCase()}: best of ${cands.length} on all data to ${day}`, kind: 'trend', opt: best.opt, since: day, retrainTrials: cands.length };
+  w(FILE, JSON.stringify(record, null, 2)); w(join(ROOT, 'research/trials.json'), JSON.stringify(trials, null, 2));
+  console.log(`Registered ${id}: vol ${Math.round(best.opt.volTarget * 100)}%, rebalance ${best.opt.rebalance}d, XS tilt ${best.opt.xsTilt} (in-sample Sharpe ${best.sharpe.toFixed(2)}, which is NOT evidence).`);
+  console.log('It starts booking on the next run and is judged only on days after today, counting all candidates as tries.');
   process.exit(0);
 }
 
@@ -95,6 +127,6 @@ writeFileSync(FILE, JSON.stringify(rec, null, 2));
 const pct = (x) => `${(x * 100).toFixed(2)}%`;
 const n = rec.entries.length - 1;
 console.log(`REAL DATA · paper record since ${rec.started} · ${n} period${n === 1 ? '' : 's'} booked · ${today}`);
-for (const [id, b] of Object.entries(books)) console.log(`${id.padEnd(12)} ${last ? `today ${pct(b.ret).padStart(7)}  ` : ''}total ${pct(b.equity - 1).padStart(7)}`);
+for (const [id, b] of Object.entries(books)) console.log(`${id.padEnd(16)} ${last ? `today ${pct(b.ret).padStart(7)}  ` : ''}total ${pct(b.equity - 1).padStart(7)}`);
 console.log(`Champion weights: ${Object.entries(books.champion.weights).sort((a, b) => b[1] - a[1]).map(([k, w]) => `${k} ${pct(w)}`).join(', ') || 'all cash'}`);
 console.log('Paper only. Nothing was traded.');

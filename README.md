@@ -103,7 +103,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run train-quant` | Tunes Quant Ensemble v3.1 on the oldest 70% of each ETF's history only. Every attempt is logged. |
 | `npm run holdout` | Judges it **once** on the newest 30% against 10 published quant playbooks (the Quant League). |
 | `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
-| `npm run paper` | Forward paper record of the champion, challengers and benchmarks (runs automatically on GitHub every weekday once the Alpaca secrets are added). Hash-chained, never trades. `--check` verifies the chain; `--report` judges each book with Compass Verify. |
+| `npm run paper` | Forward paper record of the champion, challengers and benchmarks (runs automatically on GitHub every weekday once the Alpaca secrets are added). Hash-chained, never trades. `--check` verifies the chain; `--report` judges each book with Compass Verify; `--retrain` registers a quarterly retrained challenger. |
 | `npm run robustness` | Checks whether the champion sits on a plateau or a spike: 36 nearby settings, training dates only. A diagnostic: it never changes the champion. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
@@ -145,6 +145,11 @@ aggressive setting reached about 17% a year, not 30%. This is one holdout period
 over 60/40 was not saved for this run (later runs save it), and one period can't rule out luck. The record source is
 `research/holdouts.json`. From now on the evidence that matters is the forward paper record (`npm run paper`).
 
+**Robustness (real data, training dates only):** 53% of 36 nearby settings landed within 0.15 Sharpe of the
+champion (median 0.93 against the champion's 1.08), so the verdict is *mixed*: the champion sits near the top of its
+neighbourhood, and future results should be expected somewhat below the holdout. Rebalancing every 42 days was
+consistently worse than every 10–21 days.
+
 ### The forward paper record
 
 Because the holdout has been used, new ideas can't be judged on it. Instead they're **pre-registered** as challengers
@@ -160,6 +165,11 @@ and paper-traded beside the frozen champion from the same day, on days nobody ha
 | Ablation: no overlay | The same portfolio without the risk overlay, to show what the overlay is worth |
 | Aggressive | Up to 2× gross with 5% a year financing charged (paper only) |
 | 60/40, SPY | Benchmarks |
+
+**Continuous training, done honestly.** The algorithm already adapts as it runs: it re-weights its signals monthly on
+the latest year, re-checks correlations yearly and updates risk estimates daily. On top of that, once a quarter the
+GitHub Action retrains on *all* data to date (16 candidates, all logged as tries), freezes the winner and adds it as a
+new challenger (`retrain-2027q1`, …) that is judged only on days after it was created. Existing books never change.
 
 A GitHub Action books every weekday after the US close and commits the result, so the record is timestamped and
 can't be backfilled. `npm run paper -- --report` runs Compass Verify on each book once there are 60+ days, counting
