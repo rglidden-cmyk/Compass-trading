@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe } from './stats.js';
+import { pbo, haircutSharpe, challengeSim } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -41,6 +41,11 @@ export function reportId(dates, r, meta) {
 const mean = (x) => x.reduce((s, v) => s + v, 0) / (x.length || 1);
 const sd = (x) => { const m = mean(x); return Math.sqrt(x.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, x.length - 1)); };
 const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+/** Challenge rules from user input, clamped to sane ranges (fractions, not percent). */
+export function sanitizeChallenge(c = {}) {
+  const f = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) && x > lo && x <= hi ? x : d; };
+  return { target: f(c?.target, 0, 1, 0.10), maxDaily: f(c?.maxDaily, 0, 1, 0.05), maxLoss: f(c?.maxLoss, 0, 1, 0.10), days: Math.round(f(c?.days, 0, 500, 30)) };
+}
 const sharpe = (x, ppy) => { const s = sd(x); return s > 0 ? (mean(x) / s) * Math.sqrt(ppy) : 0; };
 
 /**
@@ -241,6 +246,8 @@ export function verify(input, meta = {}) {
       pbo: pboRes ? pboRes.pbo : null, robustShare: rep.robustShare,
       minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,
       minTrackYears: rep.sufficiency.minTrackYears,
+      // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
+      challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),
       realityCheckP: rep.realityCheck?.p ?? null,
       spaP: rep.realityCheck?.spa?.p ?? null,

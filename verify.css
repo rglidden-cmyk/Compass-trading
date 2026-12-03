@@ -438,3 +438,15 @@ pre.code .c { color: var(--muted); }
 .own-spark polyline.bm { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .own-big { font-size: 2.5rem; letter-spacing: -.03em; color: var(--text); margin: var(--s3) 0 0; }
 @media (max-width: 860px) { .own-grid { grid-template-columns: 1fr; } }
+
+/* Prop-firm challenge */
+.rules { flex: 1 1 100%; border-top: 1px solid var(--line); padding-top: var(--s3); }
+.rules summary { cursor: pointer; font-size: var(--t-sm); color: var(--text2); min-height: 32px; display: flex; align-items: center; gap: 8px; }
+.rules .meta { margin: var(--s3) 0 0; }
+.challenge { margin-top: var(--s6); }
+.cbar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--bg2); margin: var(--s3) 0; }
+.cbar i { display: block; height: 100%; }
+.cs-pass { background: var(--good); } .cs-breach { background: var(--bad); } .cs-time { background: #52525b; }
+.clegend { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .9375rem; }
+.clegend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 0; }
+.clegend strong { color: var(--text); font-weight: 500; margin-left: 4px; }

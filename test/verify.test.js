@@ -130,3 +130,16 @@ test('pennies flag: frequent small wins with rare large losses is called tail ri
   assert.ok(ids.includes('pennies'));
   assert.ok(!ids.includes('win-rate'));
 });
+
+test('challenge simulator: a strong steady edge passes more, a wild one breaches more; rules are clamped', async () => {
+  const { challengeSim } = await import('../stats.js');
+  const { sanitizeChallenge } = await import('../verify.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const g = lcg(51), steady = Array.from({ length: 1000 }, () => 0.004 + 0.006 * gauss(g)), wild = Array.from({ length: 1000 }, () => 0.001 + 0.04 * gauss(g));
+  const a = challengeSim(steady), b = challengeSim(wild);
+  assert.ok(a.pass > 0.5 && a.pass > b.pass, `steady ${a.pass} wild ${b.pass}`);
+  assert.ok(b.breach > a.breach);
+  assert.ok(Math.abs(a.pass + a.breach + a.timeout - 1) < 1e-9);
+  assert.equal(challengeSim(steady.slice(0, 30)), null);
+  assert.deepEqual(sanitizeChallenge({ target: 'x', maxDaily: -1, maxLoss: 5, days: 9999 }), { target: 0.1, maxDaily: 0.05, maxLoss: 0.1, days: 30 });
+});

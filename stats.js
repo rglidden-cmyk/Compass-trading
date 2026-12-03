@@ -108,6 +108,35 @@ export function minTrackRecord(r, srStar = 0, conf = 0.95) {
 }
 
 /**
+ * Prop-firm challenge simulator. Replays the strategy's own daily returns (stationary block bootstrap, so streaks
+ * and volatility clusters are kept) through a challenge: reach `target` total profit within `days` trading days,
+ * without losing more than `maxDaily` in one day or falling more than `maxLoss` below the starting balance
+ * (static drawdown, the common rule). Returns shares of paths that pass, breach or time out, and median days to pass.
+ */
+export function challengeSim(r, opt = {}) {
+  const { target = 0.10, maxDaily = 0.05, maxLoss = 0.10, days = 30, B = 2000, block = 10, seed = 23 } = opt;
+  const n = r.length;
+  if (n < 60) return null;
+  const rand = rng(seed);
+  let pass = 0, breach = 0, dailyBreach = 0;
+  const passDays = [];
+  for (let b = 0; b < B; b++) {
+    let eq = 1, i = Math.floor(rand() * n), out = 'timeout';
+    for (let d = 1; d <= days; d++) {
+      const x = r[i];
+      i = rand() < 1 / block ? Math.floor(rand() * n) : (i + 1) % n;
+      const before = eq; eq *= 1 + x;
+      if ((before - eq) / before >= maxDaily || eq <= 1 - maxLoss) { out = 'breach'; if ((before - eq) / before >= maxDaily) dailyBreach++; break; }
+      if (eq >= 1 + target) { out = 'pass'; passDays.push(d); break; }
+    }
+    if (out === 'pass') pass++; else if (out === 'breach') breach++;
+  }
+  passDays.sort((a, b) => a - b);
+  return { pass: pass / B, breach: breach / B, timeout: (B - pass - breach) / B, dailyBreach: dailyBreach / B,
+    medianDaysToPass: passDays.length ? passDays[passDays.length >> 1] : null, rules: { target, maxDaily, maxLoss, days }, samples: B };
+}
+
+/**
  * Haircut Sharpe ratio (Harvey & Liu 2015, "Backtesting", JPM), Bonferroni version: turn the annual Sharpe into a
  * t-statistic over `years`, raise its p-value for `trials` tests, and turn the adjusted p back into a Sharpe.
  * Returns { sharpe, haircut } where haircut is the share of the Sharpe removed (0–1).

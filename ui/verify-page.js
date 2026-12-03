@@ -122,12 +122,22 @@ let last = null; // { input, meta, report, returns }
 function readMetaForm() {
   const f = new FormData($('#metaForm'));
   const n = (k) => { const v = f.get(k); return v === '' || v == null ? undefined : Number(v); };
-  return { name: f.get('name') || undefined, trials: n('trials'), holdoutStart: f.get('holdoutStart') || undefined, turnoverPerYear: n('turnoverPerYear'), live: f.get('live') === 'on' };
+  const pc = (k) => { const v = n(k); return v == null ? undefined : v / 100; };
+  return { name: f.get('name') || undefined, trials: n('trials'), holdoutStart: f.get('holdoutStart') || undefined, turnoverPerYear: n('turnoverPerYear'), live: f.get('live') === 'on',
+    challenge: { target: pc('cTarget'), maxDaily: pc('cDaily'), maxLoss: pc('cLoss'), days: n('cDays') } };
 }
 function fillMetaForm(m) {
   const form = $('#metaForm');
   form.name.value = m.name || ''; form.trials.value = m.trials || 1; form.holdoutStart.value = m.holdoutStart || '';
   form.turnoverPerYear.value = m.turnoverPerYear ?? ''; form.live.checked = !!m.live;
+}
+function challengeHtml(c) {
+  const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
+  const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
+  return `<div class="challenge"><h3>Prop-firm challenge, replayed from these returns</h3>
+    <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below the start. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
+    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('time', c.timeout, 'Out of time')}</div>
+    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span><span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div></div>`;
 }
 function gauge(score, tone) {
   const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;
@@ -170,6 +180,7 @@ function reportHtml(rep) {
     <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
   </div>
+  ${s.challenge ? challengeHtml(s.challenge) : ''}
   ${rep.costs ? `<h3 style="margin-top:20px">Trading costs (turnover ${num(m.turnoverPerYear, 1)}× a year)</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>` : ''}
   <div class="actions">
     <button type="button" data-act="json">Download JSON</button>
@@ -244,8 +255,8 @@ function batchHtml(res) {
   const rows = [...res.rows];
   if (sortKey) rows.sort(sortKey);
   return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. Click a column to sort; click a row for its full report.</span></p>
-  <div class="tablewrap"><table class="sortable"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th class="n" data-sort="sharpe">OOS Sharpe</th><th class="n" data-sort="dsr">Deflated Sharpe</th><th class="n" data-sort="dd">Max DD</th><th data-sort="pass">Your rules</th></tr></thead><tbody>
-  ${rows.map((r) => { const rep = r.report; const s = rep.stats || {}; return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}</td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${num(s.oosSharpe)}</td><td class="n">${pct(s.dsr, 0)}</td><td class="n">${pct(s.fullMaxDrawdown, 0)}</td><td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`; }).join('')}
+  <div class="tablewrap"><table class="sortable"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th class="n" data-sort="sharpe">OOS Sharpe</th><th class="n" data-sort="dsr">Deflated Sharpe</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge pass</th><th data-sort="pass">Your rules</th></tr></thead><tbody>
+  ${rows.map((r) => { const rep = r.report; const s = rep.stats || {}; return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}</td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${num(s.oosSharpe)}</td><td class="n">${pct(s.dsr, 0)}</td><td class="n">${pct(s.fullMaxDrawdown, 0)}</td><td class="n">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`; }).join('')}
   </tbody></table></div>
   <div class="actions"><button type="button" data-bact="csv">Export results (.csv)</button></div>
   <div id="batchDetail"></div>`;
@@ -338,7 +349,7 @@ function init() {
     check({ csv }, meta, 'file');
   });
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
-    const s = sampleCsv(b.dataset.sample); fillMetaForm(s.meta); check({ csv: s.csv }, s.meta, 'sample');
+    const s = sampleCsv(b.dataset.sample); fillMetaForm(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
     if (b.closest('.catches')) document.getElementById('check').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
@@ -348,14 +359,14 @@ function init() {
     const th = e.target.closest('th[data-sort]');
     if (th && lastBatch) {
       const k = th.dataset.sort, ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
-      const val = (r) => ({ id: r.id, verdict: ORDER[r.report.verdict.key], score: -r.report.score.score, sharpe: -(r.report.stats?.oosSharpe ?? -9), dsr: -(r.report.stats?.dsr ?? -9), dd: r.report.stats?.fullMaxDrawdown ?? 9, pass: r.screen.pass ? 0 : 1 })[k];
+      const val = (r) => ({ id: r.id, verdict: ORDER[r.report.verdict.key], score: -r.report.score.score, sharpe: -(r.report.stats?.oosSharpe ?? -9), dsr: -(r.report.stats?.dsr ?? -9), dd: r.report.stats?.fullMaxDrawdown ?? 9, chal: -(r.report.stats?.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
       sortKey = (a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0);
       $('#result2').innerHTML = batchHtml(lastBatch); return;
     }
     const b = e.target.closest('[data-bact]');
     if (b && lastBatch) {
-      const head = 'strategy,verdict,score,oos_sharpe,deflated_sharpe,max_drawdown,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}; return [r.id, r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), num(s.fullMaxDrawdown, 3), r.screen.pass, `"${r.screen.failed.join('; ')}"`, r.report.id || ''].join(','); });
+      const head = 'strategy,verdict,score,oos_sharpe,deflated_sharpe,max_drawdown,challenge_pass,haircut_sharpe,pass,failed_rules,report_id';
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}; return [r.id, r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), num(s.fullMaxDrawdown, 3), s.challenge ? num(s.challenge.pass, 3) : '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.screen.pass, `"${r.screen.failed.join('; ')}"`, r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const tr = e.target.closest('tr[data-id]');

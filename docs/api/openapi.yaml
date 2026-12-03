@@ -25,6 +25,14 @@ components:
         holdoutStart: { type: string, format: date, description: "First date NOT used for tuning." }
         turnoverPerYear: { type: number, description: "Account traded per year (5 = five times), for cost sensitivity." }
         live: { type: boolean, description: "True only if the returns come from live or forward-tracked trading." }
+        challenge:
+          type: object
+          description: "Prop-firm challenge rules for the simulator (daily data only). Fractions, not percent. Defaults shown. The result is in stats.challenge: pass, breach, timeout, dailyBreach, medianDaysToPass."
+          properties:
+            target: { type: number, default: 0.10, description: "Profit target, e.g. 0.10 = +10%." }
+            maxDaily: { type: number, default: 0.05, description: "Largest allowed loss in one day." }
+            maxLoss: { type: number, default: 0.10, description: "Largest allowed fall below the starting balance." }
+            days: { type: integer, default: 30, description: "Trading days allowed." }
     ReturnsInput:
       oneOf:
         - type: object

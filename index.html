@@ -135,6 +135,15 @@
         <label title="The first date you did NOT use to choose settings.">Stopped tuning on <input name="holdoutStart" type="date" /></label>
         <label title="How many times the account is traded per year, e.g. 5.">Turnover / year <input name="turnoverPerYear" type="number" min="0" step="0.1" placeholder="optional" /></label>
         <label class="chk"><input name="live" type="checkbox" /> Live or forward-tracked results</label>
+        <details class="rules">
+          <summary>Prop-firm challenge rules <span class="muted">(defaults: 10% target, 5% daily loss, 10% max loss, 30 days)</span></summary>
+          <div class="meta">
+            <label>Profit target % <input name="cTarget" type="number" min="0.1" max="100" step="0.1" value="10" /></label>
+            <label>Max daily loss % <input name="cDaily" type="number" min="0.1" max="100" step="0.1" value="5" /></label>
+            <label>Max total loss % <input name="cLoss" type="number" min="0.1" max="100" step="0.1" value="10" /></label>
+            <label>Trading days <input name="cDays" type="number" min="1" max="500" step="1" value="30" /></label>
+          </div>
+        </details>
       </form>
       <div id="result1" class="result" aria-live="polite"></div>
     </section>
