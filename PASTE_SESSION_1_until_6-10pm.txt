@@ -1,0 +1,30 @@
+SESSION 1 OF 2 — HARD DEADLINE: everything committed AND pushed by 6:10 PM (my local time, America/Los_Angeles).
+
+Before starting each step, run `date` to check the clock. Follow these time rules exactly:
+- At 5:55 PM or later: start NO new work. Finish or safely stop what you are doing.
+- By 6:00 PM: run `npm test`. If anything you changed is failing, revert that change (or put it behind an option
+  that is off by default) so the tests pass.
+- By 6:05 PM: update docs/PROGRESS.md with exactly what is done, what is half-done, and the very next step,
+  under a heading "SESSION 1 HAND-OFF".
+- By 6:10 PM: `git add -A && git commit` and `git push origin main`. Confirm the push succeeded.
+Pushing on time matters more than finishing the work.
+
+Rules: never print, log or commit API keys; never tune on demo data (label demo results SIMULATED);
+paper trading only; no new runtime dependencies; keep the CSP strict.
+
+Work, in this order (read docs/SUPER_PROMPT.md PHASE 0 and docs/ALGO_IMPROVEMENT_PLAYBOOK.md Parts 1 and 5 first,
+but only skim; you have under an hour):
+
+1. PHASE 1 of docs/SUPER_PROMPT.md: run npm test, check whether real data is available (without printing keys).
+   If it is, run `npm run league` and save the table in docs/PROGRESS.md as BASELINE.
+2. Build Quant v3.1 from the playbook:
+   a. Create quant31.js from docs/ALGO_IMPROVEMENT_PLAYBOOK.md Appendix A.
+   b. Register quantEnsemble31 in strategies.js from Appendix B (add it to NOT_OPTIMIZABLE, keep it out of
+      COUNSEL_STRATEGIES, add a registry.js entry with status "experimental", fix strategy-count tests).
+   c. Create test/helpers/synthetic.js (Part 1.4) and test/quant31.test.js (Appendix C). Fix field names to
+      match metricsOf.
+   d. npm test must pass. Commit.
+3. Only if it is before 5:45 PM: on REAL data only, run the training-window comparison for at most 3 variants
+   (floor 0, 0.3, 0.5) and record them in research/trials.json and docs/PROGRESS.md. Do NOT run the holdout
+   yet; that is for session 2.
+Then do the hand-off above.
