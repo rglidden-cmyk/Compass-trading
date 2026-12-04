@@ -1,0 +1,246 @@
+{
+  "version": "paper-2",
+  "started": "2026-12-03",
+  "genesis": "3c26e10f",
+  "champion": {
+    "volTarget": 0.1,
+    "xsTilt": 0
+  },
+  "books": {
+    "champion": {
+      "label": "Champion (frozen holdout configuration)",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.1,
+        "xsTilt": 0
+      }
+    },
+    "xs-tilt": {
+      "label": "Challenger: + cross-sectional momentum tilt",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.1,
+        "xsTilt": 0.5
+      }
+    },
+    "vol-12": {
+      "label": "Challenger: 12% volatility target",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.12,
+        "xsTilt": 0
+      }
+    },
+    "slow-only": {
+      "label": "Challenger: medium and slow signals only (short-horizon trend has weakened in recent studies)",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.1,
+        "xsTilt": 0,
+        "model": {
+          "exclude": [
+            "EWMAC 8/",
+            "Breakout 20",
+            "Reversal"
+          ]
+        }
+      }
+    },
+    "weekly": {
+      "label": "Challenger: rebalance weekly instead of monthly",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.1,
+        "xsTilt": 0,
+        "rebalance": 5
+      }
+    },
+    "no-overlay": {
+      "label": "Ablation: without the risk overlay",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.1,
+        "xsTilt": 0,
+        "riskOverlay": false
+      }
+    },
+    "aggressive": {
+      "label": "Aggressive (up to 2× gross, financing charged)",
+      "kind": "trend",
+      "opt": {
+        "volTarget": 0.5,
+        "xsTilt": 0,
+        "maxGross": 2,
+        "maxAsset": 0.6
+      }
+    },
+    "60-40": {
+      "label": "Benchmark: 60% SPY / 40% IEF",
+      "kind": "fixed",
+      "weights": {
+        "SPY": 0.6,
+        "IEF": 0.4
+      }
+    },
+    "spy": {
+      "label": "Benchmark: SPY",
+      "kind": "fixed",
+      "weights": {
+        "SPY": 1
+      }
+    }
+  },
+  "entries": [
+    {
+      "date": "2026-12-03",
+      "books": {
+        "champion": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "QQQ": 0.0013,
+            "IEF": 0.0231,
+            "DBC": 0.0043,
+            "UUP": 0.136,
+            "VNQ": 0.0499,
+            "XLE": 0.0595,
+            "XLB": 0.0255,
+            "XLF": 0.0234,
+            "XLK": 0.001,
+            "XLP": 0.136,
+            "XLRE": 0.0515,
+            "XLU": 0.136,
+            "XLV": 0.136
+          }
+        },
+        "xs-tilt": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "QQQ": 0.0014,
+            "DBC": 0.0063,
+            "UUP": 0.1154,
+            "VNQ": 0.0382,
+            "XLE": 0.0892,
+            "XLB": 0.0272,
+            "XLF": 0.0218,
+            "XLK": 0.0014,
+            "XLP": 0.1756,
+            "XLRE": 0.0494,
+            "XLU": 0.102,
+            "XLV": 0.1813
+          }
+        },
+        "vol-12": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "QQQ": 0.0015,
+            "IEF": 0.0277,
+            "DBC": 0.0052,
+            "UUP": 0.1631,
+            "VNQ": 0.0499,
+            "XLE": 0.0714,
+            "XLB": 0.0255,
+            "XLF": 0.0234,
+            "XLK": 0.0012,
+            "XLP": 0.1631,
+            "XLRE": 0.0618,
+            "XLU": 0.1631,
+            "XLV": 0.1631
+          }
+        },
+        "slow-only": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "SPY": 0.0205,
+            "QQQ": 0.0022,
+            "IWM": 0.0257,
+            "EFA": 0.0233,
+            "HYG": 0.0148,
+            "DBC": 0.0595,
+            "UUP": 0.136,
+            "VNQ": 0.0501,
+            "XLE": 0.0683,
+            "XLB": 0.0257,
+            "XLF": 0.0107,
+            "XLI": 0.0008,
+            "XLK": 0.0013,
+            "XLP": 0.136,
+            "XLRE": 0.0501,
+            "XLU": 0.136,
+            "XLV": 0.136
+          }
+        },
+        "weekly": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "QQQ": 0.0203,
+            "IEF": 0.0231,
+            "DBC": 0.0011,
+            "UUP": 0.1247,
+            "VNQ": 0.0529,
+            "XLE": 0.0705,
+            "XLF": 0.0057,
+            "XLK": 0.0203,
+            "XLP": 0.1328,
+            "XLRE": 0.0664,
+            "XLU": 0.1328,
+            "XLV": 0.1247
+          }
+        },
+        "no-overlay": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "DBC": 0.0022,
+            "UUP": 0.0675,
+            "VNQ": 0.0338,
+            "XLE": 0.0297,
+            "XLP": 0.068,
+            "XLRE": 0.0338,
+            "XLU": 0.068,
+            "XLV": 0.0546
+          }
+        },
+        "aggressive": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "QQQ": 0.0033,
+            "IEF": 0.061,
+            "DBC": 0.0115,
+            "UUP": 0.3595,
+            "VNQ": 0.1263,
+            "XLE": 0.1572,
+            "XLB": 0.0368,
+            "XLF": 0.0274,
+            "XLK": 0.0027,
+            "XLP": 0.3595,
+            "XLRE": 0.1362,
+            "XLU": 0.3595,
+            "XLV": 0.3595
+          }
+        },
+        "60-40": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "SPY": 0.6,
+            "IEF": 0.4
+          }
+        },
+        "spy": {
+          "ret": 0,
+          "equity": 1,
+          "weights": {
+            "SPY": 1
+          }
+        }
+      },
+      "hash": "c79c17d2"
+    }
+  ]
+}
