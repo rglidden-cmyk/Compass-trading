@@ -204,6 +204,7 @@ and paper-traded beside the frozen champion from the same day, on days nobody ha
 | ERC *(joins 4 Dec)* | Equal-risk-contribution weights instead of equal weights within correlation clusters |
 | ES overlay *(joins 4 Dec)* | Cuts risk when recent worst days are fatter-tailed than volatility implies |
 | Advanced *(joins 4 Dec)* | All three together |
+| Carry *(needs a Tiingo key)* | Halves long positions in income funds whose yield is below the T-bill rate. Runs once `TIINGO_API_KEY` is added as a GitHub secret |
 | T-bill cash *(joins 4 Dec)* | The champion, but idle cash earns a T-bill fund (BIL) instead of 0%; the backcast showed this matters |
 | Barbell *(joins 4 Dec)* | Fast and slow signals only, dropping the medium ones (2025 research) |
 | Linear trend *(joins 4 Dec)* | Adds a signal from a least-squares trend line, which research found trades much less |

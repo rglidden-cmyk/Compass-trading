@@ -38,6 +38,8 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Maillard, Roncalli & Teïletche (2010), *The Properties of Equally Weighted Risk Contribution Portfolios*, JPM | Weights where every asset adds equal risk; sits between 1/N and minimum variance | **Option**: `weighting: 'erc'`, paper challenger |
 | Rockafellar & Uryasev (2000), *Optimization of Conditional Value-at-Risk*, J. Risk | Expected shortfall as a coherent tail-risk measure | **Option**: ES overlay, paper challenger |
 
+| Koijen, Moskowitz, Pedersen & Vrugt (2018), *Carry*, JFE; Research Affiliates (2026), *Should Trend Follow Carry?* | Carry predicts returns across asset classes; trend works better when carry agrees, but one filter does not fit every asset | **Option**: carry filter for income funds, paper challenger |
+
 ## Was it luck? (the checker)
 | Paper | What it found | In Compass |
 |---|---|---|

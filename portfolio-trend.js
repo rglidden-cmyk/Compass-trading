@@ -63,6 +63,16 @@ const MODEL_CACHE = new WeakMap();
 export function trendPortfolio(series, opt = {}) {
   const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, xsTilt: 0, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
+  // Carry filter (option): p.carry = { id: [{ t, carry }] } from etfCarry. Matched to dates using the latest value
+  // known on each date (causal). Long targets with negative carry are multiplied by p.carryShrink (default 0.5).
+  let carryAt = null;
+  if (p.carry) {
+    carryAt = {};
+    for (const id of ids) {
+      const m = new Map((p.carry[id] || []).map((x) => [String(x.t).slice(0, 10), x.carry]));
+      let last = null; carryAt[id] = dates.map((d) => { const v = m.get(String(d).slice(0, 10)); if (v !== undefined) last = v; return last; });
+    }
+  }
   // Daily returns of the cash fund (p.cash: bars, not traded by the strategy), matched to the portfolio's dates.
   let cashRet = null;
   if (p.cash?.length) {
@@ -129,7 +139,8 @@ export function trendPortfolio(series, opt = {}) {
         let gross = 0;
         for (const id of ids) {
           const tg = target(id, t), wi = inst.w[id];
-          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget) * (tilt[id] ?? 1), 0, p.maxAsset);
+          const cs = carryAt && tg > 0 && carryAt[id]?.[t] != null && carryAt[id][t] < 0 ? (p.carryShrink ?? 0.5) : 1;
+          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget) * (tilt[id] ?? 1) * cs, 0, p.maxAsset);
           gross += want[id];
         }
         let scale = gross > p.maxGross ? p.maxGross / gross : 1;
@@ -192,6 +203,32 @@ export function shrinkCorr(R, ids, from, to, M) {
   }
   const lambda = den > 0 ? Math.min(1, Math.max(0, num / den)) : 1;
   return { M: M.map((row, i) => row.map((c, j) => (i === j ? 1 : lambda * bar + (1 - lambda) * c))), lambda };
+}
+
+/**
+ * ETF carry proxy (Koijen, Moskowitz, Pedersen & Vrugt 2018: carry = expected return if the price does not change).
+ * carry_t = (cash distributions over the trailing 365 days ÷ raw close_t) − (the same for a T-bill fund, the
+ * risk-free proxy). Needs bars with `d` (distribution paid that day) and `rc` (raw close), e.g. from Tiingo.
+ * Returns [{ t, carry }], with carry = null when the fund paid nothing in the last 400 days: non-income funds (gold,
+ * commodity and currency funds) have no measurable carry here and are left unfiltered (Research Affiliates 2026:
+ * gold was in negative carry >98% of the time since 1989, so one uniform filter does not fit every asset).
+ */
+export function etfCarry(bars, rfBars) {
+  const day = (t) => String(t).slice(0, 10), ms = (t) => Date.parse(day(t));
+  const trailing = (bs) => {
+    const out = new Map(); let j = 0, sum = 0; let lastPay = -Infinity;
+    for (let i = 0; i < bs.length; i++) {
+      const now = ms(bs[i].t);
+      sum += bs[i].d || 0; if (bs[i].d > 0) lastPay = now;
+      while (ms(bs[j].t) <= now - 365 * 864e5) { sum -= bs[j].d || 0; j++; }
+      const px = bs[i].rc ?? bs[i].c;
+      out.set(day(bs[i].t), now - lastPay <= 400 * 864e5 && px > 0 ? sum / px : null);
+    }
+    return out;
+  };
+  const y = trailing(bars), rf = trailing(rfBars || []);
+  let lastRf = null;
+  return bars.map((b) => { const d = day(b.t); if (rf.get(d) != null) lastRf = rf.get(d); const yi = y.get(d); return { t: b.t, carry: yi == null || lastRf == null ? null : yi - lastRf }; });
 }
 
 /**

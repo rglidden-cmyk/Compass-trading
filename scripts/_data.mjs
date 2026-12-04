@@ -62,7 +62,8 @@ export async function fetchTiingo(symbols, { start = '1993-01-01', pauseMs = 300
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const rows = await r.json();
-      const bars = rows.filter((x) => x.adjClose > 0).map((x) => ({ t: x.date, o: x.adjOpen, h: x.adjHigh, l: x.adjLow, c: x.adjClose, v: x.adjVolume }));
+      // d = cash distribution paid that day; rc = raw (unadjusted) close, for distribution yields (carry).
+      const bars = rows.filter((x) => x.adjClose > 0).map((x) => ({ t: x.date, o: x.adjOpen, h: x.adjHigh, l: x.adjLow, c: x.adjClose, v: x.adjVolume, d: x.divCash || 0, rc: x.close }));
       if (bars.length) data.push({ symbol: s, bars });
     } catch (e) { log(`${s} (Tiingo): ${e.message}`); }
     if (pauseMs) await new Promise((res) => setTimeout(res, pauseMs));

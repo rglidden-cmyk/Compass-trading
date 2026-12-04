@@ -20,10 +20,10 @@ on days after it was added, with every challenger counted as a try. The champion
 
 ## Next, in order
 
-1. **Carry.** The strongest documented addition to trend: trend works far better when carry agrees with it (Levine,
-   Ooi & Richardson / "Carry and Trend in Lots of Places"; Research Affiliates 2026). It needs yields or futures
-   curves. For ETFs, a first proxy is trailing 12-month distribution yield minus the T-bill rate (Tiingo provides
-   dividends). Build as a filter challenger: skip longs whose carry is clearly negative.
+1. ~~Carry~~ **Built (4 Dec):** ETF carry proxy (trailing distribution yield minus BIL's) as a filter that halves
+   longs in income funds with negative carry. Challenger `carry`, registered only where a Tiingo key is available
+   (add `TIINGO_API_KEY` as a GitHub secret to run it in the daily record). Next step if it helps: proper bond carry
+   (duration-adjusted yield plus roll-down) from Treasury yield data.
 2. **Regime-dependent allocation.** Alpha Architect (May 2026) reports higher out-of-sample Sharpe ratios from
    allocating optimally across already-known trend regimes, rather than adding new signals. Build as a challenger
    using bull/bear states from the slow trend signals.

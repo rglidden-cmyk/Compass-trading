@@ -91,3 +91,13 @@ volatility blend.
 ### Barbell horizons (`model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] }`)
 
 Keeps the fast (EWMAC 8/32, Breakout 20, Reversal 5) and slow (EWMAC 64/256, Breakout 160, Momentum 252) rules.
+
+### Carry filter (`carry: { id: etfCarry(bars, bilBars) }`)
+
+Carry is an asset's expected return if its price does not change (Koijen, Moskowitz, Pedersen & Vrugt 2018). ETF proxy:
+
+- carry_t = (Σ distributions over the trailing 365 days ÷ raw close_t) − (the same for BIL, the T-bill proxy)
+- null if the fund paid nothing in the last 400 days (gold, commodity and currency funds): left unfiltered, because a
+  uniform filter would block gold, which is in negative carry almost all the time (Research Affiliates 2026)
+- Filter: a long target with carry_t < 0 is multiplied by 0.5 (shrink, not block). Uses the latest carry known on
+  each date. Needs Tiingo data (distributions); Alpaca bars have none.

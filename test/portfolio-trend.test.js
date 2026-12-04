@@ -133,3 +133,26 @@ test('cash option: idle cash earns the cash fund and nothing else changes', () =
   assert.deepEqual(a.weights, b.weights);
   assert.ok(b.curve.at(-1) > a.curve.at(-1));
 });
+
+test('ETF carry: distribution yield minus the T-bill yield, causal, null for funds that pay nothing', async () => {
+  const { etfCarry } = await import('../portfolio-trend.js');
+  const mk = (n, payEvery, amt, px) => Array.from({ length: n }, (_, i) => ({ t: new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString(), c: px, rc: px, d: payEvery && i % payEvery === 0 && i > 0 ? amt : 0 }));
+  const bond = mk(800, 30, 0.25, 100), bil = mk(800, 30, 0.4, 100), gold = mk(800, 0, 0, 100);
+  const c = etfCarry(bond, bil).at(-1).carry, g = etfCarry(gold, bil).at(-1).carry;
+  // ~12 payments a year: 3% yield vs 4.8% T-bill → about −1.8%
+  assert.ok(Math.abs(c - (12 * 0.25 - 12 * 0.4) / 100) < 0.004, `${c}`);
+  assert.equal(g, null);
+  const pre = etfCarry(bond.slice(0, 500), bil.slice(0, 500)), full = etfCarry(bond, bil);
+  for (let i = 0; i < 500; i++) assert.equal(pre[i].carry, full[i].carry);
+});
+
+test('carry filter: halves longs with negative carry, leaves others alone', () => {
+  const s = universe(4), ids = Object.keys(s);
+  const neg = { [ids[0]]: s[ids[0]].map((b) => ({ t: b.t, carry: -0.02 })) }; // only asset 0 has (negative) carry
+  const a = trendPortfolio(s, { volTarget: 0.1 }), b = trendPortfolio(s, { volTarget: 0.1, carry: neg, riskOverlay: false });
+  const a0 = trendPortfolio(s, { volTarget: 0.1, riskOverlay: false });
+  let cut = 0;
+  for (let t = 0; t < a0.weights.length; t++) { assert.ok((b.weights[t][ids[0]] ?? 0) <= (a0.weights[t][ids[0]] ?? 0) + 1e-9); if ((a0.weights[t][ids[0]] ?? 0) > 0.01 && b.weights[t][ids[0]] < a0.weights[t][ids[0]] - 1e-6) cut++; }
+  assert.ok(cut > 100, `${cut}`);
+  assert.ok(a.weights.length === b.weights.length);
+});

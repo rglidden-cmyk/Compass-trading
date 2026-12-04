@@ -13,8 +13,8 @@
 // nobody has seen yet. The set is fixed when the record starts; every book counts as a trial when it is judged.
 import { writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, fetchUniverse, loadJson } from './_data.mjs';
-import { trendPortfolio } from '../portfolio-trend.js';
+import { ROOT, fetchUniverse, fetchTiingo, hasTiingo, loadJson } from './_data.mjs';
+import { trendPortfolio, etfCarry } from '../portfolio-trend.js';
 import { fnv1a } from '../verify.js';
 
 const FILE = join(ROOT, 'research/paper.json');
@@ -140,9 +140,18 @@ const LATE_BOOKS = {
   'tbill-cash': { label: 'Champion with idle cash in T-bills (BIL) instead of 0%', kind: 'trend', cash: 'BIL', opt: { ...rec.champion ?? champ } },
   advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
 };
+// Carry needs distributions, which only Tiingo provides: the book is registered only where TIINGO_API_KEY is set
+// (locally, or as a GitHub secret). It is never run on made-up carry.
+if (hasTiingo()) LATE_BOOKS.carry = { label: 'Challenger: carry filter, halve longs in income funds with negative carry (Koijen et al. 2018)', kind: 'trend', needsCarry: true, opt: { ...rec.champion ?? champ } };
 for (const [id, def] of Object.entries(LATE_BOOKS)) if (!rec.books[id]) { rec.books[id] = { ...def, since: today }; console.log(`Registered new challenger ${id} (judged from the next trading day).`); }
 const years = last ? (Date.parse(today) - Date.parse(last.date)) / (365.25 * 864e5) : 0;
 
+let carryMap = null;
+if (Object.values(rec.books).some((b) => b.needsCarry) && hasTiingo()) {
+  const tg = (await fetchTiingo([...universe.symbols, 'BIL'], { log: () => {} })).data;
+  const bil = tg.find((d) => d.symbol === 'BIL')?.bars;
+  if (bil) carryMap = Object.fromEntries(tg.filter((d) => d.symbol !== 'BIL').map((d) => [d.symbol, etfCarry(d.bars, bil)]));
+}
 const books = {};
 for (const [id, def] of Object.entries(rec.books)) {
   const prev = last?.books?.[id];
@@ -153,7 +162,10 @@ for (const [id, def] of Object.entries(rec.books)) {
     if (gross > 1) ret -= (gross - 1) * FINANCING * years;
     else if (def.cash) { const a = cashCloseOn(last.date), b = cashCloseOn(today); if (a && b) ret += (1 - gross) * (b / a - 1); }
   }
-  let weights = def.kind === 'fixed' ? Object.fromEntries(Object.entries(def.weights).filter(([s]) => series[s])) : trendPortfolio(series, def.opt).weights.at(-1);
+  let weights;
+  if (def.kind === 'fixed') weights = Object.fromEntries(Object.entries(def.weights).filter(([s]) => series[s]));
+  else if (def.needsCarry && !carryMap) { weights = prev?.weights ?? {}; console.log(`${id}: no carry data this run (Tiingo unavailable); weights kept from the last run.`); }
+  else weights = trendPortfolio(series, def.needsCarry ? { ...def.opt, carry: carryMap } : def.opt).weights.at(-1);
   weights = Object.fromEntries(Object.entries(weights).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));
   books[id] = { ret: +ret.toFixed(6), equity: +((prev?.equity ?? 1) * (1 + ret)).toFixed(6), weights };
 }

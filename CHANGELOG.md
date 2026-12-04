@@ -5,6 +5,9 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- Carry: `etfCarry` proxy (distribution yield minus T-bill yield) and an opt-in filter that halves longs in income
+  funds with negative carry; `carry` paper challenger when a Tiingo key is present. Tiingo bars now carry
+  distributions. Champion unchanged.
 - **Backcast recorded** (1996–2018, one run): crash protection held (worst drop 15.6% vs 40–55%), but no
   risk-adjusted edge (Sharpe 0.60 vs 60/40 0.59, p = 0.48). Shown on the website. New `tbill-cash` challenger and a
   `cash` option so idle cash can earn a T-bill fund.
