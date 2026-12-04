@@ -156,3 +156,15 @@ test('carry filter: halves longs with negative carry, leaves others alone', () =
   assert.ok(cut > 100, `${cut}`);
   assert.ok(a.weights.length === b.weights.length);
 });
+
+test('regime sizing: causal, within caps, and identical to the base portfolio until states have data', () => {
+  const s = universe(5), cut = 1700;
+  const full = trendPortfolio(s, { volTarget: 0.1, regime: true });
+  const pre = trendPortfolio(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.slice(0, cut)])), { volTarget: 0.1, regime: true });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], full.weights[t]);
+  for (const w of full.weights) for (const x of Object.values(w || {})) assert.ok(x <= 0.25 + 1e-9);
+  const base = trendPortfolio(s, { volTarget: 0.1 });
+  // The first rebalance happens before any state can have 250 observations per state from the 252-day warm-up.
+  assert.deepEqual(full.weights[full.start], base.weights[base.start]);
+  assert.ok(full.weights.some((w, t) => JSON.stringify(w) !== JSON.stringify(base.weights[t])));
+});

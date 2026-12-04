@@ -91,6 +91,21 @@ export function trendPortfolio(series, opt = {}) {
   const R = Object.fromEntries(ids.map((id) => [id, close[id].map((c, t) => (t > 0 && c != null && close[id][t - 1] != null ? c / close[id][t - 1] - 1 : null))]));
   const target = (id, t) => { const k = idx[id][t]; return k == null ? null : models[id].target[k] ?? null; };
 
+  // Regime sizing (option p.regime): four momentum states per asset (Goulding, Harvey & Mazzoleni 2023) from the 12-month
+  // and 1-month returns: 0 bull (+,+), 1 bear (−,−), 2 correction (+,−), 3 rebound (−,+). Each state's exposure is the
+  // Sharpe-optimal μ/σ² of next-day vol-normalised returns (Zakamulin 2026), pooled over all assets, estimated only on
+  // pairs already observed (walk-forward), relative to the bull state and capped to [0, 1.5]. 1 until a state has
+  // 250 observations.
+  const regimeState = (id, t) => { const c = close[id]; if (t < YEAR || !c[t] || !c[t - YEAR] || !c[t - 21]) return null; const slow = c[t] / c[t - YEAR] - 1, fast = c[t] / c[t - 21] - 1; return slow >= 0 ? (fast >= 0 ? 0 : 2) : (fast >= 0 ? 3 : 1); };
+  const RS = p.regime ? [0, 1, 2, 3].map(() => ({ n: 0, s: 0, q: 0 })) : null;
+  const zVol = p.regime ? Object.fromEntries(ids.map((id) => { const v = new Array(T).fill(null); for (let t = 64; t < T; t++) { let m = 0, k = 0; for (let j = t - 62; j <= t; j++) if (R[id][j] != null) { m += R[id][j]; k++; } if (k < 40) continue; m /= k; let q = 0; for (let j = t - 62; j <= t; j++) if (R[id][j] != null) q += (R[id][j] - m) ** 2; v[t] = Math.sqrt(q / (k - 1)); } return [id, v]; })) : null;
+  const regimeMult = () => {
+    const kelly = RS.map((x) => { if (x.n < 250) return null; const m = x.s / x.n, v = x.q / x.n - m * m; return v > 0 ? m / v : null; });
+    if (!(kelly[0] > 0)) return [1, 1, 1, 1];
+    return kelly.map((k) => (k == null ? 1 : Math.max(0, Math.min(1.5, k / kelly[0]))));
+  };
+  let regimeM = [1, 1, 1, 1];
+
   const weights = new Array(T).fill(null);
   let w = Object.fromEntries(ids.map((id) => [id, 0]));
   let inst = null, lastFit = -Infinity;
@@ -108,8 +123,11 @@ export function trendPortfolio(series, opt = {}) {
       else if (cashRet && cashRet[t] != null) r += (1 - gross) * cashRet[t];
       eq *= 1 + r;
     }
+    // Regime statistics: add yesterday's state → today's (vol-normalised) return, now that today's return is known.
+    if (RS && t > 0) for (const id of ids) { const st = regimeState(id, t - 1), v = zVol[id][t - 1]; if (st != null && v > 0 && R[id][t] != null) { const z = R[id][t] / v; RS[st].n++; RS[st].s += z; RS[st].q += z * z; } }
     // 2. decide new weights at today's close (monthly), using data up to t only
     if (t >= p.window && (t - p.window) % p.rebalance === 0) {
+      if (RS) regimeM = regimeMult();
       const live = ids.filter((id) => target(id, t) != null);
       if (live.length) {
         if (!inst || t - lastFit >= YEAR) {
@@ -139,8 +157,9 @@ export function trendPortfolio(series, opt = {}) {
         let gross = 0;
         for (const id of ids) {
           const tg = target(id, t), wi = inst.w[id];
+          const rm = RS && tg > 0 ? (regimeState(id, t) == null ? 1 : regimeM[regimeState(id, t)]) : 1;
           const cs = carryAt && tg > 0 && carryAt[id]?.[t] != null && carryAt[id][t] < 0 ? (p.carryShrink ?? 0.5) : 1;
-          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget) * (tilt[id] ?? 1) * cs, 0, p.maxAsset);
+          want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget) * (tilt[id] ?? 1) * cs * rm, 0, p.maxAsset);
           gross += want[id];
         }
         let scale = gross > p.maxGross ? p.maxGross / gross : 1;

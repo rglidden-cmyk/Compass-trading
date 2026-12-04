@@ -101,3 +101,16 @@ Carry is an asset's expected return if its price does not change (Koijen, Moskow
   uniform filter would block gold, which is in negative carry almost all the time (Research Affiliates 2026)
 - Filter: a long target with carry_t < 0 is multiplied by 0.5 (shrink, not block). Uses the latest carry known on
   each date. Needs Tiingo data (distributions); Alpaca bars have none.
+
+### Regime sizing (`regime: true`)
+
+States per asset from its 12-month return S_t = P_t / P_{t−252} − 1 and 1-month return F_t = P_t / P_{t−21} − 1
+(Goulding, Harvey & Mazzoleni 2023): bull (S ≥ 0, F ≥ 0), bear (S < 0, F < 0), correction (S ≥ 0, F < 0), rebound
+(S < 0, F ≥ 0).
+
+- For each state k, pooled over all assets and only over pairs already observed: z = r_{t+1} ÷ σ_t, with σ_t the
+  trailing 63-day volatility; μ_k and σ²_k are the mean and variance of z.
+- Sharpe-optimal exposure (Zakamulin 2026): e_k = μ_k ÷ σ²_k. Multiplier m_k = clip(e_k ÷ e_bull, 0, 1.5); m_k = 1
+  while state k has fewer than 250 observations or e_bull ≤ 0. Recomputed at each rebalance.
+- Each long target is multiplied by m of the asset's current state. Long-only, so the bear state stays near zero
+  anyway; the change is in corrections and rebounds.

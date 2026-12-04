@@ -24,9 +24,10 @@ on days after it was added, with every challenger counted as a try. The champion
    longs in income funds with negative carry. Challenger `carry`, registered only where a Tiingo key is available
    (add `TIINGO_API_KEY` as a GitHub secret to run it in the daily record). Next step if it helps: proper bond carry
    (duration-adjusted yield plus roll-down) from Treasury yield data.
-2. **Regime-dependent allocation.** Alpha Architect (May 2026) reports higher out-of-sample Sharpe ratios from
-   allocating optimally across already-known trend regimes, rather than adding new signals. Build as a challenger
-   using bull/bear states from the slow trend signals.
+2. ~~Regime-dependent allocation~~ **Built (4 Dec):** four momentum states (bull, bear, correction, rebound) per
+   asset, each sized by its walk-forward Sharpe-optimal exposure relative to bull. Challenger `regime`. Zakamulin's
+   article reports average out-of-sample Sharpe rising from 0.208 (time-series momentum) to 0.506 with two regimes
+   across 18 datasets, and optimal bear exposure near zero.
 3. **Turnover control.** Research on path-dependent trading rules and turnover penalties reports large cost
    reductions. Compass already has a buffer; next is a partial-trade rule (move part of the way to the target)
    tested as a challenger.

@@ -137,6 +137,7 @@ const LATE_BOOKS = {
   barbell: { label: 'Challenger: barbell horizons, fast and slow signals without the medium ones (Etienne et al. 2025)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } } },
   'linear-trend': { label: 'Challenger: + linear-trend t-stat signal (Baltas & Kosowski 2013)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { lintrend: true } } },
   'yang-zhang': { label: 'Challenger: Yang-Zhang range-based volatility (Yang & Zhang 2000)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { volEstimator: 'yz' } } },
+  regime: { label: 'Challenger: regime sizing, Sharpe-optimal exposure per momentum state (Zakamulin 2026; Goulding, Harvey & Mazzoleni 2023)', kind: 'trend', opt: { ...rec.champion ?? champ, regime: true } },
   'tbill-cash': { label: 'Champion with idle cash in T-bills (BIL) instead of 0%', kind: 'trend', cash: 'BIL', opt: { ...rec.champion ?? champ } },
   advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
 };

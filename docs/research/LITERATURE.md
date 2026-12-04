@@ -40,6 +40,8 @@ training data only, and every option tried is counted in `research/trials.json`.
 
 | Koijen, Moskowitz, Pedersen & Vrugt (2018), *Carry*, JFE; Research Affiliates (2026), *Should Trend Follow Carry?* | Carry predicts returns across asset classes; trend works better when carry agrees, but one filter does not fit every asset | **Option**: carry filter for income funds, paper challenger |
 
+| Goulding, Harvey & Mazzoleni (2023), *Momentum Turning Points*; Zakamulin (2026), regime-dependent allocation (Alpha Architect) | Four momentum states from slow and fast returns; Sharpe-optimal exposure per state beat standard rules out of sample | **Option**: regime sizing, paper challenger |
+
 ## Was it luck? (the checker)
 | Paper | What it found | In Compass |
 |---|---|---|

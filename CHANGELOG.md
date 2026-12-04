@@ -5,6 +5,8 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- Regime sizing: four momentum states per asset with walk-forward Sharpe-optimal exposure (opt-in, tested,
+  champion unchanged); `regime` paper challenger.
 - Carry: `etfCarry` proxy (distribution yield minus T-bill yield) and an opt-in filter that halves longs in income
   funds with negative carry; `carry` paper challenger when a Tiingo key is present. Tiingo bars now carry
   distributions. Champion unchanged.
