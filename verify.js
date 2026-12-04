@@ -46,8 +46,8 @@ const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
  * - Up vs down months (needs a benchmark): calendar-month returns grouped by the benchmark's sign; up/down capture =
  *   strategy's average month ÷ benchmark's average month in each group.
  * - Calm vs turbulent: each period is labelled by the trailing 63-period volatility (benchmark's if given, else the
- *   strategy's own) against its full-sample median; annualised Sharpe of the strategy in each half. The label uses
- *   only data before the period, so no hindsight.
+ *   strategy's own) against the full-sample median of that volatility; annualised Sharpe of the strategy in each half.
+ *   Each period's volatility uses only earlier data; the median cut-off uses the whole sample (descriptive only).
  */
 export function marketConditions(dates, r, b, ppy = 252) {
   const out = {};

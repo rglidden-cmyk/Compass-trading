@@ -53,7 +53,7 @@ touches `.env`, and keeps your research records (holdouts, trials, paper record)
 | **Did it peek?** | Look-ahead and data checks: impossible returns, too-perfect hit rates, smoothed prices, gaps, gains that match the same day's move, drawdowns too shallow to be believable for the returns shown, and martingale-style "small wins, rare big losses" profiles. |
 | **Does it survive costs?** | The result at 0, 5, 10 and 20 basis points per trade, from the stated turnover. |
 | **Is it just the market?** | Returns against a benchmark and a factor regression. |
-| **Is it just the market, or just calm markets?** | Results in months the benchmark rose vs fell (up/down capture), and Sharpe in calm vs turbulent periods, labelled with past volatility only. |
+| **Is it just the market, or just calm markets?** | Results in months the benchmark rose vs fell (up/down capture), and Sharpe in calm vs turbulent periods (trailing volatility, split at its full-sample median; a description, not a trading signal). |
 | **Would it pass a prop-firm challenge?** | Replays the strategy's own returns 2,000 times through your challenge rules (profit target, daily loss limit, max loss, days) and reports how often it passes, breaches or runs out of time. |
 | **Does it hold up forward?** | Register it, then add live results. Each row extends a hash chain, so the record can't be edited without it showing. |
 
