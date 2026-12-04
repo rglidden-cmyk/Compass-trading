@@ -5,6 +5,8 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- Research pass: barbell horizons, linear-trend t-stat signal and Yang-Zhang volatility as new challengers (with
+  equations and tests); research roadmap with next steps (carry, regime allocation, turnover control).
 - Advanced options with equations and tests: Kalman-filter trend, equal-risk-contribution weights, expected-shortfall
   overlay. Added as four new paper-record challengers (each alone, and all together); the champion is unchanged.
 - Data: optional Tiingo long history; `npm run data` (coverage, quality, Alpaca vs Tiingo cross-check);

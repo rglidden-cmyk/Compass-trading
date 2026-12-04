@@ -99,3 +99,29 @@ test('Kalman trend: positive in an uptrend, negative in a downtrend, and causal'
   const m = quantModel31(trending(900, { seed: 3 }), { kalman: true });
   assert.ok(m.names.includes('Kalman trend'));
 });
+
+test('linear trend: sign follows the drift, bounded, causal', async () => {
+  const { linearTrend } = await import('../quant31.js');
+  const up = Array.from({ length: 400 }, (_, i) => 100 * Math.exp(0.001 * i + 0.02 * Math.sin(i / 3)));
+  const dn = up.map((_, i) => 100 * Math.exp(-0.001 * i + 0.02 * Math.sin(i / 3)));
+  assert.ok(linearTrend(up).at(-1) > 0 && linearTrend(dn).at(-1) < 0);
+  assert.ok(linearTrend(up).every((x) => x == null || Math.abs(x) <= 10));
+  const pre = linearTrend(up.slice(0, 300)), full = linearTrend(up);
+  for (let i = 0; i < 300; i++) assert.equal(pre[i], full[i]);
+});
+
+test('Yang-Zhang volatility: close to the true volatility of simulated prices, and causal', async () => {
+  const { yangZhangVol } = await import('../quant31.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const g = lcg(13), sd = 0.01, bars = []; let c = 100;
+  for (let i = 0; i < 1500; i++) {
+    const o = c * Math.exp(0.3 * sd * gauss(g)); // overnight gap
+    let h = o, l = o, x = o; for (let k = 0; k < 400; k++) { x *= Math.exp((0.95 * sd / Math.sqrt(400)) * gauss(g)); h = Math.max(h, x); l = Math.min(l, x); } // fine steps: coarse paths understate the range
+    bars.push({ t: '', o, h, l, c: x }); c = x;
+  }
+  const v = yangZhangVol(bars).filter((x) => x != null);
+  const avg = v.reduce((a, b) => a + b, 0) / v.length, truth = Math.sqrt(0.09 + 0.9025) * sd * Math.sqrt(252);
+  assert.ok(Math.abs(avg / truth - 1) < 0.15, `${avg} vs ${truth}`);
+  const pre = yangZhangVol(bars.slice(0, 800)), full = yangZhangVol(bars);
+  for (let i = 0; i < 800; i++) assert.equal(pre[i], full[i]);
+});

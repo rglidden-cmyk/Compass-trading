@@ -74,3 +74,20 @@ Teïletche 2010):
   simulation; Rockafellar & Uryasev 2000)
 - Allowed ES = 2.338 × (vol target ÷ √252), the 97.5% ES of a normal distribution with the target volatility
 - If ES₉₇.₅ > allowed, scale the whole book by allowed ÷ ES₉₇.₅. Down only, applied after the volatility overlay
+
+### Linear-trend signal (`model: { lintrend: true }`)
+
+Least-squares fit of log price on time over the last L = 252 days: ln P_{t−L+1+k} = a + b·k + e_k, k = 0..L−1.
+Forecast = b ÷ se(b), the slope's t-statistic, clipped to ±10, with se(b) = √(SSE / (L − 2) / Σ(k − k̄)²)
+(Baltas & Kosowski 2013).
+
+### Yang-Zhang volatility (`model: { volEstimator: 'yz' }`)
+
+Over a rolling n = 60-day window: σ² = σ²_o + k·σ²_c + (1 − k)·σ²_RS, with k = 0.34 / (1.34 + (n + 1)/(n − 1)),
+σ²_o = variance of ln(O_t / C_{t−1}), σ²_c = variance of ln(C_t / O_t), σ²_RS = mean of
+ln(H/C)·ln(H/O) + ln(L/C)·ln(L/O); annualised × 252 (Yang & Zhang 2000). Replaces the fast close-to-close leg of the
+volatility blend.
+
+### Barbell horizons (`model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] }`)
+
+Keeps the fast (EWMAC 8/32, Breakout 20, Reversal 5) and slow (EWMAC 64/256, Breakout 160, Momentum 252) rules.

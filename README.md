@@ -189,6 +189,9 @@ and paper-traded beside the frozen champion from the same day, on days nobody ha
 | ERC *(joins 4 Dec)* | Equal-risk-contribution weights instead of equal weights within correlation clusters |
 | ES overlay *(joins 4 Dec)* | Cuts risk when recent worst days are fatter-tailed than volatility implies |
 | Advanced *(joins 4 Dec)* | All three together |
+| Barbell *(joins 4 Dec)* | Fast and slow signals only, dropping the medium ones (2025 research) |
+| Linear trend *(joins 4 Dec)* | Adds a signal from a least-squares trend line, which research found trades much less |
+| Yang-Zhang *(joins 4 Dec)* | Measures volatility from each day's open, high, low and close instead of closes only |
 | Ablation: no overlay | The same portfolio without the risk overlay, to show what the overlay is worth |
 | Aggressive | Up to 2× gross with 5% a year financing charged (paper only) |
 | 60/40, SPY | Benchmarks |
@@ -252,6 +255,7 @@ GitHub Actions runs both on every push, plus the Python client tests.
 | --- | --- |
 | [VERIFY_METHOD.md](docs/VERIFY_METHOD.md) | How verdicts and the skill score are computed |
 | [research/LITERATURE.md](docs/research/LITERATURE.md) | The research behind Compass |
+| [research/ROADMAP.md](docs/research/ROADMAP.md) | How to make the algorithm better: what's built, what's next, what the research warns against |
 | [ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md) | How to improve the algorithm without fooling yourself |
 | [engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md) | Algorithm formulas |
 | [PROGRESS.md](docs/PROGRESS.md) | What's done and what's next |

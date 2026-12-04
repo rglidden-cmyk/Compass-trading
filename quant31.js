@@ -105,6 +105,49 @@ export function kalmanTrend(c, { ql = 1e-2, qs = 1e-4 } = {}) {
   return out;
 }
 
+/**
+ * Linear-trend signal (Baltas & Kosowski 2013, "TREND"): fit log price on time over the last L days by least squares
+ * and use the slope's t-statistic, clipped to ±10, as the forecast. Fitting the whole path reacts less to single days
+ * than return-sign rules, which they found cuts turnover by about two thirds. Causal (data up to each day only).
+ */
+export function linearTrend(c, L = 252) {
+  const n = c.length, out = new Array(n).fill(null);
+  const y = c.map((x) => Math.log(x));
+  const xm = (L - 1) / 2, sxx = (L * (L * L - 1)) / 12; // Σ(x − x̄)² for x = 0..L−1
+  for (let t = L - 1; t < n; t++) {
+    let ym = 0; for (let k = 0; k < L; k++) ym += y[t - L + 1 + k]; ym /= L;
+    let sxy = 0; for (let k = 0; k < L; k++) sxy += (k - xm) * (y[t - L + 1 + k] - ym);
+    const b = sxy / sxx, a = ym - b * xm;
+    let sse = 0; for (let k = 0; k < L; k++) { const e = y[t - L + 1 + k] - (a + b * k); sse += e * e; }
+    const se = Math.sqrt(sse / (L - 2) / sxx);
+    out[t] = se > 0 ? Math.max(-10, Math.min(10, b / se)) : 0;
+  }
+  return out;
+}
+
+/**
+ * Yang-Zhang volatility (Yang & Zhang 2000), annualised, over a rolling window of n days:
+ * σ² = σ²_overnight + k·σ²_open→close + (1 − k)·σ²_Rogers-Satchell, k = 0.34 / (1.34 + (n + 1)/(n − 1)).
+ * Overnight = ln(O_t / C_{t−1}); open→close = ln(C_t / O_t); RS = ln(H/C)·ln(H/O) + ln(L/C)·ln(L/O).
+ * Uses each bar's own OHLC, so it is less noisy than close-to-close for the same window. Causal.
+ */
+export function yangZhangVol(bars, n = 60) {
+  const N = bars.length, out = new Array(N).fill(null);
+  const k = 0.34 / (1.34 + (n + 1) / (n - 1));
+  const on = [], oc = [], rs = [];
+  for (let i = 1; i < N; i++) {
+    const { o, h, l, c } = bars[i], pc = bars[i - 1].c;
+    if (!(o > 0 && h > 0 && l > 0 && c > 0 && pc > 0)) { on.push(0); oc.push(0); rs.push(0); }
+    else { on.push(Math.log(o / pc)); oc.push(Math.log(c / o)); rs.push(Math.log(h / c) * Math.log(h / o) + Math.log(l / c) * Math.log(l / o)); }
+    if (on.length >= n) {
+      const w = (a) => a.slice(-n), v = (a) => { const m = a.reduce((x, y) => x + y, 0) / a.length; return a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1); };
+      const rsm = w(rs).reduce((x, y) => x + y, 0) / n;
+      out[i] = Math.sqrt(Math.max(0, v(w(on)) + k * v(w(oc)) + (1 - k) * rsm) * 252);
+    }
+  }
+  return out;
+}
+
 export function quantModel31(bars, p = {}) {
   const window = Math.max(60, p.window ?? 252), refit = p.refit ?? 21, vt = p.volTarget ?? 0.2;
   const mode = p.weights ?? 'mv', cap = p.maxRuleWeight ?? 1, cps = p.costPerSide ?? 0.0005;
@@ -114,12 +157,14 @@ export function quantModel31(bars, p = {}) {
   const keep = all.names.map((nm, k) => (p.exclude?.some((x) => nm.startsWith(x)) ? -1 : k)).filter((k) => k >= 0);
   const names = keep.map((k) => all.names[k]), raw = keep.map((k) => all.raw[k]);
   if (p.kalman) { names.push('Kalman trend'); raw.push(kalmanTrend(bars.map((b) => b.c))); }
+  if (p.lintrend) { names.push('Linear trend 252'); raw.push(linearTrend(bars.map((b) => b.c), 252)); }
   const f = scaleForecasts(raw);
   const K = names.length;
   const r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));
 
   // Volatility: v3 blend, plus an optional floor at a percentile of its own history up to i.
-  const vFast = ewmaVol(c), vSlow = ewmaVol(c, 252);
+  // Option: Yang-Zhang range-based estimator for the fast leg (uses open, high, low and close; Yang & Zhang 2000).
+  const vFast = p.volEstimator === 'yz' ? yangZhangVol(bars) : ewmaVol(c), vSlow = ewmaVol(c, 252);
   const vol = vFast.map((v, i) => (v == null ? null : vSlow[i] == null ? v : 0.7 * v + 0.3 * vSlow[i]));
   if (p.volFloorPct != null) {
     const hist = [];
