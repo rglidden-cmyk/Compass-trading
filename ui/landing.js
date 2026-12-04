@@ -261,8 +261,10 @@ const onScroll = () => {
   bar.style.transform = `scaleX(${clamp(max > 0 ? y / max : 0).toFixed(4)})`;
   if (calm() || y > vh() * 1.2) { if (calm()) { heroIn.style.transform = fieldCv.style.transform = ''; } return; }
   fieldCv.style.transform = `translate3d(0, ${(y * 0.45).toFixed(1)}px, 0)`;
-  heroIn.style.transform = `translate3d(0, ${(y * 0.18).toFixed(1)}px, 0)`;
-  heroIn.style.opacity = String(clamp(1 - y / (vh() * 0.9), 0.1, 1));
+  // Parallax and fade only where the hero fits on one screen (side by side); stacked, the report card must stay readable.
+  const wide = window.innerWidth > 1080;
+  heroIn.style.transform = wide ? `translate3d(0, ${(y * 0.18).toFixed(1)}px, 0)` : '';
+  heroIn.style.opacity = wide ? String(clamp(1 - y / (vh() * 0.9), 0.1, 1)) : '';
 };
 addEventListener('scroll', () => { if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
@@ -442,6 +444,58 @@ tilt('.t3d, .mx-case, .mx-steps li');
 let worker = null, wid = 0; const pend = new Map();
 const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.out) : p.rej(new Error(e.data.error)); }; } return new Promise((res, rej) => { const id = ++wid; pend.set(id, { res, rej }); worker.postMessage({ id, job: j }); }); };
 const TONE = { verified: '#2FD27A', promising: '#B19FFF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
+// Hero: a report card that runs the real engine on simulated samples and rotates through them.
+const hv = $('#hv'), HV = ['honest', 'overfit', 'peek', 'martingale'], hvCache = {};
+const FLAG = { data: ['extreme', 'gaps', 'autocorr', 'drawdown-shallow'], ahead: ['same-day', 'win-rate', 'sharpe-too-high', 'sharpe-high', 'win-rate-high'], tail: ['pennies'] };
+let hvIdx = 0, hvPaused = false, hvHover = false, hvSeen = true, hvSeq = 0;
+const curvePath = (r) => {
+  const pts = []; let e = 0; const step = Math.max(1, Math.floor(r.length / 120));
+  r.forEach((x, i) => { e += Math.log1p(x); if (i % step === 0 || i === r.length - 1) pts.push(e); });
+  const lo = Math.min(...pts), hi = Math.max(...pts), sc = (v) => (66 - ((v - lo) / (hi - lo || 1)) * 60).toFixed(1);
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 300).toFixed(1)} ${sc(v)}`).join('');
+  return { line, area: `${line}L300 70L0 70Z` };
+};
+const hvShow = async (kind, user) => {
+  const seq = ++hvSeq; hvIdx = HV.indexOf(kind);
+  $$('#hvTabs button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === kind)));
+  if (user) { hvPaused = true; $('#hvPause').setAttribute('aria-pressed', 'true'); }
+  hv.classList.add('busy');
+  try {
+    if (!hvCache[kind]) {
+      const sm = sampleCsv(kind);
+      const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta });
+      hvCache[kind] = { r, sm, c: curvePath(parseReturnsCsv(sm.csv).strategy.r) };
+    }
+    if (seq !== hvSeq) return;
+    const { r, sm, c } = hvCache[kind];
+    const lvl = (list) => (r.flags || []).filter((f) => list.includes(f.id)).reduce((m, f) => (f.level === 'critical' || m === 'fail' ? 'fail' : 'warn'), 'pass');
+    const key = r.ok ? r.verdict.key : 'data', score = r.ok ? r.score.score : 0;
+    hv.style.setProperty('--tone', TONE[key] || '#8E8E98');
+    $('#hvName').textContent = sm.meta.name.replace(' (simulated)', '');
+    $('#hvVerdict').textContent = r.ok ? r.verdict.label : 'Data problem';
+    $('#hvArc').style.strokeDashoffset = String(213.6 * (1 - score / 100));
+    tween($('#hvScore'), score, (v) => String(Math.round(v)), 700);
+    const rep = r.ok ? r.stats.reportedSharpe : 0, cut = r.ok ? r.stats.haircut?.sharpe ?? rep : 0;
+    tween($('#hvRep'), rep, (v) => num(v), 600); tween($('#hvCut'), cut, (v) => num(v), 600);
+    const n = r.meta?.trials ?? 1;
+    $('#hvTriesL').textContent = `After ${n} ${n === 1 ? 'try' : 'tries'}`;
+    $('#hvDD').textContent = r.ok ? `−${pct(r.stats.fullMaxDrawdown, 0)}` : '–';
+    const [pa, pl] = $$('#hvCurve path'); pl.setAttribute('d', c.line); pa.setAttribute('d', c.area);
+    const luckS = !r.ok || cut < rep * 0.5 ? 'fail' : cut < rep * 0.8 ? 'warn' : 'pass';
+    const st = [r.ok ? lvl(FLAG.data) : 'fail', lvl(FLAG.ahead), luckS, lvl(FLAG.tail)];
+    const word = { pass: 'passed', warn: 'warning', fail: 'failed' };
+    $$('#hvChecks li').forEach((li, i) => { li.className = st[i]; li.dataset.s = word[st[i]]; });
+    $$('#hvChecks .st').forEach((x, i) => { x.textContent = word[st[i]]; });
+  } catch { $('#hvVerdict').textContent = 'Engine unavailable'; }
+  if (seq === hvSeq) hv.classList.remove('busy');
+};
+$('#hvTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) hvShow(b.dataset.s, true); });
+$('#hvPause').addEventListener('click', (e) => { hvPaused = !hvPaused; e.currentTarget.setAttribute('aria-pressed', String(hvPaused)); e.currentTarget.setAttribute('aria-label', hvPaused ? 'Resume the example rotation' : 'Pause the example rotation'); });
+hv.addEventListener('pointerenter', () => { hvHover = true; }); hv.addEventListener('pointerleave', () => { hvHover = false; });
+hv.addEventListener('focusin', () => { hvHover = true; }); hv.addEventListener('focusout', () => { hvHover = false; });
+if ('IntersectionObserver' in window) new IntersectionObserver((es) => { hvSeen = es.some((x) => x.isIntersecting); }).observe(hv);
+setInterval(() => { if (!hvPaused && !hvHover && hvSeen && !document.hidden && !calm()) hvShow(HV[(hvIdx + 1) % HV.length]); }, 6500);
+setTimeout(() => hvShow('honest'), 250);
 $('#runBatch').addEventListener('click', async (e) => {
   const b = e.currentTarget; b.disabled = true; $('#speed').textContent = '…';
   const t0 = performance.now();
@@ -506,7 +560,7 @@ $('#chainAdd').addEventListener('click', () => { const last = chain.at(-1)[0], d
 $('#chainTamper').addEventListener('click', (e) => { tampered = !tampered; e.currentTarget.textContent = tampered ? 'Undo the edit' : 'Edit day 2'; drawChain(); });
 drawChain();
 // Defer the heavier engine cards until they come into view.
-if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); } else { chal(); showReport('honest'); }
+if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); const bo = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { bo.disconnect(); if (!$('#topList li.sum') && !$('#runBatch').disabled) $('#runBatch').click(); } }, { threshold: 0.4 }); bo.observe($('#runBatch').closest('article')); } else { chal(); showReport('honest'); }
 
 // ---------- 9 + 11. results from the published records; numbers count up when they scroll into view ----------
 const rec = await records();
@@ -517,7 +571,7 @@ if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(
 const card = ([t, v, l, s], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
 $('#cases').innerHTML = cases.map((c) => card(c, true)).join('');
 const bench = [];
-if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); }
+if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); const lost = rec.zoo.rows.filter((r) => r.sharpe > 0).map((r) => 1 - r.cut / r.sharpe).sort((x, y) => x - y); if (lost.length) bench.push(['Median rule', pct(lost[Math.floor(lost.length / 2)], 0), 'of the reported Sharpe ratio removed by the luck correction']); }
 $('#bench').innerHTML = bench.map((c) => card(c, false)).join('');
 const nums = $$('.mx-case .v');
 if ('IntersectionObserver' in window && !calm()) {

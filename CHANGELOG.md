@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: live report in the hero
+- The landing hero now has a report card that runs the real engine (in a Web Worker) on the four SIMULATED
+  samples: score ring, verdict, equity curve, Sharpe before and after the tries, worst drop, and four checks (data,
+  look-ahead, luck, tail risk). It rotates every 6.5 s while visible, stops on hover, focus or a chosen sample, has a
+  pause button, and stays still with reduced motion. On phones it stacks below the copy, with a scrim behind the text.
+- Benchmarks get a third card (median share of Sharpe removed by the luck correction, from `research/zoo.json`).
+  The screening card runs its 30 simulated applicants when it scrolls into view; the luck slider starts at 20 tries.
+- Backtest page: the empty state previews the layout of a result (no numbers) with a run button.
+
 ### Algorithm: core-and-satellite challenger
 - New `core` option in `portfolio-trend.js` (off by default; the champion's output is unchanged) and a new
   pre-registered late book, `core-satellite`: half the capital in equal-weight buy-and-hold, half in the champion, idle cash in T-bills.

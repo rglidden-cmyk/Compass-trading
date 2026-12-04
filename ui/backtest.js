@@ -83,6 +83,7 @@ $('#cfg').addEventListener('submit', async (e) => {
   if (!ms.connected && !e.submitter?.dataset.sim && !$('#cfg').dataset.sim) {
     $('#out').innerHTML = `<div class="card"><div class="unavail" style="min-height:360px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><strong>Market data is not connected on this server</strong><p>${esc(ms.reason || '')}</p><p>You can check the workflow on SIMULATED bars. Results on simulated data describe nothing real.</p><button type="button" class="btn sm" id="simRun">Run on SIMULATED data</button></div></div>`;
     $('#simRun').addEventListener('click', () => { $('#cfg').dataset.sim = '1'; $('#cfg').requestSubmit(); });
+
     return;
   }
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench');
@@ -167,3 +168,5 @@ function heatmap(months, years, annual) {
 }
 if (params.get('run') || params.get('v')) { /* a deep link selects the version; running stays a click so data isn't fetched unasked */ }
 window.__pageReady = true;
+
+document.getElementById('emptyRun')?.addEventListener('click', () => document.getElementById('cfg').requestSubmit());

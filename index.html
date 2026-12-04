@@ -23,6 +23,7 @@
     <section class="mx-hero" aria-labelledby="heroTitle" id="hero">
       <canvas id="field" class="mx-field" aria-hidden="true"></canvas>
       <div class="mx-hero-in" id="heroIn">
+        <div class="mx-hero-copy">
         <p class="mx-eyebrow"><span class="mx-dot" aria-hidden="true"></span>Open source · Research only</p>
         <h1 id="heroTitle" data-scramble>Backtests That Tell The Truth.</h1>
         <p class="mx-lede">Compass checks a strategy for luck, look-ahead and bad data, and tells you whether its edge is real. Most backtests are the best of many tries.</p>
@@ -31,6 +32,26 @@
           <div class="mx-cmd"><span class="p" aria-hidden="true">$</span><code id="cmd">npm start</code><button type="button" id="copyCmd" class="mx-copy" aria-label="Copy the command npm start"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy</button></div>
         </div>
         <p class="mx-live" id="live"><span>Tested on</span> <b>published records</b></p>
+        </div>
+        <aside class="mx-hv" id="hv" aria-label="Example report from the real engine on simulated data">
+          <div class="mx-hv-top">
+            <span class="mx-hv-live"><i aria-hidden="true"></i>Live check</span>
+            <span class="sim">Simulated</span>
+            <button type="button" class="mx-hv-pause" id="hvPause" aria-pressed="false" aria-label="Pause the example rotation"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1"/><rect x="9.4" y="3" width="2.6" height="10" rx="1"/></svg></button>
+          </div>
+          <div class="mx-hv-tabs" role="group" aria-label="Example strategy" id="hvTabs"><button type="button" data-s="honest" aria-pressed="true">Steady</button><button type="button" data-s="overfit" aria-pressed="false">Best of 40</button><button type="button" data-s="peek" aria-pressed="false">Peeks</button><button type="button" data-s="martingale" aria-pressed="false">Martingale</button></div>
+          <div class="mx-hv-head">
+            <div class="mx-hv-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="bg"/><circle cx="40" cy="40" r="34" class="fg" id="hvArc"/></svg><b id="hvScore">–</b><small>score</small></div>
+            <div><p class="mx-hv-name" id="hvName">Steady edge</p><p class="mx-hv-verdict" id="hvVerdict">Checking…</p></div>
+          </div>
+          <svg class="mx-hv-curve" id="hvCurve" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""/><path class="line" d=""/></svg>
+          <dl class="mx-hv-stats">
+            <div><dt>Sharpe as reported</dt><dd id="hvRep">–</dd></div>
+            <div><dt id="hvTriesL">After tries</dt><dd id="hvCut">–</dd></div>
+            <div><dt>Worst drop</dt><dd id="hvDD">–</dd></div>
+          </dl>
+          <ul class="mx-hv-checks" id="hvChecks"><li><span>Data quality</span><span class="st">pending</span></li><li><span>Look-ahead</span><span class="st">pending</span></li><li><span>Luck correction</span><span class="st">pending</span></li><li><span>Tail risk</span><span class="st">pending</span></li></ul>
+        </aside>
       </div>
     </section>
 
@@ -162,7 +183,7 @@ holdout_from: 2024-07-01</pre></div>
           <p>Pass and breach odds at four position sizes, from 1,000 replays each of a <span class="sim">simulated</span> strategy.</p></article>
         <article class="mx-f t3d rv"><h3>The luck correction</h3>
           <div class="mx-luck"><div class="mx-luck-row"><span>Reported</span><span><i></i></span><b>1.00</b></div><div class="mx-luck-row"><span>After tries</span><span><i id="luckBar"></i></span><b id="luckVal">1.00</b></div></div>
-          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="1"><output id="luckNOut">1</output></label>
+          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="20"><output id="luckNOut">20</output></label>
           <p>A Sharpe ratio of 1.0 over 5 years, and what is left of it as the number of versions tried grows.</p></article>
         <article class="mx-f wide t3d rv"><h3>Stays on this machine</h3><div class="mx-split"><div><span class="mx-chip">Stays in your browser</span><pre class="mx-json">date,return
 2024-01-02,0.0041

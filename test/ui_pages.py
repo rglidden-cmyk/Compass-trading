@@ -38,6 +38,12 @@ with sync_playwright() as p:
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
     wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests That Tell The Truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
+    # Hero report card: the real engine on simulated samples; choosing a sample pauses the rotation.
+    wait(page, "document.querySelector('#hvVerdict').textContent === 'Verified'", 15000)
+    page.click("#hvTabs [data-s=overfit]")
+    wait(page, "document.querySelector('#hvVerdict').textContent === 'Likely overfit'", 15000)
+    assert page.get_attribute("#hvPause", "aria-pressed") == "true", "choosing a sample should pause the rotation"
+    assert "fail" in page.get_attribute("#hvChecks li:nth-child(3)", "class"), "luck check should fail for the best of 40"
     assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
     page.click(".mx-show"); page.wait_for_timeout(500); assert page.is_visible("#a1")
     page.click(".mx-fq:nth-child(2) .mx-show"); page.wait_for_timeout(500)
@@ -103,7 +109,8 @@ with sync_playwright() as p:
 
     # Backtest: unavailable without data; the simulated run reports in- and out-of-sample separately.
     page.goto(BASE + "/backtest.html?v=champion", wait_until="networkidle"); wait(page, "window.__pageReady === true")
-    page.click("#runBtn"); page.wait_for_selector("#simRun"); page.click("#simRun")
+    assert page.is_visible("#emptyRun"), "backtest empty state has a run button"
+    page.click("#emptyRun"); page.wait_for_selector("#simRun"); page.click("#simRun")
     page.wait_for_selector("#cEq svg", timeout=60000)
     t = page.inner_text("#out")
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
