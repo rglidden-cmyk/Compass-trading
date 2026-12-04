@@ -5,6 +5,9 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- `npm run crosscheck`: one-shot test of all 17 versions on a pre-registered second universe of 25 never-used funds;
+  version definitions shared with the paper record (`scripts/_books.mjs`). Paper record never books an unclosed day.
+- Fix: haircut Sharpe can no longer exceed the reported Sharpe or become infinite.
 - Regime sizing: four momentum states per asset with walk-forward Sharpe-optimal exposure (opt-in, tested,
   champion unchanged); `regime` paper challenger.
 - Carry: `etfCarry` proxy (distribution yield minus T-bill yield) and an opt-in filter that halves longs in income

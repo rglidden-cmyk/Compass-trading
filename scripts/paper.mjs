@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { ROOT, fetchUniverse, fetchTiingo, hasTiingo, loadJson } from './_data.mjs';
 import { trendPortfolio, etfCarry } from '../portfolio-trend.js';
 import { fnv1a } from '../verify.js';
+import { earlyBooks, lateBooks } from './_books.mjs';
 
 const FILE = join(ROOT, 'research/paper.json');
 const universe = loadJson('research/universe.json', null);
@@ -84,17 +85,7 @@ if (!judged) { console.error('Run `npm run portfolio` once first: the champion i
 const champ = { volTarget: judged.volTarget, xsTilt: judged.xsTilt ?? 0 };
 
 /** Pre-registered books, fixed when the record starts (stored in the record itself). */
-const BOOKS = {
-  champion: { label: 'Champion (frozen holdout configuration)', kind: 'trend', opt: champ },
-  'xs-tilt': { label: 'Challenger: + cross-sectional momentum tilt', kind: 'trend', opt: { ...champ, xsTilt: 0.5 } },
-  'vol-12': { label: 'Challenger: 12% volatility target', kind: 'trend', opt: { ...champ, volTarget: 0.12 } },
-  'slow-only': { label: 'Challenger: medium and slow signals only (short-horizon trend has weakened in recent studies)', kind: 'trend', opt: { ...champ, model: { exclude: ['EWMAC 8/', 'Breakout 20', 'Reversal'] } } },
-  weekly: { label: 'Challenger: rebalance weekly instead of monthly', kind: 'trend', opt: { ...champ, rebalance: 5 } },
-  'no-overlay': { label: 'Ablation: without the risk overlay', kind: 'trend', opt: { ...champ, riskOverlay: false } },
-  aggressive: { label: 'Aggressive (up to 2× gross, financing charged)', kind: 'trend', opt: { ...champ, volTarget: judged.aggressiveVolTarget ?? 0.3, maxGross: 2, maxAsset: 0.6 } },
-  '60-40': { label: 'Benchmark: 60% SPY / 40% IEF', kind: 'fixed', weights: { SPY: 0.6, IEF: 0.4 } },
-  spy: { label: 'Benchmark: SPY', kind: 'fixed', weights: { SPY: 1 } },
-};
+const BOOKS = earlyBooks(champ, judged);
 
 const { demo, data } = await fetchUniverse(universe.symbols);
 if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
@@ -137,20 +128,9 @@ if (process.argv.includes('--live')) {
 if (last && last.date >= today) { console.log(`Already up to date (${last.date}). Nothing added.`); process.exit(0); }
 // Challengers registered after the record started. Each joins on the first run after it was added (its `since`
 // date), is judged only on later days, and counts as a try like every other trend book.
-const LATE_BOOKS = {
-  kalman: { label: 'Challenger: + Kalman-filter trend signal (Benhamou 2016)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { kalman: true } } },
-  erc: { label: 'Challenger: equal-risk-contribution weights (Maillard, Roncalli & Teïletche 2010)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc' } },
-  'es-overlay': { label: 'Challenger: + expected-shortfall risk overlay (Rockafellar & Uryasev 2000)', kind: 'trend', opt: { ...rec.champion ?? champ, esOverlay: true } },
-  barbell: { label: 'Challenger: barbell horizons, fast and slow signals without the medium ones (Etienne et al. 2025)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } } },
-  'linear-trend': { label: 'Challenger: + linear-trend t-stat signal (Baltas & Kosowski 2013)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { lintrend: true } } },
-  'yang-zhang': { label: 'Challenger: Yang-Zhang range-based volatility (Yang & Zhang 2000)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { volEstimator: 'yz' } } },
-  regime: { label: 'Challenger: regime sizing, Sharpe-optimal exposure per momentum state (Zakamulin 2026; Goulding, Harvey & Mazzoleni 2023)', kind: 'trend', opt: { ...rec.champion ?? champ, regime: true } },
-  'tbill-cash': { label: 'Champion with idle cash in T-bills (BIL) instead of 0%', kind: 'trend', cash: 'BIL', opt: { ...rec.champion ?? champ } },
-  advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
-};
+const LATE_BOOKS = lateBooks(rec.champion ?? champ, { withCarry: hasTiingo() });
 // Carry needs distributions, which only Tiingo provides: the book is registered only where TIINGO_API_KEY is set
 // (locally, or as a GitHub secret). It is never run on made-up carry.
-if (hasTiingo()) LATE_BOOKS.carry = { label: 'Challenger: carry filter, halve longs in income funds with negative carry (Koijen et al. 2018)', kind: 'trend', needsCarry: true, opt: { ...rec.champion ?? champ } };
 for (const [id, def] of Object.entries(LATE_BOOKS)) if (!rec.books[id]) { rec.books[id] = { ...def, since: today }; console.log(`Registered new challenger ${id} (judged from the next trading day).`); }
 const years = last ? (Date.parse(today) - Date.parse(last.date)) / (365.25 * 864e5) : 0;
 

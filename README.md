@@ -114,6 +114,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run robustness` | Checks whether the champion sits on a plateau or a spike: 36 nearby settings, training dates only. A diagnostic: it never changes the champion. |
 | `npm run data` | Data report: coverage, gaps and bad prints for every ETF; with a free `TIINGO_API_KEY`, cross-checks Alpaca's single-exchange prices against consolidated ones. |
 | `npm run backcast` | A second one-time out-of-sample test: the frozen champion on the years *before* November 2018 (Tiingo history, including 2000–02 and 2008), which were never used to choose anything. |
+| `npm run crosscheck` | One-shot test of **every version** on a second, never-used universe of 25 funds (country equities, silver, oil, currencies, EM bonds…), full Tiingo history, each judged by Compass Verify as one of all the tries. Answers "which improvements help?" now instead of after months of paper trading. |
 | `npm run zoo` | Runs ~16 textbook strategies (golden cross, MACD, RSI-2, turtle breakout, Faber…) through Compass Verify, each judged as one of 16 tries. `--long` uses Tiingo history. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |

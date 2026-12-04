@@ -19,7 +19,8 @@
     "robustness": "node scripts/robustness.mjs",
     "data": "node scripts/data-report.mjs",
     "backcast": "node scripts/backcast.mjs",
-    "zoo": "node scripts/zoo.mjs"
+    "zoo": "node scripts/zoo.mjs",
+    "crosscheck": "node scripts/crosscheck.mjs"
   },
   "engines": {
     "node": ">=22"
