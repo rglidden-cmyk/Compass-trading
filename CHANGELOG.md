@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: FAQ way forward, clearer benchmark
+- FAQ: a sticky "Still off course?" card beside the questions, with a needle that swings and settles, and links to
+  the method and to GitHub issues.
+- Benchmarks: the third card shows the 15 rules' average Sharpe before and after the luck correction (0.68 → 0.06,
+  from research/zoo.json) instead of a median share; card numbers scale so they never overflow.
+
 ### Website: its own personality (navigation, true north)
 - New palette: night-sea blue with the peach kept as a dusk accent (every violet hue shifted to blue; contrast
   re-checked by the axe audit). The hero beam, glows, 3D stack and charts follow it.

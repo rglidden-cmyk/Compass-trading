@@ -1046,3 +1046,26 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 @keyframes roseSweep { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .mx-rose .sweep { animation: none; } .mx-o .nd, .hdg .nd, .mx-label b[data-b] i { transition: none; } }
 .calm .mx-rose .sweep { animation: none; }
+
+/* FAQ: answers on the left, a way forward on the right */
+.mx-faq-wrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.mx-faq-wrap .mx-faq { max-width: none; }
+.mx-faq-side { position: sticky; top: 110px; margin-top: 48px; padding: 28px; border: 1px solid rgba(255,255,255,.1); border-radius: var(--r4); background: linear-gradient(180deg, rgba(20,24,30,.9), rgba(8,9,12,.95)); overflow: hidden; isolation: isolate; }
+.mx-faq-side::before { content: ""; position: absolute; inset: auto -20% -40% -20%; height: 70%; z-index: -1; background: radial-gradient(closest-side, rgba(120,199,255,.22), transparent), radial-gradient(40% 50% at 70% 60%, rgba(255,147,103,.16), transparent); }
+.mx-faq-side h3 { font: 400 28px/1.1 var(--sans); letter-spacing: -.02em; margin: 18px 0 10px; }
+.mx-faq-side p { color: var(--muted); line-height: 1.6; margin: 0 0 22px; }
+.mx-faq-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.mx-faq-dial { width: 72px; height: 72px; }
+.mx-faq-dial svg { width: 100%; height: 100%; overflow: visible; }
+.mx-faq-dial .r1 { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 1.5; }
+.mx-faq-dial .r2 { fill: none; stroke: rgba(255,255,255,.12); }
+.mx-faq-dial .tk { stroke: rgba(255,255,255,.5); stroke-width: 2; }
+.mx-faq-dial .n { fill: var(--peach); } .mx-faq-dial .s { fill: #fff; }
+.mx-faq-dial .pin { fill: #000; stroke: #fff; stroke-width: 1.5; }
+.mx-faq-dial .nd { transform-origin: 60px 60px; animation: faqSeek 7s cubic-bezier(.45,0,.2,1) infinite; }
+@keyframes faqSeek { 0% { transform: rotate(-70deg); } 30% { transform: rotate(40deg); } 45% { transform: rotate(-18deg); } 58% { transform: rotate(8deg); } 70%, 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .mx-faq-dial .nd { animation: none; } }
+.calm .mx-faq-dial .nd { animation: none; }
+@media (max-width: 900px) { .mx-faq-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } .mx-faq-side { position: static; } }
+.mx-bench .mx-case .v { font-size: clamp(2.5rem, 4.4vw, 4.25rem); white-space: nowrap; }
+@media (max-width: 900px) { .mx-bench .mx-case .v { font-size: clamp(2.5rem, 11vw, 4.25rem); } }
