@@ -4,6 +4,16 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: its own voice
+- The metal emblem showcase is replaced by an engraved night chart: "The Backtest Passage". Scrolling plots a course
+  from your backtest past Overfit Reef, Look-ahead Shoals, Survivorship Bank and Lucky Isle, through four waypoints
+  (data checked, look-ahead cleared, luck counted, verdict) to a lighthouse. Labelled illustration, not to scale.
+- Headings move to sentence case with the turn of each line in a lamplit italic serif ("Backtests that tell
+  *the truth.*"). The scramble-in effect now keeps those accents.
+- The closing dictionary card is replaced by a ruled paper "Log of the passage" with today's date, blank lines for
+  your strategy's numbers and an UNCHECKED stamp.
+- Each part now has its own look: night beam and report card, engraved chart, machined plates, paper log.
+
 ### Website: How It Works rebuilt
 - The four layers are now machined plates with real thickness, and each one shows its own job: the returns file with a
   live cursor, a scanner sweeping a grid of daily returns with three problem days flagged, a fan of 40 tries with the

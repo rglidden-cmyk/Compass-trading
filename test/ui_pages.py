@@ -36,7 +36,7 @@ with sync_playwright() as p:
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
-    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests That Tell The Truth.'", 5000)
+    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests that tell the truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
     # Hero report card: the real engine on simulated samples; choosing a sample pauses the rotation.
     wait(page, "document.querySelector('#hvVerdict').textContent === 'Verified'", 15000)
@@ -48,13 +48,14 @@ with sync_playwright() as p:
     page.click(".mx-show"); page.wait_for_timeout(500); assert page.is_visible("#a1")
     page.click(".mx-fq:nth-child(2) .mx-show"); page.wait_for_timeout(500)
     assert page.is_visible("#a2") and page.is_hidden("#a1"), "FAQ: one answer open at a time"
-    # Compass tile turns as the page scrolls through its pinned section.
+    # The night chart plots its course as the page scrolls through its pinned section.
     page.evaluate("document.querySelector('#tileSec').scrollIntoView()"); page.wait_for_timeout(900)
-    t1 = page.evaluate("document.querySelector('#tile').style.transform")
-    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1200)
-    t2 = page.evaluate("document.querySelector('#tile').style.transform")
-    assert t1 and t2 and t1 != t2, f"tile did not respond to scroll: {t1} / {t2}"
-    assert page.query_selector("#tile .cmp-face svg") and len(page.query_selector_all("#tile .cmp-slice")) > 4, "tile has no face or thickness"
+    t1 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
+    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1500)
+    t2 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
+    assert t1 and t2 and t1 != t2, f"chart course did not respond to scroll: {t1} / {t2}"
+    assert len(page.query_selector_all("#chartSvg .isl")) == 4 and len(page.query_selector_all("#chWps .wp")) == 4, "chart missing hazards or waypoints"
+    assert page.query_selector("#chWps .wp.on"), "no waypoint reached after scrolling"
     # The how-it-works stack explodes as its pinned section scrolls.
     page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
     g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")

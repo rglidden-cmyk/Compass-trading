@@ -1,4 +1,4 @@
-// Landing page: the cinematic layer. A glowing character field, scramble-in headings, the machined compass tile,
+// Landing page: the cinematic layer. A glowing character field, scramble-in headings, the night chart,
 // the "lucky pick" film with a scrubber, a pinned exploding stack, a typing terminal, live engine cards (real engine,
 // simulated samples), our own published results and a research marquee. Every loop pauses off-screen and when the tab
 // is hidden, and everything is still and readable with reduced motion (OS setting or the site's own "Reduce motion").
@@ -76,16 +76,23 @@ function field(cv) {
 
 // ---------- scramble-in text (the real text stays the accessible name throughout) ----------
 function scramble(el) {
-  const text = el.textContent; el.setAttribute('aria-label', text);
+  if (!el) return;
+  const text = el.textContent, html = el.innerHTML; el.setAttribute('aria-label', text);
   if (calm()) return;
-  // The real letter keeps its place in the layout (transparent); the random glyph is drawn over it, so nothing reflows.
-  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') { s.className = 'mx-scr'; s.dataset.g = pick(); } return s; });
-  el.textContent = ''; spans.forEach((s) => el.append(s));
+  // Every letter becomes a span inside its own parent (so accents such as <em> keep their style); the real letter keeps
+  // its place in the layout (transparent) and the random glyph is drawn over it, so nothing reflows.
+  const spans = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach((n) => {
+    const frag = document.createDocumentFragment();
+    [...n.textContent].forEach((ch) => { const sp = document.createElement('span'); sp.textContent = ch; sp.setAttribute('aria-hidden', 'true'); if (ch.trim()) { sp.className = 'mx-scr'; sp.dataset.g = pick(); } spans.push(sp); frag.append(sp); });
+    n.replaceWith(frag);
+  });
   const start = performance.now(), dur = 1100;
   const step = (now) => {
     const k = (now - start) / dur; let done = true;
-    spans.forEach((s, i) => { if (!s.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) s.className = ''; else { done = false; if (Math.random() < 0.45) s.dataset.g = pick(); } });
-    if (!done) requestAnimationFrame(step); else el.textContent = text;
+    spans.forEach((sp, i) => { if (!sp.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) sp.className = ''; else { done = false; if (Math.random() < 0.45) sp.dataset.g = pick(); } });
+    if (!done) requestAnimationFrame(step); else el.innerHTML = html;
   };
   requestAnimationFrame(step);
 }
@@ -126,30 +133,100 @@ function buildTile(host, id, slices = 12) {
 /** Light position on the metal follows the tile's turn: the highlight slides the opposite way to the rotation. */
 const light = (el, rx, ry) => { el.style.setProperty('--lx', `${(42 - ry * 1.15).toFixed(1)}%`); el.style.setProperty('--ly', `${(30 + rx * 1.1).toFixed(1)}%`); };
 
-function tileMotion() {
-  const tile = $('#tile'), sec = $('#tileSec'); buildTile(tile, 'a', 14);
-  const cur = { rx: 0, ry: 0, s: 1 }; let lean = { x: 0, y: 0 }, raf = 0, visible = false;
+// ---------- 2. the chart room: an engraved night chart of the backtest passage; scrolling plots the course ----------
+// Illustration, not data: the islands are the traps the checks look for, the course is the order Compass checks them in.
+function chartMotion() {
+  const sec = $('#tileSec'), fig = $('#chart'), svg = $('#chartSvg');
+  let seed = 23; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const INK = '#EADFC8', f1 = (v) => v.toFixed(1);
+  const isles = [
+    { x: 330, y: 170, r: 66, n: 'Overfit Reef', lx: 330, ly: 178 },
+    { x: 650, y: 455, r: 54, n: 'Look-ahead Shoals', lx: 650, ly: 462 },
+    { x: 830, y: 250, r: 46, n: 'Survivorship Bank', lx: 830, ly: 256 },
+    { x: 420, y: 545, r: 44, n: 'Lucky Isle', lx: 420, ly: 551 },
+  ];
+  const blob = (c, rad, wob) => {
+    const pts = Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2, q = rad * (1 + wob[k]); return [c.x + Math.cos(a) * q * 1.25, c.y + Math.sin(a) * q * 0.85]; });
+    const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let d = `M${pts.map((p, k) => m(p, pts[(k + 1) % 14])).at(-1).map(f1).join(' ')}`;
+    pts.forEach((p, k) => { const e = m(p, pts[(k + 1) % 14]); d += `Q${f1(p[0])} ${f1(p[1])} ${f1(e[0])} ${f1(e[1])}`; });
+    return d + 'Z';
+  };
+  let s = `<defs><radialGradient id="chV" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#0a1c2c"/><stop offset="1" stop-color="#040b13"/></radialGradient>
+    <pattern id="chH" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V6" stroke="${INK}" stroke-opacity=".22" stroke-width="1"/></pattern></defs>
+    <rect width="1000" height="620" fill="url(#chV)"/>`;
+  for (let x = 100; x < 1000; x += 100) s += `<path d="M${x} 22V598" stroke="${INK}" stroke-opacity=".06"/>`;
+  for (let y = 100; y < 620; y += 100) s += `<path d="M22 ${y}H978" stroke="${INK}" stroke-opacity=".06"/>`;
+  // Neatline with the alternating scale bars every chart has.
+  s += `<rect x="14" y="14" width="972" height="592" fill="none" stroke="${INK}" stroke-opacity=".55"/><rect x="22" y="22" width="956" height="576" fill="none" stroke="${INK}" stroke-opacity=".3"/>`;
+  for (let x = 22, k = 0; x < 978; x += 24, k++) if (k % 2) s += `<rect x="${x}" y="14" width="24" height="8" fill="${INK}" fill-opacity=".4"/><rect x="${x}" y="598" width="24" height="8" fill="${INK}" fill-opacity=".4"/>`;
+  for (let y = 22, k = 0; y < 598; y += 24, k++) if (k % 2) s += `<rect x="14" y="${y}" width="8" height="${Math.min(24, 598 - y)}" fill="${INK}" fill-opacity=".4"/><rect x="978" y="${y}" width="8" height="${Math.min(24, 598 - y)}" fill="${INK}" fill-opacity=".4"/>`;
+  // Soundings: depth figures scattered over open water.
+  for (let k = 0; k < 70; k++) {
+    const x = 40 + r() * 920, y = 40 + r() * 540, v = String(4 + Math.floor(r() * 46));
+    if (isles.some((i) => Math.hypot((x - i.x) / 1.25, y - i.y) < i.r + 46) || Math.hypot(x - 150, y - 150) < 125 || (x > 690 && y < 140)) continue;
+    s += `<text x="${f1(x)}" y="${f1(y)}" class="snd">${v}</text>`;
+  }
+  // Islands with depth contours; the hazards Compass checks for.
+  isles.forEach((i) => {
+    const wob = Array.from({ length: 14 }, () => (r() - 0.5) * 0.36);
+    s += `<path d="${blob(i, i.r + 34, wob)}" fill="none" stroke="${INK}" stroke-opacity=".16" stroke-dasharray="2 5"/>`;
+    s += `<path d="${blob(i, i.r + 17, wob)}" fill="none" stroke="${INK}" stroke-opacity=".28"/>`;
+    s += `<path d="${blob(i, i.r, wob)}" fill="#0f2333" stroke="${INK}" stroke-opacity=".75" stroke-width="1.3"/><path d="${blob(i, i.r, wob)}" fill="url(#chH)"/>`;
+    s += `<text x="${i.lx}" y="${i.ly}" class="isl">${i.n}</text>`;
+  });
+  // A 32-point rose, engraved.
+  const R = (cx, cy) => {
+    let g = `<g class="rose" transform="translate(${cx} ${cy})"><circle r="104" fill="none" stroke="${INK}" stroke-opacity=".5"/><circle r="96" fill="none" stroke="${INK}" stroke-opacity=".3"/><circle r="58" fill="none" stroke="${INK}" stroke-opacity=".25"/>`;
+    for (let d = 0; d < 360; d += 5) { const a = (d * Math.PI) / 180, l = d % 45 === 0 ? 12 : d % 15 === 0 ? 8 : 4; g += `<path d="M${f1(Math.sin(a) * 104)} ${f1(-Math.cos(a) * 104)}L${f1(Math.sin(a) * (104 - l))} ${f1(-Math.cos(a) * (104 - l))}" stroke="${INK}" stroke-opacity=".6"/>`; }
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2, len = k % 8 === 0 ? 92 : k % 4 === 0 ? 70 : k % 2 === 0 ? 52 : 38, w = k % 8 === 0 ? 11 : k % 4 === 0 ? 8 : 4;
+      const tip = [Math.sin(a) * len, -Math.cos(a) * len], l = [Math.sin(a - Math.PI / 2) * w, -Math.cos(a - Math.PI / 2) * w], rr = [-l[0], -l[1]];
+      g += `<path d="M0 0L${f1(l[0])} ${f1(l[1])}L${f1(tip[0])} ${f1(tip[1])}Z" fill="${INK}" fill-opacity="${k % 8 === 0 ? '.85' : '.5'}"/><path d="M0 0L${f1(rr[0])} ${f1(rr[1])}L${f1(tip[0])} ${f1(tip[1])}Z" fill="#071624" stroke="${INK}" stroke-opacity=".7" stroke-width=".8"/>`;
+    }
+    g += `<text y="-114" class="rn">N</text><path id="chNeedle" d="M0 -84V0" stroke="#FF9367" stroke-width="2.4" stroke-linecap="round"/><circle r="4" fill="#FF9367"/></g>`;
+    return g;
+  };
+  s += R(150, 150);
+  // The cartouche: the chart's title block.
+  s += `<g transform="translate(710 40)"><rect width="250" height="92" fill="#071624" stroke="${INK}" stroke-opacity=".6"/><rect x="5" y="5" width="240" height="82" fill="none" stroke="${INK}" stroke-opacity=".3"/>
+    <text x="125" y="32" class="ct1">The Backtest Passage</text><text x="125" y="54" class="ct2">hazards charted from the research</text><text x="125" y="74" class="ct3">ILLUSTRATION · NOT TO SCALE</text></g>`;
+  // The course, the waypoints and the vessel.
+  const D = 'M70 560C170 470 250 360 390 318S600 290 700 340S840 420 912 470';
+  s += `<path d="${D}" fill="none" stroke="${INK}" stroke-opacity=".3" stroke-dasharray="3 6"/><path id="chCourse" d="${D}" fill="none" stroke="#FF9367" stroke-width="2.2" stroke-linecap="round"/>`;
+  s += `<g id="chWps"></g><g class="lh" transform="translate(912 470)"><g clip-path="url(#chC)"><path class="beam" d="M0 0L86 -24A90 90 0 0 1 86 24Z" fill="url(#chB)"/></g><circle r="7" fill="#071624" stroke="${INK}"/><circle r="3" fill="#FFE7B8"/></g>`;
+  s = s.replace('</defs>', `<linearGradient id="chB"><stop offset="0" stop-color="#FFE7B8" stop-opacity=".55"/><stop offset="1" stop-color="#FFE7B8" stop-opacity="0"/></linearGradient><clipPath id="chC"><rect x="-890" y="-448" width="956" height="576"/></clipPath></defs>`);
+  s += `<text x="70" y="590" class="wp0">Your backtest</text><g id="chShip"><path d="M10 0L-7 -6L-4 0L-7 6Z" fill="#fff"/></g>`;
+  svg.innerHTML = s;
+  const course = $('#chCourse'), ship = $('#chShip'), needle = $('#chNeedle'), wps = $('#chWps'), L = course.getTotalLength();
+  course.style.strokeDasharray = `${L} ${L}`;
+  const WP = [[0.2, 'Data checked'], [0.46, 'Look-ahead cleared'], [0.72, 'Luck counted'], [1, 'Verdict']];
+  wps.innerHTML = WP.map(([t, n], k) => { const p = course.getPointAtLength(t * L); return `<g class="wp" transform="translate(${f1(p.x)} ${f1(p.y)})"><circle r="9" fill="#071624" stroke="${INK}"/><text y="4" class="wpn">${k + 1}</text><text x="${k === 3 ? -16 : 14}" y="${k % 2 ? 26 : -14}" class="wpl${k === 3 ? ' end' : ''}">${n}</text></g>`; }).join('');
+  // Keep the soundings off the course line and its labels.
+  const near = Array.from({ length: 80 }, (_, k) => course.getPointAtLength((k / 79) * L));
+  $$('.snd', svg).forEach((t) => { const x = +t.getAttribute('x'), y = +t.getAttribute('y'); if (near.some((q) => Math.hypot(q.x - x, q.y - y) < 40)) t.style.display = 'none'; });
+  const wpEls = $$('.wp', wps);
+  let cur = 0, lean = { x: 0, y: 0 }, raf = 0, visible = false;
   if (fine) sec.addEventListener('pointermove', (e) => { lean = { x: e.clientX / innerWidth - 0.5, y: e.clientY / innerHeight - 0.5 }; kick(); });
   sec.addEventListener('pointerleave', () => { lean = { x: 0, y: 0 }; kick(); });
-  const target = () => {
-    const p = ease(pinProgress(sec));
-    return { rx: 16 - p * 12 - lean.y * 16, ry: -32 + p * 60 + lean.x * 22, s: 0.82 + p * 0.3 };
-  };
+  const goal = () => (calm() ? 1 : clamp(pinProgress(sec) * 1.15));
   const frame = () => {
     raf = 0;
-    if (calm()) { tile.style.transform = ''; light(tile, 0, 0); return; }
-    const g = target(); let moving = false;
-    for (const k of ['rx', 'ry', 's']) { const d = g[k] - cur[k]; cur[k] += d * 0.09; if (Math.abs(d) > (k === 's' ? 0.0005 : 0.02)) moving = true; }
-    tile.style.transform = `rotateX(${cur.rx.toFixed(2)}deg) rotateY(${cur.ry.toFixed(2)}deg) scale(${cur.s.toFixed(4)})`;
-    light(tile, cur.rx, cur.ry);
-    if (moving && visible && !document.hidden) raf = requestAnimationFrame(frame);
+    const g = goal(), d = g - cur; cur = calm() ? g : cur + d * 0.1;
+    const at = Math.max(0.001, cur) * L, p = course.getPointAtLength(at), q = course.getPointAtLength(Math.min(L, at + 2)), b = course.getPointAtLength(Math.max(0, at - 2));
+    const ang = (Math.atan2(q.y - b.y, q.x - b.x) * 180) / Math.PI;
+    course.style.strokeDashoffset = f1(L - at);
+    ship.setAttribute('transform', `translate(${f1(p.x)} ${f1(p.y)}) rotate(${f1(ang)})`);
+    needle.setAttribute('transform', `rotate(${f1(ang + 90)})`);
+    wpEls.forEach((w, k) => w.classList.toggle('on', cur >= WP[k][0] - 0.01));
+    fig.style.transform = calm() ? '' : `rotateX(${f1(16 - cur * 14 - lean.y * 6)}deg) rotateY(${f1(lean.x * 8)}deg) scale(${(0.94 + cur * 0.06).toFixed(3)})`;
+    if (Math.abs(d) > 0.0005 && visible && !document.hidden) raf = requestAnimationFrame(frame);
   };
   const kick = () => { if (!raf && visible) raf = requestAnimationFrame(frame); };
-  Object.assign(cur, target()); visible = true; frame(); visible = false;
+  cur = goal(); visible = true; frame(); visible = false;
   onView(sec, (v) => { visible = v; kick(); });
   addEventListener('scroll', kick, { passive: true });
   document.addEventListener('compass:settings', () => { visible = true; frame(); });
-  return { get: () => ({ ...cur }) };
 }
 
 // ---------- 3. the lucky pick: 40 random walks with no edge; the best is chosen, then meets new data ----------
@@ -248,7 +325,8 @@ function tween(el, to, fmt, dur = 420) {
 // ---------- boot the hero, tile and film ----------
 field($('#field'));
 scramble($('[data-scramble]'));
-tileMotion();
+chartMotion();
+{ const ld = $('#logDate'); if (ld) ld.textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
 const filmCtl = film($('#film'), $('#filmScrub'), $('#filmDay'));
 const filmBtn = $('#filmToggle');
 const setFilmBtn = (p) => { filmBtn.setAttribute('aria-pressed', String(p)); filmBtn.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; };
