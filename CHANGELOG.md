@@ -5,6 +5,7 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- Paper record runs on GitHub: daily booking, an hourly live look during market hours, and a quarterly retrain.
 - **First real-data result.** The 25-ETF trend portfolio was judged once on the untouched last 30% of real data:
   Sharpe 1.28 and an 8.4% worst drawdown, against 60/40 at 0.90 and 10.5%, and SPY at 0.81 and 18.7%.
 - **Forward paper record** (`npm run paper`). The champion runs beside pre-registered challengers (cross-sectional
@@ -20,6 +21,8 @@ Notable changes, newest first.
 - `npm run portfolio` reports significance against 60/40, year-by-year results and the worst-months check.
 
 ### Checker
+- **Signed certificate page** (`report.html`): shareable verdict and key numbers (including haircut Sharpe and
+  challenge odds), with the signature checked by the server; edited links show as not verified.
 - **Prop-firm challenge simulator:** pass, breach and out-of-time odds under editable rules, replayed from the
   strategy's own returns, with static or trailing loss limits, an optional consistency rule and a position-size
   sweep; also a sortable column in the batch screen and the CSV export, and `meta.challenge` in the API.

@@ -78,3 +78,19 @@ test('signed summaries: badge shows the verdict only when the signature matches'
   assert.match(res.raw, /unsigned/);
   reset();
 });
+
+test('certificate summary: signed tokens carry haircut and challenge figures; edited tokens are not signed', async () => {
+  process.env.VERIFY_SIGNING_SECRET = 'test-secret';
+  const { signSummary, readToken } = await import('../api/verify.js');
+  const { verify, publicSummary } = await import('../verify.js');
+  const { sampleCsv } = await import('../ui/verify-samples.js');
+  const s = sampleCsv('honest');
+  const sum = publicSummary(verify({ csv: s.csv }, s.meta));
+  assert.ok(sum.haircutSharpe != null && sum.challengePass != null && Array.isArray(sum.flags));
+  const tok = signSummary(sum);
+  assert.equal(readToken(tok).signed, true);
+  const [body, mac] = tok.split('.');
+  const edited = Buffer.from(JSON.stringify({ ...sum, score: 99 })).toString('base64url');
+  assert.equal(readToken(`${edited}.${mac}`).signed, false);
+  assert.equal(readToken(body).signed, false);
+});

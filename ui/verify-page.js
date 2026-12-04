@@ -192,7 +192,7 @@ function reportHtml(rep) {
     <button type="button" data-act="md">Download summary (.md)</button>
     <button type="button" data-act="print">Print / save PDF</button>
     <button type="button" data-act="register" class="primary">Track this strategy forward</button>
-    <button type="button" data-act="badge">Get a signed badge</button>
+    <button type="button" data-act="badge">Get a signed certificate</button>
   </div>
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
 }
@@ -239,9 +239,10 @@ async function onReportAction(act) {
       const body = await r.json();
       if (!r.ok) return toast(body.error || 'The server could not sign this report.');
       if (!body.token) return toast('Badge signing is not set up on this server yet (VERIFY_SIGNING_SECRET).');
-      const url = `${location.origin}/api/verify?badge=${body.token}`;
-      await navigator.clipboard?.writeText(`![Compass Verify](${url})`).catch(() => {});
-      toast('Badge Markdown copied.');
+      const badge = `${location.origin}/api/verify?badge=${body.token}`, cert = `${location.origin}/report.html?t=${encodeURIComponent(body.token)}`;
+      await navigator.clipboard?.writeText(`[![Compass Verify](${badge})](${cert})`).catch(() => {});
+      window.open(cert, '_blank', 'noopener');
+      toast('Certificate opened in a new tab. Badge Markdown (linking to it) copied.');
     } catch { toast('Could not reach the server for a signed badge.'); }
   }
 }

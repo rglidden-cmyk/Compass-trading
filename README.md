@@ -75,6 +75,10 @@ The page has four one-click examples of what it catches: a lucky pick, look-ahea
 
 <img src="docs/img/batch.png" alt="Batch screen of 30 simulated applicants, ranked by verdict and score" width="720">
 
+**Signed certificates.** "Get a signed certificate" opens a shareable page (`/report.html?t=…`) with the verdict and
+key numbers, and copies a badge that links to it. The server checks the signature, so an edited link shows as
+**not verified**. Needs `VERIFY_SIGNING_SECRET` set on the server.
+
 **API.** `POST /api/verify` (single or batch), with API keys and signed "Verified by Compass" badges. See
 [docs/api/openapi.yaml](docs/api/openapi.yaml).
 

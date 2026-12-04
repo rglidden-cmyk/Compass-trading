@@ -454,3 +454,19 @@ pre.code .c { color: var(--muted); }
 .csizes { margin-top: var(--s4); max-width: 560px; }
 .csizes tr.me td { color: var(--text); }
 .meta select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 9px 12px; min-height: 44px; }
+
+/* Certificate page */
+.cert-main { max-width: 880px; margin: 0 auto; padding: var(--s8) clamp(16px, 4vw, 40px); }
+.cert { border: 1px solid var(--line2); border-radius: var(--r-lg); background: var(--card); padding: clamp(20px, 4vw, 48px); margin-bottom: var(--s5); }
+.cert-bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.cert-sig { font-size: var(--t-sm); color: var(--muted); margin-bottom: var(--s5); }
+.cert-name { font-size: clamp(2rem, 5vw, 3.25rem); margin: 0 0 var(--s3); max-width: none; }
+.cert-verdict { display: flex; align-items: baseline; gap: var(--s4); margin: 0 0 var(--s6); }
+.cert-verdict.t-good .vlabel { color: var(--good); } .cert-verdict.t-ok .vlabel { color: var(--ok); } .cert-verdict.t-bad .vlabel { color: var(--bad); } .cert-verdict.t-neutral .vlabel { color: var(--neutral); }
+.cert-score { font-size: 2rem; color: var(--text); } .cert-score small { font-size: 1rem; color: var(--muted); }
+.cert-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 var(--s6); margin: 0 0 var(--s5); border-top: 1px solid var(--line); }
+.cert-grid > div { display: flex; justify-content: space-between; gap: var(--s4); padding: 12px 0; border-bottom: 1px solid var(--line); }
+.cert-grid dt { color: var(--muted); font-size: var(--t-sm); } .cert-grid dd { margin: 0; color: var(--text); text-align: right; }
+.cert-flags .pill { margin: 2px 4px 2px 0; }
+@media (max-width: 640px) { .cert-grid { grid-template-columns: 1fr; } }
+@media print { .vtop { display: none; } .cert { border-color: #000; } }

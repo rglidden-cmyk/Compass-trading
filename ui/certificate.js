@@ -1,0 +1,40 @@
+// Certificate page: /report.html?t=<signed token>. The server checks the HMAC signature (GET /api/verify?card=) and
+// returns the summary; an unsigned or altered token is shown as NOT verified. Everything shown is escaped.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pc = (x, d = 0) => (x == null ? '–' : `${(x * 100).toFixed(d)}%`);
+const nf = (x, d = 2) => (x == null ? '–' : Number(x).toFixed(d));
+const TONE = { verified: 'good', promising: 'ok', unproven: 'neutral', under: 'bad', overfit: 'bad', data: 'bad' };
+const FLAG = { 'sharpe-too-high': 'Sharpe implausibly high', 'sharpe-high': 'Sharpe unusually high', 'win-rate': 'Win rate implausibly high', 'win-rate-high': 'Win rate unusually high', autocorr: 'Smoothed returns', gaps: 'Gaps in the data', 'same-day': 'Look-ahead', extreme: 'Extreme returns', 'drawdown-shallow': 'Drawdown too shallow', pennies: 'Martingale-style tail risk' };
+
+async function main() {
+  const el = document.getElementById('cert');
+  const t = new URLSearchParams(location.search).get('t');
+  if (!t) { el.innerHTML = '<p>No certificate token in this link.</p><p><a href="/">Check a strategy</a></p>'; return; }
+  let body;
+  try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`); body = await r.json(); if (!r.ok) throw new Error(body.error); } catch { el.innerHTML = '<p>This certificate link is not valid.</p>'; return; }
+  const s = body.summary, ok = body.signed;
+  const tone = ok ? TONE[s.verdict] || 'neutral' : 'bad';
+  el.innerHTML = `
+  <div class="cert ${ok ? '' : 'cert-bad'}">
+    <div class="cert-sig">${ok ? '<span class="pass">✓ Signature valid</span> · issued by this Compass server' : '<span class="fail">✗ NOT verified</span> · the signature is missing or does not match, so these numbers may have been edited'}</div>
+    <h1 class="cert-name">${esc(s.name || 'Strategy')}</h1>
+    <p class="cert-verdict t-${tone}"><span class="vlabel">${esc(ok ? s.label : 'Not verified')}</span>${ok ? ` <span class="num cert-score">${esc(s.score)}<small>/100</small></span>` : ''}</p>
+    <dl class="cert-grid">
+      <div><dt>Period</dt><dd>${esc(s.from)} → ${esc(s.to)} <span class="muted">(${esc(s.frequency)})</span></dd></div>
+      <div><dt>Versions tried</dt><dd class="num">${esc(s.trials)}</dd></div>
+      <div><dt>Sharpe as reported → after tries</dt><dd class="num">${nf(s.sharpe)} → ${nf(s.haircutSharpe)}</dd></div>
+      <div><dt>Out-of-sample Sharpe</dt><dd class="num">${nf(s.oosSharpe)}</dd></div>
+      <div><dt>Deflated Sharpe</dt><dd class="num">${pc(s.dsr)}</dd></div>
+      <div><dt>Probability of overfitting</dt><dd class="num">${pc(s.pbo)}</dd></div>
+      <div><dt>Worst drawdown</dt><dd class="num">${pc(s.maxDD, 1)}</dd></div>
+      <div><dt>Prop challenge pass / breach</dt><dd class="num">${pc(s.challengePass)} / ${pc(s.challengeBreach)}</dd></div>
+      <div><dt>Holdout start</dt><dd>${esc(s.holdoutStart || '–')} ${s.holdoutDeclared ? '' : '<span class="muted">(not declared)</span>'}</dd></div>
+      <div><dt>Results</dt><dd>${s.live ? 'Live or forward-tracked' : 'Backtest'}</dd></div>
+    </dl>
+    ${Array.isArray(s.flags) && s.flags.length ? `<p class="cert-flags">Flags: ${s.flags.map((f) => `<span class="pill bad">${esc(FLAG[f] || f)}</span>`).join(' ')}</p>` : '<p class="muted">No data or look-ahead flags.</p>'}
+    <p class="muted small-note">Report <code>${esc(s.id)}</code> · engine ${esc(s.engine)}${s.issued ? ` · issued ${esc(s.issued)}` : ''}</p>
+    <p class="muted small-note">${esc(body.disclaimer)}</p>
+  </div>
+  <p><a class="btn ghost" href="/">Check your own strategy</a></p>`;
+}
+main();

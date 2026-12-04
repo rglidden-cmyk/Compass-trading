@@ -318,6 +318,9 @@ export function publicSummary(rep) {
     from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, trials: rep.meta.trials, live: rep.meta.live,
     oosSharpe: round(rep.stats.oosSharpe, 2), dsr: round(rep.stats.dsr, 3), pbo: rep.stats.pbo == null ? null : round(rep.stats.pbo, 2),
     maxDD: round(rep.stats.fullMaxDrawdown, 3), holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared,
+    sharpe: round(rep.stats.reportedSharpe, 2), haircutSharpe: rep.stats.haircut ? round(rep.stats.haircut.sharpe, 2) : null,
+    challengePass: rep.stats.challenge ? round(rep.stats.challenge.pass, 3) : null, challengeBreach: rep.stats.challenge ? round(rep.stats.challenge.breach, 3) : null,
+    flags: (rep.flags || []).map((f) => f.id).slice(0, 8), issued: new Date().toISOString().slice(0, 10),
   };
 }
 const annualised = (x, ppy) => (x.length ? x.reduce((e, v) => e * (1 + v), 1) ** (ppy / x.length) - 1 : null);
