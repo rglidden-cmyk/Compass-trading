@@ -39,7 +39,7 @@ with sync_playwright() as p:
     for scheme in ("dark", "light"):
         ctx = b.new_context(bypass_csp=True, color_scheme=scheme, viewport={"width": 1366, "height": 900})
         page = ctx.new_page()
-        for pg, ready in (("/", "window.__landingReady === true"), ("/overview.html", "window.__pageReady === true"), ("/markets.html", "window.__pageReady === true"), ("/lab.html", "window.__pageReady === true"), ("/backtest.html", "window.__pageReady === true"), ("/evidence.html", "window.__pageReady === true")):
+        for pg, ready in (("/", "window.__landingReady === true"), ("/overview.html", "window.__pageReady === true"), ("/lab.html", "window.__pageReady === true"), ("/backtest.html", "window.__pageReady === true"), ("/evidence.html", "window.__pageReady === true")):
             page.goto(BASE + pg, wait_until="networkidle"); wait(page, ready); audit(page, f"{scheme}{pg}")
         page.goto(BASE + "/screen.html", wait_until="networkidle")
         wait(page, "window.__verifyReady === true")

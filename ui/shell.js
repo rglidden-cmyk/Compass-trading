@@ -7,7 +7,6 @@ export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12"
 
 export const PAGES = [
   { href: '/overview.html', label: 'Overview', key: 'overview', desc: 'Command center: markets, paper record, allocations' },
-  { href: '/markets.html', label: 'Markets', key: 'markets', desc: 'Charts, indicators, quant overlays and regimes' },
   { href: '/lab.html', label: 'Strategies', key: 'lab', desc: 'Champion and challengers, one research page each' },
   { href: '/backtest.html', label: 'Backtest', key: 'backtest', desc: 'Run any version on real data, fully reproducible' },
   { href: '/evidence.html', label: 'Evidence', key: 'evidence', desc: 'Holdout, backcast, cross-market, zoo, forward record' },
@@ -100,8 +99,6 @@ async function commandList() {
     ...extraCommands,
     ...STRATEGIES.map((s) => ({ group: 'Strategies', label: s.name, hint: s.short, href: `/lab.html#${s.id}` })),
     ...STRATEGIES.filter((s) => s.role !== 'benchmark').map((s) => ({ group: 'Backtests', label: `Backtest: ${s.name}`, hint: 'Run on real data', href: `/backtest.html?v=${s.id}` })),
-    ...['price-volume', 'price-rsi-macd', 'returns-drawdown', 'price-vol-regime', 'quant'].map((l) => ({ group: 'Chart layouts', label: `Layout: ${l.replace(/-/g, ' + ')}`, hint: 'Markets', href: `/markets.html?layout=${l}` })),
-    ...syms.map((s) => ({ group: 'Instruments', label: s, hint: rec.universe?.symbols?.includes(s) ? 'Research universe' : 'Cross-market universe', href: `/markets.html?s=${s}` })),
     { group: 'Reports', label: 'Holdout result', hint: 'Evidence', href: '/evidence.html#holdout' },
     { group: 'Reports', label: 'Backcast 1996–2018', hint: 'Evidence', href: '/evidence.html#backcast' },
     { group: 'Reports', label: 'Cross-market check', hint: 'Evidence', href: '/evidence.html#crosscheck' },

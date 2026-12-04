@@ -24,11 +24,11 @@ async function quotes() {
   $('#mktNote').textContent = ms.connected ? `Latest available prices from ${ms.provider}. Daily change is against the previous close.` : 'Market data is not connected on this server: no prices are shown rather than invented ones.';
   $('#quotes').innerHTML = list.map((s) => {
     const q = snaps[s], ch = q?.price && q.prevClose ? q.price / q.prevClose - 1 : null;
-    return `<a class="quote" href="/markets.html?s=${s}"><div class="q-s">${s}<span class="dot ${q ? 'on' : 'off'}" title="${q ? `Source: ${esc(ms.provider)}` : 'No data'}"></span></div>
+    return `<div class="quote"><div class="q-s">${s}<span class="dot ${q ? 'on' : 'off'}" title="${q ? `Source: ${esc(ms.provider)}` : 'No data'}"></span></div>
       <div class="small-note" style="margin:0">${esc(NAMES[s] || '')}</div>
       <div class="q-p">${q?.price ? price(q.price) : '<span class="faint">—</span>'}</div>
       <div class="q-c ${ch > 0 ? 'pos' : ch < 0 ? 'neg' : 'muted'}">${ch == null ? 'no data' : `${ch > 0 ? '▲' : ch < 0 ? '▼' : ''} ${spct(ch, 2)}`}</div>
-      <div class="q-t">${q ? `prev ${price(q.prevClose)} · ${esc(String(q.time || '').slice(0, 16).replace('T', ' '))}${q.time ? ' UTC' : ''}` : 'not connected'}</div></a>`;
+      <div class="q-t">${q ? `prev ${price(q.prevClose)} · ${esc(String(q.time || '').slice(0, 16).replace('T', ' '))}${q.time ? ' UTC' : ''}` : 'not connected'}</div></div>`;
   }).join('');
 }
 
@@ -108,9 +108,9 @@ function allocation() {
   const pick = async (k) => {
     $$('#alloc tr[data-k]').forEach((t) => t.classList.toggle('sel', t.dataset.k === k));
     const v = k === 'Cash' ? cash : w[k];
-    $('#assetDetail').innerHTML = `<div class="card-h"><h3>${esc(k)}</h3><div class="tools">${k !== 'Cash' ? `<a class="btn sm ghost" href="/markets.html?s=${esc(k)}">Chart</a>` : ''}</div></div><div class="card-b"><div class="skel" style="height:120px"></div></div>`;
+    $('#assetDetail').innerHTML = `<div class="card-h"><h3>${esc(k)}</h3><div class="tools"></div></div><div class="card-b"><div class="skel" style="height:120px"></div></div>`;
     const rc = k === 'Cash' ? null : await riskContrib(Object.fromEntries(items));
-    $('#assetDetail').innerHTML = `<div class="card-h"><h3>${esc(k)}</h3><div class="tools">${k !== 'Cash' ? `<a class="btn sm ghost" href="/markets.html?s=${esc(k)}">Chart</a>` : ''}</div></div><div class="card-b">
+    $('#assetDetail').innerHTML = `<div class="card-h"><h3>${esc(k)}</h3><div class="tools"></div></div><div class="card-b">
       <dl class="kv"><dt>Weight</dt><dd>${pct(v, 2)}</dd><dt>Asset class</dt><dd>${esc(k === 'Cash' ? 'Uninvested cash (earns 0% in the champion)' : ASSET_CLASS[k] || '—')}</dd>${SECTOR[k] ? `<dt>Sector</dt><dd>${SECTOR[k]}</dd>` : ''}
       ${rc?.by?.[k] ? `<dt>Risk contribution</dt><dd>${pct(rc.by[k].rc, 2)}</dd><dt>Share of portfolio risk</dt><dd>${pct(rc.by[k].share, 1)}</dd><dt>Return contribution, 21d</dt><dd>${spct(rc.by[k].ret * v, 2)}</dd>` : ''}</dl>
       ${rc?.error ? `<p class="small-note" style="margin:12px 0 0">${esc(rc.error)}</p>` : rc?.vol ? `<p class="small-note" style="margin:12px 0 0">Ex-ante portfolio volatility ${pct(rc.vol, 1)}, from ${rc.days} days of real returns. Risk contributions add up to it.</p>` : ''}

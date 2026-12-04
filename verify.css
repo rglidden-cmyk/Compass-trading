@@ -634,7 +634,7 @@ body.mx .footer { margin-top: 0; border-top-color: rgba(255,255,255,.1); backgro
 @media (max-width: 760px) { .mx-steps, .mx-grid4 { grid-template-columns: minmax(0, 1fr); } .mx-stats { grid-template-columns: minmax(0, 1fr); } .mx-stat, .mx-stat + .mx-stat { padding: 24px 0 8px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.08); } .mx-sec { padding-top: 88px; } .mx-corner { display: none; } .mx-hero-in { padding-top: 120px; } }
 
 /* ---------- landing, section by section ---------- */
-body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(2), body.mx .nav a:nth-child(4) { display: none; }
+body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 body.mx .search-btn, body.mx #setBtn { display: none; }
 @media (max-width: 980px) { body.mx .nav a:nth-child(n) { display: flex; } }
 .mx-badge { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0 6px; border-radius: 3px; background: #4D8DFF; color: #000; font: 700 12px var(--mono); vertical-align: -3px; }

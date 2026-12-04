@@ -5,7 +5,7 @@ import os, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
-PAGES = ["/", "/overview.html", "/markets.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]
+PAGES = ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]
 
 
 def wait(page, expr, timeout=20000):
@@ -61,17 +61,6 @@ with sync_playwright() as p:
     assert "Equal risk contribution" in page.inner_text("#ccDetail")
     assert len(page.query_selector_all("#zoo .zrow")) == 15
     assert page.query_selector("#paper .era.fwd"), "forward record not marked as forward"
-
-    # Markets: no data configured → unavailable state; the simulated sample is stamped and charts with indicators.
-    page.goto(BASE + "/markets.html?layout=price-rsi-macd", wait_until="networkidle"); wait(page, "window.__pageReady === true")
-    assert "not connected" in page.inner_text("#chartArea").lower()
-    page.click("#simBtn"); page.wait_for_selector("#chart canvas")
-    assert "SIMULATED" in page.inner_text("#mSub")
-    wait(page, "document.querySelectorAll('#chart .chart-legend').length >= 3")  # main + RSI + MACD legends
-    page.click("#indBtn"); page.check("[data-ind=kalman]")
-    wait(page, "[...document.querySelectorAll('#chart .chart-legend')].some(e => !e.hidden && e.innerText.includes('Kalman'))")
-    page.focus("#chart"); page.keyboard.press("-"); page.keyboard.press("ArrowLeft")
-    assert "Bull" in page.inner_text("#conditions") or "Bear" in page.inner_text("#conditions")
 
     # Backtest: unavailable without data; the simulated run reports in- and out-of-sample separately.
     page.goto(BASE + "/backtest.html?v=champion", wait_until="networkidle"); wait(page, "window.__pageReady === true")

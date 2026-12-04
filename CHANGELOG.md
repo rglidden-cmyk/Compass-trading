@@ -5,6 +5,7 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Night style (4 Dec 2026)
+- Markets page and chart engine removed at the founder's request.
 - Landing rebuilt section by section in the same style: hero with a copyable command, logo panel with a scroll cue,
   an animated "lucky pick" film with pause, a four-layer "how it works" stack, three setup steps with terminal tabs,
   feature cards, a numbered carousel, Compass's own test results, paraphrased research findings (no invented

@@ -59,7 +59,7 @@ function backcast() {
 function crosscheck() {
   const r = rec.crosscheck; if (!r) return '';
   const res = Object.entries(r.results).map(([id, m]) => ({ id, name: CAT[id]?.name || id, ...m }));
-  const uni = (u, title) => `<div><h4 style="margin-bottom:6px">${title} <span class="muted">(${u?.symbols?.length ?? 0})</span></h4><div style="display:flex;flex-wrap:wrap;gap:4px">${(u?.symbols || []).map((s) => `<a class="badge" href="/markets.html?s=${esc(s)}">${esc(s)}</a>`).join('')}</div></div>`;
+  const uni = (u, title) => `<div><h4 style="margin-bottom:6px">${title} <span class="muted">(${u?.symbols?.length ?? 0})</span></h4><div style="display:flex;flex-wrap:wrap;gap:4px">${(u?.symbols || []).map((s) => `<span class="badge">${esc(s)}</span>`).join('')}</div></div>`;
   return sec('crosscheck', 'hist', `Cross-market check: ${r.tries} versions, ${r.funds} never-used funds`, `${esc(r.span)} · universe fixed ${esc(r.universeAsOf)} before anything ran · run ${esc(r.date)}`,
     `<div class="card" style="margin-bottom:16px"><div class="card-b grid g2">${uni(rec.universe, 'Research universe: settings were chosen here')}${uni(rec.crossUniverse, 'Cross-market universe: never used for anything else')}</div></div>
     <div class="grid g-main"><div class="card"><div class="card-h"><h3>Sharpe ratio by version</h3><div class="tools"><span class="small-note">Click a bar for details</span></div></div><div class="card-b">${hbars(res.slice().sort((a, b) => b.sharpe - a.sharpe).map((m) => ({ id: m.id, label: m.name, value: m.sharpe, tone: m.id === 'champion' ? 'hl' : '' })), { refLine: { value: r.equalWeight.sharpe, label: 'Equal weight' }, interactive: true, ariaLabel: 'Cross-market Sharpe by version' })}
