@@ -5,6 +5,9 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- Data: optional Tiingo long history; `npm run data` (coverage, quality, Alpaca vs Tiingo cross-check);
+  `npm run backcast` (one-time pre-2016 test of the frozen champion); `npm run zoo` (textbook strategies judged by
+  Compass Verify). Fix: haircut Sharpe no longer breaks on overwhelming evidence.
 - Paper record runs on GitHub: daily booking, an hourly live look during market hours, and a quarterly retrain.
 - **First real-data result.** The 25-ETF trend portfolio was judged once on the untouched last 30% of real data:
   Sharpe 1.28 and an 8.4% worst drawdown, against 60/40 at 0.90 and 10.5%, and SPY at 0.81 and 18.7%.
@@ -39,6 +42,7 @@ Notable changes, newest first.
   section, a full footer, and phone layouts for report and batch tables.
 
 ### Project
+- University outreach plan with templates (docs/customers/OUTREACH_UNIVERSITIES.md).
 - Repository cut down to the checker, the algorithm and the startup docs.
 - README rewritten with screenshots. CI is about 10× faster because it uses the runner's Chrome.
 - `npm run sync` keeps local research records.

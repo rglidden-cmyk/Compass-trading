@@ -16,7 +16,10 @@
     "sync": "node scripts/sync.mjs",
     "portfolio": "node scripts/portfolio.mjs",
     "paper": "node scripts/paper.mjs",
-    "robustness": "node scripts/robustness.mjs"
+    "robustness": "node scripts/robustness.mjs",
+    "data": "node scripts/data-report.mjs",
+    "backcast": "node scripts/backcast.mjs",
+    "zoo": "node scripts/zoo.mjs"
   },
   "engines": {
     "node": ">=22"

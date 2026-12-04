@@ -109,6 +109,9 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run portfolio` | The 25-ETF diversified trend portfolio: trained on the first 70% of dates, judged once on the last 30% against 60/40, equal weight and SPY. |
 | `npm run paper` | Forward paper record of the champion, challengers and benchmarks (runs automatically on GitHub every weekday once the Alpaca secrets are added). Hash-chained, never trades. `--check` verifies the chain; `--report` judges each book with Compass Verify; `--retrain` registers a quarterly retrained challenger. |
 | `npm run robustness` | Checks whether the champion sits on a plateau or a spike: 36 nearby settings, training dates only. A diagnostic: it never changes the champion. |
+| `npm run data` | Data report: coverage, gaps and bad prints for every ETF; with a free `TIINGO_API_KEY`, cross-checks Alpaca's single-exchange prices against consolidated ones. |
+| `npm run backcast` | A second one-time out-of-sample test: the frozen champion on the years *before* 2016 (Tiingo history, including 2008), which were never used to choose anything. |
+| `npm run zoo` | Runs ~16 textbook strategies (golden cross, MACD, RSI-2, turtle breakout, Faber…) through Compass Verify, each judged as one of 16 tries. `--long` uses Tiingo history. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
 
@@ -235,6 +238,7 @@ GitHub Actions runs both on every push, plus the Python client tests.
 | [CHANGELOG.md](CHANGELOG.md) | Notable changes by date |
 | [SECURITY.md](SECURITY.md) | Keys, data handling and how to report a problem |
 | [startup/](docs/startup/) | YC draft, buyer discovery, pricing, legal checklist |
+| [customers/OUTREACH_UNIVERSITIES.md](docs/customers/OUTREACH_UNIVERSITIES.md) | How to reach quant clubs, TAs and business schools, with templates |
 
 ## Licence
 

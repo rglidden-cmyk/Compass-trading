@@ -230,3 +230,9 @@ test('minimum backtest length: no edge can never be proven', () => {
   assert.equal(minBacktestYears(-0.4, 40), Infinity);
   assert.equal(minBacktestYears(0, 1), Infinity);
 });
+
+test('haircut Sharpe: overwhelming evidence keeps (almost) the whole Sharpe instead of breaking', async () => {
+  const { haircutSharpe } = await import('../stats.js');
+  const h = haircutSharpe(3, 40, 16);
+  assert.ok(Number.isFinite(h.sharpe) && h.sharpe <= 3 && h.sharpe > 2.5);
+});

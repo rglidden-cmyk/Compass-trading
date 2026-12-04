@@ -159,7 +159,8 @@ export function haircutSharpe(srAnnual, years, trials = 1) {
   const t = srAnnual * Math.sqrt(years);
   const p = 2 * (1 - normCdf(t));
   const pAdj = Math.min(1, Math.max(1, trials) * p);
-  const tAdj = pAdj >= 1 ? 0 : normInv(1 - pAdj / 2);
+  // A p-value that underflows to 0 means the evidence is overwhelming: the haircut is negligible.
+  const tAdj = pAdj >= 1 ? 0 : pAdj <= 0 ? t : Math.min(t, normInv(1 - pAdj / 2));
   const sr = Math.max(0, tAdj) / Math.sqrt(years);
   return { sharpe: sr, haircut: 1 - sr / srAnnual };
 }

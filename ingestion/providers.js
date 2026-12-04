@@ -13,6 +13,13 @@ export const REGISTRY = {
     auth: ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'], licence: 'Licensed to the account holder; redistribution restricted. See docs/startup/MARKET_ANALYSIS.md',
     docs: 'https://docs.alpaca.markets/docs/market-data',
   },
+  tiingo: {
+    name: 'Tiingo End-of-Day', kind: 'market', datasets: ['daily bars adjusted for splits and dividends'],
+    instruments: 'US equities, ETFs, mutual funds', geography: 'US', history: 'decades (from each fund\'s launch)',
+    live: 'end of day', rateLimit: 'free plan: per-hour and per-day request caps', auth: ['TIINGO_API_KEY'],
+    licence: 'Free plan for personal/internal use; redistribution restricted. Used only for research scripts, never stored in the repo.',
+    docs: 'https://www.tiingo.com/documentation/end-of-day',
+  },
   sec: {
     name: 'SEC EDGAR', kind: 'corporate', datasets: ['XBRL company facts', 'filing index'],
     instruments: 'US-listed companies that file with the SEC', geography: 'US', history: 'XBRL from about 2009',
