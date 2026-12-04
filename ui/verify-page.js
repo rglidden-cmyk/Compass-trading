@@ -425,6 +425,12 @@ async function loadOwnRecord() {
       <svg viewBox="0 0 ${W} ${H}" class="own-spark" aria-label="Paper equity curve of the champion${bm ? ' against 60/40' : ''}" role="img" preserveAspectRatio="none">${bm ? `<polyline class="bm" points="${pts(bm)}"/>` : ''}<polyline points="${pts(me)}"/></svg>
       <p class="own-big num">${pc(me.at(-1) - 1)}</p>
       <p class="muted small-note">${bm ? `60/40 over the same days: ${pc(bm.at(-1) - 1)}. ` : ''}${E.length - 1} trading days · ${Object.keys(paper.books || {}).length} books tracked side by side · each day chained to the last · paper only</p></div>`;
+    // Leaderboard: every book's total since it joined. Too early to mean anything for the first months; said so.
+    const lastE = E.at(-1), board = Object.entries(paper.books || {}).filter(([id]) => lastE.books?.[id]).map(([id, def]) => ({ id, label: def.label, eq: lastE.books[id].equity, since: def.since || paper.started, kind: def.kind }))
+      .sort((a, b) => b.eq - a.eq);
+    if (board.length > 2) html += `<div class="own-card own-board"><h3>All versions, side by side <span class="tag">${E.length - 1} days</span></h3>
+      <table><thead><tr><th>Version</th><th>Since</th><th class="n">Total</th></tr></thead><tbody>${board.map((b) => `<tr${b.id === 'champion' ? ' class="me"' : ''}><td>${esc(b.id)}${b.kind === 'fixed' ? ' <span class="muted">(benchmark)</span>' : ''}</td><td>${esc(b.since)}</td><td class="n">${pc(b.eq - 1)}</td></tr>`).join('')}</tbody></table>
+      <p class="muted small-note">Days, not years: rankings this early are mostly noise. Each version is judged by Compass Verify after 60+ days, counting every version as a try.</p></div>`;
   } else {
     html += `<div class="own-card"><h3>Forward paper record <span class="tag">starting</span></h3><p class="muted">The daily paper record begins after its first full trading day. The champion runs beside pre-registered challengers and benchmarks, and every day is committed to GitHub with a timestamp, so it can't be backfilled.</p></div>`;
   }

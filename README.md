@@ -169,6 +169,8 @@ the textbook rules (golden cross, MACD, RSI-2, turtle breakout, Faber timing, Bo
 "Verified" or "Promising". Reported Sharpe ratios of 0.40–0.93 fall to 0.00–0.41 after correcting for trying them all,
 and the best of them (RSI 30/70) was marked as trailing SPY. (In that first run buy and hold was also counted as a try; it is now the reference.)
 
+<img src="docs/img/zoo.png" alt="15 textbook strategies: Sharpe as reported versus after the luck correction" width="720">
+
 ### The forward paper record
 
 Because the holdout has been used, new ideas can't be judged on it. Instead they're **pre-registered** as challengers

@@ -39,6 +39,8 @@ Notable changes, newest first.
 - Fix: strategies with no edge were credited with "enough data".
 
 ### Website
+- "The textbook vs. reality" section with the real zoo result, and a side-by-side leaderboard of every paper-record
+  version (shown from the second recorded day).
 - Night editorial design with a 3D probability-surface hero, pointer tilt and a perspective word band.
 - "What it catches" gallery with one-click examples, a "We test ourselves" section with the real result, a research
   section, a full footer, and phone layouts for report and batch tables.

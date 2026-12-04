@@ -437,6 +437,7 @@ pre.code .c { color: var(--muted); }
 .own-spark polyline { fill: none; stroke: var(--good); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .own-spark polyline.bm { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .own-big { font-size: 2.5rem; letter-spacing: -.03em; color: var(--text); margin: var(--s3) 0 0; }
+.own-board { grid-column: 1 / -1; }
 @media (max-width: 860px) { .own-grid { grid-template-columns: 1fr; } }
 
 /* Prop-firm challenge */
@@ -470,3 +471,14 @@ pre.code .c { color: var(--muted); }
 .cert-flags .pill { margin: 2px 4px 2px 0; }
 @media (max-width: 640px) { .cert-grid { grid-template-columns: 1fr; } }
 @media print { .vtop { display: none; } .cert { border-color: #000; } }
+
+/* Textbook vs. reality */
+.zoo { border-top: 1px solid var(--line); padding: var(--s8) 0 var(--s6); scroll-margin-top: 88px; }
+.zoo-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.zoo-list li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) 8.5rem; gap: var(--s4); align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.z-name { color: var(--text2); font-size: .9375rem; }
+.z-bars { position: relative; height: 10px; background: var(--bg2); border-radius: 999px; overflow: hidden; }
+.z-bars i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.z-before { background: #3f3f46; } .z-after { background: var(--accent); }
+.z-num { text-align: right; color: var(--muted); font-size: .875rem; } .z-num b { color: var(--text); font-weight: 500; }
+@media (max-width: 640px) { .zoo-list li { grid-template-columns: 1fr auto; } .z-bars { grid-column: 1 / -1; grid-row: 2; } }
