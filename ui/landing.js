@@ -274,19 +274,39 @@ const onScroll = () => {
 addEventListener('scroll', () => { if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
 
-// ---------- 5. the stack: network and equity-path layers, the metal top, pinned explode, connectors ----------
+// ---------- 5. the stack: four machined plates (file, scanner, 40 tries, verdict), pinned explode, connectors ----------
 (() => {
-  let seed = 3; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const pts = Array.from({ length: 22 }, () => [20 + r() * 260, 20 + r() * 260]);
-  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#A6DAFF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
-  net += pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#DEF1FF"/>`).join('');
-  $('#net').innerHTML = net;
-  let maze = '<rect width="300" height="300" fill="#142E40"/>';
-  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#5598C8" stroke-opacity=".4"/>`;
-  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#B8E1FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.55}"/>`; }
-  $('#maze').innerHTML = maze;
+  let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const gs = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
+  // Layer 2: a scanner over 14 × 14 days of returns. Most cells are ordinary; three are flagged (a spike, a gap and a
+  // day that matches the market's own move), the kinds of problem the data checks look for. Illustration.
+  const N = 14, S = 300 / N; let scan = '<rect width="300" height="300" fill="#07121b"/>';
+  const flagged = { 31: 'spike', 96: 'gap', 158: 'same-day' };
+  for (let i = 0; i < N * N; i++) {
+    const x = (i % N) * S, y = Math.floor(i / N) * S, v = gs();
+    if (flagged[i] === 'gap') { scan += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(S - 4).toFixed(1)}" height="${(S - 4).toFixed(1)}" rx="2" fill="none" stroke="#FF9367" stroke-dasharray="3 2"/>`; continue; }
+    const a = Math.min(0.85, 0.12 + Math.abs(v) * 0.28), c = v >= 0 ? '120,199,255' : '255,147,103';
+    scan += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(S - 4).toFixed(1)}" height="${(S - 4).toFixed(1)}" rx="2" fill="rgba(${c},${(flagged[i] ? 0.95 : a).toFixed(2)})"/>`;
+    if (flagged[i]) scan += `<rect x="${(x - 1).toFixed(1)}" y="${(y - 1).toFixed(1)}" width="${(S + 2).toFixed(1)}" height="${(S + 2).toFixed(1)}" rx="4" fill="none" stroke="#FF6B5B" stroke-width="2" class="flag"/>`;
+  }
+  $('#scanSvg').innerHTML = scan;
+  // Layer 3: forty versions of a strategy with no edge at all. The luckiest is lit; the dashed line is where its
+  // result lands once all forty tries are counted. Illustration.
+  const paths = [];
+  for (let k = 0; k < 40; k++) { let y = 0; const p = [0]; for (let t = 1; t <= 60; t++) { y += gs() * 4; p.push(y); } paths.push(p); }
+  const best = paths.reduce((b, p, i) => (p.at(-1) > paths[b].at(-1) ? i : b), 0);
+  const lo = Math.min(...paths.flat()), hi = Math.max(...paths.flat()), Y = (v) => (270 - ((v - lo) / (hi - lo)) * 240).toFixed(1);
+  let fan = '<rect width="300" height="300" fill="#060a10"/>';
+  for (let i = 30; i < 300; i += 30) fan += `<path d="M${i} 0V300M0 ${i}H300" stroke="rgba(120,199,255,.08)"/>`;
+  paths.forEach((p, i) => { if (i === best) return; fan += `<path d="${p.map((v, t) => `${t ? 'L' : 'M'}${(15 + t * 4.5).toFixed(1)} ${Y(v)}`).join('')}" fill="none" stroke="rgba(120,199,255,.28)" stroke-width="1"/>`; });
+  const bp = paths[best];
+  fan += `<path d="${bp.map((v, t) => `${t ? 'L' : 'M'}${(15 + t * 4.5).toFixed(1)} ${Y(v)}`).join('')}" fill="none" stroke="#fff" stroke-width="2.4" class="best"/>`;
+  fan += `<circle cx="285" cy="${Y(bp.at(-1))}" r="4.5" fill="#fff"/><path d="M285 ${(+Y(bp.at(-1)) + 8).toFixed(1)}V${(+Y(0) - 8).toFixed(1)}" stroke="#FF9367" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M15 ${Y(0)}H285" stroke="#FF9367" stroke-width="1.2" stroke-dasharray="2 4"/><circle cx="285" cy="${Y(0)}" r="4" fill="#FF9367"/>`;
+  $('#fanSvg').innerHTML = fan;
+  // Thickness: every plate gets machined side slices under its face.
+  $$('#stack .slab:not(.s4)').forEach((el) => { for (let k = 1; k <= 7; k++) { const i = document.createElement('i'); i.className = 'ed'; i.style.transform = `translateZ(${(-k * 1.6).toFixed(1)}px)`; el.append(i); } });
 })();
-const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-in');
+const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-body');
 buildTile(slabTile, 'b', 10);
 const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null;
 const pinned = () => getComputedStyle($('.mx-how-stick')).position === 'sticky';
@@ -296,7 +316,8 @@ const drawWires = () => {
   wires.setAttribute('viewBox', `0 0 ${base.width.toFixed(0)} ${base.height.toFixed(0)}`);
   wires.innerHTML = $$('#layers li').map((li) => {
     const s = $(`.slab[data-k="${li.dataset.k}"]`, stack).getBoundingClientRect(), c = li.getBoundingClientRect();
-    const x1 = s.right - base.left - 6, y1 = s.top + s.height / 2 - base.top, x2 = c.left - base.left - 4, y2 = c.top + c.height / 2 - base.top, mx = (x1 + x2) / 2;
+    const left = c.left + c.width / 2 < s.left + s.width / 2; // cards sit on both sides of the stack
+    const x1 = (left ? s.left + s.width * 0.18 : s.right - s.width * 0.18) - base.left, y1 = s.top + s.height / 2 - base.top, x2 = (left ? c.right + 4 : c.left - 4) - base.left, y2 = c.top + Math.min(40, c.height / 2) - base.top, mx = (x1 + x2) / 2;
     return `<path class="${li.dataset.k === hotKey ? 'hot' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} C${mx.toFixed(1)} ${y1.toFixed(1)} ${mx.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.5"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.5"/>`;
   }).join('');
 };

@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: How It Works rebuilt
+- The four layers are now machined plates with real thickness, and each one shows its own job: the returns file with a
+  live cursor, a scanner sweeping a grid of daily returns with three problem days flagged, a fan of 40 tries with the
+  lucky best one lit and pulled back to the luck level, and the metal compass verdict on top. All illustration.
+- Title on top, layer cards alternate left and right with side-aware connectors; single column on phones. Scanner and
+  cursor stop under reduced motion and calm mode.
+
 ### Website: app pages share the personality
 - Every app page has its own bearing beside the breadcrumb (Overview 000° N, Strategies 072° E, Backtest 144° SE,
   Evidence 216° SW, Screening 288° W), a larger light title, and the hero's beam and dot-screen glow behind the header.

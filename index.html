@@ -103,31 +103,33 @@
     <section class="mx-how" aria-labelledby="howTitle" id="howSec">
       <div class="mx-how-stick">
         <div class="mx-how-in">
-          <div class="mx-stack" id="stack" aria-hidden="true">
-            <div class="slab s1" data-k="c1"><pre><b># your_returns.csv</b>
-date,return
+          <div class="mx-how-head">
+            <p class="mx-label"><b data-b="72"><i aria-hidden="true"></i>072° E</b> Four layers</p>
+            <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How It Works</h2>
+            <p class="mx-how-sub">From your file to a verdict, one layer at a time. Point at a layer to lift it out.</p>
+          </div>
+          <div class="mx-how-body">
+            <div class="mx-stack" id="stack" aria-hidden="true">
+              <div class="slab s1" data-k="c1"><div class="face"><div class="file-h"><i></i><i></i><i></i><span>your_returns.csv</span></div><pre>date,return
 2024-01-02,+0.0041
 2024-01-03,-0.0017
 2024-01-04,+0.0062
 2024-01-05,-0.0008
 2024-01-08,+0.0013
-…
-versions_tried: 40
-holdout_from: 2024-07-01</pre></div>
-            <div class="slab s2" data-k="c2"><svg viewBox="0 0 300 300" id="maze"></svg></div>
-            <div class="slab s3" data-k="c3"><svg viewBox="0 0 300 300" id="net"></svg></div>
-            <div class="slab s4" data-k="c4"><div class="cmp" id="slabTile"></div></div>
-          </div>
-          <svg class="mx-wires" id="wires" aria-hidden="true"></svg>
-          <div class="mx-how-side">
-            <p class="mx-label"><b data-b="72"><i aria-hidden="true"></i>072° E</b> Four layers</p>
-            <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How It Works</h2>
+2024-01-09,+0.0029
+<b>versions_tried: 40</b>
+<b>holdout_from: 2024-07-01</b><span class="caret"></span></pre></div></div>
+              <div class="slab s2" data-k="c2"><div class="face"><svg viewBox="0 0 300 300" id="scanSvg"></svg><span class="scanline"></span></div></div>
+              <div class="slab s3" data-k="c3"><div class="face"><svg viewBox="0 0 300 300" id="fanSvg"></svg></div></div>
+              <div class="slab s4" data-k="c4"><div class="cmp" id="slabTile"></div></div>
+            </div>
             <ol class="mx-call" id="layers" aria-label="The four layers, top to bottom">
-              <li class="c4" data-k="c4"><span class="mx-ln">Layer 4</span><b>Verdict</b><span>Verified, promising, unproven or likely overfit, with a 0–100 score and the reasons.</span></li>
-              <li class="c3" data-k="c3"><span class="mx-ln">Layer 3</span><b>Luck correction</b><span>Every version tried is counted, so the best of many is not mistaken for skill.</span></li>
-              <li class="c2" data-k="c2"><span class="mx-ln">Layer 2</span><b>Data and look-ahead checks</b><span>Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></li>
-              <li class="c1" data-k="c1"><span class="mx-ln">Layer 1</span><b>Your returns</b><span>A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></li>
+              <li class="c4" data-k="c4"><span class="mx-ln"><em>Layer 4</em><strong>Verdict</strong></span><b>A straight answer.</b><span class="dt">Verified, promising, unproven or likely overfit, with a 0–100 score and every reason listed.</span></li>
+              <li class="c3" data-k="c3"><span class="mx-ln"><em>Layer 3</em><strong>Luck correction</strong></span><b>The best of 40 is not skill.</b><span class="dt">Every version tried is counted, and the Sharpe ratio is cut to what luck alone would not produce.</span></li>
+              <li class="c2" data-k="c2"><span class="mx-ln"><em>Layer 2</em><strong>Data checks</strong></span><b>Find what a backtest hides.</b><span class="dt">Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></li>
+              <li class="c1" data-k="c1"><span class="mx-ln"><em>Layer 1</em><strong>Your returns</strong></span><b>Start with what you have.</b><span class="dt">A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></li>
             </ol>
+            <svg class="mx-wires" id="wires" aria-hidden="true"></svg>
           </div>
         </div>
       </div>
