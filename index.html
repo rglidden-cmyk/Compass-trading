@@ -114,25 +114,33 @@ holdout_from: 2024-07-01</pre></div>
     <!-- Features -->
     <section class="mx-sec" aria-labelledby="featTitle">
       <h2 id="featTitle" class="mx-h2" data-scramble-on-view>Catch What Backtests Hide.</h2>
+      <p class="mx-sub">Every card below runs the real Compass engine in your browser. Try them.</p>
       <div class="mx-feats">
-        <article class="mx-f wide"><h3>Screens 30 traders in seconds</h3><div class="mx-f-viz"><span class="mx-chip">Batch</span><span class="mx-big" id="speed">~2s</span><span class="mx-chip">Ranked</span><span class="mx-chip">Exported</span></div><p>Up to 200 strategies at once, ranked by verdict, with every reason shown.</p></article>
-        <article class="mx-f"><h3>What a report holds</h3><pre class="mx-json">{
-  "verdict": "Likely overfit",
-  "score": 15,
-  "sharpe": 0.75,
-  "afterTries": 0.11,
-  "flags": ["drawdown-shallow"]
-}</pre><p>Example output for a sample strategy tried 40 times.</p></article>
-        <article class="mx-f"><h3>Works with your files</h3><p>Returns CSVs, equity curves, and trade logs from MetaTrader 4 and 5, NinjaTrader and broker exports. Commission and swap are included.</p></article>
-        <article class="mx-f"><h3>Prop challenge replays</h3><div class="mx-bars" aria-hidden="true"><i style="height:62%"></i><i style="height:48%"></i><i style="height:71%"></i><i style="height:35%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:44%"></i><i style="height:66%"></i></div><p>2,000 replays of a strategy's own returns through your target, daily limit and drawdown rules.</p></article>
-        <article class="mx-f wide"><h3>Stays on this machine</h3><div class="mx-split"><div><span class="mx-chip">Stays in your browser</span><pre class="mx-json">date,return
+        <article class="mx-f wide t3d"><h3>Screen 30 traders, live</h3>
+          <div class="mx-f-viz mx-run"><button type="button" class="mx-btn" id="runBatch">Run 30 now <span aria-hidden="true">›</span></button><span class="mx-big" id="speed" aria-live="polite">–</span><div class="mx-vbar" id="vbar" aria-hidden="true"></div></div>
+          <ol class="mx-top" id="topList" aria-live="polite"></ol>
+          <p>30 <span class="sim">simulated</span> applicants, each checked for luck, look-ahead and data problems, then ranked. Up to 200 at once on the Screening page.</p></article>
+        <article class="mx-f t3d"><h3>What a report holds</h3>
+          <div class="mx-seg" role="group" aria-label="Sample strategy" id="sampleSeg"><button type="button" data-s="honest" aria-pressed="true">Steady</button><button type="button" data-s="overfit" aria-pressed="false">Best of 40</button><button type="button" data-s="peek" aria-pressed="false">Peeks</button><button type="button" data-s="martingale" aria-pressed="false">Martingale</button></div>
+          <pre class="mx-json" id="repJson" aria-live="polite">…</pre><p>Real output for a <span class="sim">simulated</span> sample strategy.</p></article>
+        <article class="mx-f t3d"><h3>Works with your files</h3><div class="mx-fmt"><span class="mx-chip">Returns CSV</span><span class="mx-chip">Equity curve</span><span class="mx-chip">MT4</span><span class="mx-chip">MT5</span><span class="mx-chip">NinjaTrader</span><span class="mx-chip">Broker export</span></div><p>Commission and swap are included, and you set the account size. Drop a file on the Screening page.</p><a class="mx-link" href="/screen.html">Open screening ›</a></article>
+        <article class="mx-f t3d"><h3>Prop challenge replays</h3>
+          <div class="mx-chal" id="chalBars" aria-live="polite"></div>
+          <label class="mx-range">Profit target <input type="range" id="cTarget" min="4" max="20" step="1" value="10"><output id="cTargetOut">10%</output></label>
+          <label class="mx-range">Max loss <input type="range" id="cLoss" min="4" max="20" step="1" value="10"><output id="cLossOut">10%</output></label>
+          <p>Pass and breach odds at four position sizes, from 1,000 replays each of a <span class="sim">simulated</span> strategy.</p></article>
+        <article class="mx-f t3d"><h3>The luck correction</h3>
+          <div class="mx-luck"><div class="mx-luck-row"><span>Reported</span><i style="width:100%"></i><b>1.00</b></div><div class="mx-luck-row"><span>After tries</span><i id="luckBar" style="width:100%"></i><b id="luckVal">1.00</b></div></div>
+          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="1"><output id="luckNOut">1</output></label>
+          <p>A Sharpe ratio of 1.0 over 5 years, and what is left of it as the number of versions tried grows.</p></article>
+        <article class="mx-f wide t3d"><h3>Stays on this machine</h3><div class="mx-split"><div><span class="mx-chip">Stays in your browser</span><pre class="mx-json">date,return
 2024-01-02,0.0041
 2024-01-03,-0.0017
 …</pre></div><div><span class="mx-chip">Leaves only if you ask</span><pre class="mx-json">{ "certificate": "signed",
   "verdict": "Promising" }</pre></div></div><p>No uploads, no analytics, no cookies. A signed certificate is created only when you ask for one.</p></article>
-        <article class="mx-f"><h3>A record nobody can rewrite</h3><pre class="mx-json">day 1  a3f9…  ← genesis
-day 2  7c21…  ← chained
-day 3  e0b4…  ← chained</pre><p>Track a strategy forward; each new day is chained to the last.</p></article>
+        <article class="mx-f t3d"><h3>A record nobody can rewrite</h3><pre class="mx-json mx-chain" id="chain" aria-live="polite"></pre>
+          <div class="mx-row"><button type="button" class="mx-btn ghost sm" id="chainAdd">Add a day</button><button type="button" class="mx-btn ghost sm" id="chainTamper">Edit day 2</button></div>
+          <p>Each day is hashed together with the one before. Change any past day and the chain shows it.</p></article>
       </div>
     </section>
 

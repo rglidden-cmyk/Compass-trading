@@ -41,6 +41,10 @@ with sync_playwright() as p:
     assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
     page.click(".mx-show"); assert page.is_visible("#a1")
     page.click("#st-1"); assert "npm start" in page.inner_text("#termBody")
+    page.click("#runBatch"); page.wait_for_selector("#topList li.sum", timeout=30000)
+    assert "of 30 pass" in page.inner_text("#topList")
+    page.click("#chainTamper"); wait(page, "document.querySelector('#chain').innerText.includes('broken')")
+    page.fill("#luckN", "100"); page.dispatch_event("#luckN", "input"); assert page.inner_text("#luckVal") != "1.00"
     page.click(".mx-ai-row:nth-child(2) > button"); assert page.is_visible("#w1") and page.is_hidden("#w0")
 
     # Command palette: Ctrl+K, search, Enter navigates.
