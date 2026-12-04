@@ -116,11 +116,44 @@ tabs.forEach((b, i) => { b.addEventListener('click', () => showStep(i)); b.addEv
 $('#copyTerm').addEventListener('click', () => copy(STEPS[tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true')].cmd));
 showStep(0);
 
-// ---------- carousel ----------
-const track = $('#carTrack'), cards = [...track.children]; let ci = 0;
-const go = (i) => { ci = (i + cards.length) % cards.length; track.scrollTo({ left: cards[ci].offsetLeft - track.offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); $('#carCount').textContent = `${String(ci + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`; };
-$('#carPrev').addEventListener('click', () => go(ci - 1)); $('#carNext').addEventListener('click', () => go(ci + 1));
-track.addEventListener('scroll', () => { const i = Math.round((track.scrollLeft) / (cards[1].offsetLeft - cards[0].offsetLeft)); if (i !== ci && i >= 0 && i < cards.length) { ci = i; $('#carCount').textContent = `${String(ci + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`; } }, { passive: true });
+// ---------- accordion: who it's for ----------
+document.querySelectorAll('.mx-ai-row > button').forEach((b) => b.addEventListener('click', () => {
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  document.querySelectorAll('.mx-ai-row > button').forEach((x) => { x.setAttribute('aria-expanded', 'false'); x.parentElement.classList.remove('open'); x.querySelector('.pl').textContent = '+'; document.getElementById(x.getAttribute('aria-controls')).hidden = true; });
+  if (open) { b.setAttribute('aria-expanded', 'true'); b.parentElement.classList.add('open'); b.querySelector('.pl').textContent = '−'; document.getElementById(b.getAttribute('aria-controls')).hidden = false; }
+}));
+
+// ---------- 3D stack layers: a network and a grid of equity paths ----------
+(() => {
+  let seed = 3; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const pts = Array.from({ length: 22 }, () => [20 + r() * 260, 20 + r() * 260]);
+  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#B9A6FF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
+  net += pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#E6DEFF"/>`).join('');
+  $('#net').innerHTML = net;
+  let maze = '<rect width="300" height="300" fill="#2a1d55"/>';
+  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#6b55c8" stroke-opacity=".45"/>`;
+  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#C9B8FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.6}"/>`; }
+  $('#maze').innerHTML = maze;
+})();
+
+// ---------- scroll-driven motion: silver tile turns, stack explodes, headings unscramble ----------
+const tile = $('#tile'), tileSec = $('#tileSec'), stack = $('#stack'), how = $('#howSec');
+const prog = (el) => { const r = el.getBoundingClientRect(), vh = innerHeight; return Math.max(0, Math.min(1, (vh - r.top) / (r.height + vh))); };
+let ticking = false;
+const onScroll = () => {
+  ticking = false;
+  if (calm()) { tile.style.transform = ''; stack.style.setProperty('--gap', '70px'); return; }
+  const p = prog(tileSec);
+  tile.style.transform = `rotateX(${(0.5 - p) * 50}deg) rotateY(${(p - 0.5) * 70}deg) scale(${0.82 + Math.sin(p * Math.PI) * 0.28})`;
+  const q = prog(how);
+  stack.style.setProperty("--gap", `${30 + Math.min(1, Math.max(0, (q - 0.1) / 0.4)) * 95}px`);
+};
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+onScroll();
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); io.unobserve(e.target); } }), { threshold: 0.6 });
+  document.querySelectorAll('[data-scramble-on-view]').forEach((h) => io.observe(h));
+}
 
 // ---------- FAQ ----------
 document.querySelectorAll('.mx-show').forEach((b) => b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); document.getElementById(b.getAttribute('aria-controls')).hidden = !open; b.innerHTML = open ? 'Hide answer <span aria-hidden="true">−</span>' : 'Show answer <span aria-hidden="true">+</span>'; }));

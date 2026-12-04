@@ -31,14 +31,19 @@
       </div>
     </section>
 
-    <!-- Logo panel + scroll cue -->
-    <section class="mx-logo-sec" aria-label="Compass">
-      <div class="mx-logo-panel" aria-hidden="true">
-        <span class="g g1">+×#0@</span><span class="g g2">%$#</span><span class="g g3">#=@</span><span class="g g4">0#%</span><span class="g g5">+-×</span><span class="g g6">×$0</span><span class="g g7">0$$</span><span class="g g8">@#%</span>
-        <svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E7C3A8"/><stop offset="1" stop-color="#9D87FF"/></linearGradient></defs><circle cx="60" cy="60" r="44" fill="none" stroke="url(#lg)" stroke-width="1.2"/><path d="M60 14 69 60 60 106 51 60Z" fill="none" stroke="url(#lg)" stroke-width="1.2"/><path d="M60 60 69 60 60 106Z" fill="url(#lg)" opacity=".25"/></svg>
-        <i class="h h1"></i><i class="h h2"></i><i class="h h3"></i><i class="h h4"></i>
+    <!-- Silver tile, turns with scroll -->
+    <section class="mx-tile-sec" aria-label="Compass" id="tileSec">
+      <div class="mx-tile-stick">
+        <div class="mx-tile" id="tile" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><defs>
+            <linearGradient id="cut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d7f86"/><stop offset=".55" stop-color="#c9cbd1"/><stop offset="1" stop-color="#f3f3f5"/></linearGradient>
+            <linearGradient id="cut2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c6e75"/><stop offset="1" stop-color="#d9dadf"/></linearGradient></defs>
+            <circle cx="60" cy="60" r="42" fill="none" stroke="url(#cut2)" stroke-width="7"/>
+            <path d="M60 14 70 60 60 106 50 60Z" fill="url(#cut)"/><path d="M60 60 70 60 60 106Z" fill="#8a8c93"/>
+            <circle cx="60" cy="60" r="4.5" fill="#e9e9ec" stroke="#8a8c93"/></svg>
+        </div>
+        <p class="mx-scroll">Scroll to continue</p>
       </div>
-      <p class="mx-scroll">Scroll to continue</p>
     </section>
 
     <!-- Film -->
@@ -60,20 +65,36 @@
       <p class="mx-sub">Drop in returns or a trade log. Compass counts every version that was tried, looks for leaks from the future, charges realistic costs, and replays a prop-firm challenge, all in your browser.</p>
     </section>
 
-    <!-- How it works: layers -->
-    <section class="mx-sec" aria-labelledby="howTitle">
-      <h2 id="howTitle" class="mx-h2">How It Works</h2>
-      <div class="mx-layers" role="list">
-        <div class="mx-layer l4" role="listitem"><span class="mx-ln">Layer 4</span><b>Verdict</b><span>Verified, promising, unproven or likely overfit, with a 0–100 score and the reasons.</span></div>
-        <div class="mx-layer l3" role="listitem"><span class="mx-ln">Layer 3</span><b>Luck correction</b><span>Every version tried is counted, so the best of many is not mistaken for skill.</span></div>
-        <div class="mx-layer l2" role="listitem"><span class="mx-ln">Layer 2</span><b>Data and look-ahead checks</b><span>Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></div>
-        <div class="mx-layer l1" role="listitem"><span class="mx-ln">Layer 1</span><b>Your returns</b><span>A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></div>
+    <!-- How it works: exploded stack -->
+    <section class="mx-sec mx-how" aria-labelledby="howTitle" id="howSec">
+      <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How It Works</h2>
+      <div class="mx-stack-wrap">
+        <div class="mx-stack" id="stack" aria-hidden="true">
+          <div class="slab s4"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke="#8a8c93" stroke-width="6"/><path d="M60 18 69 60 60 102 51 60Z" fill="#9b9da4"/></svg></div>
+          <div class="slab s3"><svg viewBox="0 0 300 300" id="net"></svg></div>
+          <div class="slab s2"><svg viewBox="0 0 300 300" id="maze"></svg></div>
+          <div class="slab s1"><pre>date,return
+2024-01-02,+0.0041
+2024-01-03,-0.0017
+2024-01-04,+0.0062
+2024-01-05,-0.0008
+2024-01-08,+0.0013
+…
+versions_tried: 40
+holdout_from: 2024-07-01</pre></div>
+        </div>
+        <ol class="mx-call" aria-label="Layers">
+          <li class="c4"><span class="mx-ln">Layer 4</span><b>Verdict</b><span>Verified, promising, unproven or likely overfit, with a 0–100 score and the reasons.</span></li>
+          <li class="c3"><span class="mx-ln">Layer 3</span><b>Luck correction</b><span>Every version tried is counted, so the best of many is not mistaken for skill.</span></li>
+          <li class="c2"><span class="mx-ln">Layer 2</span><b>Data and look-ahead checks</b><span>Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></li>
+          <li class="c1"><span class="mx-ln">Layer 1</span><b>Your returns</b><span>A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></li>
+        </ol>
       </div>
     </section>
 
     <!-- Three steps -->
     <section class="mx-sec" aria-labelledby="stepsTitle">
-      <h2 id="stepsTitle" class="mx-h2">Set Up In Three Steps.</h2>
+      <h2 id="stepsTitle" class="mx-h2" data-scramble-on-view>Set Up In Three Steps.</h2>
       <div class="mx-tabs" role="tablist" aria-label="Setup steps">
         <button type="button" role="tab" id="st-0" aria-controls="sp" aria-selected="true">Install</button>
         <button type="button" role="tab" id="st-1" aria-controls="sp" aria-selected="false" tabindex="-1">Run</button>
@@ -92,7 +113,7 @@
 
     <!-- Features -->
     <section class="mx-sec" aria-labelledby="featTitle">
-      <h2 id="featTitle" class="mx-h2">Catch What Backtests Hide.</h2>
+      <h2 id="featTitle" class="mx-h2" data-scramble-on-view>Catch What Backtests Hide.</h2>
       <div class="mx-feats">
         <article class="mx-f wide"><h3>Screens 30 traders in seconds</h3><div class="mx-f-viz"><span class="mx-chip">Batch</span><span class="mx-big" id="speed">~2s</span><span class="mx-chip">Ranked</span><span class="mx-chip">Exported</span></div><p>Up to 200 strategies at once, ranked by verdict, with every reason shown.</p></article>
         <article class="mx-f"><h3>What a report holds</h3><pre class="mx-json">{
@@ -117,30 +138,28 @@ day 3  e0b4…  ← chained</pre><p>Track a strategy forward; each new day is ch
 
     <!-- Carousel -->
     <section class="mx-sec" aria-labelledby="whoTitle">
-      <h2 id="whoTitle" class="mx-h2">One Check For Every Kind Of Desk.</h2>
-      <div class="mx-car" id="car" role="region" aria-label="Who it is for">
-        <div class="mx-car-track" id="carTrack">
-          <article class="mx-cc"><span class="mx-n">Prop firms</span><h3>Fund skill, not luck</h3><p>Screen every applicant's track record before the challenge, not after the payout.</p></article>
-          <article class="mx-cc"><span class="mx-n">Strategy marketplaces</span><h3>List what holds up</h3><p>Show a signed verdict beside every listing so buyers can trust the numbers.</p></article>
-          <article class="mx-cc"><span class="mx-n">Copy-trading apps</span><h3>Protect followers</h3><p>Flag martingale and tail-risk profiles before people copy them.</p></article>
-          <article class="mx-cc"><span class="mx-n">Trading communities</span><h3>Settle arguments</h3><p>One honest standard for every backtest posted in the group.</p></article>
-          <article class="mx-cc"><span class="mx-n">Students and quant clubs</span><h3>Learn the right habits</h3><p>See how much of a result survives once every try is counted.</p></article>
-          <article class="mx-cc"><span class="mx-n">Your own backtest</span><h3>Know before you trade</h3><p>Free, private, and in your browser.</p></article>
-        </div>
-        <div class="mx-car-nav"><button type="button" class="mx-round" id="carPrev" aria-label="Previous">‹</button><span class="mx-count" id="carCount" aria-live="polite">01 / 06</span><button type="button" class="mx-round" id="carNext" aria-label="Next">›</button></div>
+      <h2 id="whoTitle" class="mx-h2" data-scramble-on-view>One Check For Every Kind Of Desk.</h2>
+      <p class="mx-sub">For anyone deciding whether a trading record shows skill.</p>
+      <div class="mx-acc" id="acc">
+        <div class="mx-ai-row open"><button type="button" aria-expanded="true" aria-controls="w0"><span>Prop firms</span><span aria-hidden="true" class="pl">−</span></button><p id="w0">Screen every applicant's track record before the challenge, not after the payout. Batch-check up to 200 at once with your own pass rules.</p></div>
+        <div class="mx-ai-row"><button type="button" aria-expanded="false" aria-controls="w1"><span>Strategy marketplaces</span><span aria-hidden="true" class="pl">+</span></button><p id="w1" hidden>Show a signed verdict beside every listing so buyers can trust the numbers, and refresh it as live results come in.</p></div>
+        <div class="mx-ai-row"><button type="button" aria-expanded="false" aria-controls="w2"><span>Copy-trading apps</span><span aria-hidden="true" class="pl">+</span></button><p id="w2" hidden>Flag martingale and tail-risk profiles before people copy them, and track leaders forward in a record nobody can edit.</p></div>
+        <div class="mx-ai-row"><button type="button" aria-expanded="false" aria-controls="w3"><span>Trading communities</span><span aria-hidden="true" class="pl">+</span></button><p id="w3" hidden>One honest standard for every backtest posted in the group, free and in the browser.</p></div>
+        <div class="mx-ai-row"><button type="button" aria-expanded="false" aria-controls="w4"><span>Students and quant clubs</span><span aria-hidden="true" class="pl">+</span></button><p id="w4" hidden>See how much of a result survives once every try is counted. Good habits before real money.</p></div>
+        <div class="mx-ai-row"><button type="button" aria-expanded="false" aria-controls="w5"><span>Your own backtest</span><span aria-hidden="true" class="pl">+</span></button><p id="w5" hidden>Free, private, and in your browser. Find out before you trade it.</p></div>
       </div>
     </section>
 
     <!-- Own results (instead of customer case studies) -->
     <section class="mx-sec" aria-labelledby="caseTitle">
-      <h2 id="caseTitle" class="mx-h2">Tested On Our Own Algorithm First.</h2>
+      <h2 id="caseTitle" class="mx-h2" data-scramble-on-view>Tested On Our Own Algorithm First.</h2>
       <p class="mx-sub">Each test ran once, on data the algorithm never saw. Good results and bad.</p>
       <div class="mx-cases" id="cases"></div>
     </section>
 
     <!-- Research findings (instead of testimonials) -->
     <section class="mx-sec" aria-labelledby="saysTitle">
-      <h2 id="saysTitle" class="mx-h2">What The Research Says.</h2>
+      <h2 id="saysTitle" class="mx-h2" data-scramble-on-view>What The Research Says.</h2>
       <div class="mx-quotes">
         <figure class="mx-q"><blockquote>The more versions you try, the higher the Sharpe ratio pure chance will hand you. The bar has to rise with every try.</blockquote><figcaption><b>Bailey &amp; López de Prado</b><span>The Deflated Sharpe Ratio, 2014 (paraphrased)</span></figcaption></figure>
         <figure class="mx-q"><blockquote>Hundreds of published factors were found by searching; most would fail a threshold that accounts for the search.</blockquote><figcaption><b>Harvey, Liu &amp; Zhu</b><span>…and the Cross-Section of Expected Returns, 2016 (paraphrased)</span></figcaption></figure>
@@ -152,14 +171,14 @@ day 3  e0b4…  ← chained</pre><p>Track a strategy forward; each new day is ch
 
     <!-- Benchmarks -->
     <section class="mx-sec" aria-labelledby="benchTitle">
-      <h2 id="benchTitle" class="mx-h2">Benchmarks</h2>
+      <h2 id="benchTitle" class="mx-h2" data-scramble-on-view>Benchmarks</h2>
       <div class="mx-bench" id="bench"></div>
       <p style="margin-top:28px"><a class="mx-btn" href="https://github.com/rglidden-cmyk/Compass-trading/blob/main/docs/VERIFY_METHOD.md">Read the method <span aria-hidden="true">›</span></a></p>
     </section>
 
     <!-- FAQ -->
     <section class="mx-sec" aria-labelledby="faqTitle">
-      <h2 id="faqTitle" class="mx-h2">Frequently Asked Questions</h2>
+      <h2 id="faqTitle" class="mx-h2" data-scramble-on-view>Frequently Asked Questions</h2>
       <div class="mx-faq" id="faq">
         <div class="mx-fq"><h3>Is my data uploaded anywhere?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a1">Show answer <span aria-hidden="true">+</span></button><p id="a1" hidden>No. Checks run in your browser. Nothing is sent unless you ask for a signed certificate, and even then nothing is stored.</p></div>
         <div class="mx-fq"><h3>Who is it for?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a2">Show answer <span aria-hidden="true">+</span></button><p id="a2" hidden>Prop firms, strategy marketplaces, copy-trading apps and trading communities that need to know which traders have real skill. Anyone can check their own backtest free.</p></div>
