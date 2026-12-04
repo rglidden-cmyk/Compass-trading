@@ -37,7 +37,7 @@ const TYPES = {
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json']);
 /** The only JSON files served: Compass's own published research records (shown on the page). */
-const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json']);
+const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json', 'research/zoo.json', 'research/universe.json', 'research/universe-crosscheck.json']);
 
 /**
  * Only these public files are ever served: known asset types, no dot-paths (.env, .git), and nothing from
@@ -64,6 +64,7 @@ const cacheFor = (file) => (file.includes(`${sep}vendor${sep}`) ? 'public, max-a
 export async function loadRoutes() {
   return {
     '/api/verify': (await import('./api/verify.js')).default,
+    '/api/market': (await import('./api/market.js')).default,
   };
 }
 

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#090B0F" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <title>Backtest · Compass</title>
+  <meta name="description" content="Run any Compass version on real daily data with the research engine: equity, drawdown, monthly returns, rolling risk, exposure, turnover, rebalances and full reproducibility details." />
+  <link rel="preload" href="/vendor/fonts/plus-jakarta-sans-var.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/verify.css" />
+  <script type="module" src="/ui/backtest.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="top" id="top"></header>
+  <main id="main" class="page">
+    <div class="page-head">
+      <div>
+        <div class="crumbs">Research / Backtest</div>
+        <h1>Backtesting workspace</h1>
+        <p>Run any version on real daily data with the same engine the research scripts use. In-sample and out-of-sample periods are always reported separately. Runs here are exploration: they are not recorded and are not evidence.</p>
+      </div>
+      <div class="status" id="btStatus"></div>
+    </div>
+    <div class="grid g-side">
+      <form class="card" id="cfg" style="align-self:start" aria-labelledby="cfgT">
+        <div class="card-h"><h2 id="cfgT">Configuration</h2></div>
+        <div class="card-b stack" style="display:grid;gap:12px">
+          <label class="field">Version <select name="v" id="vSel"></select></label>
+          <label class="field">Starting capital <input name="capital" type="number" min="1000" step="1000" value="100000"></label>
+          <label class="field">Benchmark <select name="bench"><option value="60-40">60/40 (SPY / IEF)</option><option value="SPY">SPY</option><option value="ew">Equal weight of the universe</option></select></label>
+          <label class="field">Transaction cost per trade (bps) <input name="cost" type="number" min="0" max="100" step="0.5" value="5"></label>
+          <label class="field">Extra slippage (bps) <input name="slip" type="number" min="0" max="100" step="0.5" value="0"></label>
+          <div><div class="small-note" style="margin:0 0 6px">Fixed by the version</div><dl class="kv" id="fixed" style="font-size:.75rem"></dl></div>
+          <button class="btn primary" type="submit" id="runBtn">Run backtest</button>
+          <p class="small-note" style="margin:0">In-sample is the first 70% of dates, out-of-sample the last 30%: the same split used to choose the champion.</p>
+        </div>
+      </form>
+      <div id="out" class="stack" style="min-width:0"><div class="card"><div class="unavail" style="min-height:360px"><strong>Choose a version and run</strong><p>The backtest runs in your browser on daily bars for the 25-ETF research universe from this server's data provider.</p></div></div></div>
+    </div>
+  </main>
+  <footer class="footer" id="foot"></footer>
+</body>
+</html>

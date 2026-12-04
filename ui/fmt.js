@@ -1,0 +1,76 @@
+// Formatting and small shared helpers. Numbers use fixed precision and an explicit sign where direction matters,
+// so colour is never the only cue.
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+export const num = (x, d = 2) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+export const pct = (x, d = 1) => (fin(x) ? `${(x * 100).toFixed(d)}%` : '—');
+export const spct = (x, d = 1) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(d)}%` : '—');
+export const snum = (x, d = 2) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}` : '—');
+export const tone = (x) => (!fin(x) || x === 0 ? '' : x > 0 ? 'pos' : 'neg');
+export const price = (x) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: x < 10 ? 4 : 2 }) : '—');
+export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** GET JSON from this site. Returns null on any failure (callers show an unavailable state). */
+export async function getJSON(url) {
+  try { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) return null; return await r.json(); } catch { return null; }
+}
+
+const cache = new Map();
+/** The published research records (each fetched once per page). */
+export function records() {
+  if (!cache.has('rec')) cache.set('rec', Promise.all([getJSON('/research/holdouts.json'), getJSON('/research/paper.json'), getJSON('/research/zoo.json'), getJSON('/research/universe.json'), getJSON('/research/universe-crosscheck.json')])
+    .then(([holdouts, paper, zoo, universe, crossUniverse]) => {
+      const runs = holdouts?.runs || [];
+      const pick = (t) => runs.filter((r) => r.type === t && !r.forced).at(-1) || null;
+      return { holdouts, paper, zoo, universe, crossUniverse, portfolio: pick('portfolio'), backcast: pick('backcast'), crosscheck: pick('crosscheck') };
+    }));
+  return cache.get('rec');
+}
+
+/** Market data status from this server: { connected, provider } or { connected: false, reason }. */
+export function marketStatus() {
+  if (!cache.has('ms')) cache.set('ms', getJSON('/api/market?fn=status').then((s) => s || { connected: false, reason: 'No market-data service on this server.' }));
+  return cache.get('ms');
+}
+
+/** Daily bars from the server's provider. Returns { bars, demo, provenance } or null. Never invents data. */
+export async function bars(symbol, range = '5Y', adj = 'all') {
+  const key = `b:${symbol}:${range}:${adj}`;
+  if (!cache.has(key)) cache.set(key, getJSON(`/api/market?fn=bars&symbol=${encodeURIComponent(symbol)}&range=${range}&adj=${adj}`));
+  return cache.get(key);
+}
+
+export function toast(msg) {
+  let t = document.getElementById('vtoast');
+  if (!t) { t = document.createElement('div'); t.id = 'vtoast'; t.className = 'vtoast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200);
+}
+
+export function download(name, text, type = 'text/plain') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Read a CSS custom property (for canvas drawing in the same colours as the CSS). */
+export function cssVar(name, fallback) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+/** Make a table sortable by clicking headers with data-sort="key"; rows supply values via getter(row, key). */
+export function sortable(table, rows, getter, render) {
+  let key = null, dir = 1;
+  table.addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-sort]'); if (!th) return;
+    const k = th.dataset.sort; dir = key === k ? -dir : (th.classList.contains('n') ? -1 : 1); key = k;
+    rows.sort((a, b) => { const x = getter(a, k), y = getter(b, k); return (x == null) - (y == null) || (x < y ? -dir : x > y ? dir : 0); });
+    table.querySelectorAll('th[data-sort]').forEach((h) => h.setAttribute('aria-sort', h === th ? (dir > 0 ? 'ascending' : 'descending') : 'none'));
+    render();
+  });
+  table.querySelectorAll('th[data-sort]').forEach((h) => { h.tabIndex = 0; h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); h.click(); } }); });
+}

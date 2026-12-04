@@ -39,10 +39,12 @@ with sync_playwright() as p:
     for scheme in ("dark", "light"):
         ctx = b.new_context(bypass_csp=True, color_scheme=scheme, viewport={"width": 1366, "height": 900})
         page = ctx.new_page()
-        page.goto(BASE + "/", wait_until="networkidle")
+        for pg, ready in (("/", "window.__landingReady === true"), ("/overview.html", "window.__pageReady === true"), ("/markets.html", "window.__pageReady === true"), ("/lab.html", "window.__pageReady === true"), ("/backtest.html", "window.__pageReady === true"), ("/evidence.html", "window.__pageReady === true"), ("/math.html", "window.__pageReady === true")):
+            page.goto(BASE + pg, wait_until="networkidle"); wait(page, ready); audit(page, f"{scheme}{pg}")
+        page.goto(BASE + "/screen.html", wait_until="networkidle")
         wait(page, "window.__verifyReady === true")
-        audit(page, f"{scheme}/landing")
-        page.click("[data-sample=honest]"); wait(page, "!!document.querySelector('#result1 [data-verdict]')")
+        audit(page, f"{scheme}/screen")
+        page.click(".samples [data-sample=honest]"); wait(page, "!!document.querySelector('#result1 [data-verdict]')")
         audit(page, f"{scheme}/report")
         page.click("#result1 [data-act=register]"); wait(page, "!!document.querySelector('#trackList [data-track]')")
         page.click("#sampleBatch"); wait(page, "document.querySelectorAll('#result2 tbody tr').length === 30")

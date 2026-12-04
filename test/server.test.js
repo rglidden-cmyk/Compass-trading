@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { publicFile } from '../server.js';
 
-test('publicFile: serves the page and the two research records, nothing private', () => {
+test('publicFile: serves the pages and the published research records, nothing private', () => {
   assert.ok(publicFile('/'));
-  assert.ok(publicFile('/research/holdouts.json'));
-  assert.ok(publicFile('/research/paper.json'));
-  for (const bad of ['/package.json', '/research/trials.json', '/research/universe.json', '/.env', '/api/verify.js', '/test/x.js', '/../etc/passwd', '/research/%2e%2e/package.json', '/server.js'])
+  for (const ok of ['/screen.html', '/research/holdouts.json', '/research/paper.json', '/research/zoo.json', '/research/universe.json', '/research/universe-crosscheck.json']) assert.ok(publicFile(ok), ok);
+  for (const bad of ['/package.json', '/research/trials.json', '/.env', '/api/verify.js', '/test/x.js', '/../etc/passwd', '/research/%2e%2e/package.json', '/server.js'])
     assert.equal(publicFile(bad), null, bad);
 });

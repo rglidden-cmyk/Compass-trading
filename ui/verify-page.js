@@ -5,9 +5,10 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
-import { startScene, tilt } from './scene3d.js';
+import { mountShell } from './shell.js';
 
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pct = (x, d = 1) => (Number.isFinite(x) ? `${(x * 100).toFixed(d)}%` : '—');
 const num = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
@@ -231,7 +232,7 @@ async function check(input, meta, source) {
     try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; } catch { /* report says why */ }
     last = { input, meta, report: rep, returns };
     out.innerHTML = reportHtml(rep);
-    if (rep.ok && returns) buildCloud(returns, bench);
+    if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
     out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
     out.innerHTML = `<div class="flag">Could not check this file: ${esc(e.message)}</div>`;
@@ -276,14 +277,35 @@ function readThresholds() {
     accountSize: (() => { const v = Number(f.get('accountSize')); return Number.isFinite(v) && v > 0 ? v : undefined; })(),
   };
 }
-function batchHtml(res) {
-  const rows = [...res.rows];
+let batchFilter = '';
+const VERDICT_ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
+function batchVal(r, k) {
+  const s = r.report.stats || {}, ft = r.report.fromTrades;
+  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
+}
+function batchRows(res) {
+  let rows = [...res.rows];
+  const q = batchFilter.trim().toLowerCase();
+  if (q) rows = rows.filter((r) => `${r.id} ${r.report.verdict.label} ${r.screen.pass ? 'pass' : 'fail'}`.toLowerCase().includes(q));
   if (sortKey) rows.sort(sortKey);
-  return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. Click a column to sort; click a row for its full report.</span></p>
-  <div class="tablewrap"><table class="sortable"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th class="n" data-sort="sharpe">OOS Sharpe</th><th class="n" data-sort="dsr">Deflated Sharpe</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge pass</th><th data-sort="pass">Your rules</th></tr></thead><tbody>
-  ${rows.map((r) => { const rep = r.report; const s = rep.stats || {}; return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${rep.fromTrades ? ` <span class="tag" title="Read as a trade log: ${rep.fromTrades.trades} trades on a ${rep.fromTrades.accountSize.toLocaleString()} balance${rep.fromTrades.assumedAccount ? ' (assumed)' : ''}">trade log${rep.fromTrades.assumedAccount ? ', $100k assumed' : ''}</span>` : ''}</td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${num(s.oosSharpe)}</td><td class="n">${pct(s.dsr, 0)}</td><td class="n">${pct(s.fullMaxDrawdown, 0)}</td><td class="n">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`; }).join('')}
+  return rows;
+}
+function batchTbody(res) {
+  return batchRows(res).map((r) => {
+    const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades;
+    return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
+      <td class="n">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0)}`}</td>
+      <td class="n">${num(s.reportedSharpe)}</td><td class="n">${num(s.sortino)}</td><td class="n">${s.fullMaxDrawdown == null ? '—' : `−${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n">${num(s.profitFactor)}</td><td class="n">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td>
+      <td class="n"><b>${num(s.haircut?.sharpe)}</b></td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td>
+      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`;
+  }).join('');
+}
+function batchHtml(res) {
+  return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. Click a column to sort, a row for its full report.</span></p>
+  <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" /><span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span><span style="margin-left:auto"></span><button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
+  <div class="tablewrap tall"><table class="sortable"><thead><tr><th data-sort="id">Strategy</th><th class="n" data-sort="acct">Account</th><th class="n" data-sort="total">Total return</th><th class="n" data-sort="sharpe">Sharpe</th><th class="n" data-sort="sortino">Sortino</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="pf">Profit factor</th><th class="n" data-sort="trades">Trades</th><th class="n" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th data-sort="pass">Your rules</th></tr></thead><tbody>
+  ${batchTbody(res)}
   </tbody></table></div>
-  <div class="actions"><button type="button" data-bact="csv">Export results (.csv)</button></div>
   <div id="batchDetail"></div>`;
 }
 async function screenMany(items, source) {
@@ -366,7 +388,7 @@ function wireDrop(zone, input, picker, onFiles) {
   zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
 function init() {
-  try { } catch { /* ignore */ }
+  mountShell('screen');
   wireCloud();
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
     const csv = await files[0].text();
@@ -375,7 +397,7 @@ function init() {
   });
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
     const s = sampleCsv(b.dataset.sample); fillMetaForm(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
-    if (b.closest('.catches')) document.getElementById('check').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => screenMany(await filesToItems(files), 'file'));
@@ -383,35 +405,28 @@ function init() {
   $('#result2').addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');
     if (th && lastBatch) {
-      const k = th.dataset.sort, ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
-      const val = (r) => ({ id: r.id, verdict: ORDER[r.report.verdict.key], score: -r.report.score.score, sharpe: -(r.report.stats?.oosSharpe ?? -9), dsr: -(r.report.stats?.dsr ?? -9), dd: r.report.stats?.fullMaxDrawdown ?? 9, chal: -(r.report.stats?.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
-      sortKey = (a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0);
-      $('#result2').innerHTML = batchHtml(lastBatch); return;
+      const k = th.dataset.sort, dir = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      sortKey = (a, b) => { const x = batchVal(a, k), y = batchVal(b, k); return (x < y ? -1 : x > y ? 1 : 0) * dir; };
+      $('#result2 tbody').innerHTML = batchTbody(lastBatch);
+      $$('#result2 th[data-sort]').forEach((h) => h.setAttribute('aria-sort', h === th ? (dir > 0 ? 'ascending' : 'descending') : 'none'));
+      return;
     }
     const b = e.target.closest('[data-bact]');
     if (b && lastBatch) {
-      const head = 'strategy,verdict,score,oos_sharpe,deflated_sharpe,max_drawdown,challenge_pass,haircut_sharpe,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}; return [r.id, r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), num(s.fullMaxDrawdown, 3), s.challenge ? num(s.challenge.pass, 3) : '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.screen.pass, `"${r.screen.failed.join('; ')}"`, r.report.id || ''].join(','); });
+      const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const tr = e.target.closest('tr[data-id]');
-    if (tr && lastBatch) { const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; }
+    if (tr && lastBatch) { $$('#result2 tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; }
   });
-  $('#result2').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) e.target.click(); });
+  $('#result2').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id], th[data-sort]')) e.target.click(); });
+  $('#result2').addEventListener('input', (e) => { if (e.target.id === 'bFilter' && lastBatch) { batchFilter = e.target.value; $('#result2 tbody').innerHTML = batchTbody(lastBatch); } });
   $('#trackList').addEventListener('click', onTrackAction);
   $('#trackList').addEventListener('change', onTrackFile);
   renderTracks();
   loadOwnRecord();
 
-  // 3D: the probability surface behind the hero, and cards that lean toward the pointer.
-  startScene(document.getElementById('scene'));
-  tilt('.grid4 article, .hero-viz, .platforms, .catch', 6);
-
-  // Gentle reveal of sections as they scroll in.
-  if ('IntersectionObserver' in window && !reduced()) {
-    const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -10% 0px' });
-    document.querySelectorAll('.checks article, .platforms').forEach((el) => { el.classList.add('reveal'); io.observe(el); });
-  }
   window.__verifyReady = true;
 }
 init();

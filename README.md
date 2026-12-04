@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#the-platform"><b>The platform</b></a> ·
   <a href="#results-at-a-glance"><b>Results</b></a> ·
   <a href="#what-it-checks"><b>What it checks</b></a> ·
   <a href="#the-math"><b>The math</b></a> ·
@@ -49,6 +50,57 @@ since 3 December 2026, will settle it.
 
 <p align="center"><img src="docs/img/crosscheck.svg" alt="Cross-market check: Sharpe ratio of 17 versions" width="680"></p>
 
+## The platform
+
+<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Most backtests are lying to you' with the interactive luck correction" width="100%"></p>
+
+Eight pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
+searches pages, strategies, instruments, reports, chart layouts and docs.
+
+| Page | What it does |
+| --- | --- |
+| **[Overview](overview.html)** | Command center: market tiles, the champion's forward performance (1M → MAX, each metric shown only once it has enough observations), its current allocation with risk contributions, exposure by asset class vs 60/40, and every test at a glance. |
+| **[Markets](markets.html)** | Canvas chart engine: candles, OHLC, line, area; linear, log and % scales; volume, SMA, EMA, Bollinger, RSI, MACD, ADX, ATR; the strategies' own **Kalman**, **linear-trend** and **Yang–Zhang** estimators; drawdown and **momentum regimes**. Synchronized crosshair across panes, zoom, pan, range selection, fullscreen, PNG snapshots, saved layouts, and a market-conditions table per regime. |
+| **[Strategies](lab.html)** | The strategy laboratory: a research page for the champion and every challenger, with methodology, its equation, settings compared with the champion, evidence and history. Status labels come only from published results. |
+| **[Backtest](backtest.html)** | Runs any version on real data with the research engine in a web worker: in-sample and out-of-sample reported separately, equity, drawdown, rolling Sharpe and volatility, exposure, monthly returns, turnover and costs, every rebalance, and a hashed reproducibility record. |
+| **[Evidence](evidence.html)** | Every test, with **historical** and **forward** results visibly separated: holdout, backcast, the cross-market check (click any version), the strategy zoo (click any rule) and the forward paper record. |
+| **[Mathematics](math.html)** | 20 formulas in native MathML, each with definitions, a plain-English reading, a link to the function that computes it, and interactive examples on the real records. |
+| **[Screening](screen.html)** | The checker: one backtest or trade log, or up to 200 at once in a sortable, filterable table (account size, total return, Sharpe, Sortino, drawdown, profit factor, trades, luck-adjusted Sharpe, verdict), plus forward tracking. |
+
+<table>
+<tr><td><img src="docs/img/evidence.png" alt="The Evidence page: cross-market check with every version"></td><td><img src="docs/img/markets.png" alt="Markets: candles with RSI and MACD panes, on a sample stamped SIMULATED"></td></tr>
+<tr><td><img src="docs/img/lab.png" alt="Strategy laboratory: the champion's research page"></td><td><img src="docs/img/backtest.png" alt="Backtest workspace: in-sample and out-of-sample, equity curve"></td></tr>
+<tr><td><img src="docs/img/math.png" alt="Mathematics workspace: the Deflated Sharpe ratio with an interactive calculator"></td><td><img src="docs/img/overview.png" alt="Overview: market tiles, forward performance and allocation"></td></tr>
+</table>
+
+<sub>The Markets and Backtest screenshots use the server's sample bars, stamped SIMULATED on screen, because the
+screenshot machine has no market-data keys. With keys in <code>.env</code> the same pages use real Alpaca data. No page
+ever shows invented prices as real: without data they show an unavailable state.</sub>
+
+### How it's built
+
+Plain ES modules, no framework and **zero runtime dependencies**, under a strict Content-Security-Policy (no inline or
+third-party scripts). That rules out CDN libraries, so the pieces are built in:
+
+| Piece | File | Notes |
+| --- | --- | --- |
+| Design system | `verify.css` | Tokens (colour, type, spacing, radii, motion) and components: navigation, cards, metrics, tables, badges, tooltips, toasts, skeletons, palette, equation cards |
+| App shell | `ui/shell.js` | Navigation, data-status chips, settings, footer, command palette, keyboard access to scrollable regions |
+| Chart engine | `ui/chart.js`, `ui/indicators.js` | Canvas, draws only visible bars, one synchronized crosshair across all panes |
+| Equations | `ui/mathml.js`, `ui/equations.js` | Native MathML: nothing to download, nothing for the CSP to block |
+| Strategy catalog | `ui/catalog.js` | Mirrors `scripts/_books.mjs`; a unit test fails if they ever disagree |
+| Backtests | `ui/backtest.worker.js` | Runs `portfolio-trend.js`, the same engine as the research scripts and the paper record |
+| Market data | `api/market.js` | `?fn=status`, `bars`, `snapshots`; keys stay on the server |
+
+```mermaid
+flowchart LR
+    K[".env keys<br/>(server only)"] --> M["/api/market"]
+    M --> MK["Markets · Overview · Backtest"]
+    R["research/*.json<br/>(results, never prices)"] --> EV["Evidence · Strategies · Mathematics · Overview"]
+    GA["GitHub Action<br/>daily paper record"] --> R
+    U["Your CSV or trade log"] --> W["verify.worker.js<br/>(in your browser)"] --> SC["Screening"]
+```
+
 ## How a check works
 
 ```mermaid
@@ -73,7 +125,8 @@ npm install
 npm start          # then open http://localhost:3000
 ```
 
-Already have it? `npm run sync` gets the newest version. It backs up local changes, never touches `.env`, and keeps
+Add free Alpaca market-data keys to `.env` ([SETUP.md](SETUP.md)) to see real prices on Markets, Overview and
+Backtest; without them those pages say so and show nothing invented. Already have it? `npm run sync` gets the newest version. It backs up local changes, never touches `.env`, and keeps
 your research records.
 
 ## What it checks
@@ -91,7 +144,6 @@ your research records.
 Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit, Data problem, Underperforming), a
 0–100 score with a published formula, and the reasons for both. Method: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
 
-<p align="center"><img src="docs/img/catches.png" alt="What it catches: a lucky pick, look-ahead, a martingale staircase and a real edge" width="760"></p>
 
 ## Ways to use it
 
@@ -280,7 +332,7 @@ closely (correlation 0.989–1.000). Tiingo adds about 448 ETF-years of earlier 
 
 **Strategy zoo:** reported Sharpe ratios of 0.40–0.93 fell to 0.00–0.41 after the luck correction; none passed.
 
-<img src="docs/img/zoo.png" alt="15 textbook strategies: Sharpe as reported versus after the luck correction" width="700">
+The interactive version, with every rule clickable, is on the [Evidence page](evidence.html#zoo).
 </details>
 
 ## How results are kept honest
@@ -297,7 +349,7 @@ closely (correlation 0.989–1.000). Tiingo adds about 448 ETF-years of earlier 
 
 | Area | State |
 | --- | --- |
-| Checker (website, API, Python) | Working beta; 108 unit tests and browser tests on every push |
+| Platform (website, API, Python) | Working beta: eight pages; 115 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
 | Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running |
 | Customers | Discovery stage, no paying customers yet |
 | Deployment | Runs locally, not publicly deployed |
@@ -307,7 +359,8 @@ closely (correlation 0.989–1.000). Tiingo adds about 448 ETF-years of earlier 
 
 | Path | Contents |
 | --- | --- |
-| `index.html`, `verify.css`, `ui/`, `report.html` | Website, 3D hero, samples, certificate page |
+| `*.html`, `verify.css`, `ui/` | The eight pages, design system, chart engine, shell and page scripts |
+| `report.html` | Signed certificate page |
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |
 | `quant.js`, `quant31.js`, `portfolio-trend.js` | The algorithm |
@@ -318,7 +371,7 @@ closely (correlation 0.989–1.000). Tiingo adds about 448 ETF-years of earlier 
 
 ```bash
 npm test          # unit tests
-npm run test:ui   # browser tests with Playwright, including an accessibility audit
+npm run test:ui   # browser tests with Playwright: every page, the checker, and an accessibility audit
 ```
 </details>
 

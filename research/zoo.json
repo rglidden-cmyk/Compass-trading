@@ -1,0 +1,104 @@
+{
+ "version": "zoo-1",
+ "date": "2026-12-03",
+ "command": "npm run zoo -- --long",
+ "data": "Tiingo daily, adjusted for dividends",
+ "universe": "research/universe.json (25 ETFs)",
+ "costBps": 5,
+ "tries": 15,
+ "reference": "Buy and hold (judged as a single try, not counted)",
+ "note": "Recorded from the founder's real run. That run saved only each rule's reported Sharpe and its Sharpe after the luck correction; later runs of npm run zoo save the full results (verdict, score, out-of-sample Sharpe, drawdown, flags) here.",
+ "passed": 0,
+ "rows": [
+  {
+   "name": "Williams %R dip buying",
+   "sharpe": 0.93,
+   "cut": 0.41,
+   "verdict": null
+  },
+  {
+   "name": "Bollinger Band mean reversion",
+   "sharpe": 0.89,
+   "cut": 0.34,
+   "verdict": null
+  },
+  {
+   "name": "12-month time-series momentum",
+   "sharpe": 0.8,
+   "cut": 0.16,
+   "verdict": null
+  },
+  {
+   "name": "RSI 30/70 oversold bounce",
+   "sharpe": 0.75,
+   "cut": 0.03,
+   "verdict": null
+  },
+  {
+   "name": "Golden cross (50/200)",
+   "sharpe": 0.75,
+   "cut": 0.03,
+   "verdict": null
+  },
+  {
+   "name": "MACD crossover",
+   "sharpe": 0.73,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "10-month moving average (Faber)",
+   "sharpe": 0.7,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "EMA crossover (12/26)",
+   "sharpe": 0.68,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "Connors Double 7s",
+   "sharpe": 0.62,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "Connors RSI-2 dip buying",
+   "sharpe": 0.61,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "Keltner Channel breakout",
+   "sharpe": 0.61,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "Ichimoku cloud",
+   "sharpe": 0.61,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "Turtle breakout (Donchian)",
+   "sharpe": 0.59,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "52-week high breakout",
+   "sharpe": 0.46,
+   "cut": 0.0,
+   "verdict": null
+  },
+  {
+   "name": "ADX trend strength",
+   "sharpe": 0.4,
+   "cut": 0.0,
+   "verdict": null
+  }
+ ]
+}

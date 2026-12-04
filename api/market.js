@@ -135,6 +135,10 @@ export default async function handler(req, res) {
   const url = new URL(req.url, 'http://local');
   const fn = url.searchParams.get('fn');
   try {
+    if (fn === 'status') {
+      // Whether real market data is configured. Never reveals keys; pages show unavailable states when it isn't.
+      return send(res, 200, hasAlpaca() ? { connected: true, provider: 'Alpaca', feed: 'IEX daily bars' } : { connected: false, reason: 'No market-data keys on this server (ALPACA_KEY_ID / ALPACA_SECRET_KEY in .env). Prices are never invented: pages show unavailable states instead.' }, 30);
+    }
     if (fn === 'bars') {
       const symbol = cleanSymbol(url.searchParams.get('symbol'));
       if (!symbol) return send(res, 400, { error: 'Bad symbol' });

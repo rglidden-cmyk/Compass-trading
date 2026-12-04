@@ -39,6 +39,10 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   Champion 0.52 vs equal weight 0.47 (DD 30% vs 52%); T-bill cash 0.57 best; no-overlay 0.56; carry 0.55; advanced 0.37;
   aggressive 0.28 (DD 77%). All 'Likely overfit' after 17 tries (haircut ≤ 0.38). One-shot; recorded.
 
+- Platform redesign (4 Dec): eight pages on one design system (overview, markets/charts, strategy lab, backtest,
+  evidence, mathematics, screening, landing), command palette, canvas chart engine, MathML equations. No new
+  dependencies; champion and results unchanged.
+
 **Next:** the founder adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
 the record every weekday. After about
 6–12 months, the forward record can be checked by Compass Verify itself.

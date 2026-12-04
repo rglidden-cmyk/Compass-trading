@@ -49,6 +49,19 @@ const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
  *   strategy's own) against the full-sample median of that volatility; annualised Sharpe of the strategy in each half.
  *   Each period's volatility uses only earlier data; the median cut-off uses the whole sample (descriptive only).
  */
+/**
+ * Descriptive statistics for screening tables (whole period): total compounded return, annualised Sortino ratio
+ * (downside deviation below 0) and the period profit factor (sum of gains / sum of losses across periods).
+ * Additive only: no existing number or verdict depends on them.
+ */
+export function descriptive(r, ppy) {
+  let eq = 1, gain = 0, loss = 0, down = 0, m = 0;
+  for (const x of r) { eq *= 1 + x; m += x; if (x > 0) gain += x; else { loss -= x; down += x * x; } }
+  m /= r.length || 1;
+  const dd = Math.sqrt(down / (r.length || 1));
+  return { totalReturn: eq - 1, sortino: dd > 0 ? (m / dd) * Math.sqrt(ppy) : null, profitFactor: loss > 0 ? gain / loss : null };
+}
+
 export function marketConditions(dates, r, b, ppy = 252) {
   const out = {};
   if (b && b.length === r.length) {
@@ -294,6 +307,7 @@ export function verify(input, meta = {}) {
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),
       realityCheckP: rep.realityCheck?.p ?? null,
       spaP: rep.realityCheck?.spa?.p ?? null,
+      ...descriptive(r, ppy),
     },
     costs: costSensitivity(r, ppy, cleanMeta.turnoverPerYear),
     evidence: rep,

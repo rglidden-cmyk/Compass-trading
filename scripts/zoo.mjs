@@ -8,6 +8,7 @@
 import { fetchUniverse, fetchTiingo, hasTiingo, loadJson, STAMP } from './_data.mjs';
 import { STRATEGIES, backtest } from '../strategies.js';
 import { verify } from '../verify.js';
+import { writeFileSync } from 'node:fs';
 
 const DEMO = process.argv.includes('--demo'), LONG = process.argv.includes('--long');
 const universe = loadJson('research/universe.json', null);
@@ -52,4 +53,12 @@ const f = (x, d = 2) => (x == null || !Number.isFinite(x) ? '–' : x.toFixed(d)
 console.log(`${'Strategy'.padEnd(44)}${'Verdict'.padEnd(17)}${'Score'.padStart(6)}${'Sharpe'.padStart(8)}${'→ after tries'.padStart(14)}${'OOS'.padStart(7)}${'Max DD'.padStart(8)}`);
 for (const r of rows) console.log(`${r.name.slice(0, 43).padEnd(44)}${r.label.padEnd(17)}${String(r.score).padStart(6)}${f(r.sharpe).padStart(8)}${f(r.cut).padStart(14)}${f(r.oos).padStart(7)}${(r.dd == null ? '–' : `${(r.dd * 100).toFixed(0)}%`).padStart(8)}${r.flags?.length ? `  ${r.flags.join(',')}` : ''}`);
 const passed = rows.filter((r) => !r.ref && ['Verified', 'Promising'].includes(r.label)).length;
-console.log(`\n${passed} of ${tries} textbook strategies earn "Verified" or "Promising" after the luck correction. Nothing was saved.`);
+console.log(`\n${passed} of ${tries} textbook strategies earn "Verified" or "Promising" after the luck correction.`);
+// Save the result for the website's Evidence page (results only, never prices). Demo runs are never saved.
+if (!demo) {
+  const out = { version: 'zoo-1', date: new Date().toISOString().slice(0, 10), command: `npm run zoo${LONG ? ' -- --long' : ''}`, data: LONG ? 'Tiingo daily, adjusted for dividends' : 'Alpaca daily (IEX), split-adjusted', universe: 'research/universe.json', costBps: 5, tries, reference: 'Buy and hold (judged as a single try, not counted)', passed,
+    rows: rows.filter((r) => !r.ref).map((r) => ({ name: r.name, sharpe: r.sharpe ?? null, cut: r.cut ?? null, verdict: r.label, score: r.score, oos: r.oos ?? null, maxDD: r.dd ?? null, flags: r.flags || [] })),
+    referenceRow: rows.filter((r) => r.ref).map((r) => ({ name: r.name, sharpe: r.sharpe ?? null, verdict: r.label, maxDD: r.dd ?? null }))[0] || null };
+  writeFileSync('research/zoo.json', JSON.stringify(out, null, 1) + '\n');
+  console.log('Saved research/zoo.json (results only).');
+}

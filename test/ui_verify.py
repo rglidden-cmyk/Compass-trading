@@ -25,7 +25,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("request", lambda r: r.method == "POST" and posts.append(r.url))
-    page.goto(BASE + "/", wait_until="networkidle")
+    page.goto(BASE + "/screen.html", wait_until="networkidle")
     wait(page, "window.__verifyReady === true")
 
     # Hero cloud draws something (non-transparent pixels) within a few seconds.
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/verify_hero.png")
 
     # Honest sample → a positive verdict and all report sections.
-    page.click("[data-sample=honest]")
+    page.click(".samples [data-sample=honest]")
     page.wait_for_selector("#result1 [data-verdict]", timeout=20000)
     v = page.inner_text("#result1 [data-verdict]").strip()
     assert v in ("Verified", "Promising"), v
@@ -45,20 +45,20 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
 
     # Overfit sample → not verified, PBO shown.
-    page.click("[data-sample=overfit]")
+    page.click(".samples [data-sample=overfit]")
     wait(page, "document.querySelector('#result1 [data-verdict]') && document.querySelector('#result1').innerText.includes('Best of 40')", 30000)
     v2 = page.inner_text("#result1 [data-verdict]").strip()
     assert v2 in ("Likely overfit", "Unproven", "Underperforming"), v2
     assert "needs variant columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
 
     # Look-ahead sample → data problem with a flag.
-    page.click("[data-sample=peek]")
+    page.click(".samples [data-sample=peek]")
     wait(page, "document.querySelector('#result1').innerText.includes('Peeks at the future')", 20000)
     assert page.inner_text("#result1 [data-verdict]").strip() == "Data problem"
     assert page.query_selector("#result1 .flag"), "no flag shown"
 
     # Register the honest one and see it in Track forward with an intact chain.
-    page.click("[data-sample=honest]")
+    page.click(".samples [data-sample=honest]")
     wait(page, "document.querySelector('#result1').innerText.includes('Steady edge')", 20000)
     page.click("#result1 [data-act=register]")
     page.wait_for_selector("#trackList [data-track]")
@@ -73,8 +73,8 @@ with sync_playwright() as p:
     ms = int(page.get_attribute("#result2", "data-ms") or "0")
     assert ms < 15000, f"batch took {ms} ms"
     first = page.inner_text("#result2 tbody tr:first-child")
-    assert "Verified" in first or "Promising" in first, first
-    assert "Data problem" in page.inner_text("#result2"), "the two broken applicants should be flagged"
+    assert "verified" in first.lower() or "promising" in first.lower(), first
+    assert "data problem" in page.inner_text("#result2").lower(), "the two broken applicants should be flagged"
     page.click("#result2 th[data-sort=dd]")
     page.focus("#result2 tbody tr:first-child"); page.keyboard.press("Enter")  # keyboard path (rows are focusable)
     page.wait_for_selector("#batchDetail [data-verdict]")
@@ -92,7 +92,7 @@ with sync_playwright() as p:
 
     # Reduced motion: still renders without errors.
     r = b.new_context(reduced_motion="reduce").new_page()
-    r.goto(BASE + "/", wait_until="networkidle")
+    r.goto(BASE + "/screen.html", wait_until="networkidle")
     wait(r, "window.__verifyReady === true")
 
     assert not errors, errors

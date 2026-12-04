@@ -1,5 +1,7 @@
 // Certificate page: /report.html?t=<signed token>. The server checks the HMAC signature (GET /api/verify?card=) and
 // returns the summary; an unsigned or altered token is shown as NOT verified. Everything shown is escaped.
+import { mountShell } from './shell.js';
+mountShell('');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pc = (x, d = 0) => (x == null ? '–' : `${(x * 100).toFixed(d)}%`);
 const nf = (x, d = 2) => (x == null ? '–' : Number(x).toFixed(d));
@@ -9,7 +11,7 @@ const FLAG = { 'sharpe-too-high': 'Sharpe implausibly high', 'sharpe-high': 'Sha
 async function main() {
   const el = document.getElementById('cert');
   const t = new URLSearchParams(location.search).get('t');
-  if (!t) { el.innerHTML = '<p>No certificate token in this link.</p><p><a href="/">Check a strategy</a></p>'; return; }
+  if (!t) { el.innerHTML = '<p>No certificate token in this link.</p><p><a href="/screen.html">Check a strategy</a></p>'; return; }
   let body;
   try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`); body = await r.json(); if (!r.ok) throw new Error(body.error); } catch { el.innerHTML = '<p>This certificate link is not valid.</p>'; return; }
   const s = body.summary, ok = body.signed;
@@ -35,6 +37,6 @@ async function main() {
     <p class="muted small-note">Report <code>${esc(s.id)}</code> · engine ${esc(s.engine)}${s.issued ? ` · issued ${esc(s.issued)}` : ''}</p>
     <p class="muted small-note">${esc(body.disclaimer)}</p>
   </div>
-  <p><a class="btn ghost" href="/">Check your own strategy</a></p>`;
+  <p><a class="btn ghost" href="/screen.html">Check your own strategy</a></p>`;
 }
 main();

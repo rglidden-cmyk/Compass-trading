@@ -4,6 +4,26 @@ Notable changes, newest first.
 
 ## 2026-12-03
 
+### Platform redesign (4 Dec 2026)
+- **Eight-page research platform** on one design system: Overview (command center), Markets (charts), Strategies
+  (laboratory), Backtest, Evidence, Mathematics, Screening, and the landing page ("Most backtests are lying to you",
+  with an interactive luck-correction chart). Shared navigation with market-data and paper-record status, settings,
+  and a Ctrl+K command palette.
+- **Chart engine** (`ui/chart.js`, canvas, no dependencies): candles, OHLC, line, area; log and % scales; volume,
+  SMA, EMA, Bollinger, RSI, MACD, ADX, ATR; Kalman, linear-trend and Yang–Zhang overlays from `quant31.js`; drawdown
+  and momentum regimes; synchronized crosshair, zoom, pan, Shift+drag range, fullscreen, PNG snapshots, saved layouts.
+- **Backtest workspace**: any version on real data via the research engine in a worker; in-sample and out-of-sample
+  always separate; monthly heatmap, rolling risk, exposure, rebalances; hashed reproducibility record.
+- **Evidence page** separating historical from forward results; clickable cross-market versions and zoo rules.
+- **Mathematics workspace**: 20 formulas in native MathML with definitions, implementations and interactive examples.
+- **Screening table** adds account size, total return, Sortino, profit factor, trades and a filter
+  (`verify.js descriptive()`, additive only).
+- No invented prices: without market-data keys every market view shows an unavailable state; samples are stamped SIMULATED.
+- `GET /api/market?fn=status`; `/api/market` served locally; `research/zoo.json` (results only) and the fund lists published.
+- Tests: `test/ui-modules.test.js` (indicators are causal; the catalog matches `_books.mjs`), `test/ui_pages.py`
+  (every page, palette, interactions, phone widths); the accessibility audit now covers every page.
+- Removed the decorative 3D background.
+
 ### Algorithm and evidence
 - **Cross-market check recorded** (25 never-used funds, 1999–2026, 17 versions): champion Sharpe 0.52 vs equal weight
   0.47 with a much smaller worst drop (30% vs 52%); T-bill cash best at 0.57; advanced 0.37 and aggressive 0.28 worst;

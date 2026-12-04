@@ -1,0 +1,169 @@
+// Backtesting workspace: any catalog version, on real daily bars, with the research engine (portfolio-trend.js) in
+// a worker. In-sample and out-of-sample are always reported separately; every run shows how to reproduce it.
+import { mountShell, addCommands } from './shell.js';
+import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast } from './fmt.js';
+import { STRATEGIES, byId, engineOptions } from './catalog.js';
+
+mountShell('backtest');
+const [rec, ms] = await Promise.all([records(), marketStatus()]);
+const params = new URLSearchParams(location.search);
+const runnable = STRATEGIES.filter((s) => s.role !== 'benchmark');
+$('#vSel').innerHTML = runnable.map((s) => `<option value="${s.id}"${s.id === 'carry' ? ' disabled' : ''}>${esc(s.name)}${s.id === 'carry' ? ' (needs Tiingo dividends)' : ''}</option>`).join('');
+$('#vSel').value = byId[params.get('v')] && params.get('v') !== 'carry' ? params.get('v') : 'champion';
+$('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span>${ms.connected ? `Real data · ${esc(ms.provider)}` : 'Market data not connected'}`;
+addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); $('#cfg').requestSubmit(); } })));
+
+const optsFor = (id, costBps) => ({ ...engineOptions(id, { aggressiveVolTarget: rec.portfolio?.aggressiveVolTarget }), costBps });
+function showFixed() {
+  const id = $('#vSel').value, o = optsFor(id, 5), d = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, window: 756, financing: 0.05, riskOverlay: 'both', ...o };
+  $('#fixed').innerHTML = [['Risk target', pct(d.volTarget, 0)], ['Per-asset cap', pct(d.maxAsset, 0)], ['Max gross', `${d.maxGross}×`], ['Rebalance', `every ${d.rebalance} days`], ['No-trade buffer', pct(d.buffer, 0)], ['Risk overlay', d.riskOverlay ? 'on' : 'off'], ['Cash', id === 'tbill-cash' ? 'T-bills (BIL)' : '0%'], ['Universe', `${rec.universe?.symbols?.length ?? 25} ETFs`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+$('#vSel').addEventListener('change', showFixed); showFixed();
+
+// ---------- worker ----------
+let worker = null, seq = 0; const waiting = new Map();
+function run(msg) {
+  if (!worker) { worker = new Worker(new URL('./backtest.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); e.data.ok ? w.resolve(e.data.out) : w.reject(new Error(e.data.error)); }; }
+  return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); worker.postMessage({ id, ...msg }); });
+}
+
+// ---------- math helpers ----------
+const rets = (c) => c.slice(1).map((v, i) => v / c[i] - 1);
+function stats(c) {
+  const r = rets(c); if (r.length < 2) return null;
+  const n = r.length, m = r.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)), dd2 = Math.sqrt(r.reduce((a, b) => a + Math.min(0, b) ** 2, 0) / n);
+  let peak = c[0], mdd = 0; for (const v of c) { peak = Math.max(peak, v); mdd = Math.max(mdd, 1 - v / peak); }
+  const cagr = (c.at(-1) / c[0]) ** (252 / n) - 1;
+  return { n, total: c.at(-1) / c[0] - 1, cagr, vol: sd * Math.sqrt(252), sharpe: sd > 0 ? (m / sd) * Math.sqrt(252) : null, sortino: dd2 > 0 ? (m / dd2) * Math.sqrt(252) : null, maxDD: mdd, calmar: mdd > 0 ? cagr / mdd : null };
+}
+const rolling = (r, n, f) => r.map((_, i) => (i + 1 < n ? null : f(r.slice(i + 1 - n, i + 1))));
+const sharpeOf = (x) => { const m = x.reduce((a, b) => a + b, 0) / x.length, sd = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1)); return sd > 0 ? (m / sd) * Math.sqrt(252) : null; };
+const volOf = (x) => { const m = x.reduce((a, b) => a + b, 0) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1) * 252); };
+
+// ---------- synchronized time-series charts ----------
+const charts = [];
+function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log = false, zero = null, area = null, h = 200, label }) {
+  const W = Math.max(320, Math.round(host.clientWidth || 900)), L = 56, R = W - 10, T = 10, B = h - 22;
+  const vals = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
+  let lo = Math.min(...vals, zero ?? Infinity), hi = Math.max(...vals, zero ?? -Infinity);
+  const f = (v) => (log ? Math.log(v) : v); lo = f(lo); hi = f(hi); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const n = dates.length, X = (i) => L + (i / Math.max(1, n - 1)) * (R - L), Y = (v) => B - ((f(v) - lo) / (hi - lo)) * (B - T);
+  const ticks = [0, 0.5, 1].map((k) => lo + k * (hi - lo));
+  const yrs = []; let ly = null; dates.forEach((d, i) => { const y = d.slice(0, 4); if (y !== ly) { if (ly) yrs.push([i, y]); ly = y; } });
+  const pathOf = (vals2) => { let p = '', on = false; vals2.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return p; };
+  host.innerHTML = `<div style="position:relative"><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}">
+    ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(77,141,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/><text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)">IN-SAMPLE</text>` : ''}
+    ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="10" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(log ? Math.exp(t) : t))}</text>`).join('')}
+    ${zero != null ? `<line x1="${L}" x2="${R}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)"/>` : ''}
+    ${yrs.filter((_, i) => yrs.length < 12 || i % 2 === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
+    ${area ? `<path d="${pathOf(area.values)} L${X(n - 1)} ${Y(0)} L${X(0)} ${Y(0)} Z" fill="${area.fill}"/>` : ''}
+    ${series.map((s) => `<path d="${pathOf(s.values)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.5}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
+    <line class="xh" x1="0" x2="0" y1="${T}" y2="${B}" stroke="rgba(241,244,248,.4)" stroke-dasharray="3 3" visibility="hidden"/>
+  </svg><div class="chart-legend xl" style="left:62px"></div></div>`;
+  const svg = host.querySelector('svg'), xh = host.querySelector('.xh'), lg = host.querySelector('.xl');
+  const showAt = (i) => {
+    if (i == null) { xh.setAttribute('visibility', 'hidden'); lg.innerHTML = series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${esc(s.label)} <b>${fmtY(s.values.at(-1))}</b></span>`).join(''); return; }
+    xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible');
+    lg.innerHTML = `<span><b>${esc(dates[i])}</b></span>${series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${esc(s.label)} <b>${s.values[i] == null ? '—' : fmtY(s.values[i])}</b></span>`).join('')}`;
+  };
+  const c = { dates, showAt }; charts.push(c); showAt(null);
+  svg.addEventListener('pointermove', (e) => { const r = svg.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * W; const i = Math.max(0, Math.min(n - 1, Math.round(((x - L) / (R - L)) * (n - 1)))); const d = dates[i]; for (const o of charts) o.showAt(o.dates.indexOf(d) >= 0 ? o.dates.indexOf(d) : null); });
+  svg.addEventListener('pointerleave', () => charts.forEach((o) => o.showAt(null)));
+}
+
+// ---------- run ----------
+async function fetchAll(symbols, simulated) {
+  const out = {}; let demo = false, provider = null;
+  await Promise.all(symbols.map(async (s) => { const d = await getJSON(`/api/market?fn=bars&symbol=${s}&range=MAX&adj=all`); if (d?.bars?.length) { out[s] = d.bars; demo = demo || d.demo; provider = d.provenance?.provider || provider; } }));
+  return { series: out, demo, provider };
+}
+
+$('#cfg').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ms.connected && !e.submitter?.dataset.sim && !$('#cfg').dataset.sim) {
+    $('#out').innerHTML = `<div class="card"><div class="unavail" style="min-height:360px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><strong>Market data is not connected on this server</strong><p>${esc(ms.reason || '')}</p><p>You can check the workflow on SIMULATED bars. Results on simulated data describe nothing real.</p><button type="button" class="btn sm" id="simRun">Run on SIMULATED data</button></div></div>`;
+    $('#simRun').addEventListener('click', () => { $('#cfg').dataset.sim = '1'; $('#cfg').requestSubmit(); });
+    return;
+  }
+  const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench');
+  const symbols = rec.universe?.symbols || [];
+  $('#runBtn').disabled = true;
+  $('#out').innerHTML = `<div class="card"><div class="card-b"><p class="muted">Loading ${symbols.length} instruments and running ${esc(byId[id].name)}…</p><div class="skel" style="height:300px"></div></div></div>`;
+  const t0 = performance.now();
+  try {
+    const { series, demo, provider } = await fetchAll(id === 'tbill-cash' ? [...symbols, 'BIL'] : symbols);
+    const cash = id === 'tbill-cash' ? series.BIL : null; delete series.BIL;
+    if (Object.keys(series).length < 5) throw new Error('Too few instruments returned data.');
+    const opt = optsFor(id, costBps);
+    const res = await run({ series, opt, bench, cash });
+    render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 });
+  } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p></div></div>`; }
+  $('#runBtn').disabled = false;
+});
+
+async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }) {
+  charts.length = 0;
+  const s = res.start, dates = res.dates.slice(s).map((d) => String(d).slice(0, 10)), curve = res.curve.slice(s).map((v) => v / res.curve[s]);
+  const bmap = new Map(res.bench.dates.map((d, i) => [String(d).slice(0, 10), res.bench.curve[i]])); let b0 = null;
+  const bcurve = dates.map((d) => { const v = bmap.get(d); if (v != null && b0 == null) b0 = v; return v != null && b0 != null ? v / b0 : null; });
+  const split = Math.floor(dates.length * 0.7);
+  const seg = (c, a, b) => stats(c.slice(a, b).filter((v) => v != null));
+  const S = { is: seg(curve, 0, split + 1), oos: seg(curve, split, dates.length), full: seg(curve, 0, dates.length) };
+  const Bs = { is: seg(bcurve, 0, split + 1), oos: seg(bcurve, split, dates.length), full: seg(bcurve, 0, dates.length) };
+  const r = rets(curve), dd = (() => { let p = 1; return curve.map((v) => { p = Math.max(p, v); return v / p - 1; }); })();
+  const bdd = (() => { let p = 1; return bcurve.map((v) => { if (v == null) return null; p = Math.max(p, v); return v / p - 1; }); })();
+  const W = res.weights.slice(s), gross = W.map((w) => (w ? Object.values(w).reduce((a, b) => a + Math.abs(b), 0) : null));
+  // rebalances: days the weights changed
+  const reb = []; for (let i = 1; i < W.length; i++) { const a = W[i - 1] || {}, b = W[i] || {}; const ch = Object.keys({ ...a, ...b }).map((k) => [k, (b[k] || 0) - (a[k] || 0)]).filter(([, d]) => Math.abs(d) > 1e-9); if (ch.length) { const turn = ch.reduce((x, [, d]) => x + Math.abs(d), 0); reb.push({ d: dates[i], n: ch.length, turn, gross: gross[i], top: ch.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3) }); } }
+  const totalTurn = reb.reduce((a, x) => a + x.turn, 0), years = dates.length / 252, costDrag = (totalTurn / years) * (costBps / 1e4);
+  // monthly returns
+  const months = new Map(); dates.forEach((d, i) => { if (!i) return; const k = d.slice(0, 7); months.set(k, (months.get(k) ?? 1) * (curve[i] / curve[i - 1])); });
+  const yearsList = [...new Set([...months.keys()].map((k) => k.slice(0, 4)))];
+  const annual = yearsList.map((y) => { let g = 1; for (const [k, v] of months) if (k.startsWith(y)) g *= v; return [y, g - 1]; });
+  const name = byId[id].name, bname = bench === 'SPY' ? 'SPY' : bench === 'ew' ? 'Equal weight' : '60/40';
+  const cfg = { version: id, engine: 'portfolio-trend.js trendPortfolio()', options: opt, benchmark: bname, universe: symbols.join(' '), firstDate: dates[0], lastDate: dates.at(-1), bars: dates.length, provider: demo ? 'SIMULATED (server sample)' : provider || ms.provider, split: '70/30 by date', startingCapital: capital };
+  let hash = '—'; try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(cfg))); hash = [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16); } catch { /* insecure context: no hash */ }
+  const row = (label, k, fmt) => `<tr><td>${label}</td>${['is', 'oos', 'full'].map((p) => `<td class="n">${S[p] ? fmt(S[p][k]) : '—'}</td><td class="n muted">${Bs[p] ? fmt(Bs[p][k]) : '—'}</td>`).join('')}</tr>`;
+  const money = (x) => (x == null ? '—' : x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }));
+  $('#out').innerHTML = `
+    ${demo ? '<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> These bars were generated by the server because no market data is configured. Every number below describes simulated data, not markets.</p></div>' : ''}
+    <div class="notice"><p><b>Exploration, not evidence.</b> This run is not recorded and does not count as a try. The published, one-shot results are on the <a href="/evidence.html">Evidence</a> page; changing costs or versions here cannot change them.</p></div>
+    <div class="metrics">
+      <div class="metric"><div class="m-l">Final value</div><div class="m-v">${money(capital * curve.at(-1))}</div><div class="m-s">from <b>${money(capital)}</b></div></div>
+      <div class="metric"><div class="m-l">Out-of-sample Sharpe</div><div class="m-v">${num(S.oos?.sharpe)}</div><div class="m-s">${esc(bname)} <b>${num(Bs.oos?.sharpe)}</b></div></div>
+      <div class="metric"><div class="m-l">Out-of-sample CAGR</div><div class="m-v">${spct(S.oos?.cagr)}</div><div class="m-s">${esc(bname)} <b>${spct(Bs.oos?.cagr)}</b></div></div>
+      <div class="metric"><div class="m-l">Worst drawdown (full)</div><div class="m-v">−${pct(S.full?.maxDD)}</div><div class="m-s">${esc(bname)} <b>−${pct(Bs.full?.maxDD)}</b></div></div>
+      <div class="metric"><div class="m-l">Turnover / year</div><div class="m-v">${num(totalTurn / years, 1)}×</div><div class="m-s">engine <b>${num(res.turnoverPerYear, 1)}×</b></div></div>
+      <div class="metric"><div class="m-l">Cost drag / year</div><div class="m-v">${pct(costDrag, 2)}</div><div class="m-s">at <b>${num(costBps, 1)} bps</b></div></div>
+    </div>
+    <div class="card"><div class="card-h"><h2>Performance by segment</h2><div class="tools"><span class="split-steps"><span>In-sample</span><span>Out-of-sample</span><span class="muted">Cross-market: Evidence</span><span class="muted">Forward: paper record</span></span></div></div>
+      <div class="card-b flush"><table class="cardtable"><thead><tr><th scope="col"></th><th class="n" scope="col">In-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Out-of-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Full period</th><th class="n" scope="col">${esc(bname)}</th></tr></thead><tbody>
+      <tr><td class="muted">Dates</td><td class="n mono" colspan="2">${esc(dates[0])} → ${esc(dates[split])}</td><td class="n mono" colspan="2">${esc(dates[split])} → ${esc(dates.at(-1))}</td><td class="n mono" colspan="2">${S.full?.n ?? 0} days</td></tr>
+      ${row('Total return', 'total', (v) => spct(v))}${row('CAGR', 'cagr', (v) => spct(v))}${row('Volatility', 'vol', (v) => pct(v))}${row('Sharpe', 'sharpe', (v) => num(v))}${row('Sortino', 'sortino', (v) => num(v))}${row('Max drawdown', 'maxDD', (v) => `−${pct(v)}`)}${row('Calmar', 'calmar', (v) => num(v))}
+      </tbody></table></div></div>
+    <div class="card"><div class="card-h"><h2>Equity curve (log scale)</h2><div class="tools"><span class="small-note">Hover any chart: all charts follow</span></div></div><div class="card-b" id="cEq"></div></div>
+    <div class="grid g2"><div class="card"><div class="card-h"><h3>Drawdown</h3></div><div class="card-b" id="cDd"></div></div><div class="card"><div class="card-h"><h3>Exposure (gross)</h3></div><div class="card-b" id="cExp"></div></div></div>
+    <div class="grid g2"><div class="card"><div class="card-h"><h3>Rolling Sharpe (126 days)</h3></div><div class="card-b" id="cRs"></div></div><div class="card"><div class="card-h"><h3>Rolling volatility (63 days)</h3></div><div class="card-b" id="cRv"></div></div></div>
+    <div class="card"><div class="card-h"><h2>Monthly returns</h2></div><div class="card-b" style="overflow:auto">${heatmap(months, yearsList, annual)}</div></div>
+    <div class="card"><div class="card-h"><h2>Rebalance history</h2><div class="tools"><span class="small-note">${reb.length} rebalances · total turnover ${num(totalTurn, 1)}×</span><button type="button" class="btn sm" id="dlReb">Export CSV</button></div></div>
+      <div class="tablewrap tall" style="border:0;border-radius:0"><table class="cardtable"><thead><tr><th scope="col">Date</th><th class="n" scope="col">Changes</th><th class="n" scope="col">Turnover</th><th class="n" scope="col">Gross after</th><th scope="col">Largest changes</th></tr></thead><tbody>${reb.slice().reverse().slice(0, 300).map((x) => `<tr><td class="mono">${x.d}</td><td class="n">${x.n}</td><td class="n">${pct(x.turn, 1)}</td><td class="n">${pct(x.gross, 0)}</td><td class="mono" style="font-size:.75rem">${x.top.map(([k, d]) => `<span class="${d > 0 ? 'pos' : 'neg'}">${k} ${d > 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)}%</span>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><div class="card-h"><h2>Reproducibility</h2><div class="tools"><span class="badge">config ${esc(hash)}</span><button type="button" class="btn sm" id="dlCfg">Download config</button></div></div><div class="card-b">
+      <pre class="code" tabindex="0">${esc(JSON.stringify(cfg, null, 2))}</pre>
+      <p class="small-note" style="margin:8px 0 0">Same engine as <code>npm run portfolio</code> and the paper record. The published holdout used data up to its own run date; a backtest run later includes newer days, so its numbers can differ. Ran in ${num(took / 1000, 1)} s in your browser.</p></div></div>`;
+  tsChart($('#cEq'), { dates, series: [{ values: curve.map((v) => v * capital), color: 'var(--blue)', label: name, width: 2 }, { values: bcurve.map((v) => (v == null ? null : v * capital)), color: 'var(--neu)', label: bname, dash: true }], split, log: true, fmtY: (v) => money(v), h: 260, label: `Equity of ${name} against ${bname}` });
+  tsChart($('#cDd'), { dates, series: [{ values: dd, color: 'var(--neg)', label: name }, { values: bdd, color: 'var(--neu)', label: bname, dash: true }], area: { values: dd, fill: 'rgba(240,100,100,.15)' }, split, zero: 0, fmtY: (v) => pct(v, 0), label: 'Drawdown' });
+  tsChart($('#cExp'), { dates, series: [{ values: gross, color: 'var(--cyan)', label: 'Gross exposure' }], split, zero: 0, fmtY: (v) => pct(v, 0), label: 'Gross exposure' });
+  tsChart($('#cRs'), { dates, series: [{ values: [null, ...rolling(r, 126, sharpeOf)], color: 'var(--blue)', label: 'Sharpe 126d' }], split, zero: 0, fmtY: (v) => num(v, 1), label: 'Rolling Sharpe' });
+  tsChart($('#cRv'), { dates, series: [{ values: [null, ...rolling(r, 63, volOf)], color: 'var(--warn)', label: 'Vol 63d' }, { values: dates.map(() => opt.volTarget), color: 'var(--muted)', label: 'Target', dash: true }], split, fmtY: (v) => pct(v, 0), label: 'Rolling volatility' });
+  $('#dlCfg').addEventListener('click', () => download(`compass-backtest-${id}-${hash}.json`, JSON.stringify(cfg, null, 2), 'application/json'));
+  $('#dlReb').addEventListener('click', () => download(`compass-rebalances-${id}.csv`, ['date,changes,turnover,gross_after', ...reb.map((x) => `${x.d},${x.n},${x.turn.toFixed(4)},${x.gross.toFixed(4)}`)].join('\n'), 'text/csv'));
+  toast(`${name}: backtest finished${demo ? ' on SIMULATED data' : ''}.`);
+}
+
+function heatmap(months, years, annual) {
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const cell = (v) => { if (v == null) return '<td></td>'; const x = v - 1, a = Math.min(1, Math.abs(x) / 0.05); return `<td class="n" style="background:${x >= 0 ? `rgba(32,201,151,${(0.08 + a * 0.45).toFixed(2)})` : `rgba(240,100,100,${(0.08 + a * 0.45).toFixed(2)})`};color:var(--text)">${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}</td>`; };
+  return `<table class="cardtable" style="min-width:760px"><thead><tr><th scope="col">Year</th>${M.map((m) => `<th class="n" scope="col">${m}</th>`).join('')}<th class="n" scope="col">Year %</th></tr></thead><tbody>${years.slice().reverse().map((y) => `<tr><td class="mono">${y}</td>${M.map((_, i) => cell(months.get(`${y}-${String(i + 1).padStart(2, '0')}`))).join('')}<td class="n"><b class="${annual.find((a) => a[0] === y)[1] >= 0 ? 'pos' : 'neg'}">${spct(annual.find((a) => a[0] === y)[1], 1)}</b></td></tr>`).join('')}</tbody></table>`;
+}
+if (params.get('run') || params.get('v')) { /* a deep link selects the version; running stays a click so data isn't fetched unasked */ }
+window.__pageReady = true;

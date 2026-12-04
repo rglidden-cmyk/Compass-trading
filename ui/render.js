@@ -1,0 +1,59 @@
+// Shared renderers for research records: performance tables, horizontal bar charts, status badges, line charts.
+import { esc, num, pct, fin } from './fmt.js';
+import { STRATEGIES, byId, statusOf, ROLE_LABEL } from './catalog.js';
+
+export function badge(st) {
+  return `<span class="badge ${st.tone}" data-tip="${esc(st.why)}" tabindex="0">${esc(st.label)}</span>`;
+}
+
+/** rows: [label, {sharpe,cagr,vol,maxDD}, highlight?] */
+export function perfTable(rows, { first = 'Portfolio', vol = true } = {}) {
+  return `<table class="cardtable"><thead><tr><th scope="col">${esc(first)}</th><th class="n" scope="col">Sharpe</th><th class="n" scope="col">Return / yr</th>${vol ? '<th class="n" scope="col">Volatility</th>' : ''}<th class="n" scope="col">Worst drawdown</th></tr></thead><tbody>
+  ${rows.filter((r) => r[1]).map(([n, m, me]) => `<tr${me ? ' class="me"' : ''}><td>${esc(n)}</td><td class="n">${num(m.sharpe)}</td><td class="n">${pct(m.cagr)}</td>${vol ? `<td class="n">${pct(m.vol)}</td>` : ''}<td class="n">−${pct(m.maxDD)}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+/** Horizontal bars. items: [{ id, label, value, tone, note }]; refLine: { value, label }. */
+export function hbars(items, { max, min = 0, refLine, fmt = (v) => num(v), interactive = false, ariaLabel = 'Bar chart' } = {}) {
+  const hi = max ?? Math.max(...items.map((i) => i.value), refLine?.value ?? 0) * 1.08;
+  const lo = Math.min(min, ...items.map((i) => i.value));
+  const x = (v) => ((v - lo) / (hi - lo || 1)) * 100;
+  const ref = refLine ? `<i style="left:calc(${x(refLine.value).toFixed(2)}% - 1px);width:0;border-left:2px dashed var(--muted);background:none" title="${esc(refLine.label)}"></i>` : '';
+  const row = (it) => {
+    const inner = `<span class="lbl">${esc(it.label)}</span><span class="track" aria-hidden="true"><i style="left:${x(Math.min(0, it.value)).toFixed(2)}%;width:${Math.abs(x(it.value) - x(0)).toFixed(2)}%;background:${it.color || (it.tone === 'hl' ? 'var(--blue)' : it.tone === 'pos' ? 'var(--pos)' : it.tone === 'neg' ? 'var(--neg)' : 'var(--line2)')}"></i>${ref}</span><span class="v">${fmt(it.value)}</span>`;
+    return interactive ? `<button type="button" class="hb btnrow" data-id="${esc(it.id)}" aria-pressed="false">${inner}</button>` : `<div class="hb">${inner}</div>`;
+  };
+  return `<div class="hbars" role="${interactive ? 'group' : 'img'}" aria-label="${esc(ariaLabel)}">${items.map(row).join('')}</div>`;
+}
+
+/** Simple SVG line chart. series: [{ values, color, dash, label }], x labels optional. */
+export function lineSvg(series, { w = 600, h = 160, zero = null, ariaLabel = 'Line chart', fmtY = (v) => num(v) } = {}) {
+  const all = series.flatMap((s) => s.values.filter(fin));
+  if (!all.length) return '';
+  let lo = Math.min(...all), hi = Math.max(...all); if (zero != null) { lo = Math.min(lo, zero); hi = Math.max(hi, zero); }
+  const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  const n = Math.max(...series.map((s) => s.values.length));
+  const X = (i) => 44 + (i / Math.max(1, n - 1)) * (w - 52), Y = (v) => 8 + (1 - (v - lo) / (hi - lo)) * (h - 24);
+  const ticks = [lo + pad, (lo + hi) / 2, hi - pad];
+  const path = (vals) => vals.map((v, i) => (fin(v) ? `${X(i).toFixed(1)},${Y(v).toFixed(1)}` : null)).filter(Boolean).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(ariaLabel)}" style="width:100%;height:auto;display:block">
+    ${ticks.map((t) => `<line x1="44" x2="${w - 8}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="40" y="${Y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(t))}</text>`).join('')}
+    ${zero != null ? `<line x1="44" x2="${w - 8}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)" stroke-dasharray="3 3"/>` : ''}
+    ${series.map((s) => `<polyline fill="none" stroke="${s.color || 'var(--blue)'}" stroke-width="${s.width || 1.6}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} points="${path(s.values)}" vector-effect="non-scaling-stroke"/>`).join('')}
+  </svg>`;
+}
+
+/** The lab preview / strategy table rows from the catalog, the cross-market record and the paper record. */
+export function strategyRows(rec) {
+  const cc = rec.crosscheck?.results || {};
+  return STRATEGIES.map((s) => ({ s, st: statusOf(s, { paper: rec.paper }), cc: cc[s.id] || null }));
+}
+
+export function labTable(rec, { link = true } = {}) {
+  const rows = strategyRows(rec).filter((r) => r.s.role !== 'benchmark');
+  return `<table class="cardtable"><thead><tr><th scope="col">Strategy</th><th scope="col">Role</th><th scope="col">What it changes</th><th class="n" scope="col">Cross-market Sharpe</th><th class="n" scope="col">After ${rec.crosscheck?.tries ?? 'all'} tries</th><th scope="col">Status</th></tr></thead><tbody>
+  ${rows.map(({ s, st, cc }) => `<tr${s.role === 'champion' ? ' class="me"' : ''}><td>${link ? `<a href="/lab.html#${s.id}">${esc(s.name)}</a>` : esc(s.name)}</td><td><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span></td><td class="muted">${esc(s.short)}</td><td class="n">${cc ? num(cc.sharpe) : '—'}</td><td class="n">${cc ? num(cc.haircutSharpe) : '—'}</td><td>${badge(st)}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+export { byId };

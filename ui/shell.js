@@ -1,0 +1,200 @@
+// App shell shared by every page: top navigation, data-status chips, settings, footer and the Ctrl+K command
+// palette. Pages include <header class="top" id="top"></header> and <footer class="footer" id="foot"></footer>.
+import { $, $$, esc, records, marketStatus } from './fmt.js';
+import { STRATEGIES } from './catalog.js';
+
+export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#4D8DFF" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#252D39" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#4D8DFF"/><path d="M12 12 14.1 12 12 20.8Z" fill="#49C6DC"/><circle cx="12" cy="12" r="1.4" fill="#090B0F" stroke="#F1F4F8" stroke-width=".8"/></svg>`;
+
+export const PAGES = [
+  { href: '/overview.html', label: 'Overview', key: 'overview', desc: 'Command center: markets, paper record, allocations' },
+  { href: '/markets.html', label: 'Markets', key: 'markets', desc: 'Charts, indicators, quant overlays and regimes' },
+  { href: '/lab.html', label: 'Strategies', key: 'lab', desc: 'Champion and challengers, one research page each' },
+  { href: '/backtest.html', label: 'Backtest', key: 'backtest', desc: 'Run any version on real data, fully reproducible' },
+  { href: '/evidence.html', label: 'Evidence', key: 'evidence', desc: 'Holdout, backcast, cross-market, zoo, forward record' },
+  { href: '/math.html', label: 'Mathematics', key: 'math', desc: 'Every formula, defined, implemented and interactive' },
+  { href: '/screen.html', label: 'Screening', key: 'screen', desc: 'Check a backtest or trade log; screen many at once' },
+];
+
+const ICON = {
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+};
+
+// ---------- settings (stored in this browser only) ----------
+const SKEY = 'compass-settings-v1';
+const DEFAULTS = { dense: false, calm: false, chartType: 'candles' };
+export function settings() { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || '{}') }; } catch { return { ...DEFAULTS }; } }
+function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* storage blocked: settings last for this visit */ } applySettings(s); }
+function applySettings(s) { document.documentElement.classList.toggle('dense', !!s.dense); document.documentElement.classList.toggle('calm', !!s.calm); }
+
+function header(active) {
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  return `<div class="top-in">
+    <a class="brand" href="/" aria-label="Compass home">${LOGO}<span>Compass</span><small>RESEARCH</small></a>
+    <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}</a>`).join('')}</nav>
+    <div class="top-right">
+      <span class="status-chip data" id="dataChip" title="Market data connection on this server"><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span> <b>…</b></span>
+      <span class="status-chip sync" id="syncChip" title="Latest day in the forward paper record (published on GitHub)">Paper record <b>…</b></span>
+      <button type="button" class="iconbtn search-btn" id="palBtn" aria-label="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
+      <div class="pop-wrap"><button type="button" class="iconbtn" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="setPop">${ICON.gear}</button><div class="pop" id="setPop" hidden></div></div>
+      <button type="button" class="iconbtn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="nav">${ICON.menu}</button>
+    </div></div>`;
+}
+
+function footer() {
+  const gh = 'https://github.com/rglidden-cmyk/Compass-trading';
+  return `<div class="footer-in">
+    <div><a class="brand" href="/">${LOGO}<span>Compass</span></a><p class="muted" style="margin-top:12px;max-width:34ch;font-size:.8125rem">A quantitative research platform that tests trading strategies against reality and corrects for luck.</p></div>
+    <nav aria-label="Platform"><h3>Platform</h3>${PAGES.slice(0, 4).map((p) => `<a href="${p.href}">${p.label}</a>`).join('')}</nav>
+    <nav aria-label="Research"><h3>Research</h3><a href="/evidence.html">The evidence</a><a href="/math.html">Mathematics</a><a href="${gh}/blob/main/docs/VERIFY_METHOD.md">Methodology</a><a href="${gh}/blob/main/docs/research/LITERATURE.md">Literature</a></nav>
+    <nav aria-label="Resources"><h3>Resources</h3><a href="${gh}#readme">Documentation</a><a href="${gh}">GitHub</a><a href="${gh}/blob/main/docs/api/openapi.yaml">API</a><a href="${gh}/blob/main/SETUP.md">Data sources</a></nav>
+    <nav aria-label="Legal"><h3>Legal</h3><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><span class="muted">MIT licence</span></nav>
+    <p class="fine"><strong>Disclaimer.</strong> Research and paper trading only; Compass never places real orders and nothing here is investment advice. Backtests are hypothetical, past results do not predict future results, and a formula does not guarantee predictive performance. Market data comes from the provider configured on this server (Alpaca or Tiingo) and is not redistributed; anything simulated is labelled SIMULATED.</p>
+  </div>`;
+}
+
+// ---------- status chips ----------
+async function fillStatus() {
+  const [ms, rec] = await Promise.all([marketStatus(), records()]);
+  const chip = $('#dataChip');
+  if (chip) {
+    chip.querySelector('.dot').className = `dot ${ms.connected ? 'on' : 'off'}`;
+    chip.querySelector('b').textContent = ms.connected ? (ms.provider || 'connected') : 'not connected';
+    chip.title = ms.connected ? `Market data from ${ms.provider} (${ms.feed || 'daily bars'}).` : (ms.reason || 'No market data configured on this server. Pages show unavailable states instead of invented prices.');
+  }
+  const last = rec.paper?.entries?.at(-1)?.date;
+  const s = $('#syncChip'); if (s) s.querySelector('b').textContent = last || 'none';
+}
+
+// ---------- settings popover ----------
+function wireSettings() {
+  const btn = $('#setBtn'), pop = $('#setPop'); if (!btn) return;
+  const render = () => {
+    const s = settings();
+    pop.innerHTML = `<h3>Display</h3>
+      <div class="row"><label class="check" for="sDense">Compact tables</label><input type="checkbox" id="sDense" ${s.dense ? 'checked' : ''}></div>
+      <div class="row"><label class="check" for="sCalm">Reduce motion</label><input type="checkbox" id="sCalm" ${s.calm ? 'checked' : ''}></div>
+      <div class="row"><span>Default chart</span><div class="seg" role="group" aria-label="Default chart type">${['candles', 'ohlc', 'line', 'area'].map((t) => `<button type="button" data-ct="${t}" aria-pressed="${s.chartType === t}">${t}</button>`).join('')}</div></div>
+      <p class="small-note" style="margin:8px 0 0">Saved in this browser only. There are no accounts.</p>`;
+  };
+  btn.addEventListener('click', () => { const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) render(); });
+  pop.addEventListener('change', (e) => { const s = settings(); if (e.target.id === 'sDense') s.dense = e.target.checked; if (e.target.id === 'sCalm') s.calm = e.target.checked; saveSettings(s); });
+  pop.addEventListener('click', (e) => { const b = e.target.closest('[data-ct]'); if (!b) return; const s = settings(); s.chartType = b.dataset.ct; saveSettings(s); render(); document.dispatchEvent(new CustomEvent('compass:settings', { detail: s })); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.pop-wrap')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
+}
+
+// ---------- command palette ----------
+const extraCommands = [];
+/** Pages can add their own commands: { group, label, hint, run }. */
+export function addCommands(list) { extraCommands.push(...list); }
+
+async function commandList() {
+  const rec = await records();
+  const gh = 'https://github.com/rglidden-cmyk/Compass-trading/blob/main/';
+  const syms = [...new Set([...(rec.universe?.symbols || []), ...(rec.crossUniverse?.symbols || [])])];
+  return [
+    ...PAGES.map((p) => ({ group: 'Pages', label: p.label, hint: p.desc, href: p.href })),
+    { group: 'Pages', label: 'Home', hint: 'Landing page', href: '/' },
+    ...extraCommands,
+    ...STRATEGIES.map((s) => ({ group: 'Strategies', label: s.name, hint: s.short, href: `/lab.html#${s.id}` })),
+    ...STRATEGIES.filter((s) => s.role !== 'benchmark').map((s) => ({ group: 'Backtests', label: `Backtest: ${s.name}`, hint: 'Run on real data', href: `/backtest.html?v=${s.id}` })),
+    ...['price-volume', 'price-rsi-macd', 'returns-drawdown', 'price-vol-regime', 'quant'].map((l) => ({ group: 'Chart layouts', label: `Layout: ${l.replace(/-/g, ' + ')}`, hint: 'Markets', href: `/markets.html?layout=${l}` })),
+    ...syms.map((s) => ({ group: 'Instruments', label: s, hint: rec.universe?.symbols?.includes(s) ? 'Research universe' : 'Cross-market universe', href: `/markets.html?s=${s}` })),
+    { group: 'Reports', label: 'Holdout result', hint: 'Evidence', href: '/evidence.html#holdout' },
+    { group: 'Reports', label: 'Backcast 1996–2018', hint: 'Evidence', href: '/evidence.html#backcast' },
+    { group: 'Reports', label: 'Cross-market check', hint: 'Evidence', href: '/evidence.html#crosscheck' },
+    { group: 'Reports', label: 'Strategy zoo', hint: 'Evidence', href: '/evidence.html#zoo' },
+    { group: 'Reports', label: 'Forward paper record', hint: 'Evidence', href: '/evidence.html#paper' },
+    ...[['Methodology', 'docs/VERIFY_METHOD.md'], ['Quant methodology', 'docs/engineering/QUANT_METHODOLOGY.md'], ['Literature map', 'docs/research/LITERATURE.md'], ['Roadmap', 'docs/research/ROADMAP.md'], ['Setup and data keys', 'SETUP.md'], ['API reference', 'docs/api/openapi.yaml']].map(([l, p]) => ({ group: 'Documentation', label: l, hint: 'GitHub', href: gh + p })),
+  ];
+}
+
+function score(q, item) {
+  if (!q) return 1;
+  const t = `${item.label} ${item.hint || ''} ${item.group}`.toLowerCase(); q = q.toLowerCase();
+  if (item.label.toLowerCase().startsWith(q)) return 3;
+  if (t.includes(q)) return 2;
+  let i = 0; for (const ch of t) { if (ch === q[i]) i++; if (i === q.length) return 1; }
+  return 0;
+}
+
+function wirePalette() {
+  const root = document.createElement('div');
+  root.className = 'palette'; root.hidden = true;
+  root.innerHTML = `<div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="pal-in">${ICON.search}<input id="palQ" type="text" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" aria-label="Search pages, strategies, instruments, reports and documentation" placeholder="Search pages, strategies, instruments, reports, docs…" autocomplete="off" spellcheck="false"></div>
+    <ul id="palList" role="listbox" aria-label="Results"></ul>
+    <div class="pal-f"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div></div>`;
+  document.body.append(root);
+  const q = $('#palQ', root), list = $('#palList', root);
+  let items = [], shown = [], sel = 0, opener = null;
+  const render = () => {
+    const query = q.value.trim();
+    shown = items.map((it) => ({ it, s: score(query, it) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 60).map((x) => x.it);
+    if (!query) shown = items.filter((i) => ['Pages', 'Reports'].includes(i.group) || i.group === extraCommands[0]?.group).slice(0, 30);
+    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    let g = null;
+    list.innerHTML = shown.length ? shown.map((it, i) => `${it.group !== g ? `<li class="grp" role="presentation">${esc((g = it.group))}</li>` : ''}<li role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === sel}"><span>${esc(it.label)}</span>${it.hint ? `<span class="muted">${esc(it.hint)}</span>` : ''}<span class="k">${esc(it.group)}</span></li>`).join('') : '<li class="grp" role="presentation">No matches</li>';
+    q.setAttribute('aria-activedescendant', shown.length ? `pal-${sel}` : '');
+    list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  };
+  const go = (it) => { if (!it) return; close(); if (it.run) it.run(); else if (/^https?:/.test(it.href)) window.open(it.href, '_blank', 'noopener'); else location.href = it.href; };
+  const open = async () => { opener = document.activeElement; items = await commandList(); root.hidden = false; q.value = ''; sel = 0; render(); q.focus(); };
+  const close = () => { root.hidden = true; opener?.focus?.(); };
+  q.addEventListener('input', () => { sel = 0; render(); });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { sel = Math.min(shown.length - 1, sel + 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); render(); e.preventDefault(); }
+    else if (e.key === 'Enter') { go(shown[sel]); e.preventDefault(); }
+    else if (e.key === 'Escape') { close(); e.preventDefault(); }
+    else if (e.key === 'Tab') e.preventDefault(); // focus stays in the dialog
+  });
+  list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) go(shown[Number(li.dataset.i)]); });
+  root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); root.hidden ? open() : close(); }
+  });
+  $('#palBtn')?.addEventListener('click', open);
+  return { open, close };
+}
+
+/** Mount the shell. `active` is the page key from PAGES ('' for the landing page). */
+export function mountShell(active = '') {
+  applySettings(settings());
+  const top = $('#top'); if (top) top.innerHTML = header(active);
+  const foot = $('#foot'); if (foot) foot.innerHTML = footer();
+  const menu = $('#menuBtn'), nav = $('#nav');
+  menu?.addEventListener('click', () => { const o = !nav.classList.contains('open'); nav.classList.toggle('open', o); menu.setAttribute('aria-expanded', String(o)); });
+  wireSettings();
+  const pal = wirePalette();
+  fillStatus();
+  keyboardScrollers();
+  return pal;
+}
+
+/** Scrollable regions must be reachable by keyboard: give any container that actually scrolls a tab stop and a name. */
+function keyboardScrollers() {
+  let t = 0;
+  const fix = () => {
+    for (const el of document.querySelectorAll('.tablewrap, .card-b, #watch, #stratList, #timeline, .eq-formula')) {
+      const scrolls = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+      if (scrolls && !el.hasAttribute('tabindex') && !el.querySelector('a, button, input, select, [tabindex]')) {
+        el.tabIndex = 0; if (!el.getAttribute('role')) el.setAttribute('role', 'region');
+        if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.closest('section, .card, article')?.querySelector('h2, h3')?.textContent?.trim() || 'Scrollable content');
+      }
+    }
+  };
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 120); }).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fix, 120); });
+  setTimeout(fix, 300);
+}
+
+/** Reveal elements with .reveal as they scroll into view (skipped when motion is reduced). */
+export function reveal(sel = '.reveal') {
+  const els = $$(sel);
+  if (!('IntersectionObserver' in window) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { els.forEach((e) => e.classList.add('in')); return; }
+  const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach((e) => io.observe(e));
+}

@@ -1,0 +1,135 @@
+// Every formula Compass uses, with symbol definitions, a plain-English reading and the function that implements it.
+// Rendered as native MathML. `lab` names an interactive example on the Mathematics page.
+import { math, mi, mo, mn, mt, row, frac, sub, sup, sqrt, hat, bar, tilde, paren, brack, abs, sum, sp, fn, Phi, SRhat } from './mathml.js';
+
+const sq = (x) => sup(x, 2);
+const E = mi('E', true);
+const sumi = sum(row('i', mo('='), mn(1)), mi('N'));
+
+export const GROUPS = [
+  ['risk-adjusted', 'Risk-adjusted performance'],
+  ['portfolio', 'Portfolio risk and construction'],
+  ['tail', 'Tail risk'],
+  ['signals', 'Signals and estimators'],
+  ['validation', 'Statistical validation'],
+];
+
+export const EQUATIONS = [
+  // ---------- risk-adjusted performance ----------
+  { id: 'sharpe', group: 'risk-adjusted', title: 'Sharpe ratio', cite: 'Sharpe 1966',
+    mathml: math('Sharpe ratio', mi('S'), mo('='), frac(row(sub('R', 'p'), mo('−'), sub('R', 'f')), sub('σ', 'p')), sp(), sub('S', 'ann'), mo('='), sub('S', 'd'), sqrt(mn(252))),
+    vars: [['R_p', 'mean portfolio return per period'], ['R_f', 'risk-free return per period'], ['σ_p', 'standard deviation of returns'], ['S_ann', 'annualised from daily by √252']],
+    plain: 'Return per unit of risk. A Sharpe of 0.5 means half a standard deviation of excess return a year. It says nothing about how many versions were tried to find it.',
+    impl: 'risk.js · sharpe()', lab: 'records-ratios' },
+  { id: 'sortino', group: 'risk-adjusted', title: 'Sortino ratio', cite: 'Sortino & van der Meer 1991',
+    mathml: math('Sortino ratio', mt('Sortino'), mo('='), frac(row(sub('R', 'p'), mo('−'), sub('R', 'f')), sub('σ', 'downside')), sp(), sub('σ', 'downside'), mo('='), sqrt(frac(mn(1), mi('T')), sum(mi('t')), fn('min'), sq(paren(mn(0), mo(','), sub('r', 't'))))),
+    vars: [['σ_downside', 'root-mean-square of negative returns only'], ['T', 'number of periods']],
+    plain: 'Like Sharpe, but only losses count as risk. Useful when returns are skewed; flattering when large losses are rare but catastrophic.',
+    impl: 'risk.js · downsideDev()' },
+  { id: 'calmar', group: 'risk-adjusted', title: 'Calmar ratio', cite: 'Young 1991',
+    mathml: math('Calmar ratio', mt('Calmar'), mo('='), frac(fn('CAGR'), abs(mt('Maximum drawdown')))),
+    vars: [['CAGR', 'compound annual growth rate'], ['Maximum drawdown', 'largest peak-to-trough fall of the equity curve']],
+    plain: 'Growth per unit of the worst loss you would have lived through. Depends heavily on the sample: a longer history can only make the drawdown worse.',
+    impl: 'risk.js · drawdown()', lab: 'ref:records-ratios' },
+
+  // ---------- portfolio risk ----------
+  { id: 'variance', group: 'portfolio', title: 'Portfolio variance', cite: 'Markowitz 1952',
+    mathml: math('Portfolio variance', sq(sub('σ', 'p')), mo('='), sup(mi('w'), '⊤'), mi('Σ'), mi('w')),
+    vars: [['w', 'vector of portfolio weights'], ['Σ', 'covariance matrix of asset returns']],
+    plain: 'Portfolio risk depends on how assets move together, not just on each one\'s own risk. Two volatile assets that offset each other can make a calm portfolio.',
+    impl: 'portfolio-trend.js · exAnteVol()' },
+  { id: 'risk-contribution', group: 'portfolio', title: 'Risk contribution', cite: 'Maillard, Roncalli & Teïletche 2010',
+    mathml: math('Risk contribution', sub('RC', 'i'), mo('='), frac(row(sub('w', 'i'), sub(paren(mi('Σ'), mi('w')), 'i')), sub('σ', 'p')), sp(), sumi, sub('RC', 'i'), mo('='), sub('σ', 'p')),
+    vars: [['RC_i', 'share of portfolio volatility coming from asset i'], ['(Σw)_i', 'covariance of asset i with the portfolio']],
+    plain: 'Splits total risk into each asset\'s share. The ERC challenger sets every share equal; the champion\'s current book is broken down live on the Overview page.',
+    impl: 'portfolio-trend.js · ercWeights()', lab: 'risk-contrib' },
+  { id: 'position', group: 'portfolio', title: 'Position size and diversification multiplier', cite: 'Carver 2015; Hurst, Ooi & Pedersen 2017',
+    mathml: math('Position size', sub('x', row('i', mo(','), 't')), mo('='), sub('w', 'i'), mo('·'), fn('IDM'), mo('·'), frac(sub(bar('f'), row('i', mo(','), 't')), mn(10)), mo('·'), frac(sub('σ', 'target'), sub(hat('σ'), row('i', mo(','), 't'))), sp(), fn('IDM'), mo('='), frac(mn(1), sqrt(sup(mi('w'), '⊤'), tilde(mi('Σ')), mi('w')))),
+    vars: [['f̄', 'combined forecast, average |f| = 10, capped at ±20'], ['σ_target', 'per-asset volatility target (20%)'], ['σ̂_i,t', 'estimated volatility of asset i'], ['Σ̃', 'shrunk correlation matrix']],
+    plain: 'Each ETF is sized so it carries the same risk, scaled by how strongly the trend rules agree, then scaled up because a diversified book is calmer than its parts.',
+    impl: 'portfolio-trend.js · trendPortfolio()' },
+  { id: 'shrinkage', group: 'portfolio', title: 'Correlation shrinkage', cite: 'Schäfer & Strimmer 2005; Ledoit & Wolf 2004',
+    mathml: math('Shrinkage', tilde(mi('R')), mo('='), sup(mi('λ'), '*'), bar(mi('ρ')), mo('+'), paren(mn(1), mo('−'), sup(mi('λ'), '*')), hat(mi('R')), sp(), sup(mi('λ'), '*'), mo('='), frac(row(sum(row('i', mo('≠'), 'j')), hat(fn('Var')), paren(sub(hat('r'), 'ij'))), row(sum(row('i', mo('≠'), 'j')), sq(paren(sub(hat('r'), 'ij'), mo('−'), bar(mi('ρ')))))) ),
+    vars: [['R̂', 'sample correlation matrix'], ['ρ̄', 'average off-diagonal correlation'], ['λ*', 'analytic shrinkage intensity, clipped to [0, 1]']],
+    plain: 'Sample correlations are noisy. Pulling them toward their average by an amount estimated from the data gives steadier weights and a steadier IDM.',
+    impl: 'portfolio-trend.js · shrinkCorr()' },
+  { id: 'overlay', group: 'portfolio', title: 'Risk overlay', cite: 'Moreira & Muir 2017; Barroso & Santa-Clara 2015',
+    mathml: math('Risk overlay', sub(hat('σ'), 'p'), mo('='), sqrt(mn('0.7'), sq(sub('σ', '63d')), mo('+'), mn('0.3'), sq(sub('σ', 'long'))), sp(), mi('k'), mo('='), fn('min'), paren(frac(sub('σ', 'target'), sub(hat('σ'), 'p')), mo(','), mn(2)), sp(), sum(mi('i')), abs(sub('x', 'i')), mo('≤'), mn(1)),
+    vars: [['σ_63d', 'recent realised portfolio volatility'], ['σ_long', 'long-run portfolio volatility'], ['k', 'scale applied to every position']],
+    plain: 'When the assets start moving together, the book\'s risk rises even if no position changed. The overlay scales the whole book back to its target, never past 100% invested.',
+    impl: 'portfolio-trend.js · trendPortfolio() (riskOverlay)' },
+
+  // ---------- tail risk ----------
+  { id: 'es', group: 'tail', title: 'Value at risk and expected shortfall', cite: 'Rockafellar & Uryasev 2000; Acerbi & Tasche 2002',
+    mathml: math('Expected shortfall', sub('VaR', 'α'), mo('='), mo('−'), sub('q', row(mn(1), mo('−'), 'α')), paren(mi('R')), sp(), sub('ES', 'α'), mo('='), mo('−'), E, brack(mi('R'), sp('0.2em'), mo('|'), sp('0.2em'), mi('R'), mo('≤'), mo('−'), sub('VaR', 'α'))),
+    vars: [['α', 'confidence level, e.g. 97.5%'], ['q', 'quantile of the return distribution'], ['ES_α', 'average loss on the worst (1 − α) of days']],
+    plain: 'VaR is the loss you exceed on 1 day in 40 at 97.5%. Expected shortfall is how bad those days are on average, so it sees fat tails that VaR ignores.',
+    impl: 'risk.js · expectedShortfall(); portfolio-trend.js · exAnteES()', lab: 'es' },
+
+  // ---------- signals ----------
+  { id: 'kalman', group: 'signals', title: 'Kalman filter (local linear trend)', cite: 'Kalman 1960; Benhamou 2016',
+    mathml: `<div class="kal">${[
+      math('State prediction', sub('x', row('t', mo('|'), 't', mo('−'), mn(1))), mo('='), mi('F'), sub('x', row('t', mo('−'), mn(1), mo('|'), 't', mo('−'), mn(1)))),
+      math('Covariance prediction', sub('P', row('t', mo('|'), 't', mo('−'), mn(1))), mo('='), mi('F'), sub('P', row('t', mo('−'), mn(1), mo('|'), 't', mo('−'), mn(1))), sup(mi('F'), '⊤'), mo('+'), mi('Q')),
+      math('Kalman gain', sub('K', 't'), mo('='), sub('P', row('t', mo('|'), 't', mo('−'), mn(1))), sup(mi('H'), '⊤'), sup(paren(mi('H'), sub('P', row('t', mo('|'), 't', mo('−'), mn(1))), sup(mi('H'), '⊤'), mo('+'), mi('R')), row(mo('−'), mn(1)))),
+      math('State update', sub('x', row('t', mo('|'), 't')), mo('='), sub('x', row('t', mo('|'), 't', mo('−'), mn(1))), mo('+'), sub('K', 't'), paren(sub('z', 't'), mo('−'), mi('H'), sub('x', row('t', mo('|'), 't', mo('−'), mn(1))))),
+    ].join('')}</div>`,
+    vars: [['x = [ℓ, s]', 'level and slope of log price'], ['F = [[1,1],[0,1]]', 'the level grows by the slope each day'], ['H = [1, 0]', 'only the level is observed'], ['Q, R', 'process and measurement noise, scaled by an EWMA variance'], ['z_t', 'observed log price']],
+    plain: 'The filter keeps a running estimate of the price\'s level and slope and updates both each day by how surprised it was. The slope divided by the noise becomes the trend forecast.',
+    impl: 'quant31.js · kalmanTrend()', lab: 'kalman' },
+  { id: 'yang-zhang', group: 'signals', title: 'Yang–Zhang volatility', cite: 'Yang & Zhang 2000',
+    mathml: math('Yang-Zhang', sq(mi('σ')), mo('='), sq(sub('σ', 'o')), mo('+'), mi('k'), sq(sub('σ', 'c')), mo('+'), paren(mn(1), mo('−'), mi('k')), sq(sub('σ', 'RS')), sp(), mi('k'), mo('='), frac(mn('0.34'), row(mn('1.34'), mo('+'), frac(row('n', mo('+'), mn(1)), row('n', mo('−'), mn(1)))))),
+    vars: [['σ_o', 'overnight (close-to-open) volatility'], ['σ_c', 'open-to-close volatility'], ['σ_RS', 'Rogers–Satchell range estimator'], ['n', 'window length (60 days)']],
+    plain: 'Uses the day\'s open, high and low as well as the close, so it learns more about volatility from the same number of days than close-to-close returns do.',
+    impl: 'quant31.js · yangZhangVol()', lab: 'ref:kalman' },
+  { id: 'linear-trend', group: 'signals', title: 'Linear trend t-statistic', cite: 'Baltas & Kosowski 2013',
+    mathml: math('Linear trend', fn('ln'), sub('P', row('t', mo('−'), 'k')), mo('='), mi('a'), mo('+'), mi('b'), mi('k'), mo('+'), sub('ε', 'k'), sp(), sub('f', 't'), mo('='), fn('clip'), paren(frac(hat('b'), row(fn('se'), paren(hat('b')))), mo(','), mo('±'), mn(10))),
+    vars: [['b̂', 'least-squares slope over 252 days'], ['se(b̂)', 'its standard error']],
+    plain: 'How many standard errors the price trend is from flat. Fitting a whole year reacts less to single days than signals based on return signs.',
+    impl: 'quant31.js · linearTrend()' },
+
+  // ---------- validation ----------
+  { id: 'psr', group: 'validation', title: 'Probabilistic Sharpe ratio', cite: 'Bailey & López de Prado 2012',
+    mathml: math('Probabilistic Sharpe ratio', fn('PSR'), paren(sup('SR', '*')), mo('='), Phi, paren(frac(row(paren(SRhat, mo('−'), sup('SR', '*')), sqrt(mi('T'), mo('−'), mn(1))), sqrt(mn(1), mo('−'), sub('γ', 3), SRhat, mo('+'), frac(row(sub('γ', 4), mo('−'), mn(1)), mn(4)), sq(SRhat))))),
+    vars: [['SR̂', 'observed per-period Sharpe'], ['SR*', 'hurdle Sharpe'], ['T', 'number of returns'], ['γ₃, γ₄', 'skewness and kurtosis of returns'], ['Φ', 'standard normal CDF']],
+    plain: 'The probability that the true Sharpe is above a hurdle, allowing for a short record, negative skew and fat tails.',
+    impl: 'stats.js · psr()', lab: 'luck' },
+  { id: 'dsr', group: 'validation', title: 'Deflated Sharpe ratio', cite: 'Bailey & López de Prado 2014',
+    mathml: math('Deflated Sharpe ratio', sub(sup('SR', '*'), 'N'), mo('='), sqrt(mi('V')), brack(paren(mn(1), mo('−'), mi('γ')), sup(Phi, row(mo('−'), mn(1))), paren(mn(1), mo('−'), frac(mn(1), mi('N'))), mo('+'), mi('γ'), sup(Phi, row(mo('−'), mn(1))), paren(mn(1), mo('−'), frac(mn(1), row(mi('N'), mi('e'))))), sp(), fn('DSR'), mo('='), fn('PSR'), paren(sub(sup('SR', '*'), 'N'))),
+    vars: [['N', 'number of versions tried'], ['V', 'variance of the Sharpe ratios across the tries'], ['γ', 'Euler–Mascheroni constant ≈ 0.5772']],
+    plain: 'The best of N tries of pure noise has a positive Sharpe. The real Sharpe has to beat that number, not zero.',
+    impl: 'stats.js · deflatedSharpe()', lab: 'ref:luck' },
+  { id: 'haircut', group: 'validation', title: 'Haircut Sharpe ratio', cite: 'Harvey & Liu 2015',
+    mathml: math('Haircut Sharpe', sub('p', 'N'), mo('='), fn('min'), paren(mn(1), mo(','), mn(2), mi('N'), brack(mn(1), mo('−'), Phi, paren(sub('SR', 'a'), sqrt(mi('Y'))))), sp(), subsupHair(), mo('='), frac(row(sup(Phi, row(mo('−'), mn(1))), paren(mn(1), mo('−'), sub('p', 'N'), mo('/'), mn(2))), sqrt(mi('Y')))),
+    vars: [['SR_a', 'annual Sharpe as reported'], ['Y', 'years of data'], ['p_N', 'Bonferroni-adjusted p-value for N tries']],
+    plain: 'Turns "we tried N versions" into a smaller, honest Sharpe ratio. It is the number every Compass report shows next to the reported Sharpe.',
+    impl: 'stats.js · haircutSharpe()', lab: 'ref:luck' },
+  { id: 'mintrl', group: 'validation', title: 'Minimum track record length', cite: 'Bailey & López de Prado 2012',
+    mathml: math('Minimum track record', sup('T', '*'), mo('='), mn(1), mo('+'), paren(mn(1), mo('−'), sub('γ', 3), SRhat, mo('+'), frac(row(sub('γ', 4), mo('−'), mn(1)), mn(4)), sq(SRhat)), sq(paren(frac(row(sup(Phi, row(mo('−'), mn(1))), paren(mn('0.95'))), row(SRhat, mo('−'), sup('SR', '*')))))),
+    vars: [['T*', 'periods of returns needed to be 95% sure the Sharpe beats SR*']],
+    plain: 'How long a record has to be before it means anything. Modest Sharpe ratios need many years; that is why the forward record has to run.',
+    impl: 'stats.js · minTrackRecord()', lab: 'ref:luck' },
+  { id: 'minbtl', group: 'validation', title: 'Minimum backtest length', cite: 'Bailey, Borwein, López de Prado & Zhu 2014',
+    mathml: math('Minimum backtest length', fn('MinBTL'), mo('≈'), sq(paren(frac(row(paren(mn(1), mo('−'), mi('γ')), sup(Phi, row(mo('−'), mn(1))), paren(mn(1), mo('−'), frac(mn(1), mi('N'))), mo('+'), mi('γ'), sup(Phi, row(mo('−'), mn(1))), paren(mn(1), mo('−'), frac(mn(1), row(mi('N'), mi('e'))))), row(E, brack(sub(fn('max'), 'N'))))))),
+    vars: [['E[max_N]', 'the annual Sharpe you want to claim'], ['N', 'versions tried']],
+    plain: 'Years of data needed so that the best of N tries of noise would not be expected to reach the Sharpe you are claiming.',
+    impl: 'validate.js · minBacktestYears()', lab: 'ref:luck' },
+  { id: 'pbo', group: 'validation', title: 'Probability of backtest overfitting', cite: 'Bailey, Borwein, López de Prado & Zhu 2017',
+    mathml: math('Probability of backtest overfitting', fn('PBO'), mo('='), fn('Pr'), brack(fn('ln'), frac(bar(mi('ω')), row(mn(1), mo('−'), bar(mi('ω')))), mo('≤'), mn(0))),
+    vars: [['ω̄', 'out-of-sample relative rank of the in-sample winner'], ['splits', 'every way of halving S blocks of history (combinatorially symmetric cross-validation)']],
+    plain: 'Across every split of the history, how often the best in-sample version lands at or below the median out of sample. Above 50% means the selection process is worse than a coin flip.',
+    impl: 'stats.js · pbo()' },
+  { id: 'spa', group: 'validation', title: 'Superior predictive ability', cite: 'White 2000; Hansen 2005',
+    mathml: math('SPA statistic', sub('T', 'SPA'), mo('='), fn('max'), paren(mn(0), mo(','), sub(fn('max'), 'k'), frac(row(sqrt(mi('T')), sub(bar('d'), 'k')), sub(hat('ω'), 'k')))),
+    vars: [['d̄_k', 'mean excess return of version k over the benchmark'], ['ω̂_k', 'its bootstrap standard deviation']],
+    plain: 'Tests whether the best of many versions beats the benchmark by more than the best of that many lucky versions would. Hansen\'s version ignores clearly bad versions so they don\'t dilute the test.',
+    impl: 'stats.js · realityCheck(), spaTest()' },
+  { id: 'bootstrap', group: 'validation', title: 'Stationary block bootstrap', cite: 'Politis & Romano 1994',
+    mathml: math('Stationary bootstrap', sub('L', 'b'), mo('∼'), fn('Geometric'), paren(mi('p')), sp(), E, brack(sub('L', 'b')), mo('='), frac(mn(1), mi('p')), sp(), fn('CI'), mo('='), brack(sub(hat('θ'), paren(mn('0.025'))), mo(','), sub(hat('θ'), paren(mn('0.975'))))),
+    vars: [['L_b', 'length of each resampled block'], ['θ̂', 'the statistic recomputed on each resampled history']],
+    plain: 'Resamples the strategy\'s own history in blocks of random length, keeping streaks together, to see how much a statistic would vary with a different draw of the same market. Used for confidence intervals and the prop-challenge replays.',
+    impl: 'stats.js · blockBootstrap(), challengeSim()', lab: 'bootstrap' },
+];
+
+function subsupHair() { return '<msubsup><mi>SR</mi><mi>a</mi><mtext>haircut</mtext></msubsup>'; }
+export const byId = Object.fromEntries(EQUATIONS.map((e) => [e.id, e]));

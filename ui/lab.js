@@ -1,0 +1,76 @@
+// Strategy laboratory: one research page per version, from the catalog and the published records.
+import { mountShell } from './shell.js';
+import { $, $$, esc, num, pct, spct, records } from './fmt.js';
+import { STRATEGIES, byId, statusOf, ROLE_LABEL, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
+import { badge, perfTable, hbars } from './render.js';
+
+mountShell('lab');
+const rec = await records();
+const champ = byId.champion;
+
+function list(active) {
+  const groups = [['champion', 'Champion'], ['challenger', 'Challengers'], ['ablation', 'Ablations'], ['benchmark', 'Benchmarks']];
+  $('#stratList').innerHTML = groups.map(([role, label]) => {
+    const items = STRATEGIES.filter((s) => s.role === role); if (!items.length) return '';
+    return `<div class="group-label">${label}</div><ul class="strat-list">${items.map((s) => { const st = statusOf(s, { paper: rec.paper }); const cc = rec.crosscheck?.results?.[s.id];
+      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="badge ${st.tone}" style="height:18px">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span><span class="sub">${esc(s.short)}${cc ? ` · SR ${num(cc.sharpe)}` : ''}</span></button></li>`; }).join('')}</ul>`;
+  }).join('');
+}
+
+function settingsDiff(s) {
+  if (s.role === 'benchmark') return `<dl class="kv">${Object.entries(s.settings).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${pct(v, 0)}</dd>`).join('')}</dl>`;
+  const base = champ.settings, mine = s.id === 'champion' ? {} : s.settings;
+  const rows = Object.entries(base).map(([k, v]) => [k, k in mine ? mine[k] : v, k in mine]);
+  for (const [k, v] of Object.entries(mine)) if (!(k in base)) rows.push([k, v, true]);
+  const show = (v) => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+  return `<table class="cardtable setting-diff"><thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">vs champion</th></tr></thead><tbody>${rows.map(([k, v, chg]) => `<tr><td>${esc(k)}</td><td class="${chg ? 'chg' : ''}" style="white-space:normal">${esc(show(v))}</td><td>${chg ? '<span class="badge warn">changed</span>' : '<span class="muted">same</span>'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function evidence(s) {
+  const out = [], cc = rec.crosscheck?.results?.[s.id], ew = rec.crosscheck?.equalWeight;
+  if (s.id === 'champion' && rec.portfolio) out.push(`<div class="card"><div class="card-h"><h3>Holdout (out-of-sample)</h3><div class="tools"><span class="era hist">Historical</span></div></div><div class="card-b flush">${perfTable([['Champion', rec.portfolio.holdout.portfolio, true], ['Equal weight', rec.portfolio.holdout['equal weight']], ['60/40', rec.portfolio.holdout['60/40']], ['SPY', rec.portfolio.holdout.SPY]], { first: 'Last 30% of dates' })}</div></div>`);
+  if (s.id === 'aggressive' && rec.portfolio) out.push(`<div class="card"><div class="card-h"><h3>Holdout (out-of-sample)</h3><div class="tools"><span class="era hist">Historical</span></div></div><div class="card-b flush">${perfTable([['Aggressive', rec.portfolio.holdout.aggressive, true], ['Champion', rec.portfolio.holdout.portfolio], ['Equal weight', rec.portfolio.holdout['equal weight']]], { first: 'Last 30% of dates' })}</div></div>`);
+  if (s.id === 'champion' && rec.backcast) out.push(`<div class="card"><div class="card-h"><h3>Backcast ${esc(rec.backcast.span)}</h3><div class="tools"><span class="era hist">Historical</span></div></div><div class="card-b flush">${perfTable([['Champion', rec.backcast.results.portfolio, true], ['60/40', rec.backcast.results['60/40']], ['Equal weight', rec.backcast.results['equal weight']], ['SPY', rec.backcast.results.SPY]], { first: '1996–2018' })}</div></div>`);
+  if (cc) out.push(`<div class="card"><div class="card-h"><h3>Cross-market check</h3><div class="tools"><span class="era hist">Historical</span><span class="pill overfit">${esc(cc.verdict)}</span></div></div><div class="card-b">
+    <div class="metrics"><div class="metric"><div class="m-l">Sharpe</div><div class="m-v">${num(cc.sharpe)}</div><div class="m-s">equal weight <b>${num(ew?.sharpe)}</b></div></div><div class="metric"><div class="m-l">After ${rec.crosscheck.tries} tries</div><div class="m-v">${num(cc.haircutSharpe)}</div><div class="m-s">Harvey–Liu haircut</div></div><div class="metric"><div class="m-l">Return / yr</div><div class="m-v">${pct(cc.cagr)}</div><div class="m-s">equal weight <b>${pct(ew?.cagr)}</b></div></div><div class="metric"><div class="m-l">Worst drawdown</div><div class="m-v">−${pct(cc.maxDD)}</div><div class="m-s">equal weight <b>−${pct(ew?.maxDD)}</b></div></div></div>
+    <p class="small-note" style="margin:10px 0 0">${rec.crosscheck.funds} never-used funds, ${esc(rec.crosscheck.span)}. Skill score ${cc.score}/100. Rank ${Object.values(rec.crosscheck.results).filter((x) => x.sharpe > cc.sharpe).length + 1} of ${rec.crosscheck.tries} by Sharpe.</p></div></div>`);
+  const p = rec.paper, inPaper = p?.books?.[s.id];
+  const days = inPaper ? Math.max(0, (p.entries || []).filter((e) => e.books?.[s.id]).length - 1) : 0;
+  out.push(`<div class="card"><div class="card-h"><h3>Forward paper record</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${inPaper
+    ? `<dl class="kv"><dt>In the record since</dt><dd>${esc(inPaper.since || p.started)}</dd><dt>Trading days booked</dt><dd>${days}</dd><dt>Total so far</dt><dd>${spct((p.entries.at(-1)?.books?.[s.id]?.equity ?? 1) - 1, 2)}</dd><dt>Days until a verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd></dl>`
+    : `<p class="muted" style="margin:0">${s.book === 'late' ? 'Pre-registered as a later challenger. Its forward book has not started in the published record yet; it begins on the first daily run after registration.' : 'Not tracked in the paper record.'}</p>`}</div></div>`);
+  return out.join('');
+}
+
+function detail(id) {
+  const s = byId[id] || champ, st = statusOf(s, { paper: rec.paper });
+  list(s.id);
+  $('#detail').innerHTML = `
+    <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
+    <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
+    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest on real data</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? '<button type="button" class="btn sm ghost" data-goto="champion">Compare with champion</button>' : ''}</div>
+    <div class="tabs" role="tablist" aria-label="Sections">${['Methodology', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
+    <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="grid g-main">
+      <div class="card"><div class="card-b prose">
+        <p>${esc(s.description)}</p>
+        <h3>Signal generation</h3><p>${esc(s.signal)}</p>
+        <h3>Portfolio construction</h3><p>${esc(s.construction)}</p>
+        <h3>Risk controls</h3><p>${esc(s.risk)}</p>
+        <h3>Data requirements</h3><p>${esc(s.data)}</p>
+      </div></div>
+      <div class="card eqc" style="align-self:start"><header><h3>Mathematical methodology</h3><span class="ref">native MathML</span></header><div class="eq-formula" style="border:0">${s.equation}${s.id === 'champion' ? '' : `<p class="small-note">Everything not shown is identical to the champion.</p>`}</div>
+        <div class="card-f">Status: ${esc(st.why)}</div></div>
+    </div>
+    <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden><div class="tablewrap">${settingsDiff(s)}</div><p class="small-note" style="margin-top:8px">Definitions mirror <code>scripts/_books.mjs</code>, used by both the paper record and the cross-market check. Changing a definition after a book starts would change what it means, so new ideas get new books.</p></div>
+    <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden><div class="stack">${evidence(s)}</div></div>
+    <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden><div class="tablewrap"><table class="cardtable"><thead><tr><th scope="col">Date</th><th scope="col">Event</th></tr></thead><tbody>${(s.history || [[CHAMPION_FROZEN, s.book === 'early' ? 'Registered with the paper record on its first day.' : 'Pre-registered as a later challenger.'], ...(rec.crosscheck?.results?.[s.id] ? [[rec.crosscheck.date, 'Cross-market check (one run).']] : [])]).map(([d, e]) => `<tr><td class="mono">${esc(d)}</td><td style="white-space:normal">${esc(e)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const tabs = $$('#detail [role=tab]');
+  const sel = (i) => { tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $(`#panel-${j}`).hidden = i !== j; }); tabs[i].focus(); };
+  tabs.forEach((t, i) => { t.addEventListener('click', () => sel(i)); t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') sel((i + 1) % tabs.length); if (e.key === 'ArrowLeft') sel((i + tabs.length - 1) % tabs.length); }); });
+}
+
+$('#stratList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { history.replaceState(null, '', `#${b.dataset.id}`); detail(b.dataset.id); $('#detail').scrollIntoView({ block: 'start', behavior: 'auto' }); } });
+$('#detail').addEventListener('click', (e) => { const b = e.target.closest('[data-goto]'); if (b) { location.hash = b.dataset.goto; } });
+window.addEventListener('hashchange', () => detail(location.hash.slice(1)));
+detail(location.hash.slice(1) || 'champion');
+window.__pageReady = true;
