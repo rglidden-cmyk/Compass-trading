@@ -2,6 +2,8 @@
 // Forward paper record: the frozen champion, a few pre-registered challengers, and benchmarks, side by side.
 //   npm run paper            -> book the latest trading day for every book, then set new weights (data up to today)
 //   npm run paper -- --check -> verify the hash chain
+//   npm run paper -- --live   -> intraday look: each book's result since the last close, from the latest prices.
+//                                Writes nothing (the official record stays one entry per closed day).
 //   npm run paper -- --retrain -> quarterly: retrain on all data to date and register the result as a new challenger
 //   npm run paper -- --report -> judge every book's forward returns with Compass Verify (needs 60+ trading days)
 // Runs automatically on GitHub after each US trading day (.github/workflows/paper.yml). Nothing is ever traded.
@@ -103,6 +105,23 @@ const today = series[Object.keys(series)[0]].at(-1).t.slice(0, 10);
 
 const rec = record ?? { version: 'paper-2', started: today, genesis: fnv1a(`compass-paper:${today}:${judged.configId}`), champion: champ, books: BOOKS, entries: [] };
 const last = rec.entries.at(-1);
+// Live look (hourly during market hours on GitHub): result of each book's weights since the last booked close.
+if (process.argv.includes('--live')) {
+  if (!last) { console.log('The record has no booked day yet.'); process.exit(0); }
+  const lastBar = series[Object.keys(series)[0]].at(-1).t;
+  const rows = Object.entries(rec.books).filter(([id]) => last.books[id]).map(([id, def]) => {
+    let r = 0;
+    for (const [sym, w] of Object.entries(last.books[id].weights)) { const a = closeOn(sym, last.date), b = series[sym]?.at(-1)?.c; if (w && a && b) r += w * (b / a - 1); }
+    return { id, label: def.label, today: r, total: last.books[id].equity * (1 + r) - 1 };
+  });
+  const pc = (x) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(2)}%`;
+  const md = [`### Live look · prices as of ${lastBar} · since the ${last.date} close`, '', '| Book | Since last close | Total since start |', '| --- | ---: | ---: |',
+    ...rows.map((x) => `| ${x.id} | ${pc(x.today)} | ${pc(x.total)} |`), '', 'Not booked: the official record adds one entry per closed trading day. Paper only.'].join('\n');
+  console.log(md);
+  if (process.env.GITHUB_STEP_SUMMARY) (await import('node:fs')).appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
+  process.exit(0);
+}
+
 if (last && last.date >= today) { console.log(`Already up to date (${last.date}). Nothing added.`); process.exit(0); }
 const years = last ? (Date.parse(today) - Date.parse(last.date)) / (365.25 * 864e5) : 0;
 
