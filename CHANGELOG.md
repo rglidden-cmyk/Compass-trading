@@ -4,6 +4,16 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: its own personality (navigation, true north)
+- New palette: night-sea blue with the peach kept as a dusk accent (every violet hue shifted to blue; contrast
+  re-checked by the axe audit). The hero beam, glows, 3D stack and charts follow it.
+- Section labels are compass bearings (000° N, 036° NE … 324° NW), each with a small needle pointing that way.
+- The top bar shows a heading: a needle and a 000°–360° readout that turn as you scroll, on every page.
+- The final section stands on a compass rose with a slow sweep; its kicker reads "( Set a heading )".
+- Every footer has a compass tape that slides with the page, and the wordmark is COMPASS with a turning needle for
+  the O.
+- README screenshots regenerated.
+
 ### Website: light, depth and a closing wordmark
 - Hero: the character field is now lit by a slowly swaying diagonal beam (violet into pink) over a soft blurred band,
   with a dark scrim keeping the copy readable; the pointer only nudges the light.

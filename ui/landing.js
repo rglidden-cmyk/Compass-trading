@@ -59,7 +59,7 @@ function field(cv) {
         if (g < 0.04) continue;
         if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
         const a = g ** 1.6 * (0.35 + 0.65 * p.r);
-        ctx.fillStyle = `rgba(${(150 + 100 * g) | 0},${(130 + 30 * g) | 0},255,${a.toFixed(3)})`;
+        ctx.fillStyle = `rgba(${(105 + 110 * g) | 0},${(170 + 70 * g) | 0},255,${a.toFixed(3)})`;
         ctx.fillText(p.c, p.x, p.y);
       }
     }
@@ -180,7 +180,7 @@ function film(cv, scrub, out) {
     });
     const b = paths[best];
     ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(b[i]));
-    ctx.strokeStyle = '#C3B5FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(160,130,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#B5E0FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(130,203,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
     if (shown > cut + 1) {
       ctx.beginPath(); for (let i = cut; i < shown; i++) ctx[i === cut ? 'moveTo' : 'lineTo'](X(i), Y(b[cut] + after[i] - after[cut]));
       ctx.strokeStyle = '#F87171'; ctx.lineWidth = 2; ctx.stroke();
@@ -278,12 +278,12 @@ onScroll();
 (() => {
   let seed = 3; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const pts = Array.from({ length: 22 }, () => [20 + r() * 260, 20 + r() * 260]);
-  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#B9A6FF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
-  net += pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#E6DEFF"/>`).join('');
+  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#A6DAFF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
+  net += pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#DEF1FF"/>`).join('');
   $('#net').innerHTML = net;
-  let maze = '<rect width="300" height="300" fill="#1d1440"/>';
-  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#6b55c8" stroke-opacity=".4"/>`;
-  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#C9B8FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.55}"/>`; }
+  let maze = '<rect width="300" height="300" fill="#142E40"/>';
+  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#5598C8" stroke-opacity=".4"/>`;
+  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#B8E1FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.55}"/>`; }
   $('#maze').innerHTML = maze;
 })();
 const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-in');
@@ -390,12 +390,12 @@ function accordion(buttons, { rowOf, label, onOpen } = {}) {
 // 8. who it's for: the illustration on the right changes with the open item.
 const ART = {
   prop: () => { const rows = [['A-07', 0.82, 1], ['A-12', 0.64, 1], ['A-03', 0.91, 0], ['A-19', 0.48, 1], ['A-22', 0.73, 0], ['A-05', 0.37, 1]];
-    return rows.map(([n, w, ok], i) => `<g class="in" style="animation-delay:${i * 90}ms"><text x="60" y="${92 + i * 46}" fill="#828288" font-family="Geist Mono" font-size="12">${n}</text><rect x="110" y="${80 + i * 46}" width="230" height="14" rx="2" fill="rgba(255,255,255,.06)"/><rect x="110" y="${80 + i * 46}" width="${(230 * w).toFixed(0)}" height="14" rx="2" fill="${ok ? '#B19FFF' : 'rgba(248,113,113,.7)'}"/><text x="360" y="${92 + i * 46}" fill="${ok ? '#2FD27A' : '#F87171'}" font-family="Geist Mono" font-size="13">${ok ? '✓' : '✗'}</text></g>`).join(''); },
-  market: () => `<g class="in"><rect x="70" y="70" width="300" height="220" rx="14" fill="#0d0e12" stroke="rgba(255,255,255,.14)"/><text x="96" y="108" fill="#fff" font-family="Geist" font-size="16">Listing: trend strategy</text><path class="draw" d="M96 240 L130 226 L160 232 L196 204 L230 210 L262 184 L296 190 L340 160" fill="none" stroke="#B19FFF" stroke-width="2.5"/><rect class="pulse" x="96" y="124" width="150" height="26" rx="4" fill="rgba(177,159,255,.14)" stroke="#B19FFF"/><text x="108" y="142" fill="#D3C8FF" font-family="Geist Mono" font-size="11" letter-spacing="1.5">SIGNED VERDICT</text></g>`,
-  copy: () => { const f = [[340, 90], [360, 160], [350, 230], [330, 300]]; return `<g class="in"><circle cx="110" cy="195" r="26" fill="#131418" stroke="#B19FFF" stroke-width="2"/><text x="110" y="200" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="11">LEAD</text>${f.map(([x, y], i) => `<path class="draw" style="animation-delay:${i * 120}ms" d="M136 195 C230 195 240 ${y} ${x - 16} ${y}" fill="none" stroke="rgba(177,159,255,.5)" stroke-dasharray="4 5"/><circle cx="${x}" cy="${y}" r="14" fill="#0d0e12" stroke="rgba(255,255,255,.3)"/>`).join('')}<path class="pulse" d="M110 112 l20 34 h-40z" fill="rgba(232,180,91,.15)" stroke="#E8B45B" stroke-width="1.5"/><text x="110" y="141" text-anchor="middle" fill="#E8B45B" font-family="Geist Mono" font-size="14">!</text><text x="110" y="270" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">MARTINGALE FLAG</text></g>`; },
-  community: () => [[70, 80, 'Posted a backtest'], [150, 170, 'Best of how many tries?'], [90, 260, 'Checked: luck-corrected']].map(([x, y, t], i) => `<g class="in" style="animation-delay:${i * 160}ms"><rect x="${x}" y="${y}" width="250" height="58" rx="14" fill="${i === 2 ? 'rgba(177,159,255,.14)' : '#131418'}" stroke="${i === 2 ? '#B19FFF' : 'rgba(255,255,255,.14)'}"/><text x="${x + 20}" y="${y + 34}" fill="${i === 2 ? '#fff' : '#d4d4d8'}" font-family="Geist" font-size="15">${t}</text></g>`).join(''),
-  students: () => `<g class="in"><text x="80" y="120" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">REPORTED</text><rect x="80" y="132" width="280" height="22" rx="3" fill="#B19FFF"/><text x="80" y="210" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">AFTER EVERY TRY IS COUNTED</text><rect x="80" y="222" width="280" height="22" rx="3" fill="rgba(255,255,255,.06)"/><rect class="shrink" x="80" y="222" width="280" height="22" rx="3" fill="#7A5CFF"><animate attributeName="width" from="280" to="96" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".16 1 .3 1"/></rect></g>`,
-  own: () => `<g class="in"><path class="draw" d="M60 280 L100 262 L140 268 L180 236 L220 244 L250 214 L290 226 L330 230 L380 238" fill="none" stroke="#B19FFF" stroke-width="2.5"/><path d="M250 60 V320" stroke="#FF9367" stroke-dasharray="4 5"/><text x="258" y="80" fill="#FF9367" font-family="Geist Mono" font-size="11" letter-spacing="1.5">HOLDOUT</text><rect class="pulse" x="70" y="80" width="120" height="34" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)"/><text x="130" y="102" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="12">VERDICT ?</text></g>`,
+    return rows.map(([n, w, ok], i) => `<g class="in" style="animation-delay:${i * 90}ms"><text x="60" y="${92 + i * 46}" fill="#828288" font-family="Geist Mono" font-size="12">${n}</text><rect x="110" y="${80 + i * 46}" width="230" height="14" rx="2" fill="rgba(255,255,255,.06)"/><rect x="110" y="${80 + i * 46}" width="${(230 * w).toFixed(0)}" height="14" rx="2" fill="${ok ? '#9FD7FF' : 'rgba(248,113,113,.7)'}"/><text x="360" y="${92 + i * 46}" fill="${ok ? '#2FD27A' : '#F87171'}" font-family="Geist Mono" font-size="13">${ok ? '✓' : '✗'}</text></g>`).join(''); },
+  market: () => `<g class="in"><rect x="70" y="70" width="300" height="220" rx="14" fill="#0d0e12" stroke="rgba(255,255,255,.14)"/><text x="96" y="108" fill="#fff" font-family="Geist" font-size="16">Listing: trend strategy</text><path class="draw" d="M96 240 L130 226 L160 232 L196 204 L230 210 L262 184 L296 190 L340 160" fill="none" stroke="#9FD7FF" stroke-width="2.5"/><rect class="pulse" x="96" y="124" width="150" height="26" rx="4" fill="rgba(159,215,255,.14)" stroke="#9FD7FF"/><text x="108" y="142" fill="#C8E8FF" font-family="Geist Mono" font-size="11" letter-spacing="1.5">SIGNED VERDICT</text></g>`,
+  copy: () => { const f = [[340, 90], [360, 160], [350, 230], [330, 300]]; return `<g class="in"><circle cx="110" cy="195" r="26" fill="#131418" stroke="#9FD7FF" stroke-width="2"/><text x="110" y="200" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="11">LEAD</text>${f.map(([x, y], i) => `<path class="draw" style="animation-delay:${i * 120}ms" d="M136 195 C230 195 240 ${y} ${x - 16} ${y}" fill="none" stroke="rgba(159,215,255,.5)" stroke-dasharray="4 5"/><circle cx="${x}" cy="${y}" r="14" fill="#0d0e12" stroke="rgba(255,255,255,.3)"/>`).join('')}<path class="pulse" d="M110 112 l20 34 h-40z" fill="rgba(232,180,91,.15)" stroke="#E8B45B" stroke-width="1.5"/><text x="110" y="141" text-anchor="middle" fill="#E8B45B" font-family="Geist Mono" font-size="14">!</text><text x="110" y="270" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">MARTINGALE FLAG</text></g>`; },
+  community: () => [[70, 80, 'Posted a backtest'], [150, 170, 'Best of how many tries?'], [90, 260, 'Checked: luck-corrected']].map(([x, y, t], i) => `<g class="in" style="animation-delay:${i * 160}ms"><rect x="${x}" y="${y}" width="250" height="58" rx="14" fill="${i === 2 ? 'rgba(159,215,255,.14)' : '#131418'}" stroke="${i === 2 ? '#9FD7FF' : 'rgba(255,255,255,.14)'}"/><text x="${x + 20}" y="${y + 34}" fill="${i === 2 ? '#fff' : '#d4d4d8'}" font-family="Geist" font-size="15">${t}</text></g>`).join(''),
+  students: () => `<g class="in"><text x="80" y="120" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">REPORTED</text><rect x="80" y="132" width="280" height="22" rx="3" fill="#9FD7FF"/><text x="80" y="210" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">AFTER EVERY TRY IS COUNTED</text><rect x="80" y="222" width="280" height="22" rx="3" fill="rgba(255,255,255,.06)"/><rect class="shrink" x="80" y="222" width="280" height="22" rx="3" fill="#5CBBFF"><animate attributeName="width" from="280" to="96" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".16 1 .3 1"/></rect></g>`,
+  own: () => `<g class="in"><path class="draw" d="M60 280 L100 262 L140 268 L180 236 L220 244 L250 214 L290 226 L330 230 L380 238" fill="none" stroke="#9FD7FF" stroke-width="2.5"/><path d="M250 60 V320" stroke="#FF9367" stroke-dasharray="4 5"/><text x="258" y="80" fill="#FF9367" font-family="Geist Mono" font-size="11" letter-spacing="1.5">HOLDOUT</text><rect class="pulse" x="70" y="80" width="120" height="34" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)"/><text x="130" y="102" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="12">VERDICT ?</text></g>`,
 };
 const art = $('#accArt');
 const showArt = (k) => {
@@ -448,7 +448,7 @@ tilt('.t3d, .mx-case, .mx-steps li');
 // ---------- 7. live engine cards (simulated samples, real engine in a Web Worker) ----------
 let worker = null, wid = 0; const pend = new Map();
 const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.out) : p.rej(new Error(e.data.error)); }; } return new Promise((res, rej) => { const id = ++wid; pend.set(id, { res, rej }); worker.postMessage({ id, job: j }); }); };
-const TONE = { verified: '#2FD27A', promising: '#B19FFF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
+const TONE = { verified: '#2FD27A', promising: '#9FD7FF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
 // Hero: a report card that runs the real engine on simulated samples and rotates through them.
 const hv = $('#hv'), HV = ['honest', 'overfit', 'peek', 'martingale'], hvCache = {};
 const FLAG = { data: ['extreme', 'gaps', 'autocorr', 'drawdown-shallow'], ahead: ['same-day', 'win-rate', 'sharpe-too-high', 'sharpe-high', 'win-rate-high'], tail: ['pennies'] };
@@ -592,4 +592,18 @@ if (rec.crosscheck) {
   const from = rec.backcast?.span?.slice(0, 4), to = [rec.portfolio?.date, rec.backcast?.date, rec.crosscheck?.date].filter(Boolean).sort().at(-1)?.slice(0, 4);
   $('#live').innerHTML = `<span>Tested on</span> <b>${etfs} ETFs</b><i aria-hidden="true"></i><b>${rec.crosscheck.tries} versions</b>${from && to ? `<i aria-hidden="true"></i><b>${from}–${to}</b>` : ''}`;
 }
+$$('.mx-label b[data-b] i').forEach((i) => { i.style.transform = `rotate(${i.parentElement.dataset.b}deg)`; });
+// Final section: a compass rose (rings, bearings every 5°, cardinal rays) with a slow sweep.
+(() => {
+  const host = $('#rose'); if (!host) return;
+  const C = 500;
+  let g = '';
+  for (let r = 90; r <= 450; r += 72) g += `<circle cx="${C}" cy="${C}" r="${r}" class="rg"/>`;
+  for (let d = 0; d < 360; d += 5) {
+    const a = (d * Math.PI) / 180, r1 = d % 45 === 0 ? 60 : d % 15 === 0 ? 420 : 436, r2 = 450;
+    g += `<line x1="${(C + r1 * Math.sin(a)).toFixed(1)}" y1="${(C - r1 * Math.cos(a)).toFixed(1)}" x2="${(C + r2 * Math.sin(a)).toFixed(1)}" y2="${(C - r2 * Math.cos(a)).toFixed(1)}" class="${d % 45 === 0 ? 'ray' : 'tk'}"/>`;
+  }
+  ['N', 'E', 'S', 'W'].forEach((t, i) => { const a = (i * Math.PI) / 2; g += `<text x="${(C + 478 * Math.sin(a)).toFixed(1)}" y="${(C - 478 * Math.cos(a) + 6).toFixed(1)}">${t}</text>`; });
+  host.innerHTML = `<svg viewBox="0 0 1000 1000">${g}</svg><i class="sweep"></i>`;
+})();
 window.__landingReady = true;
