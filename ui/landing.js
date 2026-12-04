@@ -1,99 +1,108 @@
-// Landing page: the interactive luck correction, live facts from the research records, real results, a math preview
-// and the strategy laboratory.
-import { mountShell, reveal } from './shell.js';
-import { $, esc, num, pct, records, cssVar, reduced } from './fmt.js';
-import { normCdf, normInv, haircutSharpe } from '../stats.js';
-import { perfTable, hbars, labTable } from './render.js';
-import { byId as EQ } from './equations.js';
-import { byId as CAT } from './catalog.js';
+// Landing page: animated character field, scramble-in headline, the "lucky pick" illustration and real results.
+import { mountShell } from './shell.js';
+import { $, num, pct, records, toast } from './fmt.js';
 
 mountShell('');
+const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+const GLYPHS = '0123456789%$#+-=<>/\\()[]*~:.;';
+const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
 
-// ---------- the luck correction ----------
-const G = 0.5772156649;
-const nFrom = (v) => Math.max(1, Math.round(10 ** ((Number(v) * 3) / 100)));
-/** Expected maximum of N standard normals (Bailey & López de Prado 2014). */
-const expMax = (N) => (N <= 1 ? 0 : (1 - G) * normInv(1 - 1 / N) + G * normInv(1 - 1 / (N * Math.E)));
-const phi = (x) => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
-
-function drawDeflator() {
-  const cv = $('#deflate'); if (!cv) return;
-  const N = nFrom($('#nTries').value), sr = Number($('#srRep').value) / 100, Y = Number($('#yrs').value);
-  const se = 1 / Math.sqrt(Y); // standard error of an annual Sharpe estimate under no edge (normal approximation)
-  const luck = se * expMax(N), cut = haircutSharpe(sr, Y, N).sharpe;
-  $('#nOut').textContent = N; $('#srOut').textContent = sr.toFixed(2); $('#yOut').textContent = Y; $('#capN').textContent = N;
-  $('#rRep').textContent = sr.toFixed(2); $('#rLuck').textContent = luck.toFixed(2); $('#rCut').textContent = cut.toFixed(2);
-  $('#rCut').className = `num ${cut < sr * 0.5 ? 'neg' : ''}`;
-
-  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || 520, h = cv.clientHeight || 250;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-  const blue = cssVar('--blue', '#4D8DFF'), muted = cssVar('--muted', '#95A0B1'), grid = cssVar('--grid', '#1A2029'), text = cssVar('--text', '#F1F4F8'), neg = cssVar('--neg', '#F06464'), pos = cssVar('--pos', '#20C997');
-  const lo = -2.2, hi = 2.6, L = 8, R = w - 8, T = 22, B = h - 22;
-  const X = (v) => L + ((v - lo) / (hi - lo)) * (R - L);
-  // densities (in Sharpe units)
-  const one = (s) => phi(s / se) / se;
-  const best = (s) => (N * phi(s / se) * normCdf(s / se) ** (N - 1)) / se;
-  let peak = 0; for (let s = lo; s <= hi; s += 0.01) peak = Math.max(peak, one(s), best(s));
-  const Yp = (d) => B - (d / peak) * (B - T - 8);
-  c.strokeStyle = grid; c.lineWidth = 1; c.font = '10px "IBM Plex Mono", monospace'; c.fillStyle = muted; c.textAlign = 'center';
-  for (let s = -2; s <= 2.5; s += 0.5) { c.beginPath(); c.moveTo(X(s), T); c.lineTo(X(s), B); c.stroke(); c.fillText(s.toFixed(1), X(s), h - 6); }
-  c.beginPath(); c.moveTo(L, B); c.lineTo(R, B); c.stroke();
-  const curve = (f, stroke, fill) => {
-    c.beginPath(); c.moveTo(X(lo), B);
-    for (let s = lo; s <= hi; s += 0.01) c.lineTo(X(s), Yp(f(s)));
-    c.lineTo(X(hi), B); c.closePath(); c.fillStyle = fill; c.fill();
-    c.beginPath(); for (let s = lo; s <= hi; s += 0.01) c[s === lo ? 'moveTo' : 'lineTo'](X(s), Yp(f(s))); c.strokeStyle = stroke; c.lineWidth = 1.6; c.stroke();
+// ---------- character field: a grid of characters lit by a slow-moving glow ----------
+function field(cv) {
+  const ctx = cv.getContext('2d'); let w = 0, h = 0, cells = [], t = 0, raf = 0, visible = true;
+  const S = 15;
+  const size = () => {
+    const dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cells = []; for (let y = S; y < h; y += S) for (let x = S / 2; x < w; x += S) cells.push({ x, y, c: pick(), r: Math.random() });
   };
-  curve(one, muted, 'rgba(149,160,177,.10)');
-  if (N > 1) curve(best, blue, 'rgba(77,141,255,.16)');
-  const mark = (v, color, label, row) => {
-    const x = Math.max(L, Math.min(R, X(v)));
-    c.strokeStyle = color; c.setLineDash([4, 3]); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, T); c.lineTo(x, B); c.stroke(); c.setLineDash([]);
-    c.font = '600 11px "Plus Jakarta Sans", sans-serif'; const tw = c.measureText(label).width, right = x > w * 0.62;
-    const tx = right ? x - 6 - tw : x + 6, ty = T + 4 + row * 17;
-    c.fillStyle = 'rgba(14,17,23,.92)'; c.fillRect(tx - 3, ty - 11, tw + 6, 15);
-    c.fillStyle = color; c.textAlign = 'left'; c.fillText(label, tx, ty);
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h); ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+    const gx = w * (0.72 + 0.06 * Math.sin(t / 240)), gy = h * (0.58 + 0.08 * Math.cos(t / 300)), R = Math.max(w, h) * 0.55;
+    for (const p of cells) {
+      const d = Math.hypot(p.x - gx, (p.y - gy) * 1.3) / R, g = Math.max(0, 1 - d);
+      if (g < 0.04) continue;
+      if (Math.random() < 0.004 * g) p.c = pick();
+      const a = g * g * (0.35 + 0.65 * p.r) * 0.9;
+      ctx.fillStyle = `rgba(${(150 + 80 * g) | 0}, ${(140 + 60 * g) | 0}, 255, ${a.toFixed(3)})`;
+      ctx.fillText(p.c, p.x, p.y);
+    }
+    t++;
+    if (!calm() && visible && !document.hidden) raf = requestAnimationFrame(draw);
   };
-  if (N > 1) mark(luck, blue, `luck ${luck.toFixed(2)}`, 2);
-  mark(cut, cut < sr * 0.5 ? neg : pos, `after ${cut.toFixed(2)}`, 1);
-  mark(sr, text, `reported ${sr.toFixed(2)}`, 0);
-  c.fillStyle = muted; c.textAlign = 'right'; c.font = '10px "IBM Plex Mono", monospace'; c.fillText('annual Sharpe', R, T - 8);
+  size(); draw();
+  addEventListener('resize', () => { size(); cancelAnimationFrame(raf); draw(); });
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible) draw(); }).observe(cv);
+  document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden) draw(); });
 }
-for (const id of ['nTries', 'srRep', 'yrs']) $(`#${id}`).addEventListener('input', drawDeflator);
-window.addEventListener('resize', drawDeflator);
-drawDeflator();
 
-// ---------- facts, results, previews ----------
+// ---------- scramble-in text (the real text is the accessible name throughout) ----------
+function scramble(el) {
+  const text = el.textContent; el.setAttribute('aria-label', text);
+  if (calm()) return;
+  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch === ' ' ? ' ' : pick(); s.dataset.ch = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') s.className = 'mx-scr'; return s; });
+  el.textContent = ''; spans.forEach((s) => el.append(s));
+  const start = performance.now(), dur = 1200;
+  const step = (now) => {
+    const k = (now - start) / dur; let done = true;
+    spans.forEach((s, i) => { if (s.dataset.ch === ' ') return; const at = (i / spans.length) * 0.8; if (k > at + 0.2) { s.textContent = s.dataset.ch; s.className = ''; } else { done = false; if (Math.random() < 0.5) s.textContent = pick(); } });
+    if (!done) requestAnimationFrame(step); else el.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
+
+// ---------- the lucky pick: 40 random walks with no edge; the best is chosen, then meets new data ----------
+function film(cv) {
+  const N = 40, T = 260, cut = 170;
+  let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const paths = Array.from({ length: N }, () => { let x = 0; return Array.from({ length: T }, (_, i) => (i ? (x += gauss() * 0.018) : 0)); });
+  const best = paths.reduce((b, p, i) => (p[cut] > paths[b][cut] ? i : b), 0);
+  const flat = paths.flat(), lo = Math.min(...flat), hi = Math.max(...flat);
+  const ctx = cv.getContext('2d'); let frame = 9999, raf = 0, visible = false, timer = 0;
+  const draw = () => {
+    const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const X = (i) => 36 + (i / (T - 1)) * (w - 72), Y = (v) => h - 44 - ((v - lo) / (hi - lo)) * (h - 96);
+    const shown = calm() ? T : Math.min(T, Math.floor(frame * 1.4));
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(X(cut), 40); ctx.lineTo(X(cut), h - 30); ctx.stroke(); ctx.setLineDash([]);
+    paths.forEach((p, k) => {
+      if (k === best) return;
+      ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(p[i]));
+      ctx.strokeStyle = 'rgba(170,175,200,.16)'; ctx.lineWidth = 1; ctx.stroke();
+    });
+    const b = paths[best];
+    ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(b[i]));
+    ctx.strokeStyle = '#C3B5FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(160,130,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
+    if (shown > cut) {
+      // After the line the same strategy keeps its zero edge: its later path is just more noise.
+      ctx.beginPath(); for (let i = cut; i < shown; i++) ctx[i === cut ? 'moveTo' : 'lineTo'](X(i), Y(b[cut] + (paths[(best + 7) % N][i] - paths[(best + 7) % N][cut])));
+      ctx.strokeStyle = '#F06464'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.fillText(shown > cut ? 'NEW DATA: THE EDGE WAS LUCK' : 'IN THE BACKTEST: LOOKS LIKE SKILL', w / 2, 28);
+    frame++;
+    if (!calm() && visible && shown < T) raf = requestAnimationFrame(draw);
+    else if (!calm() && visible) { clearTimeout(timer); timer = setTimeout(() => { frame = 0; if (visible) draw(); }, 2800); }
+  };
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible) { frame = 0; draw(); } }, { threshold: 0.3 }).observe(cv);
+  addEventListener('resize', () => { if (!visible || calm()) draw(); });
+  draw();
+}
+
+field($('#field'));
+scramble($('[data-scramble]'));
+film($('#film'));
+$('#copyCmd').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#cmd').textContent); toast('Copied.'); } catch { toast('Select the command to copy it.'); } });
+
+// ---------- results from the published records ----------
 const rec = await records();
-const facts = [
-  [rec.portfolio || rec.backcast || rec.crosscheck ? String([rec.portfolio, rec.backcast, rec.crosscheck].filter(Boolean).length) : '—', 'holdout · backcast · cross-market'],
-  [rec.crosscheck ? String(rec.crosscheck.tries) : '—', 'in the cross-market check'],
-  [rec.zoo ? `${rec.zoo.passed} of ${rec.zoo.tries}` : '—', 'famous rules after the correction'],
-  [rec.paper?.started || '—', `${Object.keys(rec.paper?.books || {}).length || '—'} books, hash-chained`],
-];
-const fEl = $('#facts');
-fEl.innerHTML = [['One-shot tests on real data'], ['Versions counted in the luck correction'], ['Textbook strategies that pass'], ['Forward paper record since']]
-  .map(([l], i) => `<div class="metric"><div class="m-l">${l}</div><div class="m-v">${esc(facts[i][0])}</div><div class="m-s">${esc(facts[i][1])}</div></div>`).join('');
-
-const res = $('#results'); const cards = [];
-if (rec.backcast) {
-  const b = rec.backcast.results;
-  cards.push(`<div class="card"><div class="card-h"><h3>Backcast, ${esc(rec.backcast.span.slice(0, 4))}–${esc(rec.backcast.span.slice(-10, -6))}</h3><div class="tools"><span class="era hist">Historical</span></div></div>
-    <div class="card-b flush">${perfTable([['Compass champion', b.portfolio, true], ['60/40', b['60/40']], ['Equal weight', b['equal weight']], ['SPY', b.SPY]], { first: 'Through 2000–02 and 2008' })}</div>
-    <div class="verdict-line"><b>Strength:</b> worst drawdown ${pct(b.portfolio.maxDD)} against ${pct(b['60/40'].maxDD)} for 60/40 and ${pct(b.SPY.maxDD)} for SPY. <b>Weakness:</b> Sharpe ${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)} for 60/40, a difference that could be luck, with lower returns.</div></div>`);
-}
-if (rec.crosscheck) {
-  const cc = rec.crosscheck, items = Object.entries(cc.results).sort((a, b) => b[1].sharpe - a[1].sharpe).map(([id, m]) => ({ id, label: CAT[id]?.name || id, value: m.sharpe, tone: id === 'champion' ? 'hl' : '' }));
-  cards.push(`<div class="card"><div class="card-h"><h3>Cross-market check: ${cc.tries} versions, ${cc.funds} never-used funds</h3><div class="tools"><span class="era hist">Historical</span></div></div>
-    <div class="card-b">${hbars(items, { refLine: { value: cc.equalWeight.sharpe, label: `Equal weight ${num(cc.equalWeight.sharpe)}` }, ariaLabel: 'Sharpe ratio of each version on the cross-market universe' })}
-    <div class="legend" style="margin-top:10px"><span><i style="background:var(--blue)"></i>Champion</span><span><i style="background:var(--line2)"></i>Challengers</span><span><i style="border-left:2px dashed var(--muted);width:0;height:10px;border-radius:0"></i>Equal weight ${num(cc.equalWeight.sharpe)}</span></div></div>
-    <div class="verdict-line"><b>Reading:</b> champion ${num(cc.results.champion.sharpe)} vs equal weight ${num(cc.equalWeight.sharpe)}, with a worst drawdown of ${pct(cc.results.champion.maxDD)} against ${pct(cc.equalWeight.maxDD)}. After correcting for ${cc.tries} tries, no version is proven.</div></div>`);
-}
-res.innerHTML = cards.join('') || '<div class="card"><div class="unavail"><strong>Research records unavailable</strong><p>The published records could not be loaded.</p></div></div>';
-
-$('#mathPreview').innerHTML = ['dsr', 'haircut', 'pbo'].map((id) => { const e = EQ[id]; return `<article class="eqc"><header><h3>${esc(e.title)}</h3><span class="ref">${esc(e.cite)}</span></header><div class="eq-formula">${e.mathml}<p class="muted" style="font-size:.8125rem;margin:0">${esc(e.plain)}</p></div></article>`; }).join('');
-$('#labPreview').innerHTML = labTable(rec);
-reveal();
-if (!reduced()) document.documentElement.dataset.ready = '1';
+const st = [];
+if (rec.backcast) { const b = rec.backcast.results; st.push([`−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop, 1996–2018', `vs −${pct(b['60/40'].maxDD, 0)} for 60/40 and −${pct(b.SPY.maxDD, 0)} for SPY.`]); }
+if (rec.portfolio) { const h = rec.portfolio.holdout; st.push([num(h.portfolio.sharpe), 'Sharpe on the holdout', `vs ${num(h['equal weight'].sharpe)} for equal weight. One period only.`]); }
+if (rec.crosscheck) { const c = rec.crosscheck; st.push([num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `vs ${num(c.equalWeight.sharpe)} for equal weight. Not proven after ${c.tries} tries.`]); }
+if (rec.zoo) st.push([`${rec.zoo.passed}/${rec.zoo.tries}`, 'Textbook strategies that pass', 'Famous rules, judged honestly.']);
+$('#stats').innerHTML = st.map(([v, l, s]) => `<div class="mx-stat"><b>${v}</b><span>${l}</span><small>${s}</small></div>`).join('');
+if (rec.crosscheck) $('#live').innerHTML = `<span>Tested on</span> <b>${rec.crosscheck.funds + (rec.universe?.symbols?.length || 0)} ETFs</b> <b>${rec.crosscheck.tries} versions</b> <b>1996–2026</b>`;
 window.__landingReady = true;

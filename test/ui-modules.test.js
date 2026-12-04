@@ -4,7 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sma, ema, rsi, macd, bollinger, regimes, regimeStats, drawdown } from '../ui/indicators.js';
 import { STRATEGIES, engineOptions, statusOf, byId, MIN_PAPER_DAYS } from '../ui/catalog.js';
-import { EQUATIONS } from '../ui/equations.js';
 import { earlyBooks, lateBooks } from '../scripts/_books.mjs';
 import { descriptive } from '../verify.js';
 
@@ -53,13 +52,7 @@ test('catalog: status labels never claim more than the record shows', () => {
   assert.equal(statusOf(byId['60-40'], { paper }).key, 'benchmark');
   const long = { books: { champion: {} }, entries: Array.from({ length: MIN_PAPER_DAYS + 1 }, () => ({ books: { champion: {} } })), verdicts: { champion: 'Verified' } };
   assert.equal(statusOf(byId.champion, { paper: long }).label, 'Verified');
-  assert.ok(STRATEGIES.every((s) => s.equation.includes('<math')));
-});
-
-test('equations: every formula renders as MathML and names its implementation', () => {
-  assert.ok(EQUATIONS.length >= 18);
-  for (const e of EQUATIONS) { assert.match(e.mathml, /<math/, e.id); assert.ok(e.impl && e.plain && e.vars.length, e.id); }
-  assert.equal(new Set(EQUATIONS.map((e) => e.id)).size, EQUATIONS.length);
+  assert.ok(STRATEGIES.every((s) => s.description && s.short));
 });
 
 test('descriptive: total return, Sortino and profit factor', () => {

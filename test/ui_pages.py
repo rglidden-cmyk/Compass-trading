@@ -5,7 +5,7 @@ import os, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
-PAGES = ["/", "/overview.html", "/markets.html", "/lab.html", "/backtest.html", "/evidence.html", "/math.html", "/screen.html"]
+PAGES = ["/", "/overview.html", "/markets.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]
 
 
 def wait(page, expr, timeout=20000):
@@ -34,12 +34,11 @@ with sync_playwright() as p:
         name = pg.strip("/").replace(".html", "") or "index"
         page.screenshot(path=f"{OUT}/page_{name}.png")
 
-    # Landing: the luck correction responds to the slider; facts come from the records.
+    # Landing: headline resolves to the real text; results come from the records; FAQ opens.
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
-    before = page.inner_text("#rCut")
-    page.fill("#nTries", "90"); page.dispatch_event("#nTries", "input")
-    assert page.inner_text("#rCut") != before, "luck correction did not update"
-    assert "17" in page.inner_text("#facts"), page.inner_text("#facts")
+    wait(page, "document.querySelector('#heroTitle').textContent === 'Most Backtests Are Lying To You.'", 5000)
+    assert "0/15" in page.inner_text("#stats"), page.inner_text("#stats")
+    page.click(".mx-faq summary"); assert page.is_visible(".mx-faq details[open] p")
 
     # Command palette: Ctrl+K, search, Enter navigates.
     page.keyboard.press("Control+k"); page.wait_for_selector("#palQ")

@@ -62,13 +62,13 @@ function perf(key) {
       <div class="m-s">${ok ? `60/40 <b>${b.n >= need && b[k] != null ? fmt(b[k]) : '—'}</b>` : `have ${have}`}${ctx ? ` · ${ctx}` : ''}</div></div>`;
   };
   $('#perf').innerHTML = [
-    cell('cum', 'Cumulative return', (v) => spct(v, 2), 'Compounded paper return of the champion over the period: Π(1 + rₜ) − 1.'),
-    cell('ann', 'Annualised return', (v) => spct(v, 1), 'Cumulative return scaled to a year: (1 + R)^(252/n) − 1. Meaningless on a few days, so it waits for 60.', holdout ? `holdout ${pct(holdout.cagr)}` : ''),
-    cell('sharpe', 'Sharpe ratio', (v) => num(v), 'Mean daily return ÷ its standard deviation × √252, risk-free rate 0.', holdout ? `holdout ${num(holdout.sharpe)}` : ''),
-    cell('sortino', 'Sortino ratio', (v) => num(v), 'Mean daily return ÷ downside deviation (losses only) × √252.'),
+    cell('cum', 'Cumulative return', (v) => spct(v, 2), 'Total paper gain or loss of the champion over the period.'),
+    cell('ann', 'Annualised return', (v) => spct(v, 1), 'The return expressed per year. Meaningless over a few days, so it waits for 60.', holdout ? `holdout ${pct(holdout.cagr)}` : ''),
+    cell('sharpe', 'Sharpe ratio', (v) => num(v), 'Return per unit of risk. Higher is better; it needs a few weeks of data to mean anything.', holdout ? `holdout ${num(holdout.sharpe)}` : ''),
+    cell('sortino', 'Sortino ratio', (v) => num(v), 'Like the Sharpe ratio, but only losing days count as risk.'),
     cell('dd', 'Maximum drawdown', (v) => `−${pct(v, 2)}`, 'Largest peak-to-trough fall of paper equity in the period.', holdout ? `holdout −${pct(holdout.maxDD)}` : ''),
-    cell('vol', 'Annualised volatility', (v) => pct(v, 1), 'Standard deviation of daily returns × √252. The champion targets 10%.', holdout ? `holdout ${pct(holdout.vol)}` : ''),
-    cell('calmar', 'Calmar ratio', (v) => num(v), 'Annualised return ÷ maximum drawdown.'),
+    cell('vol', 'Annualised volatility', (v) => pct(v, 1), 'How much the value swings, per year. The champion aims for 10%.', holdout ? `holdout ${pct(holdout.vol)}` : ''),
+    cell('calmar', 'Calmar ratio', (v) => num(v), 'Yearly return compared with the worst fall.'),
     `<div class="metric"><div class="m-l">Current exposure <button type="button" class="i-tip" data-tip="Sum of absolute weights in the latest paper book. The rest is uninvested cash." aria-label="i: how current exposure is calculated. Sum of absolute weights; the rest is cash.">i</button></div><div class="m-v">${E.length ? pct(exposure(), 0) : '—'}</div><div class="m-s">cash <b>${E.length ? pct(1 - exposure(), 0) : '—'}</b> · max 100%</div></div>`,
   ].join('');
   $('#perfNote').innerHTML = `Forward paper record since ${esc(P?.started || '—')}: ${champ.length} trading day${champ.length === 1 ? '' : 's'} booked. Metrics appear only once there are enough observations; "holdout" values are the one-shot out-of-sample test, for context.`;
@@ -113,7 +113,7 @@ function allocation() {
     $('#assetDetail').innerHTML = `<div class="card-h"><h3>${esc(k)}</h3><div class="tools">${k !== 'Cash' ? `<a class="btn sm ghost" href="/markets.html?s=${esc(k)}">Chart</a>` : ''}</div></div><div class="card-b">
       <dl class="kv"><dt>Weight</dt><dd>${pct(v, 2)}</dd><dt>Asset class</dt><dd>${esc(k === 'Cash' ? 'Uninvested cash (earns 0% in the champion)' : ASSET_CLASS[k] || '—')}</dd>${SECTOR[k] ? `<dt>Sector</dt><dd>${SECTOR[k]}</dd>` : ''}
       ${rc?.by?.[k] ? `<dt>Risk contribution</dt><dd>${pct(rc.by[k].rc, 2)}</dd><dt>Share of portfolio risk</dt><dd>${pct(rc.by[k].share, 1)}</dd><dt>Return contribution, 21d</dt><dd>${spct(rc.by[k].ret * v, 2)}</dd>` : ''}</dl>
-      ${rc?.error ? `<p class="small-note" style="margin:12px 0 0">${esc(rc.error)}</p>` : rc?.vol ? `<p class="small-note" style="margin:12px 0 0">Ex-ante portfolio volatility ${pct(rc.vol, 1)}, from ${rc.days} days of real returns. Risk contributions sum to it (formula on the Mathematics page).</p>` : ''}
+      ${rc?.error ? `<p class="small-note" style="margin:12px 0 0">${esc(rc.error)}</p>` : rc?.vol ? `<p class="small-note" style="margin:12px 0 0">Ex-ante portfolio volatility ${pct(rc.vol, 1)}, from ${rc.days} days of real returns. Risk contributions add up to it.</p>` : ''}
       ${k === 'Cash' ? '<p class="small-note" style="margin:12px 0 0">The T-bill cash challenger tests earning T-bill interest on this share instead.</p>' : ''}</div>`;
   };
   $('#alloc').addEventListener('click', (e) => { const t = e.target.closest('[data-k]'); if (t) pick(t.dataset.k); });

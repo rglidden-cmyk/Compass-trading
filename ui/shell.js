@@ -11,7 +11,6 @@ export const PAGES = [
   { href: '/lab.html', label: 'Strategies', key: 'lab', desc: 'Champion and challengers, one research page each' },
   { href: '/backtest.html', label: 'Backtest', key: 'backtest', desc: 'Run any version on real data, fully reproducible' },
   { href: '/evidence.html', label: 'Evidence', key: 'evidence', desc: 'Holdout, backcast, cross-market, zoo, forward record' },
-  { href: '/math.html', label: 'Mathematics', key: 'math', desc: 'Every formula, defined, implemented and interactive' },
   { href: '/screen.html', label: 'Screening', key: 'screen', desc: 'Check a backtest or trade log; screen many at once' },
 ];
 
@@ -38,6 +37,7 @@ function header(active) {
       <span class="status-chip sync" id="syncChip" title="Latest day in the forward paper record (published on GitHub)">Paper record <b>…</b></span>
       <button type="button" class="iconbtn search-btn" id="palBtn" title="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
       <div class="pop-wrap"><button type="button" class="iconbtn" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="setPop">${ICON.gear}</button><div class="pop" id="setPop" hidden></div></div>
+      <a class="cta-white" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a>
       <button type="button" class="iconbtn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="nav">${ICON.menu}</button>
     </div></div>`;
 }
@@ -47,7 +47,7 @@ function footer() {
   return `<div class="footer-in">
     <div><a class="brand" href="/">${LOGO}<span>Compass</span></a><p class="muted" style="margin-top:12px;max-width:34ch;font-size:.8125rem">A quantitative research platform that tests trading strategies against reality and corrects for luck.</p></div>
     <nav aria-label="Platform"><h3>Platform</h3>${PAGES.slice(0, 4).map((p) => `<a href="${p.href}">${p.label}</a>`).join('')}</nav>
-    <nav aria-label="Research"><h3>Research</h3><a href="/evidence.html">The evidence</a><a href="/math.html">Mathematics</a><a href="${gh}/blob/main/docs/VERIFY_METHOD.md">Methodology</a><a href="${gh}/blob/main/docs/research/LITERATURE.md">Literature</a></nav>
+    <nav aria-label="Research"><h3>Research</h3><a href="/evidence.html">The evidence</a><a href="${gh}/blob/main/docs/VERIFY_METHOD.md">Methodology</a><a href="${gh}/blob/main/docs/research/LITERATURE.md">Literature</a></nav>
     <nav aria-label="Resources"><h3>Resources</h3><a href="${gh}#readme">Documentation</a><a href="${gh}">GitHub</a><a href="${gh}/blob/main/docs/api/openapi.yaml">API</a><a href="${gh}/blob/main/SETUP.md">Data sources</a></nav>
     <nav aria-label="Legal"><h3>Legal</h3><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><span class="muted">MIT licence</span></nav>
     <p class="fine"><strong>Disclaimer.</strong> Research and paper trading only; Compass never places real orders and nothing here is investment advice. Backtests are hypothetical, past results do not predict future results, and a formula does not guarantee predictive performance. Market data comes from the provider configured on this server (Alpaca or Tiingo) and is not redistributed; anything simulated is labelled SIMULATED.</p>

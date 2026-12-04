@@ -58,8 +58,7 @@ function detail(id) {
         <h3>Risk controls</h3><p>${esc(s.risk)}</p>
         <h3>Data requirements</h3><p>${esc(s.data)}</p>
       </div></div>
-      <div class="card eqc" style="align-self:start"><header><h3>Mathematical methodology</h3><span class="ref">native MathML</span></header><div class="eq-formula" style="border:0">${s.equation}${s.id === 'champion' ? '' : `<p class="small-note">Everything not shown is identical to the champion.</p>`}</div>
-        <div class="card-f">Status: ${esc(st.why)}</div></div>
+      <div class="card" style="align-self:start"><div class="card-h"><h3>Status</h3><div class="tools">${badge(st)}</div></div><div class="card-b"><p class="muted" style="margin:0">${esc(st.why)}</p></div></div>
     </div>
     <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden><div class="tablewrap">${settingsDiff(s)}</div><p class="small-note" style="margin-top:8px">Definitions mirror <code>scripts/_books.mjs</code>, used by both the paper record and the cross-market check. Changing a definition after a book starts would change what it means, so new ideas get new books.</p></div>
     <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden><div class="stack">${evidence(s)}</div></div>

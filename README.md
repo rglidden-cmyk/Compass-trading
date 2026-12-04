@@ -52,10 +52,10 @@ since 3 December 2026, will settle it.
 
 ## The platform
 
-<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Most backtests are lying to you' with the interactive luck correction" width="100%"></p>
+<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Most backtests are lying to you' over a glowing character field" width="100%"></p>
 
-Eight pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
-searches pages, strategies, instruments, reports, chart layouts and docs.
+Seven pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
+searches pages, strategies, instruments, reports, chart layouts and docs. The look is black with a glowing character field, a floating navigation bar and white uppercase buttons.
 
 | Page | What it does |
 | --- | --- |
@@ -64,16 +64,15 @@ searches pages, strategies, instruments, reports, chart layouts and docs.
 | **[Strategies](lab.html)** | The strategy laboratory: a research page for the champion and every challenger, with methodology, its equation, settings compared with the champion, evidence and history. Status labels come only from published results. |
 | **[Backtest](backtest.html)** | Runs any version on real data with the research engine in a web worker: in-sample and out-of-sample reported separately, equity, drawdown, rolling Sharpe and volatility, exposure, monthly returns, turnover and costs, every rebalance, and a hashed reproducibility record. |
 | **[Evidence](evidence.html)** | Every test, with **historical** and **forward** results visibly separated: holdout, backcast, the cross-market check (click any version), the strategy zoo (click any rule) and the forward paper record. |
-| **[Mathematics](math.html)** | 20 formulas in native MathML, each with definitions, a plain-English reading, a link to the function that computes it, and interactive examples on the real records. |
 | **[Screening](screen.html)** | The checker: one backtest or trade log, or up to 200 at once in a sortable, filterable table (account size, total return, Sharpe, Sortino, drawdown, profit factor, trades, luck-adjusted Sharpe, verdict), plus forward tracking. |
 
 <table>
 <tr><td><img src="docs/img/evidence.png" alt="The Evidence page: cross-market check with every version"></td><td><img src="docs/img/markets.png" alt="Markets: candles with RSI and MACD panes, on a sample stamped SIMULATED"></td></tr>
 <tr><td><img src="docs/img/lab.png" alt="Strategy laboratory: the champion's research page"></td><td><img src="docs/img/backtest.png" alt="Backtest workspace: in-sample and out-of-sample, equity curve"></td></tr>
-<tr><td><img src="docs/img/math.png" alt="Mathematics workspace: the Deflated Sharpe ratio with an interactive calculator"></td><td><img src="docs/img/overview.png" alt="Overview: market tiles, forward performance and allocation"></td></tr>
+<tr><td colspan="2"><img src="docs/img/overview.png" alt="Overview: market tiles, forward performance and allocation"></td></tr>
 </table>
 
-<sub>The Markets and Backtest screenshots use the server's sample bars, stamped SIMULATED on screen, because the
+<sub>The formulas live in this README and the docs, not on the website. The Markets and Backtest screenshots use the server's sample bars, stamped SIMULATED on screen, because the
 screenshot machine has no market-data keys. With keys in <code>.env</code> the same pages use real Alpaca data. No page
 ever shows invented prices as real: without data they show an unavailable state.</sub>
 
@@ -87,7 +86,6 @@ third-party scripts). That rules out CDN libraries, so the pieces are built in:
 | Design system | `verify.css` | Tokens (colour, type, spacing, radii, motion) and components: navigation, cards, metrics, tables, badges, tooltips, toasts, skeletons, palette, equation cards |
 | App shell | `ui/shell.js` | Navigation, data-status chips, settings, footer, command palette, keyboard access to scrollable regions |
 | Chart engine | `ui/chart.js`, `ui/indicators.js` | Canvas, draws only visible bars, one synchronized crosshair across all panes |
-| Equations | `ui/mathml.js`, `ui/equations.js` | Native MathML: nothing to download, nothing for the CSP to block |
 | Strategy catalog | `ui/catalog.js` | Mirrors `scripts/_books.mjs`; a unit test fails if they ever disagree |
 | Backtests | `ui/backtest.worker.js` | Runs `portfolio-trend.js`, the same engine as the research scripts and the paper record |
 | Market data | `api/market.js` | `?fn=status`, `bars`, `snapshots`; keys stay on the server |
@@ -96,7 +94,7 @@ third-party scripts). That rules out CDN libraries, so the pieces are built in:
 flowchart LR
     K[".env keys<br/>(server only)"] --> M["/api/market"]
     M --> MK["Markets · Overview · Backtest"]
-    R["research/*.json<br/>(results, never prices)"] --> EV["Evidence · Strategies · Mathematics · Overview"]
+    R["research/*.json<br/>(results, never prices)"] --> EV["Evidence · Strategies · Overview"]
     GA["GitHub Action<br/>daily paper record"] --> R
     U["Your CSV or trade log"] --> W["verify.worker.js<br/>(in your browser)"] --> SC["Screening"]
 ```
@@ -349,7 +347,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Area | State |
 | --- | --- |
-| Platform (website, API, Python) | Working beta: eight pages; 115 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
+| Platform (website, API, Python) | Working beta: seven pages; 115 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
 | Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running |
 | Customers | Discovery stage, no paying customers yet |
 | Deployment | Runs locally, not publicly deployed |
@@ -359,7 +357,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Path | Contents |
 | --- | --- |
-| `*.html`, `verify.css`, `ui/` | The eight pages, design system, chart engine, shell and page scripts |
+| `*.html`, `verify.css`, `ui/` | The seven pages, design system, chart engine, shell and page scripts |
 | `report.html` | Signed certificate page |
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |

@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-03
 
+### Night style (4 Dec 2026)
+- New look across the site: black background, animated character field and scramble-in headline on the landing
+  page, floating navigation with a white call-to-action, white uppercase buttons, framed panels, an animated
+  "lucky pick" illustration, big-number results and an FAQ.
+- Formulas removed from the website at the founder's request (the Mathematics page and equation cards); they
+  remain in the README and docs.
+
 ### Platform redesign (4 Dec 2026)
 - **Eight-page research platform** on one design system: Overview (command center), Markets (charts), Strategies
   (laboratory), Backtest, Evidence, Mathematics, Screening, and the landing page ("Most backtests are lying to you",
