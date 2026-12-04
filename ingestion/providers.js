@@ -8,7 +8,7 @@
 export const REGISTRY = {
   alpaca: {
     name: 'Alpaca Market Data', kind: 'market', datasets: ['daily and intraday bars', 'snapshots', 'news'],
-    instruments: 'US equities and ETFs', geography: 'US', history: 'bars since 2016 (IEX feed on the free plan)',
+    instruments: 'US equities and ETFs', geography: 'US', history: 'free IEX daily bars: measured 2026-12-03, SPY from 2018-11 (patchy until 2020) and other ETFs from 2020-07',
     live: 'free plan: IEX exchange only, not the consolidated tape', rateLimit: '200 requests/min (free plan)',
     auth: ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'], licence: 'Licensed to the account holder; redistribution restricted. See docs/startup/MARKET_ANALYSIS.md',
     docs: 'https://docs.alpaca.markets/docs/market-data',

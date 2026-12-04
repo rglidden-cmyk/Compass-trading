@@ -27,6 +27,10 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - Quarterly retrain loop: `npm run paper -- --retrain` and a quarterly schedule in the paper Action. Retrained
   configurations become new books judged only on later days; candidates logged as trials.
 
+- `npm run data` (real, 17:07 PT): Alpaca free IEX daily history starts 2020-07-27 for 24 ETFs and 2018-11-01 for SPY
+  (21% of SPY days missing before 2020); Alpaca vs Tiingo daily returns correlate 0.989–1.000. Backcast cut-off moved
+  to 2018-11-01 before it was ever run.
+
 **Next:** the founder adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
 the record every weekday. After about
 6–12 months, the forward record can be checked by Compass Verify itself.

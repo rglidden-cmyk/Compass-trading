@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Backcast: a second out-of-sample test, on the years BEFORE the data the champion was built on.
 //   npm run backcast      (needs TIINGO_API_KEY in .env; runs once, like the holdout)
-// The champion's settings were chosen on Alpaca data from 2016 onward. Tiingo's longer history reaches back to each
-// fund's launch, so the years before 2016 (including the 2008 crisis for most of the universe) were never used to
-// choose anything. The frozen champion is judged once on that period against 60/40, equal weight and SPY.
+// The champion's settings were chosen on Alpaca data that starts in late 2018 (SPY) / mid-2020 (the rest). Tiingo's
+// longer history reaches back to each fund's launch, so the years before November 2018 (including 2000-02 and 2008)
+// were never used to choose anything. The frozen champion is judged once on that period against 60/40, equal weight and SPY.
 // Honest caveat, also printed: the method follows published trend research that itself covers those years, so this
 // tests the specific settings, not the general idea of trend following.
 import { writeFileSync } from 'node:fs';
@@ -12,7 +12,9 @@ import { ROOT, fetchTiingo, hasTiingo, loadJson } from './_data.mjs';
 import { trendPortfolio, fixedMix, summarize } from '../portfolio-trend.js';
 import { pairedSharpeTest } from '../league.js';
 
-const CUT = '2016-01-01'; // first date of the Alpaca-era data the champion was built on
+// First date of the Alpaca data the champion was built on. Measured with `npm run data` on 2026-12-03: SPY from
+// 2018-11-01, every other ETF from 2020-07-27 (free IEX feed). Everything before this date was never seen.
+const CUT = '2018-11-01';
 const FORCE = process.argv.includes('--force');
 if (!hasTiingo()) { console.error('Add a free TIINGO_API_KEY to .env (https://www.tiingo.com) to run the backcast.'); process.exit(2); }
 const universe = loadJson('research/universe.json', null);
@@ -27,7 +29,7 @@ const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d
 const champ = { volTarget: judged.volTarget, xsTilt: judged.xsTilt ?? 0 };
 const res = trendPortfolio(series, champ);
 const end = res.dates.findIndex((d) => d.slice(0, 10) >= CUT);
-if (end < 0 || end - res.start < 504) { console.error('Not enough pre-2016 history after the warm-up to judge (need 2+ years).'); process.exit(2); }
+if (end < 0 || end - res.start < 504) { console.error('Not enough pre-2018 history after the warm-up to judge (need 2+ years).'); process.exit(2); }
 const seg = (curve, from) => { const r = []; for (let t = from + 1; t < end; t++) r.push(curve[t] / curve[t - 1] - 1); return r; };
 const from = res.start;
 const mixes = {

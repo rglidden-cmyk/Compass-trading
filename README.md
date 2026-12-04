@@ -110,7 +110,7 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
 | `npm run paper` | Forward paper record of the champion, challengers and benchmarks (runs automatically on GitHub every weekday once the Alpaca secrets are added). Hash-chained, never trades. `--check` verifies the chain; `--report` judges each book with Compass Verify; `--retrain` registers a quarterly retrained challenger. |
 | `npm run robustness` | Checks whether the champion sits on a plateau or a spike: 36 nearby settings, training dates only. A diagnostic: it never changes the champion. |
 | `npm run data` | Data report: coverage, gaps and bad prints for every ETF; with a free `TIINGO_API_KEY`, cross-checks Alpaca's single-exchange prices against consolidated ones. |
-| `npm run backcast` | A second one-time out-of-sample test: the frozen champion on the years *before* 2016 (Tiingo history, including 2008), which were never used to choose anything. |
+| `npm run backcast` | A second one-time out-of-sample test: the frozen champion on the years *before* November 2018 (Tiingo history, including 2000–02 and 2008), which were never used to choose anything. |
 | `npm run zoo` | Runs ~16 textbook strategies (golden cross, MACD, RSI-2, turtle breakout, Faber…) through Compass Verify, each judged as one of 16 tries. `--long` uses Tiingo history. |
 | `npm run league` | Quant League on any symbols, e.g. `npm run league -- SPY TLT GLD`. |
 | `npm run research` | A dated report of every strategy on the fixed universe. |
@@ -156,6 +156,11 @@ over 60/40 was not saved for this run (later runs save it), and one period can't
 champion (median 0.93 against the champion's 1.08), so the verdict is *mixed*: the champion sits near the top of its
 neighbourhood, and future results should be expected somewhat below the holdout. Rebalancing every 42 days was
 consistently worse than every 10–21 days.
+
+**Data check (3 Dec 2026, `npm run data`):** Alpaca's free daily data starts in July 2020 for most ETFs (SPY in
+November 2018, with gaps until 2020), so the holdout above covers roughly the last two years. On the dates they share,
+Alpaca's single-exchange returns match Tiingo's consolidated returns closely (correlation 0.989–1.000; average
+absolute difference 0.02–0.06% a day). Tiingo adds about 448 ETF-years of earlier history, used by `npm run backcast`.
 
 ### The forward paper record
 
