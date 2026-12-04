@@ -1,0 +1,6 @@
+{
+  "asOf": "2026-12-04",
+  "note": "Second universe for the one-shot cross-market check. Fixed BEFORE any version was run on it; no setting was ever chosen on these markets. 17 single-country equity funds, silver, oil, two currencies, emerging-market bonds, short Treasuries, US mid and small caps. Do not change it after seeing results.",
+  "symbols": ["EWJ", "EWG", "EWU", "EWC", "EWA", "EWH", "EWS", "EWY", "EWT", "EWZ", "EWW", "EWL", "EWQ", "EWP", "EWI", "EWN", "EWD",
+              "SLV", "USO", "FXE", "FXY", "EMB", "SHY", "IJH", "IJR"]
+}
