@@ -100,9 +100,16 @@ const { demo, data } = await fetchUniverse(universe.symbols);
 if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
 // Never book a day on partial data: a missing asset would silently change every book's weights and returns.
 if (data.length < universe.symbols.length) { console.error(`Only ${data.length} of ${universe.symbols.length} symbols loaded; not booking on partial data. It will retry on the next run.`); process.exit(2); }
-const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
+// Never book a day that hasn't closed: before 16:15 New York time, today's bar is still forming, so it is dropped
+// (the live look still uses it). Protects the record from delayed or manual runs during market hours.
+const nyNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+const nyToday = `${nyNow.getFullYear()}-${String(nyNow.getMonth() + 1).padStart(2, '0')}-${String(nyNow.getDate()).padStart(2, '0')}`;
+const sessionOpen = nyNow.getHours() * 60 + nyNow.getMinutes() < 16 * 60 + 15;
+const LIVE = process.argv.includes('--live');
+const closedOnly = (bars) => (!LIVE && sessionOpen && bars.at(-1)?.t.slice(0, 10) === nyToday ? bars.slice(0, -1) : bars);
+const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, closedOnly(d.bars)]));
 // Cash fund for books that hold idle cash in T-bills. Not part of the universe or its all-symbols guard.
-const cashBars = (await fetchUniverse(['BIL'], { log: () => {} })).data.find((d) => d.symbol === 'BIL')?.bars ?? null;
+const cashBars = closedOnly((await fetchUniverse(['BIL'], { log: () => {} })).data.find((d) => d.symbol === 'BIL')?.bars ?? []);
 const cashCloseOn = (day) => { const b = cashBars?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 // Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
