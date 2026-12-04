@@ -165,7 +165,7 @@ absolute difference 0.02–0.06% a day). Tiingo adds about 448 ETF-years of earl
 **Strategy zoo (3 Dec 2026, `npm run zoo -- --long`, Tiingo history from the 1990s, 25 ETFs, 5 bps costs):** none of
 the textbook rules (golden cross, MACD, RSI-2, turtle breakout, Faber timing, Bollinger, Ichimoku and others) earned
 "Verified" or "Promising". Reported Sharpe ratios of 0.40–0.93 fall to 0.00–0.41 after correcting for trying them all,
-and every rule trailed SPY. (In that first run buy and hold was also counted as a try; it is now the reference.)
+and the best of them (RSI 30/70) was marked as trailing SPY. (In that first run buy and hold was also counted as a try; it is now the reference.)
 
 ### The forward paper record
 
