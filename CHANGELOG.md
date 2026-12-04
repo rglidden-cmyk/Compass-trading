@@ -34,6 +34,8 @@ Notable changes, newest first.
 - `npm run portfolio` reports significance against 60/40, year-by-year results and the worst-months check.
 
 ### Checker
+- **Market conditions** in every report: up/down benchmark months with capture ratios, and calm vs turbulent
+  Sharpe, with a plain-language note (e.g. "rises and falls with the market").
 - Screen many accepts trade logs, with a batch account size and a "trade log" tag on those rows.
 - **Trade logs:** MetaTrader, NinjaTrader and broker exports (one row per closed trade) are detected and turned into
   daily returns on the account size you enter, with commission and swap included. Example file and tests added.

@@ -41,6 +41,43 @@ export function reportId(dates, r, meta) {
 const mean = (x) => x.reduce((s, v) => s + v, 0) / (x.length || 1);
 const sd = (x) => { const m = mean(x); return Math.sqrt(x.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, x.length - 1)); };
 const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+/**
+ * Market-conditions breakdown: is the edge just market exposure, or just calm markets?
+ * - Up vs down months (needs a benchmark): calendar-month returns grouped by the benchmark's sign; up/down capture =
+ *   strategy's average month ÷ benchmark's average month in each group.
+ * - Calm vs turbulent: each period is labelled by the trailing 63-period volatility (benchmark's if given, else the
+ *   strategy's own) against its full-sample median; annualised Sharpe of the strategy in each half. The label uses
+ *   only data before the period, so no hindsight.
+ */
+export function marketConditions(dates, r, b, ppy = 252) {
+  const out = {};
+  if (b && b.length === r.length) {
+    const months = new Map();
+    for (let i = 0; i < r.length; i++) {
+      const k = String(dates[i]).slice(0, 7), m = months.get(k) || { s: 1, b: 1 };
+      m.s *= 1 + r[i]; m.b *= 1 + (b[i] || 0); months.set(k, m);
+    }
+    const ms = [...months.values()].map((m) => ({ s: m.s - 1, b: m.b - 1 }));
+    const avg = (xs) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
+    const up = ms.filter((m) => m.b > 0), dn = ms.filter((m) => m.b < 0);
+    if (up.length >= 6 && dn.length >= 6) {
+      const su = avg(up.map((m) => m.s)), bu = avg(up.map((m) => m.b)), sd = avg(dn.map((m) => m.s)), bd = avg(dn.map((m) => m.b));
+      out.months = { up: { n: up.length, strategy: su, benchmark: bu, capture: su / bu }, down: { n: dn.length, strategy: sd, benchmark: bd, capture: sd / bd } };
+    }
+  }
+  if (ppy >= 52 && r.length >= 200) {
+    const src = b && b.length === r.length ? b : r, L = Math.min(63, Math.floor(ppy / 4));
+    const vol = new Array(r.length).fill(null);
+    for (let i = L; i < r.length; i++) { let m = 0; for (let k = i - L; k < i; k++) m += src[k]; m /= L; let q = 0; for (let k = i - L; k < i; k++) q += (src[k] - m) ** 2; vol[i] = Math.sqrt(q / (L - 1)); }
+    const vs = vol.filter((v) => v != null).sort((a, x) => a - x), med = vs[vs.length >> 1];
+    const sh = (xs) => { if (xs.length < 30) return null; const m = xs.reduce((a, x) => a + x, 0) / xs.length; const s = Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1)); return s > 0 ? (m / s) * Math.sqrt(ppy) : null; };
+    const calm = [], wild = [];
+    for (let i = 0; i < r.length; i++) if (vol[i] != null) (vol[i] <= med ? calm : wild).push(r[i]);
+    out.volatility = { source: src === b ? 'benchmark' : 'strategy', calm: { n: calm.length, sharpe: sh(calm) }, turbulent: { n: wild.length, sharpe: sh(wild) } };
+  }
+  return out;
+}
+
 /** Challenge rules from user input, clamped to sane ranges (fractions, not percent). */
 export function sanitizeChallenge(c = {}) {
   const f = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) && x > lo && x <= hi ? x : d; };
@@ -251,6 +288,7 @@ export function verify(input, meta = {}) {
       minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,
       minTrackYears: rep.sufficiency.minTrackYears,
       // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
+      conditions: marketConditions(dates, r, parsed.benchmark?.r ?? null, ppy),
       challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
       challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),

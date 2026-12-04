@@ -168,3 +168,19 @@ test('batch: trade-log files are screened with the batch account size; returns f
   assert.equal(by.returns.fromTrades, null);
   assert.ok(by.mt5.ok && by.returns.ok);
 });
+
+test('market conditions: a pure market copy captures ~100% both ways; a hedge makes money in down months', async () => {
+  const { marketConditions } = await import('../verify.js');
+  const { lcg, gauss } = await import('./helpers/synthetic.js');
+  const g = lcg(71), n = 1500;
+  const dates = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2015, 0, 1) + i * 864e5).toISOString().slice(0, 10));
+  const b = Array.from({ length: n }, () => 0.0003 + 0.01 * gauss(g));
+  const copy = marketConditions(dates, b.slice(), b);
+  assert.ok(Math.abs(copy.months.up.capture - 1) < 1e-9 && Math.abs(copy.months.down.capture - 1) < 1e-9);
+  const hedge = marketConditions(dates, b.map((x) => 0.0002 - 0.5 * x), b);
+  assert.ok(hedge.months.down.strategy > 0 && hedge.months.up.strategy < 0);
+  assert.ok(copy.volatility.calm.n > 0 && copy.volatility.source === 'benchmark');
+  const noBench = marketConditions(dates, b, null);
+  assert.equal(noBench.months, undefined);
+  assert.equal(noBench.volatility.source, 'strategy');
+});

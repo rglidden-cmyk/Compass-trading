@@ -28,7 +28,7 @@ components:
         accountSize: { type: number, description: "Trade logs only: the starting balance used to turn each day's net profit into a return (default 100000). A csv with a profit column and a close-time column is read as a trade log automatically; the report's fromTrades says what was read." }
         challenge:
           type: object
-          description: "Prop-firm challenge rules for the simulator (daily data only). Fractions, not percent. Defaults shown. The result is in stats.challenge (pass, breach, inconsistent, timeout, dailyBreach, medianDaysToPass) and, for single checks, stats.challengeSizes (pass and breach at 0.5×, 1×, 1.5× and 2× size)."
+          description: "Prop-firm challenge rules for the simulator (daily data only). Fractions, not percent. Defaults shown. Reports also include stats.conditions: up/down benchmark months (average month and capture) and calm vs turbulent Sharpe. The challenge result is in stats.challenge (pass, breach, inconsistent, timeout, dailyBreach, medianDaysToPass) and, for single checks, stats.challengeSizes (pass and breach at 0.5×, 1×, 1.5× and 2× size)."
           properties:
             target: { type: number, default: 0.10, description: "Profit target, e.g. 0.10 = +10%." }
             maxDaily: { type: number, default: 0.05, description: "Largest allowed loss in one day." }

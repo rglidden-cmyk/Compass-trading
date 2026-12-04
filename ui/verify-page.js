@@ -131,6 +131,22 @@ function fillMetaForm(m) {
   form.name.value = m.name || ''; form.trials.value = m.trials || 1; form.holdoutStart.value = m.holdoutStart || '';
   form.turnoverPerYear.value = m.turnoverPerYear ?? ''; form.live.checked = !!m.live;
 }
+function conditionsHtml(c) {
+  const p = (x) => (x == null ? '–' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`), m = c.months, v = c.volatility;
+  let note = '';
+  if (m) {
+    if (m.down.strategy < 0 && m.up.capture > 0.8 && m.down.capture > 0.8) note = 'It rises and falls with the market: much of the result may be market exposure, not skill.';
+    else if (m.down.strategy >= 0) note = 'It made money on average even in months when the market fell.';
+    else if (m.up.capture > m.down.capture) note = 'It kept more of the market\'s rises than its falls.';
+  }
+  if (v?.calm.sharpe != null && v.turbulent.sharpe != null && v.calm.sharpe > 0.5 && v.turbulent.sharpe < 0) note += `${note ? ' ' : ''}Its gains came in calm markets and reversed in turbulent ones.`;
+  return `<div class="conditions"><h3>Market conditions</h3>
+    <table>${m ? `<tr><td>Months the benchmark rose (${m.up.n})</td><td class="n">${p(m.up.strategy)} <span class="muted">vs ${p(m.up.benchmark)}</span></td><td class="n">capture ${Math.round(m.up.capture * 100)}%</td></tr>
+    <tr><td>Months the benchmark fell (${m.down.n})</td><td class="n">${p(m.down.strategy)} <span class="muted">vs ${p(m.down.benchmark)}</span></td><td class="n">capture ${Math.round(m.down.capture * 100)}%</td></tr>` : ''}
+    ${v ? `<tr><td>Calm periods (${v.source} volatility below median)</td><td class="n">Sharpe ${num(v.calm.sharpe)}</td><td></td></tr>
+    <tr><td>Turbulent periods</td><td class="n">Sharpe ${num(v.turbulent.sharpe)}</td><td></td></tr>` : ''}</table>
+    ${note ? `<p class="muted small-note">${note}</p>` : ''}${!m ? '<p class="muted small-note">Add a benchmark column to see up- and down-market months.</p>' : ''}</div>`;
+}
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
   const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
@@ -186,6 +202,7 @@ function reportHtml(rep) {
     <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
   </div>
+  ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
   ${rep.costs ? `<h3 style="margin-top:20px">Trading costs (turnover ${num(m.turnoverPerYear, 1)}× a year)</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>` : ''}
   <div class="actions">
