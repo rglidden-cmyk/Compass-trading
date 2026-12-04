@@ -162,6 +162,11 @@ November 2018, with gaps until 2020), so the holdout above covers roughly the la
 Alpaca's single-exchange returns match Tiingo's consolidated returns closely (correlation 0.989–1.000; average
 absolute difference 0.02–0.06% a day). Tiingo adds about 448 ETF-years of earlier history, used by `npm run backcast`.
 
+**Strategy zoo (3 Dec 2026, `npm run zoo -- --long`, Tiingo history from the 1990s, 25 ETFs, 5 bps costs):** none of
+the textbook rules (golden cross, MACD, RSI-2, turtle breakout, Faber timing, Bollinger, Ichimoku and others) earned
+"Verified" or "Promising". Reported Sharpe ratios of 0.40–0.93 fall to 0.00–0.41 after correcting for trying them all,
+and every rule trailed SPY. (In that first run buy and hold was also counted as a try; it is now the reference.)
+
 ### The forward paper record
 
 Because the holdout has been used, new ideas can't be judged on it. Instead they're **pre-registered** as challengers

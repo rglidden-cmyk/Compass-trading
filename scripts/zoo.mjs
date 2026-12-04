@@ -20,12 +20,14 @@ if (demo && !DEMO) { console.error('No real data (Alpaca keys missing in .env). 
 // Simple, self-contained rules only (the Compass meta-strategies and ML are excluded: they are not textbook rules).
 const SKIP = new Set(['compass', 'ml', 'regime', 'superEnsemble', 'superAdaptive', 'quantEnsemble', 'quantEnsemble31', 'counselScore', 'custom']);
 const keys = Object.keys(STRATEGIES).filter((k) => !SKIP.has(k));
+// Buy and hold is the reference, not a strategy being tried: it is judged as a single try and not counted in the family.
+const tries = keys.filter((k) => k !== 'buyhold').length;
 const assets = data.filter((d) => d.bars.length > 600);
 const day = (t) => String(t).slice(0, 10);
 const spy = assets.find((d) => d.symbol === 'SPY');
 const spyRet = new Map(spy ? spy.bars.slice(1).map((b, i) => [day(b.t), b.c / spy.bars[i].c - 1]) : []);
 
-console.log(`${STAMP(demo)}${LONG ? ' (Tiingo long history)' : ''} · ${keys.length} strategies × ${assets.length} ETFs · 5 bps costs · each judged as one of ${keys.length} tries, against SPY\n`);
+console.log(`${STAMP(demo)}${LONG ? ' (Tiingo long history)' : ''} · ${keys.length} strategies × ${assets.length} ETFs · 5 bps costs · each rule judged as one of ${tries} tries (buy and hold as the reference), against SPY\n`);
 const rows = [];
 for (const k of keys) {
   // Equal-weight book across ETFs: average the daily returns of every ETF the strategy can trade that day.
@@ -41,13 +43,13 @@ for (const k of keys) {
   }
   const dates = [...byDay.keys()].sort().filter((d) => spyRet.has(d));
   const csv = ['date,strategy,benchmark', ...dates.map((d) => { const [s, n] = byDay.get(d); return `${d},${(s / n).toFixed(7)},${spyRet.get(d).toFixed(7)}`; })].join('\n');
-  const rep = verify({ csv }, { name: STRATEGIES[k].name, trials: keys.length, turnoverPerYear: null });
+  const rep = verify({ csv }, { name: STRATEGIES[k].name, trials: k === 'buyhold' ? 1 : tries, turnoverPerYear: null });
   if (!rep.ok) { rows.push({ name: STRATEGIES[k].name, label: 'n/a', score: 0 }); continue; }
-  rows.push({ name: STRATEGIES[k].name, label: rep.verdict.label, score: rep.score.score, sharpe: rep.stats.reportedSharpe, cut: rep.stats.haircut?.sharpe, oos: rep.stats.oosSharpe, dd: rep.stats.fullMaxDrawdown, flags: rep.flags.map((f) => f.id) });
+  rows.push({ ref: k === 'buyhold', name: STRATEGIES[k].name + (k === 'buyhold' ? ' (reference)' : ''), label: rep.verdict.label, score: rep.score.score, sharpe: rep.stats.reportedSharpe, cut: rep.stats.haircut?.sharpe, oos: rep.stats.oosSharpe, dd: rep.stats.fullMaxDrawdown, flags: rep.flags.map((f) => f.id) });
 }
 rows.sort((a, b) => b.score - a.score);
 const f = (x, d = 2) => (x == null || !Number.isFinite(x) ? '–' : x.toFixed(d));
 console.log(`${'Strategy'.padEnd(44)}${'Verdict'.padEnd(17)}${'Score'.padStart(6)}${'Sharpe'.padStart(8)}${'→ after tries'.padStart(14)}${'OOS'.padStart(7)}${'Max DD'.padStart(8)}`);
 for (const r of rows) console.log(`${r.name.slice(0, 43).padEnd(44)}${r.label.padEnd(17)}${String(r.score).padStart(6)}${f(r.sharpe).padStart(8)}${f(r.cut).padStart(14)}${f(r.oos).padStart(7)}${(r.dd == null ? '–' : `${(r.dd * 100).toFixed(0)}%`).padStart(8)}${r.flags?.length ? `  ${r.flags.join(',')}` : ''}`);
-const passed = rows.filter((r) => ['Verified', 'Promising'].includes(r.label)).length;
-console.log(`\n${passed} of ${rows.length} textbook strategies earn "Verified" or "Promising" after the luck correction. Nothing was saved.`);
+const passed = rows.filter((r) => !r.ref && ['Verified', 'Promising'].includes(r.label)).length;
+console.log(`\n${passed} of ${tries} textbook strategies earn "Verified" or "Promising" after the luck correction. Nothing was saved.`);
