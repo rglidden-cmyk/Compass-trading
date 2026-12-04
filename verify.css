@@ -482,3 +482,5 @@ pre.code .c { color: var(--muted); }
 .z-before { background: #3f3f46; } .z-after { background: var(--accent); }
 .z-num { text-align: right; color: var(--muted); font-size: .875rem; } .z-num b { color: var(--text); font-weight: 500; }
 @media (max-width: 640px) { .zoo-list li { grid-template-columns: 1fr auto; } .z-bars { grid-column: 1 / -1; grid-row: 2; } }
+
+.tradenote { grid-column: 1 / -1; font-size: var(--t-sm); color: var(--text2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; margin: 0 0 var(--s4); background: var(--bg2); }

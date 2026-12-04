@@ -26,6 +26,8 @@ Notable changes, newest first.
 - `npm run portfolio` reports significance against 60/40, year-by-year results and the worst-months check.
 
 ### Checker
+- **Trade logs:** MetaTrader, NinjaTrader and broker exports (one row per closed trade) are detected and turned into
+  daily returns on the account size you enter, with commission and swap included. Example file and tests added.
 - **Signed certificate page** (`report.html`): shareable verdict and key numbers (including haircut Sharpe and
   challenge odds), with the signature checked by the server; edited links show as not verified.
 - **Prop-firm challenge simulator:** pass, breach and out-of-time odds under editable rules, replayed from the

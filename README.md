@@ -68,7 +68,9 @@ The page has four one-click examples of what it catches: a lucky pick, look-ahea
 
 ## Using it
 
-**In the browser.** Drop a CSV of dates and returns, or try one of the samples. Practice files are in
+**In the browser.** Drop a CSV of dates and returns, **or a trade log** exported from MetaTrader, NinjaTrader or a
+broker (one row per closed trade): Compass sums each day's net profit, including commission and swap, and turns it into
+daily returns on the account size you enter. Or try one of the samples. Practice files are in
 [`examples/`](examples/).
 
 **Screen many at once.** Upload up to 200 strategies, set your own pass rules, and export the ranked results to CSV.

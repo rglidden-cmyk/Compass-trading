@@ -11,3 +11,10 @@ All simulated (made-up) data, for trying the checker. Open the site (`npm start`
 
 Format: `date,strategy[,benchmark][,other versions...]` with returns as decimals (0.01 = 1%). The batch file
 uses `date,strategy_id,return,benchmark`.
+
+## Trade logs
+
+`trade-log-mt5-simulated.csv` is a SIMULATED trade log in MetaTrader 5's export style (one row per closed trade,
+with commission, swap and profit). Drop it on the page and set **Account size** (e.g. 50000): Compass sums each day's
+net profit, turns it into daily returns on that balance, and runs the full check. Real exports from MetaTrader 4/5,
+NinjaTrader and most brokers work the same way, as long as they have a close time and a profit column.

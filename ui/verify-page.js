@@ -123,7 +123,7 @@ function readMetaForm() {
   const f = new FormData($('#metaForm'));
   const n = (k) => { const v = f.get(k); return v === '' || v == null ? undefined : Number(v); };
   const pc = (k) => { const v = n(k); return v == null ? undefined : v / 100; };
-  return { name: f.get('name') || undefined, trials: n('trials'), holdoutStart: f.get('holdoutStart') || undefined, turnoverPerYear: n('turnoverPerYear'), live: f.get('live') === 'on',
+  return { name: f.get('name') || undefined, trials: n('trials'), holdoutStart: f.get('holdoutStart') || undefined, turnoverPerYear: n('turnoverPerYear'), accountSize: n('accountSize') ?? undefined, live: f.get('live') === 'on',
     challenge: { target: pc('cTarget'), maxDaily: pc('cDaily'), maxLoss: pc('cLoss'), days: n('cDays'), drawdown: f.get('cDrawdown') || 'static', consistency: pc('cConsistency') } };
 }
 function fillMetaForm(m) {
@@ -167,6 +167,7 @@ function reportHtml(rep) {
   </div>
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols">
+    ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     <div><h3>What would make it more convincing</h3><ul class="reasons">${rep.improve.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing obvious: keep tracking it forward.</li>'}</ul></div>
   </div>

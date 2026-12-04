@@ -168,12 +168,14 @@ export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, m
 /**
  * Verify one strategy.
  * input: { csv } or { dates, returns, benchmark?, variants?: [{name, returns}] }
- * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices }
+ * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices,
+ *         accountSize (trade logs only: starting balance used to turn profits into returns; default 100,000) }
  */
 export function verify(input, meta = {}) {
   let parsed;
   if (input.csv != null) {
-    try { parsed = parseReturnsCsv(input.csv); } catch (e) { return failure([e.message || 'Could not read the CSV.'], meta); }
+    const acct = Number(meta.accountSize);
+    try { parsed = parseReturnsCsv(input.csv, { accountSize: Number.isFinite(acct) && acct > 0 && acct < 1e12 ? acct : undefined }); } catch (e) { return failure([e.message || 'Could not read the CSV.'], meta); }
   } else {
     const dates = (input.dates || []).map(String);
     const r = (input.returns || []).map(Number);
@@ -234,10 +236,11 @@ export function verify(input, meta = {}) {
   if (rep.sufficiency.moreMonthsNeeded > 0) improve.push(`About ${rep.sufficiency.moreMonthsNeeded} more months of out-of-sample data would make the lead statistically clear if it continues.`);
   if (!cleanMeta.live) improve.push('Forward-track it: register the strategy and add live paper results; a track record that grows after registration is the strongest evidence.');
   if (!parsed.benchmark) improve.push('Add a benchmark column (e.g. SPY daily returns) so excess return is measured fairly.');
+  if (parsed.fromTrades?.assumedAccount) improve.push(`This trade log was turned into returns assuming a ${parsed.fromTrades.accountSize.toLocaleString('en-US')} starting balance. Enter the real account size: every return, drawdown and challenge result depends on it.`);
   if (cleanMeta.turnoverPerYear == null) improve.push('Give the turnover per year so cost sensitivity can be checked.');
 
   return {
-    ok: true, id, engine: ENGINE_VERSION,
+    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null,
     verdict: { key, ...VERDICTS[key] }, reasons, improve, flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },

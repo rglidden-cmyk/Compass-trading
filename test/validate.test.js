@@ -236,3 +236,25 @@ test('haircut Sharpe: overwhelming evidence keeps (almost) the whole Sharpe inst
   const h = haircutSharpe(3, 40, 16);
   assert.ok(Number.isFinite(h.sharpe) && h.sharpe <= 3 && h.sharpe > 2.5);
 });
+
+test('trade logs: detected, costs included, weekdays filled, returns compounded on the account', async () => {
+  const { isTradeLog, tradesToReturnsCsv, parseReturnsCsv } = await import('../validate.js');
+  const log = ['Open Time,Close Time,Symbol,Commission,Swap,Profit',
+    '2024.03.14 09:00,2024.03.14 10:00,ES,-5,0,"1,005.00"', // Thu: +1000 net
+    '2024.03.15 09:00,2024.03.15 11:00,ES,-5,-2,(493.00)', // Fri: −500 net (parentheses = negative)
+    '2024.03.18 09:00,2024.03.18 12:00,ES,0,0,250'].join('\n'); // Mon: +250
+  assert.equal(isTradeLog(log), true);
+  assert.equal(isTradeLog('date,strategy,benchmark\n2024-01-02,0.01,0.002'), false);
+  const t = tradesToReturnsCsv(log, { accountSize: 10000 });
+  const rows = t.csv.split('\n').slice(1).map((l) => l.split(','));
+  assert.deepEqual(rows.map((r) => r[0]), ['2024-03-14', '2024-03-15', '2024-03-18']); // weekend skipped
+  assert.ok(Math.abs(Number(rows[0][1]) - 0.1) < 1e-7);            // 1000 / 10000
+  assert.ok(Math.abs(Number(rows[1][1]) - (-500 / 11000)) < 1e-7); // compounded equity (8 decimals stored)
+  assert.ok(Math.abs(Number(rows[2][1]) - 250 / 10500) < 1e-7);
+  assert.equal(t.closeColumn, 'Close Time');
+  assert.deepEqual(t.costColumns, ['Commission', 'Swap']);
+  const p = parseReturnsCsv(log, { accountSize: 10000 });
+  assert.equal(p.fromTrades.trades, 3);
+  const loss = 'Close Time,Profit\n2024-03-14,100\n2024-03-15,-900';
+  assert.throws(() => tradesToReturnsCsv(loss, { accountSize: 500 }), /wiped out/);
+});

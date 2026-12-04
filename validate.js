@@ -48,7 +48,75 @@ function toReturns(kind, values) {
  * not named like a benchmark; a column named benchmark / spy / market / index is the benchmark; any other numeric
  * columns are variants you also tried (they feed the Reality Check and the trial count). Comma, semicolon or tab.
  */
-export function parseReturnsCsv(text) {
+/** Split one CSV line, honouring double quotes (so "1,234.50" stays one field). */
+function splitCsv(line, delim) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+    else if (ch === delim && !q) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim());
+}
+const PROFIT_RE = /^(net\s*)?(profit|p\s*&\s*l|p\/l|pnl|realized(\s*p&?l)?|net\s*p&?l|gain)(\s*\(.*\))?$/i;
+const CLOSE_RE = /^(close|exit|closing)\s*(time|date)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
+const COST_RE = /^(commission|commissions|fee|fees|swap|swaps)$/i;
+
+/** True when a CSV header looks like a list of trades (a profit column and a close-time column) rather than returns. */
+export function isTradeLog(text) {
+  const first = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim() && !l.trim().startsWith('#')) || '';
+  const delim = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const h = splitCsv(first, delim).map((x) => x.replace(/^"|"$/g, ''));
+  return h.some((x) => PROFIT_RE.test(x)) && (h.some((x) => CLOSE_RE.test(x)) || h.some((x) => /^(date|time)$/i.test(x)));
+}
+
+/**
+ * Turn a trade log (MetaTrader, NinjaTrader, broker exports: one row per closed trade with a close time and a profit)
+ * into daily returns. Profit, plus commission and swap columns if present, is summed per close date; weekdays with no
+ * closed trade count as 0%. Each day's return = that day's P&L ÷ equity at the start of the day, starting from
+ * `accountSize`. Returns CSV text in the normal date,strategy format plus a note on what was assumed.
+ */
+export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+  const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const h = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, ''));
+  const pi = h.findIndex((x) => PROFIT_RE.test(x));
+  let ci = h.findIndex((x) => CLOSE_RE.test(x));
+  if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => /^(date|time)$/i.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
+  const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
+  if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
+  const num = (v) => Number(String(v ?? '').replace(/[$€£\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(/^\((.*)\)$/, '-$1'));
+  const byDay = new Map(); let trades = 0;
+  for (const l of lines.slice(1)) {
+    const f = splitCsv(l, delim);
+    const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
+    const pnl = num(f[pi]);
+    if (!d || !Number.isFinite(pnl)) continue; // balance rows, totals, cancelled orders
+    const extra = costs.reduce((a, i) => a + (Number.isFinite(num(f[i])) ? num(f[i]) : 0), 0);
+    byDay.set(d, (byDay.get(d) || 0) + pnl + extra); trades++;
+  }
+  if (trades < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
+  const days = [...byDay.keys()].sort();
+  const out = ['date,strategy'];
+  let eq = accountSize;
+  for (let t = Date.parse(days[0]); t <= Date.parse(days.at(-1)); t += 864e5) {
+    const dt = new Date(t), d = dt.toISOString().slice(0, 10), wd = dt.getUTCDay();
+    if ((wd === 0 || wd === 6) && !byDay.has(d)) continue;
+    const pnl = byDay.get(d) || 0, r = pnl / eq;
+    if (eq + pnl <= 0) throw new Error(`The account would be wiped out on ${d} with a starting balance of ${accountSize}. Set the account size.`);
+    out.push(`${d},${r.toFixed(8)}`); eq += pnl;
+  }
+  return { csv: out.join('\n'), trades, days: out.length - 1, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]) };
+}
+
+export function parseReturnsCsv(text, opt = {}) {
+  if (isTradeLog(text)) {
+    const t = tradesToReturnsCsv(text, opt);
+    const parsed = parseReturnsCsv(t.csv);
+    return { ...parsed, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns } };
+  }
   const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (lines.length < 3) throw new Error('Need a header row and at least two rows of data.');
   if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}); the limit is ${MAX_ROWS}.`);
