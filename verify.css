@@ -489,3 +489,22 @@ pre.code .c { color: var(--muted); }
 
 .conditions { margin-top: var(--s6); }
 .conditions table { max-width: 720px; }
+
+/* The math */
+.mathsec { border-top: 1px solid var(--line); padding: var(--s8) 0 var(--s6); scroll-margin-top: 88px; }
+.eqs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.eq { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); padding: var(--s5); display: flex; flex-direction: column; }
+.eq-tag { font-family: var(--mono); font-size: .6875rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+.eq h3 { font-size: 1.125rem; margin: 0 0 var(--s4); }
+.formula { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Georgia, "Times New Roman", serif; font-size: 1.0625rem; color: var(--text);
+  background: #070708; border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s4); margin-bottom: var(--s4);
+  overflow-x: auto; white-space: nowrap; line-height: 2.6; display: block; min-height: 84px; }
+.formula i { font-style: italic; }
+.formula sub, .formula sup { font-size: .7em; line-height: 0; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 4px; line-height: 1.35; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 4px 2px; }
+.frac > span:last-child { padding: 2px 4px 0; }
+.frac.sm { font-size: .8em; }
+.paren { font-size: 2em; font-weight: 200; line-height: 1; color: var(--text2); vertical-align: middle; }
+.eq .muted { margin: 0; font-size: .9375rem; }
+@media (max-width: 860px) { .eqs { grid-template-columns: 1fr; } }

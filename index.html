@@ -22,7 +22,8 @@
         <a href="#check">Check one</a>
         <a href="#batch">Screen many</a>
         <a href="#track">Track</a>
-        <a href="#research">Method</a>
+        <a href="#math">Math</a>
+        <a href="#own">Results</a>
         <a href="#platforms">API</a>
       </nav>
       <a class="btn primary sm" href="#batch">Screen strategies</a>
@@ -200,6 +201,63 @@
       <div id="ownRecord" class="own-grid" aria-live="polite"><p class="muted">Loading the record…</p></div>
     </section>
 
+    <section class="mathsec" id="math" aria-labelledby="mathTitle">
+      <p class="eyebrow">The math</p>
+      <h2 id="mathTitle">Every verdict is a formula you can check</h2>
+      <p class="muted lede-sm">No black box. These are the equations behind the checks and the algorithm, from peer-reviewed research. Symbols: <i>SR̂</i> Sharpe ratio, <i>T</i> periods, <i>N</i> versions tried, <i>γ</i><sub>3</sub> skew, <i>γ</i><sub>4</sub> kurtosis, Φ the normal distribution.</p>
+      <div class="eqs">
+        <article class="eq">
+          <p class="eq-tag">Is it luck?</p>
+          <h3>Probabilistic Sharpe ratio</h3>
+          <div class="formula" role="img" aria-label="Probabilistic Sharpe ratio formula">PSR = Φ<span class="paren">(</span><span class="frac"><span>(<i>SR̂</i> − <i>SR</i><sup>*</sup>) √(<i>T</i> − 1)</span><span>√(1 − <i>γ</i><sub>3</sub><i>SR̂</i> + ¼(<i>γ</i><sub>4</sub> − 1)<i>SR̂</i><sup>2</sup>)</span></span><span class="paren">)</span></div>
+          <p class="muted">The chance the true Sharpe beats a hurdle, allowing for fat tails and skew.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">Is it luck?</p>
+          <h3>Deflated Sharpe ratio</h3>
+          <div class="formula" role="img" aria-label="Deflated Sharpe ratio formula"><i>SR</i><sup>*</sup><sub><i>N</i></sub> = √<i>V</i> · [(1 − <i>γ</i>) Φ<sup>−1</sup>(1 − <span class="frac sm"><span>1</span><span><i>N</i></span></span>) + <i>γ</i> Φ<sup>−1</sup>(1 − <span class="frac sm"><span>1</span><span><i>Ne</i></span></span>)]</div>
+          <p class="muted">The Sharpe the best of N tries would reach by pure luck. The real Sharpe has to beat this, not zero.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">Is it luck?</p>
+          <h3>Haircut Sharpe</h3>
+          <div class="formula" role="img" aria-label="Haircut Sharpe formula"><i>p<sub>N</sub></i> = min(1, <i>N</i> · 2[1 − Φ(<i>SR</i>√<i>Y</i>)]),&nbsp; <i>SR</i><sup>cut</sup> = <span class="frac"><span>Φ<sup>−1</sup>(1 − <i>p<sub>N</sub></i>/2)</span><span>√<i>Y</i></span></span></div>
+          <p class="muted">Turns “we tried N versions” into a smaller, honest Sharpe ratio.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">How long?</p>
+          <h3>Minimum track record</h3>
+          <div class="formula" role="img" aria-label="Minimum track record formula"><i>T</i><sup>*</sup> = 1 + (1 − <i>γ</i><sub>3</sub><i>SR̂</i> + ¼(<i>γ</i><sub>4</sub> − 1)<i>SR̂</i><sup>2</sup>) <span class="paren">(</span><span class="frac"><span>Φ<sup>−1</sup>(0.95)</span><span><i>SR̂</i> − <i>SR</i><sup>*</sup></span></span><span class="paren">)</span><sup>2</sup></div>
+          <p class="muted">How many days of returns like these you need to be 95% sure the edge is real.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">Overfit?</p>
+          <h3>Probability of backtest overfitting</h3>
+          <div class="formula" role="img" aria-label="Probability of backtest overfitting formula">PBO = Pr[ ln <span class="frac"><span><i>ω̄</i></span><span>1 − <i>ω̄</i></span></span> ≤ 0 ]</div>
+          <p class="muted">Across every split of the history, how often the best in-sample version lands at or below the median out of sample.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">The algorithm</p>
+          <h3>Position size</h3>
+          <div class="formula" role="img" aria-label="Position size formula"><i>x<sub>i</sub></i> = <i>w<sub>i</sub></i> · IDM · <span class="frac"><span>Σ<sub><i>j</i></sub> <i>w<sub>j</sub> f<sub>ij</sub></i></span><span>10</span></span> · <span class="frac"><span><i>σ</i><sub>target</sub></span><span><i>σ̂<sub>i</sub></i></span></span>,&nbsp; IDM = <span class="frac"><span>1</span><span>√(<i>w</i><sup>⊤</sup> Σ̃ <i>w</i>)</span></span></div>
+          <p class="muted">Ten trend rules vote; each ETF is sized to the same risk, then scaled up for diversification.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">The algorithm</p>
+          <h3>Equal risk contribution</h3>
+          <div class="formula" role="img" aria-label="Equal risk contribution formula"><i>w<sub>i</sub></i>(Σ<i>w</i>)<sub><i>i</i></sub> = <i>w<sub>j</sub></i>(Σ<i>w</i>)<sub><i>j</i></sub> &nbsp;∀ <i>i</i>, <i>j</i></div>
+          <p class="muted">A challenger that weights ETFs so each adds exactly the same amount of risk.</p>
+        </article>
+        <article class="eq">
+          <p class="eq-tag">The algorithm</p>
+          <h3>Regime sizing</h3>
+          <div class="formula" role="img" aria-label="Regime sizing formula"><i>m<sub>k</sub></i> = clip<span class="paren">(</span><span class="frac"><span><i>μ<sub>k</sub></i> / <i>σ</i><sup>2</sup><sub><i>k</i></sub></span><span><i>μ</i><sub>bull</sub> / <i>σ</i><sup>2</sup><sub>bull</sub></span></span>, 0, 1.5<span class="paren">)</span></div>
+          <p class="muted">A challenger that sizes positions by market state (bull, bear, correction, rebound), learned only from the past.</p>
+        </article>
+      </div>
+      <p class="muted small-note">Full derivations in the <a href="https://github.com/rglidden-cmyk/Compass-trading#the-math">README</a> and the methodology docs.</p>
+    </section>
+
     <section class="research" id="research" aria-labelledby="researchTitle">
       <p class="eyebrow">Method</p>
       <h2 id="researchTitle">Built on published research, not our opinion</h2>
@@ -246,7 +304,7 @@
           <p class="muted">Separate skill from luck before you fund a trader.</p>
         </div>
         <nav aria-label="Product"><h3>Product</h3><a href="#check">Check one</a><a href="#batch">Screen many</a><a href="#track">Track forward</a><a href="#platforms">API</a></nav>
-        <nav aria-label="Method"><h3>Method</h3><a href="#own">Our own record</a><a href="#research">Research</a><a href="#catches">What it catches</a><a href="#zoo">Textbook vs. reality</a><a href="https://github.com/rglidden-cmyk/Compass-trading">Source code</a></nav>
+        <nav aria-label="Method"><h3>Method</h3><a href="#own">Our own record</a><a href="#math">The math</a><a href="#research">Research</a><a href="#catches">What it catches</a><a href="#zoo">Textbook vs. reality</a><a href="https://github.com/rglidden-cmyk/Compass-trading">Source code</a></nav>
         <nav aria-label="Legal"><h3>Legal</h3><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><span class="muted">MIT licence</span></nav>
       </div>
       <p class="fine">Compass verifies the returns it is given. It does not see code and cannot confirm returns came from real trading unless they are forward-tracked. "Verified" means the statistics passed, not that the strategy will make money. Past results do not predict future results. Research only; not investment advice.</p>

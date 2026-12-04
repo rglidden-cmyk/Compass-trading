@@ -22,6 +22,7 @@ communities. Anyone can use it free to check their own backtest.
 
 - [Quick start](#quick-start)
 - [What it checks](#what-it-checks)
+- [The math](#the-math)
 - [Using it](#using-it)
 - [The Compass algorithm](#the-compass-algorithm)
 - [How we keep results honest](#how-we-keep-results-honest)
@@ -66,6 +67,76 @@ The page has four one-click examples of what it catches: a lucky pick, look-ahea
 
 ![What it catches](docs/img/catches.png) The full method is in
 [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
+
+## The math
+
+Every number Compass reports comes from a published formula. Notation: $r_t$ are the strategy's returns, $T$ the
+number of periods, $q$ periods per year, $\hat{SR}$ the per-period Sharpe ratio, $\gamma_3$ skewness and $\gamma_4$
+kurtosis, $N$ the number of versions tried, $\Phi$ the standard normal CDF.
+
+### Is it luck?
+
+**Probabilistic Sharpe ratio** (Bailey & López de Prado 2012), the probability that the true Sharpe beats $SR^*$:
+
+$$\mathrm{PSR}(SR^*) = \Phi\!\left(\frac{(\hat{SR} - SR^*)\sqrt{T-1}}{\sqrt{1 - \gamma_3\hat{SR} + \frac{\gamma_4 - 1}{4}\hat{SR}^2}}\right)$$
+
+**Deflated Sharpe ratio** (Bailey & López de Prado 2014): the PSR against the Sharpe you would expect from the best
+of $N$ tries of pure noise, with $\gamma \approx 0.5772$ (Euler–Mascheroni) and $V$ the variance of the tries' Sharpes:
+
+$$SR^*_N = \sqrt{V}\left((1-\gamma)\,\Phi^{-1}\!\left(1 - \tfrac{1}{N}\right) + \gamma\,\Phi^{-1}\!\left(1 - \tfrac{1}{Ne}\right)\right), \qquad \mathrm{DSR} = \mathrm{PSR}(SR^*_N)$$
+
+**Haircut Sharpe** (Harvey & Liu 2015), Bonferroni form, with $SR_a$ the annual Sharpe over $Y$ years:
+
+$$t = SR_a\sqrt{Y}, \quad p = 2\,(1 - \Phi(t)), \quad p_N = \min(1, Np), \quad SR_a^{\text{haircut}} = \frac{\Phi^{-1}(1 - p_N/2)}{\sqrt{Y}}$$
+
+**Minimum track record length** (Bailey & López de Prado 2012), the periods needed to be 95% sure the edge is real:
+
+$$T^* = 1 + \left(1 - \gamma_3\hat{SR} + \frac{\gamma_4 - 1}{4}\hat{SR}^2\right)\left(\frac{\Phi^{-1}(0.95)}{\hat{SR} - SR^*}\right)^{2}$$
+
+**Probability of backtest overfitting** (Bailey, Borwein, López de Prado & Zhu 2017): split time into $S$ blocks, and
+for every way of choosing half of them as "in-sample", find the best version in-sample and its rank $\bar\omega$ out of
+sample. With $\lambda = \ln\frac{\bar\omega}{1-\bar\omega}$, $\mathrm{PBO} = \Pr[\lambda \le 0]$: how often the in-sample
+winner ends up at or below the median.
+
+**White's Reality Check and Hansen's SPA test** bootstrap the best of all $N$ versions' excess returns. SPA studentises
+each version, $T_{\text{SPA}} = \max\!\left(0, \max_k \sqrt{T}\,\bar d_k / \hat\omega_k\right)$, and leaves clearly bad
+versions out of the null, so weak tries can't make luck look like skill.
+
+### Is it real trading?
+
+- **Shallow drawdown:** compare the worst drawdown $D$ with the drawdowns of 200 random reorderings of the same
+  returns; flag it if $D$ is smaller than 99% of them.
+- **Martingale profile:** flag if the win rate is above 60%, skewness is below −1 and the average loss is more than
+  2.5× the average win.
+- **Prop-firm challenge:** replay the returns with a stationary block bootstrap (mean block 10 days), with each path
+  stopped by the first of: equity $\geq 1 + \text{target}$ (pass); a one-day loss $\geq$ the daily limit, or equity
+  below the floor (breach); or running out of days. A static floor is $1 - L$; a trailing floor is $\min(\text{peak}, 1+L) - L$.
+
+### The portfolio
+
+For each of 25 ETFs, ten rules (four EWMA crossovers, three breakouts, two momentum rules and a 5-day reversal) give forecasts $f_{i,j,t}$, scaled to an
+average absolute value of 10, capped at ±20, and blended with weights $w_j$ and a diversification multiplier.
+Positions then target a fixed risk:
+
+$$x_{i,t} = \underbrace{w_i \cdot \mathrm{IDM}}_{\text{instrument weight}} \cdot \underbrace{\frac{\sum_j w_j f_{i,j,t}}{10}\cdot\frac{\sigma^{\text{target}}_{\text{asset}}}{\hat\sigma_{i,t}}}_{\text{vol-scaled forecast}} \cdot \frac{\sigma_{\text{port}}}{\sigma^{\text{target}}_{\text{asset}}}, \qquad \mathrm{IDM} = \frac{1}{\sqrt{w^\top \tilde\Sigma\, w}}$$
+
+$\tilde\Sigma$ is the correlation matrix shrunk toward its average (Schäfer & Strimmer 2005,
+$\tilde\Sigma = \lambda^*\bar\rho + (1-\lambda^*)\hat\Sigma$, with $\lambda^*$ computed analytically). A **risk overlay** rescales
+the whole book so that its ex-ante volatility $\hat\sigma_p = \sqrt{0.7\,\sigma^2_{63d} + 0.3\,\sigma^2_{\text{long}}}$ matches the
+target, never past 100% invested. Options tested as challengers:
+
+| Option | Equation |
+| --- | --- |
+| Equal risk contribution | $w_i(\Sigma w)_i = w_j(\Sigma w)_j\ \forall i,j$, solved by $w_i \leftarrow \frac{-b_i + \sqrt{b_i^2 + 4\Sigma_{ii}/n}}{2\Sigma_{ii}}$ |
+| Kalman trend | state $x_t = [\ell_t, s_t]$, $x_t = Fx_{t-1} + w_t$, forecast $\hat s_t / \sqrt{r_t}$ |
+| Linear trend | slope $t$-statistic of $\ln P$ on time over 252 days |
+| Yang–Zhang volatility | $\sigma^2 = \sigma_o^2 + k\sigma_c^2 + (1-k)\sigma_{RS}^2$, $k = \frac{0.34}{1.34 + \frac{n+1}{n-1}}$ |
+| Expected shortfall | scale down if $\mathrm{ES}_{97.5\%} > 2.338\,\sigma_{\text{target}}/\sqrt{252}$ |
+| Regime sizing | exposure per momentum state $m_k = \mathrm{clip}\!\left(\frac{\mu_k/\sigma_k^2}{\mu_{\text{bull}}/\sigma^2_{\text{bull}}}, 0, 1.5\right)$ |
+| Carry | $c_t = \frac{\text{distributions}_{12m}}{P_t} - y^{\text{T-bill}}_t$; halve longs when $c_t < 0$ |
+
+Full derivations: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md) and
+[docs/engineering/QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md).
 
 ## Using it
 

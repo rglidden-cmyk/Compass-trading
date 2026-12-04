@@ -57,6 +57,8 @@ Notable changes, newest first.
 - Fix: strategies with no edge were credited with "enough data".
 
 ### Website
+- "The math" section: eight key equations (PSR, Deflated Sharpe, haircut Sharpe, minimum track record, PBO, position
+  sizing, ERC, regime sizing), each with a plain-English line; menu now has Math and Results.
 - "The textbook vs. reality" section with the real zoo result, and a side-by-side leaderboard of every paper-record
   version (shown from the second recorded day).
 - Night editorial design with a 3D probability-surface hero, pointer tilt and a perspective word band.
@@ -64,6 +66,7 @@ Notable changes, newest first.
   section, a full footer, and phone layouts for report and batch tables.
 
 ### Project
+- README: "The math" section with every check's and the portfolio's equations in LaTeX.
 - University outreach plan with templates (docs/customers/OUTREACH_UNIVERSITIES.md).
 - Repository cut down to the checker, the algorithm and the startup docs.
 - README rewritten with screenshots. CI is about 10× faster because it uses the runner's Chrome.
