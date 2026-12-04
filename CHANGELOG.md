@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: light, depth and a closing wordmark
+- Hero: the character field is now lit by a slowly swaying diagonal beam (violet into pink) over a soft blurred band,
+  with a dark scrim keeping the copy readable; the pointer only nudges the light.
+- A dot-screen glow (violet and peach, lit from below) sits behind the setup terminal, the engine cards and the
+  results.
+- The final call to action stands in a receding grid corridor that drifts forward (still with reduced motion).
+- Every page ends with a giant Compass wordmark over the same glow. Our own name, type (Geist) and colours; nothing
+  copied from other sites.
+
 ### Website: live report in the hero
 - The landing hero now has a report card that runs the real engine (in a Web Worker) on the four SIMULATED
   samples: score ring, verdict, equity curve, Sharpe before and after the tries, worst drop, and four checks (data,

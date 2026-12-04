@@ -50,7 +50,8 @@ function footer() {
     <nav aria-label="Resources"><h3>Resources</h3><a href="${gh}#readme">Documentation</a><a href="${gh}">GitHub</a><a href="${gh}/blob/main/docs/api/openapi.yaml">API</a><a href="${gh}/blob/main/SETUP.md">Data sources</a></nav>
     <nav aria-label="Legal"><h3>Legal</h3><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><span class="muted">MIT licence</span></nav>
     <p class="fine"><strong>Disclaimer.</strong> Research and paper trading only; Compass never places real orders and nothing here is investment advice. Backtests are hypothetical, past results do not predict future results, and a formula does not guarantee predictive performance. Market data comes from the provider configured on this server (Alpaca or Tiingo) and is not redistributed; anything simulated is labelled SIMULATED.</p>
-  </div>`;
+  </div>
+  <div class="mx-word" aria-hidden="true"><span>Compass</span></div>`;
 }
 
 // ---------- status chips ----------

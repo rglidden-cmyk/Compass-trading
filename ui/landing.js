@@ -46,15 +46,20 @@ function field(cv) {
     odd = !odd;
     if (!moving || odd || t === 0) {
       ctx.clearRect(0, 0, w, h); ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
-      const ax = w * (0.7 + 0.08 * Math.sin(t / 260)), ay = h * (0.56 + 0.1 * Math.cos(t / 320));
-      cx = cx == null ? ax : lerp(cx, px ?? ax, 0.05); cy = cy == null ? ay : lerp(cy, py ?? ay, 0.05);
+      const ax = w * (0.56 + 0.06 * Math.sin(t / 260)), ay = h * (0.58 + 0.06 * Math.cos(t / 320));
+      cx = cx == null ? ax : lerp(cx, px == null ? ax : ax + (px - ax) * 0.3, 0.05); cy = cy == null ? ay : lerp(cy, py == null ? ay : ay + (py - ay) * 0.3, 0.05);
       const R = Math.max(w, h) * 0.5;
+      // A diagonal beam of light through the glow point, rising to the right, that sways slowly.
+      const th = -0.5 + 0.06 * Math.sin(t / 400), ux = Math.cos(th), uy = Math.sin(th), bw = h * 0.26;
       for (const p of cells) {
-        const d = Math.hypot(p.x - cx, (p.y - cy) * 1.3) / R, g = Math.max(0, 1 - d);
+        const dx = p.x - cx, dy = p.y - cy, along = dx * ux + dy * uy, across = Math.abs(-dx * uy + dy * ux);
+        const beam = Math.max(0, 1 - across / bw) * Math.max(0, 1 - Math.abs(along) / (R * 1.7));
+        const spot = Math.max(0, 1 - Math.hypot(dx, dy * 1.3) / (R * 0.75));
+        const g = Math.min(1, Math.max(beam, spot * 0.8));
         if (g < 0.04) continue;
         if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
-        const a = g * g * (0.3 + 0.7 * p.r) * 0.95;
-        ctx.fillStyle = `rgba(${(150 + 90 * g) | 0},${(135 + 75 * g) | 0},255,${a.toFixed(3)})`;
+        const a = g ** 1.6 * (0.35 + 0.65 * p.r);
+        ctx.fillStyle = `rgba(${(150 + 100 * g) | 0},${(130 + 30 * g) | 0},255,${a.toFixed(3)})`;
         ctx.fillText(p.c, p.x, p.y);
       }
     }
