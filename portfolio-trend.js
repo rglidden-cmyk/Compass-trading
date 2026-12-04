@@ -96,11 +96,15 @@ export function trendPortfolio(series, opt = {}) {
       if (live.length) {
         if (!inst || t - lastFit >= YEAR) {
           const M = corrMatrix(R, live, Math.max(1, t - p.window + 1), t);
-          const cl = clusterRules(M.map((row) => row.map((x) => Math.max(0, x))), 0.7);
-          const wi = new Array(live.length).fill(0);
-          for (const g of cl) for (const k of g) wi[k] = 1 / cl.length / g.length;
-          let q = 0;
           const S = shrinkCorr(R, live, Math.max(1, t - p.window + 1), t, M).M; // steadier IDM
+          let wi;
+          if (p.weighting === 'erc') wi = ercWeights(S); // equal risk contribution (option)
+          else {
+            const cl = clusterRules(M.map((row) => row.map((x) => Math.max(0, x))), 0.7);
+            wi = new Array(live.length).fill(0);
+            for (const g of cl) for (const k of g) wi[k] = 1 / cl.length / g.length;
+          }
+          let q = 0;
           for (let i = 0; i < live.length; i++) for (let j = 0; j < live.length; j++) q += wi[i] * wi[j] * Math.max(0, S[i][j]);
           inst = { ids: live, w: Object.fromEntries(live.map((id, k) => [id, wi[k]])), idm: q > 0 ? Math.min(2.5, 1 / Math.sqrt(q)) : 1 };
           lastFit = t;
@@ -135,6 +139,14 @@ export function trendPortfolio(series, opt = {}) {
             k = Math.min(k, p.maxScaleUp, p.maxGross / (gross * scale));
             scale *= k;
           }
+        }
+        // Expected-shortfall overlay (option): if the planned book's historical 97.5% expected shortfall over the last
+        // year is worse than a normal distribution with the target vol would give, scale down by the ratio. Catches
+        // fat tails and crash clustering that volatility alone understates (Rockafellar & Uryasev 2000). Down only.
+        if (p.esOverlay && gross > 0) {
+          const es = exAnteES(R, want, ids, t, YEAR, 0.975) * scale;
+          const allowed = (p.volTarget / Math.sqrt(YEAR)) * 2.338; // ES of a normal at 97.5% = 2.338 σ
+          if (es > allowed) scale *= allowed / es;
         }
         for (const id of ids) {
           const nw = Math.min(p.maxAsset, want[id] * scale);
@@ -172,6 +184,38 @@ export function shrinkCorr(R, ids, from, to, M) {
   }
   const lambda = den > 0 ? Math.min(1, Math.max(0, num / den)) : 1;
   return { M: M.map((row, i) => row.map((c, j) => (i === j ? 1 : lambda * bar + (1 - lambda) * c))), lambda };
+}
+
+/**
+ * Equal risk contribution weights (Maillard, Roncalli & Teïletche 2010) for a covariance or correlation matrix C:
+ * long-only w with w_i·(Cw)_i equal for every i, summing to 1. Solved by cyclical coordinate descent (Griveau-Billion,
+ * Richard & Roncalli 2013): w_i = (−b_i + √(b_i² + 4·C_ii·λ)) / (2·C_ii), b_i = Σ_{j≠i} C_ij·w_j, then normalised.
+ */
+export function ercWeights(C, iters = 200) {
+  const n = C.length; if (!n) return [];
+  const w = new Array(n).fill(1 / n);
+  for (let it = 0; it < iters; it++) {
+    let moved = 0;
+    for (let i = 0; i < n; i++) {
+      let b = 0; for (let j = 0; j < n; j++) if (j !== i) b += C[i][j] * w[j];
+      const a = Math.max(1e-12, C[i][i]);
+      const nw = (-b + Math.sqrt(b * b + 4 * a * (1 / n))) / (2 * a);
+      moved = Math.max(moved, Math.abs(nw - w[i])); w[i] = nw;
+    }
+    if (moved < 1e-12) break;
+  }
+  const s = w.reduce((x, y) => x + y, 0);
+  return w.map((x) => x / s);
+}
+
+/** Historical expected shortfall (average loss beyond the `level` quantile) of the planned book over the last L days. */
+function exAnteES(R, w, ids, t, L, level = 0.975) {
+  const xs = [];
+  for (let d = Math.max(1, t - L + 1); d <= t; d++) { let r = 0; for (const id of ids) if (w[id] && R[id][d] != null) r += w[id] * R[id][d]; xs.push(r); }
+  if (xs.length < 60) return 0;
+  xs.sort((a, b) => a - b);
+  const k = Math.max(1, Math.floor(xs.length * (1 - level)));
+  return -xs.slice(0, k).reduce((a, b) => a + b, 0) / k;
 }
 
 function exAnteVol(R, w, ids, t, L) {

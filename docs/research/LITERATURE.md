@@ -34,6 +34,10 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, JF | Trade partly toward the target to save costs | **Used** in simpler form: the no-trade buffer |
 | Frazzini, Israel & Moskowitz (2018), *Trading Costs*, working paper | Realistic institutional costs are lower than retail, but not zero | **Used**: 5 bps per side default, cost table in reports |
 
+| Kalman (1960); Benhamou (2016), *Trend without hiccups: a Kalman filter approach* | State-space estimate of trend that separates drift from noise | **Option**: Kalman trend signal, paper challenger |
+| Maillard, Roncalli & Teïletche (2010), *The Properties of Equally Weighted Risk Contribution Portfolios*, JPM | Weights where every asset adds equal risk; sits between 1/N and minimum variance | **Option**: `weighting: 'erc'`, paper challenger |
+| Rockafellar & Uryasev (2000), *Optimization of Conditional Value-at-Risk*, J. Risk | Expected shortfall as a coherent tail-risk measure | **Option**: ES overlay, paper challenger |
+
 ## Was it luck? (the checker)
 | Paper | What it found | In Compass |
 |---|---|---|

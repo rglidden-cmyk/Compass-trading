@@ -87,3 +87,15 @@ test('exclude: dropping rules by name prefix removes them from the blend', async
   assert.ok(slow.names.length === all.names.length - 3, `${slow.names}`);
   assert.ok(!slow.names.some((n) => n.startsWith('Reversal')));
 });
+
+test('Kalman trend: positive in an uptrend, negative in a downtrend, and causal', async () => {
+  const { kalmanTrend, quantModel31 } = await import('../quant31.js');
+  const up = Array.from({ length: 400 }, (_, i) => 100 * Math.exp(0.002 * i + 0.01 * Math.sin(i)));
+  const down = up.map((_, i) => 100 * Math.exp(-0.002 * i + 0.01 * Math.sin(i)));
+  assert.ok(kalmanTrend(up).at(-1) > 0 && kalmanTrend(down).at(-1) < 0);
+  const full = kalmanTrend(up), pre = kalmanTrend(up.slice(0, 250));
+  for (let i = 0; i < 250; i++) assert.equal(pre[i], full[i]);
+  const { trending } = await import('./helpers/synthetic.js');
+  const m = quantModel31(trending(900, { seed: 3 }), { kalman: true });
+  assert.ok(m.names.includes('Kalman trend'));
+});

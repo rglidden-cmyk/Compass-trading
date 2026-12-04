@@ -125,6 +125,15 @@ if (process.argv.includes('--live')) {
 }
 
 if (last && last.date >= today) { console.log(`Already up to date (${last.date}). Nothing added.`); process.exit(0); }
+// Challengers registered after the record started. Each joins on the first run after it was added (its `since`
+// date), is judged only on later days, and counts as a try like every other trend book.
+const LATE_BOOKS = {
+  kalman: { label: 'Challenger: + Kalman-filter trend signal (Benhamou 2016)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { kalman: true } } },
+  erc: { label: 'Challenger: equal-risk-contribution weights (Maillard, Roncalli & Teïletche 2010)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc' } },
+  'es-overlay': { label: 'Challenger: + expected-shortfall risk overlay (Rockafellar & Uryasev 2000)', kind: 'trend', opt: { ...rec.champion ?? champ, esOverlay: true } },
+  advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
+};
+for (const [id, def] of Object.entries(LATE_BOOKS)) if (!rec.books[id]) { rec.books[id] = { ...def, since: today }; console.log(`Registered new challenger ${id} (judged from the next trading day).`); }
 const years = last ? (Date.parse(today) - Date.parse(last.date)) / (365.25 * 864e5) : 0;
 
 const books = {};

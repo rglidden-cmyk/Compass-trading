@@ -45,3 +45,32 @@ until a return target is hit (e.g. "minimum 60% growth") are declined: that is o
 - Report the full period and the out-of-sample window, with costs, against the benchmark.
 - Report the number of variants tried.
 - A second person (or a separate review agent) re-runs it from the logged settings.
+
+## Advanced options (added 3 December 2026; challengers in the paper record, off for the champion)
+
+### Kalman-filter trend (`model: { kalman: true }`)
+
+Local linear trend model on log price *y_t* (Kalman 1960; Benhamou 2016 for trend following):
+
+- State: *x_t* = [ℓ_t, s_t]ᵀ (level, slope); transition *x_t* = F·*x_{t−1}* + *w_t*, F = [[1, 1], [0, 1]], *w_t* ~ N(0, Q)
+- Observation: *y_t* = ℓ_t + *v_t*, *v_t* ~ N(0, r_t)
+- Noise: r_t = EWMA of squared daily log returns (span 36); Q = diag(10⁻²·r_t, 10⁻⁴·r_t), ratios fixed in advance
+- Predict: x̂⁻ = F·x̂, P⁻ = F·P·Fᵀ + Q. Update: K = P⁻Hᵀ(HP⁻Hᵀ + r)⁻¹, x̂ = x̂⁻ + K(y − Hx̂⁻), P = (I − KH)P⁻, H = [1, 0]
+- Forecast: ŝ_t ÷ √r_t (drift per unit of noise), then scaled and blended like every other rule
+
+### Equal risk contribution (`weighting: 'erc'`)
+
+Instrument weights *w* ≥ 0, Σw = 1, such that each asset's risk contribution is equal (Maillard, Roncalli &
+Teïletche 2010):
+
+- RC_i = w_i·(Σw)_i = RC_j for all i, j, with Σ the shrunk correlation matrix of the assets
+- Solved by cyclical coordinate descent (Griveau-Billion, Richard & Roncalli 2013):
+  w_i ← (−b_i + √(b_i² + 4·Σ_ii·λ)) / (2·Σ_ii), b_i = Σ_{j≠i} Σ_ij·w_j, λ = 1/n, iterated to convergence, then normalised
+- Replaces the default equal-weight-within-correlation-clusters scheme; the IDM is computed from the new weights
+
+### Expected-shortfall overlay (`esOverlay: true`)
+
+- ES₉₇.₅ = average of the worst 2.5% of the planned book's daily returns over the last 252 days (historical
+  simulation; Rockafellar & Uryasev 2000)
+- Allowed ES = 2.338 × (vol target ÷ √252), the 97.5% ES of a normal distribution with the target volatility
+- If ES₉₇.₅ > allowed, scale the whole book by allowed ÷ ES₉₇.₅. Down only, applied after the volatility overlay

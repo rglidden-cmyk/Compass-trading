@@ -5,6 +5,8 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- Advanced options with equations and tests: Kalman-filter trend, equal-risk-contribution weights, expected-shortfall
+  overlay. Added as four new paper-record challengers (each alone, and all together); the champion is unchanged.
 - Data: optional Tiingo long history; `npm run data` (coverage, quality, Alpaca vs Tiingo cross-check);
   `npm run backcast` (one-time pre-2016 test of the frozen champion); `npm run zoo` (textbook strategies judged by
   Compass Verify). Fix: haircut Sharpe no longer breaks on overwhelming evidence.

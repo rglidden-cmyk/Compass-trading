@@ -123,9 +123,11 @@ It needs free Alpaca market-data keys in `.env` (copy `.env.example`).
    Strimmer 2005; Ledoit & Wolf 2004).
 3. **Target portfolio volatility** with a risk overlay that cuts risk when assets start moving together and adds it
    when the book is too thin, never past 100% invested (Moreira & Muir 2017; Barroso & Santa-Clara 2015).
-4. **Optional cross-asset momentum tilt** toward the strongest assets (Asness, Moskowitz & Pedersen 2013). Training
+4. **Advanced options** (tested as challengers, off for the champion): a Kalman-filter trend signal, equal risk
+   contribution weights and an expected-shortfall overlay. Equations in the methodology doc.
+5. **Optional cross-asset momentum tilt** toward the strongest assets (Asness, Moskowitz & Pedersen 2013). Training
    decides whether it is switched on.
-5. **Costs, caps and a no-trade buffer** so small changes don't trigger trades.
+6. **Costs, caps and a no-trade buffer** so small changes don't trigger trades.
 
 `npm run portfolio` also reports whether the lead over 60/40 is more than luck (paired block bootstrap), results
 year by year, and how the portfolio did in the stock market's worst months.
@@ -179,6 +181,10 @@ and paper-traded beside the frozen champion from the same day, on days nobody ha
 | Challenger: 12% vol | A higher risk target |
 | Challenger: slow only | Drops the fastest signals, which recent studies find have weakened |
 | Challenger: weekly | Rebalances weekly instead of monthly: faster reactions against higher costs |
+| Kalman trend *(joins 4 Dec)* | Adds a Kalman-filter estimate of each ETF's underlying drift as a signal |
+| ERC *(joins 4 Dec)* | Equal-risk-contribution weights instead of equal weights within correlation clusters |
+| ES overlay *(joins 4 Dec)* | Cuts risk when recent worst days are fatter-tailed than volatility implies |
+| Advanced *(joins 4 Dec)* | All three together |
 | Ablation: no overlay | The same portfolio without the risk overlay, to show what the overlay is worth |
 | Aggressive | Up to 2× gross with 5% a year financing charged (paper only) |
 | 60/40, SPY | Benchmarks |

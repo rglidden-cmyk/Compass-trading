@@ -95,3 +95,33 @@ test('correlation shrinkage: short noisy windows shrink more than long ones', ()
   const ls = shrinkCorr(s.R, s.ids, 1, 40, corr(s, 40)).lambda, ll = shrinkCorr(l.R, l.ids, 1, 2000, corr(l, 2000)).lambda;
   assert.ok(ls > ll, `short ${ls} long ${ll}`);
 });
+
+test('ERC weights: every asset contributes the same risk; correlated assets get less weight', async () => {
+  const { ercWeights } = await import('../portfolio-trend.js');
+  const C = [[1, 0.9, 0.1], [0.9, 1, 0.1], [0.1, 0.1, 1]];
+  const w = ercWeights(C);
+  const rc = w.map((wi, i) => wi * C[i].reduce((a, c, j) => a + c * w[j], 0));
+  assert.ok(Math.abs(w.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  assert.ok(Math.max(...rc) - Math.min(...rc) < 1e-6, `${rc}`);
+  assert.ok(w[2] > w[0] && Math.abs(w[0] - w[1]) < 1e-9);
+  assert.deepEqual(ercWeights([[1, 0], [0, 1]]).map((x) => +x.toFixed(9)), [0.5, 0.5]);
+});
+
+test('ES overlay: fat-tailed crashes make it cut exposure; it never adds any', () => {
+  const r = lcg(61), n = 2200, s = {};
+  for (let a = 0; a < 5; a++) {
+    let px = 100; const bars = [];
+    for (let i = 0; i < n; i++) {
+      const crash = i > 1200 && r() < 0.02; // rare, large, shared down days
+      const ret = 0.0005 + 0.006 * gauss(r) + (crash ? -0.06 : 0);
+      const o = px; px *= Math.exp(ret);
+      bars.push({ t: new Date(Date.UTC(2010, 0, 4) + i * 864e5).toISOString(), o, h: Math.max(o, px), l: Math.min(o, px), c: px, v: 1 });
+    }
+    s[`F${a}`] = bars;
+  }
+  const off = trendPortfolio(s, { volTarget: 0.1 }), on = trendPortfolio(s, { volTarget: 0.1, esOverlay: true });
+  const gross = (w) => Object.values(w).reduce((x, y) => x + y, 0);
+  let lower = 0;
+  for (let t = 0; t < n; t++) { assert.ok(gross(on.weights[t]) <= gross(off.weights[t]) + 0.02 + 1e-9); if (gross(on.weights[t]) < gross(off.weights[t]) - 0.02) lower++; }
+  assert.ok(lower > 50, `days with lower exposure: ${lower}`);
+});

@@ -78,6 +78,33 @@ const fdmOf = (w, C, cap = 2.5) => {
   return q > 0 ? Math.min(cap, 1 / Math.sqrt(q)) : 1;
 };
 
+/**
+ * Kalman-filter trend (local linear trend model; Kalman 1960, applied to trend following by Benhamou 2016).
+ * State x_t = [level, slope] of log price: x_t = F·x_{t−1} + w, F = [[1,1],[0,1]], w ~ N(0, Q); observation
+ * y_t = level + v, v ~ N(0, r). r is the recent variance of daily log returns (EWMA, 36-day half-life style);
+ * Q = diag(q_l·r, q_s·r) with fixed, pre-set ratios q_l = 1e-2, q_s = 1e-4 (a slow, smooth slope). Forecast =
+ * slope ÷ √r, the estimated drift per unit of noise. Causal: each value uses data up to that day only.
+ */
+export function kalmanTrend(c, { ql = 1e-2, qs = 1e-4 } = {}) {
+  const n = c.length, out = new Array(n).fill(null);
+  if (n < 2) return out;
+  let L = Math.log(c[0]), S = 0, P00 = 1e-2, P01 = 0, P11 = 1e-4, v = 1e-4;
+  const a = 2 / (36 + 1);
+  for (let t = 1; t < n; t++) {
+    const y = Math.log(c[t]), dr = y - Math.log(c[t - 1]);
+    v = (1 - a) * v + a * dr * dr; const r = Math.max(1e-8, v);
+    // predict
+    const Lp = L + S, Sp = S;
+    const p00 = P00 + 2 * P01 + P11 + ql * r, p01 = P01 + P11, p11 = P11 + qs * r;
+    // update
+    const k = p00 + r, K0 = p00 / k, K1 = p01 / k, e = y - Lp;
+    L = Lp + K0 * e; S = Sp + K1 * e;
+    P00 = (1 - K0) * p00; P01 = (1 - K0) * p01; P11 = p11 - K1 * p01;
+    if (t >= 60) out[t] = S / Math.sqrt(r);
+  }
+  return out;
+}
+
 export function quantModel31(bars, p = {}) {
   const window = Math.max(60, p.window ?? 252), refit = p.refit ?? 21, vt = p.volTarget ?? 0.2;
   const mode = p.weights ?? 'mv', cap = p.maxRuleWeight ?? 1, cps = p.costPerSide ?? 0.0005;
@@ -86,6 +113,7 @@ export function quantModel31(bars, p = {}) {
   const all = rawForecasts(bars, { ml: !!p.ml, h: p.h ?? 20 });
   const keep = all.names.map((nm, k) => (p.exclude?.some((x) => nm.startsWith(x)) ? -1 : k)).filter((k) => k >= 0);
   const names = keep.map((k) => all.names[k]), raw = keep.map((k) => all.raw[k]);
+  if (p.kalman) { names.push('Kalman trend'); raw.push(kalmanTrend(bars.map((b) => b.c))); }
   const f = scaleForecasts(raw);
   const K = names.length;
   const r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));
