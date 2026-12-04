@@ -17,6 +17,16 @@ Checking and screening strategies needs no keys.
 3. Run `npm run train-quant`. It should print **REAL DATA**.
 4. Run `npm run holdout` once.
 
+## Editing `.env` safely
+
+Edit `.env` only in Notepad (`notepad .env`), one `NAME=value` per line, and save. Don't use `>>` in Windows
+PowerShell 5.1 to add lines: it writes UTF-16 text, which corrupts the file (often the key on the line before). If
+that happened, the scripts warn about it: open `.env` in Notepad, delete any line that looks spaced out
+(`V E R I F Y …`), check the line before it is just the key, retype the lost line, and save.
+
+Optional keys: `TIINGO_API_KEY` (free, longer price history for `npm run data`, `zoo` and `backcast`) and
+`VERIFY_SIGNING_SECRET` (any long random string, for signed certificates).
+
 ## The API for firms and platforms
 
 Set `VERIFY_API_KEYS` (comma-separated keys you hand out) and `VERIFY_SIGNING_SECRET` (any long random string) in

@@ -98,6 +98,8 @@ const BOOKS = {
 
 const { demo, data } = await fetchUniverse(universe.symbols);
 if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
+// Never book a day on partial data: a missing asset would silently change every book's weights and returns.
+if (data.length < universe.symbols.length) { console.error(`Only ${data.length} of ${universe.symbols.length} symbols loaded; not booking on partial data. It will retry on the next run.`); process.exit(2); }
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
 // Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };

@@ -14,6 +14,7 @@ const universe = loadJson('research/universe.json', null);
 let demo = false, data;
 if (LONG) { if (!hasTiingo()) { console.error('--long needs TIINGO_API_KEY in .env.'); process.exit(2); } ({ data } = await fetchTiingo(universe.symbols)); }
 else ({ demo, data } = await fetchUniverse(universe.symbols, { log: () => {} }));
+if (!data?.length) { console.error('No price data loaded, so the zoo cannot run.'); process.exit(2); }
 if (demo && !DEMO) { console.error('No real data (Alpaca keys missing in .env). Use --demo to check the plumbing.'); process.exit(2); }
 
 // Simple, self-contained rules only (the Compass meta-strategies and ML are excluded: they are not textbook rules).

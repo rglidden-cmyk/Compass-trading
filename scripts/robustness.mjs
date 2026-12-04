@@ -15,6 +15,7 @@ const judged = holdouts.runs.find((r) => r.type === 'portfolio' && !r.forced);
 const champ = { volTarget: judged?.volTarget ?? 0.1, rebalance: 21, buffer: 0.02, xsTilt: judged?.xsTilt ?? 0 };
 
 const { demo, data } = await fetchUniverse(universe.symbols, { log: () => {} });
+if (!data.length) { console.error('No price data loaded.'); process.exit(2); }
 if (demo && !DEMO) { console.error('No real data (Alpaca keys missing in .env). Use --demo to check the plumbing.'); process.exit(2); }
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
 

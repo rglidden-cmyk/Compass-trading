@@ -10,6 +10,7 @@ import { checkDailyBars } from '../dataquality.js';
 
 const universe = loadJson('research/universe.json', null);
 const { demo, data } = await fetchUniverse(universe.symbols, { log: () => {} });
+if (!data.length) { console.error('No price data loaded, so there is nothing to report.'); process.exit(2); }
 const tiingo = hasTiingo() ? (await fetchTiingo(universe.symbols, { log: () => {} })).data : [];
 const T = Object.fromEntries(tiingo.map((d) => [d.symbol, d.bars]));
 const day = (t) => String(t).slice(0, 10);

@@ -5,6 +5,11 @@ import { join } from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
+// Windows PowerShell 5.1's `>>` appends UTF-16 text, which corrupts a UTF-8 .env (often the line before it).
+try {
+  const raw = readFileSync(join(ROOT, '.env'));
+  if (raw.includes(0)) console.error('Warning: .env contains UTF-16 text (often from PowerShell ">>"). The keys may be corrupted. Open .env in Notepad, retype the broken lines, and save it as UTF-8. See SETUP.md.');
+} catch { /* no .env */ }
 try { process.loadEnvFile(join(ROOT, '.env')); } catch { /* environment variables only */ }
 
 export function loadJson(rel, fallback) {
@@ -16,17 +21,29 @@ export function loadJson(rel, fallback) {
 export async function fetchUniverse(symbols, { range = 'MAX', pauseMs = 250, log = console.error } = {}) {
   const { getBars } = await import('../api/market.js');
   let demo = false;
-  const data = [];
+  const data = [], errors = [];
   for (const s of symbols) {
     const symbol = typeof s === 'string' ? s : s.symbol;
     try {
       const r = await getBars(symbol, range, undefined, 'all');
       demo ||= !!r.demo;
       if (r.bars?.length) data.push({ symbol, bars: r.bars });
-    } catch (e) { log(`${symbol}: ${e.message}`); }
+    } catch (e) { errors.push({ symbol, message: e.message }); log(`${symbol}: ${e.message}`); }
     if (pauseMs) await new Promise((res) => setTimeout(res, pauseMs));
   }
-  return { demo, data };
+  if (errors.length) explainErrors(errors, data.length, symbols.length);
+  return { demo, data, errors };
+}
+
+/** Always say why data is missing (never silently), with the likely fix for common Alpaca errors. */
+export function explainErrors(errors, got, asked) {
+  const first = errors[0].message || 'unknown error';
+  const hint = /401|403|forbidden|unauthori/i.test(first) ? 'Alpaca rejected the keys. Check ALPACA_KEY_ID and ALPACA_SECRET_KEY in .env (no spaces or quotes, one per line). If you regenerated the keys on alpaca.markets, paste the new ones into .env and into the GitHub secrets.'
+    : /429|rate/i.test(first) ? 'Alpaca is rate-limiting requests. Wait a minute and run it again.'
+      : /circuit|open|cool/i.test(first) ? 'Several requests failed in a row, so Compass paused calls to Alpaca. Wait a minute and run it again; if it repeats, the first error above is the cause.'
+        : /timeout|fetch failed|ENOTFOUND|ECONN|network/i.test(first) ? 'The network request failed. Check your internet connection and try again.'
+          : 'See the error above.';
+  console.error(`\nData problem: ${errors.length} of ${asked} symbols failed (${got} loaded). First error (${errors[0].symbol}): ${first}\n${hint}\n`);
 }
 
 /**
