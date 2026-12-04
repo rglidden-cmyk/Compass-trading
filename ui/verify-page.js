@@ -75,7 +75,7 @@ function drawCloud() {
     [{ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[0] }, { vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }]]) {
     const A = proj(a), B = proj(b); ctx.beginPath(); ctx.moveTo(A.X, A.Y); ctx.lineTo(B.X, B.Y); ctx.stroke();
   }
-  ctx.globalAlpha = 0.8; ctx.fillStyle = muted; ctx.font = '11px "IBM Plex Sans", sans-serif';
+  ctx.globalAlpha = 0.8; ctx.fillStyle = muted; ctx.font = '11px "Geist", sans-serif';
   const L = (p, t) => { const P = proj(p); ctx.fillText(t, P.X + 4, P.Y - 4); };
   L({ vol: axes.vol[1], ret: axes.ret[0], dd: axes.dd[0] }, 'volatility'); L({ vol: axes.vol[0], ret: axes.ret[1], dd: axes.dd[0] }, 'annual return'); L({ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }, 'max drawdown');
   // Points, back to front
@@ -89,8 +89,8 @@ function drawCloud() {
   ctx.globalAlpha = 1; ctx.fillStyle = accent; ctx.strokeStyle = accent;
   ctx.beginPath(); ctx.arc(A.X, A.Y, 6, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(A.X, A.Y, 11, 0, Math.PI * 2); ctx.stroke();
-  ctx.font = '600 12px "IBM Plex Sans", sans-serif'; ctx.fillText('the backtest', A.X + 14, A.Y + 4);
-  ctx.globalAlpha = 1; ctx.fillStyle = muted; ctx.font = '11px "IBM Plex Sans", sans-serif';
+  ctx.font = '600 12px "Geist", sans-serif'; ctx.fillText('the backtest', A.X + 14, A.Y + 4);
+  ctx.globalAlpha = 1; ctx.fillStyle = muted; ctx.font = '11px "Geist", sans-serif';
   ctx.fillText(`${Math.round(cloud.data.share * 100)}% of resampled histories beat the benchmark`, 12, h - 12);
 }
 function loop() {

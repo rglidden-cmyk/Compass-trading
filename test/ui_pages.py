@@ -39,13 +39,48 @@ with sync_playwright() as p:
     wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests That Tell The Truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
     assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
-    page.click(".mx-show"); assert page.is_visible("#a1")
-    page.click("#st-1"); assert "npm start" in page.inner_text("#termBody")
+    page.click(".mx-show"); page.wait_for_timeout(500); assert page.is_visible("#a1")
+    page.click(".mx-fq:nth-child(2) .mx-show"); page.wait_for_timeout(500)
+    assert page.is_visible("#a2") and page.is_hidden("#a1"), "FAQ: one answer open at a time"
+    # Compass tile turns as the page scrolls through its pinned section.
+    page.evaluate("document.querySelector('#tileSec').scrollIntoView()"); page.wait_for_timeout(900)
+    t1 = page.evaluate("document.querySelector('#tile').style.transform")
+    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1200)
+    t2 = page.evaluate("document.querySelector('#tile').style.transform")
+    assert t1 and t2 and t1 != t2, f"tile did not respond to scroll: {t1} / {t2}"
+    assert page.query_selector("#tile .cmp-face svg") and len(page.query_selector_all("#tile .cmp-slice")) > 4, "tile has no face or thickness"
+    # The how-it-works stack explodes as its pinned section scrolls.
+    page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
+    g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
+    page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(1500)
+    g2 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
+    assert g2 > g1 + 10, f"stack did not explode: {g1} -> {g2}"
+    assert len(page.query_selector_all("#wires path")) == 4, "connector lines missing"
+    page.hover("#layers li.c3"); assert "hot" in page.get_attribute(".slab.s3", "class")
+    # Film scrubber moves the 'now' line and pauses the film.
+    page.evaluate("document.querySelector('#filmSec').scrollIntoView()"); page.wait_for_timeout(400)
+    page.fill("#filmScrub", "220"); page.dispatch_event("#filmScrub", "input")
+    assert page.text_content("#filmDay") == "Day 220", page.text_content("#filmDay")
+    assert page.get_attribute("#filmToggle", "aria-pressed") == "true", "scrubbing should pause the film"
+    # Typewriter terminal: switching tabs types the command, then prints the output.
+    page.evaluate("document.querySelector('#sp').scrollIntoView({block:'center'})"); page.wait_for_timeout(300)
+    page.click("#st-1")
+    wait(page, "document.querySelector('#termBody').innerText.includes('Compass on http://localhost:3000')", 8000)
+    assert "npm start" in page.inner_text("#termBody") and "npm start" in page.text_content("#termText")
+    # Research marquee: next/previous controls move the track; pause stops it.
+    page.evaluate("document.querySelector('#marquee').scrollIntoView({block:'center'})"); page.wait_for_timeout(300)
+    page.click("#mqPause"); page.wait_for_timeout(200)
+    p0 = page.evaluate("window.__marquee.pos()"); page.click("#mqNext"); page.wait_for_timeout(900)
+    p1 = page.evaluate("window.__marquee.pos()"); assert abs(p1 - p0) > 100, f"marquee next did nothing {p0} {p1}"
+    # Count-up numbers reach their final values.
+    page.evaluate("document.querySelector('#cases').scrollIntoView({block:'center'})"); page.wait_for_timeout(2200)
+    vis = page.evaluate("[...document.querySelectorAll('#cases .v')].map((b) => (b.querySelector('[aria-hidden]') || b).textContent)")
+    assert vis and vis[0] == "1.28", vis
     page.click("#runBatch"); page.wait_for_selector("#topList li.sum", timeout=30000)
     assert "of 30 pass" in page.inner_text("#topList")
     page.click("#chainTamper"); wait(page, "document.querySelector('#chain').innerText.includes('broken')")
     page.fill("#luckN", "100"); page.dispatch_event("#luckN", "input"); assert page.inner_text("#luckVal") != "1.00"
-    page.click(".mx-ai-row:nth-child(2) > button"); assert page.is_visible("#w1") and page.is_hidden("#w0")
+    page.click(".mx-ai-row:nth-child(2) > button"); page.wait_for_timeout(600); assert page.is_visible("#w1") and page.is_hidden("#w0")
 
     # Command palette: Ctrl+K, search, Enter navigates.
     page.keyboard.press("Control+k"); page.wait_for_selector("#palQ")
@@ -83,6 +118,11 @@ with sync_playwright() as p:
         over = m.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
         assert over <= 1, f"horizontal overflow {over}px on {pg}"
     m.click("#menuBtn"); assert m.is_visible("#nav a[href='/evidence.html']")
+    # No horizontal scroll on the landing page at any common width.
+    for w in (320, 768, 1024, 1920):
+        m.set_viewport_size({"width": w, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
+        over = m.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
+        assert over <= 1, f"horizontal overflow {over}px on / at {w}px"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")

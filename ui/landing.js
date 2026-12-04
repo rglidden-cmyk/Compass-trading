@@ -1,5 +1,8 @@
-// Landing page: animated character field, scramble-in headline, the "lucky pick" illustration and real results.
-import { mountShell } from './shell.js';
+// Landing page: the cinematic layer. A glowing character field, scramble-in headings, the machined compass tile,
+// the "lucky pick" film with a scrubber, a pinned exploding stack, a typing terminal, live engine cards (real engine,
+// simulated samples), our own published results and a research marquee. Every loop pauses off-screen and when the tab
+// is hidden, and everything is still and readable with reduced motion (OS setting or the site's own "Reduce motion").
+import { mountShell, tilt } from './shell.js';
 import { $, $$, esc, num, pct, records, toast } from './fmt.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { parseReturnsCsv } from '../validate.js';
@@ -7,73 +10,164 @@ import { challengeSizes, haircutSharpe } from '../stats.js';
 
 mountShell('');
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
 const GLYPHS = '0123456789%$#+-=<>/\\()[]*~:.;';
 const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (t) => 1 - (1 - t) ** 3;
+const vh = () => window.innerHeight || 800;
+/** Run cb while el is on screen; cb(true/false) on changes. */
+const onView = (el, cb, opts = {}) => {
+  if (!('IntersectionObserver' in window)) { cb(true); return; }
+  new IntersectionObserver(([e]) => cb(e.isIntersecting), opts).observe(el);
+};
+/** Progress through a tall pinned section: 0 when its top reaches the viewport top, 1 when its bottom reaches the bottom. */
+const pinProgress = (el) => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - vh())); };
+/** Progress of an element passing through the viewport: 0 entering at the bottom, 1 leaving at the top. */
+const viewProgress = (el) => { const r = el.getBoundingClientRect(); return clamp((vh() - r.top) / (r.height + vh())); };
 
-// ---------- character field: a grid of characters lit by a slow-moving glow ----------
+// ---------- 1. character field: a grid of characters lit by a slow, pointer-seeking glow ----------
 function field(cv) {
-  const ctx = cv.getContext('2d'); let w = 0, h = 0, cells = [], t = 0, raf = 0, visible = true, px = null, py = null, cx = null, cy = null;
-  const S = 15;
-  cv.parentElement.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; });
-  cv.parentElement.addEventListener('pointerleave', () => { px = py = null; });
+  const ctx = cv.getContext('2d'); const S = 15;
+  let w = 0, h = 0, cells = [], t = 0, raf = 0, visible = true, px = null, py = null, cx = null, cy = null, odd = false;
+  const host = cv.parentElement;
+  host.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; });
+  host.addEventListener('pointerleave', () => { px = py = null; });
   const size = () => {
     const dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
-    cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cells = []; for (let y = S; y < h; y += S) for (let x = S / 2; x < w; x += S) cells.push({ x, y, c: pick(), r: Math.random() });
   };
   const draw = () => {
-    ctx.clearRect(0, 0, w, h); ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
-    const ax = w * (0.72 + 0.06 * Math.sin(t / 240)), ay = h * (0.58 + 0.08 * Math.cos(t / 300));
-    cx = cx == null ? ax : cx + ((px ?? ax) - cx) * 0.06; cy = cy == null ? ay : cy + ((py ?? ay) - cy) * 0.06;
-    const gx = cx, gy = cy, R = Math.max(w, h) * 0.5;
-    for (const p of cells) {
-      const d = Math.hypot(p.x - gx, (p.y - gy) * 1.3) / R, g = Math.max(0, 1 - d);
-      if (g < 0.04) continue;
-      if (Math.random() < 0.004 * g) p.c = pick();
-      const a = g * g * (0.35 + 0.65 * p.r) * 0.9;
-      ctx.fillStyle = `rgba(${(150 + 80 * g) | 0}, ${(140 + 60 * g) | 0}, 255, ${a.toFixed(3)})`;
-      ctx.fillText(p.c, p.x, p.y);
+    raf = 0;
+    const moving = !calm() && visible && !document.hidden;
+    // Draw every other frame (about 30 fps): the glow drifts slowly, so this halves the cost with no visible loss.
+    odd = !odd;
+    if (!moving || odd || t === 0) {
+      ctx.clearRect(0, 0, w, h); ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
+      const ax = w * (0.7 + 0.08 * Math.sin(t / 260)), ay = h * (0.56 + 0.1 * Math.cos(t / 320));
+      cx = cx == null ? ax : lerp(cx, px ?? ax, 0.05); cy = cy == null ? ay : lerp(cy, py ?? ay, 0.05);
+      const R = Math.max(w, h) * 0.5;
+      for (const p of cells) {
+        const d = Math.hypot(p.x - cx, (p.y - cy) * 1.3) / R, g = Math.max(0, 1 - d);
+        if (g < 0.04) continue;
+        if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
+        const a = g * g * (0.3 + 0.7 * p.r) * 0.95;
+        ctx.fillStyle = `rgba(${(150 + 90 * g) | 0},${(135 + 75 * g) | 0},255,${a.toFixed(3)})`;
+        ctx.fillText(p.c, p.x, p.y);
+      }
     }
     t++;
-    if (!calm() && visible && !document.hidden) raf = requestAnimationFrame(draw);
+    if (moving) raf = requestAnimationFrame(draw);
   };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
   size(); draw();
-  addEventListener('resize', () => { size(); cancelAnimationFrame(raf); draw(); });
-  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible) draw(); }).observe(cv);
-  document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden) draw(); });
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); kick(); }, 120); });
+  onView(cv, (v) => { visible = v; if (v) kick(); });
+  document.addEventListener('visibilitychange', kick);
+  document.addEventListener('compass:settings', kick);
 }
 
-// ---------- scramble-in text (the real text is the accessible name throughout) ----------
+// ---------- scramble-in text (the real text stays the accessible name throughout) ----------
 function scramble(el) {
   const text = el.textContent; el.setAttribute('aria-label', text);
   if (calm()) return;
-  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch === ' ' ? ' ' : pick(); s.dataset.ch = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') s.className = 'mx-scr'; return s; });
+  // The real letter keeps its place in the layout (transparent); the random glyph is drawn over it, so nothing reflows.
+  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') { s.className = 'mx-scr'; s.dataset.g = pick(); } return s; });
   el.textContent = ''; spans.forEach((s) => el.append(s));
-  const start = performance.now(), dur = 1200;
+  const start = performance.now(), dur = 1100;
   const step = (now) => {
     const k = (now - start) / dur; let done = true;
-    spans.forEach((s, i) => { if (s.dataset.ch === ' ') return; const at = (i / spans.length) * 0.8; if (k > at + 0.2) { s.textContent = s.dataset.ch; s.className = ''; } else { done = false; if (Math.random() < 0.5) s.textContent = pick(); } });
+    spans.forEach((s, i) => { if (!s.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) s.className = ''; else { done = false; if (Math.random() < 0.45) s.dataset.g = pick(); } });
     if (!done) requestAnimationFrame(step); else el.textContent = text;
   };
   requestAnimationFrame(step);
 }
 
-// ---------- the lucky pick: 40 random walks with no edge; the best is chosen, then meets new data ----------
-function film(cv) {
+// ---------- 2. the compass tile: brushed metal, engraved emblem, real thickness ----------
+/** The engraved emblem: every cut gets an inner shadow on its top-left wall and a highlight on its bottom-right wall. */
+function emblem(id) {
+  return `<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="cf${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b8e96"/><stop offset="1" stop-color="#c9cbd1"/></linearGradient>
+    <linearGradient id="cd${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5f626a"/><stop offset="1" stop-color="#8f929a"/></linearGradient>
+    <radialGradient id="cp${id}" cx=".36" cy=".34" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd1d6"/><stop offset="1" stop-color="#777a82"/></radialGradient>
+    <filter id="ce${id}" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="1.8" dy="1.8" result="o1"/><feComposite in="SourceAlpha" in2="o1" operator="out" result="tl"/>
+      <feGaussianBlur in="tl" stdDeviation=".8" result="tlb"/><feFlood flood-color="#17181c" flood-opacity=".92"/><feComposite in2="tlb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="sh"/>
+      <feOffset in="SourceAlpha" dx="-1.2" dy="-1.2" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="out" result="br"/>
+      <feGaussianBlur in="br" stdDeviation=".55" result="brb"/><feFlood flood-color="#ffffff" flood-opacity=".95"/><feComposite in2="brb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hl"/>
+      <feOffset in="SourceAlpha" dx=".9" dy=".9" result="o3"/><feComposite in="o3" in2="SourceAlpha" operator="out" result="lip"/>
+      <feFlood flood-color="#ffffff" flood-opacity=".55"/><feComposite in2="lip" operator="in" result="lipc"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sh"/><feMergeNode in="hl"/><feMergeNode in="lipc"/></feMerge>
+    </filter>
+    <filter id="cs${id}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx=".8" dy="1.4" stdDeviation="1.1" flood-color="#000" flood-opacity=".55"/></filter>
+  </defs>
+  <g filter="url(#ce${id})">
+    <circle cx="100" cy="100" r="76" fill="none" stroke="url(#cf${id})" stroke-width="9"/>
+    <path d="M100 13v9M100 178v9M13 100h9M178 100h9" stroke="url(#cf${id})" stroke-width="4" stroke-linecap="round"/>
+    <path d="M100 30 113 100 100 170 87 100Z" fill="url(#cf${id})"/>
+    <path d="M100 30 113 100 100 170Z" fill="url(#cd${id})"/>
+    <path d="M46 100 100 91 154 100 100 109Z" fill="url(#cf${id})"/>
+    <path d="M46 100 100 109 154 100Z" fill="url(#cd${id})"/>
+  </g>
+  <g filter="url(#cs${id})"><circle cx="100" cy="100" r="9" fill="url(#cp${id})"/><circle cx="100" cy="100" r="3.2" fill="#6d7078"/></g></svg>`;
+}
+function buildTile(host, id, slices = 12) {
+  const t = parseFloat(getComputedStyle(host).getPropertyValue('--t')) || 14;
+  const sl = Array.from({ length: slices }, (_, i) => `<i class="cmp-slice${i === slices - 1 ? ' back' : ''}" style="--z:${(((i + 1) * t) / slices).toFixed(2)}"></i>`).join('');
+  host.innerHTML = `${sl}<div class="cmp-face">${emblem(id)}<i class="cmp-spec"></i><i class="cmp-spec hard"></i></div>`;
+}
+/** Light position on the metal follows the tile's turn: the highlight slides the opposite way to the rotation. */
+const light = (el, rx, ry) => { el.style.setProperty('--lx', `${(42 - ry * 1.15).toFixed(1)}%`); el.style.setProperty('--ly', `${(30 + rx * 1.1).toFixed(1)}%`); };
+
+function tileMotion() {
+  const tile = $('#tile'), sec = $('#tileSec'); buildTile(tile, 'a', 14);
+  const cur = { rx: 0, ry: 0, s: 1 }; let lean = { x: 0, y: 0 }, raf = 0, visible = false;
+  if (fine) sec.addEventListener('pointermove', (e) => { lean = { x: e.clientX / innerWidth - 0.5, y: e.clientY / innerHeight - 0.5 }; kick(); });
+  sec.addEventListener('pointerleave', () => { lean = { x: 0, y: 0 }; kick(); });
+  const target = () => {
+    const p = ease(pinProgress(sec));
+    return { rx: 16 - p * 12 - lean.y * 16, ry: -32 + p * 60 + lean.x * 22, s: 0.82 + p * 0.3 };
+  };
+  const frame = () => {
+    raf = 0;
+    if (calm()) { tile.style.transform = ''; light(tile, 0, 0); return; }
+    const g = target(); let moving = false;
+    for (const k of ['rx', 'ry', 's']) { const d = g[k] - cur[k]; cur[k] += d * 0.09; if (Math.abs(d) > (k === 's' ? 0.0005 : 0.02)) moving = true; }
+    tile.style.transform = `rotateX(${cur.rx.toFixed(2)}deg) rotateY(${cur.ry.toFixed(2)}deg) scale(${cur.s.toFixed(4)})`;
+    light(tile, cur.rx, cur.ry);
+    if (moving && visible && !document.hidden) raf = requestAnimationFrame(frame);
+  };
+  const kick = () => { if (!raf && visible) raf = requestAnimationFrame(frame); };
+  Object.assign(cur, target()); visible = true; frame(); visible = false;
+  onView(sec, (v) => { visible = v; kick(); });
+  addEventListener('scroll', kick, { passive: true });
+  document.addEventListener('compass:settings', () => { visible = true; frame(); });
+  return { get: () => ({ ...cur }) };
+}
+
+// ---------- 3. the lucky pick: 40 random walks with no edge; the best is chosen, then meets new data ----------
+function film(cv, scrub, out) {
   const N = 40, T = 260, cut = 170;
   let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const paths = Array.from({ length: N }, () => { let x = 0; return Array.from({ length: T }, (_, i) => (i ? (x += gauss() * 0.018) : 0)); });
   const best = paths.reduce((b, p, i) => (p[cut] > paths[b][cut] ? i : b), 0);
+  const after = paths[(best + 7) % N]; // after the pick the same strategy keeps its zero edge: its later path is just more noise
   const flat = paths.flat(), lo = Math.min(...flat), hi = Math.max(...flat);
-  const ctx = cv.getContext('2d'); let frame = 9999, raf = 0, visible = false, timer = 0, paused = false;
+  const ctx = cv.getContext('2d');
+  let pos = calm() ? T - 1 : 0, raf = 0, visible = false, paused = false, hold = 0;
   const draw = () => {
     const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    const X = (i) => 36 + (i / (T - 1)) * (w - 72), Y = (v) => h - 44 - ((v - lo) / (hi - lo)) * (h - 96);
-    const shown = calm() ? T : Math.min(T, Math.floor(frame * 1.4));
-    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(X(cut), 40); ctx.lineTo(X(cut), h - 30); ctx.stroke(); ctx.setLineDash([]);
+    const X = (i) => 36 + (i / (T - 1)) * (w - 72), Y = (v) => h - 44 - ((v - lo) / (hi - lo)) * (h - 104);
+    const shown = Math.round(pos) + 1;
+    ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
+    // where the backtest ends and the luckiest is picked
+    ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(cut), 44); ctx.lineTo(X(cut), h - 30); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillText('PICKED', X(cut), h - 14);
     paths.forEach((p, k) => {
       if (k === best) return;
       ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(p[i]));
@@ -82,125 +176,286 @@ function film(cv) {
     const b = paths[best];
     ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(b[i]));
     ctx.strokeStyle = '#C3B5FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(160,130,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
-    if (shown > cut) {
-      // After the line the same strategy keeps its zero edge: its later path is just more noise.
-      ctx.beginPath(); for (let i = cut; i < shown; i++) ctx[i === cut ? 'moveTo' : 'lineTo'](X(i), Y(b[cut] + (paths[(best + 7) % N][i] - paths[(best + 7) % N][cut])));
-      ctx.strokeStyle = '#F06464'; ctx.lineWidth = 2; ctx.stroke();
+    if (shown > cut + 1) {
+      ctx.beginPath(); for (let i = cut; i < shown; i++) ctx[i === cut ? 'moveTo' : 'lineTo'](X(i), Y(b[cut] + after[i] - after[cut]));
+      ctx.strokeStyle = '#F87171'; ctx.lineWidth = 2; ctx.stroke();
     }
-    ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.8)';
-    ctx.fillText(shown > cut ? 'NEW DATA: THE EDGE WAS LUCK' : 'IN THE BACKTEST: LOOKS LIKE SKILL', w / 2, 28);
-    frame++;
-    if (!calm() && visible && !paused && shown < T) raf = requestAnimationFrame(draw);
-    else if (!calm() && visible && !paused) { clearTimeout(timer); timer = setTimeout(() => { frame = 0; if (visible && !paused) draw(); }, 2800); }
+    // the moving "now" line
+    const nx = X(shown - 1);
+    ctx.strokeStyle = 'rgba(255,147,103,.75)'; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(nx, 44); ctx.lineTo(nx, h - 30); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#FF9367'; ctx.fillText('NOW', clamp(nx, 30, w - 30), 38);
+    ctx.font = '12px "Geist Mono", ui-monospace, monospace'; ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillText(shown > cut + 1 ? 'NEW DATA: THE EDGE WAS LUCK' : 'IN THE BACKTEST: LOOKS LIKE SKILL', w / 2, 20);
+    scrub.value = String(Math.round(pos));
+    const day = Math.round(pos);
+    out.textContent = `Day ${day}`;
+    scrub.setAttribute('aria-valuetext', `Day ${day} of ${T - 1}, ${day > cut ? 'after the pick: new data' : 'inside the backtest'}`);
   };
-  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible) { frame = 0; draw(); } }, { threshold: 0.3 }).observe(cv);
-  addEventListener('resize', () => { if (!visible || calm() || paused) draw(); });
+  const tick = () => {
+    raf = 0;
+    if (calm() || paused || !visible || document.hidden) { draw(); return; }
+    if (pos >= T - 1) { if (!hold) hold = performance.now(); if (performance.now() - hold > 2600) { pos = 0; hold = 0; } }
+    else pos = Math.min(T - 1, pos + 1.3);
+    draw(); raf = requestAnimationFrame(tick);
+  };
+  const kick = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
+  onView(cv, (v) => { visible = v; kick(); }, { threshold: 0.25 });
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 100); });
+  scrub.addEventListener('input', () => { pos = Number(scrub.value); hold = 0; if (!paused) api.setPaused(true); draw(); });
+  document.addEventListener('compass:settings', () => { if (calm()) { pos = T - 1; } kick(); });
   draw();
-  return { toggle() { paused = !paused; cancelAnimationFrame(raf); clearTimeout(timer); if (!paused) draw(); return paused; } };
+  const api = {
+    paused: () => paused,
+    setPaused(p) { paused = p; if (!p && pos >= T - 1) pos = 0; onToggle?.(p); kick(); },
+  };
+  let onToggle = null; api.onToggle = (f) => { onToggle = f; };
+  return api;
 }
 
+// ---------- count-up numbers (the final value is the accessible text; width is fixed so nothing shifts) ----------
+const NUM_RE = /[−-]?\d+(?:\.\d+)?/g;
+function countUp(el, text, dur = 1400) {
+  el.innerHTML = `<span class="sr">${esc(text)}</span><span aria-hidden="true">${esc(text)}</span>`;
+  const vis = el.lastChild;
+  if (calm()) return;
+  vis.style.minWidth = `${vis.getBoundingClientRect().width}px`;
+  const parts = []; let last = 0;
+  text.replace(NUM_RE, (m, at) => { parts.push(text.slice(last, at)); const neg = /^[−-]/.test(m); const v = Math.abs(parseFloat(m.replace('−', '-'))); const d = (m.split('.')[1] || '').length; parts.push({ v, d, neg }); last = at + m.length; return m; });
+  parts.push(text.slice(last));
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = ease(clamp((now - t0) / dur));
+    vis.textContent = parts.map((p) => (typeof p === 'string' ? p : `${p.neg ? '−' : ''}${(p.v * k).toFixed(p.d)}`)).join('');
+    if (k < 1) requestAnimationFrame(step); else vis.textContent = text;
+  };
+  vis.textContent = parts.map((p) => (typeof p === 'string' ? p : `${p.neg ? '−' : ''}${(0).toFixed(p.d)}`)).join('');
+  requestAnimationFrame(step);
+}
+/** Tween a number shown in el from its current value to `to`. */
+function tween(el, to, fmt, dur = 420) {
+  const from = Number(el.dataset.v ?? to); el.dataset.v = String(to);
+  if (calm() || from === to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = (now) => { const k = ease(clamp((now - t0) / dur)); el.textContent = fmt(lerp(from, to, k)); if (k < 1 && el.dataset.v === String(to)) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+// ---------- boot the hero, tile and film ----------
 field($('#field'));
 scramble($('[data-scramble]'));
-const filmCtl = film($('#film'));
-$('#filmToggle').addEventListener('click', (e) => { const p = filmCtl.toggle(); e.currentTarget.setAttribute('aria-pressed', String(p)); e.currentTarget.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; });
+tileMotion();
+const filmCtl = film($('#film'), $('#filmScrub'), $('#filmDay'));
+const filmBtn = $('#filmToggle');
+const setFilmBtn = (p) => { filmBtn.setAttribute('aria-pressed', String(p)); filmBtn.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; };
+filmCtl.onToggle(setFilmBtn);
+filmBtn.addEventListener('click', () => filmCtl.setPaused(!filmCtl.paused()));
 const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch { toast('Select the text to copy it.'); } };
 $('#copyCmd').addEventListener('click', () => copy('npm start'));
 
-// ---------- three steps: tabs with a terminal ----------
-const STEPS = [
-  { t: 'bash', cmd: 'git clone https://github.com/rglidden-cmyk/Compass-trading\ncd Compass-trading\nnpm install', out: '' },
-  { t: 'bash', cmd: 'npm start', out: 'Compass Verify on http://localhost:3000' },
-  { t: 'browser', cmd: 'open http://localhost:3000/screen.html', out: 'Drop a returns CSV or a trade log  →  verdict in seconds' },
-];
-const tabs = [...document.querySelectorAll('.mx-tabs [role=tab]')];
-const showStep = (i, focus) => {
-  tabs.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
-  $('#sp').setAttribute('aria-labelledby', `st-${i}`); $('#termTitle').textContent = STEPS[i].t;
-  $('#termBody').innerHTML = STEPS[i].cmd.split('\n').map((l) => `<span class="p">$</span> ${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`).join('\n') + (STEPS[i].out ? `\n<span class="o">${STEPS[i].out.replace(/</g, '&lt;')}</span>` : '');
-  if (focus) tabs[i].focus();
+// Hero parallax and the reading-progress line share one scroll handler.
+const heroIn = $('#heroIn'), fieldCv = $('#field'), bar = $('#progress');
+let sTick = false;
+const onScroll = () => {
+  sTick = false;
+  const y = scrollY, max = document.documentElement.scrollHeight - vh();
+  bar.style.transform = `scaleX(${clamp(max > 0 ? y / max : 0).toFixed(4)})`;
+  if (calm() || y > vh() * 1.2) { if (calm()) { heroIn.style.transform = fieldCv.style.transform = ''; } return; }
+  fieldCv.style.transform = `translate3d(0, ${(y * 0.45).toFixed(1)}px, 0)`;
+  heroIn.style.transform = `translate3d(0, ${(y * 0.18).toFixed(1)}px, 0)`;
+  heroIn.style.opacity = String(clamp(1 - y / (vh() * 0.9), 0.1, 1));
 };
-tabs.forEach((b, i) => { b.addEventListener('click', () => showStep(i)); b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') showStep((i + 1) % 3, true); if (e.key === 'ArrowLeft') showStep((i + 2) % 3, true); }); });
-$('#copyTerm').addEventListener('click', () => copy(STEPS[tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true')].cmd));
-showStep(0);
+addEventListener('scroll', () => { if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+onScroll();
 
-// ---------- accordion: who it's for ----------
-document.querySelectorAll('.mx-ai-row > button').forEach((b) => b.addEventListener('click', () => {
-  const open = b.getAttribute('aria-expanded') !== 'true';
-  document.querySelectorAll('.mx-ai-row > button').forEach((x) => { x.setAttribute('aria-expanded', 'false'); x.parentElement.classList.remove('open'); x.querySelector('.pl').textContent = '+'; document.getElementById(x.getAttribute('aria-controls')).hidden = true; });
-  if (open) { b.setAttribute('aria-expanded', 'true'); b.parentElement.classList.add('open'); b.querySelector('.pl').textContent = '−'; document.getElementById(b.getAttribute('aria-controls')).hidden = false; }
-}));
-
-// ---------- 3D stack layers: a network and a grid of equity paths ----------
+// ---------- 5. the stack: network and equity-path layers, the metal top, pinned explode, connectors ----------
 (() => {
   let seed = 3; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const pts = Array.from({ length: 22 }, () => [20 + r() * 260, 20 + r() * 260]);
-  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#B9A6FF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
-  net += pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#E6DEFF"/>`).join('');
+  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#B9A6FF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
+  net += pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#E6DEFF"/>`).join('');
   $('#net').innerHTML = net;
-  let maze = '<rect width="300" height="300" fill="#2a1d55"/>';
-  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#6b55c8" stroke-opacity=".45"/>`;
-  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#C9B8FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.6}"/>`; }
+  let maze = '<rect width="300" height="300" fill="#1d1440"/>';
+  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#6b55c8" stroke-opacity=".4"/>`;
+  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#C9B8FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.55}"/>`; }
   $('#maze').innerHTML = maze;
 })();
-
-// ---------- scroll-driven motion: silver tile turns, stack explodes, headings unscramble ----------
-const tile = $('#tile'), tileSec = $('#tileSec'), stack = $('#stack'), how = $('#howSec');
-let tileTilt = { x: 0, y: 0 }, stackTilt = { x: 0, y: 0 };
-const prog = (el) => { const r = el.getBoundingClientRect(), vh = innerHeight; return Math.max(0, Math.min(1, (vh - r.top) / (r.height + vh))); };
-let ticking = false;
-const onScroll = () => {
-  ticking = false;
-  if (calm()) { tile.style.transform = ''; stack.style.setProperty('--gap', '120px'); return; }
-  const p = prog(tileSec);
-  tile.style.transform = `rotateX(${(0.5 - p) * 50 + tileTilt.y}deg) rotateY(${(p - 0.5) * 70 + tileTilt.x}deg) scale(${0.82 + Math.sin(p * Math.PI) * 0.28})`;
-  const q = prog(how);
-  stack.style.setProperty("--gap", `${40 + Math.min(1, Math.max(0, (q - 0.1) / 0.4)) * 80}px`);
+const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-in');
+buildTile(slabTile, 'b', 10);
+const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null;
+const pinned = () => getComputedStyle($('.mx-how-stick')).position === 'sticky';
+const drawWires = () => {
+  if (getComputedStyle(wires).display === 'none') return;
+  const base = howIn.getBoundingClientRect();
+  wires.setAttribute('viewBox', `0 0 ${base.width.toFixed(0)} ${base.height.toFixed(0)}`);
+  wires.innerHTML = $$('#layers li').map((li) => {
+    const s = $(`.slab[data-k="${li.dataset.k}"]`, stack).getBoundingClientRect(), c = li.getBoundingClientRect();
+    const x1 = s.right - base.left - 6, y1 = s.top + s.height / 2 - base.top, x2 = c.left - base.left - 4, y2 = c.top + c.height / 2 - base.top, mx = (x1 + x2) / 2;
+    return `<path class="${li.dataset.k === hotKey ? 'hot' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} C${mx.toFixed(1)} ${y1.toFixed(1)} ${mx.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.5"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.5"/>`;
+  }).join('');
 };
-addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-onScroll();
-if ('IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); io.unobserve(e.target); } }), { threshold: 0.6 });
-  document.querySelectorAll('[data-scramble-on-view]').forEach((h) => io.observe(h));
+const stackFrame = () => {
+  sraf = 0;
+  const still = calm();
+  const raw = pinned() ? clamp(pinProgress(how) / 0.7) : clamp((viewProgress(how) - 0.15) / 0.4);
+  const p = still ? 1 : ease(raw);
+  const goal = { gap: 8 + p * 32, lx: still ? 0 : stackLean.x, ly: still ? 0 : stackLean.y };
+  let moving = false;
+  for (const k of Object.keys(goal)) { const d = goal[k] - stackState[k]; stackState[k] += still ? d : d * 0.1; if (Math.abs(d) > 0.01) moving = true; }
+  stack.style.setProperty('--gap', `${stackState.gap.toFixed(2)}px`);
+  stack.style.setProperty('--rz', `${(-42 + stackState.lx * 22).toFixed(2)}deg`);
+  stack.style.setProperty('--rx', `${(58 - stackState.ly * 14).toFixed(2)}deg`);
+  light(slabTile, 20 - stackState.ly * 14, -20 + stackState.lx * 30);
+  drawWires();
+  if (!still && moving && howVisible && !document.hidden) sraf = requestAnimationFrame(stackFrame);
+};
+const kickStack = () => { if (!sraf) sraf = requestAnimationFrame(stackFrame); };
+onView(how, (v) => { howVisible = v; if (v) kickStack(); });
+addEventListener('scroll', () => { if (howVisible) kickStack(); }, { passive: true });
+addEventListener('resize', kickStack);
+document.addEventListener('compass:settings', kickStack);
+if (fine) {
+  how.addEventListener('pointermove', (e) => { const r = stack.getBoundingClientRect(); stackLean = { x: clamp((e.clientX - r.left) / r.width - 0.5, -0.6, 0.6), y: clamp((e.clientY - r.top) / r.height - 0.5, -0.6, 0.6) }; kickStack(); });
+  how.addEventListener('pointerleave', () => { stackLean = { x: 0, y: 0 }; kickStack(); });
 }
+stackFrame();
+// Hover or focus a layer card to lift its slab out of the stack and dim the rest (and the other way round).
+const hot = (k) => {
+  hotKey = k;
+  $$('.slab', stack).forEach((x) => x.classList.toggle('hot', !!k && x.dataset.k === k)); stack.classList.toggle('focus', !!k);
+  $$('#layers li').forEach((li) => li.classList.toggle('hot', !!k && li.dataset.k === k)); $('#layers').classList.toggle('focus', !!k);
+  drawWires(); setTimeout(drawWires, 320);
+};
+$$('#layers li').forEach((li) => { li.tabIndex = 0; ['pointerenter', 'focus'].forEach((ev) => li.addEventListener(ev, () => hot(li.dataset.k))); ['pointerleave', 'blur'].forEach((ev) => li.addEventListener(ev, () => hot(null))); });
+$$('.slab', stack).forEach((el) => { el.addEventListener('pointerenter', () => hot(el.dataset.k)); el.addEventListener('pointerleave', () => hot(null)); });
 
-// ---------- FAQ ----------
-document.querySelectorAll('.mx-show').forEach((b) => b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); document.getElementById(b.getAttribute('aria-controls')).hidden = !open; b.innerHTML = open ? 'Hide answer <span aria-hidden="true">−</span>' : 'Show answer <span aria-hidden="true">+</span>'; }));
+// ---------- 6. three steps: tabs over a typing terminal ----------
+const STEPS = [
+  { t: 'bash', cmd: ['git clone https://github.com/rglidden-cmyk/Compass-trading', 'cd Compass-trading', 'npm install'], out: [["Cloning into 'Compass-trading'...", 'o'], ['found 0 vulnerabilities', 'ok']] },
+  { t: 'bash', cmd: ['npm start'], out: [['> node server.js', 'o'], ['Compass on http://localhost:3000', 'ok']] },
+  { t: 'browser', cmd: ['open http://localhost:3000/screen.html'], out: [['Drop a returns CSV or a trade log', 'o'], ['→ verdict, score and reasons in seconds', 'ok']] },
+];
+const tabs = $$('.mx-tabs [role=tab]'), term = $('#termBody');
+let typing = 0, stepIdx = 0, termSeen = false;
+const line = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const fullTerm = (st) => [...st.cmd.map((c) => `<span class="p">$</span> ${line(c)}`), ...st.out.map(([o, c]) => `<span class="${c}">${line(o)}</span>`)].join('\n');
+const typeStep = (st) => {
+  const run = ++typing;
+  if (calm() || !termSeen) { term.innerHTML = fullTerm(st); return; }
+  const done = []; let li = 0, ci = 0;
+  const step = () => {
+    if (run !== typing) return;
+    if (li < st.cmd.length) {
+      const c = st.cmd[li]; ci = Math.min(c.length, ci + 1 + (Math.random() < 0.3 ? 1 : 0));
+      term.innerHTML = [...done, `<span class="p">$</span> ${line(c.slice(0, ci))}<span class="mx-caret"></span>`].join('\n');
+      if (ci >= c.length) { done.push(`<span class="p">$</span> ${line(c)}`); li++; ci = 0; setTimeout(step, 280); } else setTimeout(step, 24 + Math.random() * 30);
+    } else {
+      const k = li - st.cmd.length;
+      if (k < st.out.length) { const [o, c] = st.out[k]; done.push(`<span class="${c}">${line(o)}</span>`); li++; term.innerHTML = done.join('\n'); setTimeout(step, 260); }
+      else term.innerHTML = done.join('\n');
+    }
+  };
+  step();
+};
+const showStep = (i, focus) => {
+  stepIdx = i;
+  tabs.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+  $$('#stepCards li').forEach((li, j) => li.classList.toggle('on', i === j));
+  $('#sp').setAttribute('aria-labelledby', `st-${i}`); $('#termTitle').textContent = STEPS[i].t;
+  $('#termText').textContent = [...STEPS[i].cmd.map((c) => `$ ${c}`), ...STEPS[i].out.map(([o]) => o)].join('. ');
+  typeStep(STEPS[i]);
+  if (focus) tabs[i].focus();
+};
+tabs.forEach((b, i) => { b.addEventListener('click', () => showStep(i)); b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') showStep((i + 1) % 3, true); if (e.key === 'ArrowLeft') showStep((i + 2) % 3, true); if (e.key === 'Home') showStep(0, true); if (e.key === 'End') showStep(2, true); }); });
+$$('#stepCards li').forEach((li) => li.addEventListener('click', () => showStep(Number(li.dataset.i))));
+$('#copyTerm').addEventListener('click', () => copy(STEPS[stepIdx].cmd.join('\n')));
+showStep(0);
+onView($('#sp'), (v) => { if (v && !termSeen) { termSeen = true; showStep(stepIdx); } }, { threshold: 0.5 });
 
-// ---------- pointer 3D: cards tilt and catch a spotlight; tile and stack follow the pointer ----------
-const finePointer = window.matchMedia?.('(pointer: fine)').matches;
-if (finePointer) {
-  $$('.t3d, .mx-case, .mx-q, .mx-steps li, .mx-cc').forEach((el) => {
-    el.classList.add('t3d');
-    el.addEventListener('pointermove', (e) => { if (calm()) return; const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; el.style.setProperty('--mx', `${x * 100}%`); el.style.setProperty('--my', `${y * 100}%`); el.style.transform = `perspective(900px) rotateX(${(0.5 - y) * 6}deg) rotateY(${(x - 0.5) * 8}deg) translateZ(4px)`; });
-    el.addEventListener('pointerleave', () => { el.style.transform = ''; });
-  });
+// ---------- accordions: one open at a time, animated height (closed answers are hidden from everyone) ----------
+function accordion(buttons, { rowOf, label, onOpen } = {}) {
+  const set = (b, open) => { b.setAttribute('aria-expanded', String(open)); rowOf(b).classList.toggle('open', open); label?.(b, open); };
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    buttons.forEach((x) => set(x, false));
+    if (open) { set(b, true); onOpen?.(b); }
+  }));
 }
-$('#tileSec').addEventListener('pointermove', (e) => { tileTilt = { x: (e.clientX / innerWidth - 0.5) * 30, y: (e.clientY / innerHeight - 0.5) * -24 }; onScroll(); });
-$('#howSec').addEventListener('pointermove', (e) => { const r = stack.getBoundingClientRect(); stackTilt = { x: ((e.clientX - r.left) / r.width - 0.5) * 24, y: ((e.clientY - r.top) / r.height - 0.5) * -16 }; stack.style.setProperty('--rz', `${-42 + stackTilt.x}deg`); stack.style.setProperty('--rx', `${58 + stackTilt.y}deg`); });
-$('#howSec').addEventListener('pointerleave', () => { stack.style.setProperty('--rz', '-42deg'); stack.style.setProperty('--rx', '58deg'); });
-// Hover or focus a layer card to lift its slab out of the stack (and the other way round).
-const slabs = { c4: '.s4', c3: '.s3', c2: '.s2', c1: '.s1' };
-const hot = (k) => { $$('.slab').forEach((x) => x.classList.toggle('hot', !!k && x.matches(slabs[k]))); stack.classList.toggle('focus', !!k); $$('.mx-call li').forEach((li) => li.classList.toggle('hot', !!k && li.classList.contains(k))); };
-$$('.mx-call li').forEach((li) => { li.tabIndex = 0; const k = [...li.classList].find((c) => slabs[c]); li.addEventListener('pointerenter', () => hot(k)); li.addEventListener('focus', () => hot(k)); li.addEventListener('pointerleave', () => hot(null)); li.addEventListener('blur', () => hot(null)); });
-Object.entries(slabs).forEach(([k, sel]) => { const el = $(sel); el.addEventListener('pointerenter', () => hot(k)); el.addEventListener('pointerleave', () => hot(null)); });
+// 8. who it's for: the illustration on the right changes with the open item.
+const ART = {
+  prop: () => { const rows = [['A-07', 0.82, 1], ['A-12', 0.64, 1], ['A-03', 0.91, 0], ['A-19', 0.48, 1], ['A-22', 0.73, 0], ['A-05', 0.37, 1]];
+    return rows.map(([n, w, ok], i) => `<g class="in" style="animation-delay:${i * 90}ms"><text x="60" y="${92 + i * 46}" fill="#828288" font-family="Geist Mono" font-size="12">${n}</text><rect x="110" y="${80 + i * 46}" width="230" height="14" rx="2" fill="rgba(255,255,255,.06)"/><rect x="110" y="${80 + i * 46}" width="${(230 * w).toFixed(0)}" height="14" rx="2" fill="${ok ? '#B19FFF' : 'rgba(248,113,113,.7)'}"/><text x="360" y="${92 + i * 46}" fill="${ok ? '#2FD27A' : '#F87171'}" font-family="Geist Mono" font-size="13">${ok ? '✓' : '✗'}</text></g>`).join(''); },
+  market: () => `<g class="in"><rect x="70" y="70" width="300" height="220" rx="14" fill="#0d0e12" stroke="rgba(255,255,255,.14)"/><text x="96" y="108" fill="#fff" font-family="Geist" font-size="16">Listing: trend strategy</text><path class="draw" d="M96 240 L130 226 L160 232 L196 204 L230 210 L262 184 L296 190 L340 160" fill="none" stroke="#B19FFF" stroke-width="2.5"/><rect class="pulse" x="96" y="124" width="150" height="26" rx="4" fill="rgba(177,159,255,.14)" stroke="#B19FFF"/><text x="108" y="142" fill="#D3C8FF" font-family="Geist Mono" font-size="11" letter-spacing="1.5">SIGNED VERDICT</text></g>`,
+  copy: () => { const f = [[340, 90], [360, 160], [350, 230], [330, 300]]; return `<g class="in"><circle cx="110" cy="195" r="26" fill="#131418" stroke="#B19FFF" stroke-width="2"/><text x="110" y="200" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="11">LEAD</text>${f.map(([x, y], i) => `<path class="draw" style="animation-delay:${i * 120}ms" d="M136 195 C230 195 240 ${y} ${x - 16} ${y}" fill="none" stroke="rgba(177,159,255,.5)" stroke-dasharray="4 5"/><circle cx="${x}" cy="${y}" r="14" fill="#0d0e12" stroke="rgba(255,255,255,.3)"/>`).join('')}<path class="pulse" d="M110 112 l20 34 h-40z" fill="rgba(232,180,91,.15)" stroke="#E8B45B" stroke-width="1.5"/><text x="110" y="141" text-anchor="middle" fill="#E8B45B" font-family="Geist Mono" font-size="14">!</text><text x="110" y="270" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">MARTINGALE FLAG</text></g>`; },
+  community: () => [[70, 80, 'Posted a backtest'], [150, 170, 'Best of how many tries?'], [90, 260, 'Checked: luck-corrected']].map(([x, y, t], i) => `<g class="in" style="animation-delay:${i * 160}ms"><rect x="${x}" y="${y}" width="250" height="58" rx="14" fill="${i === 2 ? 'rgba(177,159,255,.14)' : '#131418'}" stroke="${i === 2 ? '#B19FFF' : 'rgba(255,255,255,.14)'}"/><text x="${x + 20}" y="${y + 34}" fill="${i === 2 ? '#fff' : '#d4d4d8'}" font-family="Geist" font-size="15">${t}</text></g>`).join(''),
+  students: () => `<g class="in"><text x="80" y="120" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">REPORTED</text><rect x="80" y="132" width="280" height="22" rx="3" fill="#B19FFF"/><text x="80" y="210" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">AFTER EVERY TRY IS COUNTED</text><rect x="80" y="222" width="280" height="22" rx="3" fill="rgba(255,255,255,.06)"/><rect class="shrink" x="80" y="222" width="280" height="22" rx="3" fill="#7A5CFF"><animate attributeName="width" from="280" to="96" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".16 1 .3 1"/></rect></g>`,
+  own: () => `<g class="in"><path class="draw" d="M60 280 L100 262 L140 268 L180 236 L220 244 L250 214 L290 226 L330 230 L380 238" fill="none" stroke="#B19FFF" stroke-width="2.5"/><path d="M250 60 V320" stroke="#FF9367" stroke-dasharray="4 5"/><text x="258" y="80" fill="#FF9367" font-family="Geist Mono" font-size="11" letter-spacing="1.5">HOLDOUT</text><rect class="pulse" x="70" y="80" width="120" height="34" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)"/><text x="130" y="102" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="12">VERDICT ?</text></g>`,
+};
+const art = $('#accArt');
+const showArt = (k) => {
+  art.innerHTML = `<svg viewBox="0 0 440 400" preserveAspectRatio="xMidYMid meet">${ART[k]()}</svg><span class="cap">Illustration</span>`;
+  if (calm()) { $$('animate', art).forEach((x) => x.remove()); $$('.shrink', art).forEach((x) => x.setAttribute('width', '96')); }
+};
+accordion($$('.mx-ai-row > button'), { rowOf: (b) => b.parentElement, label: (b, o) => { b.querySelector('.pl').textContent = o ? '−' : '+'; }, onOpen: (b) => showArt(b.dataset.art) });
+showArt('prop');
+// 12. FAQ
+accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => { b.innerHTML = o ? 'Hide answer <span aria-hidden="true">−</span>' : 'Show answer <span aria-hidden="true">+</span>'; } });
 
-// ---------- live engine cards (simulated samples, real engine) ----------
+// ---------- 10. research marquee: auto-scrolls, pauses on hover and focus, previous/next and a pause button ----------
+(() => {
+  const view = $('.mx-mq-view'), track = $('#mqTrack'), box = $('#marquee'), pauseBtn = $('#mqPause');
+  const originals = $$('.mx-q', track);
+  originals.forEach((f) => { const c = f.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.inert = true; track.append(c); });
+  let pos = 0, goal = null, raf = 0, visible = false, held = false, userPaused = false;
+  const setW = () => originals.at(-1).offsetLeft + originals.at(-1).offsetWidth + 16 - originals[0].offsetLeft;
+  const stepW = () => originals[0].offsetWidth + 16;
+  const frame = () => {
+    raf = 0; const W = setW();
+    if (goal != null) { pos += (goal - pos) * 0.12; if (Math.abs(goal - pos) < 0.5) { pos = goal; goal = null; } }
+    else if (!calm() && !held && !userPaused) pos += 0.4;
+    if (pos >= W) { pos -= W; if (goal != null) goal -= W; }
+    if (pos < 0) { pos += W; if (goal != null) goal += W; }
+    track.style.transform = `translate3d(${(-pos).toFixed(1)}px,0,0)`;
+    if (visible && !document.hidden && (goal != null || (!calm() && !held && !userPaused))) raf = requestAnimationFrame(frame);
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  const nudge = (d) => { const s = stepW(); goal = (Math.round((goal ?? pos) / s) + d) * s; kick(); };
+  $('#mqPrev').addEventListener('click', () => nudge(-1)); $('#mqNext').addEventListener('click', () => nudge(1));
+  pauseBtn.addEventListener('click', () => { userPaused = !userPaused; pauseBtn.setAttribute('aria-pressed', String(userPaused)); pauseBtn.innerHTML = userPaused ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; kick(); });
+  view.addEventListener('pointerenter', () => { held = true; }); view.addEventListener('pointerleave', () => { held = false; kick(); });
+  box.addEventListener('focusin', () => { held = true; }); box.addEventListener('focusout', () => { held = false; kick(); });
+  view.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') nudge(1); if (e.key === 'ArrowLeft') nudge(-1); });
+  onView(box, (v) => { visible = v; kick(); });
+  document.addEventListener('visibilitychange', kick);
+  window.__marquee = { pos: () => pos };
+})();
+
+// ---------- reveal once, headings unscramble in view, the closing glow rises ----------
+if ('IntersectionObserver' in window && !calm()) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  $$('.rv, .mx-final').forEach((el) => io.observe(el));
+  const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); so.unobserve(e.target); } }), { threshold: 0.6 });
+  $$('[data-scramble-on-view]').forEach((h) => so.observe(h));
+} else $$('.rv, .mx-final').forEach((el) => el.classList.add('in'));
+tilt('.t3d, .mx-case, .mx-steps li');
+
+// ---------- 7. live engine cards (simulated samples, real engine in a Web Worker) ----------
 let worker = null, wid = 0; const pend = new Map();
 const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.out) : p.rej(new Error(e.data.error)); }; } return new Promise((res, rej) => { const id = ++wid; pend.set(id, { res, rej }); worker.postMessage({ id, job: j }); }); };
-const TONE = { verified: '#20C997', promising: '#4D8DFF', unproven: '#8290A3', under: '#E8B45B', overfit: '#F06464', data: '#B9A6FF' };
+const TONE = { verified: '#2FD27A', promising: '#B19FFF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
 $('#runBatch').addEventListener('click', async (e) => {
   const b = e.currentTarget; b.disabled = true; $('#speed').textContent = '…';
   const t0 = performance.now();
   try {
     const res = await job({ type: 'batch', items: sampleBatch().map((it) => ({ ...it, meta: { trials: 10, ...(it.meta || {}) } })) });
-    const ms = performance.now() - t0;
-    $('#speed').textContent = `${(ms / 1000).toFixed(1)}s`;
+    const secs = (performance.now() - t0) / 1000;
+    $('#speed').dataset.v = '0'; tween($('#speed'), secs, (v) => `${v.toFixed(1)}s`, 700);
     const counts = {}; res.rows.forEach((r) => { counts[r.report.verdict.key] = (counts[r.report.verdict.key] || 0) + 1; });
-    $('#vbar').innerHTML = Object.entries(counts).map(([k, n]) => `<i style="flex:${n};background:${TONE[k] || '#555'}" title="${k} ${n}"></i>`).join('');
+    $('#vbar').innerHTML = Object.entries(counts).map(([k, n]) => `<i style="flex:${n};background:${TONE[k] || '#555'}" title="${esc(k)} ${n}"></i>`).join('');
     $('#topList').innerHTML = res.rows.slice(0, 5).map((r) => `<li><span>${esc(r.id)}</span><b style="color:${TONE[r.report.verdict.key]}">${esc(r.report.verdict.label)}</b><span>${r.report.score.score}</span></li>`).join('') + `<li class="sum"><span>${res.passed} of ${res.total} pass the default rules</span></li>`;
   } catch (err) { $('#speed').textContent = 'error'; toast(err.message); }
   b.disabled = false; b.innerHTML = 'Run again <span aria-hidden="true">›</span>';
 });
+const jsonHtml = (o) => esc(JSON.stringify(o, null, 2)).replace(/(&quot;[^&]*?&quot;)(\s*:)/g, '<span class="k">$1</span>$2').replace(/: (&quot;.*?&quot;)/g, ': <span class="s">$1</span>').replace(/: (-?[\d.]+)/g, ': <span class="n">$1</span>');
 const showReport = async (kind) => {
   $$('#sampleSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === kind)));
   $('#repJson').textContent = '…';
@@ -208,48 +463,74 @@ const showReport = async (kind) => {
   try {
     const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta });
     const out = r.ok ? { verdict: r.verdict.label, score: r.score.score, sharpe: +num(r.stats.reportedSharpe), afterTries: +num(r.stats.haircut?.sharpe ?? 0), versionsTried: r.meta.trials, worstDrop: `${pct(r.stats.fullMaxDrawdown)}`, flags: r.flags.map((f) => f.id) } : { verdict: 'Data problem', reasons: r.reasons };
-    $('#repJson').textContent = JSON.stringify(out, null, 2);
+    $('#repJson').innerHTML = jsonHtml(out);
   } catch (err) { $('#repJson').textContent = err.message; }
 };
 $('#sampleSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) showReport(b.dataset.s); });
 const honestR = parseReturnsCsv(sampleCsv('honest').csv).strategy.r;
+let chalBuilt = false;
 const chal = () => {
   const target = Number($('#cTarget').value) / 100, maxLoss = Number($('#cLoss').value) / 100;
   $('#cTargetOut').textContent = `${Math.round(target * 100)}%`; $('#cLossOut').textContent = `${Math.round(maxLoss * 100)}%`;
   const z = challengeSizes(honestR, { target, maxLoss, maxDaily: 0.05, days: 30 });
-  $('#chalBars').innerHTML = z.map((x) => `<div class="mx-cb"><div class="mx-cb-bars"><i class="p" style="height:${(x.pass * 100).toFixed(0)}%"></i><i class="b" style="height:${(x.breach * 100).toFixed(0)}%"></i></div><span>${x.size}×</span><small>${pct(x.pass, 0)} / ${pct(x.breach, 0)}</small></div>`).join('') + '<div class="mx-cb-key"><span><i class="p"></i>Pass</span><span><i class="b"></i>Breach</span></div>';
+  if (!chalBuilt) {
+    $('#chalBars').innerHTML = z.map((x) => `<div class="mx-cb"><div class="mx-cb-bars"><i class="p" style="transform:scaleY(0)"></i><i class="b" style="transform:scaleY(0)"></i></div><span>${x.size}×</span><small></small></div>`).join('') + '<div class="mx-cb-key"><span><i class="p"></i>Pass</span><span><i class="b"></i>Breach</span></div>';
+    chalBuilt = true; void $('#chalBars').offsetWidth;
+  }
+  $$('#chalBars .mx-cb').forEach((el, i) => {
+    const x = z[i]; el.querySelector('.p').style.transform = `scaleY(${x.pass.toFixed(3)})`; el.querySelector('.b').style.transform = `scaleY(${x.breach.toFixed(3)})`;
+    el.querySelector('small').textContent = `${pct(x.pass, 0)} / ${pct(x.breach, 0)}`;
+  });
 };
 let ct = 0; ['cTarget', 'cLoss'].forEach((id) => $(`#${id}`).addEventListener('input', () => { clearTimeout(ct); ct = setTimeout(chal, 60); }));
-const luck = () => { const n = Number($('#luckN').value), cut = haircutSharpe(1, 5, n).sharpe; $('#luckNOut').textContent = n; $('#luckVal').textContent = cut.toFixed(2); $('#luckBar').style.width = `${Math.max(0, cut) * 100}%`; $('#luckBar').classList.toggle('low', cut < 0.5); };
+const luck = () => {
+  const n = Number($('#luckN').value), cut = haircutSharpe(1, 5, n).sharpe;
+  $('#luckNOut').textContent = n; tween($('#luckVal'), cut, (v) => v.toFixed(2));
+  $('#luckBar').style.transform = `scaleX(${clamp(cut).toFixed(3)})`; $('#luckBar').classList.toggle('low', cut < 0.5);
+};
 $('#luckN').addEventListener('input', luck); luck();
 // Hash chain: each line's hash covers the previous hash and the day's return.
 const chain = [['2024-01-02', '+0.41%'], ['2024-01-03', '−0.17%'], ['2024-01-04', '+0.62%']];
 let tampered = false;
 const sha = async (t) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].slice(0, 4).map((x) => x.toString(16).padStart(2, '0')).join(''); } catch { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); } };
 const drawChain = async () => {
-  let prev = 'genesis', lines = [], broken = false, sealed = [];
-  for (const [i, [d, r]] of chain.entries()) { const h = await sha(prev + d + r); sealed.push(h); prev = h; }
+  let prev = 'genesis', broken = false; const lines = [], sealed = [];
+  for (const [d, r] of chain) { const h = await sha(prev + d + r); sealed.push(h); prev = h; }
   // The record stores the hashes made when each day was booked; tampering edits the data after sealing.
   const shown = chain.map((x, i) => (tampered && i === 1 ? [x[0], '+9.99%'] : x));
   prev = 'genesis';
-  for (const [i, [d, r]] of shown.entries()) { const h = await sha(prev + d + r); const ok = h === sealed[i] && !broken; if (!ok) broken = true; lines.push(`<span class="${ok ? '' : 'bad'}">${d}  ${r.padStart(7)}  ${sealed[i]}  ${ok ? '✓' : '✗ broken'}</span>`); prev = sealed[i]; }
+  for (const [i, [d, r]] of shown.entries()) { const h = await sha(prev + d + r); const ok = h === sealed[i] && !broken; if (!ok) broken = true; lines.push(`<span class="${ok ? '' : 'bad'}">${d}  ${r.padStart(7)}  ${sealed[i]}  ${ok ? '<span class="ok">✓</span>' : '✗ broken'}</span>`); prev = sealed[i]; }
   $('#chain').innerHTML = lines.join('\n');
 };
 $('#chainAdd').addEventListener('click', () => { const last = chain.at(-1)[0], d = new Date(last); d.setDate(d.getDate() + (d.getDay() === 5 ? 3 : 1)); chain.push([d.toISOString().slice(0, 10), `${Math.random() < 0.5 ? '−' : '+'}${(Math.random() * 0.8).toFixed(2)}%`]); if (chain.length > 7) chain.splice(0, 1); drawChain(); });
 $('#chainTamper').addEventListener('click', (e) => { tampered = !tampered; e.currentTarget.textContent = tampered ? 'Undo the edit' : 'Edit day 2'; drawChain(); });
 drawChain();
 // Defer the heavier engine cards until they come into view.
-if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '200px' }); io.observe($('#chalBars')); } else { chal(); showReport('honest'); }
+if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); } else { chal(); showReport('honest'); }
 
-// ---------- results from the published records ----------
+// ---------- 9 + 11. results from the published records; numbers count up when they scroll into view ----------
 const rec = await records();
 const cases = [];
 if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`]); }
-if (rec.backcast) { const b = rec.backcast.results; cases.push(['Backcast 1996–2018', `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`]); }
+if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`]); }
 if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`]); }
-$('#cases').innerHTML = cases.map(([t, v, l, s]) => `<article class="mx-case"><span class="mx-n">${t}</span><b>${v}</b><span class="l">${l}</span><small>${s}</small><a href="/evidence.html">Read the record ›</a></article>`).join('');
+const card = ([t, v, l, s], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
+$('#cases').innerHTML = cases.map((c) => card(c, true)).join('');
 const bench = [];
 if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); }
-$('#bench').innerHTML = bench.map(([t, v, l]) => `<article class="mx-case"><span class="mx-n">${t}</span><b>${v}</b><span class="l">${l}</span></article>`).join('');
-if (rec.crosscheck) $('#live').innerHTML = `<span>Tested on</span> <b>${rec.crosscheck.funds + (rec.universe?.symbols?.length || 0)} ETFs</b> <b>${rec.crosscheck.tries} versions</b> <b>1996–2026</b>`;
+$('#bench').innerHTML = bench.map((c) => card(c, false)).join('');
+const nums = $$('.mx-case .v');
+if ('IntersectionObserver' in window && !calm()) {
+  nums.forEach((el) => { el.dataset.final = el.dataset.v; });
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { countUp(e.target, e.target.dataset.final); io.unobserve(e.target); } }), { threshold: 0.6 });
+  nums.forEach((el) => io.observe(el));
+  const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  $$('#cases .rv, #bench .rv').forEach((el) => ro.observe(el));
+} else $$('#cases .rv, #bench .rv').forEach((el) => el.classList.add('in'));
+tilt('.mx-case');
+if (rec.crosscheck) {
+  const etfs = rec.crosscheck.funds + (rec.universe?.symbols?.length || 0);
+  const from = rec.backcast?.span?.slice(0, 4), to = [rec.portfolio?.date, rec.backcast?.date, rec.crosscheck?.date].filter(Boolean).sort().at(-1)?.slice(0, 4);
+  $('#live').innerHTML = `<span>Tested on</span> <b>${etfs} ETFs</b><i aria-hidden="true"></i><b>${rec.crosscheck.tries} versions</b>${from && to ? `<i aria-hidden="true"></i><b>${from}–${to}</b>` : ''}`;
+}
 window.__landingReady = true;

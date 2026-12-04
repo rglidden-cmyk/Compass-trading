@@ -31,6 +31,7 @@ export function lateBooks(champ, { withCarry = false } = {}) {
   'yang-zhang': { label: 'Challenger: Yang-Zhang range-based volatility (Yang & Zhang 2000)', kind: 'trend', opt: { ...champ, model: { volEstimator: 'yz' } } },
   regime: { label: 'Challenger: regime sizing, Sharpe-optimal exposure per momentum state (Zakamulin 2026; Goulding, Harvey & Mazzoleni 2023)', kind: 'trend', opt: { ...champ, regime: true } },
   'tbill-cash': { label: 'Champion with idle cash in T-bills (BIL) instead of 0%', kind: 'trend', cash: 'BIL', opt: { ...champ } },
+  'core-satellite': { label: 'Challenger: core and satellite, half equal-weight buy-and-hold, half the champion, idle cash in T-bills (playbook 3.6 option C)', kind: 'trend', cash: 'BIL', opt: { ...champ, core: 0.5 } },
   advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
   };
   if (withCarry) books.carry = { label: 'Challenger: carry filter, halve longs in income funds with negative carry (Koijen et al. 2018)', kind: 'trend', needsCarry: true, opt: { ...champ } };

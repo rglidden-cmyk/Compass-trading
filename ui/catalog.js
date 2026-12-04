@@ -125,6 +125,13 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { weighting: 'erc', esOverlay: true, model: { kalman: true } }, book: 'late',
   },
   {
+    id: 'core-satellite', name: 'Core and satellite', role: 'challenger', short: 'Half buy-and-hold, half trend',
+    cite: 'Playbook 3.6, option C',
+    description: 'Holds half the capital as an equal-weight buy-and-hold core across the live funds and runs the champion on the other half. The backcast showed the champion\'s crash protection but a much lower return than buy-and-hold, because it often sits partly in cash in calm uptrends. The core collects those long-run premia, and the trend half still cuts risk in long falls. Idle cash in the trend half earns T-bills (BIL), as it would in a real account. The 50% share was fixed in advance, not fitted.',
+    signal: 'Same as the champion, on half the capital.', construction: '50% equal weight across live funds plus 50% champion book; idle cash in BIL.', risk: 'Overlays size the trend half only.',
+    data: 'Same as the champion.', settings: { core: 0.5 }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -177,7 +184,7 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     weekly: { ...champ, rebalance: 5 }, kalman: { ...champ, model: { kalman: true } }, 'linear-trend': { ...champ, model: { lintrend: true } }, 'xs-tilt': { ...champ, xsTilt: 0.5 },
     'vol-12': { ...champ, volTarget: 0.12 }, 'slow-only': { ...champ, model: { exclude: ['EWMAC 8/', 'Breakout 20', 'Reversal'] } },
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
-    'es-overlay': { ...champ, esOverlay: true }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
+    'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
     aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 },
   };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;

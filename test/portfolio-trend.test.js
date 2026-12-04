@@ -168,3 +168,20 @@ test('regime sizing: causal, within caps, and identical to the base portfolio un
   assert.deepEqual(full.weights[full.start], base.weights[base.start]);
   assert.ok(full.weights.some((w, t) => JSON.stringify(w) !== JSON.stringify(base.weights[t])));
 });
+
+test('core and satellite: off changes nothing; on holds the equal-weight core plus a scaled trend book', () => {
+  const s = universe(5), ids = Object.keys(s);
+  const base = trendPortfolio(s, { volTarget: 0.1 });
+  assert.deepEqual(trendPortfolio(s, { volTarget: 0.1, core: 0 }).curve, base.curve);
+  const c = trendPortfolio(s, { volTarget: 0.1, core: 0.5 });
+  assert.equal(c.start, base.start);
+  for (let t = c.start; t < c.weights.length; t++) {
+    const live = ids.filter((id) => s[id].length > 0).length;
+    const g = Object.values(c.weights[t]).reduce((a, b) => a + b, 0);
+    assert.ok(g <= 1 + 1e-9 && g >= 0.5 - 0.02 * ids.length, `gross ${g}`);
+    for (const id of ids) assert.ok(c.weights[t][id] >= 0.5 / live - 0.02 - 1e-9, `core held for ${id}`);
+  }
+  // No look-ahead: weights on a prefix equal the full run.
+  const cut = 1900, pre = trendPortfolio(Object.fromEntries(ids.map((k) => [k, s[k].slice(0, cut)])), { volTarget: 0.1, core: 0.5 });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], c.weights[t]);
+});

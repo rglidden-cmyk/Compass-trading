@@ -56,7 +56,8 @@ function corrMatrix(R, ids, from, to) {
 
 /**
  * series: { SYM: bars }. Options: model (quantModel31 params), volTarget (portfolio, default 0.12), assetVolTarget
- * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756).
+ * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756),
+ * core (0 = off; a share of capital held as an equal-weight core, the rest in the trend book).
  */
 const MODEL_CACHE = new WeakMap();
 
@@ -186,8 +187,14 @@ export function trendPortfolio(series, opt = {}) {
           const allowed = (p.volTarget / Math.sqrt(YEAR)) * 2.338; // ES of a normal at 97.5% = 2.338 σ
           if (es > allowed) scale *= allowed / es;
         }
+        // Core and satellite (option p.core = share of capital, playbook 3.6 option C): hold `share` as an
+        // equal-weight buy-and-hold core across the live assets and run the trend book on the rest. The overlays
+        // above size the trend sleeve only. The core earns the assets' long-run premia in calm uptrends, when the
+        // trend book is often partly in cash; the sleeve still cuts exposure in sustained falls.
+        const coreW = p.core > 0 ? p.core / live.length : 0, liveSet = p.core > 0 ? new Set(live) : null;
         for (const id of ids) {
-          const nw = Math.min(p.maxAsset, want[id] * scale);
+          let nw = Math.min(p.maxAsset, want[id] * scale);
+          if (liveSet) nw = (1 - p.core) * nw + (liveSet.has(id) ? coreW : 0);
           if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
             const d = Math.abs(nw - w[id]);
             traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
