@@ -73,12 +73,13 @@ function field(cv) {
 function scramble(el) {
   const text = el.textContent; el.setAttribute('aria-label', text);
   if (calm()) return;
-  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch === ' ' ? ' ' : pick(); s.dataset.ch = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') s.className = 'mx-scr'; return s; });
+  // The real letter keeps its place in the layout (transparent); the random glyph is drawn over it, so nothing reflows.
+  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') { s.className = 'mx-scr'; s.dataset.g = pick(); } return s; });
   el.textContent = ''; spans.forEach((s) => el.append(s));
   const start = performance.now(), dur = 1100;
   const step = (now) => {
     const k = (now - start) / dur; let done = true;
-    spans.forEach((s, i) => { if (s.dataset.ch === ' ' || !s.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) { s.textContent = s.dataset.ch; s.className = ''; } else { done = false; if (Math.random() < 0.45) s.textContent = pick(); } });
+    spans.forEach((s, i) => { if (!s.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) s.className = ''; else { done = false; if (Math.random() < 0.45) s.dataset.g = pick(); } });
     if (!done) requestAnimationFrame(step); else el.textContent = text;
   };
   requestAnimationFrame(step);

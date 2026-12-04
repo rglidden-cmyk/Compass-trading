@@ -52,15 +52,25 @@ since 3 December 2026, will settle it.
 
 ## The platform
 
-<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Most backtests are lying to you' over a glowing character field" width="100%"></p>
+<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests That Tell The Truth.' over a glowing character field" width="100%"></p>
 
 Six pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
-searches pages, strategies, instruments, reports, chart layouts and docs. The look is black with a glowing character field, a floating navigation bar and white uppercase buttons.
+searches pages, strategies, instruments, reports, chart layouts and docs. The look is pure black with hairline borders, one violet accent, self-hosted Geist and Geist Mono,
+a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a glowing
+character field, scramble-in headings, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
+"lucky pick" film, a pinned exploding four-layer stack, a typing terminal, live engine cards that run the real checks
+on simulated samples, count-up results from the published records and a research marquee. Everything stops and stays
+readable with reduced motion (the OS setting or the site's own "Reduce motion"), and no page loads anything from a
+third-party host.
+
+<table>
+<tr><td><img src="docs/img/tile.png" alt="The compass tile: brushed aluminium with an engraved compass, turning in 3D"></td><td><img src="docs/img/how.png" alt="How it works: an exploded stack of four layers with connector lines to their descriptions"></td></tr>
+</table>
 
 | Page | What it does |
 | --- | --- |
 | **[Overview](overview.html)** | Command center: market tiles, the champion's forward performance (1M → MAX, each metric shown only once it has enough observations), its current allocation with risk contributions, exposure by asset class vs 60/40, and every test at a glance. |
-| **[Strategies](lab.html)** | The strategy laboratory: a research page for the champion and every challenger, with methodology, its equation, settings compared with the champion, evidence and history. Status labels come only from published results. |
+| **[Strategies](lab.html)** | The strategy laboratory: a research page for the champion and every challenger, with methodology in plain English, settings compared with the champion, evidence and history. Status labels come only from published results. |
 | **[Backtest](backtest.html)** | Runs any version on real data with the research engine in a web worker: in-sample and out-of-sample reported separately, equity, drawdown, rolling Sharpe and volatility, exposure, monthly returns, turnover and costs, every rebalance, and a hashed reproducibility record. |
 | **[Evidence](evidence.html)** | Every test, with **historical** and **forward** results visibly separated: holdout, backcast, the cross-market check (click any version), the strategy zoo (click any rule) and the forward paper record. |
 | **[Screening](screen.html)** | The checker: one backtest or trade log, or up to 200 at once in a sortable, filterable table (account size, total return, Sharpe, Sortino, drawdown, profit factor, trades, luck-adjusted Sharpe, verdict), plus forward tracking. |

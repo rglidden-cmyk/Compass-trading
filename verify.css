@@ -579,7 +579,8 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-label b { color: var(--violet); font-weight: 500; }
 .mx-h2 { font-size: var(--fs-h2); line-height: 1.05; letter-spacing: -.035em; font-weight: 400; color: #fff; max-width: 17ch; margin: 0; text-wrap: balance; }
 .mx-sub { font-size: clamp(1rem, 1.4vw, 1.1875rem); line-height: 1.55; color: var(--muted); margin: 20px 0 0; max-width: 54ch; }
-.mx-scr { color: rgba(177,159,255,.55); }
+.mx-scr { position: relative; color: transparent; }
+.mx-scr::after { content: attr(data-g); position: absolute; left: 0; top: 0; color: rgba(177,159,255,.6); }
 .mx-sec { max-width: 1360px; margin: 0 auto; padding: 160px 24px 0; }
 .mx-sec > .mx-btn, .mx-after { margin-top: 32px; display: inline-flex; }
 .rv { opacity: 0; transform: translateY(24px); transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out); }

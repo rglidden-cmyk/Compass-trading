@@ -78,7 +78,7 @@ $('#period').innerHTML = periods.map((k) => `<button type="button" data-k="${k}"
 $('#period').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; $$('#period button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); perf(b.dataset.k); });
 
 // ---------- allocation ----------
-const COLORS = ['#4D8DFF', '#49C6DC', '#20C997', '#E8B45B', '#B48CFF', '#F59ECF', '#7AA2F7', '#9ECE6A', '#FF9E64', '#73DACA', '#BB9AF7', '#E0AF68', '#7DCFFF', '#C0CAF5'];
+const COLORS = ['#B19FFF', '#FF9367', '#2FD27A', '#E8B45B', '#7DCFFF', '#F59ECF', '#7AA2F7', '#9ECE6A', '#FF9E64', '#73DACA', '#BB9AF7', '#E0AF68', '#7DCFFF', '#C0CAF5'];
 let riskCache = null;
 async function riskContrib(w) {
   if (riskCache) return riskCache;

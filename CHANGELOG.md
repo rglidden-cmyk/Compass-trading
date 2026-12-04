@@ -2,6 +2,30 @@
 
 Notable changes, newest first.
 
+## 2026-12-04
+
+### Night style, finished
+- **Compass tile rebuilt** as a machined, brushed-aluminium slab: rounded square (22% radius), bevelled edge, layered
+  conic sheen with fine horizontal grain, real thickness from stacked side slices (`preserve-3d`), a contact shadow and
+  violet glow, and an SVG compass emblem engraved into the face (inner shadow top-left, highlight bottom-right, raised
+  centre pin). A specular highlight slides across the metal via `--lx`/`--ly`. It turns about 60° and scales up while
+  pinned, leans toward the pointer with per-frame easing (scroll only on touch), and sits square-on with reduced
+  motion. The same tile is the top layer of the How It Works stack.
+- **Tokens and type**: pure black surfaces, hairline borders, one violet accent (`#B19FFF`) for glows and focus,
+  peach for code and data, green only for live dots. Geist and Geist Mono are self-hosted (OFL, Latin subset);
+  Plus Jakarta Sans and IBM Plex Mono removed. App pages keep their variable names, so every page follows.
+- **Landing**: character-field parallax and stronger flicker under the glow, live "Tested on" row computed from the
+  records (ETFs, versions, year span), film scrubber with a moving "now" line, pinned exploding stack with connector
+  lines and layer focus, typewriter terminal, accordion with a changing illustration, count-up record numbers,
+  auto-scrolling research marquee with previous/next/pause, one-open-at-a-time FAQ with animated height, a rising
+  closing glow and a reading-progress line. Scramble-in headings no longer shift layout (CLS 0).
+- **App pages**: floating blurred navigation with a numbered full-screen menu on small screens, white mono buttons,
+  12px hairline cards, violet focus and hover states, violet drop-zone glow on drag-over, pointer tilt on sample and
+  market tiles only (never tables or forms).
+- **Tests**: browser checks for the tile turning with scroll, the stack exploding, connector lines, the film
+  scrubber, the typing terminal, marquee controls, count-ups reaching their final values, one-open FAQ, and no
+  horizontal overflow at 320, 390, 768, 1024 and 1920 px.
+
 ## 2026-12-03
 
 ### Night style (4 Dec 2026)

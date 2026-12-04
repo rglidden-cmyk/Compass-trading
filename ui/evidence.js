@@ -25,7 +25,7 @@ function timeline() {
     <text x="0" y="114" font-size="11" fill="var(--muted)" font-family="var(--sans)">Forward record</text>
     ${band(0, yr(bt[0]), yr(bt[1]), 'var(--raised2)', 'Backcast (run once)', true)}
     ${band(0, yr(trainStart), split, 'rgba(149,160,177,.25)', 'Training 70%')}
-    ${band(0, split, yr(fwd), 'rgba(77,141,255,.45)', 'Holdout')}
+    ${band(0, split, yr(fwd), 'rgba(177,159,255,.45)', 'Holdout')}
     ${band(1, yr(cc[0]), yr(cc[1]), 'var(--raised2)', `Cross-market check, ${rec.crosscheck?.funds ?? 25} never-used funds (run once)`, true)}
     ${band(2, yr(fwd), Math.max(yr(end), yr(fwd) + 0.25), 'var(--pos)', 'Paper →')}
   </svg>
@@ -140,7 +140,7 @@ if (rec.zoo) {
   const show = (i) => {
     const r = z.rows[i];
     $$('#zoo .zrow .zhit').forEach((h) => h.setAttribute('fill', 'transparent'));
-    const g = $(`#zoo .zrow[data-i="${i}"] .zhit`); if (g) g.setAttribute('fill', 'rgba(77,141,255,.08)');
+    const g = $(`#zoo .zrow[data-i="${i}"] .zhit`); if (g) g.setAttribute('fill', 'rgba(177,159,255,.08)');
     $('#zooDetail').innerHTML = `<div class="card-h"><h3>${esc(r.name)}</h3><div class="tools">${r.verdict ? `<span class="pill ${/overfit|Under/.test(r.verdict) ? 'overfit' : 'neutral'}">${esc(r.verdict)}</span>` : '<span class="badge">Not Verified or Promising</span>'}</div></div><div class="card-b">
       <dl class="kv"><dt>Sharpe as reported</dt><dd>${num(r.sharpe)}</dd><dt>After ${z.tries} tries</dt><dd>${num(r.cut)}</dd><dt>Haircut</dt><dd>${r.sharpe > 0 ? pct(1 - r.cut / r.sharpe, 0) : '—'}</dd>
       ${r.oos != null ? `<dt>Out-of-sample Sharpe</dt><dd>${num(r.oos)}</dd>` : ''}${r.maxDD != null ? `<dt>Worst drawdown</dt><dd>−${pct(r.maxDD)}</dd>` : ''}${r.score != null ? `<dt>Skill score</dt><dd>${r.score}</dd>` : ''}</dl>
