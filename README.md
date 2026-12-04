@@ -156,6 +156,21 @@ aggressive setting reached about 17% a year, not 30%. This is one holdout period
 over 60/40 was not saved for this run (later runs save it), and one period can't rule out luck. The record source is
 `research/holdouts.json`. From now on the evidence that matters is the forward paper record (`npm run paper`).
 
+**Backcast (real data, 4 Dec 2026, one run):** the frozen champion on 1996–2018 (Tiingo history, never used to
+choose anything), 25 ETFs as each became available:
+
+| 1996-01 → 2018-10 | Sharpe | Return a year | Volatility | Worst drawdown |
+| --- | --- | --- | --- | --- |
+| **Compass trend portfolio** | 0.60 | 3.7% | 6.4% | **15.6%** |
+| 60/40 | 0.59 | 7.5% | 13.9% | 46.5% |
+| Equal weight | 0.64 | 9.0% | 15.2% | 40.2% |
+| SPY | 0.53 | 8.6% | 19.1% | 55.2% |
+
+**What this shows:** strong crash protection, with a worst drawdown of 15.6% against 40–55% for the others through
+2000–02 and 2008, but no risk-adjusted edge. Its Sharpe matched 60/40 (lead p = 0.48, could be luck) and was below
+equal weight, and it earned much less because it ran well under its 10% risk target and its idle cash earned 0% in
+this test, while T-bills paid several percent for much of the period. The holdout's 1.28 Sharpe did not carry over.
+
 **Robustness (real data, training dates only):** 53% of 36 nearby settings landed within 0.15 Sharpe of the
 champion (median 0.93 against the champion's 1.08), so the verdict is *mixed*: the champion sits near the top of its
 neighbourhood, and future results should be expected somewhat below the holdout. Rebalancing every 42 days was
