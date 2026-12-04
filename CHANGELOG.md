@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Algorithm: core-and-satellite challenger
+- New `core` option in `portfolio-trend.js` (off by default; the champion's output is unchanged) and a new
+  pre-registered late book, `core-satellite`: half the capital in equal-weight buy-and-hold, half in the champion, idle cash in T-bills.
+  Added to the strategy catalogue. No real-data result yet: it is judged only on forward paper days.
+- README: the strategy-zoo image is regenerated in the night style and shown with the detailed results.
+
 ### Night style, finished
 - **Compass tile rebuilt** as a machined, brushed-aluminium slab: rounded square (22% radius), bevelled edge, layered
   conic sheen with fine horizontal grain, real thickness from stacked side slices (`preserve-3d`), a contact shadow and

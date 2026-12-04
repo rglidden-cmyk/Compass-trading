@@ -4,6 +4,23 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-04: core-and-satellite challenger, night-style site
+
+- Site rebuilt in the night style (see CHANGELOG). Champion and research records unchanged.
+- Algorithm: new option `core` in `portfolio-trend.js` (default off; the champion's output was checked
+  byte-identical on synthetic data before and after). New late book `core-satellite`: 50% equal-weight
+  buy-and-hold across live funds, 50% the champion, idle cash in T-bills (BIL). Why: the backcast showed crash protection but CAGR 3.7% vs
+  7.5–9% for the benchmarks, with the book often partly in cash in calm uptrends (playbook 1.2, reason 1; 3.6
+  option C). The 50% share was fixed in advance from the playbook, not fitted; no real-data run was made in this
+  session (no keys), so there is no evidence for it yet. It joins the paper record on the next booking run and is
+  judged only on later days, as one more try.
+
+### Experiment: core and satellite
+- Hypothesis: a buy-and-hold core collects premia the trend book misses in calm uptrends; the trend half keeps
+  part of the crash protection. Expect a higher CAGR and a larger drawdown than the champion.
+- Variants: one (core 0.5). Judged on: forward paper record, Sharpe and worst month, against 60/40 and equal weight.
+- Simulated sanity check only (not evidence): gross stays within 0.5–1, the core is always held, no look-ahead.
+
 ## 2026-12-03 (afternoon): first real-data result and the paper record
 
 - Founder ran `npm run portfolio` on real Alpaca data (12:28 PT). Training chose a 10% vol target with no

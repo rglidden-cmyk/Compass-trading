@@ -260,7 +260,7 @@ GitHub Action books every weekday after the US close and commits the result, so 
 never trades and never stores prices.
 
 <details>
-<summary><b>All 19 books, and what the cross-market check said about each</b></summary>
+<summary><b>All 20 books, and what the cross-market check said about each</b></summary>
 
 | Book | What it tests | Cross-market Sharpe |
 | --- | --- | --- |
@@ -281,6 +281,7 @@ never trades and never stores prices.
 | ES overlay | Cuts risk on fat tails | 0.43 |
 | Advanced | Kalman + ERC + ES together | 0.37 |
 | Aggressive | Up to 2× gross, financing charged | 0.28 |
+| Core and satellite | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (added 4 Dec 2026) | not run (registered after the check) |
 | 60/40, SPY | Benchmarks | — |
 
 Equal weight of the 25 cross-market funds: 0.47. After correcting for 17 tries, no version was a proven winner. The
@@ -338,6 +339,8 @@ closely (correlation 0.989–1.000). Tiingo adds about 448 ETF-years of earlier 
 **Strategy zoo:** reported Sharpe ratios of 0.40–0.93 fell to 0.00–0.41 after the luck correction; none passed.
 
 The interactive version, with every rule clickable, is on the [Evidence page](evidence.html#zoo).
+
+<p align="center"><img src="docs/img/zoo.png" alt="Strategy zoo: 15 textbook rules, reported Sharpe against Sharpe after correcting for 15 tries; none pass" width="760"></p>
 </details>
 
 ## How results are kept honest
