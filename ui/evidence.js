@@ -77,7 +77,7 @@ function zoo() {
   const X = (v) => L + (v / max) * (R - L);
   const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Reported Sharpe versus Sharpe after the luck correction for each textbook strategy">
     ${[0, 0.25, 0.5, 0.75, 1].filter((t) => t <= max).map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H - 22}" stroke="var(--grid)"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t.toFixed(2)}</text>`).join('')}
-    ${rows.map((r, i) => { const y = 16 + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)}: ${num(r.sharpe)} reported, ${num(r.cut)} after the correction" style="cursor:pointer">
+    ${rows.map((r, i) => { const y = 16 + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)} ${num(r.sharpe)} → ${num(r.cut)}" style="cursor:pointer">
       <rect x="0" y="${y - 11}" width="${W}" height="${rowH - 2}" fill="transparent" class="zhit"/>
       <text x="${L - 12}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(r.name)}</text>
       <line x1="${X(r.cut)}" x2="${X(r.sharpe)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="2"/>

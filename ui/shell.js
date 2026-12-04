@@ -31,12 +31,12 @@ function applySettings(s) { document.documentElement.classList.toggle('dense', !
 function header(active) {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   return `<div class="top-in">
-    <a class="brand" href="/" aria-label="Compass home">${LOGO}<span>Compass</span><small>RESEARCH</small></a>
+    <a class="brand" href="/">${LOGO}<span>Compass</span><small>RESEARCH</small></a>
     <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}</a>`).join('')}</nav>
     <div class="top-right">
       <span class="status-chip data" id="dataChip" title="Market data connection on this server"><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span> <b>…</b></span>
       <span class="status-chip sync" id="syncChip" title="Latest day in the forward paper record (published on GitHub)">Paper record <b>…</b></span>
-      <button type="button" class="iconbtn search-btn" id="palBtn" aria-label="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
+      <button type="button" class="iconbtn search-btn" id="palBtn" title="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
       <div class="pop-wrap"><button type="button" class="iconbtn" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="setPop">${ICON.gear}</button><div class="pop" id="setPop" hidden></div></div>
       <button type="button" class="iconbtn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="nav">${ICON.menu}</button>
     </div></div>`;

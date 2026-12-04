@@ -57,7 +57,7 @@ function perf(key) {
   const a = stats(sliceBy(champ, key).map((x) => x.r)), b = stats(sliceBy(bench, key).map((x) => x.r));
   const cell = (k, label, fmt, tip, ctx) => {
     const need = MIN[k], have = a.n || 0, ok = have >= need && a[k] != null;
-    return `<div class="metric"><div class="m-l">${label} <button type="button" class="i-tip" data-tip="${esc(tip)}" aria-label="${esc(`${label}: ${tip}`)}">i</button></div>
+    return `<div class="metric"><div class="m-l">${label} <button type="button" class="i-tip" data-tip="${esc(tip)}" aria-label="${esc(`i: how ${label.toLowerCase()} is calculated. ${tip}`)}">i</button></div>
       ${ok ? `<div class="m-v">${fmt(a[k])}</div>` : `<div class="m-v na">Needs ${need} day${need === 1 ? '' : 's'}</div>`}
       <div class="m-s">${ok ? `60/40 <b>${b.n >= need && b[k] != null ? fmt(b[k]) : '—'}</b>` : `have ${have}`}${ctx ? ` · ${ctx}` : ''}</div></div>`;
   };
@@ -69,7 +69,7 @@ function perf(key) {
     cell('dd', 'Maximum drawdown', (v) => `−${pct(v, 2)}`, 'Largest peak-to-trough fall of paper equity in the period.', holdout ? `holdout −${pct(holdout.maxDD)}` : ''),
     cell('vol', 'Annualised volatility', (v) => pct(v, 1), 'Standard deviation of daily returns × √252. The champion targets 10%.', holdout ? `holdout ${pct(holdout.vol)}` : ''),
     cell('calmar', 'Calmar ratio', (v) => num(v), 'Annualised return ÷ maximum drawdown.'),
-    `<div class="metric"><div class="m-l">Current exposure <button type="button" class="i-tip" data-tip="Sum of absolute weights in the latest paper book. The rest is uninvested cash." aria-label="Current exposure: sum of absolute weights">i</button></div><div class="m-v">${E.length ? pct(exposure(), 0) : '—'}</div><div class="m-s">cash <b>${E.length ? pct(1 - exposure(), 0) : '—'}</b> · max 100%</div></div>`,
+    `<div class="metric"><div class="m-l">Current exposure <button type="button" class="i-tip" data-tip="Sum of absolute weights in the latest paper book. The rest is uninvested cash." aria-label="i: how current exposure is calculated. Sum of absolute weights; the rest is cash.">i</button></div><div class="m-v">${E.length ? pct(exposure(), 0) : '—'}</div><div class="m-s">cash <b>${E.length ? pct(1 - exposure(), 0) : '—'}</b> · max 100%</div></div>`,
   ].join('');
   $('#perfNote').innerHTML = `Forward paper record since ${esc(P?.started || '—')}: ${champ.length} trading day${champ.length === 1 ? '' : 's'} booked. Metrics appear only once there are enough observations; "holdout" values are the one-shot out-of-sample test, for context.`;
 }
