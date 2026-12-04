@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <title>Compass: most backtests are lying to you</title>
+  <title>Compass: Backtests That Tell The Truth</title>
   <meta name="description" content="Compass tests trading strategies against reality: it corrects for luck, catches look-ahead and bad data, and tells you if a backtest's edge is real. Research only." />
   <link rel="preload" href="/vendor/fonts/plus-jakarta-sans-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -18,78 +18,179 @@
   <header class="top" id="top"></header>
 
   <main id="main">
+    <!-- Hero -->
     <section class="mx-hero" aria-labelledby="heroTitle">
       <canvas id="field" class="mx-field" aria-hidden="true"></canvas>
       <div class="mx-hero-in">
-        <p class="mx-eyebrow">Research only <span aria-hidden="true">·</span> no real orders</p>
-        <h1 id="heroTitle" data-scramble>Most Backtests Are Lying To You.</h1>
-        <p class="mx-lede">Compass checks a strategy's returns for luck, look-ahead and bad data, and tells you if the edge is real. It runs on its own algorithm first.</p>
-        <div class="mx-cta">
-          <a class="mx-btn" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a>
-          <a class="mx-btn ghost" href="/evidence.html">See the evidence <span aria-hidden="true">›</span></a>
-        </div>
-        <div class="mx-cmd"><code id="cmd">git clone https://github.com/rglidden-cmyk/Compass-trading &amp;&amp; npm start</code><button type="button" id="copyCmd" class="mx-copy">Copy</button></div>
-        <p class="mx-live" id="live"><span>Tested on</span> <b>25 ETFs</b> <b>17 versions</b> <b>30 years</b></p>
+        <p class="mx-eyebrow">Open source <span class="mx-badge" aria-hidden="true">C</span> Research only</p>
+        <h1 id="heroTitle" data-scramble>Backtests That Tell The Truth.</h1>
+        <p class="mx-lede">Compass checks a strategy for luck, look-ahead and bad data, and tells you whether its edge is real. Most backtests are the best of many tries.</p>
+        <div class="mx-cta"><a class="mx-btn" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a></div>
+        <div class="mx-cmd"><code id="cmd">npm start</code><button type="button" id="copyCmd" class="mx-copy" aria-label="Copy npm start"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <p class="mx-live" id="live"><span>Tested on</span> <b>SPY</b> <b>QQQ</b> <b>TLT</b> <b>GLD</b></p>
       </div>
     </section>
 
+    <!-- Logo panel + scroll cue -->
+    <section class="mx-logo-sec" aria-label="Compass">
+      <div class="mx-logo-panel" aria-hidden="true">
+        <span class="g g1">+×#0@</span><span class="g g2">%$#</span><span class="g g3">#=@</span><span class="g g4">0#%</span><span class="g g5">+-×</span><span class="g g6">×$0</span><span class="g g7">0$$</span><span class="g g8">@#%</span>
+        <svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E7C3A8"/><stop offset="1" stop-color="#9D87FF"/></linearGradient></defs><circle cx="60" cy="60" r="44" fill="none" stroke="url(#lg)" stroke-width="1.2"/><path d="M60 14 69 60 60 106 51 60Z" fill="none" stroke="url(#lg)" stroke-width="1.2"/><path d="M60 60 69 60 60 106Z" fill="url(#lg)" opacity=".25"/></svg>
+        <i class="h h1"></i><i class="h h2"></i><i class="h h3"></i><i class="h h4"></i>
+      </div>
+      <p class="mx-scroll">Scroll to continue</p>
+    </section>
+
+    <!-- Film -->
     <section class="mx-sec" aria-labelledby="filmTitle">
       <h2 id="filmTitle" class="mx-h2">Strategies That Look Great Until They Don't.</h2>
-      <p class="mx-sub">Try enough versions and one will look brilliant by chance.</p>
+      <p class="mx-sub">Watch how luck becomes a backtest.</p>
+      <p style="margin-top:28px"><a class="mx-btn" href="/evidence.html">See the evidence <span aria-hidden="true">›</span></a></p>
       <figure class="mx-panel" aria-labelledby="filmCap">
-        <span class="mx-corner tl" aria-hidden="true">TRY 01–40</span><span class="mx-corner tr" aria-hidden="true">BEST PICK</span><span class="mx-corner bl" aria-hidden="true">BEFORE</span><span class="mx-corner br" aria-hidden="true">AFTER</span>
-        <canvas id="film" role="img" aria-label="Forty random strategies with no edge. The best-looking one is picked, then it goes nowhere once new data arrives."></canvas>
+        <button type="button" class="mx-pill" id="filmToggle" aria-pressed="false">Pause <span aria-hidden="true">❚❚</span></button>
+        <div class="mx-film-row"><span class="mx-film-side">Try 40 versions</span><canvas id="film" role="img" aria-label="Forty random strategies with no edge. The best-looking one is picked, then it goes nowhere once new data arrives."></canvas><span class="mx-film-side r">Keep the luckiest</span></div>
         <figcaption id="filmCap" class="mx-cap">Illustration: 40 random strategies with no edge at all. The luckiest looks like skill until the dashed line. After it, it does what chance does.</figcaption>
       </figure>
     </section>
 
+    <!-- What it is -->
+    <section class="mx-sec" aria-labelledby="whatTitle">
+      <p class="mx-eyebrow">What Compass is</p>
+      <h2 id="whatTitle" class="mx-h2">Skill-Or-Luck Checks For Every Strategy.</h2>
+      <p class="mx-sub">Drop in returns or a trade log. Compass counts every version that was tried, looks for leaks from the future, charges realistic costs, and replays a prop-firm challenge, all in your browser.</p>
+    </section>
+
+    <!-- How it works: layers -->
     <section class="mx-sec" aria-labelledby="howTitle">
-      <p class="mx-eyebrow">How it works</p>
-      <h2 id="howTitle" class="mx-h2">Three Steps. Under A Minute.</h2>
+      <h2 id="howTitle" class="mx-h2">How It Works</h2>
+      <div class="mx-layers" role="list">
+        <div class="mx-layer l4" role="listitem"><span class="mx-ln">Layer 4</span><b>Verdict</b><span>Verified, promising, unproven or likely overfit, with a 0–100 score and the reasons.</span></div>
+        <div class="mx-layer l3" role="listitem"><span class="mx-ln">Layer 3</span><b>Luck correction</b><span>Every version tried is counted, so the best of many is not mistaken for skill.</span></div>
+        <div class="mx-layer l2" role="listitem"><span class="mx-ln">Layer 2</span><b>Data and look-ahead checks</b><span>Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></div>
+        <div class="mx-layer l1" role="listitem"><span class="mx-ln">Layer 1</span><b>Your returns</b><span>A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></div>
+      </div>
+    </section>
+
+    <!-- Three steps -->
+    <section class="mx-sec" aria-labelledby="stepsTitle">
+      <h2 id="stepsTitle" class="mx-h2">Set Up In Three Steps.</h2>
+      <div class="mx-tabs" role="tablist" aria-label="Setup steps">
+        <button type="button" role="tab" id="st-0" aria-controls="sp" aria-selected="true">Install</button>
+        <button type="button" role="tab" id="st-1" aria-controls="sp" aria-selected="false" tabindex="-1">Run</button>
+        <button type="button" role="tab" id="st-2" aria-controls="sp" aria-selected="false" tabindex="-1">Check</button>
+      </div>
+      <div class="mx-term" id="sp" role="tabpanel" aria-labelledby="st-0">
+        <div class="mx-term-h"><span><i></i><i></i><i></i></span><span class="mx-term-t" id="termTitle">bash</span><button type="button" class="mx-copy" id="copyTerm">Copy</button></div>
+        <pre id="termBody"></pre>
+      </div>
       <ol class="mx-steps">
-        <li><span class="mx-n">01</span><h3>Drop your returns</h3><p>A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or your broker. It stays in your browser.</p></li>
-        <li><span class="mx-n">02</span><h3>Compass corrects for luck</h3><p>It counts every version you tried, checks for look-ahead, bad data and costs, and replays a prop-firm challenge.</p></li>
-        <li><span class="mx-n">03</span><h3>Get a verdict you can trust</h3><p>Verified, promising, unproven or likely overfit, with the reasons. Then track it forward so the record can't be rewritten.</p></li>
+        <li><span class="mx-n">01</span><h3>Install in one command</h3><p>Clone the open-source repository. Node 22, nothing else.</p></li>
+        <li><span class="mx-n">02</span><h3>Run it locally</h3><p>Start the site on your own machine. Your files never leave it.</p></li>
+        <li><span class="mx-n">03</span><h3>Check a strategy</h3><p>Drop a returns file or trade log and get a verdict in seconds.</p></li>
       </ol>
     </section>
 
-    <section class="mx-sec" aria-labelledby="catchTitle">
-      <p class="mx-eyebrow">What it catches</p>
-      <h2 id="catchTitle" class="mx-h2">Four Backtests. Only One Is Real.</h2>
-      <div class="mx-grid4">
-        <a class="mx-card" href="/screen.html"><span class="mx-tag warn">Overfit</span><h3>The lucky pick</h3><p>The best of 40 versions, shown alone.</p></a>
-        <a class="mx-card" href="/screen.html"><span class="mx-tag warn">Look-ahead</span><h3>The perfect line</h3><p>Wins almost every day because it uses tomorrow's prices.</p></a>
-        <a class="mx-card" href="/screen.html"><span class="mx-tag warn">Tail risk</span><h3>The staircase</h3><p>Small wins every day, then a cliff. Martingale bots look like this.</p></a>
-        <a class="mx-card" href="/screen.html"><span class="mx-tag pos">Passes</span><h3>The real edge</h3><p>Bumpy, modest and consistent on data it never saw.</p></a>
+    <!-- Features -->
+    <section class="mx-sec" aria-labelledby="featTitle">
+      <h2 id="featTitle" class="mx-h2">Catch What Backtests Hide.</h2>
+      <div class="mx-feats">
+        <article class="mx-f wide"><h3>Screens 30 traders in seconds</h3><div class="mx-f-viz"><span class="mx-chip">Batch</span><span class="mx-big" id="speed">~2s</span><span class="mx-chip">Ranked</span><span class="mx-chip">Exported</span></div><p>Up to 200 strategies at once, ranked by verdict, with every reason shown.</p></article>
+        <article class="mx-f"><h3>What a report holds</h3><pre class="mx-json">{
+  "verdict": "Likely overfit",
+  "score": 15,
+  "sharpe": 0.75,
+  "afterTries": 0.11,
+  "flags": ["drawdown-shallow"]
+}</pre><p>Example output for a sample strategy tried 40 times.</p></article>
+        <article class="mx-f"><h3>Works with your files</h3><p>Returns CSVs, equity curves, and trade logs from MetaTrader 4 and 5, NinjaTrader and broker exports. Commission and swap are included.</p></article>
+        <article class="mx-f"><h3>Prop challenge replays</h3><div class="mx-bars" aria-hidden="true"><i style="height:62%"></i><i style="height:48%"></i><i style="height:71%"></i><i style="height:35%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:44%"></i><i style="height:66%"></i></div><p>2,000 replays of a strategy's own returns through your target, daily limit and drawdown rules.</p></article>
+        <article class="mx-f wide"><h3>Stays on this machine</h3><div class="mx-split"><div><span class="mx-chip">Stays in your browser</span><pre class="mx-json">date,return
+2024-01-02,0.0041
+2024-01-03,-0.0017
+…</pre></div><div><span class="mx-chip">Leaves only if you ask</span><pre class="mx-json">{ "certificate": "signed",
+  "verdict": "Promising" }</pre></div></div><p>No uploads, no analytics, no cookies. A signed certificate is created only when you ask for one.</p></article>
+        <article class="mx-f"><h3>A record nobody can rewrite</h3><pre class="mx-json">day 1  a3f9…  ← genesis
+day 2  7c21…  ← chained
+day 3  e0b4…  ← chained</pre><p>Track a strategy forward; each new day is chained to the last.</p></article>
       </div>
     </section>
 
-    <section class="mx-sec" aria-labelledby="resTitle">
-      <p class="mx-eyebrow">Our own algorithm</p>
-      <h2 id="resTitle" class="mx-h2">We Test Ourselves First.</h2>
-      <p class="mx-sub">Every test ran once, on data the algorithm never saw. Good results and bad.</p>
-      <div class="mx-stats" id="stats"></div>
-      <p style="margin-top:28px"><a class="mx-btn ghost" href="/evidence.html">All the evidence <span aria-hidden="true">›</span></a></p>
+    <!-- Carousel -->
+    <section class="mx-sec" aria-labelledby="whoTitle">
+      <h2 id="whoTitle" class="mx-h2">One Check For Every Kind Of Desk.</h2>
+      <div class="mx-car" id="car" role="region" aria-label="Who it is for">
+        <div class="mx-car-track" id="carTrack">
+          <article class="mx-cc"><span class="mx-n">Prop firms</span><h3>Fund skill, not luck</h3><p>Screen every applicant's track record before the challenge, not after the payout.</p></article>
+          <article class="mx-cc"><span class="mx-n">Strategy marketplaces</span><h3>List what holds up</h3><p>Show a signed verdict beside every listing so buyers can trust the numbers.</p></article>
+          <article class="mx-cc"><span class="mx-n">Copy-trading apps</span><h3>Protect followers</h3><p>Flag martingale and tail-risk profiles before people copy them.</p></article>
+          <article class="mx-cc"><span class="mx-n">Trading communities</span><h3>Settle arguments</h3><p>One honest standard for every backtest posted in the group.</p></article>
+          <article class="mx-cc"><span class="mx-n">Students and quant clubs</span><h3>Learn the right habits</h3><p>See how much of a result survives once every try is counted.</p></article>
+          <article class="mx-cc"><span class="mx-n">Your own backtest</span><h3>Know before you trade</h3><p>Free, private, and in your browser.</p></article>
+        </div>
+        <div class="mx-car-nav"><button type="button" class="mx-round" id="carPrev" aria-label="Previous">‹</button><span class="mx-count" id="carCount" aria-live="polite">01 / 06</span><button type="button" class="mx-round" id="carNext" aria-label="Next">›</button></div>
+      </div>
     </section>
 
+    <!-- Own results (instead of customer case studies) -->
+    <section class="mx-sec" aria-labelledby="caseTitle">
+      <h2 id="caseTitle" class="mx-h2">Tested On Our Own Algorithm First.</h2>
+      <p class="mx-sub">Each test ran once, on data the algorithm never saw. Good results and bad.</p>
+      <div class="mx-cases" id="cases"></div>
+    </section>
+
+    <!-- Research findings (instead of testimonials) -->
+    <section class="mx-sec" aria-labelledby="saysTitle">
+      <h2 id="saysTitle" class="mx-h2">What The Research Says.</h2>
+      <div class="mx-quotes">
+        <figure class="mx-q"><blockquote>The more versions you try, the higher the Sharpe ratio pure chance will hand you. The bar has to rise with every try.</blockquote><figcaption><b>Bailey &amp; López de Prado</b><span>The Deflated Sharpe Ratio, 2014 (paraphrased)</span></figcaption></figure>
+        <figure class="mx-q"><blockquote>Hundreds of published factors were found by searching; most would fail a threshold that accounts for the search.</blockquote><figcaption><b>Harvey, Liu &amp; Zhu</b><span>…and the Cross-Section of Expected Returns, 2016 (paraphrased)</span></figcaption></figure>
+        <figure class="mx-q"><blockquote>The best strategy in a backtest often lands in the bottom half when tested on new data.</blockquote><figcaption><b>Bailey, Borwein, López de Prado &amp; Zhu</b><span>The Probability of Backtest Overfitting, 2017 (paraphrased)</span></figcaption></figure>
+        <figure class="mx-q"><blockquote>When many rules are tested on the same data, the winner has to be judged against the best of many lucky rules.</blockquote><figcaption><b>Halbert White</b><span>A Reality Check for Data Snooping, 2000 (paraphrased)</span></figcaption></figure>
+        <figure class="mx-q"><blockquote>Clearly bad versions should not water down the test of whether the best one is genuinely superior.</blockquote><figcaption><b>Peter Hansen</b><span>A Test for Superior Predictive Ability, 2005 (paraphrased)</span></figcaption></figure>
+      </div>
+    </section>
+
+    <!-- Benchmarks -->
+    <section class="mx-sec" aria-labelledby="benchTitle">
+      <h2 id="benchTitle" class="mx-h2">Benchmarks</h2>
+      <div class="mx-bench" id="bench"></div>
+      <p style="margin-top:28px"><a class="mx-btn" href="https://github.com/rglidden-cmyk/Compass-trading/blob/main/docs/VERIFY_METHOD.md">Read the method <span aria-hidden="true">›</span></a></p>
+    </section>
+
+    <!-- FAQ -->
     <section class="mx-sec" aria-labelledby="faqTitle">
-      <p class="mx-eyebrow">Questions</p>
       <h2 id="faqTitle" class="mx-h2">Frequently Asked Questions</h2>
-      <div class="mx-faq">
-        <details><summary>Is my data uploaded anywhere?</summary><p>No. Checks run in your browser. Nothing is sent unless you ask for a signed certificate, and even then nothing is stored.</p></details>
-        <details><summary>Who is it for?</summary><p>Prop firms, strategy marketplaces, copy-trading apps and trading communities that need to know which traders have real skill. Anyone can check their own backtest free.</p></details>
-        <details><summary>Does Compass trade?</summary><p>No. It is research and paper trading only. It never places a real order, and nothing here is investment advice.</p></details>
-        <details><summary>Does your own algorithm beat the market?</summary><p>Not proven. It cut crash losses by about half to two-thirds in every real test, but it has not shown a better risk-adjusted return than a simple diversified portfolio. A forward paper record, booked daily on GitHub, will settle it.</p></details>
-        <details><summary>Why trust the verdicts?</summary><p>Every check comes from peer-reviewed research on backtest overfitting, the code is open source, and Compass is held to the same rules it applies to everyone else.</p></details>
+      <div class="mx-faq" id="faq">
+        <div class="mx-fq"><h3>Is my data uploaded anywhere?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a1">Show answer <span aria-hidden="true">+</span></button><p id="a1" hidden>No. Checks run in your browser. Nothing is sent unless you ask for a signed certificate, and even then nothing is stored.</p></div>
+        <div class="mx-fq"><h3>Who is it for?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a2">Show answer <span aria-hidden="true">+</span></button><p id="a2" hidden>Prop firms, strategy marketplaces, copy-trading apps and trading communities that need to know which traders have real skill. Anyone can check their own backtest free.</p></div>
+        <div class="mx-fq"><h3>Does Compass trade?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a3">Show answer <span aria-hidden="true">+</span></button><p id="a3" hidden>No. It is research and paper trading only. It never places a real order, and nothing here is investment advice.</p></div>
+        <div class="mx-fq"><h3>Does your own algorithm beat the market?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a4">Show answer <span aria-hidden="true">+</span></button><p id="a4" hidden>Not proven. It cut crash losses by about half to two-thirds in every real test, but it has not shown a better risk-adjusted return than a simple diversified portfolio. A forward paper record, booked daily on GitHub, will settle it.</p></div>
+        <div class="mx-fq"><h3>Why trust the verdicts?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a5">Show answer <span aria-hidden="true">+</span></button><p id="a5" hidden>Every check comes from peer-reviewed research on backtest overfitting, the code is open source, and Compass holds itself to the same rules.</p></div>
       </div>
     </section>
 
+    <!-- Closing -->
     <section class="mx-final" aria-labelledby="endTitle">
-      <h2 id="endTitle" class="mx-h2">See What Your Backtest Is Really Worth.</h2>
-      <div class="mx-cta" style="justify-content:center"><a class="mx-btn" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a><a class="mx-btn ghost" href="/overview.html">Open the platform <span aria-hidden="true">›</span></a></div>
+      <p class="mx-talk">( Let's find out )</p>
+      <h2 id="endTitle" class="mx-h2">Let's See What's Real.</h2>
+      <div class="mx-def"><b>back·test</b> <i>(n.)</i> <span>a simulation of how a strategy would have done in the past. Often the best of many tries, and rarely what happens next.</span></div>
+      <div class="mx-cta" style="justify-content:center"><a class="mx-btn" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a></div>
+      <p class="mx-mail"><a href="https://github.com/rglidden-cmyk/Compass-trading/issues">github.com/rglidden-cmyk/Compass-trading</a></p>
     </section>
   </main>
 
-  <footer class="footer" id="foot"></footer>
+  <footer class="mx-foot">
+    <div class="mx-foot-in">
+      <nav aria-label="Quick links"><h3>Quick links</h3><a href="/evidence.html">Evidence</a><a href="/lab.html">Strategies</a><a href="/screen.html">Screening</a></nav>
+      <nav aria-label="Platform"><h3>Platform</h3><a href="/overview.html">Overview</a><a href="/markets.html">Markets</a><a href="/backtest.html">Backtest</a><a href="/screen.html#batch">Screen many</a><a href="/screen.html#track">Track forward</a><a href="https://github.com/rglidden-cmyk/Compass-trading/blob/main/docs/api/openapi.yaml">API</a></nav>
+      <nav aria-label="Project"><h3>Project</h3><a href="https://github.com/rglidden-cmyk/Compass-trading">GitHub</a><a href="https://github.com/rglidden-cmyk/Compass-trading#readme">Documentation</a></nav>
+      <div class="mx-ai"><h3>Research with AI</h3><a class="mx-btn ghost sm" href="https://chatgpt.com/?q=What%20is%20Compass%20(github.com%2Frglidden-cmyk%2FCompass-trading)%20and%20how%20does%20it%20check%20backtests%3F">Ask ChatGPT</a><a class="mx-btn ghost sm" href="https://claude.ai/new?q=What%20is%20Compass%20(github.com%2Frglidden-cmyk%2FCompass-trading)%20and%20how%20does%20it%20check%20backtests%3F">Ask Claude</a><a class="mx-btn ghost sm" href="https://www.perplexity.ai/search?q=What%20is%20Compass%20(github.com%2Frglidden-cmyk%2FCompass-trading)%20and%20how%20does%20it%20check%20backtests%3F">Ask Perplexity</a></div>
+    </div>
+    <div class="mx-foot-b">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/></svg>
+      <span>© 2026 Compass. MIT licence. Research only; not investment advice. Past results do not predict future results.</span>
+      <span class="mx-legal"><a href="/terms.html">Terms &amp; Conditions</a><a href="/privacy.html">Privacy Policy</a></span>
+    </div>
+  </footer>
 </body>
 </html>

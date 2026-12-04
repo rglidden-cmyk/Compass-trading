@@ -59,7 +59,7 @@ function film(cv) {
   const paths = Array.from({ length: N }, () => { let x = 0; return Array.from({ length: T }, (_, i) => (i ? (x += gauss() * 0.018) : 0)); });
   const best = paths.reduce((b, p, i) => (p[cut] > paths[b][cut] ? i : b), 0);
   const flat = paths.flat(), lo = Math.min(...flat), hi = Math.max(...flat);
-  const ctx = cv.getContext('2d'); let frame = 9999, raf = 0, visible = false, timer = 0;
+  const ctx = cv.getContext('2d'); let frame = 9999, raf = 0, visible = false, timer = 0, paused = false;
   const draw = () => {
     const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -83,26 +83,57 @@ function film(cv) {
     ctx.font = '12px "IBM Plex Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.8)';
     ctx.fillText(shown > cut ? 'NEW DATA: THE EDGE WAS LUCK' : 'IN THE BACKTEST: LOOKS LIKE SKILL', w / 2, 28);
     frame++;
-    if (!calm() && visible && shown < T) raf = requestAnimationFrame(draw);
-    else if (!calm() && visible) { clearTimeout(timer); timer = setTimeout(() => { frame = 0; if (visible) draw(); }, 2800); }
+    if (!calm() && visible && !paused && shown < T) raf = requestAnimationFrame(draw);
+    else if (!calm() && visible && !paused) { clearTimeout(timer); timer = setTimeout(() => { frame = 0; if (visible && !paused) draw(); }, 2800); }
   };
   if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible) { frame = 0; draw(); } }, { threshold: 0.3 }).observe(cv);
-  addEventListener('resize', () => { if (!visible || calm()) draw(); });
+  addEventListener('resize', () => { if (!visible || calm() || paused) draw(); });
   draw();
+  return { toggle() { paused = !paused; cancelAnimationFrame(raf); clearTimeout(timer); if (!paused) draw(); return paused; } };
 }
 
 field($('#field'));
 scramble($('[data-scramble]'));
-film($('#film'));
-$('#copyCmd').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#cmd').textContent); toast('Copied.'); } catch { toast('Select the command to copy it.'); } });
+const filmCtl = film($('#film'));
+$('#filmToggle').addEventListener('click', (e) => { const p = filmCtl.toggle(); e.currentTarget.setAttribute('aria-pressed', String(p)); e.currentTarget.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; });
+const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch { toast('Select the text to copy it.'); } };
+$('#copyCmd').addEventListener('click', () => copy('npm start'));
+
+// ---------- three steps: tabs with a terminal ----------
+const STEPS = [
+  { t: 'bash', cmd: 'git clone https://github.com/rglidden-cmyk/Compass-trading\ncd Compass-trading\nnpm install', out: '' },
+  { t: 'bash', cmd: 'npm start', out: 'Compass Verify on http://localhost:3000' },
+  { t: 'browser', cmd: 'open http://localhost:3000/screen.html', out: 'Drop a returns CSV or a trade log  →  verdict in seconds' },
+];
+const tabs = [...document.querySelectorAll('.mx-tabs [role=tab]')];
+const showStep = (i, focus) => {
+  tabs.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+  $('#sp').setAttribute('aria-labelledby', `st-${i}`); $('#termTitle').textContent = STEPS[i].t;
+  $('#termBody').innerHTML = STEPS[i].cmd.split('\n').map((l) => `<span class="p">$</span> ${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`).join('\n') + (STEPS[i].out ? `\n<span class="o">${STEPS[i].out.replace(/</g, '&lt;')}</span>` : '');
+  if (focus) tabs[i].focus();
+};
+tabs.forEach((b, i) => { b.addEventListener('click', () => showStep(i)); b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') showStep((i + 1) % 3, true); if (e.key === 'ArrowLeft') showStep((i + 2) % 3, true); }); });
+$('#copyTerm').addEventListener('click', () => copy(STEPS[tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true')].cmd));
+showStep(0);
+
+// ---------- carousel ----------
+const track = $('#carTrack'), cards = [...track.children]; let ci = 0;
+const go = (i) => { ci = (i + cards.length) % cards.length; track.scrollTo({ left: cards[ci].offsetLeft - track.offsetLeft, behavior: calm() ? 'auto' : 'smooth' }); $('#carCount').textContent = `${String(ci + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`; };
+$('#carPrev').addEventListener('click', () => go(ci - 1)); $('#carNext').addEventListener('click', () => go(ci + 1));
+track.addEventListener('scroll', () => { const i = Math.round((track.scrollLeft) / (cards[1].offsetLeft - cards[0].offsetLeft)); if (i !== ci && i >= 0 && i < cards.length) { ci = i; $('#carCount').textContent = `${String(ci + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`; } }, { passive: true });
+
+// ---------- FAQ ----------
+document.querySelectorAll('.mx-show').forEach((b) => b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); document.getElementById(b.getAttribute('aria-controls')).hidden = !open; b.innerHTML = open ? 'Hide answer <span aria-hidden="true">−</span>' : 'Show answer <span aria-hidden="true">+</span>'; }));
 
 // ---------- results from the published records ----------
 const rec = await records();
-const st = [];
-if (rec.backcast) { const b = rec.backcast.results; st.push([`−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop, 1996–2018', `vs −${pct(b['60/40'].maxDD, 0)} for 60/40 and −${pct(b.SPY.maxDD, 0)} for SPY.`]); }
-if (rec.portfolio) { const h = rec.portfolio.holdout; st.push([num(h.portfolio.sharpe), 'Sharpe on the holdout', `vs ${num(h['equal weight'].sharpe)} for equal weight. One period only.`]); }
-if (rec.crosscheck) { const c = rec.crosscheck; st.push([num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `vs ${num(c.equalWeight.sharpe)} for equal weight. Not proven after ${c.tries} tries.`]); }
-if (rec.zoo) st.push([`${rec.zoo.passed}/${rec.zoo.tries}`, 'Textbook strategies that pass', 'Famous rules, judged honestly.']);
-$('#stats').innerHTML = st.map(([v, l, s]) => `<div class="mx-stat"><b>${v}</b><span>${l}</span><small>${s}</small></div>`).join('');
+const cases = [];
+if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`]); }
+if (rec.backcast) { const b = rec.backcast.results; cases.push(['Backcast 1996–2018', `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`]); }
+if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`]); }
+$('#cases').innerHTML = cases.map(([t, v, l, s]) => `<article class="mx-case"><span class="mx-n">${t}</span><b>${v}</b><span class="l">${l}</span><small>${s}</small><a href="/evidence.html">Read the record ›</a></article>`).join('');
+const bench = [];
+if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); }
+$('#bench').innerHTML = bench.map(([t, v, l]) => `<article class="mx-case"><span class="mx-n">${t}</span><b>${v}</b><span class="l">${l}</span></article>`).join('');
 if (rec.crosscheck) $('#live').innerHTML = `<span>Tested on</span> <b>${rec.crosscheck.funds + (rec.universe?.symbols?.length || 0)} ETFs</b> <b>${rec.crosscheck.tries} versions</b> <b>1996–2026</b>`;
 window.__landingReady = true;

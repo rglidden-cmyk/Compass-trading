@@ -28,7 +28,7 @@ with sync_playwright() as p:
         page.goto(BASE + pg, wait_until="networkidle")
         wait(page, "window.__pageReady === true || window.__landingReady === true || window.__verifyReady === true")
         assert page.query_selector("#top .nav"), f"no navigation on {pg}"
-        assert page.query_selector("#foot .footer-in"), f"no footer on {pg}"
+        assert page.query_selector("#foot .footer-in, .mx-foot"), f"no footer on {pg}"
         cur = page.get_attribute("#top .nav [aria-current=page]", "href") if pg != "/" else None
         assert pg == "/" or cur == pg, f"active nav {cur} on {pg}"
         name = pg.strip("/").replace(".html", "") or "index"
@@ -36,9 +36,12 @@ with sync_playwright() as p:
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
-    wait(page, "document.querySelector('#heroTitle').textContent === 'Most Backtests Are Lying To You.'", 5000)
-    assert "0/15" in page.inner_text("#stats"), page.inner_text("#stats")
-    page.click(".mx-faq summary"); assert page.is_visible(".mx-faq details[open] p")
+    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests That Tell The Truth.'", 5000)
+    assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
+    assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
+    page.click(".mx-show"); assert page.is_visible("#a1")
+    page.click("#st-1"); assert "npm start" in page.inner_text("#termBody")
+    page.click("#carNext"); wait(page, "document.querySelector('#carCount').textContent.startsWith('02')")
 
     # Command palette: Ctrl+K, search, Enter navigates.
     page.keyboard.press("Control+k"); page.wait_for_selector("#palQ")

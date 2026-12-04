@@ -5,6 +5,10 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Night style (4 Dec 2026)
+- Landing rebuilt section by section in the same style: hero with a copyable command, logo panel with a scroll cue,
+  an animated "lucky pick" film with pause, a four-layer "how it works" stack, three setup steps with terminal tabs,
+  feature cards, a numbered carousel, Compass's own test results, paraphrased research findings (no invented
+  testimonials or customers), benchmarks, an FAQ with show/hide answers, a closing definition and a full footer.
 - New look across the site: black background, animated character field and scramble-in headline on the landing
   page, floating navigation with a white call-to-action, white uppercase buttons, framed panels, an animated
   "lucky pick" illustration, big-number results and an FAQ.
