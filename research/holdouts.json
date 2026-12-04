@@ -77,6 +77,176 @@
         "diff": 0.007626190473883021,
         "p": 0.4763092269326683
       }
+    },
+    {
+      "type": "crosscheck",
+      "date": "2026-12-04",
+      "universeAsOf": "2026-12-04",
+      "span": "1999-03-31 \u2192 2026-12-03",
+      "forced": false,
+      "tries": 17,
+      "funds": 25,
+      "equalWeight": {
+        "sharpe": 0.4687866946625636,
+        "cagr": 0.07018684131322295,
+        "vol": 0.17897973311607585,
+        "maxDD": 0.5203665980903569
+      },
+      "results": {
+        "tbill-cash": {
+          "sharpe": 0.5736607800498091,
+          "cagr": 0.040868561111897295,
+          "vol": 0.07470435887567159,
+          "maxDD": 0.28411951424676596,
+          "verdict": "Likely overfit",
+          "score": 44,
+          "haircutSharpe": 0.38381695284076567
+        },
+        "no-overlay": {
+          "sharpe": 0.5550103533487122,
+          "cagr": 0.025144168520094157,
+          "vol": 0.04671430601215319,
+          "maxDD": 0.1993298631163377,
+          "verdict": "Likely overfit",
+          "score": 40,
+          "haircutSharpe": 0.3577686964296435
+        },
+        "carry": {
+          "sharpe": 0.5502615970528599,
+          "cagr": 0.03782056793801947,
+          "vol": 0.07221881412648577,
+          "maxDD": 0.3043785614383602,
+          "verdict": "Likely overfit",
+          "score": 39,
+          "haircutSharpe": 0.3510333387762292
+        },
+        "yang-zhang": {
+          "sharpe": 0.5259703400700653,
+          "cagr": 0.03711503312932818,
+          "vol": 0.07459256734652256,
+          "maxDD": 0.2945079407867639,
+          "verdict": "Likely overfit",
+          "score": 37,
+          "haircutSharpe": 0.3158372957038131
+        },
+        "weekly": {
+          "sharpe": 0.5258286333265438,
+          "cagr": 0.03567574697661291,
+          "vol": 0.07154564458401041,
+          "maxDD": 0.19660694061032558,
+          "verdict": "Likely overfit",
+          "score": 37,
+          "haircutSharpe": 0.3156278412621202
+        },
+        "champion": {
+          "sharpe": 0.524250152642711,
+          "cagr": 0.037046162339361643,
+          "vol": 0.07473017014506157,
+          "maxDD": 0.2949930294473364,
+          "verdict": "Likely overfit",
+          "score": 36,
+          "haircutSharpe": 0.3132935696199674
+        },
+        "kalman": {
+          "sharpe": 0.5174477408486551,
+          "cagr": 0.03654154081517169,
+          "vol": 0.07477798080394991,
+          "maxDD": 0.2802799503486427,
+          "verdict": "Likely overfit",
+          "score": 39,
+          "haircutSharpe": 0.3031625967235815
+        },
+        "linear-trend": {
+          "sharpe": 0.5060496251553216,
+          "cagr": 0.03646740562651951,
+          "vol": 0.07659877213747507,
+          "maxDD": 0.3518349225045684,
+          "verdict": "Likely overfit",
+          "score": 33,
+          "haircutSharpe": 0.28591133441985705
+        },
+        "xs-tilt": {
+          "sharpe": 0.5040953615320974,
+          "cagr": 0.03704314770200923,
+          "vol": 0.07824913729767147,
+          "maxDD": 0.3011066251074528,
+          "verdict": "Likely overfit",
+          "score": 34,
+          "haircutSharpe": 0.2829168263364009
+        },
+        "vol-12": {
+          "sharpe": 0.49390852075055663,
+          "cagr": 0.039267149795505274,
+          "vol": 0.0853881023103191,
+          "maxDD": 0.32650962359266666,
+          "verdict": "Likely overfit",
+          "score": 30,
+          "haircutSharpe": 0.2671190889538511
+        },
+        "slow-only": {
+          "sharpe": 0.4853654636133001,
+          "cagr": 0.03426957506776307,
+          "vol": 0.07528702020397815,
+          "maxDD": 0.2762947318997997,
+          "verdict": "Likely overfit",
+          "score": 27,
+          "haircutSharpe": 0.2536106742920563
+        },
+        "barbell": {
+          "sharpe": 0.4769759967464453,
+          "cagr": 0.03310751382429422,
+          "vol": 0.0740471221759098,
+          "maxDD": 0.30343748394372905,
+          "verdict": "Likely overfit",
+          "score": 29,
+          "haircutSharpe": 0.24009245074232619
+        },
+        "erc": {
+          "sharpe": 0.4728403214411228,
+          "cagr": 0.03382940644033261,
+          "vol": 0.07659118030513636,
+          "maxDD": 0.26238169104349096,
+          "verdict": "Likely overfit",
+          "score": 21,
+          "haircutSharpe": 0.2333292862505307
+        },
+        "regime": {
+          "sharpe": 0.4658901084601065,
+          "cagr": 0.0315101767781778,
+          "vol": 0.07220218780864598,
+          "maxDD": 0.3014144486698419,
+          "verdict": "Likely overfit",
+          "score": 33,
+          "haircutSharpe": 0.22180634846995012
+        },
+        "es-overlay": {
+          "sharpe": 0.4325670503700953,
+          "cagr": 0.0267937058228076,
+          "vol": 0.06620905711261557,
+          "maxDD": 0.28915612154117565,
+          "verdict": "Likely overfit",
+          "score": 17,
+          "haircutSharpe": 0.16327020869933057
+        },
+        "advanced": {
+          "sharpe": 0.3662809502663674,
+          "cagr": 0.02321371975044917,
+          "vol": 0.06923343809208261,
+          "maxDD": 0.29618112565503885,
+          "verdict": "Likely overfit",
+          "score": 13,
+          "haircutSharpe": 0.018767204877710542
+        },
+        "aggressive": {
+          "sharpe": 0.2824058418663987,
+          "cagr": 0.038789875667380125,
+          "vol": 0.22620887699646963,
+          "maxDD": 0.7687963202357002,
+          "verdict": "Likely overfit",
+          "score": 18,
+          "haircutSharpe": 0
+        }
+      }
     }
   ]
 }

@@ -5,6 +5,9 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- **Cross-market check recorded** (25 never-used funds, 1999–2026, 17 versions): champion Sharpe 0.52 vs equal weight
+  0.47 with a much smaller worst drop (30% vs 52%); T-bill cash best at 0.57; advanced 0.37 and aggressive 0.28 worst;
+  no version proven after correcting for 17 tries.
 - `npm run crosscheck`: one-shot test of all 17 versions on a pre-registered second universe of 25 never-used funds;
   version definitions shared with the paper record (`scripts/_books.mjs`). Paper record never books an unclosed day.
 - Fix: haircut Sharpe can no longer exceed the reported Sharpe or become infinite.
@@ -66,6 +69,7 @@ Notable changes, newest first.
   section, a full footer, and phone layouts for report and batch tables.
 
 ### Project
+- README rebuilt: banner, results-at-a-glance table, cross-market chart, flow diagram, collapsible reference sections.
 - README: "The math" section with every check's and the portfolio's equations in LaTeX.
 - University outreach plan with templates (docs/customers/OUTREACH_UNIVERSITIES.md).
 - Repository cut down to the checker, the algorithm and the startup docs.

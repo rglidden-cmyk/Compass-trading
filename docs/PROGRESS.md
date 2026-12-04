@@ -35,6 +35,10 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   0.64, SPY 0.53; CAGR 3.7% vs 7.5–9.0%; max drawdown 15.6% vs 40–55%. Crash protection yes, risk-adjusted edge no.
   Realised vol 6.4% vs 10% target; idle cash earned 0%. Next challenger to consider: idle cash in T-bills.
 
+- Cross-market check (real, founder's machine, 4 Dec ~08:48 PT): 25 never-used funds 1999–2026, 17 versions.
+  Champion 0.52 vs equal weight 0.47 (DD 30% vs 52%); T-bill cash 0.57 best; no-overlay 0.56; carry 0.55; advanced 0.37;
+  aggressive 0.28 (DD 77%). All 'Likely overfit' after 17 tries (haircut ≤ 0.38). One-shot; recorded.
+
 **Next:** the founder adds the ALPACA_KEY_ID / ALPACA_SECRET_KEY repository secrets so the GitHub Action books
 the record every weekday. After about
 6–12 months, the forward record can be checked by Compass Verify itself.
