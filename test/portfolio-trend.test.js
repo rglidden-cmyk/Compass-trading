@@ -125,3 +125,11 @@ test('ES overlay: fat-tailed crashes make it cut exposure; it never adds any', (
   for (let t = 0; t < n; t++) { assert.ok(gross(on.weights[t]) <= gross(off.weights[t]) + 0.02 + 1e-9); if (gross(on.weights[t]) < gross(off.weights[t]) - 0.02) lower++; }
   assert.ok(lower > 50, `days with lower exposure: ${lower}`);
 });
+
+test('cash option: idle cash earns the cash fund and nothing else changes', () => {
+  const s = universe(4), anyId = Object.keys(s)[0];
+  let c = 100; const cash = s[anyId].map((b) => ({ t: b.t, c: (c *= 1 + 0.04 / 252) }));
+  const a = trendPortfolio(s, { volTarget: 0.1 }), b = trendPortfolio(s, { volTarget: 0.1, cash });
+  assert.deepEqual(a.weights, b.weights);
+  assert.ok(b.curve.at(-1) > a.curve.at(-1));
+});

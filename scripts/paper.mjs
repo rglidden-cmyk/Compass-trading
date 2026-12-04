@@ -101,6 +101,9 @@ if (demo) { console.error('No real data (Alpaca keys missing). The paper record 
 // Never book a day on partial data: a missing asset would silently change every book's weights and returns.
 if (data.length < universe.symbols.length) { console.error(`Only ${data.length} of ${universe.symbols.length} symbols loaded; not booking on partial data. It will retry on the next run.`); process.exit(2); }
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
+// Cash fund for books that hold idle cash in T-bills. Not part of the universe or its all-symbols guard.
+const cashBars = (await fetchUniverse(['BIL'], { log: () => {} })).data.find((d) => d.symbol === 'BIL')?.bars ?? null;
+const cashCloseOn = (day) => { const b = cashBars?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 // Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 const today = series[Object.keys(series)[0]].at(-1).t.slice(0, 10);
@@ -134,6 +137,7 @@ const LATE_BOOKS = {
   barbell: { label: 'Challenger: barbell horizons, fast and slow signals without the medium ones (Etienne et al. 2025)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } } },
   'linear-trend': { label: 'Challenger: + linear-trend t-stat signal (Baltas & Kosowski 2013)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { lintrend: true } } },
   'yang-zhang': { label: 'Challenger: Yang-Zhang range-based volatility (Yang & Zhang 2000)', kind: 'trend', opt: { ...rec.champion ?? champ, model: { volEstimator: 'yz' } } },
+  'tbill-cash': { label: 'Champion with idle cash in T-bills (BIL) instead of 0%', kind: 'trend', cash: 'BIL', opt: { ...rec.champion ?? champ } },
   advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...rec.champion ?? champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
 };
 for (const [id, def] of Object.entries(LATE_BOOKS)) if (!rec.books[id]) { rec.books[id] = { ...def, since: today }; console.log(`Registered new challenger ${id} (judged from the next trading day).`); }
@@ -147,6 +151,7 @@ for (const [id, def] of Object.entries(rec.books)) {
     let gross = 0;
     for (const [sym, w] of Object.entries(prev.weights)) { const a = closeOn(sym, last.date), b = closeOn(sym, today); if (w && a && b) ret += w * (b / a - 1); gross += w; }
     if (gross > 1) ret -= (gross - 1) * FINANCING * years;
+    else if (def.cash) { const a = cashCloseOn(last.date), b = cashCloseOn(today); if (a && b) ret += (1 - gross) * (b / a - 1); }
   }
   let weights = def.kind === 'fixed' ? Object.fromEntries(Object.entries(def.weights).filter(([s]) => series[s])) : trendPortfolio(series, def.opt).weights.at(-1);
   weights = Object.fromEntries(Object.entries(weights).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));

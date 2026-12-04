@@ -164,11 +164,12 @@
         <label>Max drawdown % <input name="maxDrawdown" type="number" min="1" max="100" step="1" value="35" /></label>
         <label>Max overfitting % <input name="maxPbo" type="number" min="0" max="100" step="1" value="40" /></label>
         <label title="Applied to every strategy unless its file says otherwise.">Versions tried (each) <input name="trials" type="number" min="1" step="1" value="10" /></label>
+        <label title="For trade-log files: the starting balance used to turn profits into returns.">Account size (trade logs) <input name="accountSize" type="number" min="1" step="1" placeholder="100000" /></label>
       </form>
       <div class="drop" id="drop2">
         <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
         <p><strong>Drop strategy CSVs here</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
-        <p class="muted">Up to 200 strategies. Everything runs in your browser.</p>
+        <p class="muted">Up to 200 strategies: returns files or trade logs (MetaTrader, NinjaTrader, broker exports). Everything runs in your browser.</p>
         <input type="file" id="file2" accept=".csv,.txt,text/csv" multiple hidden />
       </div>
       <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button></div>

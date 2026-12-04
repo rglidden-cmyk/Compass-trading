@@ -155,3 +155,16 @@ test('challenge rules: trailing limits breach at least as often; consistency onl
   const z = challengeSizes(r);
   assert.ok(z[0].breach <= z.at(-1).breach && z[0].pass <= z.at(-1).pass);
 });
+
+test('batch: trade-log files are screened with the batch account size; returns files are unaffected', async () => {
+  const { verifyBatch } = await import('../verify.js');
+  const { readFileSync } = await import('node:fs');
+  const { sampleCsv } = await import('../ui/verify-samples.js');
+  const log = readFileSync(new URL('../examples/trade-log-mt5-simulated.csv', import.meta.url), 'utf8');
+  const r = verifyBatch([{ id: 'mt5', csv: log, meta: { accountSize: 50000 } }, { id: 'mt5-default', csv: log }, { id: 'returns', csv: sampleCsv('honest').csv }]);
+  const by = Object.fromEntries(r.rows.map((x) => [x.id, x.report]));
+  assert.equal(by.mt5.fromTrades.accountSize, 50000);
+  assert.equal(by['mt5-default'].fromTrades.assumedAccount, true);
+  assert.equal(by.returns.fromTrades, null);
+  assert.ok(by.mt5.ok && by.returns.ok);
+});

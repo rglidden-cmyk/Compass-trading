@@ -5,6 +5,9 @@ Notable changes, newest first.
 ## 2026-12-03
 
 ### Algorithm and evidence
+- **Backcast recorded** (1996–2018, one run): crash protection held (worst drop 15.6% vs 40–55%), but no
+  risk-adjusted edge (Sharpe 0.60 vs 60/40 0.59, p = 0.48). Shown on the website. New `tbill-cash` challenger and a
+  `cash` option so idle cash can earn a T-bill fund.
 - Research pass: barbell horizons, linear-trend t-stat signal and Yang-Zhang volatility as new challengers (with
   equations and tests); research roadmap with next steps (carry, regime allocation, turnover control).
 - Advanced options with equations and tests: Kalman-filter trend, equal-risk-contribution weights, expected-shortfall
@@ -28,6 +31,7 @@ Notable changes, newest first.
 - `npm run portfolio` reports significance against 60/40, year-by-year results and the worst-months check.
 
 ### Checker
+- Screen many accepts trade logs, with a batch account size and a "trade log" tag on those rows.
 - **Trade logs:** MetaTrader, NinjaTrader and broker exports (one row per closed trade) are detected and turned into
   daily returns on the account size you enter, with commission and swap included. Example file and tests added.
 - **Signed certificate page** (`report.html`): shareable verdict and key numbers (including haircut Sharpe and

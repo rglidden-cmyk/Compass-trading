@@ -256,6 +256,7 @@ function readThresholds() {
   return {
     thresholds: { minYears: n('minYears', 2), minScore: n('minScore', 60), minDsr: n('minDsr', 80) / 100, maxDrawdown: n('maxDrawdown', 35) / 100, maxPbo: n('maxPbo', 40) / 100 },
     trials: Math.max(1, Math.floor(n('trials', 10))),
+    accountSize: (() => { const v = Number(f.get('accountSize')); return Number.isFinite(v) && v > 0 ? v : undefined; })(),
   };
 }
 function batchHtml(res) {
@@ -263,18 +264,18 @@ function batchHtml(res) {
   if (sortKey) rows.sort(sortKey);
   return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. Click a column to sort; click a row for its full report.</span></p>
   <div class="tablewrap"><table class="sortable"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th class="n" data-sort="sharpe">OOS Sharpe</th><th class="n" data-sort="dsr">Deflated Sharpe</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge pass</th><th data-sort="pass">Your rules</th></tr></thead><tbody>
-  ${rows.map((r) => { const rep = r.report; const s = rep.stats || {}; return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}</td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${num(s.oosSharpe)}</td><td class="n">${pct(s.dsr, 0)}</td><td class="n">${pct(s.fullMaxDrawdown, 0)}</td><td class="n">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`; }).join('')}
+  ${rows.map((r) => { const rep = r.report; const s = rep.stats || {}; return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${rep.fromTrades ? ` <span class="tag" title="Read as a trade log: ${rep.fromTrades.trades} trades on a ${rep.fromTrades.accountSize.toLocaleString()} balance${rep.fromTrades.assumedAccount ? ' (assumed)' : ''}">trade log${rep.fromTrades.assumedAccount ? ', $100k assumed' : ''}</span>` : ''}</td><td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td><td class="n">${num(s.oosSharpe)}</td><td class="n">${pct(s.dsr, 0)}</td><td class="n">${pct(s.fullMaxDrawdown, 0)}</td><td class="n">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td></tr>`; }).join('')}
   </tbody></table></div>
   <div class="actions"><button type="button" data-bact="csv">Export results (.csv)</button></div>
   <div id="batchDetail"></div>`;
 }
 async function screenMany(items, source) {
   const out = $('#result2');
-  const { thresholds, trials } = readThresholds();
+  const { thresholds, trials, accountSize } = readThresholds();
   out.innerHTML = `<p class="muted">Screening ${items.length} strategies…</p>`;
   const t0 = performance.now();
   try {
-    lastBatch = await run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, ...(it.meta || {}) } })), thresholds });
+    lastBatch = await run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, accountSize, ...(it.meta || {}) } })), thresholds });
     sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
@@ -415,6 +416,15 @@ async function loadOwnRecord() {
       ${rows.map(([n, m, me]) => `<tr${me ? ' class="me"' : ''}><td>${n}</td><td class="n">${m.sharpe.toFixed(2)}</td><td class="n">${pc(m.cagr)}</td><td class="n">${pc(m.maxDD)}</td></tr>`).join('')}
       </tbody></table>
       <p class="muted small-note">Best risk-adjusted return and smallest drawdown of the four, not the highest raw return. One period can't rule out luck, which is why the forward record matters.</p></div>`;
+  }
+  const back = hold?.runs?.find((r) => r.type === 'backcast' && !r.forced);
+  if (back) {
+    const rows = [['Compass trend portfolio', back.results.portfolio, true], ['60/40', back.results['60/40']], ['Equal weight', back.results['equal weight']], ['SPY', back.results.SPY]].filter((x) => x[1]);
+    html += `<div class="own-card"><h3>Backcast ${esc(back.span.slice(0, 4))}–${esc(back.span.slice(-10, -6))} <span class="tag">Real data · never used to choose settings · run once</span></h3>
+      <table><thead><tr><th>Earlier decades</th><th class="n">Sharpe</th><th class="n">Return / yr</th><th class="n">Worst drop</th></tr></thead><tbody>
+      ${rows.map(([n, m, me]) => `<tr${me ? ' class="me"' : ''}><td>${n}</td><td class="n">${m.sharpe.toFixed(2)}</td><td class="n">${pc(m.cagr)}</td><td class="n">${pc(m.maxDD)}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="muted small-note">Crash protection held through 2000–02 and 2008 (worst drop about a third of the others'), but there was no risk-adjusted edge: its Sharpe matched 60/40${back.leadVs6040 ? ` (p = ${back.leadVs6040.p.toFixed(2)}, could be luck)` : ''} and returns were lower. The holdout's result did not carry over to these years.</p></div>`;
   }
   const E = paper?.entries || [];
   if (E.length > 1) {

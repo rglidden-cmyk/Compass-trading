@@ -63,6 +63,12 @@ const MODEL_CACHE = new WeakMap();
 export function trendPortfolio(series, opt = {}) {
   const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, xsTilt: 0, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
+  // Daily returns of the cash fund (p.cash: bars, not traded by the strategy), matched to the portfolio's dates.
+  let cashRet = null;
+  if (p.cash?.length) {
+    const cm = new Map(p.cash.map((b) => [String(b.t).slice(0, 10), b.c]));
+    let prev = null; cashRet = dates.map((d) => { const c = cm.get(String(d).slice(0, 10)); const r = c != null && prev != null ? c / prev - 1 : null; if (c != null) prev = c; return r; });
+  }
   const T = dates.length;
   // Per-asset models depend only on the bars and model settings, so they are cached across portfolio variants.
   const mkey = JSON.stringify({ vt: p.assetVolTarget, m: p.model || {} });
@@ -88,6 +94,8 @@ export function trendPortfolio(series, opt = {}) {
       for (const id of ids) { if (w[id] && R[id][t] != null) r += w[id] * R[id][t]; gross += w[id]; }
       // Borrowing above 100% invested (only possible when maxGross > 1) pays financing on the borrowed part.
       if (gross > 1) r -= (gross - 1) * p.financing / YEAR;
+      // Option: uninvested cash earns a cash fund's return (e.g. a T-bill ETF's bars), not 0%.
+      else if (cashRet && cashRet[t] != null) r += (1 - gross) * cashRet[t];
       eq *= 1 + r;
     }
     // 2. decide new weights at today's close (monthly), using data up to t only

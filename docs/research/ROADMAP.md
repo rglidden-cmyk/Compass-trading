@@ -15,6 +15,7 @@ on days after it was added, with every challenger counted as a try. The champion
 | Expected-shortfall overlay | Rockafellar & Uryasev (2000) | Challenger `es-overlay` |
 | Slow signals only | Studies finding short-horizon trend has weakened | Challenger `slow-only` (note: the barbell result above points the other way; the record will settle it) |
 | Cross-sectional momentum tilt, 12% vol, weekly rebalancing | Asness, Moskowitz & Pedersen (2013) and others | Challengers |
+| Idle cash in T-bills | Backcast: the portfolio sat partly in cash earning 0% while T-bills paid several percent | Challenger `tbill-cash`; `cash` option for research scripts |
 | Quarterly retrain | All data to date, 16 candidates | Automatic, as new challengers |
 
 ## Next, in order
