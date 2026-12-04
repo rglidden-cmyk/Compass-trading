@@ -3,7 +3,7 @@
 import { $, $$, esc, records, marketStatus } from './fmt.js';
 import { STRATEGIES } from './catalog.js';
 
-export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#4D8DFF" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#252D39" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#4D8DFF"/><path d="M12 12 14.1 12 12 20.8Z" fill="#49C6DC"/><circle cx="12" cy="12" r="1.4" fill="#090B0F" stroke="#F1F4F8" stroke-width=".8"/></svg>`;
+export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#B19FFF"/><circle cx="12" cy="12" r="1.4" fill="#000" stroke="#fff" stroke-width=".8"/></svg>`;
 
 export const PAGES = [
   { href: '/overview.html', label: 'Overview', key: 'overview', desc: 'Command center: markets, paper record, allocations' },
@@ -78,7 +78,7 @@ function wireSettings() {
       <p class="small-note" style="margin:8px 0 0">Saved in this browser only. There are no accounts.</p>`;
   };
   btn.addEventListener('click', () => { const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) render(); });
-  pop.addEventListener('change', (e) => { const s = settings(); if (e.target.id === 'sDense') s.dense = e.target.checked; if (e.target.id === 'sCalm') s.calm = e.target.checked; saveSettings(s); });
+  pop.addEventListener('change', (e) => { const s = settings(); if (e.target.id === 'sDense') s.dense = e.target.checked; if (e.target.id === 'sCalm') s.calm = e.target.checked; saveSettings(s); document.dispatchEvent(new CustomEvent('compass:settings', { detail: s })); });
   pop.addEventListener('click', (e) => { const b = e.target.closest('[data-ct]'); if (!b) return; const s = settings(); s.chartType = b.dataset.ct; saveSettings(s); render(); document.dispatchEvent(new CustomEvent('compass:settings', { detail: s })); });
   document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.pop-wrap')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
@@ -168,6 +168,7 @@ export function mountShell(active = '') {
   const pal = wirePalette();
   fillStatus();
   keyboardScrollers();
+  if (active) tilt('.catch, .quote, [data-tilt]');
   return pal;
 }
 
@@ -194,4 +195,22 @@ export function reveal(sel = '.reveal') {
   if (!('IntersectionObserver' in window) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { els.forEach((e) => e.classList.add('in')); return; }
   const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px' });
   els.forEach((e) => io.observe(e));
+}
+
+/** Cards lean toward a fine pointer with a moving spotlight (never on touch, never with reduced motion). Idempotent. */
+export function tilt(sel) {
+  if (!window.matchMedia?.('(pointer: fine)').matches) return;
+  const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+  $$(sel).forEach((el) => {
+    if (el.dataset.tilt === 'on') return; el.dataset.tilt = 'on'; el.classList.add('t3d');
+    let raf = 0, e = null;
+    const apply = () => {
+      raf = 0; if (!e || still()) return;
+      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`); el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      el.style.transform = `perspective(1000px) rotateX(${((0.5 - y) * 5).toFixed(2)}deg) rotateY(${((x - 0.5) * 7).toFixed(2)}deg) translateZ(4px)`;
+    };
+    el.addEventListener('pointermove', (ev) => { e = ev; if (!raf) raf = requestAnimationFrame(apply); });
+    el.addEventListener('pointerleave', () => { e = null; el.style.transform = ''; });
+  });
 }
