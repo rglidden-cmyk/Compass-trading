@@ -174,6 +174,7 @@ export function mountShell(active = '') {
   if (active) tilt('.catch, .quote, [data-tilt]');
   heading();
   footMarks();
+  pageBearing(active);
   return pal;
 }
 
@@ -253,4 +254,16 @@ function footMarks() {
   };
   addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
   upd();
+}
+
+/** App pages: each has its own bearing (Overview 000°, Strategies 072° …), shown as a needle beside the crumbs. */
+const PT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+function pageBearing(active) {
+  const i = PAGES.findIndex((p) => p.key === active), c = $('.page-head .crumbs');
+  if (i < 0 || !c || c.querySelector('.brg')) return;
+  const deg = i * 72;
+  const b = document.createElement('span'); b.className = 'brg'; b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = `<i></i>${String(deg).padStart(3, '0')}° ${PT[Math.round(deg / 45) % 8]}`;
+  b.querySelector('i').style.transform = `rotate(${deg}deg)`;
+  c.prepend(b);
 }

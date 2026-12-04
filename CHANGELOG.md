@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-04
 
+### Website: app pages share the personality
+- Every app page has its own bearing beside the breadcrumb (Overview 000° N, Strategies 072° E, Backtest 144° SE,
+  Evidence 216° SW, Screening 288° W), a larger light title, and the hero's beam and dot-screen glow behind the header.
+- Overview: without a price source, one honest panel names the ten markets and the keys that switch them on, instead
+  of ten empty tiles.
+
 ### Website: FAQ way forward, clearer benchmark
 - FAQ: a sticky "Still off course?" card beside the questions, with a needle that swings and settles, and links to
   the method and to GitHub issues.

@@ -1069,3 +1069,33 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 @media (max-width: 900px) { .mx-faq-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } .mx-faq-side { position: static; } }
 .mx-bench .mx-case .v { font-size: clamp(2.5rem, 4.4vw, 4.25rem); white-space: nowrap; }
 @media (max-width: 900px) { .mx-bench .mx-case .v { font-size: clamp(2.5rem, 11vw, 4.25rem); } }
+
+/* ---------- App pages: same personality as the landing page ---------- */
+.page > .page-head { position: relative; isolation: isolate; padding-top: 28px; padding-bottom: 28px; }
+.page > .page-head::before { content: ""; position: absolute; inset: -140px -50vw 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(160deg, transparent 40%, rgba(43,127,217,.16) 52%, rgba(120,199,255,.10) 57%, transparent 68%), radial-gradient(40% 80% at 85% 0%, rgba(255,147,103,.07), transparent 70%);
+  filter: blur(10px); }
+.page > .page-head::after { content: ""; position: absolute; inset: -140px -50vw 0; z-index: -1; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,.4) 0 .8px, transparent 1.2px) 0 0 / 7px 7px; -webkit-mask-image: radial-gradient(45% 90% at 78% 30%, #000, transparent 70%); mask-image: radial-gradient(45% 90% at 78% 30%, #000, transparent 70%); opacity: .25; }
+.page > .page-head h1 { font-size: clamp(2.25rem, 4vw, 3.5rem); font-weight: 300; letter-spacing: -.045em; line-height: 1.02; }
+.crumbs { display: flex; align-items: center; gap: 12px; }
+.crumbs .brg { display: inline-flex; align-items: center; gap: 8px; color: var(--violet); }
+.crumbs .brg i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--violet) 45%, transparent); position: relative; flex: none; }
+.crumbs .brg i::before { content: ""; position: absolute; left: 50%; top: 1px; transform: translateX(-50%); border: 2.5px solid transparent; border-bottom: 5px solid var(--peach); border-top: 0; }
+.crumbs .brg i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; border-radius: 50%; background: #fff; }
+.page { overflow-x: clip; }
+
+/* Overview: one honest panel when no price source is configured */
+.quotes.off { display: block; }
+.q-off { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; padding: 28px; border: 1px dashed rgba(255,255,255,.16); border-radius: var(--r4); background: radial-gradient(60% 120% at 0% 0%, rgba(43,127,217,.10), transparent 60%), #08090c; }
+.q-off h3 { font: 400 22px/1.2 var(--sans); letter-spacing: -.015em; margin: 4px 0 8px; }
+.q-off p { color: var(--muted); margin: 0 0 18px; max-width: 70ch; line-height: 1.6; }
+.q-off code { font: 500 .85em var(--mono); color: var(--text2); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+.q-off-dial svg { width: 48px; height: 48px; }
+.q-off-dial circle { fill: none; stroke: rgba(255,255,255,.25); }
+.q-off-dial .n { fill: var(--peach); opacity: .55; } .q-off-dial .s { fill: rgba(255,255,255,.35); }
+.q-off-dial svg g, .q-off-dial svg path { transform-origin: 24px 24px; }
+.q-off-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.q-off-l li { padding: 10px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; min-width: 0; }
+.q-off-l b { display: block; font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--text2); }
+.q-off-l span { display: block; margin-top: 6px; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .q-off-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } .q-off { grid-template-columns: minmax(0, 1fr); } }
