@@ -2,6 +2,7 @@
 // palette. Pages include <header class="top" id="top"></header> and <footer class="footer" id="foot"></footer>.
 import { $, $$, esc, records, marketStatus } from './fmt.js';
 import { STRATEGIES } from './catalog.js';
+import { mountCursor } from './cursor.js';
 
 export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#9FD7FF"/><circle cx="12" cy="12" r="1.4" fill="#000" stroke="#fff" stroke-width=".8"/></svg>`;
 
@@ -175,6 +176,7 @@ export function mountShell(active = '') {
   heading();
   footMarks();
   pageBearing(active);
+  mountCursor();
   return pal;
 }
 

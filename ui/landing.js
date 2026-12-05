@@ -7,10 +7,12 @@ import { $, $$, esc, num, pct, records, toast } from './fmt.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { parseReturnsCsv } from '../validate.js';
 import { challengeSizes, haircutSharpe } from '../stats.js';
+import { mountEras } from './eras.js';
 
 mountShell('');
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
+mountEras(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm'));
 const GLYPHS = '0123456789%$#+-=<>/\\()[]*~:.;';
 const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

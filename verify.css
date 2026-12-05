@@ -1278,3 +1278,93 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .nf-h em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); letter-spacing: -.02em; }
 .nf-p { margin: 18px auto 0; max-width: 46ch; color: var(--muted); font-size: 1.0625rem; line-height: 1.55; }
 .nf-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
+
+/* ---------- How money moves: a paper strip of hand-drawn plates ---------- */
+.mx-eras { --paper: #EDE3CE; --paper2: #F6F0E2; --inkc: #1d1a16; position: relative; margin-top: 140px; background: var(--paper); color: var(--inkc);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1  0 0 0 0 .08  0 0 0 0 .05  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.mx-eras::before, .mx-eras::after { content: ""; position: absolute; left: 0; right: 0; height: 16px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='16' preserveAspectRatio='none'%3E%3Cpath d='M0 16V7L11 8L23 3L35 10L47 6L58 3L65 4L73 10L85 6L94 4L104 6L110 6L119 7L126 9L133 4L140 10L147 5L153 3L160 6L167 5L175 8L182 6L189 6L198 7L204 8L213 5L220 7L226 8L234 3L240 7V16Z' fill='%23EDE3CE'/%3E%3C/svg%3E") 0 0 / 240px 16px repeat-x; }
+.mx-eras::before { top: -15px; }
+.mx-eras::after { bottom: -15px; transform: scaleY(-1); }
+.mx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.mx-eras-stick { padding: 96px 0 72px; user-select: none; }
+.mx-eras.pin .mx-eras-stick { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: 64px 0 40px; cursor: grab; }
+.mx-eras.dragging .mx-eras-stick { cursor: grabbing; }
+.mx-eras-track { display: flex; align-items: center; gap: 30px; scroll-padding-inline: 24px; padding: 18px max(24px, calc((100vw - 1312px) / 2)) 30px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--inkc) transparent; }
+.mx-eras.pin .mx-eras-track { overflow: visible; width: max-content; will-change: transform; }
+.mx-eras-track:focus-visible { outline: 2px solid var(--inkc); outline-offset: -4px; }
+.mx-eras-intro { flex: 0 0 min(460px, 84vw); padding-right: 20px; scroll-snap-align: start; }
+.mx-eras .mx-label { color: #5a5146; }
+.mx-eras .mx-label b { color: var(--inkc); border: 1.5px solid var(--inkc); padding: 2px 8px 1px; border-radius: 2px; transform: rotate(-2deg); display: inline-block; }
+.mx-eras-h { margin: 0; font-size: clamp(2.5rem, 5vw, 4.25rem); line-height: 1; font-weight: 400; letter-spacing: -.04em; color: var(--inkc); text-wrap: balance; }
+.mx-eras-h em { font-family: var(--serif); font-style: italic; letter-spacing: -.02em; position: relative; white-space: nowrap; }
+.mx-eras-h em::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: -.12em; height: .3em; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9c40-6 90-8 140-5 20 1 38 3 54 1M20 12c50-4 110-5 160-3' fill='none' stroke='%23E8774F' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.mx-eras-sub { margin: 22px 0 0; font-size: 1.0625rem; line-height: 1.6; color: #3f382f; max-width: 40ch; }
+.mx-eras-hint { display: flex; align-items: center; gap: 10px; margin: 28px 0 0; font: 500 var(--fs-sm) var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #5a5146; }
+.mx-eras-hint svg { width: 64px; height: 22px; color: #E8774F; }
+.plate { position: relative; flex: 0 0 300px; scroll-snap-align: center; background: var(--paper2); border: 1.5px solid var(--inkc); padding: 12px 16px 20px; transform: rotate(var(--r, 0deg)); box-shadow: 5px 6px 0 var(--inkc); transition: transform .35s cubic-bezier(.3,1.5,.5,1), box-shadow .35s; }
+.plate:hover, .plate:focus-within { transform: rotate(0deg) translateY(-6px); box-shadow: 8px 11px 0 var(--inkc); }
+.plate::before { content: ""; position: absolute; top: -9px; left: 50%; width: 54px; height: 18px; margin-left: -27px; background: rgba(232,119,79,.55); transform: rotate(calc(var(--r, 0deg) * -3)); }
+.plate svg { display: block; width: 100%; height: auto; border-bottom: 1px dashed rgba(29,26,22,.35); margin-bottom: 12px; overflow: visible; }
+.plate-y { margin: 0; font: italic 400 2.1rem/1 var(--serif); letter-spacing: -.02em; color: var(--inkc); }
+.plate-p { margin: 6px 0 0; font: 500 var(--fs-xs)/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #5a5146; }
+.plate h3 { margin: 12px 0 0; font-size: 1.1875rem; font-weight: 600; letter-spacing: -.015em; color: var(--inkc); }
+.plate-b { margin: 6px 0 0; font-size: .9375rem; line-height: 1.5; color: #3f382f; }
+.plate-link { display: inline-block; margin-top: 12px; color: var(--inkc); font-weight: 600; text-decoration-color: #E8774F; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.mx-eras-bar { display: flex; align-items: center; gap: 14px; width: min(1312px, calc(100vw - 48px)); margin: 8px auto 0; font: 500 var(--fs-xs) var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #5a5146; }
+.mx-eras-bar i { position: relative; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--inkc) 0 6px, transparent 6px 11px); }
+.mx-eras-bar i::after { content: ""; position: absolute; top: -6px; left: calc(var(--p, 0) * (100% - 14px)); width: 10px; height: 10px; border: 2px solid var(--inkc); border-radius: 50%; background: #E8774F; }
+/* Plates act out their moment on hover or keyboard focus */
+.plate .person .hd { transition: transform .25s ease-out; }
+.plate:hover .act-hammer, .plate:focus-within .act-hammer { animation: eraHammer .55s ease-in-out 2; }
+.plate:hover .act-wave, .plate:focus-within .act-wave { animation: eraWave .9s ease-in-out 2; }
+.plate:hover .act-wave2 { animation: eraWave .8s ease-in-out .2s 2 reverse; }
+.plate:hover .act-shake { animation: eraShake .3s ease-in-out 4; }
+.plate:hover .act-sway { animation: eraSway 1.6s ease-in-out 1; }
+.plate:hover .act-offer, .plate:focus-within .act-offer { animation: eraOffer .9s ease-in-out 1; }
+.plate:hover .act-type { animation: eraType .18s steps(2) 6; }
+.plate:hover .act-signal { animation: eraSignal .5s ease-in-out 3; }
+.plate:hover .act-bob { animation: eraBob 1.8s ease-in-out infinite; }
+.plate:hover .tape-ink { animation: eraTape .8s linear infinite; }
+.plate:hover .crt-rows { animation: eraBlink .35s steps(2) 4; }
+.plate .ping circle { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.plate:hover .ping circle, .plate:focus-within .ping circle { animation: eraPing 1.1s ease-out .5s 2; }
+.plate .blk { transition: transform .4s cubic-bezier(.3,1.6,.5,1); transform-box: fill-box; transform-origin: center; }
+.plate:hover .blk { transform: translateY(-4px) rotate(4deg); }
+.plate .lucky { stroke-dasharray: 160; stroke-dashoffset: 0; }
+.plate:hover .lucky { animation: eraDraw 1.4s ease-out 1; }
+@keyframes eraHammer { 50% { transform: rotate(38deg); } }
+@keyframes eraWave { 50% { transform: rotate(-9deg); } }
+@keyframes eraShake { 50% { transform: translateY(5px); } }
+@keyframes eraSway { 30% { transform: rotate(1.6deg); } 70% { transform: rotate(-1.2deg); } }
+@keyframes eraOffer { 50% { transform: translateX(5px) rotate(-3deg); } }
+@keyframes eraType { 50% { transform: translateY(1.5px); } }
+@keyframes eraSignal { 50% { transform: rotate(-14deg); } }
+@keyframes eraBob { 50% { transform: translateY(3px) rotate(-1deg); } }
+@keyframes eraTape { to { stroke-dashoffset: -14; } }
+@keyframes eraBlink { 50% { opacity: .3; } }
+@keyframes eraPing { 0% { opacity: .9; transform: scale(.5); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes eraDraw { from { stroke-dashoffset: 160; } }
+.calm .plate, .calm .plate:hover { transform: rotate(var(--r, 0deg)); }
+@media (prefers-reduced-motion: reduce) { .plate, .plate:hover { transition: none; transform: rotate(var(--r, 0deg)); } .plate * { animation: none !important; } }
+@media (max-width: 760px) { .mx-eras { margin-top: 100px; } .mx-eras-stick { padding: 72px 0 56px; } .plate { flex-basis: 78vw; } .mx-eras-intro { flex-basis: 84vw; } }
+
+/* ---------- Cursor compass and grain ---------- */
+.cx { position: fixed; left: 0; top: 0; z-index: 200; width: 0; height: 0; pointer-events: none; mix-blend-mode: difference; opacity: 0; transition: opacity .3s; }
+.cx.on { opacity: 1; }
+.cx::before { content: ""; position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 1.5px solid #fff; border-radius: 50%; transition: transform .28s cubic-bezier(.3,1.5,.5,1); }
+.cx i { position: absolute; left: -1.5px; top: -10px; width: 3px; height: 20px; transform: rotate(var(--a, 0deg)); transition: opacity .2s; }
+.cx i::before { content: ""; position: absolute; left: -1px; top: 0; border: 2.5px solid transparent; border-top: 0; border-bottom: 10px solid #fff; }
+.cx i::after { content: ""; position: absolute; left: .5px; top: 10px; width: 2px; height: 8px; background: rgba(255,255,255,.45); }
+.cx.big::before { transform: scale(1.75); }
+.cx.big i { opacity: .35; }
+.cx.press::before { transform: scale(.8); }
+.cx.big.press::before { transform: scale(1.4); }
+.mx-btn, .mx-pill, .mx-copy { transition-property: background, box-shadow, transform, translate, color, border-color; translate: 0 0; }
+body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-events: none; opacity: .05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .8 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media print { .cx, body.mx::after { display: none; } }
+/* Buttons press like a print block instead of glowing */
+.cta-white:hover, .btn.primary:hover, .mx-btn:hover, .mx-btn.ghost:hover { box-shadow: 3px 3px 0 var(--peach); }
+.cta-white:active, .btn.primary:active, .mx-btn:active { box-shadow: 0 0 0 var(--peach); transform: translate(2px, 2px); }

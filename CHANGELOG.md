@@ -4,6 +4,16 @@ Notable changes, newest first.
 
 ## 2026-12-05
 
+### Website: people, paper and a pointer that matters
+- New front-page section, "Money keeps changing shape": eleven hand-drawn plates on how trading, currency and payments
+  changed, from stamped coins in Lydia to phone payments in India and today's thousand-backtest afternoons, ending at
+  the problem Compass checks. Each plate has people drawn in a two-colour print style; their heads and eyes turn toward
+  the mouse, and hovering a plate makes it act out its moment. On wide screens the strip slides sideways as you scroll
+  and can be dragged; on phones it is a swipeable strip. Still with reduced motion.
+- A small compass now follows the mouse on every page: its needle swings the way you move and settles back to north;
+  it opens up over anything clickable. Buttons lean toward the pointer.
+- Less gloss: a light film grain over the site, and buttons press like a print block instead of glowing.
+
 ### Website: ready to share
 - Link previews: every page has Open Graph and Twitter card tags and a 1200×630 preview image (`og.jpg`), so a shared
   link shows the compass rose, the headline and the four verdicts.

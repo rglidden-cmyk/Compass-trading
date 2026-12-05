@@ -58,10 +58,12 @@ Six pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd
 searches pages, strategies, instruments, reports, chart layouts and docs. The look is pure black with hairline borders, one violet accent, self-hosted Geist and Geist Mono,
 a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a glowing
 character field, scramble-in headings, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
-"lucky pick" film, a pinned exploding four-layer stack, a typing terminal, live engine cards that run the real checks
+"lucky pick" film, a pinned exploding four-layer stack, a hand-drawn logbook of how trading, money and payments changed (its people look toward your mouse), a typing terminal, live engine cards that run the real checks
 on simulated samples, count-up results from the published records and a research marquee. Everything stops and stays
 readable with reduced motion (the OS setting or the site's own "Reduce motion"), and no page loads anything from a
 third-party host.
+
+<p align="center"><img src="docs/img/eras.png" alt="How money moves: hand-drawn plates of people trading, from stamped coins to paper money, a deal under a buttonwood tree and a stock ticker" width="100%"></p>
 
 <table>
 <tr><td><img src="docs/img/chart.png" alt="The night chart: a course from your backtest past Overfit Reef, Look-ahead Shoals, Survivorship Bank and Lucky Isle to a verdict"></td><td><img src="docs/img/how.png" alt="How it works: an exploded stack of four layers with connector lines to their descriptions"></td></tr>

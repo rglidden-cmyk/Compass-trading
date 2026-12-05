@@ -56,6 +56,20 @@ with sync_playwright() as p:
     assert t1 and t2 and t1 != t2, f"chart course did not respond to scroll: {t1} / {t2}"
     assert len(page.query_selector_all("#chartSvg .isl")) == 4 and len(page.query_selector_all("#chWps .wp")) == 4, "chart missing hazards or waypoints"
     assert page.query_selector("#chWps .wp.on"), "no waypoint reached after scrolling"
+    # The money logbook: eleven drawn plates; the strip slides sideways as the page scrolls and heads turn to the mouse.
+    assert len(page.query_selector_all("#eras .plate")) == 11, "logbook should have 11 plates"
+    assert len(page.query_selector_all("#eras .plate svg[role=img][aria-label]")) == 11, "every drawing needs a label"
+    page.evaluate("document.querySelector('#eras').scrollIntoView()"); page.wait_for_timeout(600)
+    if page.evaluate("document.querySelector('#eras').classList.contains('pin')"):
+        x1 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
+        page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(600)
+        x2 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
+        assert x2 < x1 - 100, f"logbook strip did not slide: {x1} -> {x2}"
+        page.mouse.move(5, 5); page.wait_for_timeout(300)
+        h1 = page.evaluate("[...document.querySelectorAll('#eras .hd')].map(h => h.getAttribute('transform')).join('|')")
+        page.mouse.move(1200, 800); page.wait_for_timeout(300)
+        h2 = page.evaluate("[...document.querySelectorAll('#eras .hd')].map(h => h.getAttribute('transform')).join('|')")
+        assert h1 != h2 and 'translate' in h2, "heads should follow the pointer"
     # The how-it-works stack explodes as its pinned section scrolls.
     page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
     g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
