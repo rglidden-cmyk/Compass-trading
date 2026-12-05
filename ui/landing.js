@@ -352,6 +352,30 @@ const onScroll = () => {
 addEventListener('scroll', () => { if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
 
+// ---------- 4. the verdict dial: an engraved instrument; the needle travels the scale as the section scrolls ----------
+(() => {
+  const svg = $('#dialSvg'), sec = $('#dial'); if (!svg) return;
+  const INK = '#EADFC8', cx = 220, cy = 250, R = 190, f1 = (v) => v.toFixed(1);
+  const pt = (deg, r) => { const a = ((deg - 90) * Math.PI) / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+  const arc = (a0, a1, r) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 0 1 ${f1(x1)} ${f1(y1)}`; };
+  // Four zones across -80°…80°, the verdicts Compass can give.
+  const Z = [[-80, -40, 'Likely overfit', '#FF6B5B'], [-40, 0, 'Unproven', '#FFB86B'], [0, 40, 'Promising', '#9FD7FF'], [40, 80, 'Verified', '#27C93F']];
+  let g = `<path d="${arc(-86, 86, R + 14)}" fill="none" stroke="${INK}" stroke-opacity=".35"/><path d="${arc(-86, 86, R - 46)}" fill="none" stroke="${INK}" stroke-opacity=".18"/>`;
+  Z.forEach(([a, b, , c]) => { g += `<path d="${arc(a + 0.8, b - 0.8, R - 14)}" fill="none" stroke="${c}" stroke-width="10" stroke-opacity=".55"/>`; });
+  for (let d = -80; d <= 80; d += 2) { const l = d % 20 === 0 ? 16 : d % 10 === 0 ? 10 : 5, [x0, y0] = pt(d, R + 4), [x1, y1] = pt(d, R + 4 - l); g += `<path d="M${f1(x0)} ${f1(y0)}L${f1(x1)} ${f1(y1)}" stroke="${INK}" stroke-opacity="${d % 20 === 0 ? '.8' : '.4'}"/>`; }
+  Z.forEach(([a, b, n]) => { const [x, y] = pt((a + b) / 2, R - 40); g += `<text x="${f1(x)}" y="${f1(y)}" class="dz">${n}</text>`; });
+  g += `<text x="${cx}" y="${cy + 52}" class="dt">THE VERDICT</text><text x="${f1(pt(-84, R + 30)[0])}" y="${cy + 4}" class="ds">luck</text><text x="${f1(pt(84, R + 30)[0])}" y="${cy + 4}" class="ds">skill</text>`;
+  g += `<g id="dialNeedle"><path d="M${cx} ${cy - R + 6}L${cx + 5} ${cy}L${cx - 5} ${cy}Z" fill="#FF9367"/><path d="M${cx} ${cy + 26}L${cx + 5} ${cy}L${cx - 5} ${cy}Z" fill="${INK}" fill-opacity=".6"/></g><circle cx="${cx}" cy="${cy}" r="9" fill="#0b0b0e" stroke="${INK}"/><circle cx="${cx}" cy="${cy}" r="3" fill="${INK}"/>`;
+  svg.innerHTML = g;
+  const nd = $('#dialNeedle');
+  let cur = -80, raf = 0, vis = false;
+  // Down the page the needle sweeps from "likely overfit" toward "verified", with a little instrument wobble.
+  const goal = () => (calm() ? 52 : -80 + clamp(viewProgress(sec) * 1.6 - 0.2) * 132);
+  const frame = () => { raf = 0; const gl = goal(), d = gl - cur; cur = calm() ? gl : cur + d * 0.08; nd.setAttribute('transform', `rotate(${f1(cur + Math.sin(performance.now() / 700) * (calm() ? 0 : 0.6))} ${cx} ${cy})`); if (vis && !document.hidden && !calm()) raf = requestAnimationFrame(frame); };
+  onView(sec, (v) => { vis = v; if (v && !raf) raf = requestAnimationFrame(frame); });
+  frame();
+})();
+
 // ---------- 5. the stack: four machined plates (file, scanner, 40 tries, verdict), pinned explode, connectors ----------
 (() => {
   let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

@@ -1245,3 +1245,20 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-q { padding-top: 40px; }
 .mx-zoo { width: 100%; box-sizing: border-box; text-align: left; }
 .mx-zoo-key { flex-wrap: wrap; row-gap: 6px; }
+
+/* "What Compass is": copy on the left, the engraved verdict dial on the right. */
+.mx-what { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.mx-what-copy { grid-column: 1; grid-row: 1; }
+.mx-dial { grid-column: 2; grid-row: 1; margin: 0; }
+.mx-dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mx-dial figcaption { margin-top: 10px; text-align: center; font: italic 400 .9375rem var(--serif); color: rgba(234,223,200,.6); }
+#dialSvg text { font-family: var(--serif); fill: var(--ink); text-anchor: middle; }
+#dialSvg .dz { font-size: 13px; font-style: italic; }
+#dialSvg .dn { font-family: var(--mono); font-size: 10px; fill-opacity: .55; }
+#dialSvg .dt { font-family: var(--mono); font-size: 11px; letter-spacing: .4em; fill-opacity: .7; }
+#dialSvg .ds { font-size: 12px; font-style: italic; fill-opacity: .5; }
+#dialNeedle { filter: drop-shadow(0 0 6px rgba(255,147,103,.55)); }
+.mx-big em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); }
+@media (max-width: 960px) { .mx-what { grid-template-columns: minmax(0, 1fr); } .mx-dial { grid-column: 1; grid-row: 2; max-width: 460px; width: 100%; justify-self: center; } }
+/* App page titles share the landing page's voice. */
+.page-head h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); letter-spacing: -.02em; }
