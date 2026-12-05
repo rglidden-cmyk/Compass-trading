@@ -1262,3 +1262,19 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 @media (max-width: 960px) { .mx-what { grid-template-columns: minmax(0, 1fr); } .mx-dial { grid-column: 1; grid-row: 2; max-width: 460px; width: 100%; justify-self: center; } }
 /* App page titles share the landing page's voice. */
 .page-head h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); letter-spacing: -.02em; }
+
+/* 404: off the chart */
+.nf { min-height: 100svh; display: grid; place-items: center; background: radial-gradient(60% 60% at 50% 40%, rgba(34,100,158,.22), transparent 70%), #000; }
+.nf-in { width: min(680px, 92vw); padding: 48px 0; text-align: center; }
+.nf-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-size: 1.125rem; font-weight: 500; margin-bottom: 36px; }
+.nf-brand svg { width: 28px; height: 28px; }
+.nf-chart { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 40px 90px rgba(0,0,0,.7), 0 0 60px rgba(80,160,230,.14); transform: rotate(-1deg); }
+.nf-chart text { font-family: var(--serif); fill: var(--ink); }
+.nf-isl { font-size: 13px; font-style: italic; text-anchor: middle; }
+.nf-lbl { font-size: 13px; font-style: italic; fill-opacity: .8; }
+.nf-q { font-size: 34px; font-style: italic; fill: #FF9367 !important; }
+.nf .mx-label { justify-content: center; margin-top: 44px; }
+.nf-h { margin: 12px 0 0; font-size: clamp(2.25rem, 6vw, 3.75rem); line-height: 1.02; font-weight: 300; letter-spacing: -.045em; color: #fff; }
+.nf-h em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); letter-spacing: -.02em; }
+.nf-p { margin: 18px auto 0; max-width: 46ch; color: var(--muted); font-size: 1.0625rem; line-height: 1.55; }
+.nf-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }

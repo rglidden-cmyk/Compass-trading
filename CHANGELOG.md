@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-05
 
+### Website: ready to share
+- Link previews: every page has Open Graph and Twitter card tags and a 1200×630 preview image (`og.jpg`), so a shared
+  link shows the compass rose, the headline and the four verdicts.
+- "Off the chart" 404 page: an engraved chart with a course that runs off the map, and the way back. Served by Vercel
+  and by the local server.
+- `robots.txt` (pages open to search engines, the API not).
+
 ### Algorithm: real-data exploration
 - `npm run explore` compares every algorithm version on real Tiingo prices up to the end of 2023, before the
   champion's holdout years, and writes nothing. Findings in docs/PROGRESS.md: the champion trails equal weight;
