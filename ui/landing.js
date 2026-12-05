@@ -669,22 +669,31 @@ if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es)
 // ---------- 9 + 11. results from the published records; numbers count up when they scroll into view ----------
 const rec = await records();
 const cases = [];
-if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`]); }
-if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`]); }
-if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`]); }
-const card = ([t, v, l, s], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
+if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`, ['Sharpe, higher is better', [['Compass', h.portfolio.sharpe, num(h.portfolio.sharpe)], ['Equal weight', h['equal weight'].sharpe, num(h['equal weight'].sharpe)]]]]); }
+if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`, ['Worst drop, smaller is better', [['Compass', b.portfolio.maxDD, `−${pct(b.portfolio.maxDD, 0)}`], ['60/40', b['60/40'].maxDD, `−${pct(b['60/40'].maxDD, 0)}`]]]]); }
+if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`, ['Sharpe, higher is better', [['Compass', c.results.champion.sharpe, num(c.results.champion.sharpe)], ['Equal weight', c.equalWeight.sharpe, num(c.equalWeight.sharpe)]]]]); }
+const cmpBars = (cmp) => { if (!cmp) return ''; const [cap, rows] = cmp, mx = Math.max(...rows.map((r) => Math.abs(r[1]))) || 1;
+  return `<div class="mx-cmp"><span class="cap">${esc(cap)}</span>${rows.map(([n, v, t], i) => `<div class="row${i ? '' : ' me'}"><span class="n">${esc(n)}</span><span class="tr"><i style="--w:${((Math.abs(v) / mx) * 100).toFixed(1)}%"></i></span><span class="t">${esc(t)}</span></div>`).join('')}</div>`; };
+const card = ([t, v, l, s, cmp], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${cmpBars(cmp)}${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
 $('#cases').innerHTML = cases.map((c) => card(c, true)).join('');
 const bench = [];
 if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); const avg = (k) => rec.zoo.rows.reduce((x, r) => x + r[k], 0) / rec.zoo.rows.length; bench.push(['Average rule', `${num(avg('sharpe'))} → ${num(avg('cut'))}`, `Sharpe of the ${rec.zoo.rows.length} rules on average, before and after the luck correction`]); }
 $('#bench').innerHTML = bench.map((c) => card(c, false)).join('');
+if (rec.zoo?.rows?.length) {
+  const rows = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe), top = Math.max(0.5, Math.ceil(Math.max(...rows.map((r) => r.sharpe)) * 4) / 4), X = (v) => `${((Math.max(0, v) / top) * 100).toFixed(2)}%`;
+  $('#zoo').innerHTML = rows.map((r, i) => `<li style="--d:${i * 70}"><span class="zn">${esc(r.name)}</span><span class="zt" style="--a:${X(r.cut)};--b:${X(r.sharpe)}"><i class="zl"></i><i class="zr"></i><i class="zc"></i></span><span class="zv"><span class="visually-hidden">Sharpe ${num(r.sharpe)} as reported, ${num(r.cut)} after counting ${rec.zoo.tries} tries</span><span aria-hidden="true">${num(r.sharpe)} <b>→ ${num(r.cut)}</b></span></span></li>`).join('');
+  $('#zooAx').innerHTML = `<span></span><span class="ax">${Array.from({ length: Math.round(top / 0.25) + 1 }, (_, k) => `<i style="--x:${X(k * 0.25)}">${num(k * 0.25)}</i>`).join('')}</span><span></span>`;
+  const zf = $('#zooFig');
+  if ('IntersectionObserver' in window && !calm()) { const zo = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { zo.disconnect(); setTimeout(() => zf.classList.add('fall'), 350); } }, { threshold: 0.35 }); zo.observe(zf); } else zf.classList.add('fall');
+}
 const nums = $$('.mx-case .v');
 if ('IntersectionObserver' in window && !calm()) {
   nums.forEach((el) => { el.dataset.final = el.dataset.v; });
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { countUp(e.target, e.target.dataset.final); io.unobserve(e.target); } }), { threshold: 0.6 });
   nums.forEach((el) => io.observe(el));
   const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
-  $$('#cases .rv, #bench .rv').forEach((el) => ro.observe(el));
-} else $$('#cases .rv, #bench .rv').forEach((el) => el.classList.add('in'));
+  $$('#cases .rv, #bench .rv, #zooFig').forEach((el) => ro.observe(el));
+} else $$('#cases .rv, #bench .rv, #zooFig').forEach((el) => el.classList.add('in'));
 tilt('.mx-case');
 if (rec.crosscheck) {
   const etfs = rec.crosscheck.funds + (rec.universe?.symbols?.length || 0);

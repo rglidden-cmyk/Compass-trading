@@ -2,6 +2,17 @@
 
 Notable changes, newest first.
 
+## 2026-12-05
+
+### Website: evidence you can see
+- Benchmarks: a before-and-after chart of all 15 textbook rules from the published strategy-zoo record. Each rule
+  starts where its backtest put it and slides to what is left after counting 15 tries; values and a text version
+  for screen readers on every row.
+- Record cards: each result now has a two-bar comparison from the same record (Compass against equal weight, or
+  against 60/40 for the worst drop).
+- Research findings are set like a journal: serif quotes with a hanging quotation mark.
+- Deployed to Vercel: `vercel.json` now says the site is static pages plus API functions with no build step.
+
 ## 2026-12-04
 
 ### Website: its own voice
