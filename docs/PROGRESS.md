@@ -4,6 +4,26 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-05: first real-data look at every version (training era only), public site
+
+- Site: deployed on Vercel (project `compass-trading`, team UPREP Hacks), public. Engraved verdict dial, zoo chart,
+  comparison bars (see CHANGELOG). Champion and `research/` unchanged.
+- New `npm run explore`: every trend version on the research universe with Tiingo prices, cut off at 2023-12-31 so
+  the champion's holdout years are never touched; each version judged as one of 17 tries vs equal weight. Writes
+  nothing. Tiingo's free plan allows about 50 symbols an hour, so one run per hour.
+- Result (REAL DATA, 1996-01-26 to 2023-12-29, 25 funds): champion Sharpe 0.56, 3.4%/yr, worst drop 15.6%; equal
+  weight 0.65, 9.1%/yr, 40.2%. core-satellite 0.67, 7.3%/yr, 32.9%. Every other version within about ±0.1 of the
+  champion (noise); all "likely overfit" against equal weight after counting 17 tries.
+- Diagnostics on core-satellite (training era, nothing chosen from them):
+  - Plateau, not a spike: core share 0.25 / 0.4 / 0.5 / 0.6 / 0.75 gives Sharpe 0.69 / 0.68 / 0.67 / 0.67 / 0.65.
+    The 0.5 pre-set stays; picking 0.25 after seeing this would be a fitted choice.
+  - Split halves: 1996–2009 champion 0.67, core-satellite 0.62, equal weight 0.58; 2010–2023 champion 0.37,
+    core-satellite 0.72, equal weight 0.73. So core-satellite behaves as a blend of the two, not as new skill.
+- Reading: the trend book's edge has faded since 2010 (Sharpe 0.37, 1.9%/yr), in line with published work on
+  weaker trend returns after 2009. The robust gain available from these settings is mixing in buy-and-hold, which
+  core-satellite does; it is already pre-registered and is judged on the forward paper record only.
+- Next: let the paper record judge core-satellite. Ideas tested here must be pre-registered before any one-shot run.
+
 ## 2026-12-04: core-and-satellite challenger, night-style site
 
 - Site rebuilt in the night style (see CHANGELOG). Champion and research records unchanged.

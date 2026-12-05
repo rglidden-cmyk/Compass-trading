@@ -22,6 +22,14 @@ async function quotes() {
   let snaps = {};
   if (ms.connected) { const q = await getJSON(`/api/market?fn=snapshots&symbols=${list.join(',')}`); if (q && !q.demo) for (const s of q.snapshots) snaps[s.symbol] = s; }
   $('#mktNote').textContent = ms.connected ? `Latest available prices from ${ms.provider}. Daily change is against the previous close.` : 'Market data is not connected on this server: no prices are shown rather than invented ones.';
+  if (!ms.connected) {
+    // One honest panel instead of ten empty tiles: what would be here, and how to switch it on.
+    $('#quotes').classList.add('off');
+    $('#quotes').innerHTML = `<div class="q-off"><div class="q-off-dial" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path class="n" d="M24 8 27 24h-6Z"/><path class="s" d="M24 40 21 24h6Z"/></svg></div>
+      <div><h3>No prices without a data source</h3><p>Compass never invents prices. Add <code>ALPACA_KEY_ID</code> and <code>ALPACA_SECRET_KEY</code> (or <code>TIINGO_API_KEY</code>) to <code>.env</code> and restart, and these ten markets fill in.</p>
+      <ul class="q-off-l">${list.map((x) => `<li><b>${x}</b><span>${esc(NAMES[x] || '')}</span></li>`).join('')}</ul></div></div>`;
+    return;
+  }
   $('#quotes').innerHTML = list.map((s) => {
     const q = snaps[s], ch = q?.price && q.prevClose ? q.price / q.prevClose - 1 : null;
     return `<div class="quote"><div class="q-s">${s}<span class="dot ${q ? 'on' : 'off'}" title="${q ? `Source: ${esc(ms.provider)}` : 'No data'}"></span></div>
@@ -78,7 +86,7 @@ $('#period').innerHTML = periods.map((k) => `<button type="button" data-k="${k}"
 $('#period').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; $$('#period button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); perf(b.dataset.k); });
 
 // ---------- allocation ----------
-const COLORS = ['#B19FFF', '#FF9367', '#2FD27A', '#E8B45B', '#7DCFFF', '#F59ECF', '#7AA2F7', '#9ECE6A', '#FF9E64', '#73DACA', '#BB9AF7', '#E0AF68', '#7DCFFF', '#C0CAF5'];
+const COLORS = ['#9FD7FF', '#FF9367', '#2FD27A', '#E8B45B', '#7DCFFF', '#F59ECF', '#7AA2F7', '#9ECE6A', '#FF9E64', '#73DACA', '#9AD0F7', '#E0AF68', '#7DCFFF', '#C0CAF5'];
 let riskCache = null;
 async function riskContrib(w) {
   if (riskCache) return riskCache;

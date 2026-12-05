@@ -52,7 +52,7 @@ function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log 
   const yrs = []; let ly = null; dates.forEach((d, i) => { const y = d.slice(0, 4); if (y !== ly) { if (ly) yrs.push([i, y]); ly = y; } });
   const pathOf = (vals2) => { let p = '', on = false; vals2.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return p; };
   host.innerHTML = `<div style="position:relative"><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}">
-    ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(177,159,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/><text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)">IN-SAMPLE</text>` : ''}
+    ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(159,215,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/><text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)">IN-SAMPLE</text>` : ''}
     ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="10" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(log ? Math.exp(t) : t))}</text>`).join('')}
     ${zero != null ? `<line x1="${L}" x2="${R}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)"/>` : ''}
     ${yrs.filter((_, i) => yrs.length < 12 || i % 2 === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
@@ -83,6 +83,7 @@ $('#cfg').addEventListener('submit', async (e) => {
   if (!ms.connected && !e.submitter?.dataset.sim && !$('#cfg').dataset.sim) {
     $('#out').innerHTML = `<div class="card"><div class="unavail" style="min-height:360px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><strong>Market data is not connected on this server</strong><p>${esc(ms.reason || '')}</p><p>You can check the workflow on SIMULATED bars. Results on simulated data describe nothing real.</p><button type="button" class="btn sm" id="simRun">Run on SIMULATED data</button></div></div>`;
     $('#simRun').addEventListener('click', () => { $('#cfg').dataset.sim = '1'; $('#cfg').requestSubmit(); });
+
     return;
   }
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench');
@@ -167,3 +168,5 @@ function heatmap(months, years, annual) {
 }
 if (params.get('run') || params.get('v')) { /* a deep link selects the version; running stays a click so data isn't fetched unasked */ }
 window.__pageReady = true;
+
+document.getElementById('emptyRun')?.addEventListener('click', () => document.getElementById('cfg').requestSubmit());

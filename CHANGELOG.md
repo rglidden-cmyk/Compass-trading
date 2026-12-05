@@ -2,7 +2,91 @@
 
 Notable changes, newest first.
 
+## 2026-12-05
+
+### Website: ready to share
+- Link previews: every page has Open Graph and Twitter card tags and a 1200×630 preview image (`og.jpg`), so a shared
+  link shows the compass rose, the headline and the four verdicts.
+- "Off the chart" 404 page: an engraved chart with a course that runs off the map, and the way back. Served by Vercel
+  and by the local server.
+- `robots.txt` (pages open to search engines, the API not).
+
+### Algorithm: real-data exploration
+- `npm run explore` compares every algorithm version on real Tiingo prices up to the end of 2023, before the
+  champion's holdout years, and writes nothing. Findings in docs/PROGRESS.md: the champion trails equal weight;
+  core-and-satellite is the only clear gain, sits on a plateau, and behaves as a blend rather than new skill.
+
+### Website: verdict dial, public deployment
+- "What Compass is" gains an engraved verdict dial; app page titles take the serif accent.
+- The Vercel deployment is public.
+
+### Website: evidence you can see
+- Benchmarks: a before-and-after chart of all 15 textbook rules from the published strategy-zoo record. Each rule
+  starts where its backtest put it and slides to what is left after counting 15 tries; values and a text version
+  for screen readers on every row.
+- Record cards: each result now has a two-bar comparison from the same record (Compass against equal weight, or
+  against 60/40 for the worst drop).
+- Research findings are set like a journal: serif quotes with a hanging quotation mark.
+- Deployed to Vercel: `vercel.json` now says the site is static pages plus API functions with no build step.
+
 ## 2026-12-04
+
+### Website: its own voice
+- The metal emblem showcase is replaced by an engraved night chart: "The Backtest Passage". Scrolling plots a course
+  from your backtest past Overfit Reef, Look-ahead Shoals, Survivorship Bank and Lucky Isle, through four waypoints
+  (data checked, look-ahead cleared, luck counted, verdict) to a lighthouse. Labelled illustration, not to scale.
+- Headings move to sentence case with the turn of each line in a lamplit italic serif ("Backtests that tell
+  *the truth.*"). The scramble-in effect now keeps those accents.
+- The closing dictionary card is replaced by a ruled paper "Log of the passage" with today's date, blank lines for
+  your strategy's numbers and an UNCHECKED stamp.
+- Each part now has its own look: night beam and report card, engraved chart, machined plates, paper log.
+
+### Website: How It Works rebuilt
+- The four layers are now machined plates with real thickness, and each one shows its own job: the returns file with a
+  live cursor, a scanner sweeping a grid of daily returns with three problem days flagged, a fan of 40 tries with the
+  lucky best one lit and pulled back to the luck level, and the metal compass verdict on top. All illustration.
+- Title on top, layer cards alternate left and right with side-aware connectors; single column on phones. Scanner and
+  cursor stop under reduced motion and calm mode.
+
+### Website: app pages share the personality
+- Every app page has its own bearing beside the breadcrumb (Overview 000° N, Strategies 072° E, Backtest 144° SE,
+  Evidence 216° SW, Screening 288° W), a larger light title, and the hero's beam and dot-screen glow behind the header.
+- Overview: without a price source, one honest panel names the ten markets and the keys that switch them on, instead
+  of ten empty tiles.
+
+### Website: FAQ way forward, clearer benchmark
+- FAQ: a sticky "Still off course?" card beside the questions, with a needle that swings and settles, and links to
+  the method and to GitHub issues.
+- Benchmarks: the third card shows the 15 rules' average Sharpe before and after the luck correction (0.68 → 0.06,
+  from research/zoo.json) instead of a median share; card numbers scale so they never overflow.
+
+### Website: its own personality (navigation, true north)
+- New palette: night-sea blue with the peach kept as a dusk accent (every violet hue shifted to blue; contrast
+  re-checked by the axe audit). The hero beam, glows, 3D stack and charts follow it.
+- Section labels are compass bearings (000° N, 036° NE … 324° NW), each with a small needle pointing that way.
+- The top bar shows a heading: a needle and a 000°–360° readout that turn as you scroll, on every page.
+- The final section stands on a compass rose with a slow sweep; its kicker reads "( Set a heading )".
+- Every footer has a compass tape that slides with the page, and the wordmark is COMPASS with a turning needle for
+  the O.
+- README screenshots regenerated.
+
+### Website: light, depth and a closing wordmark
+- Hero: the character field is now lit by a slowly swaying diagonal beam (violet into pink) over a soft blurred band,
+  with a dark scrim keeping the copy readable; the pointer only nudges the light.
+- A dot-screen glow (violet and peach, lit from below) sits behind the setup terminal, the engine cards and the
+  results.
+- The final call to action stands in a receding grid corridor that drifts forward (still with reduced motion).
+- Every page ends with a giant Compass wordmark over the same glow. Our own name, type (Geist) and colours; nothing
+  copied from other sites.
+
+### Website: live report in the hero
+- The landing hero now has a report card that runs the real engine (in a Web Worker) on the four SIMULATED
+  samples: score ring, verdict, equity curve, Sharpe before and after the tries, worst drop, and four checks (data,
+  look-ahead, luck, tail risk). It rotates every 6.5 s while visible, stops on hover, focus or a chosen sample, has a
+  pause button, and stays still with reduced motion. On phones it stacks below the copy, with a scrim behind the text.
+- Benchmarks get a third card (median share of Sharpe removed by the luck correction, from `research/zoo.json`).
+  The screening card runs its 30 simulated applicants when it scrolls into view; the luck slider starts at 20 tries.
+- Backtest page: the empty state previews the layout of a result (no numbers) with a run button.
 
 ### Algorithm: core-and-satellite challenger
 - New `core` option in `portfolio-trend.js` (off by default; the champion's output is unchanged) and a new

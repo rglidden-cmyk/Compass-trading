@@ -36,19 +36,26 @@ with sync_playwright() as p:
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
-    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests That Tell The Truth.'", 5000)
+    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests that tell the truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
+    # Hero report card: the real engine on simulated samples; choosing a sample pauses the rotation.
+    wait(page, "document.querySelector('#hvVerdict').textContent === 'Verified'", 15000)
+    page.click("#hvTabs [data-s=overfit]")
+    wait(page, "document.querySelector('#hvVerdict').textContent === 'Likely overfit'", 15000)
+    assert page.get_attribute("#hvPause", "aria-pressed") == "true", "choosing a sample should pause the rotation"
+    assert "fail" in page.get_attribute("#hvChecks li:nth-child(3)", "class"), "luck check should fail for the best of 40"
     assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
     page.click(".mx-show"); page.wait_for_timeout(500); assert page.is_visible("#a1")
     page.click(".mx-fq:nth-child(2) .mx-show"); page.wait_for_timeout(500)
     assert page.is_visible("#a2") and page.is_hidden("#a1"), "FAQ: one answer open at a time"
-    # Compass tile turns as the page scrolls through its pinned section.
+    # The night chart plots its course as the page scrolls through its pinned section.
     page.evaluate("document.querySelector('#tileSec').scrollIntoView()"); page.wait_for_timeout(900)
-    t1 = page.evaluate("document.querySelector('#tile').style.transform")
-    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1200)
-    t2 = page.evaluate("document.querySelector('#tile').style.transform")
-    assert t1 and t2 and t1 != t2, f"tile did not respond to scroll: {t1} / {t2}"
-    assert page.query_selector("#tile .cmp-face svg") and len(page.query_selector_all("#tile .cmp-slice")) > 4, "tile has no face or thickness"
+    t1 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
+    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1500)
+    t2 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
+    assert t1 and t2 and t1 != t2, f"chart course did not respond to scroll: {t1} / {t2}"
+    assert len(page.query_selector_all("#chartSvg .isl")) == 4 and len(page.query_selector_all("#chWps .wp")) == 4, "chart missing hazards or waypoints"
+    assert page.query_selector("#chWps .wp.on"), "no waypoint reached after scrolling"
     # The how-it-works stack explodes as its pinned section scrolls.
     page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
     g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
@@ -103,7 +110,8 @@ with sync_playwright() as p:
 
     # Backtest: unavailable without data; the simulated run reports in- and out-of-sample separately.
     page.goto(BASE + "/backtest.html?v=champion", wait_until="networkidle"); wait(page, "window.__pageReady === true")
-    page.click("#runBtn"); page.wait_for_selector("#simRun"); page.click("#simRun")
+    assert page.is_visible("#emptyRun"), "backtest empty state has a run button"
+    page.click("#emptyRun"); page.wait_for_selector("#simRun"); page.click("#simRun")
     page.wait_for_selector("#cEq svg", timeout=60000)
     t = page.inner_text("#out")
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
