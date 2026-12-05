@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-05
 
+### Algorithm: real-data exploration
+- `npm run explore` compares every algorithm version on real Tiingo prices up to the end of 2023, before the
+  champion's holdout years, and writes nothing. Findings in docs/PROGRESS.md: the champion trails equal weight;
+  core-and-satellite is the only clear gain, sits on a plateau, and behaves as a blend rather than new skill.
+
+### Website: verdict dial, public deployment
+- "What Compass is" gains an engraved verdict dial; app page titles take the serif accent.
+- The Vercel deployment is public.
+
 ### Website: evidence you can see
 - Benchmarks: a before-and-after chart of all 15 textbook rules from the published strategy-zoo record. Each rule
   starts where its backtest put it and slides to what is left after counting 15 tries; values and a text version
