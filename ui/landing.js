@@ -412,7 +412,7 @@ onScroll();
 })();
 const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-body');
 buildTile(slabTile, 'b', 10);
-const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null;
+const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null, lastStackKey = '';
 const pinned = () => getComputedStyle($('.mx-how-stick')).position === 'sticky';
 const drawWires = () => {
   if (getComputedStyle(wires).display === 'none') return;
@@ -433,32 +433,64 @@ const stackFrame = () => {
   const goal = { gap: 8 + p * 32, lx: still ? 0 : stackLean.x, ly: still ? 0 : stackLean.y };
   let moving = false;
   for (const k of Object.keys(goal)) { const d = goal[k] - stackState[k]; stackState[k] += still ? d : d * 0.1; if (Math.abs(d) > 0.01) moving = true; }
-  stack.style.setProperty('--gap', `${stackState.gap.toFixed(2)}px`);
-  stack.style.setProperty('--rz', `${(-42 + stackState.lx * 22).toFixed(2)}deg`);
-  stack.style.setProperty('--rx', `${(58 - stackState.ly * 14).toFixed(2)}deg`);
-  light(slabTile, 20 - stackState.ly * 14, -20 + stackState.lx * 30);
-  drawWires();
+  const key = `${stackState.gap.toFixed(2)}|${stackState.lx.toFixed(3)}|${stackState.ly.toFixed(3)}`;
+  if (key !== lastStackKey) { // only touch styles and wires when something actually moved
+    lastStackKey = key;
+    stack.style.setProperty('--gap', `${stackState.gap.toFixed(2)}px`);
+    stack.style.setProperty('--rz', `${(-42 + stackState.lx * 22).toFixed(2)}deg`);
+    stack.style.setProperty('--rx', `${(58 - stackState.ly * 14).toFixed(2)}deg`);
+    light(slabTile, 20 - stackState.ly * 14, -20 + stackState.lx * 30);
+    drawWires();
+  }
   if (!still && moving && howVisible && !document.hidden) sraf = requestAnimationFrame(stackFrame);
 };
 const kickStack = () => { if (!sraf) sraf = requestAnimationFrame(stackFrame); };
 onView(how, (v) => { howVisible = v; if (v) kickStack(); });
 addEventListener('scroll', () => { if (howVisible) kickStack(); }, { passive: true });
-addEventListener('resize', kickStack);
-document.addEventListener('compass:settings', kickStack);
+addEventListener('resize', () => { lastStackKey = ''; kickStack(); });
+document.addEventListener('compass:settings', () => { lastStackKey = ''; kickStack(); });
 if (fine) {
   how.addEventListener('pointermove', (e) => { const r = stack.getBoundingClientRect(); stackLean = { x: clamp((e.clientX - r.left) / r.width - 0.5, -0.6, 0.6), y: clamp((e.clientY - r.top) / r.height - 0.5, -0.6, 0.6) }; kickStack(); });
   how.addEventListener('pointerleave', () => { stackLean = { x: 0, y: 0 }; kickStack(); });
 }
 stackFrame();
+// Keep the connector lines attached while a slab glides in or out (its lift is a CSS transition).
+let wireUntil = 0, wraf = 0;
+const followWires = () => {
+  wireUntil = performance.now() + 420;
+  if (!wraf) { const step = () => { drawWires(); wraf = performance.now() < wireUntil ? requestAnimationFrame(step) : 0; }; wraf = requestAnimationFrame(step); }
+};
 // Hover or focus a layer card to lift its slab out of the stack and dim the rest (and the other way round).
 const hot = (k) => {
   hotKey = k;
   $$('.slab', stack).forEach((x) => x.classList.toggle('hot', !!k && x.dataset.k === k)); stack.classList.toggle('focus', !!k);
   $$('#layers li').forEach((li) => li.classList.toggle('hot', !!k && li.dataset.k === k)); $('#layers').classList.toggle('focus', !!k);
-  drawWires(); setTimeout(drawWires, 320);
+  followWires();
 };
 $$('#layers li').forEach((li) => { li.tabIndex = 0; ['pointerenter', 'focus'].forEach((ev) => li.addEventListener(ev, () => hot(li.dataset.k))); ['pointerleave', 'blur'].forEach((ev) => li.addEventListener(ev, () => hot(null))); });
-$$('.slab', stack).forEach((el) => { el.addEventListener('pointerenter', () => hot(el.dataset.k)); el.addEventListener('pointerleave', () => hot(null)); });
+// Pointing at the stack: the slabs themselves ignore the pointer (a lifted slab would slide out from under it and
+// drop the hover, then fall back and catch it again: a flicker). Instead, pick the slab nearest the pointer using
+// where the slabs sit before anything is lifted, and only switch when another slab is clearly closer.
+let rest = null;
+const measureRest = () => {
+  const lifted = $$('.slab.hot', stack); lifted.forEach((x) => x.classList.remove('hot'));
+  rest = $$('.slab', stack).map((el) => { const r = el.getBoundingClientRect(); return { k: el.dataset.k, cy: r.top + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+  lifted.forEach((x) => x.classList.add('hot'));
+};
+stack.addEventListener('pointerenter', () => { if (!hotKey) measureRest(); });
+const pointAt = (e) => {
+  if (!rest) measureRest();
+  const inside = rest.some((o) => e.clientX >= o.l && e.clientX <= o.r && e.clientY >= o.t - 30 && e.clientY <= o.b);
+  if (!inside) { if (hotKey) hot(null); return; }
+  const dist = (o) => Math.abs(e.clientY - o.cy);
+  const best = rest.reduce((a, o) => (dist(o) < dist(a) ? o : a));
+  const cur = rest.find((o) => o.k === hotKey);
+  if (best.k !== hotKey && (!cur || dist(cur) - dist(best) > 10)) hot(best.k);
+};
+stack.addEventListener('pointermove', pointAt);
+stack.addEventListener('pointerdown', (e) => { rest = null; if (!hotKey) measureRest(); pointAt(e); });
+stack.addEventListener('pointerleave', () => { hot(null); rest = null; });
+addEventListener('scroll', () => { rest = null; }, { passive: true });
 
 // ---------- 6. three steps: tabs over a typing terminal ----------
 const STEPS = [

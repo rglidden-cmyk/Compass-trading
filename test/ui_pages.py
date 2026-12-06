@@ -76,6 +76,14 @@ with sync_playwright() as p:
     page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(1500)
     g2 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
     assert g2 > g1 + 10, f"stack did not explode: {g1} -> {g2}"
+    # Pointing at a layer lifts it, and a resting pointer must not make it flicker on and off.
+    page.wait_for_timeout(800)
+    bx = page.evaluate("(() => { const r = document.querySelector('.slab.s3').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+    page.mouse.move(bx[0], bx[1], steps=4); page.wait_for_timeout(400)
+    assert page.query_selector(".slab.hot"), "pointing at the stack should lift a layer"
+    page.evaluate("window.__flips = 0; new MutationObserver((m) => { window.__flips += m.length; }).observe(document.getElementById('stack'), { attributes: true, subtree: true, attributeFilter: ['class'] })")
+    page.wait_for_timeout(1500)
+    assert page.evaluate("window.__flips") == 0, "a lifted layer flickers under a resting pointer"
     assert len(page.query_selector_all("#wires path")) == 4, "connector lines missing"
     page.hover("#layers li.c3"); assert "hot" in page.get_attribute(".slab.s3", "class")
     # Film scrubber moves the 'now' line and pauses the film.

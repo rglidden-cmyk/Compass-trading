@@ -1368,3 +1368,7 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 /* Buttons press like a print block instead of glowing */
 .cta-white:hover, .btn.primary:hover, .mx-btn:hover, .mx-btn.ghost:hover { box-shadow: 3px 3px 0 var(--peach); }
 .cta-white:active, .btn.primary:active, .mx-btn:active { box-shadow: 0 0 0 var(--peach); transform: translate(2px, 2px); }
+
+/* How it works: the stack, not each moving slab, decides which layer is pointed at (see landing.js) */
+.mx-stack .slab { pointer-events: none; }
+.mx-stack { cursor: pointer; }

@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-05
 
+### Website: How it works, steadier
+- Fixed a flicker: pointing at a layer lifted it out from under the pointer, which dropped the hover, so it fell back
+  and lifted again, many times a second. The stack now picks the nearest layer from where the layers rest, and only
+  switches when another is clearly closer. Tapping a layer on a phone still lifts it.
+- The connector lines follow a layer as it glides out, instead of jumping once it lands, and the stack no longer
+  restyles itself on frames where nothing moved. A browser test guards against the flicker.
+
 ### Website: people, paper and a pointer that matters
 - New front-page section, "Money keeps changing shape": eleven hand-drawn plates on how trading, currency and payments
   changed, from stamped coins in Lydia to phone payments in India and today's thousand-backtest afternoons, ending at
