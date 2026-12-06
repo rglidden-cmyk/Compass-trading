@@ -26,8 +26,8 @@ async function quotes() {
     // One honest panel instead of ten empty tiles: what would be here, and how to switch it on.
     $('#quotes').classList.add('off');
     $('#quotes').innerHTML = `<div class="q-off"><div class="q-off-dial" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path class="n" d="M24 8 27 24h-6Z"/><path class="s" d="M24 40 21 24h6Z"/></svg></div>
-      <div><h3>No prices without a data source</h3><p>Compass never invents prices. Add <code>ALPACA_KEY_ID</code> and <code>ALPACA_SECRET_KEY</code> (or <code>TIINGO_API_KEY</code>) to <code>.env</code> and restart, and these ten markets fill in.</p>
-      <ul class="q-off-l">${list.map((x) => `<li><b>${x}</b><span>${esc(NAMES[x] || '')}</span></li>`).join('')}</ul></div></div>`;
+      <div><h3>No live prices on this site</h3><p>Compass never invents prices. Run it on your own machine with a data key in <code>.env</code> (Alpaca or Tiingo) and these markets fill in. Everything below comes from the published records.</p>
+      <ul class="q-off-l">${list.map((x) => `<li title="${esc(NAMES[x] || '')}"><b>${x}</b><span class="visually-hidden"> ${esc(NAMES[x] || '')}</span></li>`).join('')}</ul></div></div>`;
     return;
   }
   $('#quotes').innerHTML = list.map((s) => {

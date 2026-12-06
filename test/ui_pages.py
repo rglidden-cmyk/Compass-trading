@@ -130,15 +130,26 @@ with sync_playwright() as p:
     assert len(page.query_selector_all("#zoo .zrow")) == 15
     assert page.query_selector("#paper .era.fwd"), "forward record not marked as forward"
 
-    # Backtest: unavailable without data; the simulated run reports in- and out-of-sample separately.
+    # Backtest without market data: says up front that a run uses SIMULATED prices made in the browser (so it works
+    # on a deployment with no data service), and reports in- and out-of-sample separately.
     page.goto(BASE + "/backtest.html?v=champion", wait_until="networkidle"); wait(page, "window.__pageReady === true")
     assert page.is_visible("#emptyRun"), "backtest empty state has a run button"
-    page.click("#emptyRun"); page.wait_for_selector("#simRun"); page.click("#simRun")
+    assert "simulated" in page.inner_text(".bt-empty-in").lower(), "empty state should say runs use simulated prices"
+    page.click("#emptyRun")
     page.wait_for_selector("#cEq svg", timeout=60000)
     t = page.inner_text("#out")
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
         assert s.lower() in t.lower(), f"backtest missing {s}"
     page.screenshot(path=f"{OUT}/page_backtest_run.png", full_page=False)
+
+    # Screening report: a growth-and-drawdown chart drawn from the checked returns, with the holdout shaded and a hover readout.
+    page.goto(BASE + "/screen.html", wait_until="networkidle")
+    page.click("text=Best of 40 tries"); page.wait_for_selector("#result1 .growth svg", timeout=30000)
+    assert page.query_selector("#result1 .growth .g-hold"), "holdout should be shaded on the growth chart"
+    page.wait_for_timeout(1200)  # the report scrolls itself into view first
+    page.query_selector("#result1 .growth svg").scroll_into_view_if_needed(); page.wait_for_timeout(300)
+    bb = page.query_selector("#result1 .growth svg").bounding_box(); page.mouse.move(bb["x"] + bb["width"] * 0.5, bb["y"] + bb["height"] * 0.3); page.wait_for_timeout(200)
+    assert "Strategy" in page.inner_text("#result1 .g-read"), "hovering the growth chart should read out values"
 
     # Phone: every page fits without horizontal scrolling; the menu opens.
     m = b.new_page(viewport={"width": 390, "height": 844})

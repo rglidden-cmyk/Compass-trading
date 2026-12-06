@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-05
 
+### App: works on the public site, reports you can see
+- Backtest runs on the public site. With no market data (as on the Vercel deployment, which has no data service),
+  it used to offer a simulated run that then failed. It now says up front that a run uses SIMULATED prices made in
+  the browser, runs the real research engine on them, and labels every result as simulated. With a data key it
+  runs on real prices as before. After a run, the results scroll into view.
+- Screening reports open with a growth-and-drawdown chart drawn from the checked returns: the strategy, the
+  benchmark, the holdout shaded, and how far below its peak it was each day, with a hover readout. The lucky pick's
+  collapse after tuning stopped is visible at a glance.
+- Overview without market data: one compact line with the ten markets as chips, instead of a large empty panel, so
+  the champion's record and book come up first.
+
 ### Website: How it works, steadier
 - Fixed a flicker: pointing at a layer lifted it out from under the pointer, which dropped the hover, so it fell back
   and lifted again, many times a second. The stack now picks the nearest layer from where the layers rest, and only

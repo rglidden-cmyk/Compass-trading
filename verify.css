@@ -1372,3 +1372,31 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 /* How it works: the stack, not each moving slab, decides which layer is pointed at (see landing.js) */
 .mx-stack .slab { pointer-events: none; }
 .mx-stack { cursor: pointer; }
+
+/* Screening report: growth and drawdowns */
+.growth { margin: 18px 0 0; padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: var(--r2, 6px); background: var(--bg2, #0c0d10); }
+.growth figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+.growth figcaption b { font-weight: 600; color: var(--text); }
+.growth figcaption span { color: var(--muted); font-size: var(--fs-sm); }
+.growth svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.growth .g-grid { stroke: var(--grid, rgba(255,255,255,.06)); }
+.growth .g-one { stroke: var(--line2); stroke-dasharray: 3 3; }
+.growth .g-ax { font: 10px var(--mono); fill: var(--muted); }
+.growth .g-lbl { font: 600 10px var(--mono); fill: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.growth .g-hold { fill: rgba(159,215,255,.06); stroke: rgba(159,215,255,.25); stroke-dasharray: 3 4; }
+.growth .g-line { fill: none; stroke: var(--violet, #9FD7FF); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+.growth .g-bench { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.growth .g-dd { fill: rgba(255,107,91,.28); stroke: #FF6B5B; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.growth .g-x { stroke: rgba(255,255,255,.35); stroke-dasharray: 3 3; }
+.growth .g-dot { fill: var(--violet, #9FD7FF); stroke: #000; stroke-width: 1.5; }
+.growth .g-read { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 1.4em; margin: 6px 0 0; font: var(--fs-sm) var(--mono); color: var(--muted); }
+.growth .g-read b { color: var(--text); font-weight: 500; }
+
+/* Overview without market data: one compact line, tickers as chips */
+.q-off { padding: 18px 22px; gap: 18px; align-items: center; }
+.q-off h3 { font-size: 17px; margin: 0 0 4px; }
+.q-off p { margin: 0 0 10px; font-size: var(--fs-sm); }
+.q-off-dial svg { width: 36px; height: 36px; }
+.q-off-l { display: flex; flex-wrap: wrap; gap: 6px; }
+.q-off-l li { padding: 3px 9px; border-radius: 999px; font: 500 var(--fs-xs) var(--mono); letter-spacing: .06em; color: var(--muted); }
+.q-off-l li b { font-weight: 500; }
