@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-05
 
+### Website: How it works runs a real check
+- Pick a sample (Best of 40, Steady, Peeks, Martingale; all SIMULATED) and the stack runs it through the real engine.
+  As the stack opens, each layer card fills in from the bottom up with what the engine found: the file and how many
+  versions were tried, any data or look-ahead problems, the Sharpe ratio before and after counting tries, and the
+  verdict with its score, each with a pass, warning or fail light. The slabs show the sample's own first rows and its
+  last 196 returns, with stamps for the scan result, the luck cut and the verdict.
+
 ### App: works on the public site, reports you can see
 - Backtest runs on the public site. With no market data (as on the Vercel deployment, which has no data service),
   it used to offer a simulated run that then failed. It now says up front that a run uses SIMULATED prices made in

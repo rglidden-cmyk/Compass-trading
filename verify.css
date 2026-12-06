@@ -1400,3 +1400,26 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .q-off-l { display: flex; flex-wrap: wrap; gap: 6px; }
 .q-off-l li { padding: 3px 9px; border-radius: 999px; font: 500 var(--fs-xs) var(--mono); letter-spacing: .06em; color: var(--muted); }
 .q-off-l li b { font-weight: 500; }
+
+/* How it works, live: sample picker, result lines that fill in as the stack opens, stamps on the slabs */
+.mx-how-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; }
+.mx-how-pick .sim { margin-right: 4px; }
+.mx-how-pick button { height: 30px; padding: 0 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: transparent; color: var(--muted); font: 500 var(--fs-xs) var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
+.mx-how-pick button:hover { color: #fff; border-color: rgba(255,255,255,.4); }
+.mx-how-pick button[aria-pressed="true"] { color: #000; background: #fff; border-color: #fff; }
+.mx-how.busy .res span { opacity: .45; }
+.mx-call li .res { display: grid; grid-template-columns: 8px 1fr; gap: 8px; align-items: baseline; margin-top: 4px; padding-top: 9px; border-top: 1px dashed rgba(255,255,255,.12); font: 500 var(--fs-xs)/1.5 var(--mono); color: var(--text2); opacity: 0; transform: translateY(4px); transition: opacity .45s, transform .45s var(--ease); }
+.mx-call li .res b { color: #fff; font-weight: 600; font-size: inherit; }
+.mx-call li.done .res { opacity: 1; transform: none; }
+.mx-call li .res > i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transform: translateY(1px); }
+.mx-call li .res.pass > i { background: #2FD27A; box-shadow: 0 0 0 3px rgba(47,210,122,.18); }
+.mx-call li .res.warn > i { background: #E8B45B; box-shadow: 0 0 0 3px rgba(232,180,91,.18); }
+.mx-call li .res.fail > i { background: #F87171; box-shadow: 0 0 0 3px rgba(248,113,113,.2); }
+.slab .sb { position: absolute; right: 14px; top: 14px; z-index: 3; padding: 4px 9px; border-radius: 4px; font: 700 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; transform: translateZ(2px); pointer-events: none; }
+.slab .sb.pass { background: #2FD27A; color: #04140b; }
+.slab .sb.warn { background: #E8B45B; color: #1a1204; }
+.slab .sb.fail { background: #F87171; color: #1b0505; }
+.slab.s4 .sb { right: auto; left: 50%; top: auto; bottom: 18px; transform: translateX(-50%) translateZ(2px) rotate(-4deg); padding: 6px 12px; font-size: 13px; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
+.calm .mx-call li .res { opacity: 1; transform: none; }
+@media (max-width: 1100px) { .mx-call li .res { opacity: 1; transform: none; } }
+.slab .face .sb { right: auto; top: auto; left: 16px; bottom: 16px; }

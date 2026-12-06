@@ -133,8 +133,9 @@
         <div class="mx-how-in">
           <div class="mx-how-head">
             <p class="mx-label"><b data-b="72"><i aria-hidden="true"></i>072° E</b> Four layers</p>
-            <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How it <em>works</em></h2>
-            <p class="mx-how-sub">From your file to a verdict, one layer at a time. Point at a layer to lift it out.</p>
+            <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How It Works</h2>
+            <p class="mx-how-sub">From your file to a verdict, one layer at a time. Pick a sample and scroll: each layer fills in with what the real engine found. Point at a layer to lift it out.</p>
+            <div class="mx-how-pick" role="group" aria-label="Sample strategy to run through the layers" id="howPick"><span class="sim">Simulated</span><button type="button" data-s="overfit" aria-pressed="true">Best of 40</button><button type="button" data-s="honest" aria-pressed="false">Steady</button><button type="button" data-s="peek" aria-pressed="false">Peeks</button><button type="button" data-s="martingale" aria-pressed="false">Martingale</button></div>
           </div>
           <div class="mx-how-body">
             <div class="mx-stack" id="stack" aria-hidden="true">
@@ -152,10 +153,10 @@
               <div class="slab s4" data-k="c4"><div class="cmp" id="slabTile"></div></div>
             </div>
             <ol class="mx-call" id="layers" aria-label="The four layers, top to bottom">
-              <li class="c4" data-k="c4"><span class="mx-ln"><em>Layer 4</em><strong>Verdict</strong></span><b>A straight answer.</b><span class="dt">Verified, promising, unproven or likely overfit, with a 0–100 score and every reason listed.</span></li>
-              <li class="c3" data-k="c3"><span class="mx-ln"><em>Layer 3</em><strong>Luck correction</strong></span><b>The best of 40 is not skill.</b><span class="dt">Every version tried is counted, and the Sharpe ratio is cut to what luck alone would not produce.</span></li>
-              <li class="c2" data-k="c2"><span class="mx-ln"><em>Layer 2</em><strong>Data checks</strong></span><b>Find what a backtest hides.</b><span class="dt">Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></li>
-              <li class="c1" data-k="c1"><span class="mx-ln"><em>Layer 1</em><strong>Your returns</strong></span><b>Start with what you have.</b><span class="dt">A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></li>
+              <li class="c4" data-k="c4"><span class="mx-ln"><em>Layer 4</em><strong>Verdict</strong></span><b>A straight answer.</b><span class="dt">Verified, promising, unproven or likely overfit, with a 0–100 score and every reason listed.</span><span class="res" id="res4"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
+              <li class="c3" data-k="c3"><span class="mx-ln"><em>Layer 3</em><strong>Luck correction</strong></span><b>The best of 40 is not skill.</b><span class="dt">Every version tried is counted, and the Sharpe ratio is cut to what luck alone would not produce.</span><span class="res" id="res3"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
+              <li class="c2" data-k="c2"><span class="mx-ln"><em>Layer 2</em><strong>Data checks</strong></span><b>Find what a backtest hides.</b><span class="dt">Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span><span class="res" id="res2"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
+              <li class="c1" data-k="c1"><span class="mx-ln"><em>Layer 1</em><strong>Your returns</strong></span><b>Start with what you have.</b><span class="dt">A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span><span class="res" id="res1"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
             </ol>
             <svg class="mx-wires" id="wires" aria-hidden="true"></svg>
           </div>

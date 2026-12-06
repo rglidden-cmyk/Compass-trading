@@ -76,6 +76,13 @@ with sync_playwright() as p:
     page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(1500)
     g2 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
     assert g2 > g1 + 10, f"stack did not explode: {g1} -> {g2}"
+    # The stack runs a simulated sample through the real engine: every layer card gets a finding with a status, and
+    # the sample can be switched.
+    wait(page, "[...document.querySelectorAll('#layers .res')].every(x => /pass|warn|fail/.test(x.className))", 30000)
+    assert "Likely overfit" in page.inner_text("#res4"), page.inner_text("#res4")
+    assert "40 tries" in page.inner_text("#res3"), page.inner_text("#res3")
+    page.click("#howPick [data-s=honest]")
+    wait(page, "document.querySelector('#res4').textContent.includes('Verified')", 30000)
     # Pointing at a layer lifts it, and a resting pointer must not make it flicker on and off.
     page.wait_for_timeout(800)
     bx = page.evaluate("(() => { const r = document.querySelector('.slab.s3').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")

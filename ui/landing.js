@@ -412,7 +412,7 @@ onScroll();
 })();
 const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-body');
 buildTile(slabTile, 'b', 10);
-const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null, lastStackKey = '';
+const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null, lastStackKey = '', howStage = -1;
 const pinned = () => getComputedStyle($('.mx-how-stick')).position === 'sticky';
 const drawWires = () => {
   if (getComputedStyle(wires).display === 'none') return;
@@ -431,6 +431,9 @@ const stackFrame = () => {
   const raw = pinned() ? clamp(pinProgress(how) / 0.7) : clamp((viewProgress(how) - 0.15) / 0.4);
   const p = still ? 1 : ease(raw);
   const goal = { gap: 8 + p * 32, lx: still ? 0 : stackLean.x, ly: still ? 0 : stackLean.y };
+  // Results fill in from the bottom layer up as the stack opens (all at once with reduced motion).
+  const stage = still ? 4 : Math.min(4, Math.floor(raw * 4.6));
+  if (stage !== howStage) { howStage = stage; $$('#layers li').forEach((li) => li.classList.toggle('done', Number(li.dataset.k.slice(1)) <= stage)); }
   let moving = false;
   for (const k of Object.keys(goal)) { const d = goal[k] - stackState[k]; stackState[k] += still ? d : d * 0.1; if (Math.abs(d) > 0.01) moving = true; }
   const key = `${stackState.gap.toFixed(2)}|${stackState.lx.toFixed(3)}|${stackState.ly.toFixed(3)}`;
@@ -772,4 +775,55 @@ $$('.mx-label b[data-b] i').forEach((i) => { i.style.transform = `rotate(${i.par
   ['N', 'E', 'S', 'W'].forEach((t, i) => { const a = (i * Math.PI) / 2; g += `<text x="${(C + 478 * Math.sin(a)).toFixed(1)}" y="${(C - 478 * Math.cos(a) + 6).toFixed(1)}">${t}</text>`; });
   host.innerHTML = `<svg viewBox="0 0 1000 1000">${g}</svg><i class="sweep"></i>`;
 })();
+// ---------- How it works, live: one simulated sample run through the four layers by the real engine ----------
+// Each card gets the engine's actual finding for that layer; the slabs show the sample's own rows and returns, and
+// the results fill in from the bottom layer up as the stack opens. Samples are SIMULATED and labelled so.
+{
+  const pick = $('#howPick'), res = [1, 2, 3, 4].map((i) => $(`#res${i}`));
+  const stamp = (slab, cls) => { let b = $('.sb', slab); if (!b) { b = document.createElement('span'); slab.append(b); } b.className = `sb ${cls}`; b.setAttribute('aria-hidden', 'true'); return b; };
+  const setRes = (el, st, html) => { el.className = `res ${st}`; el.querySelector('span').innerHTML = html; };
+  const ALL_DATA = [...FLAG.data, ...FLAG.ahead, ...FLAG.tail];
+  const short = (t) => { const x = String(t).split(/(?<=[.:;])\s/)[0]; return x.length > 96 ? `${x.slice(0, 94)}…` : x; };
+  let howSeq = 0;
+  const runHow = async (kind) => {
+    const seq = ++howSeq;
+    $$('button', pick).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === kind)));
+    how.classList.add('busy');
+    try {
+      if (!hvCache[kind]) { const sm = sampleCsv(kind); const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta }); hvCache[kind] = { r, sm, c: curvePath(parseReturnsCsv(sm.csv).strategy.r) }; }
+      if (seq !== howSeq) return;
+      const { r, sm } = hvCache[kind], p = parseReturnsCsv(sm.csv), m = r.meta || {};
+      // Layer 1: the file itself.
+      const rows = sm.csv.split('\n').slice(0, 7).map((l) => esc(l)).join('\n');
+      $('.s1 pre').innerHTML = `${rows}\n<b>versions_tried: ${m.trials ?? 1}</b>\n<b>holdout_from: ${esc(m.holdoutStart || '—')}</b><span class="caret"></span>`;
+      $('.s1 .file-h span').textContent = `${(sm.meta.name || 'sample').replace(' (simulated)', '').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`;
+      setRes(res[0], 'pass', `${(m.returns ?? p.strategy.r.length).toLocaleString()} daily returns · ${esc(m.from || p.dates[0])} → ${esc(m.to || p.dates.at(-1))} · ${m.trials ?? 1} ${(m.trials ?? 1) === 1 ? 'version' : 'versions'} tried`);
+      // Layer 2: the last 196 returns as a grid (blue up, orange down, brighter = bigger), and what the checks flagged.
+      const tail = p.strategy.r.slice(-196), sd = Math.sqrt(tail.reduce((a, x) => a + x * x, 0) / tail.length) || 1, N = 14, S = 300 / N;
+      let scan = '<rect width="300" height="300" fill="#07121b"/>';
+      tail.forEach((v, i) => { const x = (i % N) * S, y = Math.floor(i / N) * S, a = Math.min(0.9, 0.12 + Math.abs(v / sd) * 0.3), c = v >= 0 ? '120,199,255' : '255,147,103'; scan += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(S - 4).toFixed(1)}" height="${(S - 4).toFixed(1)}" rx="2" fill="rgba(${c},${a.toFixed(2)})"/>`; });
+      $('#scanSvg').innerHTML = scan;
+      const fl = (r.flags || []).filter((f) => ALL_DATA.includes(f.id));
+      const st2 = !r.ok || fl.some((f) => f.level === 'critical') ? 'fail' : fl.length ? 'warn' : 'pass';
+      setRes(res[1], st2, !r.ok ? 'The file could not be read as returns.' : fl.length ? `${fl.length} ${fl.length === 1 ? 'problem' : 'problems'} found. ${esc(short(fl[0].text))}` : 'No data problems and no sign of look-ahead.');
+      stamp($('.s2 .face'), st2).textContent = st2 === 'pass' ? 'Clean' : `${fl.length} flagged`;
+      // Layer 3: the luck correction.
+      const rep = r.ok ? r.stats.reportedSharpe : 0, cut = r.ok ? r.stats.haircut?.sharpe ?? rep : 0, n = m.trials ?? 1;
+      const st3 = !r.ok || cut < rep * 0.5 ? 'fail' : cut < rep * 0.8 ? 'warn' : 'pass';
+      setRes(res[2], st3, `Sharpe ${num(rep)} as reported → <b>${num(cut)}</b> after counting ${n} ${n === 1 ? 'try' : 'tries'}.`);
+      stamp($('.s3 .face'), st3).textContent = `${num(rep)} → ${num(cut)}`;
+      // Layer 4: the verdict.
+      const key = r.ok ? r.verdict.key : 'data', st4 = key === 'verified' || key === 'promising' ? 'pass' : key === 'unproven' ? 'warn' : 'fail';
+      setRes(res[3], st4, r.ok ? `<b>${esc(r.verdict.label)}</b> · skill score ${r.score.score} of 100.` : '<b>Data problem</b>: fix the file first.');
+      stamp($('.s4'), st4).textContent = r.ok ? r.verdict.label : 'Data problem';
+      lastStackKey = ''; kickStack();
+    } catch {
+      res.forEach((el) => setRes(el, 'warn', 'The engine could not run here.'));
+    } finally { if (seq === howSeq) how.classList.remove('busy'); }
+  };
+  pick.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) runHow(b.dataset.s); });
+  // The first run starts as the section comes near, not on page load.
+  if ('IntersectionObserver' in window) { const o = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { o.disconnect(); runHow('overfit'); } }, { rootMargin: '400px 0px' }); o.observe(how); } else runHow('overfit');
+}
+
 window.__landingReady = true;
