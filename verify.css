@@ -1596,11 +1596,15 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 @media (prefers-reduced-motion: reduce) { .metric.is-loading .m-meter { animation: none; } }
 .calm .metric.is-loading .m-meter { animation: none; }
 #period:empty::before { content: "MAX"; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; font: 500 var(--fs-sm) var(--mono); visibility: hidden; }
-@media (min-width: 541px) and (max-width: 760px) { #quotes:empty { min-height: 200px; } }
+@media (min-width: 541px) and (max-width: 639px) { #quotes:empty { min-height: 178px; } }
+@media (min-width: 640px) and (max-width: 760px) { #quotes:empty { min-height: 133px; } }
 .meta label { min-width: 0; }
 .meta input:not([type="checkbox"]), .meta select { width: 100%; min-width: 0; }
 #glance .badge { white-space: normal; height: auto; min-height: 20px; padding: 3px 7px; line-height: 1.3; text-align: left; max-width: 100%; }
-@media (max-width: 560px) {
+/* The glance table stacks whenever its card is too narrow for four columns (a phone, or the half-width card at
+   1024-1280), so the verdict column is never scrolled out of sight. */
+#glance { container-type: inline-size; }
+@container (max-width: 650px) {
   #glance table, #glance tbody { display: block; }
   #glance thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #glance tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -1692,3 +1696,86 @@ table.batch thead th:first-child { z-index: 3; background: #111216; }
 table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td:first-child { background: var(--raised); }
 /* The hidden attribute always wins: a class that sets display (like .grid on a tab panel) must not show a hidden element. */
 [hidden] { display: none !important; }
+
+/* Phones: less dead space above the footer (its rule line already separates it). */
+@media (max-width: 560px) { .footer { margin-top: var(--s9); } }
+
+/* 404 on phones: the three ways back stack at one width, and the chart's two labels stay readable. */
+@media (max-width: 560px) {
+  .nf-cta { flex-direction: column; align-items: center; }
+  .nf-cta .mx-btn { width: min(300px, 100%); justify-content: center; }
+  .nf-isl { font-size: 18px; }
+  .nf-lbl { font-size: 19px; }
+}
+
+/* Overview: eight performance tiles, so 2, 4 or 8 to a row; never 5 + 3 with a hole at the end. */
+#perf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { #perf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1380px) { #perf { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+
+/* Column headings may take two lines when a table is short of room (the table only wraps them when it has to), so a
+   heading like "Worst drawdown" no longer pushes the last column out of the card at tablet and laptop widths. */
+.cardtable thead th { white-space: normal; line-height: 1.3; padding-block: 6px; vertical-align: bottom; }
+/* Evidence tables on a tablet: long version names and status labels may wrap too, rather than pushing the verdict
+   column out of the card. Wider than that, only the headings give way and every label stays on one line. */
+@media (max-width: 900px) {
+  #sections .cardtable td:first-child { white-space: normal; min-width: 13ch; }
+  #sections .cardtable td .pill, #sections .cardtable td .badge { white-space: normal; height: auto; min-height: 20px; padding-block: 3px; line-height: 1.3; }
+}
+
+/* Backtest monthly returns: tighter cells, so all twelve months and the year total fit the card from tablet width up;
+   on a phone the table scrolls with the year pinned on the left. */
+.cardtable.heat { min-width: 600px; width: 100%; }
+.cardtable.heat th, .cardtable.heat td { padding: 0 6px; }
+.cardtable.heat th:first-child, .cardtable.heat td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); padding: 0 10px 0 16px; }
+.cardtable.heat thead th:first-child { z-index: 2; background: var(--raised); }
+.cardtable.heat th:last-child, .cardtable.heat td:last-child { padding-right: 16px; }
+
+/* Overview "No live prices" card: the compact card keeps its dial beside the text until phone width. */
+@media (min-width: 541px) and (max-width: 900px) { .q-off { grid-template-columns: auto minmax(0, 1fr); } }
+
+/* Backtest: no layout shift while the page learns its data source. The status line and the version's fixed settings
+   have their room kept, and the empty-state box is shown once its text is final instead of growing in place. */
+#btStatus:empty { min-height: 19px; }
+#fixed:empty { min-height: 191px; }
+.bt-empty:not(.is-set) .bt-empty-in { visibility: hidden; }
+
+/* Certificate: a document worth sharing. A faint double frame in chart ink, the compass seal in the verdict's colour,
+   one typeface for every value, and room between the card and its actions. */
+.cert { position: relative; padding: 28px 30px; box-shadow: inset 0 0 0 6px var(--surface), inset 0 0 0 7px rgba(234,223,200,.12); }
+.cert:has(.cert-seal) :is(.cert-sig, .cert-name, .cert-verdict) { padding-right: 84px; }
+.cert-seal { position: absolute; top: 22px; right: 24px; width: 64px; height: 64px; fill: none; stroke: rgba(234,223,200,.4); stroke-width: 1.4; }
+.cert-seal .r2 { stroke-dasharray: 2 3; } .cert-seal .tk { stroke-width: 1.2; }
+.cert-seal .n { fill: var(--peach); stroke: none; } .cert-seal .s { fill: rgba(234,223,200,.5); stroke: none; } .cert-seal .pin { fill: var(--surface); stroke: none; }
+.cert.t-good .cert-seal { stroke: rgba(32,201,151,.6); }
+.cert.t-ok .cert-seal { stroke: rgba(159,215,255,.6); }
+.cert.t-bad .cert-seal { stroke: rgba(240,100,100,.6); }
+.cert-grid dd { font: 500 var(--fs-md) var(--mono); font-variant-numeric: tabular-nums; }
+.cert-grid dd .muted { font-weight: 400; }
+.cert-act { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
+@media (max-width: 560px) {
+  .cert { padding: 22px 18px; }
+  .cert-seal { width: 48px; height: 48px; top: 16px; right: 16px; }
+  .cert:has(.cert-seal) :is(.cert-sig, .cert-name, .cert-verdict) { padding-right: 56px; }
+  .cert-grid { grid-template-columns: minmax(0, 1fr); }
+  .cert-grid div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .cert-grid dd { text-align: right; }
+}
+@media print { .cert-act, .cert-main > .eyebrow + #cert > .cert-act { display: none; } .cert { box-shadow: none; } }
+
+/* Settings popover: each option is a switch with a line saying what it does. */
+.pop .row { align-items: flex-start; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.pop h3 + .row { border-top: 0; }
+.pop .row label { display: block; color: var(--text); font-size: var(--fs-base); cursor: pointer; }
+.pop .row .desc { display: block; margin-top: 3px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.pop input[role="switch"] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; min-height: 0; padding: 0; margin: 1px 0 0; border-radius: 999px; background: var(--raised2); border: 1px solid var(--line2); cursor: pointer; transition: background var(--dur), border-color var(--dur); }
+.pop input[role="switch"]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform var(--dur2) var(--ease), background var(--dur); }
+.pop input[role="switch"]:checked { background: rgba(159,215,255,.22); border-color: rgba(159,215,255,.6); }
+.pop input[role="switch"]:checked::before { transform: translateX(14px); background: var(--violet); }
+.pop input[role="switch"]:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 999px; }
+@media (forced-colors: active) { .pop input[role="switch"] { appearance: auto; -webkit-appearance: auto; } .pop input[role="switch"]::before { display: none; } }
+
+/* The SIMULATED notice above backtest results: a sentence in normal type with the stamp in front, not a block of
+   uppercase mono (it was picking up the inline .sim tag style). */
+.notice.sim { font: 400 var(--fs-md)/1.55 var(--sans); letter-spacing: normal; text-transform: none; color: var(--text2); }
+.notice.sim .sim-stamp { margin-right: 6px; vertical-align: 1px; }

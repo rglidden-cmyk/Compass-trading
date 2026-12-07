@@ -4,6 +4,36 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: certificates look like certificates
+
+- **A signed certificate carries the Compass seal**, coloured by its verdict, inside a faint double frame in chart ink. A certificate whose signature fails gets no seal at all, only the warning.
+- **Every value is set in one typeface**, and on a phone each line reads as a ledger: what it is on the left, the value on the right.
+- **Print or save as PDF** sits next to "Check your own strategy", with room between them and the card. The printed page is white, with no site header or buttons.
+- **A shared certificate link previews properly** in chat apps and social posts, with a description and the Compass card. The browser tab names the strategy and its verdict.
+- **Test:** the browser tests sign a certificate on a throwaway key, check the seal and the print button, then edit one number in the link and check the seal is gone.
+
+### App: settings that say what they do
+
+- **Compact tables and Reduce motion are switches** with a line under each saying what it changes.
+- **The "Default chart" picker is gone.** Nothing on the site read it, so choosing candles or lines changed nothing.
+
+### App: smaller fixes
+
+- **"Compare with champion" compares.** On a challenger's page it now opens the Settings tab, where every setting sits next to the champion's, instead of just jumping to the champion's own page.
+- **The SIMULATED notice above backtest results is readable:** a normal sentence with the SIMULATED stamp in front, instead of four lines of capital letters.
+
+### App: tables fit their cards at laptop widths
+
+- **Evidence at a glance** switches to its stacked rows whenever its card is too narrow for four columns, not only on phones. At 1024 to 1280 pixels the Reading column (the verdict) was scrolled out of sight.
+- **Evidence tables** let their column headings take two lines when space is short, so the cross-market and paper-record tables fit at 1024 pixels with every status label on one line. On a tablet, long version names and labels wrap too.
+- **Overview performance tiles** come in rows of 2, 4 or 8, never 5 and 3 with a hole at the end.
+- **The 404 page** stacks its three ways back at one width on a phone, and its chart labels are big enough to read.
+- **Phones** have less empty space above the footer.
+- **Backtest monthly returns** show all twelve months and the year total from tablet width up (December and the total used to sit off the edge). On a phone the table scrolls with the year pinned on the left.
+- **Overview "No live prices" card** keeps its dial beside the text on tablets instead of on a row of its own.
+- **Backtest page no longer jumps while it loads on a phone** (layout shift 0.13 → 0): the status line and the version's fixed settings keep their room, and the empty-state box appears once its text is final.
+- **Test:** at 1024 pixels no table on Overview or Evidence may be wider than its card, and the monthly returns table fits. On a phone, every app page must load with layout shift under 0.05.
+
 ### App: screening results lead with the verdict
 
 - **The batch table follows its own ranking:** strategy, verdict, score and your rules come first, then the numbers behind them. On a phone the first screen now shows what matters, not three columns of returns.

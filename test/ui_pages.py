@@ -134,10 +134,22 @@ with sync_playwright() as p:
     assert pal("back")[1].startswith("Backtest Run"), "the Backtest page should come first for 'back'"
     assert "No matches" in pal("xyzq")[0]
 
+    # Settings: two switches that do something (the chart-type picker that changed nothing is gone).
+    page.click("#setBtn")
+    assert len(page.query_selector_all("#setPop input[role=switch]")) == 2 and not page.query_selector("#setPop [data-ct]")
+    page.click("label[for=sDense]"); assert "dense" in page.get_attribute("html", "class")
+    page.click("label[for=sDense]"); assert "dense" not in (page.get_attribute("html", "class") or "")
+    page.keyboard.press("Escape")
+
     # Lab: tabs switch; status labels are derived, never 'Verified' with a 1-day record.
     page.click("#detail [role=tab]:nth-child(3)")
     assert not page.is_hidden("#panel-2")
     assert page.is_hidden("#panel-0") and page.is_hidden("#panel-1"), "the other tab panels must hide"
+    # "Compare with champion" opens the settings side by side, not just the champion's own page.
+    page.goto(BASE + "/lab.html#carry", wait_until="networkidle"); wait(page, "window.__pageReady === true")
+    page.click("#detail [data-tab='1']")
+    assert not page.is_hidden("#panel-1") and page.is_hidden("#panel-0")
+    assert "changed" in page.inner_text("#panel-1").lower() and "carry" in page.inner_text("#detail .detail-head h2").lower()
     assert "Verified" not in page.inner_text("#stratList")
 
     # Evidence: clicking a bar shows that version's details; the zoo has 15 rows.
@@ -158,6 +170,11 @@ with sync_playwright() as p:
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
         assert s.lower() in t.lower(), f"backtest missing {s}"
     page.screenshot(path=f"{OUT}/page_backtest_run.png", full_page=False)
+    # The monthly table shows all twelve months and the year total without scrolling at laptop width.
+    page.set_viewport_size({"width": 1024, "height": 900}); page.wait_for_timeout(200)
+    heat = page.evaluate("(() => { const t = document.querySelector('table.heat'); return t.scrollWidth - t.parentElement.clientWidth; })()")
+    assert heat <= 1, f"monthly returns table is {heat}px wider than its card at 1024px"
+    page.set_viewport_size({"width": 1440, "height": 900})
 
     # Screening report: a growth-and-drawdown chart drawn from the checked returns, with the holdout shaded and a hover readout.
     page.goto(BASE + "/screen.html", wait_until="networkidle")
@@ -190,6 +207,13 @@ with sync_playwright() as p:
         spill = m.evaluate("(() => { const bar = document.querySelector('.top-in').getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.top-right > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().right - bar.right)); })()")
         assert spill <= 0, f"header control spills {spill}px out of the bar at {w}px"
 
+    # Laptop width: no table on Overview or Evidence is wider than its card (the verdict column was once scrolled out of sight).
+    m.set_viewport_size({"width": 1024, "height": 800})
+    for pg in ("/overview.html", "/evidence.html"):
+        m.goto(BASE + pg, wait_until="networkidle"); wait(m, "window.__pageReady === true")
+        wide = m.evaluate("[...document.querySelectorAll('table')].filter((t) => t.getClientRects().length).map((t) => t.scrollWidth - (t.closest('.tablewrap') || t.parentElement).clientWidth).filter((d) => d > 1)")
+        assert not wide, f"a table on {pg} is wider than its card at 1024px: {wide}"
+
     # The luck card draws the whole curve from the same function as the slider; the dot follows the slider.
     m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
     assert m.query_selector("#luckCurve path.ln"), "luck curve should be drawn"
@@ -218,6 +242,14 @@ with sync_playwright() as p:
     assert clear > 0, f"the section heading is {-clear}px under the section bar"
     zw = r.evaluate("(() => { const s = document.querySelector('#zoo svg'); return s.viewBox.baseVal.width / s.getBoundingClientRect().width; })()")
     assert 0.8 < zw < 1.25, f"zoo chart is drawn at {zw:.2f}x its shown width on a phone (text would shrink)"
+
+    # Layout shift on a phone: content that arrives after the first paint has its room kept, so nothing jumps.
+    c = b.new_page(viewport={"width": 390, "height": 844})
+    c.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+    for pg in ("/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"):
+        c.goto(BASE + pg, wait_until="networkidle"); c.wait_for_timeout(600)
+        shift = c.evaluate("window.__cls")
+        assert shift < 0.05, f"layout shift {shift:.3f} on {pg} at 390px"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
