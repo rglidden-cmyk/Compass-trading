@@ -4,6 +4,16 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: honest labels, a record that shows progress, strategies to swipe
+
+- **The public site has no market data, so nothing promises "real data" any more:**
+  - the Strategies page button says "Backtest this version";
+  - the menu and the search palette describe the backtest plainly;
+  - the Backtest intro says runs use real prices only where the site has a data key, and simulated prices otherwise, labelled as such.
+- **Overview:** each performance figure that is still waiting for trading days shows a thin bar of how many it has (for example "0 of 60 booked").
+- **Strategies on phones and tablets:** the list is a row of cards you swipe through, instead of a short box that scrolls inside the page.
+- **"Screen 30 traders"** on the front page shows placeholder rows and a sweeping bar while it runs, and the button says "Checking 30…", instead of a greyed-out button over an empty box.
+
 ### Website: privacy and terms, the setup terminal
 
 - **Privacy and Terms** now open like the app pages: a bearing and a serif title, then four plain facts "at a glance", restated from the page itself. Sections are numbered on a dashed rail.

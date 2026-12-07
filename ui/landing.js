@@ -663,6 +663,10 @@ setInterval(() => { if (!hvPaused && !hvHover && hvSeen && !document.hidden && !
 setTimeout(() => hvShow('honest'), 250);
 $('#runBatch').addEventListener('click', async (e) => {
   const b = e.currentTarget; b.disabled = true; $('#speed').textContent = '…';
+  b.innerHTML = 'Checking 30… <span aria-hidden="true">›</span>';
+  // While the worker runs, hold the shape of the result: five placeholder rows and a sweeping bar.
+  $('#topList').innerHTML = Array.from({ length: 5 }, (_, i) => `<li class="ph" aria-hidden="true" style="--d:${i * 90}ms"><span></span><b></b><span></span></li>`).join('');
+  $('#vbar').innerHTML = '<i class="sweep"></i>';
   const t0 = performance.now();
   try {
     const res = await job({ type: 'batch', items: sampleBatch().map((it) => ({ ...it, meta: { trials: 10, ...(it.meta || {}) } })) });

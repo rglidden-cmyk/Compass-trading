@@ -48,7 +48,7 @@ function detail(id) {
   $('#detail').innerHTML = `
     <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
     <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
-    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest on real data</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? '<button type="button" class="btn sm ghost" data-goto="champion">Compare with champion</button>' : ''}</div>
+    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? '<button type="button" class="btn sm ghost" data-goto="champion">Compare with champion</button>' : ''}</div>
     <div class="tabs" role="tablist" aria-label="Sections">${['Methodology', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
     <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="grid g-main">
       <div class="card"><div class="card-b prose">
