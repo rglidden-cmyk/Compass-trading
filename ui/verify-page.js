@@ -75,9 +75,6 @@ function drawCloud() {
     [{ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[0] }, { vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }]]) {
     const A = proj(a), B = proj(b); ctx.beginPath(); ctx.moveTo(A.X, A.Y); ctx.lineTo(B.X, B.Y); ctx.stroke();
   }
-  ctx.globalAlpha = 0.8; ctx.fillStyle = muted; ctx.font = '11px "Geist", sans-serif';
-  const L = (p, t) => { const P = proj(p); ctx.fillText(t, P.X + 4, P.Y - 4); };
-  L({ vol: axes.vol[1], ret: axes.ret[0], dd: axes.dd[0] }, 'volatility'); L({ vol: axes.vol[0], ret: axes.ret[1], dd: axes.dd[0] }, 'annual return'); L({ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }, 'max drawdown');
   // Points, back to front
   const P = points.map((p) => ({ p, ...proj(p) })).sort((a, b) => a.depth - b.depth);
   for (const q of P) {
@@ -89,9 +86,16 @@ function drawCloud() {
   ctx.globalAlpha = 1; ctx.fillStyle = accent; ctx.strokeStyle = accent;
   ctx.beginPath(); ctx.arc(A.X, A.Y, 6, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(A.X, A.Y, 11, 0, Math.PI * 2); ctx.stroke();
-  ctx.font = '600 12px "Geist", sans-serif'; ctx.fillText('the backtest', A.X + 14, A.Y + 4);
+  ctx.font = '600 12px "Geist", sans-serif';
+  // Labels go on top of the dots, each with a halo in the card colour so it stays readable wherever the cloud turns.
+  const surface = css.getPropertyValue('--surface').trim() || '#0c0d10';
+  const halo = (t, x, y) => { ctx.save(); ctx.globalAlpha = 0.92; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = surface; ctx.strokeText(t, x, y); ctx.restore(); ctx.fillText(t, x, y); };
+  halo('the backtest', A.X + 14, A.Y + 4);
+  ctx.globalAlpha = 0.85; ctx.fillStyle = muted; ctx.font = '11px "Geist", sans-serif';
+  const L = (p, t) => { const Q = proj(p); const tw = ctx.measureText(t).width; halo(t, Math.max(4, Math.min(w - tw - 4, Q.X + 4)), Math.max(12, Q.Y - 4)); };
+  L({ vol: axes.vol[1], ret: axes.ret[0], dd: axes.dd[0] }, 'volatility'); L({ vol: axes.vol[0], ret: axes.ret[1], dd: axes.dd[0] }, 'annual return'); L({ vol: axes.vol[0], ret: axes.ret[0], dd: axes.dd[1] }, 'max drawdown');
   ctx.globalAlpha = 1; ctx.fillStyle = muted; ctx.font = '11px "Geist", sans-serif';
-  ctx.fillText(`${Math.round(cloud.data.share * 100)}% of resampled histories beat the benchmark`, 12, h - 12);
+  halo(`${Math.round(cloud.data.share * 100)}% of resampled histories beat the benchmark`, 12, h - 12);
 }
 function loop() {
   cancelAnimationFrame(cloud.raf);
