@@ -360,15 +360,15 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .haircut b { color: var(--text); font-size: var(--fs-lg); }
 .flag { padding: 8px var(--s3); margin-top: var(--s2); border: 1px solid rgba(232,180,91,.35); border-left: 3px solid var(--warn); border-radius: var(--r2); background: var(--warn-soft); font-size: var(--fs-md); color: var(--text2); }
 .flag.critical { border-color: rgba(240,100,100,.4); border-left-color: var(--neg); background: var(--neg-soft); }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); margin-top: var(--s5); }
-.cols h3, .conditions h3, .challenge h3 { font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: var(--s2); }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s5); }
+.cols h3, .conditions h3, .challenge h3, .costs h3 { font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: var(--s2); }
 .cols table, .conditions table, .challenge table, .result > table { border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
-@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .verdict { flex-direction: column; align-items: flex-start; } }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .verdict { flex-direction: column; align-items: flex-start; } }
 .reasons { margin: 0; padding-left: 1.1em; font-size: var(--fs-md); }
 .reasons li { margin-bottom: 4px; }
 .tradenote { grid-column: 1 / -1; font-size: var(--fs-md); padding: 8px var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); margin: 0; }
 .parts td:nth-child(2) { width: 40%; }
-.conditions, .challenge { margin-top: var(--s5); }
+.conditions, .challenge, .costs { margin-top: var(--s5); }
 .cbar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--bg2); margin: var(--s2) 0; }
 .cbar i { display: block; height: 100%; }
 .cs-pass { background: var(--pos); } .cs-breach { background: var(--neg); } .cs-cons { background: var(--warn); } .cs-time { background: var(--neu); }
@@ -376,9 +376,12 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .clegend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .csizes { margin-top: var(--s3); }
 .actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s5); }
-.actions button, .actions .btn { height: 30px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r2); background: var(--raised); color: var(--text); font: 600 var(--fs-sm) var(--sans); cursor: pointer; display: inline-flex; align-items: center; }
-.actions button:hover { border-color: var(--blue); }
-.actions button.primary { background: var(--blue-strong); border-color: var(--blue-strong); color: #fff; }
+.actions button, .actions .btn, .actions .abtn { height: 30px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r2); background: var(--raised); color: var(--text); font: 600 var(--fs-sm) var(--sans); cursor: pointer; display: inline-flex; align-items: center; }
+.actions .abtn { position: relative; gap: 4px; white-space: nowrap; }
+.actions button:hover, .actions .abtn:hover { border-color: var(--blue); }
+.actions :is(button, .abtn).primary { background: var(--blue-strong); border-color: var(--blue-strong); color: #fff; }
+.actions .abtn .lite { font-weight: 400; opacity: .8; }
+.actions .abtn:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 .trackcard { border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s4); margin-top: var(--s3); background: var(--raised); }
 .trackcard svg { width: 100%; height: 120px; display: block; margin-top: var(--s2); }
 .own-spark { width: 100%; height: 90px; }
@@ -1786,4 +1789,43 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 .strat-list .shp { white-space: nowrap; color: var(--text2); }
 @media (max-width: 860px) {
   nav.card #stratList:not(.at-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+}
+
+/* Screen 30 traders: a key under the verdict bar, so each colour has a name and a count. */
+.mx-vkey { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -4px 0 0; font: 400 var(--fs-sm)/18px var(--mono); color: var(--text2); }
+.mx-vkey span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity var(--dur); }
+.mx-vkey b { font-weight: 500; color: #fff; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mx-vkey i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.mx-vkey span.none { opacity: .45; }
+.mx-vkey [data-k="verified"] i { background: #2FD27A; } .mx-vkey [data-k="promising"] i { background: #9FD7FF; } .mx-vkey [data-k="unproven"] i { background: #8E8E98; }
+.mx-vkey [data-k="under"] i { background: #E8B45B; } .mx-vkey [data-k="overfit"] i { background: #F87171; } .mx-vkey [data-k="data"] i { background: #FF9367; }
+@media (forced-colors: active) { .mx-vkey i { forced-color-adjust: none; } }
+/* Tablets in portrait: the hero stacks, so the live-check card can use more of the width instead of leaving half the screen empty. */
+@media (min-width: 761px) and (max-width: 1080px) { .mx-hv { max-width: 660px; } }
+
+/* Report tables on phones: labels wrap so every number stays on screen (they used to run off the right edge). */
+@media (max-width: 560px) {
+  .result :is(.cols, .conditions, .challenge) td:first-child { white-space: normal; }
+  .result :is(.cols, .conditions, .challenge) td { height: auto; min-height: 32px; padding-block: 7px; line-height: 1.35; }
+  .result .parts td:nth-child(2) { width: 22%; padding-inline: 0; }
+  /* Market conditions: the label takes its own line, the two figures sit under it. */
+  .result .conditions table, .result .conditions tbody { display: block; }
+  .result .conditions tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--grid); }
+  .result .conditions tr:last-child { border-bottom: 0; }
+  .result .conditions td { border-bottom: 0; }
+  .result .conditions td:first-child { grid-column: 1 / -1; padding-bottom: 0; color: var(--text); }
+  .result .conditions td.n { text-align: left; padding-top: 3px; }
+  .result .conditions td.n:last-child { text-align: right; }
+  .result .conditions td:empty { display: none; }
+  .result .csizes .pill { padding-inline: 6px; }
+  .result :is(.challenge, .costs) th { white-space: normal; height: auto; padding-block: 6px; line-height: 1.3; vertical-align: bottom; }
+  .result .cols table:not(.parts) td.n { white-space: normal; }
+  .result .nw { white-space: nowrap; }
+}
+@media (max-width: 360px) { .result :is(.cols, .conditions, .challenge, .costs) :is(td, th) { padding-inline: 8px; } .result .csizes .pill { white-space: normal; height: auto; min-height: 20px; padding-block: 3px; line-height: 1.2; } }
+/* Backtest, empty state on small phones: the box and its buttons fit inside the card. */
+@media (max-width: 400px) {
+  .bt-empty { padding-inline: 12px; }
+  .bt-empty-in { padding: 22px 16px; min-width: 0; max-width: 100%; }
+  .bt-empty-in .btn { white-space: normal; height: auto; min-height: 40px; padding-block: 8px; text-align: center; }
 }

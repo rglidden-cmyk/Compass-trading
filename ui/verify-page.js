@@ -195,7 +195,7 @@ function reportHtml(rep) {
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
-      <tr><td>Excess return a year (95% range)</td><td class="n">${pct(s.excessAnnual)} (${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</td></tr>
+      <tr><td>Excess return a year (95% range)</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
       <tr><td>Deflated Sharpe (after ${s.trials} tries)</td><td class="n">${pct(s.dsr, 0)}</td></tr>
       <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
@@ -209,7 +209,7 @@ function reportHtml(rep) {
   </div>
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
-  ${rep.costs ? `<h3 style="margin-top:20px">Trading costs (turnover ${num(m.turnoverPerYear, 1)}× a year)</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table></div>` : ''}
   <div class="actions">
     <button type="button" data-act="json">Download JSON</button>
     <button type="button" data-act="md">Download summary (.md)</button>
@@ -417,7 +417,7 @@ function bandSvg(b) {
 }
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
-  if (!all.length) { el.innerHTML = '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p></div>'; return; }
+  if (!all.length) { el.innerHTML = '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>'; return; }
   const STATUS = { inside: ['Inside the expected band', 'pass'], above: ['Above the expected band', 'pass'], below: ['Below the expected band: investigate', 'fail'], 'too-early': ['Too early to judge (under 20 periods)', ''] };
   el.innerHTML = all.map((rec) => {
     const b = band(rec); const [st, cls] = STATUS[b.status];
@@ -426,7 +426,7 @@ function renderTracks() {
       <p class="${cls}" style="margin:6px 0">${st} · ${b.n} live periods (${num(b.months, 1)} months) · live Sharpe ${num(b.liveSharpe)} vs expected ${num(b.expectedSharpe)}</p>
       ${bandSvg(b)}
       <div class="actions">
-        <label class="btn" style="cursor:pointer">Add live returns (date,return CSV)<input type="file" accept=".csv,.txt" data-append hidden /></label>
+        <label class="abtn primary">Add live returns <span class="lite">(date, return CSV)</span><input type="file" accept=".csv,.txt" data-append class="sr" /></label>
         <button type="button" data-texport>Export record</button>
         <button type="button" data-tdelete>Remove</button>
       </div></div>`;

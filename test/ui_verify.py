@@ -101,6 +101,10 @@ with sync_playwright() as p:
     cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     cp = cx.new_page(); cp.goto(BASE + "/screen.html", wait_until="networkidle"); wait(cp, "window.__verifyReady === true")
     cp.click("text=Steady edge"); cp.wait_for_selector("#result1 [data-act=badge]", timeout=30000)
+    # Phone: every report table ends inside the report, so no number is cut off at the right edge.
+    wide = cp.evaluate("""(() => { const R = document.querySelector('#result1').getBoundingClientRect().right;
+      return [...document.querySelectorAll('#result1 table')].filter((t) => t.getBoundingClientRect().right > R + 1).map((t) => (t.className || t.parentElement.className || 'table') + ' ends at ' + Math.round(t.getBoundingClientRect().right) + ' > ' + Math.round(R)); })()""")
+    assert not wide, f"report tables run off a phone screen: {wide}"
     try:
         with cx.expect_page(timeout=10000) as info:
             cp.click("#result1 [data-act=badge]")
