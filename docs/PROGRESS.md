@@ -12,7 +12,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   ranges 0.43–0.60 Sharpe and 13.5–22.7% worst drawdown; its own calendar is average on Sharpe (0.55 vs median 0.54)
   and lucky on drawdown (15.6% vs median 17.1%). Tranched into 4 calendars: Sharpe 0.54, worst drawdown 14.8%, same
   turnover. All five expectations met. New late book `tranched` (engine options `phase` and `tranches`, off by default).
-- A-002: _pending_.
+- A-002 (REAL DATA, same funds, 1996-03-13 to 2023-12-29, every version as 4 tranches, 18 tries vs equal weight): all
+  three expectations met. Champion 0.54 (its 4 calendars 0.43–0.56); 13 of the 16 other versions within ±0.05;
+  slow-only 0.63 (+0.09; worst calendar 0.59 above the champion's best 0.56); no-overlay 0.57 with 9.9% worst
+  drawdown vs 14.8%; core-satellite 0.66 vs equal weight 0.65; aggressive 0.31. All "Likely overfit" except
+  core-satellite ("Underperforming"). Diagnostic only: nothing added, changed or dropped. Next look: the forward
+  record, in particular slow-only and no-overlay against the champion.
 - Promotion rule `promote-1` declared in `promotion.js` before the record had any forward day: yearly review (every 252
   booked days), paired bootstrap of the Sharpe difference with Holm across candidates and α halving per review
   (2.5%, 1.25%, …), at most 5 points more drawdown, no "Data problem"/"Likely overfit" verdict. It recommends; a person

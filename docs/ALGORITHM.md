@@ -239,8 +239,33 @@ These reuse data the settings were chosen on. They are good for finding problems
   on drawdown (15.6% against a median of 17.1%). Splitting it into four calendars (`tranched`) gives the median Sharpe
   (0.54) with a smaller drawdown (14.8%) and the same turnover.
 - **Every version with calendar luck averaged out**
-  ([A-002](research/EXPERIMENTS.md#a-002--every-version-compared-with-calendar-luck-averaged-out), 2026-12-07):
-  _result pending_.
+  ([A-002](research/EXPERIMENTS.md#a-002--every-version-compared-with-calendar-luck-averaged-out), 2026-12-07): the
+  training-era picture, below. Each version runs as four tranches on the same dates (1996-03 to 2023-12). Thirteen of
+  the sixteen other versions are within ±0.05 Sharpe of the champion. `slow-only` stands out modestly (+0.09; its
+  worst calendar beats the champion's best). Without the risk overlay, the drawdown is smaller (9.9% against 14.8%)
+  at a similar Sharpe. Only `core-satellite` reaches equal weight's Sharpe. After counting 18 tries, none is better
+  than luck.
+
+| Version (4 tranches each) | Sharpe | Annual return | Worst drawdown | Range over its 4 calendars |
+| --- | ---: | ---: | ---: | ---: |
+| `core-satellite` | 0.66 | 7.1% | 33.9% | 0.63–0.67 |
+| `slow-only` | 0.63 | 4.0% | 14.7% | 0.59–0.65 |
+| `erc` | 0.58 | 3.7% | 15.6% | 0.45–0.64 |
+| `no-overlay` | 0.57 | 2.3% | 9.9% | 0.48–0.60 |
+| `tbill-cash` | 0.57 | 3.6% | 14.8% | 0.46–0.59 |
+| `regime` | 0.57 | 3.6% | 15.3% | 0.48–0.57 |
+| `linear-trend` | 0.56 | 3.6% | 15.7% | 0.46–0.61 |
+| `xs-tilt` | 0.56 | 3.9% | 18.0% | 0.48–0.58 |
+| `yang-zhang` | 0.55 | 3.5% | 14.9% | 0.46–0.56 |
+| `vol-12` | 0.55 | 3.8% | 17.7% | 0.41–0.58 |
+| **`champion`** (= `tranched` here) | **0.54** | **3.4%** | **14.8%** | **0.43–0.56** |
+| `kalman` | 0.54 | 3.3% | 14.8% | 0.45–0.56 |
+| `advanced` | 0.53 | 3.1% | 14.9% | 0.38–0.60 |
+| `es-overlay` | 0.53 | 3.1% | 14.2% | 0.45–0.55 |
+| `weekly` | 0.51 | 3.1% | 17.5% | 0.48–0.53 |
+| `barbell` | 0.50 | 3.1% | 20.2% | 0.44–0.52 |
+| `aggressive` | 0.31 | 4.1% | 49.6% | 0.17–0.37 |
+| Equal weight | 0.65 | 9.0% | 40.2% | |
 
 ### 8.3 What the evidence says
 
@@ -248,7 +273,8 @@ These reuse data the settings were chosen on. They are good for finding problems
   against 11–19% in the holdout, 16% against 40–55% in the backcast, and 30% against 52% across other markets.
 - **A risk-adjusted edge over simple diversification is not proven.** Equal weight matched or beat it in the
   backcast and the training era. The holdout lead covers about two years, and the cross-market lead is within noise.
-- **Small differences between versions mean nothing.** The rebalance calendar alone moves the Sharpe by up to 0.17.
+- **Small differences between versions mean nothing.** The rebalance calendar alone moves the Sharpe by up to 0.17,
+  and with it averaged out most versions land within ±0.05 of the champion.
 - **The forward paper record will decide.** It has booked since 2026-12-03, and the first promotion review is due
   after 252 booked days.
 

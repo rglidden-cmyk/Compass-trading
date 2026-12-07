@@ -80,7 +80,7 @@ should be read against a calendar-luck band of about ±0.08 Sharpe; see A-002.
 
 ## A-002 · Every version compared with calendar luck averaged out
 
-**Registered:** 2026-12-07, after A-001 and before this run. **Status:** registered, not yet run.
+**Registered:** 2026-12-07, after A-001 and before this run (commit `272ee2d`). **Status:** run once on 2026-12-07.
 
 **Why.** A-001 showed that the rebalance calendar alone moves the champion's training-era Sharpe by up to 0.17. The
 2026-12-05 exploration compared every version on one calendar each, so its ranking may be mostly calendar luck. Running
@@ -109,4 +109,58 @@ book is designed from it in this session. The forward paper record still decides
 **Counting.** No new candidates; the same books as before. Training-era and in-sample for every book designed after
 earlier looks at these data.
 
-**Result.** _Not run yet._
+**Result** (run once, 2026-12-07 21:46 UTC; real data, 25 funds, measured 1996-03-13 to 2023-12-29; every version
+as 4 tranches, on the same dates; 18 versions counted as 18 tries against equal weight). All three expectations were
+met.
+
+| Version | Sharpe | vs champion | Annual return | Worst drawdown | Its 4 calendars | Sharpe after 18 tries |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `core-satellite` | 0.66 | +0.12 | 7.1% | 33.9% | 0.63–0.67 | 0.49 |
+| `slow-only` | 0.63 | +0.09 | 4.0% | 14.7% | 0.59–0.65 | 0.46 |
+| `erc` | 0.58 | +0.04 | 3.7% | 15.6% | 0.45–0.64 | 0.39 |
+| `no-overlay` | 0.57 | +0.03 | 2.3% | 9.9% | 0.48–0.60 | 0.37 |
+| `tbill-cash` | 0.57 | +0.02 | 3.6% | 14.8% | 0.46–0.59 | 0.37 |
+| `regime` | 0.57 | +0.02 | 3.6% | 15.3% | 0.48–0.57 | 0.37 |
+| `linear-trend` | 0.56 | +0.02 | 3.6% | 15.7% | 0.46–0.61 | 0.37 |
+| `xs-tilt` | 0.56 | +0.02 | 3.9% | 18.0% | 0.48–0.58 | 0.36 |
+| `yang-zhang` | 0.55 | +0.01 | 3.5% | 14.9% | 0.46–0.56 | 0.35 |
+| `vol-12` | 0.55 | +0.01 | 3.8% | 17.7% | 0.41–0.58 | 0.34 |
+| **`champion`** | **0.54** | | **3.4%** | **14.8%** | **0.43–0.56** | **0.33** |
+| `tranched` | 0.54 | 0.00 | 3.4% | 14.8% | 0.53–0.56 | 0.33 |
+| `kalman` | 0.54 | −0.00 | 3.3% | 14.8% | 0.45–0.56 | 0.33 |
+| `advanced` | 0.53 | −0.01 | 3.1% | 14.9% | 0.38–0.60 | 0.32 |
+| `es-overlay` | 0.53 | −0.01 | 3.1% | 14.2% | 0.45–0.55 | 0.32 |
+| `weekly` | 0.51 | −0.03 | 3.1% | 17.5% | 0.48–0.53 | 0.29 |
+| `barbell` | 0.50 | −0.04 | 3.1% | 20.2% | 0.44–0.52 | 0.27 |
+| `aggressive` | 0.31 | −0.23 | 4.1% | 49.6% | 0.17–0.37 | 0.00 |
+| Equal weight (context) | 0.65 | | 9.0% | 40.2% | | |
+
+Compass Verify's verdict against equal weight is "Likely overfit" for every version except `core-satellite`
+("Underperforming": a lower return than equal weight).
+
+- **E1 met.** The champion's 4 calendars span 0.43 to 0.56 (0.13), in line with A-001's 0.43 to 0.60 over all 21.
+- **E2 met.** Every version except `aggressive` and `core-satellite` is within ±0.1 of the tranched champion. The
+  largest gap is `slow-only` at +0.09.
+- **E3 met.** `core-satellite` has the highest Sharpe (0.66), as on 2026-12-05.
+
+**What it means.**
+- **With calendar luck averaged out, the versions still sit close together.** Thirteen of the other sixteen versions
+  are within ±0.05 of the champion, a band narrower than most versions' spread across their own four calendars.
+- **`slow-only` is the one method change that stands out**, and only modestly: +0.09, and its worst calendar (0.59)
+  beats the champion's best (0.56). It drops the fastest rules (EWMAC 8/32, Breakout 20, Reversal), in line with
+  research showing short-horizon trend weakening. It has been in the forward record since its first day; that record
+  decides.
+- **The risk overlay did not help here.** Without it (`no-overlay`) the Sharpe is similar, the return lower and the
+  worst drawdown smaller (9.9% against 14.8%). A likely reason, not tested: the overlay also scales the book *up*, by
+  as much as 2×, whenever expected volatility is under 10%, so the champion carries more risk in calm years and
+  falls further when calm ends. A diagnostic only: `no-overlay` is the ablation book, and the champion keeps the
+  overlay.
+- **Nothing beats equal weight on Sharpe except `core-satellite`, by 0.01.** After counting 18 tries, no version is
+  better than luck. This matches every earlier test: the trend book protects against crashes; it does not yet show a
+  risk-adjusted edge over holding everything.
+- **The `tranched` book's own calendars span only 0.53 to 0.56.** That column is not the champion's comparison here:
+  it shows the same tranched book started on four different days. It is the dependence on the calendar that
+  tranching was registered to remove (A-001), observed directly. This was not a pre-registered expectation.
+
+**Done as decided.** Nothing added, changed or dropped. This table is the training-era picture in
+[ALGORITHM.md](../ALGORITHM.md).

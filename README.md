@@ -265,6 +265,9 @@ in **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md)**.
   0.60 Sharpe and from 13.5% to 22.7% worst drawdown (A-001). Differences between versions smaller than that are
   noise. The `tranched` challenger, which spreads the champion over four rebalance days, removes most of this
   dependence.
+- **With that luck averaged out, the versions sit close together** (A-002). Thirteen of sixteen are within ±0.05
+  Sharpe of the champion, and only the half buy-and-hold `core-satellite` matches equal weight. None is better than
+  luck after counting every try.
 - **The promotion rule is fixed before the evidence exists.** Once a year, a challenger may replace the champion only
   if it beats it on unseen days by a test corrected for every challenger and every review, without a deeper fall
   ([promotion.js](promotion.js)).
