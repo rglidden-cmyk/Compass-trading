@@ -32,6 +32,9 @@ trading communities**. Anyone can use it free to check their own backtest.
 > **Beta.** Research and paper trading only, not investment advice. Files are processed in your browser and never
 > uploaded. No analytics, no cookies.
 
+<p align="center"><img src="docs/img/demo.gif" alt="Demo: a simulated backtest, the best of 40 tries, is checked and flagged as likely overfit, its Sharpe cut from 0.75 to 0.11; then 30 simulated applicants are screened and ranked" width="760"></p>
+<p align="center"><sub>Demo on the built-in SIMULATED samples: one check, then 30 traders screened at once. The one-page summary is in <a href="docs/ONE_PAGER.md">docs/ONE_PAGER.md</a>.</sub></p>
+
 ## Results at a glance
 
 Compass is tested on its own algorithm first. Every test below ran **once**, on real data, and is recorded in

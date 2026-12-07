@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Readiness (7 Dec 2026)
+- Demo GIF of a check and a 30-trader screen at the top of the README; one-page summary in `docs/ONE_PAGER.md`.
+- Deploy guard: `.vercelignore` now also keeps `research/trials.json`, the Python client and the lockfile out of a
+  Vercel deploy; `test/deploy.test.js` fails if keys, private records or the local-only market API would ship.
+
 ### Site: card animations
 
 - **Cards follow the pointer smoothly.** The lean toward the pointer used to trail it by almost a second on the home page's feature and case cards (their scroll-in fade was also animating every tilt), and snapped on the "how it works" steps. Tilt, lift and light are now eased every frame, so a card follows the pointer closely, then settles back flat when the pointer leaves.
