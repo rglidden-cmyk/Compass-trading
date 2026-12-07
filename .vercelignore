@@ -9,3 +9,8 @@ server.js
 # Market data is only for the local training scripts; don't expose it as a public function.
 api/market.js
 docs/
+# Research records that the site does not publish (the local server serves only holdouts, paper, zoo and the universes).
+research/trials.json
+# Not part of the website.
+clients/
+package-lock.json

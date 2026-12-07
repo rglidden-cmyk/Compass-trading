@@ -44,6 +44,7 @@ may mention features that have since been removed.
 
 | Read | For |
 | --- | --- |
+| [ONE_PAGER.md](ONE_PAGER.md) | Compass on one page |
 | [startup/YC_APPLICATION_DRAFT.md](startup/YC_APPLICATION_DRAFT.md) | The YC application draft |
 | [startup/BUYER_DISCOVERY_PLAN.md](startup/BUYER_DISCOVERY_PLAN.md) | Who might buy it and how to find out |
 | [startup/PRICING_PLAN.md](startup/PRICING_PLAN.md) | Pricing hypotheses |
