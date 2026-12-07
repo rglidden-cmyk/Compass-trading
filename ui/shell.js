@@ -11,7 +11,7 @@ export const PAGES = [
   { href: '/lab.html', label: 'Strategies', key: 'lab', desc: 'Champion and challengers, one research page each' },
   { href: '/backtest.html', label: 'Backtest', key: 'backtest', desc: 'Run any version through the research engine, fully reproducible' },
   { href: '/evidence.html', label: 'Evidence', key: 'evidence', desc: 'Holdout, backcast, cross-market, zoo, forward record' },
-  { href: '/screen.html', label: 'Screening', key: 'screen', desc: 'Check a backtest or trade log; screen many at once' },
+  { href: '/screen.html', label: 'Screening', key: 'screen', desc: 'Check a backtest or trade log; screen many at once', keys: 'verify luck deflated sharpe look-ahead overfitting prop firm challenge trade log mt4 mt5 ninjatrader csv certificate' },
 ];
 
 const ICON = {
@@ -99,26 +99,31 @@ async function commandList() {
   const gh = 'https://github.com/rglidden-cmyk/Compass-trading/blob/main/';
   const syms = [...new Set([...(rec.universe?.symbols || []), ...(rec.crossUniverse?.symbols || [])])];
   return [
-    ...PAGES.map((p) => ({ group: 'Pages', label: p.label, hint: p.desc, href: p.href })),
+    ...PAGES.map((p) => ({ group: 'Pages', label: p.label, hint: p.desc, href: p.href, keys: p.keys })),
     { group: 'Pages', label: 'Home', hint: 'Landing page', href: '/' },
     ...extraCommands,
     ...STRATEGIES.map((s) => ({ group: 'Strategies', label: s.name, hint: s.short, href: `/lab.html#${s.id}` })),
     ...STRATEGIES.filter((s) => s.role !== 'benchmark').map((s) => ({ group: 'Backtests', label: `Backtest: ${s.name}`, hint: 'Open in the backtest workspace', href: `/backtest.html?v=${s.id}` })),
-    { group: 'Reports', label: 'Holdout result', hint: 'Evidence', href: '/evidence.html#holdout' },
-    { group: 'Reports', label: 'Backcast 1996–2018', hint: 'Evidence', href: '/evidence.html#backcast' },
-    { group: 'Reports', label: 'Cross-market check', hint: 'Evidence', href: '/evidence.html#crosscheck' },
-    { group: 'Reports', label: 'Strategy zoo', hint: 'Evidence', href: '/evidence.html#zoo' },
-    { group: 'Reports', label: 'Forward paper record', hint: 'Evidence', href: '/evidence.html#paper' },
+    { group: 'Reports', label: 'Holdout result', hint: 'Evidence', href: '/evidence.html#holdout', keys: 'sharpe return volatility drawdown out-of-sample last 30%' },
+    { group: 'Reports', label: 'Backcast 1996–2018', hint: 'Evidence', href: '/evidence.html#backcast', keys: 'drawdown crash 2000 2008 dot-com financial crisis sharpe' },
+    { group: 'Reports', label: 'Cross-market check', hint: 'Evidence', href: '/evidence.html#crosscheck', keys: 'sharpe ratio by version universe etf funds never used' },
+    { group: 'Reports', label: 'Strategy zoo', hint: 'Evidence', href: '/evidence.html#zoo', keys: 'textbook rules luck deflated sharpe trials' },
+    { group: 'Reports', label: 'Forward paper record', hint: 'Evidence', href: '/evidence.html#paper', keys: 'live daily paper trading hash chain' },
+    ...syms.map((x) => ({ group: 'Instruments', label: x, hint: rec.universe?.symbols?.includes(x) ? 'Research universe: settings were chosen here' : 'Cross-market universe: never used for anything else', href: '/evidence.html#crosscheck' })),
     ...[['Methodology', 'docs/VERIFY_METHOD.md'], ['Quant methodology', 'docs/engineering/QUANT_METHODOLOGY.md'], ['Literature map', 'docs/research/LITERATURE.md'], ['Roadmap', 'docs/research/ROADMAP.md'], ['Setup and data keys', 'SETUP.md'], ['API reference', 'docs/api/openapi.yaml']].map(([l, p]) => ({ group: 'Documentation', label: l, hint: 'GitHub', href: gh + p })),
   ];
 }
 
 function score(q, item) {
   if (!q) return 1;
-  const t = `${item.label} ${item.hint || ''} ${item.group}`.toLowerCase(); q = q.toLowerCase();
-  if (item.label.toLowerCase().startsWith(q)) return 3;
+  q = q.toLowerCase();
+  const label = item.label.toLowerCase(), t = `${label} ${item.hint || ''} ${item.group} ${item.keys || ''}`.toLowerCase();
+  if (label === q) return 5;
+  if (label.startsWith(q)) return 4;
+  if (label.split(/[\s:/–-]+/).some((w) => w.startsWith(q))) return 3;
   if (t.includes(q)) return 2;
-  let i = 0; for (const ch of t) { if (ch === q[i]) i++; if (i === q.length) return 1; }
+  // Loose match (letters in order) on the label only, and only used when nothing matches properly.
+  let i = 0; for (const ch of label) { if (ch === q[i]) i++; if (i === q.length) return 1; }
   return 0;
 }
 
@@ -134,11 +139,15 @@ function wirePalette() {
   let items = [], shown = [], sel = 0, opener = null;
   const render = () => {
     const query = q.value.trim();
-    shown = items.map((it) => ({ it, s: score(query, it) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 60).map((x) => x.it);
+    let hits = items.map((it, n) => ({ it, n, s: score(query, it) })).filter((x) => x.s > 0);
+    if (hits.some((x) => x.s > 1)) hits = hits.filter((x) => x.s > 1);
+    // Best group first, then each group's best items, so every group heading appears once.
+    const best = {}, first = {}; for (const x of hits) { best[x.it.group] = Math.max(best[x.it.group] || 0, x.s); first[x.it.group] = Math.min(first[x.it.group] ?? 1e9, x.n); }
+    shown = hits.sort((a, b) => best[b.it.group] - best[a.it.group] || first[a.it.group] - first[b.it.group] || b.s - a.s || a.n - b.n).slice(0, 60).map((x) => x.it);
     if (!query) shown = items.filter((i) => ['Pages', 'Reports'].includes(i.group) || i.group === extraCommands[0]?.group).slice(0, 30);
     sel = Math.min(sel, Math.max(0, shown.length - 1));
     let g = null;
-    list.innerHTML = shown.length ? shown.map((it, i) => `${it.group !== g ? `<li class="grp" role="presentation">${esc((g = it.group))}</li>` : ''}<li role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === sel}"><span>${esc(it.label)}</span>${it.hint ? `<span class="muted">${esc(it.hint)}</span>` : ''}<span class="k">${esc(it.group)}</span></li>`).join('') : '<li class="grp" role="presentation">No matches</li>';
+    list.innerHTML = shown.length ? shown.map((it, i) => `${it.group !== g ? `<li class="grp" role="presentation">${esc((g = it.group))}</li>` : ''}<li role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === sel}"><span>${esc(it.label)}</span>${it.hint ? `<span class="muted">${esc(it.hint)}</span>` : ''}<span class="k">${esc(it.group)}</span></li>`).join('') : `<li class="none" role="presentation">No matches for “${esc(query)}”. Try a page, a strategy, a ticker or a report.</li>`;
     q.setAttribute('aria-activedescendant', shown.length ? `pal-${sel}` : '');
     list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   };

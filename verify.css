@@ -1642,3 +1642,7 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
   h2, h3, h4 { break-after: avoid; }
   .g-read { display: none !important; }
 }
+input[type="date"]:focus-within { outline: 2px solid var(--violet); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(159,215,255,.18); }
+@media (max-width: 980px) { .nav { background: #070709; backdrop-filter: none; } }
+.pal-in input, .pal-in input:focus, .pal-in input:focus-visible { outline: none; box-shadow: none; border-color: transparent; }
+.pal li.none { padding: 18px 10px; color: var(--muted); font-size: var(--fs-md); text-align: center; }
