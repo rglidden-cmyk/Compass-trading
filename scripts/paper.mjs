@@ -6,6 +6,7 @@
 //                                Writes nothing (the official record stays one entry per closed day).
 //   npm run paper -- --retrain -> quarterly: retrain on all data to date and register the result as a new challenger
 //   npm run paper -- --report -> judge every book's forward returns with Compass Verify (needs 60+ trading days)
+//   npm run paper -- --promote -> the yearly promotion review (promotion.js): may a challenger replace the champion?
 // Runs automatically on GitHub after each US trading day (.github/workflows/paper.yml). Nothing is ever traded.
 //
 // Why challengers: the real holdout has been used once, so no new idea may be judged on it. Instead, each candidate
@@ -48,6 +49,38 @@ if (process.argv.includes('--report')) {
     console.log(`${id.padEnd(16)} ${(rep.verdict?.label ?? 'n/a').padEnd(18)} score ${String(rep.score?.score ?? '-').padStart(3)}  Sharpe ${(st.reportedSharpe ?? 0).toFixed(2).padStart(5)}  total ${((Eb.at(-1).books[id]?.equity ?? 1) * 100 - 100).toFixed(1)}%`);
   }
   console.log('\nPast results do not predict future results. Paper only.');
+  process.exit(0);
+}
+
+// Promotion review (rule declared 2026-12-07 in promotion.js and docs/RESEARCH_PROTOCOL.md): once a trading year, may
+// a challenger replace the champion? Writes nothing and changes nothing; a person decides and records the decision.
+if (process.argv.includes('--promote')) {
+  const { promotionReview, reviewPoint, isCandidate, PROMOTION_RULE: rule } = await import('../promotion.js');
+  if (!record) { console.log('No paper record yet.'); process.exit(0); }
+  const at = reviewPoint(record.entries.length - 1, rule);
+  // Compass Verify verdicts on each candidate's own forward days, using only the days this review may see.
+  const verdicts = {};
+  if (at.review) {
+    const { verify } = await import('../verify.js');
+    const E = record.entries.slice(0, at.cutDays + 1), trend = Object.values(record.books).filter((b) => b.kind === 'trend').length;
+    for (const [id, def] of Object.entries(record.books)) {
+      if (!isCandidate(id, def)) continue;
+      const Eb = E.filter((e, i) => i > 0 && e.books[id] && E[i - 1].books[id]);
+      if (Eb.length < 60) continue;
+      const csv = ['date,strategy,benchmark', ...Eb.map((e) => `${e.date},${e.books[id].ret},${e.books.spy?.ret ?? 0}`)].join('\n');
+      const rep = verify({ csv }, { name: def.label, trials: trend + (def.retrainTrials ?? 0), holdoutStart: Eb[0].date, live: true });
+      if (rep.ok) verdicts[id] = rep.verdict.label;
+    }
+  }
+  const out = promotionReview(record, { verdicts, rule });
+  const pc = (x) => `${(x * 100).toFixed(1)}%`;
+  console.log(`Promotion review (${out.rule}) · record ${record.started}, ${out.days} booked days`);
+  if (!out.review) { console.log(out.reason); process.exit(0); }
+  console.log(`Review ${out.review} uses the first ${out.review * rule.reviewEvery} days (to ${out.cutDate}) at α ${out.alpha.toFixed(4)}; the next is due at ${out.nextAt} days.\n`);
+  console.log(`${'Book'.padEnd(16)}${'Days'.padStart(6)}${'Sharpe'.padStart(8)}${'Champ'.padStart(7)}${'Worst DD'.padStart(10)}${'Champ DD'.padStart(10)}${'Holm p'.padStart(8)}  Result`);
+  for (const r of out.rows) console.log(`${r.id.padEnd(16)}${String(r.days).padStart(6)}${r.sharpe.toFixed(2).padStart(8)}${r.champSharpe.toFixed(2).padStart(7)}${pc(r.maxDD).padStart(10)}${pc(r.champMaxDD).padStart(10)}${(r.tested ? r.pHolm.toFixed(3) : '–').padStart(8)}  ${r.why}`);
+  console.log(`\n${out.reason}`);
+  console.log('Nothing was changed. Promoting means freezing the new champion\'s settings in git; the old champion keeps running as a book.');
   process.exit(0);
 }
 
