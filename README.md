@@ -382,7 +382,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Area | State |
 | --- | --- |
-| Platform (website, API, Python) | Working beta: six pages; 124 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
+| Platform (website, API, Python) | Working beta: six pages; 130 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
 | Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running; promotion rule fixed |
 | Customers | Discovery stage, no paying customers yet |
 | Deployment | Public on Vercel; every merge to `main` deploys |

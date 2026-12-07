@@ -3,7 +3,7 @@
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, price, records, marketStatus, getJSON, bars } from './fmt.js';
 import { byId as CAT, statusOf } from './catalog.js';
-import { badge } from './render.js';
+import { badge, paperLagNotice } from './render.js';
 
 mountShell('overview');
 // Lay the metric tiles out before the records arrive, so the grid already has its final shape and nothing below it jumps.
@@ -151,4 +151,5 @@ function glance() {
 
 $('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> ${ms.connected ? `Market data ${esc(ms.provider)}` : 'No live prices'} · paper record ${esc(E.at(-1)?.date || '—')}`;
 quotes(); perf('MAX'); allocation(); glance();
+{ const lag = paperLagNotice(rec.paper); if (lag) $('#perfNote').insertAdjacentHTML('afterend', `<div id="paperLag" style="margin-top:12px">${lag}</div>`); }
 window.__pageReady = true;

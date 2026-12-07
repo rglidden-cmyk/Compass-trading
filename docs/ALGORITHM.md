@@ -173,6 +173,7 @@ defaults live in the code, and `test/champion-pin.test.js` fails if a code chang
 | **No look-ahead.** Every decision uses data up to that close only | Unit tests that change future prices and confirm earlier weights stay the same (`test/portfolio-trend.test.js`, `test/quant*.test.js`) |
 | **Deterministic.** The same prices always give the same result | Every test, and the fingerprint test below |
 | **The champion and every registered book never change** | `test/champion-pin.test.js` runs every trend book except `carry` (which needs live yield data) on fixed synthetic prices and compares fingerprints recorded when each was registered |
+| **The paper record's calendar never shifts** | Every booking fetches prices from the same fixed date, stored in the record as `dataFrom`, rather than a rolling ten-year window that would start sliding once the provider's history grew longer (`test/data-since.test.js`) |
 | **The paper record cannot be backfilled** | Each day's entry is hash-chained to the one before and committed by a GitHub Action after the close (`npm run paper -- --check` verifies the chain) |
 | **No prices are stored** | The record keeps returns and weights only; data-provider terms are respected |
 
@@ -294,9 +295,6 @@ These reuse data the settings were chosen on. They are good for finding problems
 - **Edge decay.** Published research and the training-era split both show weaker trend-following returns after 2009.
 - **ETF history.** Many of the funds started between 1999 and 2007, and the backcast's first years (1996 to late 1998)
   hold SPY alone. Those years test a single-fund trend rule more than a diversified portfolio.
-- **The paper record's data window.** Each booking fetches up to ten years of daily history. Today the start is fixed
-  by where Alpaca's free history begins (late 2018). From about late 2028 the start will slide forward a day at a
-  time, and the rebalance calendar with it. Before then the booking should pin its start date or use tranches.
 
 ## 10. How a challenger can replace the champion
 

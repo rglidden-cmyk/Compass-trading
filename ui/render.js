@@ -1,6 +1,20 @@
 // Shared renderers for research records: performance tables, horizontal bar charts, status badges, line charts.
 import { esc, num, pct, fin } from './fmt.js';
 import { STRATEGIES, byId, statusOf, ROLE_LABEL } from './catalog.js';
+import { missedSessions } from '../calendar.js';
+
+const longDate = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * A notice when the forward paper record is missing closed trading days (weekends and market holidays never count,
+ * and each day's booking has five hours after the close to run), or '' when it is up to date. Says what happens to
+ * the gap, so a stalled record is never mistaken for a live one.
+ */
+export function paperLagNotice(paper, now = new Date()) {
+  const last = paper?.entries?.at(-1)?.date, miss = missedSessions(last, now), n = miss.length;
+  if (!n) return '';
+  return `<div class="notice warn" role="status"><p><b>The record is behind.</b> Its last booked day is ${esc(longDate(last))}, and ${n} trading day${n === 1 ? ' since then has' : 's since then have'} not been booked yet. When booking resumes, the whole gap is booked as one step at the weights set on ${esc(longDate(last))}, so nothing is filled in with hindsight.</p></div>`;
+}
 
 export function badge(st) {
   return `<span class="badge ${st.tone}" data-tip="${esc(st.why)}" tabindex="0">${esc(st.label)}</span>`;

@@ -12,11 +12,11 @@ export const STRATEGIES = [
     cite: 'Moskowitz, Ooi & Pedersen 2012; Hurst, Ooi & Pedersen 2017; Schäfer & Strimmer 2005; Moreira & Muir 2017',
     description: 'A diversified trend-following portfolio across 25 ETFs. Ten trend rules at several speeds vote on each asset; each asset is sized to the same risk, correlated assets share a budget, and an overlay holds the whole book to a 10% volatility target.',
     signal: 'Four EWMA crossovers (8/32, 16/64, 32/128, 64/256), three breakouts (20, 80, 160 days), two momentum rules (126, 252 days) and a 5-day reversal. Each forecast is scaled to an average absolute value of 10 and capped at ±20.',
-    construction: 'Rules are grouped into correlation clusters and weighted by cluster. Correlations are shrunk toward their average (Schäfer–Strimmer) before the instrument diversification multiplier (IDM) is computed.',
-    risk: '10% portfolio volatility target; 20% per-asset volatility target; 25% cap per asset; gross exposure ≤ 100%; 2% no-trade buffer; 5 bps cost per trade; rebalanced every 21 trading days.',
+    construction: 'Within each fund, the ten rules are blended with weights refit every 21 trading days from the past year: more weight to rules that earned more for the risk they took, none to rules with no edge. Across funds, funds that move together are grouped into clusters (refit once a year on the last three years), and each cluster gets an equal share. Correlations are shrunk toward their average (Schäfer–Strimmer) before the diversification multiplier is computed.',
+    risk: '10% portfolio volatility target; 20% per-asset volatility target; 25% cap per asset; gross exposure ≤ 100%. A risk overlay scales the whole book toward the 10% target, down whenever needed and up by at most 2×. 2% no-trade buffer; 5 bps cost per trade; rebalanced every 21 trading days; idle cash earns 0%.',
     data: 'Daily closes for the 25 ETFs in research/universe.json. No intraday data, no fundamentals.',
     settings: { volTarget: 0.1, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, xsTilt: 0 },
-    history: [['2026-12-03', 'Chosen on the first 70% of dates from 5 logged variants, judged once on the last 30% (holdout), then frozen.'], ['2026-12-04', 'Backcast 1996–2018 (one run).'], ['2026-12-04', 'Cross-market check on 25 never-used funds (one run).']],
+    history: [['2026-12-03', 'Chosen on the first 70% of dates from 5 logged variants, judged once on the last 30% (holdout), then frozen.'], ['2026-12-04', 'Backcast 1996–2018 (one run).'], ['2026-12-04', 'Cross-market check on 25 never-used funds (one run).'], ['2026-12-07', 'Calendar check on training-era data: the same settings on each of the 21 possible rebalance days ranged from 0.43 to 0.60 in Sharpe ratio (diagnostic, nothing changed).'], ['2026-12-07', 'Promotion rule fixed: once a year a challenger may replace the champion only if it beats it on unseen days by more than luck explains.']],
   },
   {
     id: 'tbill-cash', name: 'T-bill cash', role: 'challenger', short: 'Idle cash earns T-bills',
@@ -59,7 +59,7 @@ export const STRATEGIES = [
     id: 'kalman', name: 'Kalman trend', role: 'challenger', short: '+ Kalman-filter trend signal',
     cite: 'Benhamou 2016',
     description: 'Adds a local-linear-trend Kalman filter on log prices. The filtered slope divided by the noise level becomes an eleventh trend forecast.',
-    signal: 'Champion rules plus ŝₜ / √rₜ from a two-state Kalman filter (level and slope).', construction: 'Same as the champion.', risk: 'Same as the champion.',
+    signal: 'Champion rules plus one more: a Kalman filter tracks each fund\'s price level and its slope, and the rule says how strong the slope is compared with recent day-to-day noise.', construction: 'Same as the champion.', risk: 'Same as the champion.',
     data: 'Same as the champion.', settings: { model: { kalman: true } }, book: 'late',
   },
   {
@@ -72,8 +72,8 @@ export const STRATEGIES = [
   {
     id: 'xs-tilt', name: 'Cross-sectional tilt', role: 'challenger', short: 'Lean toward the strongest assets',
     cite: 'Jegadeesh & Titman 1993; Asness, Moskowitz & Pedersen 2013',
-    description: 'Tilts the champion\'s targets toward assets with the strongest 12-month momentum relative to the others (tilt 0.5).',
-    signal: 'Champion forecasts × (1 + 0.5 × cross-sectional momentum rank score).', construction: 'Same as the champion.', risk: 'Same as the champion.',
+    description: 'Leans the champion\'s weights toward the funds that have risen most over the past year compared with the others, and away from the weakest.',
+    signal: 'Same as the champion.', construction: 'At each rebalance the funds are ranked by their return over the past year, leaving out the latest month. The strongest fund\'s weight is raised by half, the weakest\'s cut by half, and the rest in between.', risk: 'Same as the champion.',
     data: 'Same as the champion.', settings: { xsTilt: 0.5 }, book: 'early',
   },
   {
@@ -106,15 +106,15 @@ export const STRATEGIES = [
   {
     id: 'regime', name: 'Regime sizing', role: 'challenger', short: 'Exposure per momentum state',
     cite: 'Goulding, Harvey & Mazzoleni 2023; Zakamulin 2026',
-    description: 'Classifies each asset into bull, bear, correction or rebound from the signs of its 12-month and 1-month returns, and scales exposure by each state\'s Sharpe-optimal μ/σ², learned walk-forward only from states already observed.',
-    signal: 'Champion forecasts × a state multiplier.', construction: 'Same as the champion.', risk: 'Multiplier capped to [0, 1.5]; 1 until a state has 250 observations.',
+    description: 'Classifies each asset into bull, bear, correction or rebound from the signs of its 12-month and 1-month returns, and sizes each state by how well it has paid for its risk so far, compared with the bull state. It learns only from days already past.',
+    signal: 'Champion positions, each multiplied by its fund\'s current state multiplier.', construction: 'Same as the champion.', risk: 'Each state\'s multiplier stays between 0 and 1.5, and is 1 until that state has been seen 250 times.',
     data: 'Same as the champion.', settings: { regime: true }, book: 'late',
   },
   {
     id: 'es-overlay', name: 'Expected-shortfall overlay', role: 'challenger', short: 'Cuts risk on fat tails',
     cite: 'Rockafellar & Uryasev 2000',
     description: 'Adds a second overlay that scales the book down when the 97.5% expected shortfall of its recent returns exceeds what a normal distribution at the volatility target would imply.',
-    signal: 'Same as the champion.', construction: 'Same as the champion.', risk: 'Scale down if ES₉₇.₅ > 2.338 σ_target / √252.',
+    signal: 'Same as the champion.', construction: 'Same as the champion.', risk: 'Looks at the worst 2.5% of the planned book\'s days over the past year. If they average a bigger loss than a calm, bell-shaped market at the 10% target would give, the book is scaled down until they don\'t. It never scales up.',
     data: 'Same as the champion.', settings: { esOverlay: true }, book: 'late',
   },
   {

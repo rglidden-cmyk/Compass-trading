@@ -1,7 +1,7 @@
 // The Evidence: every one-shot test and the forward paper record, read from the published research records.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, snum, pct, spct, records, sortable } from './fmt.js';
-import { perfTable, hbars, lineSvg, badge } from './render.js';
+import { perfTable, hbars, lineSvg, badge, paperLagNotice } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
 
 mountShell('evidence');
@@ -127,7 +127,7 @@ function paper() {
   const chart = E.length > 2 ? lineSvg([{ values: line('champion').map((v) => (v == null ? null : v - 1)), color: 'var(--blue)', width: 2 }, { values: line('60-40').map((v) => (v == null ? null : v - 1)), color: 'var(--neu)', dash: true }], { zero: 0, fmtY: (v) => spct(v), ariaLabel: 'Forward paper equity: champion against 60/40' })
     : `<div class="unavail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><strong>${days} trading day${days === 1 ? '' : 's'} booked so far</strong><p>The equity chart appears after the first few trading days. Every weekday after the US close a GitHub Action books one new day for every version and commits it, chained to the day before.</p></div>`;
   return sec('paper', 'fwd', 'Forward paper record', `Since ${esc(p.started)} · ${days} trading day${days === 1 ? '' : 's'} · genesis <code>${esc(p.genesis)}</code> · paper only, no real orders`,
-    `<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> Each day is booked after the close and committed to GitHub with a timestamp; a book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</p></div>
+    `${paperLagNotice(p).replace('<div class="notice warn"', '<div class="notice warn" style="margin-bottom:12px"')}<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> Each day is booked after the close and committed to GitHub with a timestamp; a book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</p></div>
     <div class="grid g-main"><div class="card"><div class="card-h"><h3>Champion vs 60/40</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${chart}</div></div>
     <div class="card"><div class="card-h"><h3>Latest day</h3></div><div class="card-b"><dl class="kv"><dt>Date</dt><dd>${esc(last?.date || '—')}</dd><dt>Champion total</dt><dd>${spct((last?.books?.champion?.equity ?? 1) - 1, 2)}</dd><dt>60/40 total</dt><dd>${bm == null ? '—' : spct(bm - 1, 2)}</dd><dt>Books tracked</dt><dd>${rows.length}</dd><dt>Days to first verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd><dt>Days to first promotion review</dt><dd>${Math.max(0, PROMOTION.reviewEvery - days)}</dd></dl></div></div></div>
     <div class="tablewrap" style="margin-top:16px"><table class="cardtable"><thead><tr><th scope="col">Version</th><th scope="col">Description</th><th scope="col">Since</th><th class="n" scope="col">Observations</th><th class="n" scope="col">Total</th><th class="n" scope="col">vs 60/40</th><th scope="col">Status</th></tr></thead><tbody>
