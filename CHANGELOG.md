@@ -9,6 +9,7 @@ Notable changes, newest first.
 - **"Print / save PDF" on a strategy report prints just the report.** It comes out on white paper with dark text, a "Compass · strategy check" header, and charts and bars in print-safe colours. Before, it printed the whole Screening page as dark cards with invisible headings.
 - **Every page prints light:** the dark theme swaps for a paper palette, cards and tables don't split across pages, and headings stay with what follows them.
 - A browser test checks the print view.
+- **Privacy and Terms** have the same page details as the rest of the site: a description, a share card, a canonical link, the dark theme colour, and the font loaded early.
 
 ### App: the header fits laptops and tablets
 
