@@ -1559,3 +1559,25 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .doc.legal h2::before { content: counter(lg, decimal-leading-zero); position: absolute; left: 0; top: .2em; font: 500 12px var(--mono); letter-spacing: .08em; color: var(--violet); }
 .doc.legal h2 + p { padding-left: 44px; border-left: 1px dashed rgba(255,255,255,.1); margin-left: 7px; padding-left: 36px; line-height: 1.7; }
 @media (max-width: 560px) { .glance { grid-template-columns: minmax(0, 1fr); } .doc.legal h2 { padding-left: 34px; } .doc.legal h2 + p { padding-left: 26px; } }
+/* Overview: metrics still waiting for days show how far along the record is */
+.metric .m-meter { display: block; height: 3px; margin: 2px 0 8px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; }
+.metric .m-meter b { display: block; height: 100%; min-width: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--violet), color-mix(in srgb, var(--violet) 60%, var(--peach))); }
+/* Screen 30, while it runs: placeholder rows shaped like the result, and a bar that sweeps */
+.mx-top li.ph { min-height: 29px; }
+.mx-top li.ph span, .mx-top li.ph b { display: block; height: 9px; margin: 4px 0; border-radius: 3px; background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(159,215,255,.16), rgba(255,255,255,.05)) 0 0 / 300% 100%; animation: phShine 1.3s linear infinite; animation-delay: var(--d, 0ms); }
+.mx-top li.ph span:first-child { width: 46%; } .mx-top li.ph b { width: 64px; } .mx-top li.ph span:last-child { width: 22px; justify-self: end; }
+@keyframes phShine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.mx-vbar i.sweep { flex: 1; background: linear-gradient(90deg, transparent, rgba(159,215,255,.5), transparent) 0 0 / 40% 100% no-repeat; animation: vbSweep 1.1s ease-in-out infinite; }
+@keyframes vbSweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { .mx-top li.ph span, .mx-top li.ph b, .mx-vbar i.sweep { animation: none; } }
+.calm .mx-top li.ph span, .calm .mx-top li.ph b, .calm .mx-vbar i.sweep { animation: none; }
+/* Strategies on phones and tablets: a row of cards to swipe, instead of a short box that scrolls inside the page */
+@media (max-width: 860px) {
+  nav.card #stratList { max-height: none; display: flex; align-items: stretch; gap: 10px; padding: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 12px; scrollbar-width: none; }
+  nav.card #stratList::-webkit-scrollbar { display: none; }
+  nav.card #stratList .group-label { flex: none; writing-mode: vertical-rl; transform: rotate(180deg); margin: 0; padding: 0 2px; display: flex; align-items: center; justify-content: center; border: 0; }
+  nav.card #stratList .strat-list { display: flex; gap: 8px; flex: none; }
+  nav.card #stratList .strat-list li { flex: 0 0 min(230px, 68vw); scroll-snap-align: start; }
+  nav.card #stratList .strat-list button { height: 100%; align-content: start; border: 1px solid var(--line); border-radius: 10px; }
+  nav.card #stratList .strat-list button[aria-current="true"] { border-color: color-mix(in srgb, var(--violet) 60%, transparent); }
+}

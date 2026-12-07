@@ -66,8 +66,8 @@ function perf(key) {
   const cell = (k, label, fmt, tip, ctx) => {
     const need = MIN[k], have = a.n || 0, ok = have >= need && a[k] != null;
     return `<div class="metric"><div class="m-l">${label} <button type="button" class="i-tip" data-tip="${esc(tip)}" aria-label="${esc(`i: how ${label.toLowerCase()} is calculated. ${tip}`)}">i</button></div>
-      ${ok ? `<div class="m-v">${fmt(a[k])}</div>` : `<div class="m-v na">Needs ${need} day${need === 1 ? '' : 's'}</div>`}
-      <div class="m-s">${ok ? `60/40 <b>${b.n >= need && b[k] != null ? fmt(b[k]) : '—'}</b>` : `have ${have}`}${ctx ? ` · ${ctx}` : ''}</div></div>`;
+      ${ok ? `<div class="m-v">${fmt(a[k])}</div>` : `<div class="m-v na">Needs ${need} day${need === 1 ? '' : 's'}</div><i class="m-meter" aria-hidden="true"><b style="width:${Math.min(100, (have / need) * 100).toFixed(1)}%"></b></i>`}
+      <div class="m-s">${ok ? `60/40 <b>${b.n >= need && b[k] != null ? fmt(b[k]) : '—'}</b>` : `${have} of ${need} booked`}${ctx ? ` · ${ctx}` : ''}</div></div>`;
   };
   $('#perf').innerHTML = [
     cell('cum', 'Cumulative return', (v) => spct(v, 2), 'Total paper gain or loss of the champion over the period.'),
