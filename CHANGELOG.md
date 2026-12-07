@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: backtest charts you can read
+
+- **The legend sits above each backtest chart**, not on top of it: the latest values (or the hovered day's) no longer cover the lines. Its height is reserved, so hovering doesn't make the page jump.
+- **"In-sample | Out-of-sample"** is drawn above the lines with a dark outline, so the exposure and rolling-Sharpe lines no longer run through it.
+
 ### App: a shorter footer, the whole allocation on phones
 
 - **Footer:** the brand line runs across the top. On phones the four link groups sit in a 2×2 grid and on tablets in one row, so the footer is about a third shorter.
