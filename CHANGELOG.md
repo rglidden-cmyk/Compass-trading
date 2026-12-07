@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Website: fuller cards, no dead ends
+
+- **Phones:** the front page no longer scrolls sideways when animations are turned down. That setting also no longer leaves a screen of black under the passage chart.
+- **"Works with your files"** shows three trades from an MT5 statement becoming two days of returns, with costs taken out (labelled as an illustration).
+- **"The luck correction"** draws the whole curve: what is left of a Sharpe ratio of 1.0 as versions tried go from 1 to 200. The dot follows the slider, and the curve comes from the same function.
+- **"Stays on this machine"** shows its three zeros: files uploaded, cookies and analytics scripts.
+- **A certificate link with no certificate** now shows a blank certificate, the three steps to make a real one, and a way onward, instead of one bare line.
+- **The menu bar** says "Live prices off" instead of "Market data not connected"; the Backtest and Overview pages use the same plain wording.
+- **On phones, the "Tested on" line** in the hero no longer wraps with a stray dot.
+- New browser tests guard the phone overflow, the still layout, the luck curve and the certificate page.
+
 ### Website: How it works fits the screen
 
 - On laptop screens (720 to 1080 pixels tall) the heading, the sample picker and all four layer cards now fit in the pinned frame. Before, the heading was clipped under the menu and the first layer's result ran off the bottom.

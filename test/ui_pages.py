@@ -167,10 +167,29 @@ with sync_playwright() as p:
         assert over <= 1, f"horizontal overflow {over}px on {pg}"
     m.click("#menuBtn"); assert m.is_visible("#nav a[href='/evidence.html']")
     # No horizontal scroll on the landing page at any common width.
-    for w in (320, 768, 1024, 1920):
+    for w in (320, 390, 768, 1024, 1920):
         m.set_viewport_size({"width": w, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
+        # scroll through so every reveal has run (a revealed card once pushed the page sideways)
+        m.evaluate("(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } })()"); m.wait_for_timeout(900)
         over = m.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
         assert over <= 1, f"horizontal overflow {over}px on / at {w}px"
+
+    # The luck card draws the whole curve from the same function as the slider; the dot follows the slider.
+    m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
+    assert m.query_selector("#luckCurve path.ln"), "luck curve should be drawn"
+    cx0 = m.get_attribute("#luckDot", "cx"); m.fill("#luckN", "150"); m.dispatch_event("#luckN", "input")
+    assert m.get_attribute("#luckDot", "cx") != cx0, "the dot on the luck curve should follow the slider"
+    assert m.query_selector(".mx-conv .out code"), "the file card should show a trade log becoming daily returns"
+    # A certificate link without a token explains itself instead of a bare line.
+    m.goto(BASE + "/report.html", wait_until="networkidle")
+    assert "No certificate in this link" in m.inner_text("#cert") and m.query_selector("#cert a[href='/screen.html']")
+    # Still layout on a phone: no screen of black under the passage chart.
+    r = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    r.goto(BASE + "/", wait_until="networkidle")
+    gap = r.evaluate("(() => { const s = document.querySelector('#tileSec'), k = s.querySelector('.mx-tile-stick'); return s.getBoundingClientRect().height - k.getBoundingClientRect().height; })()")
+    assert gap < 40, f"passage section leaves {gap}px of empty space with reduced motion"
+    over = r.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert over <= 1, f"horizontal overflow {over}px on / with reduced motion"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
