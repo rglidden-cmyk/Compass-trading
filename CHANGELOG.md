@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: a shorter footer, the whole allocation on phones
+
+- **Footer:** the brand line runs across the top. On phones the four link groups sit in a 2×2 grid and on tablets in one row, so the footer is about a third shorter.
+- **Overview allocation on phones:** the class column wraps, so the weight column is visible instead of cut off at the edge.
+
 ### App: find your way around the evidence
 
 - **The Evidence page has a section bar:** Holdout, Backcast, Cross-market, Strategy zoo and Paper record. A jump lands just below it, and the test you're reading is marked as you scroll.
