@@ -85,6 +85,10 @@ with sync_playwright() as p:
     first = page.inner_text("#result2 tbody tr:first-child")
     assert "verified" in first.lower() or "promising" in first.lower(), first
     assert "data problem" in page.inner_text("#result2").lower(), "the two broken applicants should be flagged"
+    # Columns follow the ranking (verdict and score next to the name); trade-log columns hide when no file was a trade log.
+    heads = page.evaluate("[...document.querySelectorAll('#result2 thead th')].filter((t) => t.offsetParent).map((t) => t.innerText.trim().toLowerCase())")
+    assert heads[:3] == ["strategy", "verdict", "score"], heads
+    assert "account" not in heads and "trades" not in heads, heads
     page.click("#result2 th[data-sort=dd]")
     page.focus("#result2 tbody tr:first-child"); page.keyboard.press("Enter")  # keyboard path (rows are focusable)
     page.wait_for_selector("#batchDetail [data-verdict]")

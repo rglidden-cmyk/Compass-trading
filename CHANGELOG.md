@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: screening results lead with the verdict
+
+- **The batch table follows its own ranking:** strategy, verdict, score and your rules come first, then the numbers behind them. On a phone the first screen now shows what matters, not three columns of returns.
+- **Account and Trades are hidden** when none of the files was a trade log, instead of showing a column of dashes.
+- **The strategy name stays pinned** while the table scrolls sideways.
+
 ### App: backtest charts you can read
 
 - **The legend sits above each backtest chart**, not on top of it: the latest values (or the hovered day's) no longer cover the lines. Its height is reserved, so hovering doesn't make the page jump.
