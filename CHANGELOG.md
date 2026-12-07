@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App pages: readable on a phone
+
+- **Evidence, "Where each test sits in time":** the chart is now drawn at the card's real width. On a phone, each row's name sits above its bar and a small key explains the colours. Before, the chart was cut off at 2006 and its text was about 3 pixels tall.
+- **Tables cut off at the edge of the screen** now fade there, so it is clear you can swipe for more.
+- **Card headers** on phones put their badges on a second line instead of squeezing the title into four lines.
+- **Screening forms** on phones show two fields to a row, and the "Live or forward-tracked" checkbox has its own line.
+- A new browser test checks that the timeline fits its card on a phone.
+
 ### Website: fuller cards, no dead ends
 
 - **Phones:** the front page no longer scrolls sideways when animations are turned down. That setting also no longer leaves a screen of black under the passage chart.

@@ -9,28 +9,43 @@ const rec = await records();
 const yr = (d) => { const t = Date.parse(d); return 1970 + t / (365.2425 * 864e5); };
 
 // ---------- timeline ----------
+// Drawn at the card's real width, so text stays readable: on a phone each row's name sits above its bar and a
+// legend replaces the labels that no longer fit inside the bars.
+let tlNarrow = null;
 function timeline() {
-  const W = 1200, H = 150, x0 = 1995, x1 = 2028, L = 150, R = W - 10;
+  const host = $('#timeline'), cw = host.clientWidth || 1200, narrow = cw < 640;
+  tlNarrow = narrow;
+  const W = Math.max(300, Math.round(cw)), x0 = 1995, x1 = 2028, L = narrow ? 0 : 150, R = W - 4;
   const X = (y) => L + ((y - x0) / (x1 - x0)) * (R - L);
   const bt = rec.backcast?.span?.split(' → ') || ['1996-01-26', '2018-10-31'];
   const cc = rec.crosscheck?.span?.split(' → ') || ['1999-03-31', '2026-12-03'];
   const fwd = rec.paper?.started || '2026-12-03', end = rec.paper?.entries?.at(-1)?.date || fwd;
   const trainStart = '2018-11-01', split = yr(trainStart) + 0.7 * (yr(fwd) - yr(trainStart));
-  const band = (row, a, b, fill, label, dash) => `<rect x="${X(a)}" y="${22 + row * 38}" width="${Math.max(3, X(b) - X(a))}" height="24" rx="2" fill="${fill}" ${dash ? 'stroke="var(--line2)" stroke-dasharray="4 3"' : ''}/><text x="${X(a) + 6}" y="${38 + row * 38}" font-size="11" fill="${fill === 'var(--pos)' ? '#06140F' : 'var(--text)'}" font-family="var(--sans)">${esc(label)}</text>`;
-  const ticks = []; for (let y = 1996; y <= 2026; y += 5) ticks.push(`<line x1="${X(y)}" x2="${X(y)}" y1="14" y2="${H - 18}" stroke="var(--grid)"/><text x="${X(y)}" y="${H - 4}" font-size="10" fill="var(--muted)" text-anchor="middle" font-family="var(--mono)">${y}</text>`);
-  $('#timeline').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of the tests: backcast 1996 to 2018, training from late 2018, holdout from about 2024, cross-market 1999 to 2026 on different funds, forward paper record from December 2026." style="width:100%;height:auto;display:block">
+  const ROW = narrow ? 50 : 38, TOP = narrow ? 20 : 22, BH = narrow ? 18 : 24, H = TOP + ROW * 3 + 22;
+  const fits = (label, w) => label.length * 6.3 + 12 < w;
+  const band = (row, a, b, fill, label, dash) => {
+    const x = X(a), w = Math.max(3, X(b) - X(a)), y = TOP + row * ROW;
+    const t = label && fits(label, w) ? `<text x="${x + 6}" y="${y + BH / 2 + 4}" font-size="11" fill="${fill === 'var(--pos)' ? '#06140F' : 'var(--text)'}" font-family="var(--sans)">${esc(label)}</text>` : '';
+    return `<rect x="${x}" y="${y}" width="${w}" height="${BH}" rx="2" fill="${fill}" ${dash ? 'stroke="var(--line2)" stroke-dasharray="4 3"' : ''}/>${t}`;
+  };
+  const ticks = []; for (let y = 1996; y <= 2026; y += narrow ? 10 : 5) ticks.push(`<line x1="${X(y)}" x2="${X(y)}" y1="${TOP - 8}" y2="${H - 18}" stroke="var(--grid)"/><text x="${X(y)}" y="${H - 4}" font-size="10" fill="var(--muted)" text-anchor="${narrow && y === 1996 ? 'start' : 'middle'}" font-family="var(--mono)">${y}</text>`);
+  const rows = ['Research universe', 'Cross-market funds', 'Forward record'].map((t, i) => narrow
+    ? `<text x="0" y="${TOP + i * ROW - 6}" font-size="11" fill="var(--muted)" font-family="var(--sans)">${t}</text>`
+    : `<text x="0" y="${TOP + i * ROW + BH / 2 + 4}" font-size="11" fill="var(--muted)" font-family="var(--sans)">${t}</text>`).join('');
+  const funds = rec.crosscheck?.funds ?? 25;
+  const legend = narrow ? `<ul class="tl-key"><li><i class="k-run"></i>Run once</li><li><i class="k-train"></i>Training 70%</li><li><i class="k-hold"></i>Holdout</li><li><i class="k-paper"></i>Paper record</li></ul>` : '';
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Timeline of the tests: backcast 1996 to 2018, training from late 2018, holdout from about 2024, cross-market 1999 to 2026 on different funds, forward paper record from December 2026." style="width:100%;height:auto;display:block;overflow:visible">
     ${ticks.join('')}
-    <text x="0" y="38" font-size="11" fill="var(--muted)" font-family="var(--sans)">Research universe</text>
-    <text x="0" y="76" font-size="11" fill="var(--muted)" font-family="var(--sans)">Cross-market funds</text>
-    <text x="0" y="114" font-size="11" fill="var(--muted)" font-family="var(--sans)">Forward record</text>
+    ${rows}
     ${band(0, yr(bt[0]), yr(bt[1]), 'var(--raised2)', 'Backcast (run once)', true)}
     ${band(0, yr(trainStart), split, 'rgba(149,160,177,.25)', 'Training 70%')}
     ${band(0, split, yr(fwd), 'rgba(159,215,255,.45)', 'Holdout')}
-    ${band(1, yr(cc[0]), yr(cc[1]), 'var(--raised2)', `Cross-market check, ${rec.crosscheck?.funds ?? 25} never-used funds (run once)`, true)}
+    ${band(1, yr(cc[0]), yr(cc[1]), 'var(--raised2)', narrow ? `Cross-market, ${funds} funds (run once)` : `Cross-market check, ${funds} never-used funds (run once)`, true)}
     ${band(2, yr(fwd), Math.max(yr(end), yr(fwd) + 0.25), 'var(--pos)', 'Paper →')}
-  </svg>
+  </svg>${legend}
   <p class="small-note" style="margin:8px 0 0">Training starts at the backcast cut-off (1 Nov 2018); the 70/30 split point is approximate on this axis. Settings were chosen only in the training segment. The forward record began ${esc(fwd)} and grows by one trading day at a time.</p>`;
 }
+let tlT = 0; addEventListener('resize', () => { clearTimeout(tlT); tlT = setTimeout(() => { const w = $('#timeline').clientWidth; if ((w < 640) !== tlNarrow || Math.abs(w - (Number($('#timeline svg')?.getAttribute('width')) || 0)) > 40) timeline(); }, 150); });
 
 // ---------- sections ----------
 const sec = (id, era, title, sub, body) => `<section class="section ev-block ${era === 'fwd' ? 'fwd' : ''}" id="${id}" aria-labelledby="${id}-h">

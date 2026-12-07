@@ -191,8 +191,12 @@ function keyboardScrollers() {
         el.tabIndex = 0; if (!el.getAttribute('role')) el.setAttribute('role', 'region');
         if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.closest('section, .card, article')?.querySelector('h2, h3')?.textContent?.trim() || 'Scrollable content');
       }
+      // A table cut off at the edge fades there, so it is clear there is more to swipe to.
+      if (el.scrollWidth > el.clientWidth + 1) { if (!el.dataset.moreWired) { el.dataset.moreWired = '1'; el.addEventListener('scroll', () => edge(el), { passive: true }); } edge(el); }
+      else if (el.dataset.more) delete el.dataset.more;
     }
   };
+  const edge = (el) => { const l = el.scrollLeft > 2, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2; const v = (l ? 'l' : '') + (r ? 'r' : ''); if (v) el.dataset.more = v; else delete el.dataset.more; };
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 120); }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fix, 120); });
   setTimeout(fix, 300);
