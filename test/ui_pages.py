@@ -70,6 +70,11 @@ with sync_playwright() as p:
         page.mouse.move(1200, 800); page.wait_for_timeout(300)
         h2 = page.evaluate("[...document.querySelectorAll('#eras .hd')].map(h => h.getAttribute('transform')).join('|')")
         assert h1 != h2 and 'translate' in h2, "heads should follow the pointer"
+    # Plates that have been on screen are sketched in, then left fully drawn: no hidden strokes once they settle.
+    page.wait_for_timeout(2400)
+    inked = page.evaluate("[...document.querySelectorAll('#eras .plate.inked')].length")
+    left = page.evaluate("document.querySelectorAll('#eras .plate.inked :is(.sk, .sf, .pf, .ff)').length")
+    assert inked >= 1 and left == 0, f"logbook plates should finish drawing: {inked} inked, {left} parts still hidden"
     # The how-it-works stack explodes as its pinned section scrolls.
     page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
     g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")

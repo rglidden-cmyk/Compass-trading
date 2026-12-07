@@ -1,8 +1,8 @@
 // "Money keeps changing shape": a paper strip of hand-drawn plates on how trading, currency and payments changed,
 // from the first stamped coins to phone payments and today's thousand-backtest afternoons.
 // The people are drawn here from simple parts in a two-colour print style (the colour sits a little off the ink line,
-// like a misregistered print). Their heads and eyes turn toward the pointer; hovering a plate makes it act out its
-// moment. On wide screens the strip moves sideways as you scroll and can be dragged; otherwise it is a normal
+// like a misregistered print). Each drawing sketches itself in the first time it comes into view. Heads and eyes turn
+// toward the pointer; a plate lifts toward the mouse, and hovering it makes it act out its moment. On wide screens the strip moves sideways as you scroll and can be dragged; otherwise it is a normal
 // horizontal scroller. With reduced motion everything is still.
 const INK = '#1d1a16', PAPER = '#F6F0E2', BLUE = '#3567a0', PEACH = '#E8774F', GOLD = '#D9A441', GREEN = '#7d9a6a', DARK = '#2b2622';
 const f1 = (v) => Math.round(v * 10) / 10;
@@ -241,6 +241,63 @@ export function mountEras(calm) {
   const end = () => { if (drag) { drag = null; sec.classList.remove('dragging'); } };
   window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   stick.addEventListener('dragstart', (e) => e.preventDefault());
+
+  // Each plate's drawing is sketched in the first time it comes into view: ink lines in drawing order, each colour
+  // printing in just after its outline, the plate settling onto the page, then the scene acts out its moment once.
+  // The paper and the words are there from the start; only the drawing waits.
+  if (!calm() && 'IntersectionObserver' in window) {
+    const stroked = (el) => { const s = el.getAttribute('stroke'); return !!s && s !== 'none'; };
+    const filled = (el) => { const f = el.getAttribute('fill'); return !!f && f !== 'none'; };
+    sec.querySelectorAll('.plate svg').forEach((svg) => {
+      let i = 0;
+      svg.querySelectorAll('path, circle, rect, ellipse').forEach((el) => {
+        if (el.closest('.lucky, .tape-ink, .ping') || el.hasAttribute('stroke-dasharray')) return; // these have their own dash motion
+        const k = Math.min(i, 40);
+        if (stroked(el)) { el.setAttribute('pathLength', '1'); el.classList.add('sk'); i++; }
+        if (filled(el)) el.classList.add(stroked(el) ? 'sf' : /^translate/.test(el.getAttribute('transform') || '') ? 'pf' : 'ff');
+        el.style.setProperty('--i', k);
+      });
+    });
+    // Hide the drawings at once (no transition), so only the drawing-in is animated.
+    sec.classList.add('sketch', 'prep'); void sec.offsetWidth; sec.classList.remove('prep');
+    const SK = ['sk', 'sf', 'pf', 'ff'];
+    const settle = (pl) => pl.querySelectorAll('.sk, .sf, .pf, .ff').forEach((el) => { el.classList.remove(...SK); el.style.removeProperty('--i'); el.removeAttribute('pathLength'); });
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const pl = e.target; io.unobserve(pl); pl.classList.add('inked');
+      setTimeout(() => { settle(pl); if (!calm()) { pl.classList.add('play'); setTimeout(() => pl.classList.remove('play'), 2600); } }, 2200);
+    }), { threshold: 0.35 });
+    sec.querySelectorAll('.plate').forEach((pl) => io.observe(pl));
+  }
+
+  // With a mouse, a plate is picked up: it straightens and lifts, leans toward the pointer, and its hard shadow drops
+  // away; pressing pushes it back down onto the page. Eased every frame, so it follows the pointer without lag, and it
+  // settles back to its resting angle when the pointer leaves.
+  if (fine) sec.querySelectorAll('.plate').forEach((pl) => {
+    const r0 = parseFloat(pl.style.getPropertyValue('--r')) || 0;
+    const rest = { x: 0.5, y: 0.5, h: 0, p: 0 }, cur = { ...rest }, to = { ...rest };
+    let raf = 0;
+    const frame = () => {
+      raf = 0; let moving = false;
+      for (const k in cur) { const d = to[k] - cur[k]; if (Math.abs(d) > 0.002) { cur[k] += d * 0.18; moving = true; } else cur[k] = to[k]; }
+      const { x, y, h, p } = cur;
+      if (!moving && !h && !p) { pl.style.transform = ''; pl.style.boxShadow = ''; pl.classList.remove('held'); return; }
+      pl.style.transform = `perspective(900px) translateY(${f1(-7 * h + 6 * p)}px) rotate(${(r0 * (1 - h)).toFixed(2)}deg) rotateX(${((0.5 - y) * 5 * h).toFixed(2)}deg) rotateY(${((x - 0.5) * 7 * h).toFixed(2)}deg)`;
+      pl.style.boxShadow = `${f1(5 + 4 * h - 7 * p - (x - 0.5) * 4 * h)}px ${f1(6 + 6 * h - 9 * p - (y - 0.5) * 3 * h)}px 0 var(--inkc)`;
+      if (moving) raf = requestAnimationFrame(frame);
+    };
+    const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    pl.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || calm()) return;
+      const r = pl.getBoundingClientRect();
+      to.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); to.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); to.h = 1;
+      if (!pl.classList.contains('held')) { cur.x = to.x; cur.y = to.y; pl.classList.add('held'); }
+      go();
+    });
+    pl.addEventListener('pointerleave', () => { Object.assign(to, rest); go(); });
+    pl.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && !calm()) { to.p = 1; go(); } });
+    window.addEventListener('pointerup', () => { if (to.p) { to.p = 0; go(); } });
+  });
 
   // Heads turn toward the pointer; eyes go a little further. Only while the strip is on screen.
   if (!fine) return;

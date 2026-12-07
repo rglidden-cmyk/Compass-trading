@@ -218,21 +218,45 @@ export function reveal(sel = '.reveal') {
   els.forEach((e) => io.observe(e));
 }
 
-/** Cards lean toward a fine pointer with a moving spotlight (never on touch, never with reduced motion). Idempotent. */
+/**
+ * Cards lean toward a fine pointer, lift a little and catch the light, then settle back when it leaves. Tilt, lift,
+ * light and a press are eased toward their targets every frame, so a card follows the pointer smoothly and never
+ * snaps. Never on touch, never with reduced motion or the calm setting. Idempotent.
+ */
 export function tilt(sel) {
   if (!window.matchMedia?.('(pointer: fine)').matches) return;
   const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+  const unit = (v) => Math.max(0, Math.min(1, v));
   $$(sel).forEach((el) => {
     if (el.dataset.tilt === 'on') return; el.dataset.tilt = 'on'; el.classList.add('t3d');
-    let raf = 0, e = null;
-    const apply = () => {
-      raf = 0; if (!e || still()) return;
-      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    const rest = { x: 0.5, y: 0.5, h: 0, p: 0 }, cur = { ...rest }, to = { ...rest };
+    let raf = 0;
+    const frame = () => {
+      raf = 0; let moving = false;
+      for (const k in cur) {
+        const d = to[k] - cur[k];
+        if (Math.abs(d) > 0.002) { cur[k] += d * 0.16; moving = true; } else cur[k] = to[k];
+      }
+      const { x, y, h, p } = cur;
+      if (!moving && !h && !p) { // settled at rest: hand the card back to its stylesheet
+        el.style.transform = ''; el.style.removeProperty('--lift'); el.classList.remove('tilting'); return;
+      }
       el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`); el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-      el.style.transform = `perspective(1000px) rotateX(${((0.5 - y) * 5).toFixed(2)}deg) rotateY(${((x - 0.5) * 7).toFixed(2)}deg) translateZ(4px)`;
+      el.style.setProperty('--lift', h.toFixed(3));
+      el.style.transform = `perspective(900px) rotateX(${((0.5 - y) * 6 * h).toFixed(2)}deg) rotateY(${((x - 0.5) * 8 * h).toFixed(2)}deg) translateZ(${(6 * h).toFixed(2)}px) scale(${(1 - 0.015 * p).toFixed(4)})`;
+      if (moving) raf = requestAnimationFrame(frame);
     };
-    el.addEventListener('pointermove', (ev) => { e = ev; if (!raf) raf = requestAnimationFrame(apply); });
-    el.addEventListener('pointerleave', () => { e = null; el.style.transform = ''; });
+    const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    el.addEventListener('pointermove', (ev) => {
+      if (still()) return;
+      const r = el.getBoundingClientRect();
+      to.x = unit((ev.clientX - r.left) / r.width); to.y = unit((ev.clientY - r.top) / r.height); to.h = 1;
+      if (!el.classList.contains('tilting')) { cur.x = to.x; cur.y = to.y; el.classList.add('tilting'); } // light starts where the pointer came in
+      go();
+    });
+    el.addEventListener('pointerleave', () => { Object.assign(to, rest); go(); });
+    el.addEventListener('pointerdown', () => { if (!still()) { to.p = 1; go(); } });
+    el.addEventListener('pointerup', () => { to.p = 0; go(); });
   });
 }
 
