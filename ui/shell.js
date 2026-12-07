@@ -63,8 +63,9 @@ async function fillStatus() {
   const chip = $('#dataChip');
   if (chip) {
     chip.querySelector('.dot').className = `dot ${ms.connected ? 'on' : 'off'}`;
-    chip.querySelector('b').textContent = ms.connected ? (ms.provider || 'connected') : 'not connected';
-    chip.title = ms.connected ? `Market data from ${ms.provider} (${ms.feed || 'daily bars'}).` : (ms.reason || 'No market data configured on this server. Pages show unavailable states instead of invented prices.');
+    chip.querySelector('.lbl').textContent = ms.connected ? 'Market data' : 'Live prices';
+    chip.querySelector('b').textContent = ms.connected ? (ms.provider || 'connected') : 'off';
+    chip.title = ms.connected ? `Market data from ${ms.provider} (${ms.feed || 'daily bars'}).` : (ms.reason || 'No market data on this site. Pages say so instead of inventing prices; run Compass on your own machine with a data key for live prices.');
   }
   const last = rec.paper?.entries?.at(-1)?.date;
   const s = $('#syncChip'); if (s) s.querySelector('b').textContent = last || 'none';

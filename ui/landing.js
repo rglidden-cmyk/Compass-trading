@@ -706,7 +706,26 @@ const luck = () => {
   const n = Number($('#luckN').value), cut = haircutSharpe(1, 5, n).sharpe;
   $('#luckNOut').textContent = n; tween($('#luckVal'), cut, (v) => v.toFixed(2));
   $('#luckBar').style.transform = `scaleX(${clamp(cut).toFixed(3)})`; $('#luckBar').classList.toggle('low', cut < 0.5);
+  luckMark(n, cut);
 };
+// The whole curve, from the same function the slider uses: x is versions tried (log scale), y is what is left.
+const LX = (n) => 26 + (Math.log(n) / Math.log(200)) * 282, LY = (v) => 12 + (1 - clamp(v)) * 86;
+const luckCurve = (() => {
+  const pts = []; for (let n = 1; n <= 200; n = n < 10 ? n + 1 : Math.round(n * 1.12)) pts.push([n, haircutSharpe(1, 5, n).sharpe]);
+  pts.push([200, haircutSharpe(1, 5, 200).sharpe]);
+  const d = pts.map(([n, v], i) => `${i ? 'L' : 'M'}${LX(n).toFixed(1)} ${LY(v).toFixed(1)}`).join('');
+  const ticks = [1, 10, 100, 200].map((n) => `<line x1="${LX(n).toFixed(1)}" x2="${LX(n).toFixed(1)}" y1="98" y2="102" class="tk"/><text x="${LX(n).toFixed(1)}" y="114" class="ax">${n}</text>`).join('');
+  const grid = [1, 0.5, 0].map((v) => `<line x1="26" x2="308" y1="${LY(v)}" y2="${LY(v)}" class="gl"/><text x="20" y="${LY(v) + 3}" class="ax y">${v.toFixed(1)}</text>`).join('');
+  const svg = $('#luckCurve');
+  if (svg) svg.innerHTML = `${grid}${ticks}<path d="${d}L308 98L26 98Z" class="ar"/><path d="${d}" class="ln"/><line id="luckV" y1="12" y2="98" class="mk"/><circle id="luckDot" r="4.5" class="dt"/>`;
+  return !!svg;
+})();
+function luckMark(n, cut) {
+  if (!luckCurve) return;
+  const x = LX(n).toFixed(1), y = LY(cut).toFixed(1);
+  $('#luckV').setAttribute('x1', x); $('#luckV').setAttribute('x2', x);
+  $('#luckDot').setAttribute('cx', x); $('#luckDot').setAttribute('cy', y);
+}
 $('#luckN').addEventListener('input', luck); luck();
 // Hash chain: each line's hash covers the previous hash and the day's return.
 const chain = [['2024-01-02', '+0.41%'], ['2024-01-03', '−0.17%'], ['2024-01-04', '+0.62%']];

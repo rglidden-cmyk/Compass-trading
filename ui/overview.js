@@ -21,7 +21,7 @@ async function quotes() {
   const list = ['SPY', 'QQQ', 'IWM', 'TLT', 'GLD', 'EFA', 'EEM', 'IEF', 'DBC', 'UUP'];
   let snaps = {};
   if (ms.connected) { const q = await getJSON(`/api/market?fn=snapshots&symbols=${list.join(',')}`); if (q && !q.demo) for (const s of q.snapshots) snaps[s.symbol] = s; }
-  $('#mktNote').textContent = ms.connected ? `Latest available prices from ${ms.provider}. Daily change is against the previous close.` : 'Market data is not connected on this server: no prices are shown rather than invented ones.';
+  $('#mktNote').textContent = ms.connected ? `Latest available prices from ${ms.provider}. Daily change is against the previous close.` : 'This site has no live prices, so none are shown rather than invented ones.';
   if (!ms.connected) {
     // One honest panel instead of ten empty tiles: what would be here, and how to switch it on.
     $('#quotes').classList.add('off');
@@ -90,7 +90,7 @@ const COLORS = ['#9FD7FF', '#FF9367', '#2FD27A', '#E8B45B', '#7DCFFF', '#F59ECF'
 let riskCache = null;
 async function riskContrib(w) {
   if (riskCache) return riskCache;
-  if (!ms.connected) return (riskCache = { error: 'Market data is not connected, so covariances (and risk contributions) cannot be computed.' });
+  if (!ms.connected) return (riskCache = { error: 'This site has no live prices, so covariances (and risk contributions) cannot be computed.' });
   const ids = Object.keys(w); const data = await Promise.all(ids.map((s) => bars(s, '1Y', 'all')));
   if (data.some((d) => !d?.bars?.length || d.demo)) return (riskCache = { error: 'Some held assets returned no data.' });
   const rets = data.map((d) => { const m = new Map(); d.bars.forEach((b, i) => { if (i) m.set(String(b.t).slice(0, 10), b.c / d.bars[i - 1].c - 1); }); return m; });
@@ -146,6 +146,6 @@ function glance() {
   $('#glance').innerHTML = `<table class="cardtable"><thead><tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col">Result</th><th scope="col">Reading</th></tr></thead><tbody>${rows.map(([t, d, r, b, era, h]) => `<tr><td><span class="era ${era}" style="margin-right:8px">${era === 'fwd' ? 'Fwd' : 'Hist'}</span><a href="/evidence.html${h}">${t}</a></td><td class="mono">${esc(d)}</td><td class="mono">${r}</td><td>${b}</td></tr>`).join('')}</tbody></table>`;
 }
 
-$('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> Market data ${ms.connected ? esc(ms.provider) : 'not connected'} · paper record ${esc(E.at(-1)?.date || '—')}`;
+$('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> ${ms.connected ? `Market data ${esc(ms.provider)}` : 'No live prices'} · paper record ${esc(E.at(-1)?.date || '—')}`;
 quotes(); perf('MAX'); allocation(); glance();
 window.__pageReady = true;

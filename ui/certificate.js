@@ -8,12 +8,34 @@ const nf = (x, d = 2) => (x == null ? '–' : Number(x).toFixed(d));
 const TONE = { verified: 'good', promising: 'ok', unproven: 'neutral', under: 'bad', overfit: 'bad', data: 'bad' };
 const FLAG = { 'sharpe-too-high': 'Sharpe implausibly high', 'sharpe-high': 'Sharpe unusually high', 'win-rate': 'Win rate implausibly high', 'win-rate-high': 'Win rate unusually high', autocorr: 'Smoothed returns', gaps: 'Gaps in the data', 'same-day': 'Look-ahead', extreme: 'Extreme returns', 'drawdown-shallow': 'Drawdown too shallow', pennies: 'Martingale-style tail risk' };
 
+// Empty and broken links: a blank certificate, what a real one holds, and the way to make one.
+function empty(title, why, broken = false) {
+  return `<section class="cert-empty${broken ? ' broken' : ''}" aria-labelledby="ceT">
+    <div class="ce-paper" aria-hidden="true">
+      <i class="ce-line w70"></i><i class="ce-line w40"></i>
+      <div class="ce-rows"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <svg class="ce-seal" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="20" class="r2"/><path d="M32 14 36 32H28Z" class="n"/><path d="M32 50 28 32h8Z" class="s"/><circle cx="32" cy="32" r="2.5" class="pin"/></svg>
+      <span class="ce-stamp">${broken ? 'Unreadable' : 'Blank'}</span>
+    </div>
+    <div class="ce-text">
+      <h1 id="ceT">${esc(title)}</h1>
+      <p>${esc(why)}</p>
+      <ol class="ce-steps">
+        <li><b>Check a strategy</b><span>on the Screening page. Your file stays in your browser.</span></li>
+        <li><b>Ask for a certificate</b><span>once the report is ready. The server signs the summary.</span></li>
+        <li><b>Share the link</b><span>Anyone can open it here; if a number is edited, the signature fails.</span></li>
+      </ol>
+      <p class="ce-act"><a class="btn primary" href="/screen.html">Check a strategy</a> <a class="btn ghost" href="/evidence.html">See the evidence</a></p>
+    </div>
+  </section>`;
+}
+
 async function main() {
   const el = document.getElementById('cert');
   const t = new URLSearchParams(location.search).get('t');
-  if (!t) { el.innerHTML = '<p>No certificate token in this link.</p><p><a href="/screen.html">Check a strategy</a></p>'; return; }
+  if (!t) { el.innerHTML = empty('No certificate in this link', 'A certificate link carries a signed result in its address. This one has none, so there is nothing to check.'); return; }
   let body;
-  try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`); body = await r.json(); if (!r.ok) throw new Error(body.error); } catch { el.innerHTML = '<p>This certificate link is not valid.</p>'; return; }
+  try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`); body = await r.json(); if (!r.ok) throw new Error(body.error); } catch { el.innerHTML = empty('This certificate could not be read', 'The link may be cut short or changed. Ask whoever sent it for the full link, or check the strategy yourself.', true); return; }
   const s = body.summary, ok = body.signed;
   const tone = ok ? TONE[s.verdict] || 'neutral' : 'bad';
   el.innerHTML = `
