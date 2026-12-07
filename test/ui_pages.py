@@ -174,6 +174,12 @@ with sync_playwright() as p:
         over = m.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
         assert over <= 1, f"horizontal overflow {over}px on / at {w}px"
 
+    # App header: every control stays inside the bar at laptop and tablet widths (the call to action once fell off at 1024px).
+    for w in (900, 1024, 1100, 1180, 1280):
+        m.set_viewport_size({"width": w, "height": 800}); m.goto(BASE + "/lab.html", wait_until="networkidle")
+        spill = m.evaluate("(() => { const bar = document.querySelector('.top-in').getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.top-right > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().right - bar.right)); })()")
+        assert spill <= 0, f"header control spills {spill}px out of the bar at {w}px"
+
     # The luck card draws the whole curve from the same function as the slider; the dot follows the slider.
     m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
     assert m.query_selector("#luckCurve path.ln"), "luck curve should be drawn"

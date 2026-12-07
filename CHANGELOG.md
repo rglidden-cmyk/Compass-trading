@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: the header fits laptops and tablets
+
+- **At 1024px wide (iPad landscape, small laptops)**, "Check a backtest" no longer runs off the right edge of the app header. Between 861 and 1120px, search shows as an icon; its shortcut stays in the tooltip.
+- **Front page, "Who it's for":** on tablets the list and its illustration stay side by side, instead of leaving a half-empty row. On phones the illustration is wider and shorter.
+- A browser test checks that every header control stays inside the bar at five widths.
+
 ### App: forms that fit, a readable cloud, a table for phones
 
 - **Screening:** the seven pass-rule boxes no longer run into each other, and the last one stays inside its card.
