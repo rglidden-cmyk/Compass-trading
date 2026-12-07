@@ -23,6 +23,10 @@ Notable changes, newest first.
 - **"Screen 30 traders, live" names its colours.** Under the bar, a key lists every verdict with its count. Verdicts nobody got are dimmed. The bar now runs in the same order, best first.
 - **On a portrait tablet the live-check card in the hero is wider**, instead of leaving half the screen empty next to it.
 
+### Backtest
+
+- **On a 320px phone the "Try the engine" box fits inside its card.** Its right edge and the "Run on simulated prices" button were cut off. The button text now wraps if it has to.
+
 ### App: strategy list
 
 - **The Sharpe figure stays in one piece** next to each strategy's description ("Sharpe 0.52", never "SR" on one line and the number on the next), a shade brighter so it is easy to find.

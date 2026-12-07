@@ -1823,3 +1823,9 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
   .result .nw { white-space: nowrap; }
 }
 @media (max-width: 360px) { .result :is(.cols, .conditions, .challenge, .costs) :is(td, th) { padding-inline: 8px; } .result .csizes .pill { white-space: normal; height: auto; min-height: 20px; padding-block: 3px; line-height: 1.2; } }
+/* Backtest, empty state on small phones: the box and its buttons fit inside the card. */
+@media (max-width: 400px) {
+  .bt-empty { padding-inline: 12px; }
+  .bt-empty-in { padding: 22px 16px; min-width: 0; max-width: 100%; }
+  .bt-empty-in .btn { white-space: normal; height: auto; min-height: 40px; padding-block: 8px; text-align: center; }
+}
