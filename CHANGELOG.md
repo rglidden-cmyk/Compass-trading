@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: certificates look like certificates
+
+- **A signed certificate carries the Compass seal**, coloured by its verdict, inside a faint double frame in chart ink. A certificate whose signature fails gets no seal at all, only the warning.
+- **Every value is set in one typeface**, and on a phone each line reads as a ledger: what it is on the left, the value on the right.
+- **Print or save as PDF** sits next to "Check your own strategy", with room between them and the card. The printed page is white, with no site header or buttons.
+- **Test:** the browser tests sign a certificate on a throwaway key, check the seal and the print button, then edit one number in the link and check the seal is gone.
+
 ### App: tables fit their cards at laptop widths
 
 - **Evidence at a glance** switches to its stacked rows whenever its card is too narrow for four columns, not only on phones. At 1024 to 1280 pixels the Reading column (the verdict) was scrolled out of sight.

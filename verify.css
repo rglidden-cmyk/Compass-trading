@@ -1739,3 +1739,26 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 #btStatus:empty { min-height: 19px; }
 #fixed:empty { min-height: 191px; }
 .bt-empty:not(.is-set) .bt-empty-in { visibility: hidden; }
+
+/* Certificate: a document worth sharing. A faint double frame in chart ink, the compass seal in the verdict's colour,
+   one typeface for every value, and room between the card and its actions. */
+.cert { position: relative; padding: 28px 30px; box-shadow: inset 0 0 0 6px var(--surface), inset 0 0 0 7px rgba(234,223,200,.12); }
+.cert:has(.cert-seal) :is(.cert-sig, .cert-name, .cert-verdict) { padding-right: 84px; }
+.cert-seal { position: absolute; top: 22px; right: 24px; width: 64px; height: 64px; fill: none; stroke: rgba(234,223,200,.4); stroke-width: 1.4; }
+.cert-seal .r2 { stroke-dasharray: 2 3; } .cert-seal .tk { stroke-width: 1.2; }
+.cert-seal .n { fill: var(--peach); stroke: none; } .cert-seal .s { fill: rgba(234,223,200,.5); stroke: none; } .cert-seal .pin { fill: var(--surface); stroke: none; }
+.cert.t-good .cert-seal { stroke: rgba(32,201,151,.6); }
+.cert.t-ok .cert-seal { stroke: rgba(159,215,255,.6); }
+.cert.t-bad .cert-seal { stroke: rgba(240,100,100,.6); }
+.cert-grid dd { font: 500 var(--fs-md) var(--mono); font-variant-numeric: tabular-nums; }
+.cert-grid dd .muted { font-weight: 400; }
+.cert-act { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
+@media (max-width: 560px) {
+  .cert { padding: 22px 18px; }
+  .cert-seal { width: 48px; height: 48px; top: 16px; right: 16px; }
+  .cert:has(.cert-seal) :is(.cert-sig, .cert-name, .cert-verdict) { padding-right: 56px; }
+  .cert-grid { grid-template-columns: minmax(0, 1fr); }
+  .cert-grid div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .cert-grid dd { text-align: right; }
+}
+@media print { .cert-act, .cert-main > .eyebrow + #cert > .cert-act { display: none; } .cert { box-shadow: none; } }

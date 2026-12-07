@@ -1,6 +1,6 @@
 """Compass Verify page: hero cloud, single checks on the three samples, register + track, batch screen of 30,
 sorting and detail, mobile layout, CSP intact (no bypass), and no upload of the user's data."""
-import os, sys, time
+import base64, json, os, sys, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
@@ -96,6 +96,29 @@ with sync_playwright() as p:
 
     # Only analytics POSTs leave the page: never the returns.
     assert all(u.endswith("/api/event") for u in posts), posts
+
+    # Certificate: a signed report opens with the seal and a print action; edit one number and the seal is gone.
+    cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    cp = cx.new_page(); cp.goto(BASE + "/screen.html", wait_until="networkidle"); wait(cp, "window.__verifyReady === true")
+    cp.click("text=Steady edge"); cp.wait_for_selector("#result1 [data-act=badge]", timeout=30000)
+    try:
+        with cx.expect_page(timeout=10000) as info:
+            cp.click("#result1 [data-act=badge]")
+        cert = info.value
+    except Exception:
+        cert = None
+        assert "VERIFY_SIGNING_SECRET" in cp.inner_text("#vtoast"), "no certificate opened and no reason given"
+    if cert:
+        cert.wait_for_selector(".cert", timeout=10000)
+        assert "Signature valid" in cert.inner_text(".cert-sig")
+        assert cert.query_selector(".cert .cert-seal") and cert.is_visible("#certPrint")
+        assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1, "certificate overflows a phone"
+        tok = urllib.parse.unquote(cert.url.split("t=", 1)[1]); body, sig = tok.split(".", 1)
+        data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))); data["score"] = 99
+        forged = base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=") + "." + sig
+        cert.goto(BASE + "/report.html?t=" + urllib.parse.quote(forged), wait_until="networkidle"); cert.wait_for_selector(".cert")
+        assert "NOT verified" in cert.inner_text(".cert-sig") and not cert.query_selector(".cert-seal"), "an edited certificate must not carry the seal"
+    cx.close()
 
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})

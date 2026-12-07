@@ -28,6 +28,8 @@ function run(cmd, args) {
   });
 }
 
+// A throwaway signing key for this temporary server only, so the certificate pages can be tested; a real one is kept.
+process.env.VERIFY_SIGNING_SECRET ||= 'ui-test-only-not-a-real-key';
 const server = http.createServer(createHandler(await loadRoutes()));
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
