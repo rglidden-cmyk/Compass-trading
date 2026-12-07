@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Website: privacy and terms, the setup terminal
+
+- **Privacy and Terms** now open like the app pages: a bearing and a serif title, then four plain facts "at a glance", restated from the page itself. Sections are numbered on a dashed rail.
+- **The setup terminal** on the front page has a small compass and "your machine" in its head, instead of borrowed window buttons.
+- The accessibility check now also covers Privacy, Terms, the certificate page and the 404 page in dark and light. It caught a faint "Blank" stamp on the certificate page, which is now darker.
+
 ### App pages: readable on a phone
 
 - **Evidence, "Where each test sits in time":** the chart is now drawn at the card's real width. On a phone, each row's name sits above its bar and a small key explains the colours. Before, the chart was cut off at 2006 and its text was about 3 pixels tall.

@@ -44,6 +44,9 @@ with sync_playwright() as p:
         page.goto(BASE + "/screen.html", wait_until="networkidle")
         wait(page, "window.__verifyReady === true")
         audit(page, f"{scheme}/screen")
+        for pg in ("/privacy.html", "/terms.html", "/report.html", "/404.html"):
+            page.goto(BASE + pg, wait_until="networkidle"); page.wait_for_timeout(400); audit(page, f"{scheme}{pg}")
+        page.goto(BASE + "/screen.html", wait_until="networkidle"); wait(page, "window.__verifyReady === true")
         page.click(".samples [data-sample=honest]"); wait(page, "!!document.querySelector('#result1 [data-verdict]')")
         audit(page, f"{scheme}/report")
         page.click("#result1 [data-act=register]"); wait(page, "!!document.querySelector('#trackList [data-track]')")
