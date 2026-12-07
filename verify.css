@@ -98,7 +98,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
 .iconbtn svg { width: 15px; height: 15px; }
 .menu-btn { display: none; }
 @media (max-width: 1560px) { .status-chip.sync { display: none; } }
-@media (max-width: 1280px) { .status-chip.data .lbl { display: none; } }
+.status-chip.data .lbl-s { display: none; }
+/* The full "Live prices off" shows from 1260px (it used to hide at 1280); tablets have room for "Prices off". */
+@media (max-width: 1259px) { .status-chip.data .lbl { display: none; } }
+@media (min-width: 761px) and (max-width: 980px) { .status-chip.data .lbl-s { display: inline; } }
 @media (max-width: 980px) {
   .menu-btn { display: inline-flex; }
   .nav { position: fixed; inset: var(--nav-h) 0 auto 0; flex-direction: column; height: auto; background: var(--bg); border-bottom: 1px solid var(--line); padding: var(--s2) var(--s4) var(--s4); display: none; }
@@ -1828,4 +1831,24 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
   .bt-empty { padding-inline: 12px; }
   .bt-empty-in { padding: 22px 16px; min-width: 0; max-width: 100%; }
   .bt-empty-in .btn { white-space: normal; height: auto; min-height: 40px; padding-block: 8px; text-align: center; }
+}
+
+/* Search palette on phones: each result's description sits under its name (no ragged second column), the group
+   tag that repeats the heading is left to screen readers, and keyboard hints only show where there is a keyboard. */
+.pal-in input { text-overflow: ellipsis; }
+@media (max-width: 560px) {
+  .pal li[role="option"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 9px 10px; }
+  .pal li[role="option"] .muted { font-size: var(--fs-sm); line-height: 1.4; }
+  .pal li[role="option"] .k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pal ul { max-height: 62vh; }
+}
+@media (max-width: 560px), (hover: none) and (pointer: coarse) { .pal-f { display: none; } }
+
+/* Overview allocation: a short scroll box next to the donut on wide screens; on a phone every row shows, with no
+   box scrolling inside the page and no row cut in half at its bottom edge. */
+.alloc-rows { max-height: 240px; }
+@media (max-width: 560px) {
+  .alloc-rows { max-height: none; overflow-y: visible; }
+  #alloc .cardtable td:first-child { white-space: nowrap; }
+  #alloc:empty { min-height: 731px; }
 }

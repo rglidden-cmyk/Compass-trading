@@ -4,6 +4,19 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: header and search
+
+- **The prices chip in the header never reads as a bare "off".** On 1280px laptops it now says "Live prices off" in full; it used to cut the label at exactly that width. Tablets show "Prices off". Hover still explains why.
+- **Search on a phone is easier to scan.** Each result's description sits under its name, instead of in a second column whose left edge moved from row to row. The group tag that repeated the heading on every row is left to screen readers.
+- **Keyboard hints are hidden where there is no keyboard** (↑ ↓ move, Enter open, Esc close).
+- **The search placeholder is shorter** ("Search pages, strategies, tickers, reports…") and ends in an ellipsis rather than being cut mid-word.
+- **Test:** the header chip must read "Prices off" or "Live prices off" at tablet and laptop widths, with every header control still inside the bar.
+
+### App: Overview allocation on a phone
+
+- **Every holding shows on a phone.** The allocation table used to be a 240px box scrolling inside the page, with its next row cut in half at the bottom. On a phone it now lists all rows. Wider screens keep the short box beside the donut.
+- **Tickers stay next to their colour swatch** ("XLRE" and "Cash" used to drop to a line of their own), and the card keeps its full height while it loads, so nothing below it jumps.
+
 ### App: a strategy's report on a phone
 
 - **Every number in the report now stays on screen on a phone.** "Key numbers", "How the score is made" and "Market conditions" used to push their values past the right edge, out of sight. Labels now wrap instead, and a range such as "(−57.3% to −4.0%)" moves to its own line rather than splitting.
