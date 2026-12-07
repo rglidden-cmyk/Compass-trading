@@ -87,7 +87,7 @@ const ERAS = [
   },
   {
     year: '1602', place: 'Amsterdam', title: 'A slice of a company',
-    body: 'The Dutch East India Company sells shares to the public, and people start buying and selling them from each other in Amsterdam.',
+    body: 'The Dutch East India Company sells shares to anyone who will buy. Soon people are trading those shares with each other in Amsterdam, one of the first stock markets.',
     alt: 'Drawing: a merchant in a broad hat and ruff collar holds up a share certificate on a quay; a three-masted ship sails behind.',
     draw: () => {
       const ship = `<g class="act-bob">${solid('M150 128h88l-12 16h-66z', DARK, 1.4)}${ln('M170 128V70M196 128V60M220 128V78', 1.6)}`
@@ -119,12 +119,12 @@ const ERAS = [
   },
   {
     year: '1950', place: 'New York', title: 'Pay later, with a card',
-    body: 'Diners Club launches a charge card that works at many different restaurants, an early step toward the card in almost every wallet.',
-    alt: 'Drawing: a diner at a small table hands a card to a waiter who carries a tray.',
+    body: 'Diners Club launches a charge card that works at many different restaurants. You eat now and settle the bill at the end of the month, an early step toward the card in almost every wallet.',
+    alt: 'Drawing: a diner at a small table hands a charge card to a waiter in an apron and bow tie, who balances a covered dish in the other hand.',
     draw: () => ground() + ln('M64 172V96M64 132h28M90 132V172', 1.8)
       + ln('M104 122h70M114 122l-4 50M164 122l4 50', 1.8) + `<ellipse cx="128" cy="118" rx="12" ry="3.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` + ln('M150 118v-12M147 106h6', 1.1)
       + person({ x: 80, sit: true, y: 172, coat: PEACH, hat: 'bun', arms: [[10, -58, 26, -50], Object.assign([24, -70, 50, -74], { act: 'act-offer', hold: solid('M0 -6h14v9h-14z', BLUE, 1.2) + ln('M2 -2h9', 0.9) })] })
-      + person({ x: 212, f: -1, coat: PAPER, arms: [Object.assign([-20, -100, -8, -116], { hold: ln('M-18 0h26', 2.2) + `<path d="M-14 0q4 -9 10 -9t10 9" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` }), [20, -70, 34, -78]] }),
+      + person({ x: 196, f: -1, coat: DARK, under: solid('M-11 -50h22l3 28h-28z', PAPER, 1.2) + `<path d="M-6 -92l6 3.5l6 -3.5v7l-6 -3.5l-6 3.5z" fill="${PEACH}" stroke="${INK}" stroke-width="1"/>`, arms: [Object.assign([-16, -74, -24, -92], { hold: ln('M-14 0h28', 2.2) + `<path d="M-10 0q3 -10 10 -10t10 10" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` + ln('M0 -10v-3', 1.2) }), [22, -76, 52, -80]] }),
   },
   {
     year: '1971', place: 'United States', title: 'Quotes on screens',
@@ -207,7 +207,7 @@ export function mountEras(calm) {
   const plates = [...track.querySelectorAll('.plate')], rail = bar?.querySelector('i');
   let ticks = [], span = { x: 0, w: 1 };
   if (rail) {
-    rail.insertAdjacentHTML('beforeend', '<u></u>' + plates.map(() => '<b></b>').join(''));
+    rail.insertAdjacentHTML('beforeend', '<u></u>' + plates.map((pl) => `<b data-y="${pl.querySelector('.plate-y').textContent}"></b>`).join(''));
     ticks = [...rail.querySelectorAll('b')];
   }
   const measure = () => {
@@ -250,10 +250,22 @@ export function mountEras(calm) {
   document.addEventListener('compass:settings', layout);
   layout();
 
+  // Clicking a dot on the bar brings its plate to the middle of the screen (a mouse shortcut; the strip itself scrolls
+  // by keyboard and touch).
+  ticks.forEach((t, i) => t.addEventListener('click', () => {
+    const r = plates[i].getBoundingClientRect(), c = r.left + r.width / 2 - track.getBoundingClientRect().left;
+    const smooth = calm() ? 'auto' : 'smooth';
+    if (pinned) {
+      const p = Math.max(0, Math.min(1, (c - window.innerWidth / 2) / Math.max(1, travel)));
+      const top = sec.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top + (0.06 + p * 0.94) * (sec.offsetHeight - window.innerHeight), behavior: smooth });
+    } else track.scrollTo({ left: c - track.clientWidth / 2, behavior: smooth });
+  }));
+
   // Drag the strip with a mouse: in the pinned mode the page scrolls, otherwise the strip does.
   let drag = null;
   stick.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('a, button')) return;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('a, button, .mx-eras-bar b')) return;
     drag = { x: e.clientX, moved: false }; sec.classList.add('dragging');
   });
   window.addEventListener('pointermove', (e) => {

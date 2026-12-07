@@ -9,9 +9,10 @@ Notable changes, newest first.
 - **The plates run in date order.** 2009 (Bitcoin) now comes before 2015 (Chicago's pits).
 - **The 2015 drawing's price screens show their charts.** They used to print as plain black boxes, cut off at the top of the plate.
 - **The bar under the strip is a map of it.** It has one dot per plate, and a highlighted window over the plates on screen, so it lines up with what you see at any screen width. It used to be a single dot that sat far from the plates you were looking at on wide screens.
-- **Cleaner drawings:** the 1792 brokers shake hands beside the buttonwood tree rather than through its trunk, and the 2009 chain of blocks rises from the laptop instead of floating off the corner.
-- **Clearer copy** for 1792, 2009 and 2015.
-- **Test:** plates must be in date order, the 2015 screens must draw their lines, and the bar's lit dots must match the plates on screen.
+- **Pick a year from the bar.** Hovering a dot shows its year; clicking it brings that plate to the middle of the screen. The hint under the title says so.
+- **Cleaner drawings:** the 1792 brokers shake hands beside the buttonwood tree rather than through its trunk; the 2009 chain of blocks rises from the laptop instead of floating off the corner; the 1950 waiter wears a waistcoat, apron and bow tie and reaches for the diner's card, rather than a blank white coat with a tray on their head.
+- **Clearer copy** for 1602, 1792, 1950, 2009 and 2015.
+- **Test:** plates must be in date order, the 2015 screens must draw their lines, the bar's lit dots must match the plates on screen, and clicking a dot must centre its plate.
 
 ### App: header and search
 

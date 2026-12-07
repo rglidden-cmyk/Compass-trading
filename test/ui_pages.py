@@ -74,6 +74,10 @@ with sync_playwright() as p:
         pin = document.getElementById('eras').classList.contains('pin');
         return pin ? c >= 0 && c <= innerWidth : c >= t.left && c <= t.right; })""")
     assert lit == seen, f"bar ticks {lit} do not match plates on screen {seen}"
+    # Clicking a dot brings its plate to the middle of the screen.
+    page.query_selector_all("#erasBar b")[8].click(); page.wait_for_timeout(1500)
+    off = page.evaluate("(() => { const r = document.querySelectorAll('#eras .plate')[8].getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); })()")
+    assert off < 40, f"clicking the 2015 dot left its plate {off}px off centre"
     page.evaluate("document.querySelector('#eras').scrollIntoView({behavior: 'instant'})"); page.wait_for_timeout(600)
     if page.evaluate("document.querySelector('#eras').classList.contains('pin')"):
         x1 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")

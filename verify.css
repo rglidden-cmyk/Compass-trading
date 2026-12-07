@@ -1325,6 +1325,11 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-eras-bar u { position: absolute; top: -7px; height: 16px; left: calc(var(--a, 0) * 100%); width: max(16px, calc((var(--b, .2) - var(--a, 0)) * 100%)); border: 2px solid var(--inkc); border-radius: 9px; background: rgba(232,119,79,.35); box-sizing: border-box; }
 .mx-eras-bar b { position: absolute; top: -4px; left: calc(var(--x, 0) * 100%); width: 10px; height: 10px; margin-left: -5px; border: 1.5px solid var(--inkc); border-radius: 50%; background: var(--paper); transition: background .2s, transform .2s; }
 .mx-eras-bar b.on { background: #E8774F; transform: scale(1.15); }
+.mx-eras-bar b { cursor: pointer; }
+.mx-eras-bar b::before { content: ""; position: absolute; inset: -9px; }
+.mx-eras-bar b::after { content: attr(data-y); position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 3px 7px; white-space: nowrap; background: var(--inkc); color: var(--paper2); font: 500 var(--fs-xs)/1.3 var(--mono); letter-spacing: .08em; border-radius: 2px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.mx-eras-bar b:hover { transform: scale(1.35); }
+.mx-eras-bar b:hover::after { opacity: 1; }
 /* Plates act out their moment on hover or keyboard focus */
 .plate .person .hd { transition: transform .25s ease-out; }
 .plate:hover .act-hammer, .plate:focus-within .act-hammer { animation: eraHammer .55s ease-in-out 2; }
@@ -1358,7 +1363,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 @keyframes eraDraw { from { stroke-dashoffset: 160; } }
 .calm .plate, .calm .plate:hover { transform: rotate(var(--r, 0deg)); }
 @media (prefers-reduced-motion: reduce) { .plate, .plate:hover { transition: none; transform: rotate(var(--r, 0deg)); } .plate * { animation: none !important; } }
-@media (max-width: 760px) { .mx-eras { margin-top: 100px; } .mx-eras-stick { padding: 72px 0 56px; } .plate { flex-basis: 78vw; } .mx-eras-intro { flex-basis: 84vw; } .mx-eras-bar { gap: 10px; } .mx-eras-bar b { width: 7px; height: 7px; margin-left: -3.5px; top: -2.5px; } }
+@media (max-width: 760px) { .mx-eras { margin-top: 100px; } .mx-eras-stick { padding: 72px 0 56px; } .plate { flex-basis: 78vw; } .mx-eras-intro { flex-basis: 84vw; } .mx-eras-bar { gap: 10px; } .mx-eras-bar b { width: 7px; height: 7px; margin-left: -3.5px; top: -2.5px; } .mx-eras-bar b::before { inset: -6px; } }
 
 /* ---------- Cursor compass and grain ---------- */
 .cx { position: fixed; left: 0; top: 0; z-index: 200; width: 0; height: 0; pointer-events: none; mix-blend-mode: difference; opacity: 0; transition: opacity .3s; }
