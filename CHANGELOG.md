@@ -2,6 +2,14 @@
 
 Notable changes, newest first.
 
+## 2026-12-07
+
+### Website: How it works fits the screen
+
+- On laptop screens (720 to 1080 pixels tall) the heading, the sample picker and all four layer cards now fit in the pinned frame. Before, the heading was clipped under the menu and the first layer's result ran off the bottom.
+- Short screens drop the one-line intro and tighten the cards; the results stay.
+- On phones the sample picker is one row you can swipe instead of wrapping.
+
 ## 2026-12-05
 
 ### Website: How it works runs a real check
