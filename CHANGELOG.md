@@ -10,6 +10,8 @@ Notable changes, newest first.
 - **A card lifts as it tilts**, with a soft shadow beneath it and a thin rim of light on its edge that is brightest nearest the pointer. Pressing a card gives a slight press-in.
 - **Cards that scroll into view together arrive one after another**, top to bottom and left to right, at most about half a second apart, rising from slightly smaller. The example conversation inside a feature card waits for its card.
 - **On touch screens the sample cards on the Screening page give a little when pressed**, since there is no tilt there.
+- **The "Money keeps changing shape" plates draw themselves.** The first time a plate comes into view its drawing is sketched in line by line, each colour printing in just after its outline and the offset print colour sliding into place. The plate settles onto the page, then the scene acts out its moment once: the hammer strikes, the trader waves, the code pings. The words and the paper are there from the start; only the drawing waits.
+- **With a mouse, a plate is picked up.** It straightens, lifts and leans toward the pointer while its shadow drops away, and pressing pushes it back down onto the page. It settles back to its resting angle when the pointer leaves.
 - Unchanged: no tilt on touch screens, and nothing moves with the system's reduced-motion setting or the site's "Reduce motion" setting. No layout shift (measured 0 on the home page).
 
 ### Site: icon, home screen and search engines
