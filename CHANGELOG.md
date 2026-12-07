@@ -9,6 +9,7 @@ Notable changes, newest first.
 - **The batch table follows its own ranking:** strategy, verdict, score and your rules come first, then the numbers behind them. On a phone the first screen now shows what matters, not three columns of returns.
 - **Account and Trades are hidden** when none of the files was a trade log, instead of showing a column of dashes.
 - **The strategy name stays pinned** while the table scrolls sideways.
+- **Strategies page tabs switch again:** Settings, Evidence and History no longer show up underneath the Methodology text. A hidden element now always stays hidden, whatever layout class it carries.
 
 ### App: backtest charts you can read
 

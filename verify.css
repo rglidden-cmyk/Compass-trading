@@ -1690,3 +1690,5 @@ table.batch.no-trades .c-tl { display: none; }
 table.batch th:first-child, table.batch td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
 table.batch thead th:first-child { z-index: 3; background: #111216; }
 table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td:first-child { background: var(--raised); }
+/* The hidden attribute always wins: a class that sets display (like .grid on a tab panel) must not show a hidden element. */
+[hidden] { display: none !important; }
