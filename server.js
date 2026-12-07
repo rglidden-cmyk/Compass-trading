@@ -33,9 +33,9 @@ export const SECURITY_HEADERS = {
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
-const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json']);
+const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json', '.xml']);
 /** The only JSON files served: Compass's own published research records (shown on the page). */
 const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json', 'research/zoo.json', 'research/universe.json', 'research/universe-crosscheck.json']);
 
@@ -54,6 +54,7 @@ export function publicFile(urlPath, root = ROOT) {
   if (segs.length === 1 && /^(server|package|package-lock)\./.test(segs[0])) return null;
   if (extname(p) === '.txt' && segs[0] !== 'vendor' && p !== '/robots.txt') return null; // licences and robots.txt only
   if (extname(p) === '.json' && !PUBLIC_JSON.has(segs.join('/'))) return null; // only the published research records
+  if (extname(p) === '.xml' && p !== '/sitemap.xml') return null; // the sitemap only
   const file = normalize(join(root, ...segs));
   return file.startsWith(normalize(root.endsWith(sep) ? root : root + sep)) ? file : null;
 }
