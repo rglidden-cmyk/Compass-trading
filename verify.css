@@ -1733,3 +1733,9 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 
 /* Overview "No live prices" card: the compact card keeps its dial beside the text until phone width. */
 @media (min-width: 541px) and (max-width: 900px) { .q-off { grid-template-columns: auto minmax(0, 1fr); } }
+
+/* Backtest: no layout shift while the page learns its data source. The status line and the version's fixed settings
+   have their room kept, and the empty-state box is shown once its text is final instead of growing in place. */
+#btStatus:empty { min-height: 19px; }
+#fixed:empty { min-height: 191px; }
+.bt-empty:not(.is-set) .bt-empty-in { visibility: hidden; }

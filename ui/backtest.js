@@ -14,6 +14,7 @@ if (!ms.connected) {
   $('.bt-empty-in').innerHTML = `<strong>Try the engine on simulated prices</strong><p>This site has no market data, so a run here uses <span class="sim">SIMULATED</span> prices made in your browser: the research engine works exactly as it does on real data, but the numbers describe nothing real. For real prices, run Compass on your own machine with a data key. To check a strategy of your own, use Screening.</p><div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn primary" id="emptyRun">Run on simulated prices <span aria-hidden="true">›</span></button><a class="btn" href="/screen.html">Check your own returns</a></div>`;
   $('#runBtn').textContent = 'Run on simulated prices';
 }
+$('.bt-empty')?.classList.add('is-set'); // its text depends on the data source: shown once known, so it never jumps
 $('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span>${ms.connected ? `Real data · ${esc(ms.provider)}` : 'No live prices · runs use simulated ones'}`;
 addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); $('#cfg').requestSubmit(); } })));
 

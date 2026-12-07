@@ -13,7 +13,8 @@ Notable changes, newest first.
 - **Phones** have less empty space above the footer.
 - **Backtest monthly returns** show all twelve months and the year total from tablet width up (December and the total used to sit off the edge). On a phone the table scrolls with the year pinned on the left.
 - **Overview "No live prices" card** keeps its dial beside the text on tablets instead of on a row of its own.
-- **Test:** at 1024 pixels no table on Overview or Evidence may be wider than its card, and the monthly returns table fits.
+- **Backtest page no longer jumps while it loads on a phone** (layout shift 0.13 → 0): the status line and the version's fixed settings keep their room, and the empty-state box appears once its text is final.
+- **Test:** at 1024 pixels no table on Overview or Evidence may be wider than its card, and the monthly returns table fits. On a phone, every app page must load with layout shift under 0.05.
 
 ### App: screening results lead with the verdict
 

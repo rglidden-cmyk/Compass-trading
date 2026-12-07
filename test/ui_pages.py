@@ -231,6 +231,14 @@ with sync_playwright() as p:
     zw = r.evaluate("(() => { const s = document.querySelector('#zoo svg'); return s.viewBox.baseVal.width / s.getBoundingClientRect().width; })()")
     assert 0.8 < zw < 1.25, f"zoo chart is drawn at {zw:.2f}x its shown width on a phone (text would shrink)"
 
+    # Layout shift on a phone: content that arrives after the first paint has its room kept, so nothing jumps.
+    c = b.new_page(viewport={"width": 390, "height": 844})
+    c.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+    for pg in ("/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"):
+        c.goto(BASE + pg, wait_until="networkidle"); c.wait_for_timeout(600)
+        shift = c.evaluate("window.__cls")
+        assert shift < 0.05, f"layout shift {shift:.3f} on {pg} at 390px"
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()
