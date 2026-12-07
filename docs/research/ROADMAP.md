@@ -1,7 +1,9 @@
 # How to make the algorithm better: research roadmap
 
-Last updated 3 December 2026. Each idea becomes a pre-registered challenger in the paper record. It is judged only
+Last updated 7 December 2026. Each idea becomes a pre-registered challenger in the paper record. It is judged only
 on days after it was added, with every challenger counted as a try. The champion never changes on in-sample evidence.
+How an idea moves from here to the record is in [RESEARCH_PROTOCOL.md](../RESEARCH_PROTOCOL.md); every study run so
+far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 
 ## Built and running as challengers
 
@@ -16,7 +18,23 @@ on days after it was added, with every challenger counted as a try. The champion
 | Slow signals only | Studies finding short-horizon trend has weakened | Challenger `slow-only` (note: the barbell result above points the other way; the record will settle it) |
 | Cross-sectional momentum tilt, 12% vol, weekly rebalancing | Asness, Moskowitz & Pedersen (2013) and others | Challengers |
 | Idle cash in T-bills | Backcast: the portfolio sat partly in cash earning 0% while T-bills paid several percent | Challenger `tbill-cash`; `cash` option for research scripts |
+| Core and satellite: half equal-weight buy-and-hold, half the champion | Playbook 3.6, option C: the backcast showed the trend book often partly in cash in calm uptrends | Challenger `core-satellite` |
+| Rebalance tranching | Hoffstein, Faber & Braun (2020): the arbitrary rebalance day moves results as much as a change of method; A-001 confirmed it here (0.43–0.60 Sharpe across 21 calendars) | Challenger `tranched` |
 | Quarterly retrain | All data to date, 16 candidates | Automatic, as new challengers |
+
+## What the training-era studies changed (A-001, A-002)
+
+- **Compare versions on several calendars.** One calendar's result carries up to ±0.08 Sharpe of pure luck. Any new
+  idea is explored with `npm run explore -- --tranches 4`, and a difference smaller than the versions' own calendar
+  ranges is treated as noise.
+- **Candidates worth a pre-registration in a later session** (A-002's decision fixed that none is designed from it in
+  the session that ran it). Both would be judged on the forward record only, since they were suggested by training-era
+  results:
+  - *An overlay that only scales down.* Without the overlay the training-era drawdown was smaller (9.9% against
+    14.8%) at a similar Sharpe. The engine already supports it (`riskOverlay: 'down'`). The likely cause, untested, is
+    the overlay scaling the book up in calm years.
+  - *Slow signals, tranched.* `slow-only` was the one method change whose worst calendar beat the champion's best.
+    It is already in the record; a tranched copy would remove its calendar luck too.
 
 ## Next, in order
 
@@ -33,6 +51,9 @@ on days after it was added, with every challenger counted as a try. The champion
    tested as a challenger.
 4. **Dynamic horizon weights.** Etienne et al. learn horizon weights per asset with a persistence filter against
    overfitting. Only worth trying after the barbell challenger shows whether horizon choice matters here.
+5. **Drifting weights in the simulation.** Between rebalances the engine holds fixed fractions of capital, which is
+   like rebalancing daily for free. Letting weights drift with prices is more realistic. It would change every
+   book's output, so it can only arrive as an option, off by default, used by new books (see the pin test).
 
 ## What the research warns against
 
@@ -53,3 +74,4 @@ on days after it was added, with every challenger counted as a try. The champion
 - *Carry and Trend in Lots of Places* (Wharton Jacobs Levy Center, 2015); Research Affiliates (2026), *Should Trend Follow Carry?*
 - Alpha Architect (May 2026), *Rethinking Trend Following: Optimal Regime-Dependent Allocation*
 - Yang & Zhang (2000), *Drift-Independent Volatility Estimation Based on High, Low, Open, and Close Prices*, Journal of Business
+- Hoffstein, Faber & Braun (2020), *Rebalance Timing Luck: The (Dumb) Luck of Smart Beta*, Newfound Research

@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Paper record and site: later the same day
+
+- **The paper record's calendar can no longer drift.** Each booking used to fetch a rolling ten years of prices. From about late 2028 that window's start would have slid forward a day at a time, moving every book's rebalance days. Bookings now fetch from a fixed date stored in the record (`dataFrom`), the same start its first day used, so today's weights are unchanged. A test covers the request.
+- **The site says when the paper record is behind.** Overview and Evidence show "The record is behind" once a closed trading day has gone unbooked for five hours (weekends and market holidays never count), and explain that the gap will be booked as one step, with nothing filled in with hindsight. It shows now: the record's last day is 3 December.
+- **Strategy pages are plain words and correct.** The champion's page said its rules were grouped into correlation clusters; it is the funds that are clustered, and the rules are weighted by how well they paid for their risk over the past year. The pages for the Kalman, tilt, expected-shortfall and regime versions showed formulas; they are now described in words, and a test keeps formulas out. The tilt description is fixed (it scales fund weights, not forecasts). The champion's history lists the calendar check and the promotion rule.
+- **Calendar tests.** The NYSE holiday rules are now tested against the exchange's published 2025–2027 calendar, as the code's header always claimed.
+- **Docs:** the research roadmap and the literature list are up to date (tranching, core and satellite, what A-001 and A-002 changed, the papers behind the promotion rule).
+
 ### Algorithm and research
 
 - **Calendar luck measured (experiment A-001).** On training-era data, the frozen champion run on each of the 21 possible rebalance days ranges from 0.43 to 0.60 Sharpe and from 13.5% to 22.7% worst drawdown. Its own calendar was average on Sharpe and lucky on drawdown. Differences between versions smaller than this are noise.

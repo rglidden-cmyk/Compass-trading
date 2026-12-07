@@ -136,3 +136,22 @@ export function marketSession(date = new Date()) {
   if (mins >= close && mins < 1200) return { state: 'after', label: `After hours · ends in ${until(1200)}`, clock };
   return { state: 'closed', label: mins < 240 ? `Closed · pre-market in ${until(240)}` : 'Closed · opens 9:30 ET', clock };
 }
+
+/**
+ * Trading days a daily record last booked on `last` should already contain but doesn't: every trading day after
+ * `last` up to yesterday in New York, plus today once `graceMins` have passed since its close (bookings run after
+ * the close and scheduled jobs can start late). Holidays and weekends never count.
+ */
+export function missedSessions(last, date = new Date(), graceMins = 300) {
+  if (!last) return [];
+  const today = nyToday(date);
+  const p = Object.fromEntries(nyParts.formatToParts(date).map((x) => [x.type, x.value]));
+  const mins = Number(p.hour) * 60 + Number(p.minute);
+  const out = [];
+  for (let d = addDays(last, 1), i = 0; d <= today && i < 400; d = addDays(d, 1), i++) {
+    if (!isTradingDay(d)) continue;
+    if (d === today && mins < sessionCloseMinutes(d) + graceMins) continue;
+    out.push(d);
+  }
+  return out;
+}

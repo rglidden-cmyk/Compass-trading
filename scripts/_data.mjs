@@ -17,15 +17,41 @@ export function loadJson(rel, fallback) {
   return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : fallback;
 }
 
-/** Fetch bars for each symbol, one at a time with a short pause (free data plans rate-limit). */
-export async function fetchUniverse(symbols, { range = 'MAX', pauseMs = 250, log = console.error } = {}) {
+/**
+ * Daily bars adjusted for splits and dividends from a FIXED start date, not a rolling window. The market API's 'MAX'
+ * range is the last ten years, which for a record that runs for years means a start that slides forward once the
+ * provider's history is longer than that, and with it every rebalance day of a book. Same request as the API's
+ * daily bars otherwise (IEX feed, adjustment 'all', the same fields). Real data only: needs Alpaca keys.
+ */
+export async function fetchDailySince(symbol, since, fetchImpl) {
+  const { alpaca } = await import('../api/_lib.js');
+  let token = '', bars = [];
+  for (let page = 0; page < 20; page++) {
+    const q = new URLSearchParams({ timeframe: '1Day', start: `${since}T00:00:00Z`, limit: '10000', adjustment: 'all', feed: 'iex' });
+    if (token) q.set('page_token', token);
+    const data = await alpaca(`/v2/stocks/${encodeURIComponent(symbol)}/bars?${q}`, fetchImpl);
+    bars = bars.concat(data.bars || []);
+    token = data.next_page_token;
+    if (!token) break;
+  }
+  return bars.map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v }));
+}
+
+/**
+ * Fetch bars for each symbol, one at a time with a short pause (free data plans rate-limit). `since` (YYYY-MM-DD)
+ * fetches real data from that fixed date instead of the rolling `range`; without Alpaca keys it falls back to the
+ * API (simulated data, reported as demo).
+ */
+export async function fetchUniverse(symbols, { range = 'MAX', since = null, pauseMs = 250, log = console.error, fetchImpl } = {}) {
   const { getBars } = await import('../api/market.js');
+  const { hasAlpaca } = await import('../api/_lib.js');
+  const fixed = since && hasAlpaca();
   let demo = false;
   const data = [], errors = [];
   for (const s of symbols) {
     const symbol = typeof s === 'string' ? s : s.symbol;
     try {
-      const r = await getBars(symbol, range, undefined, 'all');
+      const r = fixed ? { demo: false, bars: await fetchDailySince(symbol, since, fetchImpl) } : await getBars(symbol, range, fetchImpl, 'all');
       demo ||= !!r.demo;
       if (r.bars?.length) data.push({ symbol, bars: r.bars });
     } catch (e) { errors.push({ symbol, message: e.message }); log(`${symbol}: ${e.message}`); }

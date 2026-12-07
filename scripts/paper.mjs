@@ -90,7 +90,8 @@ if (process.argv.includes('--retrain')) {
   if (!record) { console.error('The paper record has not started yet; run `npm run paper` first.'); process.exit(2); }
   const { writeFileSync: w } = await import('node:fs');
   const quarter = (d) => `${d.slice(0, 4)}q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
-  const { demo: dm, data: dd } = await fetchUniverse(universe.symbols, { log: () => {} });
+  const from = record.dataFrom ?? new Date(Date.parse(record.started) - 3650 * 864e5).toISOString().slice(0, 10);
+  const { demo: dm, data: dd } = await fetchUniverse(universe.symbols, { since: from, log: () => {} });
   if (dm) { console.error('No real data. Retraining only uses real data.'); process.exit(2); }
   const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
   const day = S[Object.keys(S)[0]].at(-1).t.slice(0, 10), id = `retrain-${quarter(day)}`;
@@ -120,7 +121,12 @@ const champ = { volTarget: judged.volTarget, xsTilt: judged.xsTilt ?? 0 };
 /** Pre-registered books, fixed when the record starts (stored in the record itself). */
 const BOOKS = earlyBooks(champ, judged);
 
-const { demo, data } = await fetchUniverse(universe.symbols);
+// Price history always starts on the same date: the start of the ten-year window the record's first day used. The
+// market API's rolling ten-year window would start sliding forward once Alpaca's history is longer than that (from
+// about late 2028), moving every book's rebalance days. Stored in the record, so it never changes afterwards.
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const DATA_FROM = record?.dataFrom ?? isoDay(Date.parse(record?.started ?? isoDay(Date.now())) - 3650 * 864e5);
+const { demo, data } = await fetchUniverse(universe.symbols, { since: DATA_FROM });
 if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
 // Never book a day on partial data: a missing asset would silently change every book's weights and returns.
 if (data.length < universe.symbols.length) { console.error(`Only ${data.length} of ${universe.symbols.length} symbols loaded; not booking on partial data. It will retry on the next run.`); process.exit(2); }
@@ -133,13 +139,14 @@ const LIVE = process.argv.includes('--live');
 const closedOnly = (bars) => (!LIVE && sessionOpen && bars.at(-1)?.t.slice(0, 10) === nyToday ? bars.slice(0, -1) : bars);
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, closedOnly(d.bars)]));
 // Cash fund for books that hold idle cash in T-bills. Not part of the universe or its all-symbols guard.
-const cashBars = closedOnly((await fetchUniverse(['BIL'], { log: () => {} })).data.find((d) => d.symbol === 'BIL')?.bars ?? []);
+const cashBars = closedOnly((await fetchUniverse(['BIL'], { since: DATA_FROM, log: () => {} })).data.find((d) => d.symbol === 'BIL')?.bars ?? []);
 const cashCloseOn = (day) => { const b = cashBars?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 // Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 const today = series[Object.keys(series)[0]].at(-1).t.slice(0, 10);
 
 const rec = record ?? { version: 'paper-2', started: today, genesis: fnv1a(`compass-paper:${today}:${judged.configId}`), champion: champ, books: BOOKS, entries: [] };
+rec.dataFrom ??= DATA_FROM;
 const last = rec.entries.at(-1);
 // Live look (hourly during market hours on GitHub): result of each book's weights since the last booked close.
 if (process.argv.includes('--live')) {

@@ -80,7 +80,8 @@ with Alpaca keys in `.env` gives real prices.
 The paper record needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
 `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY`. Without them the job skips itself.
 
-**If the paper record stops growing:** open the latest "paper record" run under Actions. "Alpaca rejected the keys"
+**If the paper record stops growing:** the Overview and Evidence pages say "The record is behind" once a closed
+trading day has gone unbooked for five hours. Open the latest "paper record" run under Actions. "Alpaca rejected the keys"
 means the keys were revoked or regenerated. Generate new keys on alpaca.markets, then update both secrets. The next
 run books the whole gap as one step, holding the last weights throughout. The record stays continuous, but nothing
 rebalances during the gap, and the gap stays visible in the dates.

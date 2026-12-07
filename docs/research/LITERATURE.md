@@ -1,8 +1,9 @@
 # Research behind Compass
 
 This list covers the papers that shape the algorithm and the checker. Each entry says what Compass does with it.
-**Used** means it is built in. **Option** means it is built and the training window decides whether to switch it on.
-**Not used** gives the reason.
+**Used** means the frozen champion uses it. **Option** means it is built into the engine, off in the champion, and
+running as a challenger in the forward paper record, which alone decides whether it earns a place
+([RESEARCH_PROTOCOL.md](../RESEARCH_PROTOCOL.md)). **Not used** gives the reason.
 
 This is a curated list of well-known, widely replicated work. It is not a list of 200 papers. A long list of findings that each
 looked good once is exactly the multiple-testing problem Compass exists to catch: most published anomalies shrink or
@@ -20,7 +21,7 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Asness, Moskowitz & Pedersen (2013), *Value and Momentum Everywhere*, JF | Cross-sectional momentum works across asset classes | **Option**: `xsTilt` in `portfolio-trend.js` |
 | Daniel & Moskowitz (2016), *Momentum Crashes*, JFE | Momentum crashes after market rebounds, when volatility is high | **Used**: reason for the risk overlay |
 | Barroso & Santa-Clara (2015), *Momentum Has Its Moments*, JFE | Scaling momentum by its own volatility roughly halves the crashes | **Used**: risk overlay |
-| Levine & Pedersen (2016), *Which Trend Is Your Friend?*, FAJ | Moving-average crossovers and time-series momentum are near-equivalent filters | **Used**: why rules are clustered, not stacked |
+| Levine & Pedersen (2016), *Which Trend Is Your Friend?*, FAJ | Moving-average crossovers and time-series momentum are near-equivalent filters | **Used**: why near-identical rules share their weight (the rule weights account for how alike the rules are) instead of each counting in full |
 
 ## Risk and portfolio construction
 | Paper | What it found | In Compass |
@@ -33,6 +34,7 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Carver (2015), *Systematic Trading* (book) | Forecast scaling, diversification multipliers, buffering | **Used**: IDM, FDM, buffer |
 | Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, JF | Trade partly toward the target to save costs | **Used** in simpler form: the no-trade buffer |
 | Frazzini, Israel & Moskowitz (2018), *Trading Costs*, working paper | Realistic institutional costs are lower than retail, but not zero | **Used**: 5 bps per side default, cost table in reports |
+| Hoffstein, Faber & Braun (2020), *Rebalance Timing Luck: The (Dumb) Luck of Smart Beta*, Newfound Research | For strategies rebalanced on fixed dates, the arbitrary choice of day moves results as much as a change of method; splitting capital across rebalance days (tranching) removes it | **Option**: `tranches` in `portfolio-trend.js`, challenger `tranched`; measured in experiment A-001 |
 
 | Kalman (1960); Benhamou (2016), *Trend without hiccups: a Kalman filter approach* | State-space estimate of trend that separates drift from noise | **Option**: Kalman trend signal, paper challenger |
 | Maillard, Roncalli & Teïletche (2010), *The Properties of Equally Weighted Risk Contribution Portfolios*, JPM | Weights where every asset adds equal risk; sits between 1/N and minimum variance | **Option**: `weighting: 'erc'`, paper challenger |
@@ -53,8 +55,8 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Hansen (2005), *A Test for Superior Predictive Ability*, JBES | More powerful version of White's test | **Used**: SPA p-value in reports |
 | Harvey, Liu & Zhu (2016), *…and the Cross-Section of Expected Returns*, RFS | With hundreds of factors tested, a t-statistic above 3 is needed | **Used**: strict thresholds and trial counts |
 | Harvey & Liu (2015), *Backtesting*, JPM | Haircut a Sharpe ratio for the number of tests | **Used**: "Sharpe as reported → after correcting for tries" |
-| Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure* | Family-wise error control | **Used**: Quant League |
-| Politis & Romano (1994), *The Stationary Bootstrap*, JASA | Bootstrap that keeps time dependence | **Used**: block bootstrap |
+| Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scand. J. Statistics | Family-wise error control | **Used**: Quant League; the yearly promotion review (`promotion.js`) across all challengers |
+| Politis & Romano (1994), *The Stationary Bootstrap*, JASA | Bootstrap that keeps time dependence | **Used**: block bootstrap, including the paired Sharpe test in the promotion review |
 | Lo (2002), *The Statistics of Sharpe Ratios*, FAJ | Sharpe standard errors with serial correlation | **Used**: Sharpe confidence intervals |
 | McLean & Pontiff (2016), *Does Academic Research Destroy Stock Return Predictability?*, JF | Anomaly returns fall about a third after publication | **Used**: why options must earn their place |
 | Hou, Xue & Zhang (2020), *Replicating Anomalies*, RFS | Most of 452 anomalies fail to replicate with careful methods | **Used**: same |

@@ -18,6 +18,16 @@ test('catalog: engine options match the books used by the paper record and the c
   assert.deepEqual(engineOptions('champion'), champ);
 });
 
+test('catalog: strategy descriptions are plain words, with no formulas (the site shows none)', () => {
+  const MATH = /[√σΣμλρβ∑∫≈ₜ₀-₉²³⁻]|\b[a-z]_[a-z]|\b(sqrt|argmax|log)\(/;
+  for (const s of STRATEGIES) {
+    for (const k of ['short', 'description', 'signal', 'construction', 'risk', 'data']) {
+      if (s[k]) assert.doesNotMatch(s[k], MATH, `${s.id}.${k}`);
+    }
+    for (const [, text] of s.history || []) assert.doesNotMatch(text, MATH, `${s.id} history`);
+  }
+});
+
 test('catalog: the promotion rule shown on the site is the one in promotion.js', () => {
   for (const k of Object.keys(PROMOTION)) assert.equal(PROMOTION[k], PROMOTION_RULE[k], k);
 });

@@ -4,6 +4,21 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-07 (evening): the paper record's data window fixed; honest status on the site
+
+- `npm run paper` and `--retrain` now fetch from a fixed date stored in the record as `dataFrom` (default: ten years
+  before the record started, i.e. the window its first day used), via `fetchDailySince` in `scripts/_data.mjs`. Same
+  Alpaca request as before apart from the start, so today's data and weights are unchanged; no booking was run here
+  (no Alpaca keys in this environment). Test: `test/data-since.test.js`.
+- Overview and Evidence show "The record is behind" when closed trading days are unbooked (`missedSessions` in
+  `calendar.js`, holidays and a five-hour grace after the close). Currently 1 day behind (4 Dec), growing until the
+  Alpaca secrets are renewed.
+- Catalog: champion construction text corrected (funds are clustered, rules are mean-variance weighted); formulas
+  removed from the Kalman, xs-tilt, es-overlay and regime pages, with a test; tilt description corrected.
+- `test/calendar.test.js`: NYSE rules reproduce the official 2025–2027 table; missedSessions cases.
+- ROADMAP and LITERATURE updated. Candidates for a later session (not designed here, per A-002's decision): an overlay
+  that only scales down; a tranched slow-only.
+
 ## 2026-12-07: calendar luck, a tranched challenger, the promotion rule, and the algorithm documented
 
 - Research now runs under [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md): every real-data study is pre-registered in
@@ -26,9 +41,8 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   that existed before today give the same fingerprints on the 2026-12-06 code (fa52ce9): the champion is unchanged.
 - Docs: new [ALGORITHM.md](ALGORITHM.md) (exact rules, settings, every book, all evidence, limitations); docs index
   regrouped; SETUP.md refreshed.
-- Found: the paper record fetches a rolling ten-year window, so from about late 2028 its data start, and with it every
-  book's rebalance calendar, will slide daily. Not urgent; documented in ALGORITHM.md section 9; fix before then by
-  pinning the booking's start date.
+- Found: the paper record fetched a rolling ten-year window, so from about late 2028 its data start, and with it every
+  book's rebalance calendar, would have slid daily. Fixed the same evening (see above).
 - Blocked: the paper record has one entry (2026-12-03). The Action's Alpaca keys are rejected; the owner needs to
   regenerate them on alpaca.markets and update the `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` repository secrets.
 - Running scripts in a proxied sandbox needs `NODE_USE_ENV_PROXY=1` (Node's fetch ignores `HTTPS_PROXY` otherwise).
