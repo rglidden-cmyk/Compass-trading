@@ -676,7 +676,7 @@ $('#runBatch').addEventListener('click', async (e) => {
     // Best verdict first, so the bar reads left to right in the same order as its key.
     $('#vbar').innerHTML = Object.keys(TONE).filter((k) => counts[k]).map((k) => `<i style="flex:${counts[k]};background:${TONE[k]}"></i>`).join('');
     $$('#vkey [data-k]').forEach((x) => { const n = counts[x.dataset.k] || 0; x.querySelector('b').textContent = n; x.classList.toggle('none', !n); });
-    $('#topList').innerHTML = res.rows.slice(0, 5).map((r) => `<li><span>${esc(r.id)}</span><b style="color:${TONE[r.report.verdict.key]}">${esc(r.report.verdict.label)}</b><span>${r.report.score.score}</span></li>`).join('') + `<li class="sum"><span>${res.passed} of ${res.total} pass the default rules</span></li>`;
+    $('#topList').innerHTML = res.rows.slice(0, 5).map((r) => `<li><span>${esc(r.id)}</span><b style="color:${TONE[r.report.verdict.key]}">${esc(r.report.verdict.label)}</b><span>${r.report.score.score}</span></li>`).join('') + `<li class="sum"><span>${res.passed} of ${res.total} pass the default screening rules · <a href="/screen.html#batch">see the rules</a></span></li>`;
   } catch (err) { $('#speed').textContent = 'error'; toast(err.message); }
   b.disabled = false; b.innerHTML = 'Run again <span aria-hidden="true">›</span>';
 });
