@@ -111,6 +111,7 @@ with sync_playwright() as p:
     if cert:
         cert.wait_for_selector(".cert", timeout=10000)
         assert "Signature valid" in cert.inner_text(".cert-sig")
+        assert "Steady edge" in cert.title() and cert.title().endswith("· Certificate · Compass"), cert.title()
         assert cert.query_selector(".cert .cert-seal") and cert.is_visible("#certPrint")
         assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1, "certificate overflows a phone"
         tok = urllib.parse.unquote(cert.url.split("t=", 1)[1]); body, sig = tok.split(".", 1)

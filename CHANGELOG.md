@@ -9,6 +9,7 @@ Notable changes, newest first.
 - **A signed certificate carries the Compass seal**, coloured by its verdict, inside a faint double frame in chart ink. A certificate whose signature fails gets no seal at all, only the warning.
 - **Every value is set in one typeface**, and on a phone each line reads as a ledger: what it is on the left, the value on the right.
 - **Print or save as PDF** sits next to "Check your own strategy", with room between them and the card. The printed page is white, with no site header or buttons.
+- **A shared certificate link previews properly** in chat apps and social posts, with a description and the Compass card. The browser tab names the strategy and its verdict.
 - **Test:** the browser tests sign a certificate on a throwaway key, check the seal and the print button, then edit one number in the link and check the seal is gone.
 
 ### App: settings that say what they do

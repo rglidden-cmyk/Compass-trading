@@ -38,6 +38,7 @@ async function main() {
   try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`); body = await r.json(); if (!r.ok) throw new Error(body.error); } catch { el.innerHTML = empty('This certificate could not be read', 'The link may be cut short or changed. Ask whoever sent it for the full link, or check the strategy yourself.', true); return; }
   const s = body.summary, ok = body.signed;
   const tone = ok ? TONE[s.verdict] || 'neutral' : 'bad';
+  document.title = `${ok ? `${s.name || 'Strategy'}: ${s.label}` : 'Not verified'} · Certificate · Compass`;
   el.innerHTML = `
   <div class="cert t-${tone}${ok ? '' : ' cert-bad'}">
     ${ok ? `<svg class="cert-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="22" class="r2"/><path d="M32 2v5M32 57v5M2 32h5M57 32h5" class="tk"/><path d="M32 14 36 32H28Z" class="n"/><path d="M32 50 28 32h8Z" class="s"/><circle cx="32" cy="32" r="2.5" class="pin"/></svg>` : ''}
