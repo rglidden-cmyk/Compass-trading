@@ -190,6 +190,11 @@ with sync_playwright() as p:
     assert gap < 40, f"passage section leaves {gap}px of empty space with reduced motion"
     over = r.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert over <= 1, f"horizontal overflow {over}px on / with reduced motion"
+    # Evidence timeline on a phone: drawn at the card's width (readable text), with a key instead of inner labels.
+    r.goto(BASE + "/evidence.html", wait_until="networkidle")
+    fit = r.evaluate("(() => { const h = document.querySelector('#timeline'), s = h.querySelector('svg'); return s.getBoundingClientRect().width - h.clientWidth; })()")
+    assert fit <= 1, f"evidence timeline is {fit}px wider than its card on a phone"
+    assert r.query_selector("#timeline .tl-key"), "phone timeline should show its key"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")

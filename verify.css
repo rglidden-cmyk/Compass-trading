@@ -466,7 +466,7 @@ nav.card #stratList { max-height: calc(100vh - 96px); overflow: auto; }
 @media (max-width: 860px) { #quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .status-chip.data b { display: none; } .status-chip.data { padding: 0 9px; } .brand small { display: none; } }
 #timeline { overflow-x: auto; }
-#timeline svg { min-width: 720px; }
+#timeline svg { min-width: 0; }
 
 /* ======================================================================
    Night style: shell and app pages. Floating blurred navigation, white
@@ -1524,3 +1524,18 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 @keyframes ceIn { from { opacity: 0; transform: rotate(-8deg) translateY(14px); } to { opacity: 1; transform: rotate(-3deg); } }
 .calm .ce-paper { animation: none; }
 .ce-act .btn { height: 40px; }
+
+/* Evidence timeline key (phones) and card headers that wrap instead of squeezing the title */
+.tl-key { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tl-key li { display: inline-flex; align-items: center; gap: 6px; }
+.tl-key i { width: 14px; height: 9px; border-radius: 2px; }
+.tl-key .k-run { background: var(--raised2); outline: 1px dashed var(--line2); outline-offset: -1px; }
+.tl-key .k-train { background: rgba(149,160,177,.25); } .tl-key .k-hold { background: rgba(159,215,255,.45); } .tl-key .k-paper { background: var(--pos); }
+@media (max-width: 560px) { .card-h { flex-wrap: wrap; row-gap: 6px; padding-top: 10px; padding-bottom: 10px; } .card-h .tools { margin-left: 0; } }
+/* scrollable tables fade at the edge that has more */
+[data-more="r"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+[data-more="l"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
+[data-more="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+/* forms on phones: two fields to a row, inputs lined up on the bottom edge */
+@media (max-width: 560px) { .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; align-items: end; } .meta label { font-size: 12.5px; line-height: 1.35; } .meta input:not([type="checkbox"]), .meta select { min-width: 0; width: 100%; } }
+@media (max-width: 560px) { .meta .chk { grid-column: 1 / -1; padding-bottom: 0; } }
