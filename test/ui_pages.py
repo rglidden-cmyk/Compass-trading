@@ -202,10 +202,16 @@ with sync_playwright() as p:
         assert over <= 1, f"horizontal overflow {over}px on / at {w}px"
 
     # App header: every control stays inside the bar at laptop and tablet widths (the call to action once fell off at 1024px).
-    for w in (900, 1024, 1100, 1180, 1280):
+    # The prices chip never reads as a bare "off": tablets say "Prices off", laptops from 1260px "Live prices off".
+    chip_text = {768: "Prices off", 900: "Prices off", 1260: "Live prices off", 1280: "Live prices off"}
+    for w in (768, 900, 1024, 1100, 1180, 1260, 1280):
         m.set_viewport_size({"width": w, "height": 800}); m.goto(BASE + "/lab.html", wait_until="networkidle")
         spill = m.evaluate("(() => { const bar = document.querySelector('.top-in').getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.top-right > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().right - bar.right)); })()")
         assert spill <= 0, f"header control spills {spill}px out of the bar at {w}px"
+        if w in chip_text:
+            m.wait_for_function("document.querySelector('#dataChip b').textContent !== '…'")
+            got = " ".join(m.inner_text("#dataChip").split())
+            assert got == chip_text[w], f"prices chip at {w}px reads {got!r}, expected {chip_text[w]!r}"
 
     # Laptop width: no table on Overview or Evidence is wider than its card (the verdict column was once scrolled out of sight).
     m.set_viewport_size({"width": 1024, "height": 800})
