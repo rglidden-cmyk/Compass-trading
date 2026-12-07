@@ -1843,3 +1843,12 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
   .pal ul { max-height: 62vh; }
 }
 @media (max-width: 560px), (hover: none) and (pointer: coarse) { .pal-f { display: none; } }
+
+/* Overview allocation: a short scroll box next to the donut on wide screens; on a phone every row shows, with no
+   box scrolling inside the page and no row cut in half at its bottom edge. */
+.alloc-rows { max-height: 240px; }
+@media (max-width: 560px) {
+  .alloc-rows { max-height: none; overflow-y: visible; }
+  #alloc .cardtable td:first-child { white-space: nowrap; }
+  #alloc:empty { min-height: 731px; }
+}
