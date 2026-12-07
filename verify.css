@@ -1856,3 +1856,5 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 /* Screen 30 traders: the summary links to the screening rules it applies. */
 .mx-top li.sum a { color: var(--text2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.3); }
 .mx-top li.sum a:hover { color: #fff; text-decoration-color: currentColor; }
+/* Notes and readings stop at a comfortable line length on wide screens (they ran past 200 characters a line). */
+main .small-note, main .notice > p { max-width: 100ch; }

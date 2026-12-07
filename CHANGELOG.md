@@ -10,6 +10,7 @@ Notable changes, newest first.
 - **Adding the site to a phone's home screen shows the compass** instead of a blank or screenshot tile.
 - **A sitemap lists the public pages**, linked from `robots.txt`. The local server serves `/sitemap.xml` and no other XML file; a unit test covers this.
 - **"Screen 30 traders" says which rules it applies.** "1 of 30 pass the default screening rules" links to where those rules are set on the Screening page.
+- **Notes and readings wrap at a comfortable width on wide screens.** On Evidence and Overview they ran past 200 characters a line at 1440px; they now stop at about 100.
 
 ### App: header and search
 
