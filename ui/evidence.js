@@ -85,20 +85,28 @@ function crosscheck() {
     <div class="notice" style="margin-top:12px"><p><b>Reading.</b> The champion (${num(r.results.champion.sharpe)}) is slightly ahead of equal weight (${num(r.equalWeight.sharpe)}) with a much smaller worst drawdown (${pct(r.results.champion.maxDD)} vs ${pct(r.equalWeight.maxDD)}), but a lower return. T-bill cash scored highest (${num(r.results['tbill-cash']?.sharpe)}). Every version's verdict is "Likely overfit" once all ${r.tries} tries are counted: the luck-adjusted Sharpe of the best is ${num(Math.max(...res.map((x) => x.haircutSharpe)))}. Nothing is proven, and no version is promoted on this result.</p></div>`);
 }
 
-function zoo() {
-  const z = rec.zoo; if (!z) return '';
+// Drawn at the card's real width: on a phone each rule's name sits above its line, so nothing shrinks to unreadable.
+let zooNarrow = null;
+function zooSvg(avail) {
+  const z = rec.zoo, narrow = avail < 560; zooNarrow = narrow;
   const rows = z.rows.slice().sort((a, b) => b.sharpe - a.sharpe);
-  const W = 760, rowH = 24, H = rows.length * rowH + 34, L = 220, R = W - 60, max = Math.max(...rows.map((r) => r.sharpe)) * 1.08;
+  const W = narrow ? Math.round(avail) : 760, rowH = narrow ? 42 : 24, top = narrow ? 28 : 16, H = rows.length * rowH + top + 18;
+  const L = narrow ? 6 : 220, R = W - (narrow ? 92 : 60), max = Math.max(...rows.map((r) => r.sharpe)) * 1.08;
   const X = (v) => L + (v / max) * (R - L);
-  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Reported Sharpe versus Sharpe after the luck correction for each textbook strategy">
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Reported Sharpe versus Sharpe after the luck correction for each textbook strategy">
     ${[0, 0.25, 0.5, 0.75, 1].filter((t) => t <= max).map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H - 22}" stroke="var(--grid)"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t.toFixed(2)}</text>`).join('')}
-    ${rows.map((r, i) => { const y = 16 + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)} ${num(r.sharpe)} → ${num(r.cut)}" style="cursor:pointer">
-      <rect x="0" y="${y - 11}" width="${W}" height="${rowH - 2}" fill="transparent" class="zhit"/>
-      <text x="${L - 12}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(r.name)}</text>
+    ${rows.map((r, i) => { const y = top + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)} ${num(r.sharpe)} → ${num(r.cut)}" style="cursor:pointer">
+      <rect x="0" y="${y - (narrow ? 26 : 11)}" width="${W}" height="${rowH - 2}" rx="4" fill="transparent" class="zhit"/>
+      <text x="${narrow ? L : L - 12}" y="${narrow ? y - 9 : y + 4}" text-anchor="${narrow ? 'start' : 'end'}" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(r.name)}</text>
       <line x1="${X(r.cut)}" x2="${X(r.sharpe)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="2"/>
       <circle cx="${X(r.sharpe)}" cy="${y}" r="5" fill="var(--neu)"/><circle cx="${X(r.cut)}" cy="${y}" r="5" fill="var(--blue)"/>
       <text x="${X(r.sharpe) + 10}" y="${y + 4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${num(r.sharpe)} → ${num(r.cut)}</text></g>`; }).join('')}
   </svg>`;
+}
+const zooAvail = () => { const cb = $('#zoo .card-b'); return Math.max(260, cb ? cb.clientWidth - 32 : ($('#sections')?.clientWidth || 900) - 56); };
+function zoo() {
+  const z = rec.zoo; if (!z) return '';
+  const svg = zooSvg(zooAvail());
   return sec('zoo', 'hist', `Strategy zoo: ${z.tries} textbook rules, ${z.passed} pass`, `${esc(z.data)} · ${z.costBps} bps costs · run ${esc(z.date)} with <code>${esc(z.command)}</code>`,
     `<div class="grid g-main"><div class="card"><div class="card-h"><h3>Sharpe as reported → after correcting for ${z.tries} tries</h3><div class="tools"><div class="legend"><span><i style="background:var(--neu);border-radius:50%"></i>Reported</span><span><i style="background:var(--blue);border-radius:50%"></i>Luck-adjusted</span></div></div></div><div class="card-b">${svg}</div></div>
     <div class="card" id="zooDetail" aria-live="polite"></div></div>
@@ -130,6 +138,26 @@ function paper() {
 
 timeline();
 $('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), paper()].join('');
+// Section bar: a link for each test that was published; the one being read is marked as you scroll.
+$$('#evToc a').forEach((a) => { if (!document.getElementById(a.dataset.id)) a.remove(); });
+if ('IntersectionObserver' in window) {
+  const links = $$('#evToc a');
+  const spy = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      links.forEach((a) => (a.dataset.id === e.target.id ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')));
+      // On a narrow screen the bar scrolls sideways: keep the current test's link in view.
+      const bar = $('#evToc'), cur = bar.querySelector('[aria-current]');
+      if (cur && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }, { rootMargin: '-30% 0px -65% 0px' });
+  links.forEach((a) => spy.observe(document.getElementById(a.dataset.id)));
+  // Out of the way while reading down; back as soon as you scroll up, which is when you want to jump.
+  let lastY = scrollY; const bar = $('#evToc');
+  addEventListener('scroll', () => { const y = scrollY, d = y - lastY; if (Math.abs(d) < 6) return; bar.classList.toggle('tuck', d > 0 && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1 && !bar.contains(document.activeElement)); lastY = y; }, { passive: true });
+  // The last test can be too short to reach the marker line: at the bottom of the page it is the one being read.
+  addEventListener('scroll', () => { if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) links.forEach((a, i) => (i === links.length - 1 ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current'))); }, { passive: true });
+}
 
 // cross-market interactions
 const cc = rec.crosscheck;
@@ -165,6 +193,11 @@ if (rec.zoo) {
   $('#zoo').addEventListener('click', (e) => { const g = e.target.closest('.zrow'); if (g) show(Number(g.dataset.i)); });
   $('#zoo').addEventListener('keydown', (e) => { const g = e.target.closest('.zrow'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(Number(g.dataset.i)); } });
   show(z.rows.indexOf(z.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]));
+  let zT = 0; addEventListener('resize', () => { clearTimeout(zT); zT = setTimeout(() => {
+    const a = zooAvail(); if ((a < 560) === zooNarrow && !(a < 560)) return;
+    const sel = $('#zoo .zrow .zhit[fill^="rgba"]')?.closest('.zrow')?.dataset.i;
+    $('#zoo .card-b svg').outerHTML = zooSvg(a); if (sel != null) show(Number(sel));
+  }, 150); });
 }
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 window.__pageReady = true;

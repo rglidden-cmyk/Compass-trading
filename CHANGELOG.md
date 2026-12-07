@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: find your way around the evidence
+
+- **The Evidence page has a section bar:** Holdout, Backcast, Cross-market, Strategy zoo and Paper record. A jump lands just below it, and the test you're reading is marked as you scroll.
+  - On phones the bar is a strip that keeps the current test in view.
+  - It tucks away while you read down and returns when you scroll up.
+- **Strategy zoo on phones:** the chart is drawn at the card's real width with each rule's name above its line, instead of shrinking to text too small to read.
+
 ### App: a search that finds things, a solid menu
 
 - **Search (Ctrl K):**

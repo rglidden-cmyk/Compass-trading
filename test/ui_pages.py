@@ -210,6 +210,13 @@ with sync_playwright() as p:
     fit = r.evaluate("(() => { const h = document.querySelector('#timeline'), s = h.querySelector('svg'); return s.getBoundingClientRect().width - h.clientWidth; })()")
     assert fit <= 1, f"evidence timeline is {fit}px wider than its card on a phone"
     assert r.query_selector("#timeline .tl-key"), "phone timeline should show its key"
+    # Evidence: a bar of the tests on the page; a jump lands below it and marks the test being read.
+    r.click("#evToc a[data-id=zoo]"); r.wait_for_timeout(1800)
+    assert r.get_attribute("#evToc a[data-id=zoo]", "aria-current") == "location"
+    clear = r.evaluate("document.querySelector('#zoo-h').getBoundingClientRect().top - document.querySelector('#evToc').getBoundingClientRect().bottom")
+    assert clear > 0, f"the section heading is {-clear}px under the section bar"
+    zw = r.evaluate("(() => { const s = document.querySelector('#zoo svg'); return s.viewBox.baseVal.width / s.getBoundingClientRect().width; })()")
+    assert 0.8 < zw < 1.25, f"zoo chart is drawn at {zw:.2f}x its shown width on a phone (text would shrink)"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
