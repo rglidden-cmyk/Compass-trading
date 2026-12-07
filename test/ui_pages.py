@@ -243,6 +243,13 @@ with sync_playwright() as p:
     zw = r.evaluate("(() => { const s = document.querySelector('#zoo svg'); return s.viewBox.baseVal.width / s.getBoundingClientRect().width; })()")
     assert 0.8 < zw < 1.25, f"zoo chart is drawn at {zw:.2f}x its shown width on a phone (text would shrink)"
 
+    # Strategies on a phone: the card row fades at its right edge until the end is reached; Sharpe stays in one piece.
+    r.goto(BASE + "/lab.html", wait_until="networkidle"); wait(r, "window.__pageReady === true")
+    assert "at-end" not in (r.get_attribute("#stratList", "class") or ""), "the card row should show there is more to swipe"
+    r.evaluate("(() => { const L = document.querySelector('#stratList'); L.scrollLeft = L.scrollWidth; })()"); r.wait_for_timeout(200)
+    assert "at-end" in r.get_attribute("#stratList", "class")
+    assert r.inner_text("#stratList .shp").startswith("· Sharpe ")
+
     # Layout shift on a phone: content that arrives after the first paint has its room kept, so nothing jumps.
     c = b.new_page(viewport={"width": 390, "height": 844})
     c.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")

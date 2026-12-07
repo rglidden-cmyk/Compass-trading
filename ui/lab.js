@@ -13,7 +13,7 @@ function list(active) {
   $('#stratList').innerHTML = groups.map(([role, label]) => {
     const items = STRATEGIES.filter((s) => s.role === role); if (!items.length) return '';
     return `<div class="group-label">${label}</div><ul class="strat-list">${items.map((s) => { const st = statusOf(s, { paper: rec.paper }); const cc = rec.crosscheck?.results?.[s.id];
-      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="badge ${st.tone}" style="height:18px">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span><span class="sub">${esc(s.short)}${cc ? ` · SR ${num(cc.sharpe)}` : ''}</span></button></li>`; }).join('')}</ul>`;
+      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="badge ${st.tone}" style="height:18px">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span><span class="sub">${esc(s.short)}${cc ? ` <span class="shp" title="Cross-market Sharpe ratio">· Sharpe ${num(cc.sharpe)}</span>` : ''}</span></button></li>`; }).join('')}</ul>`;
   }).join('');
 }
 
@@ -73,4 +73,6 @@ function detail(id) {
 $('#stratList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { history.replaceState(null, '', `#${b.dataset.id}`); detail(b.dataset.id); $('#detail').scrollIntoView({ block: 'start', behavior: 'auto' }); } });
 window.addEventListener('hashchange', () => detail(location.hash.slice(1)));
 detail(location.hash.slice(1) || 'champion');
+// On phones the list is a sideways row of cards: its right edge fades until the last card is in view.
+{ const L = $('#stratList'), edge = () => L.classList.toggle('at-end', L.scrollLeft + L.clientWidth >= L.scrollWidth - 2); L.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge); edge(); }
 window.__pageReady = true;

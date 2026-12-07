@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: strategy list
+
+- **The Sharpe figure stays in one piece** next to each strategy's description ("Sharpe 0.52", never "SR" on one line and the number on the next), a shade brighter so it is easy to find.
+- **On a phone the row of strategy cards fades at its right edge** while there are more cards to swipe to.
+
 ### App: certificates look like certificates
 
 - **A signed certificate carries the Compass seal**, coloured by its verdict, inside a faint double frame in chart ink. A certificate whose signature fails gets no seal at all, only the warning.
