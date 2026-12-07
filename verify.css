@@ -1774,3 +1774,8 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 .pop input[role="switch"]:checked::before { transform: translateX(14px); background: var(--violet); }
 .pop input[role="switch"]:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 999px; }
 @media (forced-colors: active) { .pop input[role="switch"] { appearance: auto; -webkit-appearance: auto; } .pop input[role="switch"]::before { display: none; } }
+
+/* The SIMULATED notice above backtest results: a sentence in normal type with the stamp in front, not a block of
+   uppercase mono (it was picking up the inline .sim tag style). */
+.notice.sim { font: 400 var(--fs-md)/1.55 var(--sans); letter-spacing: normal; text-transform: none; color: var(--text2); }
+.notice.sim .sim-stamp { margin-right: 6px; vertical-align: 1px; }

@@ -16,6 +16,11 @@ Notable changes, newest first.
 - **Compact tables and Reduce motion are switches** with a line under each saying what it changes.
 - **The "Default chart" picker is gone.** Nothing on the site read it, so choosing candles or lines changed nothing.
 
+### App: smaller fixes
+
+- **"Compare with champion" compares.** On a challenger's page it now opens the Settings tab, where every setting sits next to the champion's, instead of just jumping to the champion's own page.
+- **The SIMULATED notice above backtest results is readable:** a normal sentence with the SIMULATED stamp in front, instead of four lines of capital letters.
+
 ### App: tables fit their cards at laptop widths
 
 - **Evidence at a glance** switches to its stacked rows whenever its card is too narrow for four columns, not only on phones. At 1024 to 1280 pixels the Reading column (the verdict) was scrolled out of sight.

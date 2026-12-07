@@ -48,7 +48,7 @@ function detail(id) {
   $('#detail').innerHTML = `
     <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
     <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
-    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? '<button type="button" class="btn sm ghost" data-goto="champion">Compare with champion</button>' : ''}</div>
+    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? '<button type="button" class="btn sm ghost" data-tab="1">Compare with champion</button>' : ''}</div>
     <div class="tabs" role="tablist" aria-label="Sections">${['Methodology', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
     <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="grid g-main">
       <div class="card"><div class="card-b prose">
@@ -66,10 +66,11 @@ function detail(id) {
   const tabs = $$('#detail [role=tab]');
   const sel = (i) => { tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $(`#panel-${j}`).hidden = i !== j; }); tabs[i].focus(); };
   tabs.forEach((t, i) => { t.addEventListener('click', () => sel(i)); t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') sel((i + 1) % tabs.length); if (e.key === 'ArrowLeft') sel((i + tabs.length - 1) % tabs.length); }); });
+  // "Compare with champion" opens the Settings tab, where every setting is shown against the champion's.
+  $('#detail [data-tab]')?.addEventListener('click', (e) => sel(Number(e.currentTarget.dataset.tab)));
 }
 
 $('#stratList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { history.replaceState(null, '', `#${b.dataset.id}`); detail(b.dataset.id); $('#detail').scrollIntoView({ block: 'start', behavior: 'auto' }); } });
-$('#detail').addEventListener('click', (e) => { const b = e.target.closest('[data-goto]'); if (b) { location.hash = b.dataset.goto; } });
 window.addEventListener('hashchange', () => detail(location.hash.slice(1)));
 detail(location.hash.slice(1) || 'champion');
 window.__pageReady = true;

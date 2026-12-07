@@ -145,6 +145,11 @@ with sync_playwright() as p:
     page.click("#detail [role=tab]:nth-child(3)")
     assert not page.is_hidden("#panel-2")
     assert page.is_hidden("#panel-0") and page.is_hidden("#panel-1"), "the other tab panels must hide"
+    # "Compare with champion" opens the settings side by side, not just the champion's own page.
+    page.goto(BASE + "/lab.html#carry", wait_until="networkidle"); wait(page, "window.__pageReady === true")
+    page.click("#detail [data-tab='1']")
+    assert not page.is_hidden("#panel-1") and page.is_hidden("#panel-0")
+    assert "changed" in page.inner_text("#panel-1").lower() and "carry" in page.inner_text("#detail .detail-head h2").lower()
     assert "Verified" not in page.inner_text("#stratList")
 
     # Evidence: clicking a bar shows that version's details; the zoo has 15 rows.
