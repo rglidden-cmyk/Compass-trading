@@ -132,6 +132,14 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { core: 0.5 }, book: 'late',
   },
   {
+    id: 'tranched', name: 'Tranched', role: 'challenger', short: 'The champion, trading on four calendars',
+    cite: 'Hoffstein, Faber & Braun 2020 (rebalance timing luck); experiment A-001',
+    description: 'Identical to the champion, except that the money is split into four equal parts that trade on different days of the 21-day cycle. On 28 years of training-era data the champion\'s result moved a lot with nothing changed but the day of the month it trades (Sharpe from 0.43 to 0.60, worst drop from 13.5% to 22.7%). Spreading the trades over the month removes that luck; it is not expected to raise the average result.',
+    signal: 'Same as the champion.', construction: 'Four copies of the champion, each rebalancing every 21 trading days, offset by 0, 5, 11 and 16 days; their holdings are averaged.',
+    risk: 'Same as the champion. Each part pays its own trading costs.',
+    data: 'Same as the champion.', settings: { tranches: 4 }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -185,7 +193,7 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     'vol-12': { ...champ, volTarget: 0.12 }, 'slow-only': { ...champ, model: { exclude: ['EWMAC 8/', 'Breakout 20', 'Reversal'] } },
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
     'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
-    aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 },
+    aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 }, tranched: { ...champ, tranches: 4 },
   };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;
 }
