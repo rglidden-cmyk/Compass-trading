@@ -1617,3 +1617,28 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 #cfg #runBtn { margin-top: 4px; }
 @media (min-width: 520px) and (max-width: 860px) { #cfg > .card-b.stack { grid-template-columns: 1fr 1fr; } #cfg > .card-b.stack > :not(label.field) , #cfg > .card-b.stack > label.field:first-child { grid-column: 1 / -1; } }
 @media (min-width: 861px) and (max-width: 1120px) { .search-btn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .search-btn kbd { display: none; } }
+
+/* ---------- print: light paper, report only ---------- */
+@media print {
+  :root {
+    --bg: #fff; --bg2: #fafafa; --surface: #fff; --raised: #f4f4f5; --raised2: #ececef;
+    --line: #d4d4d8; --line2: #c4c4c9; --grid: #e7e7ea; --card-grad: none;
+    --text: #0a0a0b; --text2: #27272a; --muted: #52525b; --faint: #6b6b73;
+    --violet: #1c5d99; --violet-deep: #1c5d99; --violet-soft: #e7f0f9; --peach: #b0451a;
+    --pos: #137a42; --neg: #b42323; --warn: #8a5a00; --neu: #6b6b73;
+    --pos-soft: #e7f5ed; --neg-soft: #fbeaea; --warn-soft: #fbf2df;
+    --shadow: none; --shadow-pop: none;
+  }
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; text-shadow: none !important; }
+  .card, .metric, .result > *, table, figure { box-shadow: none !important; break-inside: avoid; }
+  input, select, textarea { background: #fff !important; color: var(--text) !important; }
+  a { color: var(--text); }
+  .skip, .vtoast, #setPop, .pop, .mx-tape, .mx-word { display: none !important; }
+  body.print-report #main > :not(#check), body.print-report #check > .grid, body.print-report .result .actions { display: none !important; }
+  body.print-report #main { padding-top: 0; }
+  body.print-report #result1::before { content: "Compass · strategy check"; display: block; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  thead th { background: var(--raised) !important; color: var(--muted) !important; position: static; }
+  h2, h3, h4 { break-after: avoid; }
+  .g-read { display: none !important; }
+}
