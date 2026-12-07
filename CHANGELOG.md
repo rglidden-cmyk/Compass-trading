@@ -4,6 +4,25 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: a strategy's report on a phone
+
+- **Every number in the report now stays on screen on a phone.** "Key numbers", "How the score is made" and "Market conditions" used to push their values past the right edge, out of sight. Labels now wrap instead, and a range such as "(−57.3% to −4.0%)" moves to its own line rather than splitting.
+- **"Market conditions" reads top to bottom on a phone:** what is measured on one line, the two figures under it.
+- **Prop-challenge and trading-cost tables fit a 320px phone:** their headings wrap, and so does the "best balance" tag.
+- **"Trading costs" has the same small heading as the other sections** of the report, instead of a larger heading of its own.
+- **Test:** on a phone, every table in a report must end inside the report.
+
+### App: tracking a strategy forward
+
+- **"Add live returns" can be reached with the keyboard.** Its file picker was hidden completely, so Tab skipped it. It now takes focus and shows a focus ring.
+- **It is the main action on a tracked strategy:** blue, in the same style as "Export record" and "Remove", instead of a capitalised button that matched nothing next to it.
+- **The empty "Track forward" box links to "Check a strategy"**, the step that comes first.
+
+### Home page
+
+- **"Screen 30 traders, live" names its colours.** Under the bar, a key lists every verdict with its count. Verdicts nobody got are dimmed. The bar now runs in the same order, best first.
+- **On a portrait tablet the live-check card in the hero is wider**, instead of leaving half the screen empty next to it.
+
 ### App: strategy list
 
 - **The Sharpe figure stays in one piece** next to each strategy's description ("Sharpe 0.52", never "SR" on one line and the number on the next), a shade brighter so it is easy to find.
