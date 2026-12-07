@@ -158,6 +158,11 @@ with sync_playwright() as p:
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
         assert s.lower() in t.lower(), f"backtest missing {s}"
     page.screenshot(path=f"{OUT}/page_backtest_run.png", full_page=False)
+    # The monthly table shows all twelve months and the year total without scrolling at laptop width.
+    page.set_viewport_size({"width": 1024, "height": 900}); page.wait_for_timeout(200)
+    heat = page.evaluate("(() => { const t = document.querySelector('table.heat'); return t.scrollWidth - t.parentElement.clientWidth; })()")
+    assert heat <= 1, f"monthly returns table is {heat}px wider than its card at 1024px"
+    page.set_viewport_size({"width": 1440, "height": 900})
 
     # Screening report: a growth-and-drawdown chart drawn from the checked returns, with the holdout shaded and a hover readout.
     page.goto(BASE + "/screen.html", wait_until="networkidle")

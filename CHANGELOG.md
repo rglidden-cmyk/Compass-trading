@@ -11,7 +11,9 @@ Notable changes, newest first.
 - **Overview performance tiles** come in rows of 2, 4 or 8, never 5 and 3 with a hole at the end.
 - **The 404 page** stacks its three ways back at one width on a phone, and its chart labels are big enough to read.
 - **Phones** have less empty space above the footer.
-- **Test:** at 1024 pixels no table on Overview or Evidence may be wider than its card.
+- **Backtest monthly returns** show all twelve months and the year total from tablet width up (December and the total used to sit off the edge). On a phone the table scrolls with the year pinned on the left.
+- **Overview "No live prices" card** keeps its dial beside the text on tablets instead of on a row of its own.
+- **Test:** at 1024 pixels no table on Overview or Evidence may be wider than its card, and the monthly returns table fits.
 
 ### App: screening results lead with the verdict
 
