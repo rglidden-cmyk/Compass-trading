@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: forms that fit, a readable cloud, a table for phones
+
+- **Screening:** the seven pass-rule boxes no longer run into each other, and the last one stays inside its card.
+- **Outcome cloud:** its labels sit on top of the dots, outlined in the card colour, so they stay readable as it turns.
+- **Backtest:** the settings are spaced once instead of twice, so the form is shorter. On tablets the settings sit in two columns.
+- **Overview:**
+  - "Evidence at a glance" becomes stacked rows on phones, instead of a table cut off at the right edge;
+  - long readings wrap inside their badge;
+  - the allocation table no longer says "Real estate · Real estate".
+- **Footer:** the line above the disclaimer runs the full width.
+
 ### App: pages hold still while they load
 
 - **Overview, Evidence and Strategies no longer jump** as their data arrives. Each box keeps the space its content will need, and the eight performance tiles are drawn in their final layout straight away, with a quiet loading line.
