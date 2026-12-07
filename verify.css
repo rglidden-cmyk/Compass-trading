@@ -1682,3 +1682,6 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 @media (max-width: 560px) { .footer-in { padding-top: var(--s7); } .footer nav a, .footer nav span { padding: 4px 0; font-size: var(--fs-base); } }
 @media (min-width: 561px) and (max-width: 860px) { .footer-in { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 560px) { #alloc .cardtable td, #alloc .cardtable th { white-space: normal; height: auto; padding-top: 7px; padding-bottom: 7px; } #alloc .cardtable td:nth-child(2) { font-size: var(--fs-sm); line-height: 1.35; } #alloc .cardtable td.n { white-space: nowrap; } }
+/* Backtest charts: the legend sits above the plot, so it never covers a line or the in/out-of-sample marks. */
+.chart-legend.xl { position: static; max-width: none; min-height: 18px; margin: 0 0 6px; padding-left: 56px; row-gap: 2px; }
+@media (max-width: 560px) { .chart-legend.xl { padding-left: 4px; min-height: 34px; align-content: flex-start; } }
