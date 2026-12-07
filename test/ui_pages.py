@@ -124,6 +124,15 @@ with sync_playwright() as p:
     wait(page, "document.querySelector('#palList [aria-selected=true]')?.innerText.toLowerCase().includes('kalman')")
     page.keyboard.press("Enter"); page.wait_for_url("**/lab.html#kalman")
     wait(page, "document.querySelector('#detail h2')?.innerText === 'Kalman trend'")
+    # Tickers are searchable, a topic word finds its report, a page outranks look-alikes, and a miss says so.
+    def pal(q):
+        page.keyboard.press("Control+k"); page.wait_for_selector("#palQ:visible"); page.fill("#palQ", q); page.wait_for_timeout(120)
+        out = page.evaluate("[...document.querySelectorAll('#palList li')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim())")
+        page.keyboard.press("Escape"); return out
+    assert any(x.startswith("TLT") for x in pal("tlt")), "tickers should be searchable"
+    assert any("Holdout result" in x for x in pal("sharpe")), "'sharpe' should find the holdout report"
+    assert pal("back")[1].startswith("Backtest Run"), "the Backtest page should come first for 'back'"
+    assert "No matches" in pal("xyzq")[0]
 
     # Lab: tabs switch; status labels are derived, never 'Verified' with a 1-day record.
     page.click("#detail [role=tab]:nth-child(3)")

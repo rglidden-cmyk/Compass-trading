@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: a search that finds things, a solid menu
+
+- **Search (Ctrl K):**
+  - finds tickers: each one says which universe it belongs to and opens the cross-market check;
+  - finds topic words: "sharpe" or "drawdown" lead to the reports that measure them, and "trade log" or "prop firm" lead to Screening;
+  - ranks exact and word-start matches first, keeps each group together, and opens a page before its look-alikes;
+  - says plainly when nothing matches, instead of showing loosely spelled results.
+- **Search box:** no stray focus box.
+- **Phone menu:** the panel is solid, so page text no longer shows through behind the links.
+- **Date fields:** show a focus ring when their calendar button is reached with the keyboard.
+
 ### App: reports print on paper
 
 - **"Print / save PDF" on a strategy report prints just the report.** It comes out on white paper with dark text, a "Compass · strategy check" header, and charts and bars in print-safe colours. Before, it printed the whole Screening page as dark cards with invisible headings.
