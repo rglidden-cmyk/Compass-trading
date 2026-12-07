@@ -6,8 +6,19 @@
   <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <title>Compass: Backtests That Tell The Truth</title>
+  <title>Compass: Backtests that tell the truth</title>
   <meta name="description" content="Compass tests trading strategies against reality: it corrects for luck, catches look-ahead and bad data, and tells you if a backtest's edge is real. Research only." />
+  <link rel="canonical" href="https://compass-trading-kappa.vercel.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Compass" />
+  <meta property="og:title" content="Compass: Backtests that tell the truth" />
+  <meta property="og:description" content="Compass tests trading strategies against reality: it corrects for luck, catches look-ahead and bad data, and tells you if a backtest's edge is real. Research only." />
+  <meta property="og:url" content="https://compass-trading-kappa.vercel.app/" />
+  <meta property="og:image" content="https://compass-trading-kappa.vercel.app/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Compass: Backtests that tell the truth. An engraved compass rose beside the four verdicts." />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="/vendor/fonts/geist-latin-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/verify.css" />
@@ -23,39 +34,73 @@
     <section class="mx-hero" aria-labelledby="heroTitle" id="hero">
       <canvas id="field" class="mx-field" aria-hidden="true"></canvas>
       <div class="mx-hero-in" id="heroIn">
+        <div class="mx-hero-copy">
         <p class="mx-eyebrow"><span class="mx-dot" aria-hidden="true"></span>Open source · Research only</p>
-        <h1 id="heroTitle" data-scramble>Backtests That Tell The Truth.</h1>
+        <h1 id="heroTitle" data-scramble>Backtests that tell <em>the truth.</em></h1>
         <p class="mx-lede">Compass checks a strategy for luck, look-ahead and bad data, and tells you whether its edge is real. Most backtests are the best of many tries.</p>
         <div class="mx-cta">
           <a class="mx-btn" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a>
           <div class="mx-cmd"><span class="p" aria-hidden="true">$</span><code id="cmd">npm start</code><button type="button" id="copyCmd" class="mx-copy" aria-label="Copy the command npm start"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy</button></div>
         </div>
         <p class="mx-live" id="live"><span>Tested on</span> <b>published records</b></p>
+        </div>
+        <aside class="mx-hv" id="hv" aria-label="Example report from the real engine on simulated data">
+          <div class="mx-hv-top">
+            <span class="mx-hv-live"><i aria-hidden="true"></i>Live check</span>
+            <span class="sim">Simulated</span>
+            <button type="button" class="mx-hv-pause" id="hvPause" aria-pressed="false" aria-label="Pause the example rotation"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1"/><rect x="9.4" y="3" width="2.6" height="10" rx="1"/></svg></button>
+          </div>
+          <div class="mx-hv-tabs" role="group" aria-label="Example strategy" id="hvTabs"><button type="button" data-s="honest" aria-pressed="true">Steady</button><button type="button" data-s="overfit" aria-pressed="false">Best of 40</button><button type="button" data-s="peek" aria-pressed="false">Peeks</button><button type="button" data-s="martingale" aria-pressed="false">Martingale</button></div>
+          <div class="mx-hv-head">
+            <div class="mx-hv-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="bg"/><circle cx="40" cy="40" r="34" class="fg" id="hvArc"/></svg><b id="hvScore">–</b><small>score</small></div>
+            <div><p class="mx-hv-name" id="hvName">Steady edge</p><p class="mx-hv-verdict" id="hvVerdict">Checking…</p></div>
+          </div>
+          <svg class="mx-hv-curve" id="hvCurve" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""/><path class="line" d=""/></svg>
+          <dl class="mx-hv-stats">
+            <div><dt>Sharpe as reported</dt><dd id="hvRep">–</dd></div>
+            <div><dt id="hvTriesL">After tries</dt><dd id="hvCut">–</dd></div>
+            <div><dt>Worst drop</dt><dd id="hvDD">–</dd></div>
+          </dl>
+          <ul class="mx-hv-checks" id="hvChecks"><li><span>Data quality</span><span class="st">pending</span></li><li><span>Look-ahead</span><span class="st">pending</span></li><li><span>Luck correction</span><span class="st">pending</span></li><li><span>Tail risk</span><span class="st">pending</span></li></ul>
+        </aside>
       </div>
     </section>
 
-    <!-- 2. The compass tile, pinned while it turns -->
-    <section class="mx-tile-sec" aria-label="The Compass emblem" id="tileSec">
+    <!-- 2. The chart room: the backtest passage, plotted as you scroll -->
+    <section class="mx-tile-sec" aria-labelledby="chartT" id="tileSec">
       <div class="mx-tile-stick">
-        <div class="mx-tile-frame">
-          <span class="mx-glyph tl" aria-hidden="true">N 000°<br><b>+0.00</b> [ ]</span>
-          <span class="mx-glyph tr" aria-hidden="true">E 090°<br>% $ # =</span>
-          <span class="mx-glyph bl" aria-hidden="true">W 270°<br>&lt; / &gt; ~</span>
-          <span class="mx-glyph br" aria-hidden="true">S 180°<br><b>−0.00</b> ( )</span>
-          <div class="mx-tile-stage">
-            <div class="cmp-glow" aria-hidden="true"></div>
-            <div class="cmp" id="tile" role="img" aria-label="The Compass logo: a brushed-metal tile with an engraved compass"></div>
+        <div class="mx-chart-head">
+          <p class="mx-label"><b data-b="18"><i aria-hidden="true"></i>018° N</b> The passage</p>
+          <h2 id="chartT" class="mx-chart-t">Every backtest sails <em>past the same rocks.</em></h2>
+        </div>
+        <figure class="mx-chart" id="chart">
+          <svg viewBox="0 0 1000 620" id="chartSvg" role="img" aria-label="An illustrated night chart. A course runs from your backtest past Overfit Reef, Look-ahead Shoals, Survivorship Bank and Lucky Isle, through four waypoints: data checked, look-ahead cleared, luck counted, verdict."></svg>
+        </figure>
+        <p class="mx-scroll" aria-hidden="true">Scroll to plot the course <i></i></p>
+      </div>
+    </section>
+
+    <!-- How money moves: hand-drawn plates from the first coins to today -->
+    <section class="mx-eras" aria-labelledby="erasTitle" id="eras">
+      <svg class="mx-defs" aria-hidden="true" focusable="false" width="0" height="0"><filter id="inkWobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></svg>
+      <div class="mx-eras-stick">
+        <div class="mx-eras-track" id="erasTrack" role="region" aria-label="How money moves, from the first coins to today">
+          <div class="mx-eras-intro">
+            <p class="mx-label"><b>Logbook</b> How money moves</p>
+            <h2 id="erasTitle" class="mx-eras-h">Money keeps <em>changing shape.</em></h2>
+            <p class="mx-eras-sub">Stamped metal, paper, ticker tape, plastic, a code on a phone. Each change made trading faster and opened it to more people. Testing a trading idea is now almost free, and knowing which result to trust has not kept up.</p>
+            <p class="mx-eras-hint" aria-hidden="true"><svg viewBox="0 0 90 30"><path d="M4 20c18-14 40-16 72-8m0 0-9-7m9 7-10 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Scroll, or drag the strip</p>
           </div>
         </div>
-        <p class="mx-scroll" aria-hidden="true">Scroll to continue <i></i></p>
+        <div class="mx-eras-bar" id="erasBar" aria-hidden="true"><span>600 BCE</span><i></i><span>Today</span></div>
       </div>
     </section>
 
     <!-- 3. The film -->
     <section class="mx-sec" aria-labelledby="filmTitle" id="filmSec">
       <div class="mx-head rv">
-        <p class="mx-label"><b>01</b> The problem</p>
-        <h2 id="filmTitle" class="mx-h2" data-scramble-on-view>Strategies That Look Great Until They Don't.</h2>
+        <p class="mx-label"><b data-b="0"><i aria-hidden="true"></i>000° N</b> The problem</p>
+        <h2 id="filmTitle" class="mx-h2" data-scramble-on-view>Strategies that look great <em>until they don't.</em></h2>
         <p class="mx-sub">Try enough versions and one will look brilliant by chance. Drag the timeline and watch what happens after it is picked.</p>
       </div>
       <figure class="mx-panel rv" aria-labelledby="filmCap">
@@ -73,40 +118,47 @@
 
     <!-- 4. What Compass is -->
     <section class="mx-sec mx-what" aria-labelledby="whatTitle">
-      <p class="mx-label rv"><b>02</b> What Compass is</p>
+      <figure class="mx-dial rv" id="dial" aria-labelledby="dialCap"><svg viewBox="0 0 440 316" id="dialSvg" aria-hidden="true"></svg>
+        <figcaption id="dialCap">From likely overfit to verified: where a strategy lands once every try is counted. Illustration.</figcaption></figure>
+      <div class="mx-what-copy">
+      <p class="mx-label rv"><b data-b="36"><i aria-hidden="true"></i>036° NE</b> What Compass is</p>
       <h2 id="whatTitle" class="mx-big rv">A skill-or-luck check for every strategy: it counts every try, looks for <em>leaks from the future</em>, and tells you what is left.</h2>
       <p class="mx-sub rv">Drop in daily returns or a trade log. Compass counts every version that was tried, looks for leaks from the future and bad data, charges realistic costs, and replays a prop-firm challenge. It all runs in your browser, and your files stay on your machine.</p>
+      </div>
     </section>
 
     <!-- 5. How it works: pinned exploding stack -->
     <section class="mx-how" aria-labelledby="howTitle" id="howSec">
       <div class="mx-how-stick">
         <div class="mx-how-in">
-          <div class="mx-stack" id="stack" aria-hidden="true">
-            <div class="slab s1" data-k="c1"><pre><b># your_returns.csv</b>
-date,return
+          <div class="mx-how-head">
+            <p class="mx-label"><b data-b="72"><i aria-hidden="true"></i>072° E</b> Four layers</p>
+            <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How It Works</h2>
+            <p class="mx-how-sub">From your file to a verdict, one layer at a time. Pick a sample and scroll: each layer fills in with what the real engine found. Point at a layer to lift it out.</p>
+            <div class="mx-how-pick" role="group" aria-label="Sample strategy to run through the layers" id="howPick"><span class="sim">Simulated</span><button type="button" data-s="overfit" aria-pressed="true">Best of 40</button><button type="button" data-s="honest" aria-pressed="false">Steady</button><button type="button" data-s="peek" aria-pressed="false">Peeks</button><button type="button" data-s="martingale" aria-pressed="false">Martingale</button></div>
+          </div>
+          <div class="mx-how-body">
+            <div class="mx-stack" id="stack" aria-hidden="true">
+              <div class="slab s1" data-k="c1"><div class="face"><div class="file-h"><i></i><i></i><i></i><span>your_returns.csv</span></div><pre>date,return
 2024-01-02,+0.0041
 2024-01-03,-0.0017
 2024-01-04,+0.0062
 2024-01-05,-0.0008
 2024-01-08,+0.0013
-…
-versions_tried: 40
-holdout_from: 2024-07-01</pre></div>
-            <div class="slab s2" data-k="c2"><svg viewBox="0 0 300 300" id="maze"></svg></div>
-            <div class="slab s3" data-k="c3"><svg viewBox="0 0 300 300" id="net"></svg></div>
-            <div class="slab s4" data-k="c4"><div class="cmp" id="slabTile"></div></div>
-          </div>
-          <svg class="mx-wires" id="wires" aria-hidden="true"></svg>
-          <div class="mx-how-side">
-            <p class="mx-label"><b>03</b> Four layers</p>
-            <h2 id="howTitle" class="mx-h2" data-scramble-on-view>How It Works</h2>
+2024-01-09,+0.0029
+<b>versions_tried: 40</b>
+<b>holdout_from: 2024-07-01</b><span class="caret"></span></pre></div></div>
+              <div class="slab s2" data-k="c2"><div class="face"><svg viewBox="0 0 300 300" id="scanSvg"></svg><span class="scanline"></span></div></div>
+              <div class="slab s3" data-k="c3"><div class="face"><svg viewBox="0 0 300 300" id="fanSvg"></svg></div></div>
+              <div class="slab s4" data-k="c4"><div class="cmp" id="slabTile"></div></div>
+            </div>
             <ol class="mx-call" id="layers" aria-label="The four layers, top to bottom">
-              <li class="c4" data-k="c4"><span class="mx-ln">Layer 4</span><b>Verdict</b><span>Verified, promising, unproven or likely overfit, with a 0–100 score and the reasons.</span></li>
-              <li class="c3" data-k="c3"><span class="mx-ln">Layer 3</span><b>Luck correction</b><span>Every version tried is counted, so the best of many is not mistaken for skill.</span></li>
-              <li class="c2" data-k="c2"><span class="mx-ln">Layer 2</span><b>Data and look-ahead checks</b><span>Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span></li>
-              <li class="c1" data-k="c1"><span class="mx-ln">Layer 1</span><b>Your returns</b><span>A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span></li>
+              <li class="c4" data-k="c4"><span class="mx-ln"><em>Layer 4</em><strong>Verdict</strong></span><b>A straight answer.</b><span class="dt">Verified, promising, unproven or likely overfit, with a 0–100 score and every reason listed.</span><span class="res" id="res4"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
+              <li class="c3" data-k="c3"><span class="mx-ln"><em>Layer 3</em><strong>Luck correction</strong></span><b>The best of 40 is not skill.</b><span class="dt">Every version tried is counted, and the Sharpe ratio is cut to what luck alone would not produce.</span><span class="res" id="res3"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
+              <li class="c2" data-k="c2"><span class="mx-ln"><em>Layer 2</em><strong>Data checks</strong></span><b>Find what a backtest hides.</b><span class="dt">Impossible returns, smoothed prices, gaps, and gains that match the same day's move.</span><span class="res" id="res2"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
+              <li class="c1" data-k="c1"><span class="mx-ln"><em>Layer 1</em><strong>Your returns</strong></span><b>Start with what you have.</b><span class="dt">A CSV of daily returns, or a trade log from MetaTrader, NinjaTrader or a broker.</span><span class="res" id="res1"><i aria-hidden="true"></i><span>Waiting for the file…</span></span></li>
             </ol>
+            <svg class="mx-wires" id="wires" aria-hidden="true"></svg>
           </div>
         </div>
       </div>
@@ -115,8 +167,8 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 6. Three steps -->
     <section class="mx-sec" aria-labelledby="stepsTitle" id="stepsSec">
       <div class="mx-head rv">
-        <p class="mx-label"><b>04</b> Run it yourself</p>
-        <h2 id="stepsTitle" class="mx-h2" data-scramble-on-view>Set Up In Three Steps.</h2>
+        <p class="mx-label"><b data-b="108"><i aria-hidden="true"></i>108° E</b> Run it yourself</p>
+        <h2 id="stepsTitle" class="mx-h2" data-scramble-on-view>Set up in <em>three steps.</em></h2>
       </div>
       <div class="mx-setup rv">
         <div>
@@ -142,8 +194,8 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 7. Features -->
     <section class="mx-sec" aria-labelledby="featTitle">
       <div class="mx-head rv">
-        <p class="mx-label"><b>05</b> Try the engine</p>
-        <h2 id="featTitle" class="mx-h2" data-scramble-on-view>Catch What Backtests Hide.</h2>
+        <p class="mx-label"><b data-b="144"><i aria-hidden="true"></i>144° SE</b> Try the engine</p>
+        <h2 id="featTitle" class="mx-h2" data-scramble-on-view>Catch what backtests <em>hide.</em></h2>
         <p class="mx-sub">Every card below runs the real Compass engine in your browser, on <span class="sim">simulated</span> sample strategies. Try them.</p>
       </div>
       <div class="mx-feats">
@@ -162,7 +214,7 @@ holdout_from: 2024-07-01</pre></div>
           <p>Pass and breach odds at four position sizes, from 1,000 replays each of a <span class="sim">simulated</span> strategy.</p></article>
         <article class="mx-f t3d rv"><h3>The luck correction</h3>
           <div class="mx-luck"><div class="mx-luck-row"><span>Reported</span><span><i></i></span><b>1.00</b></div><div class="mx-luck-row"><span>After tries</span><span><i id="luckBar"></i></span><b id="luckVal">1.00</b></div></div>
-          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="1"><output id="luckNOut">1</output></label>
+          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="20"><output id="luckNOut">20</output></label>
           <p>A Sharpe ratio of 1.0 over 5 years, and what is left of it as the number of versions tried grows.</p></article>
         <article class="mx-f wide t3d rv"><h3>Stays on this machine</h3><div class="mx-split"><div><span class="mx-chip">Stays in your browser</span><pre class="mx-json">date,return
 2024-01-02,0.0041
@@ -178,8 +230,8 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 8. Who it is for -->
     <section class="mx-sec" aria-labelledby="whoTitle">
       <div class="mx-head rv">
-        <p class="mx-label"><b>06</b> Who it is for</p>
-        <h2 id="whoTitle" class="mx-h2" data-scramble-on-view>One Check For Every Kind Of Desk.</h2>
+        <p class="mx-label"><b data-b="180"><i aria-hidden="true"></i>180° S</b> Who it is for</p>
+        <h2 id="whoTitle" class="mx-h2" data-scramble-on-view>One check for every <em>kind of desk.</em></h2>
         <p class="mx-sub">For anyone deciding whether a trading record shows skill.</p>
       </div>
       <div class="mx-who rv">
@@ -198,8 +250,8 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 9. Own results (instead of customer case studies) -->
     <section class="mx-sec" aria-labelledby="caseTitle">
       <div class="mx-head rv">
-        <p class="mx-label"><b>07</b> Our own record</p>
-        <h2 id="caseTitle" class="mx-h2" data-scramble-on-view>Tested On Our Own Algorithm First.</h2>
+        <p class="mx-label"><b data-b="216"><i aria-hidden="true"></i>216° SW</b> Our own record</p>
+        <h2 id="caseTitle" class="mx-h2" data-scramble-on-view>Tested on our own <em>algorithm first.</em></h2>
         <p class="mx-sub">Each test ran once, on data the algorithm never saw. Good results and bad.</p>
       </div>
       <div class="mx-cases" id="cases"></div>
@@ -208,8 +260,8 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 10. Research findings (instead of testimonials) -->
     <section class="mx-sec" aria-labelledby="saysTitle">
       <div class="mx-head rv">
-        <p class="mx-label"><b>08</b> The research</p>
-        <h2 id="saysTitle" class="mx-h2" data-scramble-on-view>What The Research Says.</h2>
+        <p class="mx-label"><b data-b="252"><i aria-hidden="true"></i>252° W</b> The research</p>
+        <h2 id="saysTitle" class="mx-h2" data-scramble-on-view>What the research <em>says.</em></h2>
         <p class="mx-sub">Every check in Compass comes from peer-reviewed work on backtest overfitting. The findings below are paraphrased.</p>
       </div>
       <div class="mx-marquee rv" id="marquee" role="region" aria-label="Research findings" aria-roledescription="carousel">
@@ -227,10 +279,16 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 11. Benchmarks -->
     <section class="mx-sec" aria-labelledby="benchTitle">
       <div class="mx-head rv">
-        <p class="mx-label"><b>09</b> Benchmarks</p>
-        <h2 id="benchTitle" class="mx-h2" data-scramble-on-view>Benchmarks</h2>
+        <p class="mx-label"><b data-b="288"><i aria-hidden="true"></i>288° W</b> Benchmarks</p>
+        <h2 id="benchTitle" class="mx-h2" data-scramble-on-view>The textbook rules, <em>checked.</em></h2>
         <p class="mx-sub">Famous textbook trading rules, checked the same way as yours.</p>
       </div>
+      <figure class="mx-zoo rv" id="zooFig" aria-labelledby="zooCap">
+        <figcaption id="zooCap"><b>Fifteen famous rules, before and after the luck correction</b><span>Sharpe ratio as each backtest reported it, and what is left once all 15 tries are counted. From the published strategy-zoo record.</span></figcaption>
+        <div class="mx-zoo-key" aria-hidden="true"><span class="k-rep"><i></i>As reported</span><span class="k-cut"><i></i>After counting 15 tries</span></div>
+        <ol class="mx-zoo-rows" id="zoo"></ol>
+        <div class="mx-zoo-ax" id="zooAx" aria-hidden="true"></div>
+      </figure>
       <div class="mx-bench" id="bench"></div>
       <a class="mx-btn mx-after" href="https://github.com/rglidden-cmyk/Compass-trading/blob/main/docs/VERIFY_METHOD.md">Read the method <span aria-hidden="true">›</span></a>
     </section>
@@ -238,9 +296,10 @@ holdout_from: 2024-07-01</pre></div>
     <!-- 12. FAQ -->
     <section class="mx-sec" aria-labelledby="faqTitle">
       <div class="mx-head rv">
-        <p class="mx-label"><b>10</b> Questions</p>
-        <h2 id="faqTitle" class="mx-h2" data-scramble-on-view>Frequently Asked Questions</h2>
+        <p class="mx-label"><b data-b="324"><i aria-hidden="true"></i>324° NW</b> Questions</p>
+        <h2 id="faqTitle" class="mx-h2" data-scramble-on-view>Questions, <em>answered.</em></h2>
       </div>
+      <div class="mx-faq-wrap">
       <div class="mx-faq rv" id="faq">
         <div class="mx-fq"><div class="mx-fq-h"><h3>Is my data uploaded anywhere?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a1">Show answer <span aria-hidden="true">+</span></button></div><div class="mx-fold"><div><p id="a1">No. Checks run in your browser. Nothing is sent unless you ask for a signed certificate, and even then nothing is stored.</p></div></div></div>
         <div class="mx-fq"><div class="mx-fq-h"><h3>Who is it for?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a2">Show answer <span aria-hidden="true">+</span></button></div><div class="mx-fold"><div><p id="a2">Prop firms, strategy marketplaces, copy-trading apps and trading communities that need to know which traders have real skill. Anyone can check their own backtest free.</p></div></div></div>
@@ -248,13 +307,34 @@ holdout_from: 2024-07-01</pre></div>
         <div class="mx-fq"><div class="mx-fq-h"><h3>Does your own algorithm beat the market?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a4">Show answer <span aria-hidden="true">+</span></button></div><div class="mx-fold"><div><p id="a4">Not proven. It cut crash losses by about half to two-thirds in every real test, but it has not shown a better risk-adjusted return than a simple diversified portfolio. A forward paper record, booked daily on GitHub, will settle it.</p></div></div></div>
         <div class="mx-fq"><div class="mx-fq-h"><h3>Why trust the verdicts?</h3><button type="button" class="mx-show" aria-expanded="false" aria-controls="a5">Show answer <span aria-hidden="true">+</span></button></div><div class="mx-fold"><div><p id="a5">Every check comes from peer-reviewed research on backtest overfitting, the code is open source, and Compass holds itself to the same rules.</p></div></div></div>
       </div>
+      <aside class="mx-faq-side rv" aria-labelledby="faqSideT">
+        <div class="mx-faq-dial" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="r1"/><circle cx="60" cy="60" r="40" class="r2"/><path class="tk" d="M60 6v8M114 60h-8M60 114v-8M6 60h8"/><g class="nd"><path class="n" d="M60 22 66 60H54Z"/><path class="s" d="M60 98 54 60h12Z"/></g><circle cx="60" cy="60" r="3.5" class="pin"/></svg></div>
+        <h3 id="faqSideT">Still off course?</h3>
+        <p>Read how every check works, or ask a question in the open. Answers stay public for the next person.</p>
+        <div class="mx-faq-links">
+          <a class="mx-btn" href="https://github.com/rglidden-cmyk/Compass-trading/blob/main/docs/VERIFY_METHOD.md">Read the method <span aria-hidden="true">›</span></a>
+          <a class="mx-btn ghost" href="https://github.com/rglidden-cmyk/Compass-trading/issues">Ask on GitHub <span aria-hidden="true">›</span></a>
+        </div>
+      </aside>
+      </div>
     </section>
 
     <!-- 13. Closing -->
     <section class="mx-final" aria-labelledby="endTitle" id="final">
-      <p class="mx-talk">( Let's find out )</p>
-      <h2 id="endTitle" class="mx-h2" data-scramble-on-view>Let's See What's Real.</h2>
-      <div class="mx-def"><b>back·test</b><i>noun</i><span class="ph">/ˈbak.test/</span>A simulation of how a strategy would have done in the past. Often the best of many tries, and rarely what happens next.</div>
+      <div class="mx-rose" aria-hidden="true" id="rose"></div>
+      <p class="mx-talk">( Set a heading )</p>
+      <h2 id="endTitle" class="mx-h2" data-scramble-on-view>Where is your strategy <em>really heading?</em></h2>
+      <div class="mx-log" role="group" aria-labelledby="logT">
+        <div class="mx-log-h"><b id="logT">Log of the passage</b><span id="logDate">Today</span></div>
+        <dl>
+          <div><dt>Vessel</dt><dd>Your strategy</dd></div>
+          <div><dt>Course as backtested</dt><dd class="bl"><span class="visually-hidden">Blank</span></dd></div>
+          <div><dt>Versions tried</dt><dd class="bl"><span class="visually-hidden">Blank</span></dd></div>
+          <div><dt>After the luck correction</dt><dd class="bl"><span class="visually-hidden">Blank</span></dd></div>
+          <div><dt>Verdict</dt><dd class="bl"><span class="visually-hidden">Blank</span></dd></div>
+        </dl>
+        <p class="mx-stamp" aria-hidden="true">Unchecked</p>
+      </div>
       <div class="mx-cta"><a class="mx-btn" href="/screen.html">Check a backtest <span aria-hidden="true">›</span></a></div>
       <p class="mx-mail"><a href="https://github.com/rglidden-cmyk/Compass-trading/issues">github.com/rglidden-cmyk/Compass-trading</a></p>
     </section>
@@ -267,8 +347,10 @@ holdout_from: 2024-07-01</pre></div>
       <nav aria-label="Project"><h3>Project</h3><a href="https://github.com/rglidden-cmyk/Compass-trading">GitHub</a><a href="https://github.com/rglidden-cmyk/Compass-trading#readme">Documentation</a></nav>
       <div class="mx-ai"><h3>Research with AI</h3><a class="mx-btn ghost sm" href="https://chatgpt.com/?q=What%20is%20Compass%20(github.com%2Frglidden-cmyk%2FCompass-trading)%20and%20how%20does%20it%20check%20backtests%3F">Ask ChatGPT</a><a class="mx-btn ghost sm" href="https://claude.ai/new?q=What%20is%20Compass%20(github.com%2Frglidden-cmyk%2FCompass-trading)%20and%20how%20does%20it%20check%20backtests%3F">Ask Claude</a><a class="mx-btn ghost sm" href="https://www.perplexity.ai/search?q=What%20is%20Compass%20(github.com%2Frglidden-cmyk%2FCompass-trading)%20and%20how%20does%20it%20check%20backtests%3F">Ask Perplexity</a></div>
     </div>
+    <div class="mx-tape" aria-hidden="true"></div>
+    <div class="mx-word" aria-hidden="true"></div>
     <div class="mx-foot-b">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#B19FFF"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#9FD7FF"/></svg>
       <span>© 2026 Compass. MIT licence. Research only; not investment advice. Past results do not predict future results.</span>
       <span class="mx-legal"><a href="/terms.html">Terms &amp; Conditions</a><a href="/privacy.html">Privacy Policy</a></span>
     </div>

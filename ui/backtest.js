@@ -10,6 +10,10 @@ const params = new URLSearchParams(location.search);
 const runnable = STRATEGIES.filter((s) => s.role !== 'benchmark');
 $('#vSel').innerHTML = runnable.map((s) => `<option value="${s.id}"${s.id === 'carry' ? ' disabled' : ''}>${esc(s.name)}${s.id === 'carry' ? ' (needs Tiingo dividends)' : ''}</option>`).join('');
 $('#vSel').value = byId[params.get('v')] && params.get('v') !== 'carry' ? params.get('v') : 'champion';
+if (!ms.connected) {
+  $('.bt-empty-in').innerHTML = `<strong>Try the engine on simulated prices</strong><p>This site has no market data, so a run here uses <span class="sim">SIMULATED</span> prices made in your browser: the research engine works exactly as it does on real data, but the numbers describe nothing real. For real prices, run Compass on your own machine with a data key. To check a strategy of your own, use Screening.</p><div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn primary" id="emptyRun">Run on simulated prices <span aria-hidden="true">›</span></button><a class="btn" href="/screen.html">Check your own returns</a></div>`;
+  $('#runBtn').textContent = 'Run on simulated prices';
+}
 $('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span>${ms.connected ? `Real data · ${esc(ms.provider)}` : 'Market data not connected'}`;
 addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); $('#cfg').requestSubmit(); } })));
 
@@ -52,7 +56,7 @@ function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log 
   const yrs = []; let ly = null; dates.forEach((d, i) => { const y = d.slice(0, 4); if (y !== ly) { if (ly) yrs.push([i, y]); ly = y; } });
   const pathOf = (vals2) => { let p = '', on = false; vals2.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return p; };
   host.innerHTML = `<div style="position:relative"><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}">
-    ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(177,159,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/><text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)">IN-SAMPLE</text>` : ''}
+    ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(159,215,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/><text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)">IN-SAMPLE</text>` : ''}
     ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="10" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(log ? Math.exp(t) : t))}</text>`).join('')}
     ${zero != null ? `<line x1="${L}" x2="${R}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)"/>` : ''}
     ${yrs.filter((_, i) => yrs.length < 12 || i % 2 === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
@@ -72,7 +76,26 @@ function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log 
 }
 
 // ---------- run ----------
+/**
+ * SIMULATED daily closes, made in this browser when the site has no market data (as on the public deployment).
+ * A seeded random walk per symbol on weekdays since 2008: the same every time, and describing nothing real.
+ */
+function simBars(symbol) {
+  let h = 2166136261; for (const ch of symbol) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  let a = h >>> 0; const rand = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const vol = 0.006 + ((h >>> 3) % 14) / 1000, drift = 0.0001 + ((h >>> 7) % 5) / 20000;
+  const out = []; let x = Math.log(20 + ((h >>> 11) % 300)); const end = Date.now();
+  for (let t = Date.UTC(2008, 0, 2); t <= end; t += 864e5) {
+    const wd = new Date(t).getUTCDay(); if (wd === 0 || wd === 6) continue;
+    x += drift - vol * vol / 2 + vol * gauss();
+    out.push({ t: new Date(t).toISOString(), c: +Math.exp(x).toFixed(4) });
+  }
+  return out;
+}
+
 async function fetchAll(symbols, simulated) {
+  if (simulated) return { series: Object.fromEntries(symbols.map((s) => [s, simBars(s)])), demo: true, provider: 'SIMULATED (generated in this browser)' };
   const out = {}; let demo = false, provider = null;
   await Promise.all(symbols.map(async (s) => { const d = await getJSON(`/api/market?fn=bars&symbol=${s}&range=MAX&adj=all`); if (d?.bars?.length) { out[s] = d.bars; demo = demo || d.demo; provider = d.provenance?.provider || provider; } }));
   return { series: out, demo, provider };
@@ -80,18 +103,14 @@ async function fetchAll(symbols, simulated) {
 
 $('#cfg').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!ms.connected && !e.submitter?.dataset.sim && !$('#cfg').dataset.sim) {
-    $('#out').innerHTML = `<div class="card"><div class="unavail" style="min-height:360px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><strong>Market data is not connected on this server</strong><p>${esc(ms.reason || '')}</p><p>You can check the workflow on SIMULATED bars. Results on simulated data describe nothing real.</p><button type="button" class="btn sm" id="simRun">Run on SIMULATED data</button></div></div>`;
-    $('#simRun').addEventListener('click', () => { $('#cfg').dataset.sim = '1'; $('#cfg').requestSubmit(); });
-    return;
-  }
+  const simulated = !ms.connected; // no market data here: run on SIMULATED prices, and say so everywhere
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench');
   const symbols = rec.universe?.symbols || [];
   $('#runBtn').disabled = true;
   $('#out').innerHTML = `<div class="card"><div class="card-b"><p class="muted">Loading ${symbols.length} instruments and running ${esc(byId[id].name)}…</p><div class="skel" style="height:300px"></div></div></div>`;
   const t0 = performance.now();
   try {
-    const { series, demo, provider } = await fetchAll(id === 'tbill-cash' ? [...symbols, 'BIL'] : symbols);
+    const { series, demo, provider } = await fetchAll(id === 'tbill-cash' ? [...symbols, 'BIL'] : symbols, simulated);
     const cash = id === 'tbill-cash' ? series.BIL : null; delete series.BIL;
     if (Object.keys(series).length < 5) throw new Error('Too few instruments returned data.');
     const opt = optsFor(id, costBps);
@@ -99,6 +118,7 @@ $('#cfg').addEventListener('submit', async (e) => {
     render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 });
   } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p></div></div>`; }
   $('#runBtn').disabled = false;
+  if ($('#out').getBoundingClientRect().top < 0 || $('#out').getBoundingClientRect().top > innerHeight * 0.6) $('#out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 });
 
 async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }) {
@@ -121,12 +141,12 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   const yearsList = [...new Set([...months.keys()].map((k) => k.slice(0, 4)))];
   const annual = yearsList.map((y) => { let g = 1; for (const [k, v] of months) if (k.startsWith(y)) g *= v; return [y, g - 1]; });
   const name = byId[id].name, bname = bench === 'SPY' ? 'SPY' : bench === 'ew' ? 'Equal weight' : '60/40';
-  const cfg = { version: id, engine: 'portfolio-trend.js trendPortfolio()', options: opt, benchmark: bname, universe: symbols.join(' '), firstDate: dates[0], lastDate: dates.at(-1), bars: dates.length, provider: demo ? 'SIMULATED (server sample)' : provider || ms.provider, split: '70/30 by date', startingCapital: capital };
+  const cfg = { version: id, engine: 'portfolio-trend.js trendPortfolio()', options: opt, benchmark: bname, universe: symbols.join(' '), firstDate: dates[0], lastDate: dates.at(-1), bars: dates.length, provider: demo ? (provider?.startsWith('SIMULATED') ? provider : 'SIMULATED (server sample)') : provider || ms.provider, split: '70/30 by date', startingCapital: capital };
   let hash = '—'; try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(cfg))); hash = [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16); } catch { /* insecure context: no hash */ }
   const row = (label, k, fmt) => `<tr><td>${label}</td>${['is', 'oos', 'full'].map((p) => `<td class="n">${S[p] ? fmt(S[p][k]) : '—'}</td><td class="n muted">${Bs[p] ? fmt(Bs[p][k]) : '—'}</td>`).join('')}</tr>`;
   const money = (x) => (x == null ? '—' : x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }));
   $('#out').innerHTML = `
-    ${demo ? '<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> These bars were generated by the server because no market data is configured. Every number below describes simulated data, not markets.</p></div>' : ''}
+    ${demo ? '<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> This site has no market data, so these prices were generated in your browser. Every number below describes simulated data, not markets. Run Compass locally with a data key for real prices.</p></div>' : ''}
     <div class="notice"><p><b>Exploration, not evidence.</b> This run is not recorded and does not count as a try. The published, one-shot results are on the <a href="/evidence.html">Evidence</a> page; changing costs or versions here cannot change them.</p></div>
     <div class="metrics">
       <div class="metric"><div class="m-l">Final value</div><div class="m-v">${money(capital * curve.at(-1))}</div><div class="m-s">from <b>${money(capital)}</b></div></div>
@@ -167,3 +187,5 @@ function heatmap(months, years, annual) {
 }
 if (params.get('run') || params.get('v')) { /* a deep link selects the version; running stays a click so data isn't fetched unasked */ }
 window.__pageReady = true;
+
+document.getElementById('emptyRun')?.addEventListener('click', () => document.getElementById('cfg').requestSubmit());

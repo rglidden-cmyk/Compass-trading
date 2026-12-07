@@ -36,25 +36,61 @@ with sync_playwright() as p:
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
-    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests That Tell The Truth.'", 5000)
+    wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests that tell the truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
+    # Hero report card: the real engine on simulated samples; choosing a sample pauses the rotation.
+    wait(page, "document.querySelector('#hvVerdict').textContent === 'Verified'", 15000)
+    page.click("#hvTabs [data-s=overfit]")
+    wait(page, "document.querySelector('#hvVerdict').textContent === 'Likely overfit'", 15000)
+    assert page.get_attribute("#hvPause", "aria-pressed") == "true", "choosing a sample should pause the rotation"
+    assert "fail" in page.get_attribute("#hvChecks li:nth-child(3)", "class"), "luck check should fail for the best of 40"
     assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
     page.click(".mx-show"); page.wait_for_timeout(500); assert page.is_visible("#a1")
     page.click(".mx-fq:nth-child(2) .mx-show"); page.wait_for_timeout(500)
     assert page.is_visible("#a2") and page.is_hidden("#a1"), "FAQ: one answer open at a time"
-    # Compass tile turns as the page scrolls through its pinned section.
+    # The night chart plots its course as the page scrolls through its pinned section.
     page.evaluate("document.querySelector('#tileSec').scrollIntoView()"); page.wait_for_timeout(900)
-    t1 = page.evaluate("document.querySelector('#tile').style.transform")
-    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1200)
-    t2 = page.evaluate("document.querySelector('#tile').style.transform")
-    assert t1 and t2 and t1 != t2, f"tile did not respond to scroll: {t1} / {t2}"
-    assert page.query_selector("#tile .cmp-face svg") and len(page.query_selector_all("#tile .cmp-slice")) > 4, "tile has no face or thickness"
+    t1 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
+    page.evaluate("scrollBy(0, innerHeight * 0.8)"); page.wait_for_timeout(1500)
+    t2 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
+    assert t1 and t2 and t1 != t2, f"chart course did not respond to scroll: {t1} / {t2}"
+    assert len(page.query_selector_all("#chartSvg .isl")) == 4 and len(page.query_selector_all("#chWps .wp")) == 4, "chart missing hazards or waypoints"
+    assert page.query_selector("#chWps .wp.on"), "no waypoint reached after scrolling"
+    # The money logbook: eleven drawn plates; the strip slides sideways as the page scrolls and heads turn to the mouse.
+    assert len(page.query_selector_all("#eras .plate")) == 11, "logbook should have 11 plates"
+    assert len(page.query_selector_all("#eras .plate svg[role=img][aria-label]")) == 11, "every drawing needs a label"
+    page.evaluate("document.querySelector('#eras').scrollIntoView()"); page.wait_for_timeout(600)
+    if page.evaluate("document.querySelector('#eras').classList.contains('pin')"):
+        x1 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
+        page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(600)
+        x2 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
+        assert x2 < x1 - 100, f"logbook strip did not slide: {x1} -> {x2}"
+        page.mouse.move(5, 5); page.wait_for_timeout(300)
+        h1 = page.evaluate("[...document.querySelectorAll('#eras .hd')].map(h => h.getAttribute('transform')).join('|')")
+        page.mouse.move(1200, 800); page.wait_for_timeout(300)
+        h2 = page.evaluate("[...document.querySelectorAll('#eras .hd')].map(h => h.getAttribute('transform')).join('|')")
+        assert h1 != h2 and 'translate' in h2, "heads should follow the pointer"
     # The how-it-works stack explodes as its pinned section scrolls.
     page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
     g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
     page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(1500)
     g2 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")
     assert g2 > g1 + 10, f"stack did not explode: {g1} -> {g2}"
+    # The stack runs a simulated sample through the real engine: every layer card gets a finding with a status, and
+    # the sample can be switched.
+    wait(page, "[...document.querySelectorAll('#layers .res')].every(x => /pass|warn|fail/.test(x.className))", 30000)
+    assert "Likely overfit" in page.inner_text("#res4"), page.inner_text("#res4")
+    assert "40 tries" in page.inner_text("#res3"), page.inner_text("#res3")
+    page.click("#howPick [data-s=honest]")
+    wait(page, "document.querySelector('#res4').textContent.includes('Verified')", 30000)
+    # Pointing at a layer lifts it, and a resting pointer must not make it flicker on and off.
+    page.wait_for_timeout(800)
+    bx = page.evaluate("(() => { const r = document.querySelector('.slab.s3').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+    page.mouse.move(bx[0], bx[1], steps=4); page.wait_for_timeout(400)
+    assert page.query_selector(".slab.hot"), "pointing at the stack should lift a layer"
+    page.evaluate("window.__flips = 0; new MutationObserver((m) => { window.__flips += m.length; }).observe(document.getElementById('stack'), { attributes: true, subtree: true, attributeFilter: ['class'] })")
+    page.wait_for_timeout(1500)
+    assert page.evaluate("window.__flips") == 0, "a lifted layer flickers under a resting pointer"
     assert len(page.query_selector_all("#wires path")) == 4, "connector lines missing"
     page.hover("#layers li.c3"); assert "hot" in page.get_attribute(".slab.s3", "class")
     # Film scrubber moves the 'now' line and pauses the film.
@@ -101,14 +137,26 @@ with sync_playwright() as p:
     assert len(page.query_selector_all("#zoo .zrow")) == 15
     assert page.query_selector("#paper .era.fwd"), "forward record not marked as forward"
 
-    # Backtest: unavailable without data; the simulated run reports in- and out-of-sample separately.
+    # Backtest without market data: says up front that a run uses SIMULATED prices made in the browser (so it works
+    # on a deployment with no data service), and reports in- and out-of-sample separately.
     page.goto(BASE + "/backtest.html?v=champion", wait_until="networkidle"); wait(page, "window.__pageReady === true")
-    page.click("#runBtn"); page.wait_for_selector("#simRun"); page.click("#simRun")
+    assert page.is_visible("#emptyRun"), "backtest empty state has a run button"
+    assert "simulated" in page.inner_text(".bt-empty-in").lower(), "empty state should say runs use simulated prices"
+    page.click("#emptyRun")
     page.wait_for_selector("#cEq svg", timeout=60000)
     t = page.inner_text("#out")
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
         assert s.lower() in t.lower(), f"backtest missing {s}"
     page.screenshot(path=f"{OUT}/page_backtest_run.png", full_page=False)
+
+    # Screening report: a growth-and-drawdown chart drawn from the checked returns, with the holdout shaded and a hover readout.
+    page.goto(BASE + "/screen.html", wait_until="networkidle")
+    page.click("text=Best of 40 tries"); page.wait_for_selector("#result1 .growth svg", timeout=30000)
+    assert page.query_selector("#result1 .growth .g-hold"), "holdout should be shaded on the growth chart"
+    page.wait_for_timeout(1200)  # the report scrolls itself into view first
+    page.query_selector("#result1 .growth svg").scroll_into_view_if_needed(); page.wait_for_timeout(300)
+    bb = page.query_selector("#result1 .growth svg").bounding_box(); page.mouse.move(bb["x"] + bb["width"] * 0.5, bb["y"] + bb["height"] * 0.3); page.wait_for_timeout(200)
+    assert "Strategy" in page.inner_text("#result1 .g-read"), "hovering the growth chart should read out values"
 
     # Phone: every page fits without horizontal scrolling; the menu opens.
     m = b.new_page(viewport={"width": 390, "height": 844})

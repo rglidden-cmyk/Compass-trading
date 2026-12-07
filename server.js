@@ -33,7 +33,7 @@ export const SECURITY_HEADERS = {
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json']);
 /** The only JSON files served: Compass's own published research records (shown on the page). */
@@ -52,7 +52,7 @@ export function publicFile(urlPath, root = ROOT) {
   if (segs.some((s) => s.startsWith('.') || s === '..')) return null;
   if (['api', 'test', 'node_modules'].includes(segs[0])) return null;
   if (segs.length === 1 && /^(server|package|package-lock)\./.test(segs[0])) return null;
-  if (extname(p) === '.txt' && segs[0] !== 'vendor') return null; // licences only
+  if (extname(p) === '.txt' && segs[0] !== 'vendor' && p !== '/robots.txt') return null; // licences and robots.txt only
   if (extname(p) === '.json' && !PUBLIC_JSON.has(segs.join('/'))) return null; // only the published research records
   const file = normalize(join(root, ...segs));
   return file.startsWith(normalize(root.endsWith(sep) ? root : root + sep)) ? file : null;
@@ -98,7 +98,7 @@ export function createHandler(routes, root = ROOT) {
       return routes[path](req, res);
     }
     const file = publicFile(path, root);
-    if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) { res.statusCode = 404; return res.end('Not found'); }
+    if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) { res.statusCode = 404; return notFound(res, root); }
     try {
       const st = await stat(file);
       const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
@@ -119,9 +119,14 @@ export function createHandler(routes, root = ROOT) {
     } catch {
       // A published research record that doesn't exist yet (e.g. the paper record before its first day) is "null".
       if (extname(file) === '.json') { res.setHeader('Content-Type', TYPES['.json']); res.setHeader('Cache-Control', 'no-cache'); return res.end('null'); }
-      res.statusCode = 404; res.end('Not found');
+      res.statusCode = 404; return notFound(res, root);
     }
   };
+}
+
+/** The branded "off the chart" page for anything that isn't there (plain text if the page itself is missing). */
+async function notFound(res, root) {
+  try { const html = await readFile(join(root, '404.html')); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache'); return res.end(html); } catch { return res.end('Not found'); }
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv[1]);

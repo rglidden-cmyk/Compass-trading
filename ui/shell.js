@@ -2,8 +2,9 @@
 // palette. Pages include <header class="top" id="top"></header> and <footer class="footer" id="foot"></footer>.
 import { $, $$, esc, records, marketStatus } from './fmt.js';
 import { STRATEGIES } from './catalog.js';
+import { mountCursor } from './cursor.js';
 
-export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#B19FFF"/><circle cx="12" cy="12" r="1.4" fill="#000" stroke="#fff" stroke-width=".8"/></svg>`;
+export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#9FD7FF"/><circle cx="12" cy="12" r="1.4" fill="#000" stroke="#fff" stroke-width=".8"/></svg>`;
 
 export const PAGES = [
   { href: '/overview.html', label: 'Overview', key: 'overview', desc: 'Command center: markets, paper record, allocations' },
@@ -32,6 +33,7 @@ function header(active) {
     <a class="brand" href="/">${LOGO}<span>Compass</span><small>RESEARCH</small></a>
     <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}</a>`).join('')}</nav>
     <div class="top-right">
+      <span class="hdg" id="hdg" aria-hidden="true" title="Heading: how far down the page you are"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path class="tk" d="M10 1.5v2.2M18.5 10h-2.2M10 18.5v-2.2M1.5 10h2.2"/><g class="nd"><path class="n" d="M10 4.2 11.6 10H8.4Z"/><path class="s" d="M10 15.8 8.4 10h3.2Z"/></g></svg><b>000°</b></span>
       <span class="status-chip data" id="dataChip" title="Market data connection on this server"><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span> <b>…</b></span>
       <span class="status-chip sync" id="syncChip" title="Latest day in the forward paper record (published on GitHub)">Paper record <b>…</b></span>
       <button type="button" class="iconbtn search-btn" id="palBtn" title="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
@@ -50,7 +52,9 @@ function footer() {
     <nav aria-label="Resources"><h3>Resources</h3><a href="${gh}#readme">Documentation</a><a href="${gh}">GitHub</a><a href="${gh}/blob/main/docs/api/openapi.yaml">API</a><a href="${gh}/blob/main/SETUP.md">Data sources</a></nav>
     <nav aria-label="Legal"><h3>Legal</h3><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><span class="muted">MIT licence</span></nav>
     <p class="fine"><strong>Disclaimer.</strong> Research and paper trading only; Compass never places real orders and nothing here is investment advice. Backtests are hypothetical, past results do not predict future results, and a formula does not guarantee predictive performance. Market data comes from the provider configured on this server (Alpaca or Tiingo) and is not redistributed; anything simulated is labelled SIMULATED.</p>
-  </div>`;
+  </div>
+  <div class="mx-tape" aria-hidden="true"></div>
+  <div class="mx-word" aria-hidden="true"></div>`;
 }
 
 // ---------- status chips ----------
@@ -169,6 +173,10 @@ export function mountShell(active = '') {
   fillStatus();
   keyboardScrollers();
   if (active) tilt('.catch, .quote, [data-tilt]');
+  heading();
+  footMarks();
+  pageBearing(active);
+  mountCursor();
   return pal;
 }
 
@@ -213,4 +221,51 @@ export function tilt(sel) {
     el.addEventListener('pointermove', (ev) => { e = ev; if (!raf) raf = requestAnimationFrame(apply); });
     el.addEventListener('pointerleave', () => { e = null; el.style.transform = ''; });
   });
+}
+
+/** The top bar's heading readout: scrolling the page turns the needle from 000° (top) to 360° (bottom). */
+function heading() {
+  const el = $('#hdg'); if (!el) return;
+  const nd = el.querySelector('.nd'), out = el.querySelector('b');
+  let tick = false;
+  const upd = () => {
+    tick = false;
+    const max = document.documentElement.scrollHeight - innerHeight, deg = Math.round((max > 0 ? Math.min(1, scrollY / max) : 0) * 360);
+    nd.style.transform = `rotate(${deg}deg)`; out.textContent = `${String(deg % 360).padStart(3, '0')}°`;
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+  upd();
+}
+
+/** Footer marks: a compass tape (ticks every 5°, cardinal points every 45°) and the wordmark, whose O is a needle. */
+function footMarks() {
+  const P = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  let tape = '';
+  for (let d = 0; d < 720; d += 5) tape += d % 45 === 0 ? `<span class="c"><b>${P[(d % 360) / 45]}</b><i></i></span>` : `<span class="${d % 15 === 0 ? 'm' : ''}"><i></i></span>`;
+  $$('.mx-tape').forEach((el) => { el.innerHTML = `<div class="mx-tape-in">${tape}</div>`; });
+  const o = '<svg class="mx-o" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="ring"/><circle cx="50" cy="50" r="30" class="ring2"/><g class="nd"><path class="n" d="M50 14 58 50H42Z"/><path class="s" d="M50 86 42 50h16Z"/></g><circle cx="50" cy="50" r="4.5" class="pin"/></svg>';
+  $$('.mx-word').forEach((el) => { el.innerHTML = `<span>C</span>${o}<span>MPASS</span>`; });
+  const tapes = $$('.mx-tape-in'), nds = $$('.mx-o .nd');
+  if (!tapes.length) return;
+  let tick = false;
+  const upd = () => {
+    tick = false;
+    const max = document.documentElement.scrollHeight - innerHeight, k = max > 0 ? Math.min(1, scrollY / max) : 0;
+    tapes.forEach((t) => { t.style.transform = `translateX(${(-k * 50).toFixed(2)}%)`; });
+    nds.forEach((n) => { n.style.transform = `rotate(${(k * 360 - 30).toFixed(1)}deg)`; });
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+  upd();
+}
+
+/** App pages: each has its own bearing (Overview 000°, Strategies 072° …), shown as a needle beside the crumbs. */
+const PT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+function pageBearing(active) {
+  const i = PAGES.findIndex((p) => p.key === active), c = $('.page-head .crumbs');
+  if (i < 0 || !c || c.querySelector('.brg')) return;
+  const deg = i * 72;
+  const b = document.createElement('span'); b.className = 'brg'; b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = `<i></i>${String(deg).padStart(3, '0')}° ${PT[Math.round(deg / 45) % 8]}`;
+  b.querySelector('i').style.transform = `rotate(${deg}deg)`;
+  c.prepend(b);
 }

@@ -2,7 +2,134 @@
 
 Notable changes, newest first.
 
+## 2026-12-07
+
+### Website: How it works fits the screen
+
+- On laptop screens (720 to 1080 pixels tall) the heading, the sample picker and all four layer cards now fit in the pinned frame. Before, the heading was clipped under the menu and the first layer's result ran off the bottom.
+- Short screens drop the one-line intro and tighten the cards; the results stay.
+- On phones the sample picker is one row you can swipe instead of wrapping.
+
+## 2026-12-05
+
+### Website: How it works runs a real check
+- Pick a sample (Best of 40, Steady, Peeks, Martingale; all SIMULATED) and the stack runs it through the real engine.
+  As the stack opens, each layer card fills in from the bottom up with what the engine found: the file and how many
+  versions were tried, any data or look-ahead problems, the Sharpe ratio before and after counting tries, and the
+  verdict with its score, each with a pass, warning or fail light. The slabs show the sample's own first rows and its
+  last 196 returns, with stamps for the scan result, the luck cut and the verdict.
+
+### App: works on the public site, reports you can see
+- Backtest runs on the public site. With no market data (as on the Vercel deployment, which has no data service),
+  it used to offer a simulated run that then failed. It now says up front that a run uses SIMULATED prices made in
+  the browser, runs the real research engine on them, and labels every result as simulated. With a data key it
+  runs on real prices as before. After a run, the results scroll into view.
+- Screening reports open with a growth-and-drawdown chart drawn from the checked returns: the strategy, the
+  benchmark, the holdout shaded, and how far below its peak it was each day, with a hover readout. The lucky pick's
+  collapse after tuning stopped is visible at a glance.
+- Overview without market data: one compact line with the ten markets as chips, instead of a large empty panel, so
+  the champion's record and book come up first.
+
+### Website: How it works, steadier
+- Fixed a flicker: pointing at a layer lifted it out from under the pointer, which dropped the hover, so it fell back
+  and lifted again, many times a second. The stack now picks the nearest layer from where the layers rest, and only
+  switches when another is clearly closer. Tapping a layer on a phone still lifts it.
+- The connector lines follow a layer as it glides out, instead of jumping once it lands, and the stack no longer
+  restyles itself on frames where nothing moved. A browser test guards against the flicker.
+
+### Website: people, paper and a pointer that matters
+- New front-page section, "Money keeps changing shape": eleven hand-drawn plates on how trading, currency and payments
+  changed, from stamped coins in Lydia to phone payments in India and today's thousand-backtest afternoons, ending at
+  the problem Compass checks. Each plate has people drawn in a two-colour print style; their heads and eyes turn toward
+  the mouse, and hovering a plate makes it act out its moment. On wide screens the strip slides sideways as you scroll
+  and can be dragged; on phones it is a swipeable strip. Still with reduced motion.
+- A small compass now follows the mouse on every page: its needle swings the way you move and settles back to north;
+  it opens up over anything clickable. Buttons lean toward the pointer.
+- Less gloss: a light film grain over the site, and buttons press like a print block instead of glowing.
+
+### Website: ready to share
+- Link previews: every page has Open Graph and Twitter card tags and a 1200×630 preview image (`og.jpg`), so a shared
+  link shows the compass rose, the headline and the four verdicts.
+- "Off the chart" 404 page: an engraved chart with a course that runs off the map, and the way back. Served by Vercel
+  and by the local server.
+- `robots.txt` (pages open to search engines, the API not).
+
+### Algorithm: real-data exploration
+- `npm run explore` compares every algorithm version on real Tiingo prices up to the end of 2023, before the
+  champion's holdout years, and writes nothing. Findings in docs/PROGRESS.md: the champion trails equal weight;
+  core-and-satellite is the only clear gain, sits on a plateau, and behaves as a blend rather than new skill.
+
+### Website: verdict dial, public deployment
+- "What Compass is" gains an engraved verdict dial; app page titles take the serif accent.
+- The Vercel deployment is public.
+
+### Website: evidence you can see
+- Benchmarks: a before-and-after chart of all 15 textbook rules from the published strategy-zoo record. Each rule
+  starts where its backtest put it and slides to what is left after counting 15 tries; values and a text version
+  for screen readers on every row.
+- Record cards: each result now has a two-bar comparison from the same record (Compass against equal weight, or
+  against 60/40 for the worst drop).
+- Research findings are set like a journal: serif quotes with a hanging quotation mark.
+- Deployed to Vercel: `vercel.json` now says the site is static pages plus API functions with no build step.
+
 ## 2026-12-04
+
+### Website: its own voice
+- The metal emblem showcase is replaced by an engraved night chart: "The Backtest Passage". Scrolling plots a course
+  from your backtest past Overfit Reef, Look-ahead Shoals, Survivorship Bank and Lucky Isle, through four waypoints
+  (data checked, look-ahead cleared, luck counted, verdict) to a lighthouse. Labelled illustration, not to scale.
+- Headings move to sentence case with the turn of each line in a lamplit italic serif ("Backtests that tell
+  *the truth.*"). The scramble-in effect now keeps those accents.
+- The closing dictionary card is replaced by a ruled paper "Log of the passage" with today's date, blank lines for
+  your strategy's numbers and an UNCHECKED stamp.
+- Each part now has its own look: night beam and report card, engraved chart, machined plates, paper log.
+
+### Website: How It Works rebuilt
+- The four layers are now machined plates with real thickness, and each one shows its own job: the returns file with a
+  live cursor, a scanner sweeping a grid of daily returns with three problem days flagged, a fan of 40 tries with the
+  lucky best one lit and pulled back to the luck level, and the metal compass verdict on top. All illustration.
+- Title on top, layer cards alternate left and right with side-aware connectors; single column on phones. Scanner and
+  cursor stop under reduced motion and calm mode.
+
+### Website: app pages share the personality
+- Every app page has its own bearing beside the breadcrumb (Overview 000° N, Strategies 072° E, Backtest 144° SE,
+  Evidence 216° SW, Screening 288° W), a larger light title, and the hero's beam and dot-screen glow behind the header.
+- Overview: without a price source, one honest panel names the ten markets and the keys that switch them on, instead
+  of ten empty tiles.
+
+### Website: FAQ way forward, clearer benchmark
+- FAQ: a sticky "Still off course?" card beside the questions, with a needle that swings and settles, and links to
+  the method and to GitHub issues.
+- Benchmarks: the third card shows the 15 rules' average Sharpe before and after the luck correction (0.68 → 0.06,
+  from research/zoo.json) instead of a median share; card numbers scale so they never overflow.
+
+### Website: its own personality (navigation, true north)
+- New palette: night-sea blue with the peach kept as a dusk accent (every violet hue shifted to blue; contrast
+  re-checked by the axe audit). The hero beam, glows, 3D stack and charts follow it.
+- Section labels are compass bearings (000° N, 036° NE … 324° NW), each with a small needle pointing that way.
+- The top bar shows a heading: a needle and a 000°–360° readout that turn as you scroll, on every page.
+- The final section stands on a compass rose with a slow sweep; its kicker reads "( Set a heading )".
+- Every footer has a compass tape that slides with the page, and the wordmark is COMPASS with a turning needle for
+  the O.
+- README screenshots regenerated.
+
+### Website: light, depth and a closing wordmark
+- Hero: the character field is now lit by a slowly swaying diagonal beam (violet into pink) over a soft blurred band,
+  with a dark scrim keeping the copy readable; the pointer only nudges the light.
+- A dot-screen glow (violet and peach, lit from below) sits behind the setup terminal, the engine cards and the
+  results.
+- The final call to action stands in a receding grid corridor that drifts forward (still with reduced motion).
+- Every page ends with a giant Compass wordmark over the same glow. Our own name, type (Geist) and colours; nothing
+  copied from other sites.
+
+### Website: live report in the hero
+- The landing hero now has a report card that runs the real engine (in a Web Worker) on the four SIMULATED
+  samples: score ring, verdict, equity curve, Sharpe before and after the tries, worst drop, and four checks (data,
+  look-ahead, luck, tail risk). It rotates every 6.5 s while visible, stops on hover, focus or a chosen sample, has a
+  pause button, and stays still with reduced motion. On phones it stacks below the copy, with a scrim behind the text.
+- Benchmarks get a third card (median share of Sharpe removed by the luck correction, from `research/zoo.json`).
+  The screening card runs its 30 simulated applicants when it scrolls into view; the luck slider starts at 20 tries.
+- Backtest page: the empty state previews the layout of a result (no numbers) with a run button.
 
 ### Algorithm: core-and-satellite challenger
 - New `core` option in `portfolio-trend.js` (off by default; the champion's output is unchanged) and a new

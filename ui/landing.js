@@ -1,4 +1,4 @@
-// Landing page: the cinematic layer. A glowing character field, scramble-in headings, the machined compass tile,
+// Landing page: the cinematic layer. A glowing character field, scramble-in headings, the night chart,
 // the "lucky pick" film with a scrubber, a pinned exploding stack, a typing terminal, live engine cards (real engine,
 // simulated samples), our own published results and a research marquee. Every loop pauses off-screen and when the tab
 // is hidden, and everything is still and readable with reduced motion (OS setting or the site's own "Reduce motion").
@@ -7,10 +7,12 @@ import { $, $$, esc, num, pct, records, toast } from './fmt.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { parseReturnsCsv } from '../validate.js';
 import { challengeSizes, haircutSharpe } from '../stats.js';
+import { mountEras } from './eras.js';
 
 mountShell('');
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
+mountEras(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm'));
 const GLYPHS = '0123456789%$#+-=<>/\\()[]*~:.;';
 const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -46,15 +48,20 @@ function field(cv) {
     odd = !odd;
     if (!moving || odd || t === 0) {
       ctx.clearRect(0, 0, w, h); ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
-      const ax = w * (0.7 + 0.08 * Math.sin(t / 260)), ay = h * (0.56 + 0.1 * Math.cos(t / 320));
-      cx = cx == null ? ax : lerp(cx, px ?? ax, 0.05); cy = cy == null ? ay : lerp(cy, py ?? ay, 0.05);
+      const ax = w * (0.56 + 0.06 * Math.sin(t / 260)), ay = h * (0.58 + 0.06 * Math.cos(t / 320));
+      cx = cx == null ? ax : lerp(cx, px == null ? ax : ax + (px - ax) * 0.3, 0.05); cy = cy == null ? ay : lerp(cy, py == null ? ay : ay + (py - ay) * 0.3, 0.05);
       const R = Math.max(w, h) * 0.5;
+      // A diagonal beam of light through the glow point, rising to the right, that sways slowly.
+      const th = -0.5 + 0.06 * Math.sin(t / 400), ux = Math.cos(th), uy = Math.sin(th), bw = h * 0.26;
       for (const p of cells) {
-        const d = Math.hypot(p.x - cx, (p.y - cy) * 1.3) / R, g = Math.max(0, 1 - d);
+        const dx = p.x - cx, dy = p.y - cy, along = dx * ux + dy * uy, across = Math.abs(-dx * uy + dy * ux);
+        const beam = Math.max(0, 1 - across / bw) * Math.max(0, 1 - Math.abs(along) / (R * 1.7));
+        const spot = Math.max(0, 1 - Math.hypot(dx, dy * 1.3) / (R * 0.75));
+        const g = Math.min(1, Math.max(beam, spot * 0.8));
         if (g < 0.04) continue;
         if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
-        const a = g * g * (0.3 + 0.7 * p.r) * 0.95;
-        ctx.fillStyle = `rgba(${(150 + 90 * g) | 0},${(135 + 75 * g) | 0},255,${a.toFixed(3)})`;
+        const a = g ** 1.6 * (0.35 + 0.65 * p.r);
+        ctx.fillStyle = `rgba(${(105 + 110 * g) | 0},${(170 + 70 * g) | 0},255,${a.toFixed(3)})`;
         ctx.fillText(p.c, p.x, p.y);
       }
     }
@@ -71,16 +78,23 @@ function field(cv) {
 
 // ---------- scramble-in text (the real text stays the accessible name throughout) ----------
 function scramble(el) {
-  const text = el.textContent; el.setAttribute('aria-label', text);
+  if (!el) return;
+  const text = el.textContent, html = el.innerHTML; el.setAttribute('aria-label', text);
   if (calm()) return;
-  // The real letter keeps its place in the layout (transparent); the random glyph is drawn over it, so nothing reflows.
-  const spans = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch; s.setAttribute('aria-hidden', 'true'); if (ch !== ' ') { s.className = 'mx-scr'; s.dataset.g = pick(); } return s; });
-  el.textContent = ''; spans.forEach((s) => el.append(s));
+  // Every letter becomes a span inside its own parent (so accents such as <em> keep their style); the real letter keeps
+  // its place in the layout (transparent) and the random glyph is drawn over it, so nothing reflows.
+  const spans = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach((n) => {
+    const frag = document.createDocumentFragment();
+    [...n.textContent].forEach((ch) => { const sp = document.createElement('span'); sp.textContent = ch; sp.setAttribute('aria-hidden', 'true'); if (ch.trim()) { sp.className = 'mx-scr'; sp.dataset.g = pick(); } spans.push(sp); frag.append(sp); });
+    n.replaceWith(frag);
+  });
   const start = performance.now(), dur = 1100;
   const step = (now) => {
     const k = (now - start) / dur; let done = true;
-    spans.forEach((s, i) => { if (!s.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) s.className = ''; else { done = false; if (Math.random() < 0.45) s.dataset.g = pick(); } });
-    if (!done) requestAnimationFrame(step); else el.textContent = text;
+    spans.forEach((sp, i) => { if (!sp.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) sp.className = ''; else { done = false; if (Math.random() < 0.45) sp.dataset.g = pick(); } });
+    if (!done) requestAnimationFrame(step); else el.innerHTML = html;
   };
   requestAnimationFrame(step);
 }
@@ -121,30 +135,100 @@ function buildTile(host, id, slices = 12) {
 /** Light position on the metal follows the tile's turn: the highlight slides the opposite way to the rotation. */
 const light = (el, rx, ry) => { el.style.setProperty('--lx', `${(42 - ry * 1.15).toFixed(1)}%`); el.style.setProperty('--ly', `${(30 + rx * 1.1).toFixed(1)}%`); };
 
-function tileMotion() {
-  const tile = $('#tile'), sec = $('#tileSec'); buildTile(tile, 'a', 14);
-  const cur = { rx: 0, ry: 0, s: 1 }; let lean = { x: 0, y: 0 }, raf = 0, visible = false;
+// ---------- 2. the chart room: an engraved night chart of the backtest passage; scrolling plots the course ----------
+// Illustration, not data: the islands are the traps the checks look for, the course is the order Compass checks them in.
+function chartMotion() {
+  const sec = $('#tileSec'), fig = $('#chart'), svg = $('#chartSvg');
+  let seed = 23; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const INK = '#EADFC8', f1 = (v) => v.toFixed(1);
+  const isles = [
+    { x: 330, y: 170, r: 66, n: 'Overfit Reef', lx: 330, ly: 178 },
+    { x: 650, y: 455, r: 54, n: 'Look-ahead Shoals', lx: 650, ly: 462 },
+    { x: 830, y: 250, r: 46, n: 'Survivorship Bank', lx: 830, ly: 256 },
+    { x: 420, y: 545, r: 44, n: 'Lucky Isle', lx: 420, ly: 551 },
+  ];
+  const blob = (c, rad, wob) => {
+    const pts = Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2, q = rad * (1 + wob[k]); return [c.x + Math.cos(a) * q * 1.25, c.y + Math.sin(a) * q * 0.85]; });
+    const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let d = `M${pts.map((p, k) => m(p, pts[(k + 1) % 14])).at(-1).map(f1).join(' ')}`;
+    pts.forEach((p, k) => { const e = m(p, pts[(k + 1) % 14]); d += `Q${f1(p[0])} ${f1(p[1])} ${f1(e[0])} ${f1(e[1])}`; });
+    return d + 'Z';
+  };
+  let s = `<defs><radialGradient id="chV" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#0a1c2c"/><stop offset="1" stop-color="#040b13"/></radialGradient>
+    <pattern id="chH" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V6" stroke="${INK}" stroke-opacity=".22" stroke-width="1"/></pattern></defs>
+    <rect width="1000" height="620" fill="url(#chV)"/>`;
+  for (let x = 100; x < 1000; x += 100) s += `<path d="M${x} 22V598" stroke="${INK}" stroke-opacity=".06"/>`;
+  for (let y = 100; y < 620; y += 100) s += `<path d="M22 ${y}H978" stroke="${INK}" stroke-opacity=".06"/>`;
+  // Neatline with the alternating scale bars every chart has.
+  s += `<rect x="14" y="14" width="972" height="592" fill="none" stroke="${INK}" stroke-opacity=".55"/><rect x="22" y="22" width="956" height="576" fill="none" stroke="${INK}" stroke-opacity=".3"/>`;
+  for (let x = 22, k = 0; x < 978; x += 24, k++) if (k % 2) s += `<rect x="${x}" y="14" width="24" height="8" fill="${INK}" fill-opacity=".4"/><rect x="${x}" y="598" width="24" height="8" fill="${INK}" fill-opacity=".4"/>`;
+  for (let y = 22, k = 0; y < 598; y += 24, k++) if (k % 2) s += `<rect x="14" y="${y}" width="8" height="${Math.min(24, 598 - y)}" fill="${INK}" fill-opacity=".4"/><rect x="978" y="${y}" width="8" height="${Math.min(24, 598 - y)}" fill="${INK}" fill-opacity=".4"/>`;
+  // Soundings: depth figures scattered over open water.
+  for (let k = 0; k < 70; k++) {
+    const x = 40 + r() * 920, y = 40 + r() * 540, v = String(4 + Math.floor(r() * 46));
+    if (isles.some((i) => Math.hypot((x - i.x) / 1.25, y - i.y) < i.r + 46) || Math.hypot(x - 150, y - 150) < 125 || (x > 690 && y < 140)) continue;
+    s += `<text x="${f1(x)}" y="${f1(y)}" class="snd">${v}</text>`;
+  }
+  // Islands with depth contours; the hazards Compass checks for.
+  isles.forEach((i) => {
+    const wob = Array.from({ length: 14 }, () => (r() - 0.5) * 0.36);
+    s += `<path d="${blob(i, i.r + 34, wob)}" fill="none" stroke="${INK}" stroke-opacity=".16" stroke-dasharray="2 5"/>`;
+    s += `<path d="${blob(i, i.r + 17, wob)}" fill="none" stroke="${INK}" stroke-opacity=".28"/>`;
+    s += `<path d="${blob(i, i.r, wob)}" fill="#0f2333" stroke="${INK}" stroke-opacity=".75" stroke-width="1.3"/><path d="${blob(i, i.r, wob)}" fill="url(#chH)"/>`;
+    s += `<text x="${i.lx}" y="${i.ly}" class="isl">${i.n}</text>`;
+  });
+  // A 32-point rose, engraved.
+  const R = (cx, cy) => {
+    let g = `<g class="rose" transform="translate(${cx} ${cy})"><circle r="104" fill="none" stroke="${INK}" stroke-opacity=".5"/><circle r="96" fill="none" stroke="${INK}" stroke-opacity=".3"/><circle r="58" fill="none" stroke="${INK}" stroke-opacity=".25"/>`;
+    for (let d = 0; d < 360; d += 5) { const a = (d * Math.PI) / 180, l = d % 45 === 0 ? 12 : d % 15 === 0 ? 8 : 4; g += `<path d="M${f1(Math.sin(a) * 104)} ${f1(-Math.cos(a) * 104)}L${f1(Math.sin(a) * (104 - l))} ${f1(-Math.cos(a) * (104 - l))}" stroke="${INK}" stroke-opacity=".6"/>`; }
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2, len = k % 8 === 0 ? 92 : k % 4 === 0 ? 70 : k % 2 === 0 ? 52 : 38, w = k % 8 === 0 ? 11 : k % 4 === 0 ? 8 : 4;
+      const tip = [Math.sin(a) * len, -Math.cos(a) * len], l = [Math.sin(a - Math.PI / 2) * w, -Math.cos(a - Math.PI / 2) * w], rr = [-l[0], -l[1]];
+      g += `<path d="M0 0L${f1(l[0])} ${f1(l[1])}L${f1(tip[0])} ${f1(tip[1])}Z" fill="${INK}" fill-opacity="${k % 8 === 0 ? '.85' : '.5'}"/><path d="M0 0L${f1(rr[0])} ${f1(rr[1])}L${f1(tip[0])} ${f1(tip[1])}Z" fill="#071624" stroke="${INK}" stroke-opacity=".7" stroke-width=".8"/>`;
+    }
+    g += `<text y="-114" class="rn">N</text><path id="chNeedle" d="M0 -84V0" stroke="#FF9367" stroke-width="2.4" stroke-linecap="round"/><circle r="4" fill="#FF9367"/></g>`;
+    return g;
+  };
+  s += R(150, 150);
+  // The cartouche: the chart's title block.
+  s += `<g transform="translate(710 40)"><rect width="250" height="92" fill="#071624" stroke="${INK}" stroke-opacity=".6"/><rect x="5" y="5" width="240" height="82" fill="none" stroke="${INK}" stroke-opacity=".3"/>
+    <text x="125" y="32" class="ct1">The Backtest Passage</text><text x="125" y="54" class="ct2">hazards charted from the research</text><text x="125" y="74" class="ct3">ILLUSTRATION · NOT TO SCALE</text></g>`;
+  // The course, the waypoints and the vessel.
+  const D = 'M70 560C170 470 250 360 390 318S600 290 700 340S840 420 912 470';
+  s += `<path d="${D}" fill="none" stroke="${INK}" stroke-opacity=".3" stroke-dasharray="3 6"/><path id="chCourse" d="${D}" fill="none" stroke="#FF9367" stroke-width="2.2" stroke-linecap="round"/>`;
+  s += `<g id="chWps"></g><g class="lh" transform="translate(912 470)"><g clip-path="url(#chC)"><path class="beam" d="M0 0L86 -24A90 90 0 0 1 86 24Z" fill="url(#chB)"/></g><circle r="7" fill="#071624" stroke="${INK}"/><circle r="3" fill="#FFE7B8"/></g>`;
+  s = s.replace('</defs>', `<linearGradient id="chB"><stop offset="0" stop-color="#FFE7B8" stop-opacity=".55"/><stop offset="1" stop-color="#FFE7B8" stop-opacity="0"/></linearGradient><clipPath id="chC"><rect x="-890" y="-448" width="956" height="576"/></clipPath></defs>`);
+  s += `<text x="70" y="590" class="wp0">Your backtest</text><g id="chShip"><path d="M10 0L-7 -6L-4 0L-7 6Z" fill="#fff"/></g>`;
+  svg.innerHTML = s;
+  const course = $('#chCourse'), ship = $('#chShip'), needle = $('#chNeedle'), wps = $('#chWps'), L = course.getTotalLength();
+  course.style.strokeDasharray = `${L} ${L}`;
+  const WP = [[0.2, 'Data checked'], [0.46, 'Look-ahead cleared'], [0.72, 'Luck counted'], [1, 'Verdict']];
+  wps.innerHTML = WP.map(([t, n], k) => { const p = course.getPointAtLength(t * L); return `<g class="wp" transform="translate(${f1(p.x)} ${f1(p.y)})"><circle r="9" fill="#071624" stroke="${INK}"/><text y="4" class="wpn">${k + 1}</text><text x="${k === 3 ? -16 : 14}" y="${k % 2 ? 26 : -14}" class="wpl${k === 3 ? ' end' : ''}">${n}</text></g>`; }).join('');
+  // Keep the soundings off the course line and its labels.
+  const near = Array.from({ length: 80 }, (_, k) => course.getPointAtLength((k / 79) * L));
+  $$('.snd', svg).forEach((t) => { const x = +t.getAttribute('x'), y = +t.getAttribute('y'); if (near.some((q) => Math.hypot(q.x - x, q.y - y) < 40)) t.style.display = 'none'; });
+  const wpEls = $$('.wp', wps);
+  let cur = 0, lean = { x: 0, y: 0 }, raf = 0, visible = false;
   if (fine) sec.addEventListener('pointermove', (e) => { lean = { x: e.clientX / innerWidth - 0.5, y: e.clientY / innerHeight - 0.5 }; kick(); });
   sec.addEventListener('pointerleave', () => { lean = { x: 0, y: 0 }; kick(); });
-  const target = () => {
-    const p = ease(pinProgress(sec));
-    return { rx: 16 - p * 12 - lean.y * 16, ry: -32 + p * 60 + lean.x * 22, s: 0.82 + p * 0.3 };
-  };
+  const goal = () => (calm() ? 1 : clamp(pinProgress(sec) * 1.15));
   const frame = () => {
     raf = 0;
-    if (calm()) { tile.style.transform = ''; light(tile, 0, 0); return; }
-    const g = target(); let moving = false;
-    for (const k of ['rx', 'ry', 's']) { const d = g[k] - cur[k]; cur[k] += d * 0.09; if (Math.abs(d) > (k === 's' ? 0.0005 : 0.02)) moving = true; }
-    tile.style.transform = `rotateX(${cur.rx.toFixed(2)}deg) rotateY(${cur.ry.toFixed(2)}deg) scale(${cur.s.toFixed(4)})`;
-    light(tile, cur.rx, cur.ry);
-    if (moving && visible && !document.hidden) raf = requestAnimationFrame(frame);
+    const g = goal(), d = g - cur; cur = calm() ? g : cur + d * 0.1;
+    const at = Math.max(0.001, cur) * L, p = course.getPointAtLength(at), q = course.getPointAtLength(Math.min(L, at + 2)), b = course.getPointAtLength(Math.max(0, at - 2));
+    const ang = (Math.atan2(q.y - b.y, q.x - b.x) * 180) / Math.PI;
+    course.style.strokeDashoffset = f1(L - at);
+    ship.setAttribute('transform', `translate(${f1(p.x)} ${f1(p.y)}) rotate(${f1(ang)})`);
+    needle.setAttribute('transform', `rotate(${f1(ang + 90)})`);
+    wpEls.forEach((w, k) => w.classList.toggle('on', cur >= WP[k][0] - 0.01));
+    fig.style.transform = calm() ? '' : `rotateX(${f1(16 - cur * 14 - lean.y * 6)}deg) rotateY(${f1(lean.x * 8)}deg) scale(${(0.94 + cur * 0.06).toFixed(3)})`;
+    if (Math.abs(d) > 0.0005 && visible && !document.hidden) raf = requestAnimationFrame(frame);
   };
   const kick = () => { if (!raf && visible) raf = requestAnimationFrame(frame); };
-  Object.assign(cur, target()); visible = true; frame(); visible = false;
+  cur = goal(); visible = true; frame(); visible = false;
   onView(sec, (v) => { visible = v; kick(); });
   addEventListener('scroll', kick, { passive: true });
   document.addEventListener('compass:settings', () => { visible = true; frame(); });
-  return { get: () => ({ ...cur }) };
 }
 
 // ---------- 3. the lucky pick: 40 random walks with no edge; the best is chosen, then meets new data ----------
@@ -175,7 +259,7 @@ function film(cv, scrub, out) {
     });
     const b = paths[best];
     ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(b[i]));
-    ctx.strokeStyle = '#C3B5FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(160,130,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#B5E0FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(130,203,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
     if (shown > cut + 1) {
       ctx.beginPath(); for (let i = cut; i < shown; i++) ctx[i === cut ? 'moveTo' : 'lineTo'](X(i), Y(b[cut] + after[i] - after[cut]));
       ctx.strokeStyle = '#F87171'; ctx.lineWidth = 2; ctx.stroke();
@@ -243,7 +327,8 @@ function tween(el, to, fmt, dur = 420) {
 // ---------- boot the hero, tile and film ----------
 field($('#field'));
 scramble($('[data-scramble]'));
-tileMotion();
+chartMotion();
+{ const ld = $('#logDate'); if (ld) ld.textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
 const filmCtl = film($('#film'), $('#filmScrub'), $('#filmDay'));
 const filmBtn = $('#filmToggle');
 const setFilmBtn = (p) => { filmBtn.setAttribute('aria-pressed', String(p)); filmBtn.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; };
@@ -261,27 +346,73 @@ const onScroll = () => {
   bar.style.transform = `scaleX(${clamp(max > 0 ? y / max : 0).toFixed(4)})`;
   if (calm() || y > vh() * 1.2) { if (calm()) { heroIn.style.transform = fieldCv.style.transform = ''; } return; }
   fieldCv.style.transform = `translate3d(0, ${(y * 0.45).toFixed(1)}px, 0)`;
-  heroIn.style.transform = `translate3d(0, ${(y * 0.18).toFixed(1)}px, 0)`;
-  heroIn.style.opacity = String(clamp(1 - y / (vh() * 0.9), 0.1, 1));
+  // Parallax and fade only where the hero fits on one screen (side by side); stacked, the report card must stay readable.
+  const wide = window.innerWidth > 1080;
+  heroIn.style.transform = wide ? `translate3d(0, ${(y * 0.18).toFixed(1)}px, 0)` : '';
+  heroIn.style.opacity = wide ? String(clamp(1 - y / (vh() * 0.9), 0.1, 1)) : '';
 };
 addEventListener('scroll', () => { if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
 
-// ---------- 5. the stack: network and equity-path layers, the metal top, pinned explode, connectors ----------
+// ---------- 4. the verdict dial: an engraved instrument; the needle travels the scale as the section scrolls ----------
 (() => {
-  let seed = 3; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const pts = Array.from({ length: 22 }, () => [20 + r() * 260, 20 + r() * 260]);
-  let net = ''; pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 85) net += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#B9A6FF" stroke-opacity=".7" stroke-width="1.2"/>`; }));
-  net += pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#E6DEFF"/>`).join('');
-  $('#net').innerHTML = net;
-  let maze = '<rect width="300" height="300" fill="#1d1440"/>';
-  for (let i = 0; i <= 300; i += 20) maze += `<path d="M${i} 0V300M0 ${i}H300" stroke="#6b55c8" stroke-opacity=".4"/>`;
-  for (let k = 0; k < 9; k++) { let y = 150, d = `M0 ${y}`; for (let x = 10; x <= 300; x += 10) { y += (r() - 0.5) * 26; d += ` L${x} ${y.toFixed(1)}`; } maze += `<path d="${d}" fill="none" stroke="${k === 4 ? '#fff' : '#C9B8FF'}" stroke-width="${k === 4 ? 2.4 : 1.2}" stroke-opacity="${k === 4 ? 1 : 0.55}"/>`; }
-  $('#maze').innerHTML = maze;
+  const svg = $('#dialSvg'), sec = $('#dial'); if (!svg) return;
+  const INK = '#EADFC8', cx = 220, cy = 250, R = 190, f1 = (v) => v.toFixed(1);
+  const pt = (deg, r) => { const a = ((deg - 90) * Math.PI) / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+  const arc = (a0, a1, r) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 0 1 ${f1(x1)} ${f1(y1)}`; };
+  // Four zones across -80°…80°, the verdicts Compass can give.
+  const Z = [[-80, -40, 'Likely overfit', '#FF6B5B'], [-40, 0, 'Unproven', '#FFB86B'], [0, 40, 'Promising', '#9FD7FF'], [40, 80, 'Verified', '#27C93F']];
+  let g = `<path d="${arc(-86, 86, R + 14)}" fill="none" stroke="${INK}" stroke-opacity=".35"/><path d="${arc(-86, 86, R - 46)}" fill="none" stroke="${INK}" stroke-opacity=".18"/>`;
+  Z.forEach(([a, b, , c]) => { g += `<path d="${arc(a + 0.8, b - 0.8, R - 14)}" fill="none" stroke="${c}" stroke-width="10" stroke-opacity=".55"/>`; });
+  for (let d = -80; d <= 80; d += 2) { const l = d % 20 === 0 ? 16 : d % 10 === 0 ? 10 : 5, [x0, y0] = pt(d, R + 4), [x1, y1] = pt(d, R + 4 - l); g += `<path d="M${f1(x0)} ${f1(y0)}L${f1(x1)} ${f1(y1)}" stroke="${INK}" stroke-opacity="${d % 20 === 0 ? '.8' : '.4'}"/>`; }
+  Z.forEach(([a, b, n]) => { const [x, y] = pt((a + b) / 2, R - 40); g += `<text x="${f1(x)}" y="${f1(y)}" class="dz">${n}</text>`; });
+  g += `<text x="${cx}" y="${cy + 52}" class="dt">THE VERDICT</text><text x="${f1(pt(-84, R + 30)[0])}" y="${cy + 4}" class="ds">luck</text><text x="${f1(pt(84, R + 30)[0])}" y="${cy + 4}" class="ds">skill</text>`;
+  g += `<g id="dialNeedle"><path d="M${cx} ${cy - R + 6}L${cx + 5} ${cy}L${cx - 5} ${cy}Z" fill="#FF9367"/><path d="M${cx} ${cy + 26}L${cx + 5} ${cy}L${cx - 5} ${cy}Z" fill="${INK}" fill-opacity=".6"/></g><circle cx="${cx}" cy="${cy}" r="9" fill="#0b0b0e" stroke="${INK}"/><circle cx="${cx}" cy="${cy}" r="3" fill="${INK}"/>`;
+  svg.innerHTML = g;
+  const nd = $('#dialNeedle');
+  let cur = -80, raf = 0, vis = false;
+  // Down the page the needle sweeps from "likely overfit" toward "verified", with a little instrument wobble.
+  const goal = () => (calm() ? 52 : -80 + clamp(viewProgress(sec) * 1.6 - 0.2) * 132);
+  const frame = () => { raf = 0; const gl = goal(), d = gl - cur; cur = calm() ? gl : cur + d * 0.08; nd.setAttribute('transform', `rotate(${f1(cur + Math.sin(performance.now() / 700) * (calm() ? 0 : 0.6))} ${cx} ${cy})`); if (vis && !document.hidden && !calm()) raf = requestAnimationFrame(frame); };
+  onView(sec, (v) => { vis = v; if (v && !raf) raf = requestAnimationFrame(frame); });
+  frame();
 })();
-const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-in');
+
+// ---------- 5. the stack: four machined plates (file, scanner, 40 tries, verdict), pinned explode, connectors ----------
+(() => {
+  let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const gs = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
+  // Layer 2: a scanner over 14 × 14 days of returns. Most cells are ordinary; three are flagged (a spike, a gap and a
+  // day that matches the market's own move), the kinds of problem the data checks look for. Illustration.
+  const N = 14, S = 300 / N; let scan = '<rect width="300" height="300" fill="#07121b"/>';
+  const flagged = { 31: 'spike', 96: 'gap', 158: 'same-day' };
+  for (let i = 0; i < N * N; i++) {
+    const x = (i % N) * S, y = Math.floor(i / N) * S, v = gs();
+    if (flagged[i] === 'gap') { scan += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(S - 4).toFixed(1)}" height="${(S - 4).toFixed(1)}" rx="2" fill="none" stroke="#FF9367" stroke-dasharray="3 2"/>`; continue; }
+    const a = Math.min(0.85, 0.12 + Math.abs(v) * 0.28), c = v >= 0 ? '120,199,255' : '255,147,103';
+    scan += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(S - 4).toFixed(1)}" height="${(S - 4).toFixed(1)}" rx="2" fill="rgba(${c},${(flagged[i] ? 0.95 : a).toFixed(2)})"/>`;
+    if (flagged[i]) scan += `<rect x="${(x - 1).toFixed(1)}" y="${(y - 1).toFixed(1)}" width="${(S + 2).toFixed(1)}" height="${(S + 2).toFixed(1)}" rx="4" fill="none" stroke="#FF6B5B" stroke-width="2" class="flag"/>`;
+  }
+  $('#scanSvg').innerHTML = scan;
+  // Layer 3: forty versions of a strategy with no edge at all. The luckiest is lit; the dashed line is where its
+  // result lands once all forty tries are counted. Illustration.
+  const paths = [];
+  for (let k = 0; k < 40; k++) { let y = 0; const p = [0]; for (let t = 1; t <= 60; t++) { y += gs() * 4; p.push(y); } paths.push(p); }
+  const best = paths.reduce((b, p, i) => (p.at(-1) > paths[b].at(-1) ? i : b), 0);
+  const lo = Math.min(...paths.flat()), hi = Math.max(...paths.flat()), Y = (v) => (270 - ((v - lo) / (hi - lo)) * 240).toFixed(1);
+  let fan = '<rect width="300" height="300" fill="#060a10"/>';
+  for (let i = 30; i < 300; i += 30) fan += `<path d="M${i} 0V300M0 ${i}H300" stroke="rgba(120,199,255,.08)"/>`;
+  paths.forEach((p, i) => { if (i === best) return; fan += `<path d="${p.map((v, t) => `${t ? 'L' : 'M'}${(15 + t * 4.5).toFixed(1)} ${Y(v)}`).join('')}" fill="none" stroke="rgba(120,199,255,.28)" stroke-width="1"/>`; });
+  const bp = paths[best];
+  fan += `<path d="${bp.map((v, t) => `${t ? 'L' : 'M'}${(15 + t * 4.5).toFixed(1)} ${Y(v)}`).join('')}" fill="none" stroke="#fff" stroke-width="2.4" class="best"/>`;
+  fan += `<circle cx="285" cy="${Y(bp.at(-1))}" r="4.5" fill="#fff"/><path d="M285 ${(+Y(bp.at(-1)) + 8).toFixed(1)}V${(+Y(0) - 8).toFixed(1)}" stroke="#FF9367" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M15 ${Y(0)}H285" stroke="#FF9367" stroke-width="1.2" stroke-dasharray="2 4"/><circle cx="285" cy="${Y(0)}" r="4" fill="#FF9367"/>`;
+  $('#fanSvg').innerHTML = fan;
+  // Thickness: every plate gets machined side slices under its face.
+  $$('#stack .slab:not(.s4)').forEach((el) => { for (let k = 1; k <= 7; k++) { const i = document.createElement('i'); i.className = 'ed'; i.style.transform = `translateZ(${(-k * 1.6).toFixed(1)}px)`; el.append(i); } });
+})();
+const stack = $('#stack'), how = $('#howSec'), slabTile = $('#slabTile'), wires = $('#wires'), howIn = $('.mx-how-body');
 buildTile(slabTile, 'b', 10);
-const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null;
+const stackState = { gap: 8, lx: 0, ly: 0 }; let stackLean = { x: 0, y: 0 }, sraf = 0, howVisible = false, hotKey = null, lastStackKey = '', howStage = -1;
 const pinned = () => getComputedStyle($('.mx-how-stick')).position === 'sticky';
 const drawWires = () => {
   if (getComputedStyle(wires).display === 'none') return;
@@ -289,7 +420,8 @@ const drawWires = () => {
   wires.setAttribute('viewBox', `0 0 ${base.width.toFixed(0)} ${base.height.toFixed(0)}`);
   wires.innerHTML = $$('#layers li').map((li) => {
     const s = $(`.slab[data-k="${li.dataset.k}"]`, stack).getBoundingClientRect(), c = li.getBoundingClientRect();
-    const x1 = s.right - base.left - 6, y1 = s.top + s.height / 2 - base.top, x2 = c.left - base.left - 4, y2 = c.top + c.height / 2 - base.top, mx = (x1 + x2) / 2;
+    const left = c.left + c.width / 2 < s.left + s.width / 2; // cards sit on both sides of the stack
+    const x1 = (left ? s.left + s.width * 0.18 : s.right - s.width * 0.18) - base.left, y1 = s.top + s.height / 2 - base.top, x2 = (left ? c.right + 4 : c.left - 4) - base.left, y2 = c.top + Math.min(40, c.height / 2) - base.top, mx = (x1 + x2) / 2;
     return `<path class="${li.dataset.k === hotKey ? 'hot' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} C${mx.toFixed(1)} ${y1.toFixed(1)} ${mx.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.5"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.5"/>`;
   }).join('');
 };
@@ -299,34 +431,69 @@ const stackFrame = () => {
   const raw = pinned() ? clamp(pinProgress(how) / 0.7) : clamp((viewProgress(how) - 0.15) / 0.4);
   const p = still ? 1 : ease(raw);
   const goal = { gap: 8 + p * 32, lx: still ? 0 : stackLean.x, ly: still ? 0 : stackLean.y };
+  // Results fill in from the bottom layer up as the stack opens (all at once with reduced motion).
+  const stage = still ? 4 : Math.min(4, Math.floor(raw * 4.6));
+  if (stage !== howStage) { howStage = stage; $$('#layers li').forEach((li) => li.classList.toggle('done', Number(li.dataset.k.slice(1)) <= stage)); }
   let moving = false;
   for (const k of Object.keys(goal)) { const d = goal[k] - stackState[k]; stackState[k] += still ? d : d * 0.1; if (Math.abs(d) > 0.01) moving = true; }
-  stack.style.setProperty('--gap', `${stackState.gap.toFixed(2)}px`);
-  stack.style.setProperty('--rz', `${(-42 + stackState.lx * 22).toFixed(2)}deg`);
-  stack.style.setProperty('--rx', `${(58 - stackState.ly * 14).toFixed(2)}deg`);
-  light(slabTile, 20 - stackState.ly * 14, -20 + stackState.lx * 30);
-  drawWires();
+  const key = `${stackState.gap.toFixed(2)}|${stackState.lx.toFixed(3)}|${stackState.ly.toFixed(3)}`;
+  if (key !== lastStackKey) { // only touch styles and wires when something actually moved
+    lastStackKey = key;
+    stack.style.setProperty('--gap', `${stackState.gap.toFixed(2)}px`);
+    stack.style.setProperty('--rz', `${(-42 + stackState.lx * 22).toFixed(2)}deg`);
+    stack.style.setProperty('--rx', `${(58 - stackState.ly * 14).toFixed(2)}deg`);
+    light(slabTile, 20 - stackState.ly * 14, -20 + stackState.lx * 30);
+    drawWires();
+  }
   if (!still && moving && howVisible && !document.hidden) sraf = requestAnimationFrame(stackFrame);
 };
 const kickStack = () => { if (!sraf) sraf = requestAnimationFrame(stackFrame); };
 onView(how, (v) => { howVisible = v; if (v) kickStack(); });
 addEventListener('scroll', () => { if (howVisible) kickStack(); }, { passive: true });
-addEventListener('resize', kickStack);
-document.addEventListener('compass:settings', kickStack);
+addEventListener('resize', () => { lastStackKey = ''; kickStack(); });
+document.addEventListener('compass:settings', () => { lastStackKey = ''; kickStack(); });
 if (fine) {
   how.addEventListener('pointermove', (e) => { const r = stack.getBoundingClientRect(); stackLean = { x: clamp((e.clientX - r.left) / r.width - 0.5, -0.6, 0.6), y: clamp((e.clientY - r.top) / r.height - 0.5, -0.6, 0.6) }; kickStack(); });
   how.addEventListener('pointerleave', () => { stackLean = { x: 0, y: 0 }; kickStack(); });
 }
 stackFrame();
+// Keep the connector lines attached while a slab glides in or out (its lift is a CSS transition).
+let wireUntil = 0, wraf = 0;
+const followWires = () => {
+  wireUntil = performance.now() + 420;
+  if (!wraf) { const step = () => { drawWires(); wraf = performance.now() < wireUntil ? requestAnimationFrame(step) : 0; }; wraf = requestAnimationFrame(step); }
+};
 // Hover or focus a layer card to lift its slab out of the stack and dim the rest (and the other way round).
 const hot = (k) => {
   hotKey = k;
   $$('.slab', stack).forEach((x) => x.classList.toggle('hot', !!k && x.dataset.k === k)); stack.classList.toggle('focus', !!k);
   $$('#layers li').forEach((li) => li.classList.toggle('hot', !!k && li.dataset.k === k)); $('#layers').classList.toggle('focus', !!k);
-  drawWires(); setTimeout(drawWires, 320);
+  followWires();
 };
 $$('#layers li').forEach((li) => { li.tabIndex = 0; ['pointerenter', 'focus'].forEach((ev) => li.addEventListener(ev, () => hot(li.dataset.k))); ['pointerleave', 'blur'].forEach((ev) => li.addEventListener(ev, () => hot(null))); });
-$$('.slab', stack).forEach((el) => { el.addEventListener('pointerenter', () => hot(el.dataset.k)); el.addEventListener('pointerleave', () => hot(null)); });
+// Pointing at the stack: the slabs themselves ignore the pointer (a lifted slab would slide out from under it and
+// drop the hover, then fall back and catch it again: a flicker). Instead, pick the slab nearest the pointer using
+// where the slabs sit before anything is lifted, and only switch when another slab is clearly closer.
+let rest = null;
+const measureRest = () => {
+  const lifted = $$('.slab.hot', stack); lifted.forEach((x) => x.classList.remove('hot'));
+  rest = $$('.slab', stack).map((el) => { const r = el.getBoundingClientRect(); return { k: el.dataset.k, cy: r.top + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+  lifted.forEach((x) => x.classList.add('hot'));
+};
+stack.addEventListener('pointerenter', () => { if (!hotKey) measureRest(); });
+const pointAt = (e) => {
+  if (!rest) measureRest();
+  const inside = rest.some((o) => e.clientX >= o.l && e.clientX <= o.r && e.clientY >= o.t - 30 && e.clientY <= o.b);
+  if (!inside) { if (hotKey) hot(null); return; }
+  const dist = (o) => Math.abs(e.clientY - o.cy);
+  const best = rest.reduce((a, o) => (dist(o) < dist(a) ? o : a));
+  const cur = rest.find((o) => o.k === hotKey);
+  if (best.k !== hotKey && (!cur || dist(cur) - dist(best) > 10)) hot(best.k);
+};
+stack.addEventListener('pointermove', pointAt);
+stack.addEventListener('pointerdown', (e) => { rest = null; if (!hotKey) measureRest(); pointAt(e); });
+stack.addEventListener('pointerleave', () => { hot(null); rest = null; });
+addEventListener('scroll', () => { rest = null; }, { passive: true });
 
 // ---------- 6. three steps: tabs over a typing terminal ----------
 const STEPS = [
@@ -383,12 +550,12 @@ function accordion(buttons, { rowOf, label, onOpen } = {}) {
 // 8. who it's for: the illustration on the right changes with the open item.
 const ART = {
   prop: () => { const rows = [['A-07', 0.82, 1], ['A-12', 0.64, 1], ['A-03', 0.91, 0], ['A-19', 0.48, 1], ['A-22', 0.73, 0], ['A-05', 0.37, 1]];
-    return rows.map(([n, w, ok], i) => `<g class="in" style="animation-delay:${i * 90}ms"><text x="60" y="${92 + i * 46}" fill="#828288" font-family="Geist Mono" font-size="12">${n}</text><rect x="110" y="${80 + i * 46}" width="230" height="14" rx="2" fill="rgba(255,255,255,.06)"/><rect x="110" y="${80 + i * 46}" width="${(230 * w).toFixed(0)}" height="14" rx="2" fill="${ok ? '#B19FFF' : 'rgba(248,113,113,.7)'}"/><text x="360" y="${92 + i * 46}" fill="${ok ? '#2FD27A' : '#F87171'}" font-family="Geist Mono" font-size="13">${ok ? '✓' : '✗'}</text></g>`).join(''); },
-  market: () => `<g class="in"><rect x="70" y="70" width="300" height="220" rx="14" fill="#0d0e12" stroke="rgba(255,255,255,.14)"/><text x="96" y="108" fill="#fff" font-family="Geist" font-size="16">Listing: trend strategy</text><path class="draw" d="M96 240 L130 226 L160 232 L196 204 L230 210 L262 184 L296 190 L340 160" fill="none" stroke="#B19FFF" stroke-width="2.5"/><rect class="pulse" x="96" y="124" width="150" height="26" rx="4" fill="rgba(177,159,255,.14)" stroke="#B19FFF"/><text x="108" y="142" fill="#D3C8FF" font-family="Geist Mono" font-size="11" letter-spacing="1.5">SIGNED VERDICT</text></g>`,
-  copy: () => { const f = [[340, 90], [360, 160], [350, 230], [330, 300]]; return `<g class="in"><circle cx="110" cy="195" r="26" fill="#131418" stroke="#B19FFF" stroke-width="2"/><text x="110" y="200" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="11">LEAD</text>${f.map(([x, y], i) => `<path class="draw" style="animation-delay:${i * 120}ms" d="M136 195 C230 195 240 ${y} ${x - 16} ${y}" fill="none" stroke="rgba(177,159,255,.5)" stroke-dasharray="4 5"/><circle cx="${x}" cy="${y}" r="14" fill="#0d0e12" stroke="rgba(255,255,255,.3)"/>`).join('')}<path class="pulse" d="M110 112 l20 34 h-40z" fill="rgba(232,180,91,.15)" stroke="#E8B45B" stroke-width="1.5"/><text x="110" y="141" text-anchor="middle" fill="#E8B45B" font-family="Geist Mono" font-size="14">!</text><text x="110" y="270" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">MARTINGALE FLAG</text></g>`; },
-  community: () => [[70, 80, 'Posted a backtest'], [150, 170, 'Best of how many tries?'], [90, 260, 'Checked: luck-corrected']].map(([x, y, t], i) => `<g class="in" style="animation-delay:${i * 160}ms"><rect x="${x}" y="${y}" width="250" height="58" rx="14" fill="${i === 2 ? 'rgba(177,159,255,.14)' : '#131418'}" stroke="${i === 2 ? '#B19FFF' : 'rgba(255,255,255,.14)'}"/><text x="${x + 20}" y="${y + 34}" fill="${i === 2 ? '#fff' : '#d4d4d8'}" font-family="Geist" font-size="15">${t}</text></g>`).join(''),
-  students: () => `<g class="in"><text x="80" y="120" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">REPORTED</text><rect x="80" y="132" width="280" height="22" rx="3" fill="#B19FFF"/><text x="80" y="210" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">AFTER EVERY TRY IS COUNTED</text><rect x="80" y="222" width="280" height="22" rx="3" fill="rgba(255,255,255,.06)"/><rect class="shrink" x="80" y="222" width="280" height="22" rx="3" fill="#7A5CFF"><animate attributeName="width" from="280" to="96" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".16 1 .3 1"/></rect></g>`,
-  own: () => `<g class="in"><path class="draw" d="M60 280 L100 262 L140 268 L180 236 L220 244 L250 214 L290 226 L330 230 L380 238" fill="none" stroke="#B19FFF" stroke-width="2.5"/><path d="M250 60 V320" stroke="#FF9367" stroke-dasharray="4 5"/><text x="258" y="80" fill="#FF9367" font-family="Geist Mono" font-size="11" letter-spacing="1.5">HOLDOUT</text><rect class="pulse" x="70" y="80" width="120" height="34" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)"/><text x="130" y="102" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="12">VERDICT ?</text></g>`,
+    return rows.map(([n, w, ok], i) => `<g class="in" style="animation-delay:${i * 90}ms"><text x="60" y="${92 + i * 46}" fill="#828288" font-family="Geist Mono" font-size="12">${n}</text><rect x="110" y="${80 + i * 46}" width="230" height="14" rx="2" fill="rgba(255,255,255,.06)"/><rect x="110" y="${80 + i * 46}" width="${(230 * w).toFixed(0)}" height="14" rx="2" fill="${ok ? '#9FD7FF' : 'rgba(248,113,113,.7)'}"/><text x="360" y="${92 + i * 46}" fill="${ok ? '#2FD27A' : '#F87171'}" font-family="Geist Mono" font-size="13">${ok ? '✓' : '✗'}</text></g>`).join(''); },
+  market: () => `<g class="in"><rect x="70" y="70" width="300" height="220" rx="14" fill="#0d0e12" stroke="rgba(255,255,255,.14)"/><text x="96" y="108" fill="#fff" font-family="Geist" font-size="16">Listing: trend strategy</text><path class="draw" d="M96 240 L130 226 L160 232 L196 204 L230 210 L262 184 L296 190 L340 160" fill="none" stroke="#9FD7FF" stroke-width="2.5"/><rect class="pulse" x="96" y="124" width="150" height="26" rx="4" fill="rgba(159,215,255,.14)" stroke="#9FD7FF"/><text x="108" y="142" fill="#C8E8FF" font-family="Geist Mono" font-size="11" letter-spacing="1.5">SIGNED VERDICT</text></g>`,
+  copy: () => { const f = [[340, 90], [360, 160], [350, 230], [330, 300]]; return `<g class="in"><circle cx="110" cy="195" r="26" fill="#131418" stroke="#9FD7FF" stroke-width="2"/><text x="110" y="200" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="11">LEAD</text>${f.map(([x, y], i) => `<path class="draw" style="animation-delay:${i * 120}ms" d="M136 195 C230 195 240 ${y} ${x - 16} ${y}" fill="none" stroke="rgba(159,215,255,.5)" stroke-dasharray="4 5"/><circle cx="${x}" cy="${y}" r="14" fill="#0d0e12" stroke="rgba(255,255,255,.3)"/>`).join('')}<path class="pulse" d="M110 112 l20 34 h-40z" fill="rgba(232,180,91,.15)" stroke="#E8B45B" stroke-width="1.5"/><text x="110" y="141" text-anchor="middle" fill="#E8B45B" font-family="Geist Mono" font-size="14">!</text><text x="110" y="270" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">MARTINGALE FLAG</text></g>`; },
+  community: () => [[70, 80, 'Posted a backtest'], [150, 170, 'Best of how many tries?'], [90, 260, 'Checked: luck-corrected']].map(([x, y, t], i) => `<g class="in" style="animation-delay:${i * 160}ms"><rect x="${x}" y="${y}" width="250" height="58" rx="14" fill="${i === 2 ? 'rgba(159,215,255,.14)' : '#131418'}" stroke="${i === 2 ? '#9FD7FF' : 'rgba(255,255,255,.14)'}"/><text x="${x + 20}" y="${y + 34}" fill="${i === 2 ? '#fff' : '#d4d4d8'}" font-family="Geist" font-size="15">${t}</text></g>`).join(''),
+  students: () => `<g class="in"><text x="80" y="120" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">REPORTED</text><rect x="80" y="132" width="280" height="22" rx="3" fill="#9FD7FF"/><text x="80" y="210" fill="#a1a1aa" font-family="Geist Mono" font-size="11" letter-spacing="1.5">AFTER EVERY TRY IS COUNTED</text><rect x="80" y="222" width="280" height="22" rx="3" fill="rgba(255,255,255,.06)"/><rect class="shrink" x="80" y="222" width="280" height="22" rx="3" fill="#5CBBFF"><animate attributeName="width" from="280" to="96" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".16 1 .3 1"/></rect></g>`,
+  own: () => `<g class="in"><path class="draw" d="M60 280 L100 262 L140 268 L180 236 L220 244 L250 214 L290 226 L330 230 L380 238" fill="none" stroke="#9FD7FF" stroke-width="2.5"/><path d="M250 60 V320" stroke="#FF9367" stroke-dasharray="4 5"/><text x="258" y="80" fill="#FF9367" font-family="Geist Mono" font-size="11" letter-spacing="1.5">HOLDOUT</text><rect class="pulse" x="70" y="80" width="120" height="34" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)"/><text x="130" y="102" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="12">VERDICT ?</text></g>`,
 };
 const art = $('#accArt');
 const showArt = (k) => {
@@ -441,7 +608,59 @@ tilt('.t3d, .mx-case, .mx-steps li');
 // ---------- 7. live engine cards (simulated samples, real engine in a Web Worker) ----------
 let worker = null, wid = 0; const pend = new Map();
 const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.out) : p.rej(new Error(e.data.error)); }; } return new Promise((res, rej) => { const id = ++wid; pend.set(id, { res, rej }); worker.postMessage({ id, job: j }); }); };
-const TONE = { verified: '#2FD27A', promising: '#B19FFF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
+const TONE = { verified: '#2FD27A', promising: '#9FD7FF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
+// Hero: a report card that runs the real engine on simulated samples and rotates through them.
+const hv = $('#hv'), HV = ['honest', 'overfit', 'peek', 'martingale'], hvCache = {};
+const FLAG = { data: ['extreme', 'gaps', 'autocorr', 'drawdown-shallow'], ahead: ['same-day', 'win-rate', 'sharpe-too-high', 'sharpe-high', 'win-rate-high'], tail: ['pennies'] };
+let hvIdx = 0, hvPaused = false, hvHover = false, hvSeen = true, hvSeq = 0;
+const curvePath = (r) => {
+  const pts = []; let e = 0; const step = Math.max(1, Math.floor(r.length / 120));
+  r.forEach((x, i) => { e += Math.log1p(x); if (i % step === 0 || i === r.length - 1) pts.push(e); });
+  const lo = Math.min(...pts), hi = Math.max(...pts), sc = (v) => (66 - ((v - lo) / (hi - lo || 1)) * 60).toFixed(1);
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 300).toFixed(1)} ${sc(v)}`).join('');
+  return { line, area: `${line}L300 70L0 70Z` };
+};
+const hvShow = async (kind, user) => {
+  const seq = ++hvSeq; hvIdx = HV.indexOf(kind);
+  $$('#hvTabs button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === kind)));
+  if (user) { hvPaused = true; $('#hvPause').setAttribute('aria-pressed', 'true'); }
+  hv.classList.add('busy');
+  try {
+    if (!hvCache[kind]) {
+      const sm = sampleCsv(kind);
+      const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta });
+      hvCache[kind] = { r, sm, c: curvePath(parseReturnsCsv(sm.csv).strategy.r) };
+    }
+    if (seq !== hvSeq) return;
+    const { r, sm, c } = hvCache[kind];
+    const lvl = (list) => (r.flags || []).filter((f) => list.includes(f.id)).reduce((m, f) => (f.level === 'critical' || m === 'fail' ? 'fail' : 'warn'), 'pass');
+    const key = r.ok ? r.verdict.key : 'data', score = r.ok ? r.score.score : 0;
+    hv.style.setProperty('--tone', TONE[key] || '#8E8E98');
+    $('#hvName').textContent = sm.meta.name.replace(' (simulated)', '');
+    $('#hvVerdict').textContent = r.ok ? r.verdict.label : 'Data problem';
+    $('#hvArc').style.strokeDashoffset = String(213.6 * (1 - score / 100));
+    tween($('#hvScore'), score, (v) => String(Math.round(v)), 700);
+    const rep = r.ok ? r.stats.reportedSharpe : 0, cut = r.ok ? r.stats.haircut?.sharpe ?? rep : 0;
+    tween($('#hvRep'), rep, (v) => num(v), 600); tween($('#hvCut'), cut, (v) => num(v), 600);
+    const n = r.meta?.trials ?? 1;
+    $('#hvTriesL').textContent = `After ${n} ${n === 1 ? 'try' : 'tries'}`;
+    $('#hvDD').textContent = r.ok ? `−${pct(r.stats.fullMaxDrawdown, 0)}` : '–';
+    const [pa, pl] = $$('#hvCurve path'); pl.setAttribute('d', c.line); pa.setAttribute('d', c.area);
+    const luckS = !r.ok || cut < rep * 0.5 ? 'fail' : cut < rep * 0.8 ? 'warn' : 'pass';
+    const st = [r.ok ? lvl(FLAG.data) : 'fail', lvl(FLAG.ahead), luckS, lvl(FLAG.tail)];
+    const word = { pass: 'passed', warn: 'warning', fail: 'failed' };
+    $$('#hvChecks li').forEach((li, i) => { li.className = st[i]; li.dataset.s = word[st[i]]; });
+    $$('#hvChecks .st').forEach((x, i) => { x.textContent = word[st[i]]; });
+  } catch { $('#hvVerdict').textContent = 'Engine unavailable'; }
+  if (seq === hvSeq) hv.classList.remove('busy');
+};
+$('#hvTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) hvShow(b.dataset.s, true); });
+$('#hvPause').addEventListener('click', (e) => { hvPaused = !hvPaused; e.currentTarget.setAttribute('aria-pressed', String(hvPaused)); e.currentTarget.setAttribute('aria-label', hvPaused ? 'Resume the example rotation' : 'Pause the example rotation'); });
+hv.addEventListener('pointerenter', () => { hvHover = true; }); hv.addEventListener('pointerleave', () => { hvHover = false; });
+hv.addEventListener('focusin', () => { hvHover = true; }); hv.addEventListener('focusout', () => { hvHover = false; });
+if ('IntersectionObserver' in window) new IntersectionObserver((es) => { hvSeen = es.some((x) => x.isIntersecting); }).observe(hv);
+setInterval(() => { if (!hvPaused && !hvHover && hvSeen && !document.hidden && !calm()) hvShow(HV[(hvIdx + 1) % HV.length]); }, 6500);
+setTimeout(() => hvShow('honest'), 250);
 $('#runBatch').addEventListener('click', async (e) => {
   const b = e.currentTarget; b.disabled = true; $('#speed').textContent = '…';
   const t0 = performance.now();
@@ -506,31 +725,105 @@ $('#chainAdd').addEventListener('click', () => { const last = chain.at(-1)[0], d
 $('#chainTamper').addEventListener('click', (e) => { tampered = !tampered; e.currentTarget.textContent = tampered ? 'Undo the edit' : 'Edit day 2'; drawChain(); });
 drawChain();
 // Defer the heavier engine cards until they come into view.
-if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); } else { chal(); showReport('honest'); }
+if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); const bo = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { bo.disconnect(); if (!$('#topList li.sum') && !$('#runBatch').disabled) $('#runBatch').click(); } }, { threshold: 0.4 }); bo.observe($('#runBatch').closest('article')); } else { chal(); showReport('honest'); }
 
 // ---------- 9 + 11. results from the published records; numbers count up when they scroll into view ----------
 const rec = await records();
 const cases = [];
-if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`]); }
-if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`]); }
-if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`]); }
-const card = ([t, v, l, s], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
+if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`, ['Sharpe, higher is better', [['Compass', h.portfolio.sharpe, num(h.portfolio.sharpe)], ['Equal weight', h['equal weight'].sharpe, num(h['equal weight'].sharpe)]]]]); }
+if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`, ['Worst drop, smaller is better', [['Compass', b.portfolio.maxDD, `−${pct(b.portfolio.maxDD, 0)}`], ['60/40', b['60/40'].maxDD, `−${pct(b['60/40'].maxDD, 0)}`]]]]); }
+if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`, ['Sharpe, higher is better', [['Compass', c.results.champion.sharpe, num(c.results.champion.sharpe)], ['Equal weight', c.equalWeight.sharpe, num(c.equalWeight.sharpe)]]]]); }
+const cmpBars = (cmp) => { if (!cmp) return ''; const [cap, rows] = cmp, mx = Math.max(...rows.map((r) => Math.abs(r[1]))) || 1;
+  return `<div class="mx-cmp"><span class="cap">${esc(cap)}</span>${rows.map(([n, v, t], i) => `<div class="row${i ? '' : ' me'}"><span class="n">${esc(n)}</span><span class="tr"><i style="--w:${((Math.abs(v) / mx) * 100).toFixed(1)}%"></i></span><span class="t">${esc(t)}</span></div>`).join('')}</div>`; };
+const card = ([t, v, l, s, cmp], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${cmpBars(cmp)}${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
 $('#cases').innerHTML = cases.map((c) => card(c, true)).join('');
 const bench = [];
-if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); }
+if (rec.zoo) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); const avg = (k) => rec.zoo.rows.reduce((x, r) => x + r[k], 0) / rec.zoo.rows.length; bench.push(['Average rule', `${num(avg('sharpe'))} → ${num(avg('cut'))}`, `Sharpe of the ${rec.zoo.rows.length} rules on average, before and after the luck correction`]); }
 $('#bench').innerHTML = bench.map((c) => card(c, false)).join('');
+if (rec.zoo?.rows?.length) {
+  const rows = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe), top = Math.max(0.5, Math.ceil(Math.max(...rows.map((r) => r.sharpe)) * 4) / 4), X = (v) => `${((Math.max(0, v) / top) * 100).toFixed(2)}%`;
+  $('#zoo').innerHTML = rows.map((r, i) => `<li style="--d:${i * 70}"><span class="zn">${esc(r.name)}</span><span class="zt" style="--a:${X(r.cut)};--b:${X(r.sharpe)}"><i class="zl"></i><i class="zr"></i><i class="zc"></i></span><span class="zv"><span class="visually-hidden">Sharpe ${num(r.sharpe)} as reported, ${num(r.cut)} after counting ${rec.zoo.tries} tries</span><span aria-hidden="true">${num(r.sharpe)} <b>→ ${num(r.cut)}</b></span></span></li>`).join('');
+  $('#zooAx').innerHTML = `<span></span><span class="ax">${Array.from({ length: Math.round(top / 0.25) + 1 }, (_, k) => `<i style="--x:${X(k * 0.25)}">${num(k * 0.25)}</i>`).join('')}</span><span></span>`;
+  const zf = $('#zooFig');
+  if ('IntersectionObserver' in window && !calm()) { const zo = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { zo.disconnect(); setTimeout(() => zf.classList.add('fall'), 350); } }, { threshold: 0.35 }); zo.observe(zf); } else zf.classList.add('fall');
+}
 const nums = $$('.mx-case .v');
 if ('IntersectionObserver' in window && !calm()) {
   nums.forEach((el) => { el.dataset.final = el.dataset.v; });
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { countUp(e.target, e.target.dataset.final); io.unobserve(e.target); } }), { threshold: 0.6 });
   nums.forEach((el) => io.observe(el));
   const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
-  $$('#cases .rv, #bench .rv').forEach((el) => ro.observe(el));
-} else $$('#cases .rv, #bench .rv').forEach((el) => el.classList.add('in'));
+  $$('#cases .rv, #bench .rv, #zooFig').forEach((el) => ro.observe(el));
+} else $$('#cases .rv, #bench .rv, #zooFig').forEach((el) => el.classList.add('in'));
 tilt('.mx-case');
 if (rec.crosscheck) {
   const etfs = rec.crosscheck.funds + (rec.universe?.symbols?.length || 0);
   const from = rec.backcast?.span?.slice(0, 4), to = [rec.portfolio?.date, rec.backcast?.date, rec.crosscheck?.date].filter(Boolean).sort().at(-1)?.slice(0, 4);
   $('#live').innerHTML = `<span>Tested on</span> <b>${etfs} ETFs</b><i aria-hidden="true"></i><b>${rec.crosscheck.tries} versions</b>${from && to ? `<i aria-hidden="true"></i><b>${from}–${to}</b>` : ''}`;
 }
+$$('.mx-label b[data-b] i').forEach((i) => { i.style.transform = `rotate(${i.parentElement.dataset.b}deg)`; });
+// Final section: a compass rose (rings, bearings every 5°, cardinal rays) with a slow sweep.
+(() => {
+  const host = $('#rose'); if (!host) return;
+  const C = 500;
+  let g = '';
+  for (let r = 90; r <= 450; r += 72) g += `<circle cx="${C}" cy="${C}" r="${r}" class="rg"/>`;
+  for (let d = 0; d < 360; d += 5) {
+    const a = (d * Math.PI) / 180, r1 = d % 45 === 0 ? 60 : d % 15 === 0 ? 420 : 436, r2 = 450;
+    g += `<line x1="${(C + r1 * Math.sin(a)).toFixed(1)}" y1="${(C - r1 * Math.cos(a)).toFixed(1)}" x2="${(C + r2 * Math.sin(a)).toFixed(1)}" y2="${(C - r2 * Math.cos(a)).toFixed(1)}" class="${d % 45 === 0 ? 'ray' : 'tk'}"/>`;
+  }
+  ['N', 'E', 'S', 'W'].forEach((t, i) => { const a = (i * Math.PI) / 2; g += `<text x="${(C + 478 * Math.sin(a)).toFixed(1)}" y="${(C - 478 * Math.cos(a) + 6).toFixed(1)}">${t}</text>`; });
+  host.innerHTML = `<svg viewBox="0 0 1000 1000">${g}</svg><i class="sweep"></i>`;
+})();
+// ---------- How it works, live: one simulated sample run through the four layers by the real engine ----------
+// Each card gets the engine's actual finding for that layer; the slabs show the sample's own rows and returns, and
+// the results fill in from the bottom layer up as the stack opens. Samples are SIMULATED and labelled so.
+{
+  const pick = $('#howPick'), res = [1, 2, 3, 4].map((i) => $(`#res${i}`));
+  const stamp = (slab, cls) => { let b = $('.sb', slab); if (!b) { b = document.createElement('span'); slab.append(b); } b.className = `sb ${cls}`; b.setAttribute('aria-hidden', 'true'); return b; };
+  const setRes = (el, st, html) => { el.className = `res ${st}`; el.querySelector('span').innerHTML = html; };
+  const ALL_DATA = [...FLAG.data, ...FLAG.ahead, ...FLAG.tail];
+  const short = (t) => { const x = String(t).split(/(?<=[.:;])\s/)[0]; return x.length > 96 ? `${x.slice(0, 94)}…` : x; };
+  let howSeq = 0;
+  const runHow = async (kind) => {
+    const seq = ++howSeq;
+    $$('button', pick).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === kind)));
+    how.classList.add('busy');
+    try {
+      if (!hvCache[kind]) { const sm = sampleCsv(kind); const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta }); hvCache[kind] = { r, sm, c: curvePath(parseReturnsCsv(sm.csv).strategy.r) }; }
+      if (seq !== howSeq) return;
+      const { r, sm } = hvCache[kind], p = parseReturnsCsv(sm.csv), m = r.meta || {};
+      // Layer 1: the file itself.
+      const rows = sm.csv.split('\n').slice(0, 7).map((l) => esc(l)).join('\n');
+      $('.s1 pre').innerHTML = `${rows}\n<b>versions_tried: ${m.trials ?? 1}</b>\n<b>holdout_from: ${esc(m.holdoutStart || '—')}</b><span class="caret"></span>`;
+      $('.s1 .file-h span').textContent = `${(sm.meta.name || 'sample').replace(' (simulated)', '').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`;
+      setRes(res[0], 'pass', `${(m.returns ?? p.strategy.r.length).toLocaleString()} daily returns · ${esc(m.from || p.dates[0])} → ${esc(m.to || p.dates.at(-1))} · ${m.trials ?? 1} ${(m.trials ?? 1) === 1 ? 'version' : 'versions'} tried`);
+      // Layer 2: the last 196 returns as a grid (blue up, orange down, brighter = bigger), and what the checks flagged.
+      const tail = p.strategy.r.slice(-196), sd = Math.sqrt(tail.reduce((a, x) => a + x * x, 0) / tail.length) || 1, N = 14, S = 300 / N;
+      let scan = '<rect width="300" height="300" fill="#07121b"/>';
+      tail.forEach((v, i) => { const x = (i % N) * S, y = Math.floor(i / N) * S, a = Math.min(0.9, 0.12 + Math.abs(v / sd) * 0.3), c = v >= 0 ? '120,199,255' : '255,147,103'; scan += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(S - 4).toFixed(1)}" height="${(S - 4).toFixed(1)}" rx="2" fill="rgba(${c},${a.toFixed(2)})"/>`; });
+      $('#scanSvg').innerHTML = scan;
+      const fl = (r.flags || []).filter((f) => ALL_DATA.includes(f.id));
+      const st2 = !r.ok || fl.some((f) => f.level === 'critical') ? 'fail' : fl.length ? 'warn' : 'pass';
+      setRes(res[1], st2, !r.ok ? 'The file could not be read as returns.' : fl.length ? `${fl.length} ${fl.length === 1 ? 'problem' : 'problems'} found. ${esc(short(fl[0].text))}` : 'No data problems and no sign of look-ahead.');
+      stamp($('.s2 .face'), st2).textContent = st2 === 'pass' ? 'Clean' : `${fl.length} flagged`;
+      // Layer 3: the luck correction.
+      const rep = r.ok ? r.stats.reportedSharpe : 0, cut = r.ok ? r.stats.haircut?.sharpe ?? rep : 0, n = m.trials ?? 1;
+      const st3 = !r.ok || cut < rep * 0.5 ? 'fail' : cut < rep * 0.8 ? 'warn' : 'pass';
+      setRes(res[2], st3, `Sharpe ${num(rep)} as reported → <b>${num(cut)}</b> after counting ${n} ${n === 1 ? 'try' : 'tries'}.`);
+      stamp($('.s3 .face'), st3).textContent = `${num(rep)} → ${num(cut)}`;
+      // Layer 4: the verdict.
+      const key = r.ok ? r.verdict.key : 'data', st4 = key === 'verified' || key === 'promising' ? 'pass' : key === 'unproven' ? 'warn' : 'fail';
+      setRes(res[3], st4, r.ok ? `<b>${esc(r.verdict.label)}</b> · skill score ${r.score.score} of 100.` : '<b>Data problem</b>: fix the file first.');
+      stamp($('.s4'), st4).textContent = r.ok ? r.verdict.label : 'Data problem';
+      lastStackKey = ''; kickStack();
+    } catch {
+      res.forEach((el) => setRes(el, 'warn', 'The engine could not run here.'));
+    } finally { if (seq === howSeq) how.classList.remove('busy'); }
+  };
+  pick.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) runHow(b.dataset.s); });
+  // The first run starts as the section comes near, not on page load.
+  if ('IntersectionObserver' in window) { const o = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { o.disconnect(); runHow('overfit'); } }, { rootMargin: '400px 0px' }); o.observe(how); } else runHow('overfit');
+}
+
 window.__landingReady = true;
