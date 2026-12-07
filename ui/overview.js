@@ -6,6 +6,9 @@ import { byId as CAT, statusOf } from './catalog.js';
 import { badge } from './render.js';
 
 mountShell('overview');
+// Lay the metric tiles out before the records arrive, so the grid already has its final shape and nothing below it jumps.
+$('#perf').innerHTML = ['Cumulative return', 'Annualised return', 'Sharpe ratio', 'Sortino ratio', 'Maximum drawdown', 'Annualised volatility', 'Calmar ratio', 'Current exposure']
+  .map((l) => `<div class="metric is-loading" aria-hidden="true"><div class="m-l">${l}</div><div class="m-v na">&nbsp;</div><i class="m-meter"><b style="width:0"></b></i><div class="m-s">&nbsp;</div></div>`).join('');
 const [rec, ms] = await Promise.all([records(), marketStatus()]);
 
 export const ASSET_CLASS = {

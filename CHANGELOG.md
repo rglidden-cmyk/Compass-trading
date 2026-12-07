@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: pages hold still while they load
+
+- **Overview, Evidence and Strategies no longer jump** as their data arrives. Each box keeps the space its content will need, and the eight performance tiles are drawn in their final layout straight away, with a quiet loading line.
+- Measured layout shift on the Overview fell from 0.275 to under 0.015 at every screen width; Evidence and Strategies are near zero on phones too.
+
 ### App: honest labels, a record that shows progress, strategies to swipe
 
 - **The public site has no market data, so nothing promises "real data" any more:**

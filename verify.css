@@ -1562,6 +1562,12 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 /* Overview: metrics still waiting for days show how far along the record is */
 .metric .m-meter { display: block; height: 3px; margin: 2px 0 8px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; }
 .metric .m-meter b { display: block; height: 100%; min-width: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--violet), color-mix(in srgb, var(--violet) 60%, var(--peach))); }
+/* Overview: hold the market panel's place before it fills, so the page below does not jump (layout shift was 0.27) */
+#quotes:empty { min-height: 133px; } #perf:empty { min-height: 122px; } #alloc:empty { min-height: 240px; } #assetDetail:empty { min-height: 314px; } #exposure:empty { min-height: 255px; } #glance:empty { min-height: 190px; }
+#mktNote:empty, #perfNote:empty, #asOf:empty { min-height: 1.45em; } #period:empty { min-height: 30px; min-width: 294px; }
+@media (max-width: 760px) { #perfNote:empty { min-height: 56px; } #mktNote { flex-basis: 100%; } }
+@media (max-width: 540px) { #mktNote:empty { min-height: 40px; } }
+@media (max-width: 760px) { #quotes:empty { min-height: 258px; } #perf:empty { min-height: 469px; } #alloc:empty { min-height: 436px; } #assetDetail:empty { min-height: 169px; } }
 /* Screen 30, while it runs: placeholder rows shaped like the result, and a bar that sweeps */
 .mx-top li.ph { min-height: 29px; }
 .mx-top li.ph span, .mx-top li.ph b { display: block; height: 9px; margin: 4px 0; border-radius: 3px; background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(159,215,255,.16), rgba(255,255,255,.05)) 0 0 / 300% 100%; animation: phShine 1.3s linear infinite; animation-delay: var(--d, 0ms); }
@@ -1581,3 +1587,12 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
   nav.card #stratList .strat-list button { height: 100%; align-content: start; border: 1px solid var(--line); border-radius: 10px; }
   nav.card #stratList .strat-list button[aria-current="true"] { border-color: color-mix(in srgb, var(--violet) 60%, transparent); }
 }
+#timeline:has(> .skel) { min-height: 213px; }
+@media (max-width: 760px) { #timeline:has(> .skel) { min-height: 333px; } }
+@media (max-width: 860px) { #stratList:empty { min-height: 143px; } }
+.metric.is-loading .m-meter { background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.05) 100%); background-size: 200% 100%; animation: m-load 1.4s ease-in-out infinite; }
+@keyframes m-load { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .metric.is-loading .m-meter { animation: none; } }
+.calm .metric.is-loading .m-meter { animation: none; }
+#period:empty::before { content: "MAX"; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; font: 500 var(--fs-sm) var(--mono); visibility: hidden; }
+@media (min-width: 541px) and (max-width: 760px) { #quotes:empty { min-height: 200px; } }
