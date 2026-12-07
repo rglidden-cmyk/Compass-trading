@@ -1779,3 +1779,11 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
    uppercase mono (it was picking up the inline .sim tag style). */
 .notice.sim { font: 400 var(--fs-md)/1.55 var(--sans); letter-spacing: normal; text-transform: none; color: var(--text2); }
 .notice.sim .sim-stamp { margin-right: 6px; vertical-align: 1px; }
+
+/* Strategy list: the cross-market Sharpe stays in one piece ("Sharpe 0.52" never splits across lines) and reads a
+   step brighter than the description. On phones, the row of cards fades at the right edge while there is more to
+   swipe to. */
+.strat-list .shp { white-space: nowrap; color: var(--text2); }
+@media (max-width: 860px) {
+  nav.card #stratList:not(.at-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+}
