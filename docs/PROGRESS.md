@@ -4,6 +4,35 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-07: calendar luck, a tranched challenger, the promotion rule, and the algorithm documented
+
+- Research now runs under [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md): every real-data study is pre-registered in
+  [research/EXPERIMENTS.md](research/EXPERIMENTS.md) and committed before it runs. Training era only (to 2023-12-31).
+- A-001 (REAL DATA, Tiingo, 25 funds, 1996-02-26 to 2023-12-29): the champion on its 21 possible rebalance calendars
+  ranges 0.43–0.60 Sharpe and 13.5–22.7% worst drawdown; its own calendar is average on Sharpe (0.55 vs median 0.54)
+  and lucky on drawdown (15.6% vs median 17.1%). Tranched into 4 calendars: Sharpe 0.54, worst drawdown 14.8%, same
+  turnover. All five expectations met. New late book `tranched` (engine options `phase` and `tranches`, off by default).
+- A-002 (REAL DATA, same funds, 1996-03-13 to 2023-12-29, every version as 4 tranches, 18 tries vs equal weight): all
+  three expectations met. Champion 0.54 (its 4 calendars 0.43–0.56); 13 of the 16 other versions within ±0.05;
+  slow-only 0.63 (+0.09; worst calendar 0.59 above the champion's best 0.56); no-overlay 0.57 with 9.9% worst
+  drawdown vs 14.8%; core-satellite 0.66 vs equal weight 0.65; aggressive 0.31. All "Likely overfit" except
+  core-satellite ("Underperforming"). Diagnostic only: nothing added, changed or dropped. Next look: the forward
+  record, in particular slow-only and no-overlay against the champion.
+- Promotion rule `promote-1` declared in `promotion.js` before the record had any forward day: yearly review (every 252
+  booked days), paired bootstrap of the Sharpe difference with Holm across candidates and α halving per review
+  (2.5%, 1.25%, …), at most 5 points more drawdown, no "Data problem"/"Likely overfit" verdict. It recommends; a person
+  decides. `npm run paper -- --promote`. The Evidence page explains it in plain words.
+- `test/champion-pin.test.js` pins the output of the champion and all 17 other trend books on synthetic prices. The 17
+  that existed before today give the same fingerprints on the 2026-12-06 code (fa52ce9): the champion is unchanged.
+- Docs: new [ALGORITHM.md](ALGORITHM.md) (exact rules, settings, every book, all evidence, limitations); docs index
+  regrouped; SETUP.md refreshed.
+- Found: the paper record fetches a rolling ten-year window, so from about late 2028 its data start, and with it every
+  book's rebalance calendar, will slide daily. Not urgent; documented in ALGORITHM.md section 9; fix before then by
+  pinning the booking's start date.
+- Blocked: the paper record has one entry (2026-12-03). The Action's Alpaca keys are rejected; the owner needs to
+  regenerate them on alpaca.markets and update the `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` repository secrets.
+- Running scripts in a proxied sandbox needs `NODE_USE_ENV_PROXY=1` (Node's fetch ignores `HTTPS_PROXY` otherwise).
+
 ## 2026-12-05: first real-data look at every version (training era only), public site
 
 - Site: deployed on Vercel (project `compass-trading`, team UPREP Hacks), public. Engraved verdict dial, zoo chart,
@@ -113,7 +142,7 @@ the record every weekday. After about
 - Quant Ensemble v3: combined forecast smoothed (EWMA, `smooth` = 5 days) and sizing volatility blended
   (0.7·σ₃₆ + 0.3·σ₂₅₂). Demo turnover fell from 13× to 5.6× a year (principled change, not tuned on demo data).
   Test added: more smoothing → less turnover. 171 unit tests pass.
-- `docs/SUPER_PROMPT.md`: a paced plan for one long Claude Code session (algorithm items A1–A6, terminal items
+- `docs/SUPER_PROMPT.md` (since removed): a paced plan for one long Claude Code session (algorithm items A1–A6, terminal items
   T1–T5, rules, definition of done, hand-off). Start the next session with it.
 
 ## 2026-12-02 (later): Quant Ensemble v3

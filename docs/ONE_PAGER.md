@@ -41,7 +41,7 @@ It reports its own weaknesses as plainly as its strengths.
 - Working beta: website, API and Python client; 110+ automated tests on every change; open source (MIT).
 - No paying customers or users yet. Customer interviews with quant clubs, prop firms and platforms started in
   December 2026.
-- Runs locally today; public deployment is next.
+- Live on Vercel; every change merged to main deploys automatically.
 - A forward paper record of the algorithm, booked daily by GitHub, began on 3 December 2026.
 
 ## Built by

@@ -1,5 +1,11 @@
 # COMPASS ALGORITHM IMPROVEMENT PLAYBOOK
 
+> **Current state (2026-12-07):** the algorithm in use is the diversified trend portfolio (`portfolio-trend.js`), not
+> the single-fund model this playbook was first written for. Its exact rules, frozen settings and evidence are in
+> [ALGORITHM.md](ALGORITHM.md), and the rules for testing changes are in [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md).
+> Studies run since are in [research/EXPERIMENTS.md](research/EXPERIMENTS.md). This playbook's methods (Parts 1–3
+> and 5) still apply; its build steps are history.
+>
 > **Note (2026-12-03):** the repository is now Compass Verify plus the algorithm. Modules this playbook mentions
 > from the old terminal (portfolio.js, evaluate.js, regime.js, the Strategy Lab and Portfolio Lab UI) were removed;
 > they're in git history. Quant v3.1 (`quant31.js`) and the training scripts (`npm run train-quant`, `npm run
@@ -8,8 +14,8 @@
 A long, step-by-step guide to making Compass's trading algorithm (Quant Ensemble v3 and its successors) better,
 written so a person or a Claude Code session can follow it item by item.
 
-Read this together with `docs/SUPER_PROMPT.md`. The super prompt says *when* to work and in what order.
-This playbook says *what* to build, *why*, *how*, *how to test it*, and *how to tell whether it helped*.
+It was first read together with a session plan (`docs/SUPER_PROMPT.md`, since removed) that said *when* to work and in
+what order. This playbook says *what* to build, *why*, *how*, *how to test it*, and *how to tell whether it helped*.
 
 > **Honesty first.** Nothing in this document guarantees that Compass will beat any trader, fund or published
 > strategy. Every idea below is a hypothesis. It earns a place in the live algorithm only by passing the

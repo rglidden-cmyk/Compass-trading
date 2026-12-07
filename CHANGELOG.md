@@ -4,6 +4,24 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Algorithm and research
+
+- **Calendar luck measured (experiment A-001).** On training-era data, the frozen champion run on each of the 21 possible rebalance days ranges from 0.43 to 0.60 Sharpe and from 13.5% to 22.7% worst drawdown. Its own calendar was average on Sharpe and lucky on drawdown. Differences between versions smaller than this are noise.
+- **New challenger: `tranched`.** The champion split into four parts that rebalance on different days, so its results don't hang on the calendar. On the training era it keeps the median Sharpe (0.54) with a smaller worst drawdown (14.8%) and the same turnover. It joins the forward paper record on the next booking day. The champion is unchanged.
+- **Every version compared with calendar luck averaged out (A-002).** Run as four tranches each, 13 of the 16 other versions land within ±0.05 Sharpe of the champion. `slow-only` stands out modestly (+0.09). Only `core-satellite` reaches equal weight's Sharpe, and none is better than luck after counting 18 tries. Training-era data; nothing was changed because of it.
+- **New engine options `phase` and `tranches`**, both off by default.
+- **A promotion rule, fixed before any forward data exists** (`promotion.js`, `npm run paper -- --promote`). Once a year a challenger may replace the champion only if it beats it on unseen days by more than luck explains (corrected for every challenger and every yearly look) without a fall more than 5 points deeper. The rule recommends; a person decides.
+- **Every registered version is pinned by a test.** `test/champion-pin.test.js` fails if a code change alters the output of the champion or any book in the paper record.
+- **New commands:** `npm run timing-luck`; `npm run explore -- --tranches 4`.
+- **The Evidence page explains the promotion rule** in plain words and counts down to the first review.
+
+### Docs
+
+- **[docs/ALGORITHM.md](docs/ALGORITHM.md):** the algorithm's exact rules, frozen settings, every version, all evidence and its known limitations, in one place.
+- **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md):** how an idea is tested and how a challenger could replace the champion.
+- **[docs/research/EXPERIMENTS.md](docs/research/EXPERIMENTS.md):** every pre-registered study and its result.
+- The docs index is grouped by task, and SETUP.md covers deployment, the Actions and what to do when the paper record stops. Stale references to removed files are gone.
+
 ### Readiness (7 Dec 2026)
 - Demo GIF of a check and a 30-trader screen at the top of the README; one-page summary in `docs/ONE_PAGER.md`.
 - Deploy guard: `.vercelignore` now also keeps `research/trials.json`, the Python client and the lockfile out of a

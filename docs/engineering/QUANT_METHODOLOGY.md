@@ -1,20 +1,28 @@
 # Quant methodology: standards and gates
 
-The formulas, strategies, model card and statistics are documented once, in the README (sections "Quant
-methodology" through "Research log and monitoring"). This page holds the **standards every result must meet** and
-the gates that decide what Compass is allowed to claim.
+The champion's rules, settings and evidence are in [ALGORITHM.md](../ALGORITHM.md), and the statistics behind the
+checker are in the README's "The math" section and [VERIFY_METHOD.md](../VERIFY_METHOD.md). This page holds the
+**standards every result must meet**, the gates that decide what Compass is allowed to claim, and the engine's
+optional features with their equations.
 
 ## Non-negotiable standards
 
-1. **No look-ahead.** Signals use data up to the close; fills happen at the next open. ML labels respect
-   `i + h ≤ t`; cross-validation is purged and embargoed. Each is enforced by tests.
+1. **No look-ahead.** Signals use data up to the close. In the single-fund backtester fills happen at the next
+   open; in the portfolio, weights set at a close earn the following day's return. ML labels respect `i + h ≤ t`;
+   cross-validation is purged and embargoed. Each is enforced by tests.
 2. **Costs always on.** Default slippage and commission in backtests and paper trading; break-even cost reported.
 3. **Fair benchmark.** Buy-and-hold enters at the same open with the same cost, on the same dates.
-4. **Out of sample.** The optimizer tunes on 60%, validates on 20% and reports the untouched final 20%. The counsel's
-   strategy poll is weighted on 40–70% of history and judged on the last 30%.
-5. **Multiple testing.** Deflated Sharpe uses the number of trials; the strategy poll uses White's Reality Check.
+4. **Out of sample.** The portfolio's two trained settings were chosen on the first 70% of dates and judged once on
+   the last 30%. Every later idea is judged only on the forward paper record, on days after it was registered
+   ([RESEARCH_PROTOCOL.md](../RESEARCH_PROTOCOL.md)). The single-fund optimizer tunes on 60%, validates on 20% and
+   reports the untouched final 20%.
+5. **Multiple testing.** Deflated Sharpe uses the number of trials; batch checks of several variants use White's Reality Check and
+   Hansen's SPA test; the
+   promotion review uses Holm's correction across challengers and a halving significance level across reviews.
 6. **Uncertainty shown.** Stationary block bootstrap intervals and Newey-West t-statistics accompany headline numbers.
 7. **Provenance shown.** Every result names its data source and adjustment; simulated data is labelled as such.
+8. **Registered output never changes.** Every book in the paper record gives the same output on fixed synthetic
+   prices as when it was registered (`test/champion-pin.test.js`). New behaviour is a new option, off by default.
 
 ## Evidence report on user-supplied returns (EVID)
 
@@ -114,3 +122,24 @@ States per asset from its 12-month return S_t = P_t / P_{t−252} − 1 and 1-mo
   while state k has fewer than 250 observations or e_bull ≤ 0. Recomputed at each rebalance.
 - Each long target is multiplied by m of the asset's current state. Long-only, so the bear state stays near zero
   anyway; the change is in corrections and rebounds.
+
+### Core and satellite (`core: 0.5`)
+
+A share c of capital is held as an equal-weight buy-and-hold core across the funds live at each rebalance; the trend
+book runs on the rest, so each fund's weight is (1 − c) × trend weight + c ÷ (live funds). The overlays size the trend
+sleeve only. Paired with `cash` in the `core-satellite` book.
+
+### Idle cash in T-bills (`cash: bars`)
+
+The uninvested share 1 − gross earns the daily return of the given cash fund's bars (BIL in the paper record) instead
+of 0%. Bars are matched to the portfolio's dates using the latest close known on each date.
+
+### Rebalance phase and tranches (`phase: d`, `tranches: K`; added 7 December 2026, experiment A-001)
+
+- `phase` shifts every rebalance day by d days: the first decision is on day window + d, then every `rebalance` days.
+- `tranches` splits capital into K equal parts with phases round(j × rebalance ÷ K) for j = 0 … K − 1 (0, 5, 11, 16
+  for K = 4 and 21-day rebalancing). Each part pays its own costs. The book's daily return is the average of the
+  parts' returns, and its weights are the average of their weights. It starts on the day every part is invested.
+- Why: a strategy rebalanced on fixed dates carries rebalance timing luck (Hoffstein, Faber & Braun 2020). On the
+  training era the champion's Sharpe ranges 0.43–0.60 across the 21 possible phases. Tranching keeps the average and
+  removes most of the dependence on the calendar.

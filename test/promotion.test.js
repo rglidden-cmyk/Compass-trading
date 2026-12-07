@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PROMOTION_RULE, promotionReview, reviewPoint, isCandidate } from '../promotion.js';
+import { lcg, gauss } from './helpers/synthetic.js';
+
+const trend = (label = 'Challenger: x', opt = {}) => ({ label, kind: 'trend', opt });
+
+/** A paper record of `days` booked days. books: { id: { def, ret(i, champRet) } }; the champion's returns are seeded noise. */
+function record(days, books, { seed = 3, dip = null } = {}) {
+  const r = lcg(seed), champ = [];
+  for (let i = 0; i <= days; i++) champ.push(i === 0 ? 0 : dip && i >= dip[0] && i < dip[1] ? -0.005 : 0.0002 + 0.006 * gauss(r));
+  const defs = { champion: trend('Champion'), ...Object.fromEntries(Object.entries(books).map(([id, b]) => [id, b.def])) };
+  const entries = champ.map((c, i) => ({
+    date: `d${String(i).padStart(4, '0')}`,
+    books: { champion: { ret: c }, ...Object.fromEntries(Object.entries(books).map(([id, b]) => [id, { ret: i === 0 ? 0 : b.ret(i, c) }])) },
+  }));
+  return { books: defs, entries };
+}
+
+test('promotion: reviews are once a trading year, each with a smaller share of the error budget', () => {
+  assert.deepEqual(reviewPoint(0), { review: 0, cutDays: 0, alpha: null, nextAt: 252 });
+  assert.equal(reviewPoint(251).review, 0);
+  assert.deepEqual(reviewPoint(252), { review: 1, cutDays: 252, alpha: 0.025, nextAt: 504 });
+  assert.equal(reviewPoint(600).alpha, 0.0125);
+  // Across every review ever made, the budget never exceeds α.
+  let spent = 0; for (let k = 1; k < 60; k++) spent += reviewPoint(252 * k).alpha;
+  assert.ok(spent <= PROMOTION_RULE.alpha);
+});
+
+test('promotion: no review before a year of forward days', () => {
+  const rec = record(200, { better: { def: trend(), ret: (i, c) => c + 0.002 } });
+  const out = promotionReview(rec);
+  assert.equal(out.review, 0); assert.equal(out.promote, null); assert.match(out.reason, /No review yet/);
+});
+
+test('promotion: a clearly better challenger qualifies; a copy of the champion does not', () => {
+  const rec = record(260, { better: { def: trend(), ret: (i, c) => c + 0.0015 }, same: { def: trend(), ret: (i, c) => c } });
+  const out = promotionReview(rec);
+  assert.equal(out.review, 1); assert.equal(out.promote, 'better');
+  const same = out.rows.find((x) => x.id === 'same');
+  assert.equal(same.qualifies, false);
+  assert.equal(out.rows.find((x) => x.id === 'better').days, 252, 'review 1 only sees the first 252 days');
+});
+
+test('promotion: a review gives the same answer however long after its cut it is run', () => {
+  // The challenger is only better after day 252: review 1 must not see it, whenever it runs.
+  const books = { late: { def: trend(), ret: (i, c) => (i > 252 ? c + 0.004 : c - 0.0001) } };
+  const at252 = promotionReview(record(252, books)), at500 = promotionReview(record(500, books));
+  assert.deepEqual(at500.rows, at252.rows); assert.equal(at500.promote, null);
+  assert.equal(promotionReview(record(504, books)).review, 2);
+});
+
+test('promotion: the drawdown guard and the Compass Verify verdict can each block a challenger', () => {
+  // Three times the champion's moves plus a steady extra return: a higher Sharpe, but a far deeper fall in the dip.
+  const books = { geared: { def: trend(), ret: (i, c) => 3 * c + 0.002 } };
+  const out = promotionReview(record(260, books, { dip: [100, 125] }));
+  const g = out.rows.find((x) => x.id === 'geared');
+  assert.ok(g.sharpe > g.champSharpe && g.maxDD > g.champMaxDD + 0.05);
+  assert.equal(g.qualifies, false); assert.match(g.why, /drawdown/);
+  const v = promotionReview(record(260, { better: { def: trend(), ret: (i, c) => c + 0.0015 } }), { verdicts: { better: 'Likely overfit' } });
+  assert.equal(v.promote, null); assert.match(v.rows[0].why, /Likely overfit/);
+});
+
+test('promotion: benchmarks, ablations and books allowed to borrow are never candidates', () => {
+  assert.equal(isCandidate('champion', trend()), false);
+  assert.equal(isCandidate('spy', { kind: 'fixed', label: 'Benchmark: SPY' }), false);
+  assert.equal(isCandidate('no-overlay', trend('Ablation: without the risk overlay')), false);
+  assert.equal(isCandidate('aggressive', trend('Aggressive', { maxGross: 2 })), false);
+  assert.equal(isCandidate('tranched', trend('Challenger: tranched', { tranches: 4 })), true);
+  const out = promotionReview(record(260, { aggressive: { def: trend('Aggressive', { maxGross: 2 }), ret: (i, c) => c + 0.01 } }));
+  assert.equal(out.rows.length, 0); assert.equal(out.promote, null);
+});
+
+test('promotion: Holm correction across challengers; the strongest qualifying one is named', () => {
+  const books = { a: { def: trend(), ret: (i, c) => c + 0.0010 }, b: { def: trend(), ret: (i, c) => c + 0.0016 } };
+  const out = promotionReview(record(260, books));
+  for (const r of out.rows) assert.ok(r.pHolm >= r.p);
+  assert.equal(out.promote, 'b');
+});

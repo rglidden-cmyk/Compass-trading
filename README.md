@@ -258,6 +258,23 @@ estate and all 11 S&P sectors), built from published research:
    Barroso & Santa-Clara 2015).
 4. **Costs, caps and a no-trade buffer**, so small changes don't trigger trades.
 
+The exact rules, the frozen settings, all evidence and the known limitations are in
+**[docs/ALGORITHM.md](docs/ALGORITHM.md)**. How ideas are tested and how a challenger could replace the champion is
+in **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md)**.
+
+**What the latest studies found** ([EXPERIMENTS.md](docs/research/EXPERIMENTS.md), training-era data only):
+
+- **Calendar luck is large.** The same champion run on each of the 21 possible rebalance days ranges from 0.43 to
+  0.60 Sharpe and from 13.5% to 22.7% worst drawdown (A-001). Differences between versions smaller than that are
+  noise. The `tranched` challenger, which spreads the champion over four rebalance days, removes most of this
+  dependence.
+- **With that luck averaged out, the versions sit close together** (A-002). Thirteen of sixteen are within ±0.05
+  Sharpe of the champion, and only the half buy-and-hold `core-satellite` matches equal weight. None is better than
+  luck after counting every try.
+- **The promotion rule is fixed before the evidence exists.** Once a year, a challenger may replace the champion only
+  if it beats it on unseen days by a test corrected for every challenger and every review, without a deeper fall
+  ([promotion.js](promotion.js)).
+
 ### The forward paper record
 
 New ideas are **pre-registered challengers**, paper-traded beside the frozen champion on days nobody has seen. A
@@ -265,7 +282,7 @@ GitHub Action books every weekday after the US close and commits the result, so 
 never trades and never stores prices.
 
 <details>
-<summary><b>All 20 books, and what the cross-market check said about each</b></summary>
+<summary><b>All 21 books, and what the cross-market check said about each</b></summary>
 
 | Book | What it tests | Cross-market Sharpe |
 | --- | --- | --- |
@@ -287,6 +304,7 @@ never trades and never stores prices.
 | Advanced | Kalman + ERC + ES together | 0.37 |
 | Aggressive | Up to 2× gross, financing charged | 0.28 |
 | Core and satellite | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (added 4 Dec 2026) | not run (registered after the check) |
+| Tranched | The champion on four rebalance calendars at once (added 7 Dec 2026, A-001) | not run (registered after the check) |
 | 60/40, SPY | Benchmarks | — |
 
 Equal weight of the 25 cross-market funds: 0.47. After correcting for 17 tries, no version was a proven winner. The
@@ -301,7 +319,9 @@ cross-market universe was fixed before anything ran on it ([universe-crosscheck.
 | `npm run portfolio` | Train on the first 70% of dates, judge once on the last 30% |
 | `npm run backcast` | One-shot test on the years before the training data (Tiingo) |
 | `npm run crosscheck` | One-shot test of every version on 25 never-used funds (Tiingo) |
-| `npm run paper` | Forward paper record; `--check` verifies the chain, `--report` judges each book, `--live` gives an intraday look |
+| `npm run paper` | Forward paper record; `--check` verifies the chain, `--report` judges each book, `--promote` runs the yearly promotion review, `--live` gives an intraday look |
+| `npm run explore` | Every version on training-era data (to 2023), judged against equal weight; `--tranches 4` averages out calendar luck (Tiingo) |
+| `npm run timing-luck` | The champion on all 21 rebalance calendars (Tiingo) |
 | `npm run robustness` | Plateau or spike? 36 nearby settings, training dates only |
 | `npm run zoo` | 15 textbook strategies judged by Compass Verify (`--long` for Tiingo history) |
 | `npm run data` | Coverage, gaps and bad prints; Alpaca vs Tiingo cross-check |
@@ -362,10 +382,10 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Area | State |
 | --- | --- |
-| Platform (website, API, Python) | Working beta: six pages; 115 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
-| Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running |
+| Platform (website, API, Python) | Working beta: six pages; 124 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
+| Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running; promotion rule fixed |
 | Customers | Discovery stage, no paying customers yet |
-| Deployment | Runs locally, not publicly deployed |
+| Deployment | Public on Vercel; every merge to `main` deploys |
 
 <details>
 <summary><b>Repository map and tests</b></summary>
@@ -377,6 +397,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |
 | `quant.js`, `quant31.js`, `portfolio-trend.js` | The algorithm |
+| `promotion.js` | The rule for when a challenger may replace the champion |
 | `strategies.js`, `league.js` | Backtester, textbook strategies, Quant League |
 | `scripts/` | Research, paper-record and data commands |
 | `research/` | Universes, trials ledger, one-shot test records, paper record |
@@ -392,10 +413,13 @@ npm run test:ui   # browser tests with Playwright: every page, the checker, and 
 
 | Doc | What's in it |
 | --- | --- |
+| [ALGORITHM.md](docs/ALGORITHM.md) | **The algorithm:** exact rules, frozen settings, every version, all evidence, known limitations |
+| [RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md) · [EXPERIMENTS.md](docs/research/EXPERIMENTS.md) | How ideas are tested and promoted; every pre-registered study and its result |
 | [VERIFY_METHOD.md](docs/VERIFY_METHOD.md) | How verdicts and the skill score are computed |
 | [QUANT_METHODOLOGY.md](docs/engineering/QUANT_METHODOLOGY.md) | The algorithm's equations |
 | [LITERATURE.md](docs/research/LITERATURE.md) · [ROADMAP.md](docs/research/ROADMAP.md) | The research behind Compass, and what's next |
 | [ALGO_IMPROVEMENT_PLAYBOOK.md](docs/ALGO_IMPROVEMENT_PLAYBOOK.md) | Improving an algorithm without fooling yourself |
+| [SETUP.md](SETUP.md) · [docs/README.md](docs/README.md) | Keys, commands, deployment; the full docs index |
 | [PROGRESS.md](docs/PROGRESS.md) · [CHANGELOG.md](CHANGELOG.md) | What's done and what changed |
 | [SECURITY.md](SECURITY.md) | Keys, data handling and reporting a problem |
 | [startup/](docs/startup/) · [OUTREACH_UNIVERSITIES.md](docs/customers/OUTREACH_UNIVERSITIES.md) | YC draft, discovery, pricing, legal; university outreach |
