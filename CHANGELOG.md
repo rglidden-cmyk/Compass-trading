@@ -4,6 +4,23 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Algorithm and research
+
+- **Calendar luck measured (experiment A-001).** On training-era data, the frozen champion run on each of the 21 possible rebalance days ranges from 0.43 to 0.60 Sharpe and from 13.5% to 22.7% worst drawdown. Its own calendar was average on Sharpe and lucky on drawdown. Differences between versions smaller than this are noise.
+- **New challenger: `tranched`.** The champion split into four parts that rebalance on different days, so its results don't hang on the calendar. On the training era it keeps the median Sharpe (0.54) with a smaller worst drawdown (14.8%) and the same turnover. It joins the forward paper record on the next booking day. The champion is unchanged.
+- **New engine options `phase` and `tranches`**, both off by default.
+- **A promotion rule, fixed before any forward data exists** (`promotion.js`, `npm run paper -- --promote`). Once a year a challenger may replace the champion only if it beats it on unseen days by more than luck explains (corrected for every challenger and every yearly look) without a fall more than 5 points deeper. The rule recommends; a person decides.
+- **Every registered version is pinned by a test.** `test/champion-pin.test.js` fails if a code change alters the output of the champion or any book in the paper record.
+- **New commands:** `npm run timing-luck`; `npm run explore -- --tranches 4`.
+- **The Evidence page explains the promotion rule** in plain words and counts down to the first review.
+
+### Docs
+
+- **[docs/ALGORITHM.md](docs/ALGORITHM.md):** the algorithm's exact rules, frozen settings, every version, all evidence and its known limitations, in one place.
+- **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md):** how an idea is tested and how a challenger could replace the champion.
+- **[docs/research/EXPERIMENTS.md](docs/research/EXPERIMENTS.md):** every pre-registered study and its result.
+- The docs index is grouped by task, and SETUP.md covers deployment, the Actions and what to do when the paper record stops. Stale references to removed files are gone.
+
 ### Site: card animations
 
 - **Cards follow the pointer smoothly.** The lean toward the pointer used to trail it by almost a second on the home page's feature and case cards (their scroll-in fade was also animating every tilt), and snapped on the "how it works" steps. Tilt, lift and light are now eased every frame, so a card follows the pointer closely, then settles back flat when the pointer leaves.

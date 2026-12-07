@@ -4,6 +4,30 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-07: calendar luck, a tranched challenger, the promotion rule, and the algorithm documented
+
+- Research now runs under [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md): every real-data study is pre-registered in
+  [research/EXPERIMENTS.md](research/EXPERIMENTS.md) and committed before it runs. Training era only (to 2023-12-31).
+- A-001 (REAL DATA, Tiingo, 25 funds, 1996-02-26 to 2023-12-29): the champion on its 21 possible rebalance calendars
+  ranges 0.43–0.60 Sharpe and 13.5–22.7% worst drawdown; its own calendar is average on Sharpe (0.55 vs median 0.54)
+  and lucky on drawdown (15.6% vs median 17.1%). Tranched into 4 calendars: Sharpe 0.54, worst drawdown 14.8%, same
+  turnover. All five expectations met. New late book `tranched` (engine options `phase` and `tranches`, off by default).
+- A-002: _pending_.
+- Promotion rule `promote-1` declared in `promotion.js` before the record had any forward day: yearly review (every 252
+  booked days), paired bootstrap of the Sharpe difference with Holm across candidates and α halving per review
+  (2.5%, 1.25%, …), at most 5 points more drawdown, no "Data problem"/"Likely overfit" verdict. It recommends; a person
+  decides. `npm run paper -- --promote`. The Evidence page explains it in plain words.
+- `test/champion-pin.test.js` pins the output of the champion and all 17 other trend books on synthetic prices. The 17
+  that existed before today give the same fingerprints on the 2026-12-06 code (fa52ce9): the champion is unchanged.
+- Docs: new [ALGORITHM.md](ALGORITHM.md) (exact rules, settings, every book, all evidence, limitations); docs index
+  regrouped; SETUP.md refreshed.
+- Found: the paper record fetches a rolling ten-year window, so from about late 2028 its data start, and with it every
+  book's rebalance calendar, will slide daily. Not urgent; documented in ALGORITHM.md section 9; fix before then by
+  pinning the booking's start date.
+- Blocked: the paper record has one entry (2026-12-03). The Action's Alpaca keys are rejected; the owner needs to
+  regenerate them on alpaca.markets and update the `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` repository secrets.
+- Running scripts in a proxied sandbox needs `NODE_USE_ENV_PROXY=1` (Node's fetch ignores `HTTPS_PROXY` otherwise).
+
 ## 2026-12-05: first real-data look at every version (training era only), public site
 
 - Site: deployed on Vercel (project `compass-trading`, team UPREP Hacks), public. Engraved verdict dial, zoo chart,
