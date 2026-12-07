@@ -59,7 +59,22 @@ with sync_playwright() as p:
     # The money logbook: eleven drawn plates; the strip slides sideways as the page scrolls and heads turn to the mouse.
     assert len(page.query_selector_all("#eras .plate")) == 11, "logbook should have 11 plates"
     assert len(page.query_selector_all("#eras .plate svg[role=img][aria-label]")) == 11, "every drawing needs a label"
+    # Plates run in date order (2009 before 2015), and the 2015 price screens draw their peach lines.
+    years = page.evaluate("[...document.querySelectorAll('#eras .plate-y')].map(p => p.textContent)")
+    nums = [-600 if 'BCE' in y else 1020 if y == '1020s' else 9999 if y == 'Today' else int(y) for y in years]
+    assert nums == sorted(nums), f"logbook plates out of date order: {years}"
+    assert page.query_selector_all("#eras .plate:nth-of-type(9) path[stroke='#E8774F']"), "2015 screens lost their price lines"
     page.evaluate("document.querySelector('#eras').scrollIntoView()"); page.wait_for_timeout(600)
+    # The bar under the strip has a tick per plate; the ticks lit up are the plates whose centres are on screen.
+    assert len(page.query_selector_all("#erasBar b")) == 11, "bar needs one tick per plate"
+    page.evaluate("scrollBy({top: innerHeight * 0.8, behavior: 'instant'})"); page.wait_for_timeout(500)
+    lit = page.evaluate("[...document.querySelectorAll('#erasBar b')].map(b => b.classList.contains('on'))")
+    seen = page.evaluate("""[...document.querySelectorAll('#eras .plate')].map(p => { const r = p.getBoundingClientRect(),
+        t = document.getElementById('erasTrack').getBoundingClientRect(), c = r.left + r.width / 2,
+        pin = document.getElementById('eras').classList.contains('pin');
+        return pin ? c >= 0 && c <= innerWidth : c >= t.left && c <= t.right; })""")
+    assert lit == seen, f"bar ticks {lit} do not match plates on screen {seen}"
+    page.evaluate("document.querySelector('#eras').scrollIntoView({behavior: 'instant'})"); page.wait_for_timeout(600)
     if page.evaluate("document.querySelector('#eras').classList.contains('pin')"):
         x1 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
         page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(600)

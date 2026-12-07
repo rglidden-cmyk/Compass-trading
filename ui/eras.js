@@ -7,7 +7,7 @@
 const INK = '#1d1a16', PAPER = '#F6F0E2', BLUE = '#3567a0', PEACH = '#E8774F', GOLD = '#D9A441', GREEN = '#7d9a6a', DARK = '#2b2622';
 const f1 = (v) => Math.round(v * 10) / 10;
 
-const ln = (d, w = 1.7, extra = '') => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+const ln = (d, w = 1.7, c = INK) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 /** A filled shape printed in two passes: colour nudged off the ink outline. */
 const print = (d, c, w = 1.6) => `<path d="${d}" fill="${c}" transform="translate(2.4 2)"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
 const solid = (d, c, w = 1.6) => `<path d="${d}" fill="${c}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>`;
@@ -99,13 +99,14 @@ const ERAS = [
   },
   {
     year: '1792', place: 'Wall Street, New York', title: 'A deal under a tree',
-    body: 'Twenty-four brokers sign the Buttonwood Agreement, setting common rules for trading. It is the start of what became the New York Stock Exchange.',
-    alt: 'Drawing: two brokers in three-cornered hats shake hands beneath a buttonwood tree.',
-    draw: () => ground()
-      + solid('M124 172q4 -40 1 -84l10 0q-3 44 3 84z', '#8a6a4a', 1.4) + ln('M130 104l-14 -14M131 96l16 -16', 1.6)
-      + `<g class="act-sway" style="transform-box:fill-box;transform-origin:50% 100%">${print('M80 76q-8 -26 18 -32q4 -24 32 -20q22 -14 40 6q26 0 22 26q14 18 -8 30q-10 14 -34 8q-20 10 -40 -2q-26 4 -30 -16z', GREEN)}</g>`
-      + person({ x: 92, coat: BLUE, hat: 'tricorn', arms: [[-14, -64, -10, -50], Object.assign([22, -72, 38, -70], { act: 'act-shake' })] })
-      + person({ x: 168, f: -1, coat: PEACH, hat: 'tricorn', arms: [[-14, -64, -10, -50], Object.assign([22, -72, 38, -70], { act: 'act-shake' })] }),
+    body: 'Twenty-four brokers sign the Buttonwood Agreement, the first common rules for trading shares in New York. It is the start of the New York Stock Exchange.',
+    alt: 'Drawing: two brokers in three-cornered hats shake hands in the shade of a buttonwood tree, a signed sheet on the ground between them.',
+    draw: () => solid('M196 172q4 -40 1 -84l10 0q-3 44 3 84z', '#8a6a4a', 1.4) + ln('M202 104l-14 -14M203 96l16 -16', 1.6)
+      + `<g class="act-sway" style="transform-box:fill-box;transform-origin:50% 100%">${print('M156 82q-8 -24 16 -30q4 -22 30 -18q20 -12 36 6q22 2 18 24q12 16 -8 26q-10 12 -30 6q-18 8 -36 -2q-22 2 -26 -12z', GREEN)}</g>`
+      + ground()
+      + `<g transform="rotate(-6 122 168)">${solid('M110 164h24v8h-24z', PAPER, 1.1)}${ln('M114 167h14', 0.9)}</g>`
+      + person({ x: 82, coat: BLUE, hat: 'tricorn', arms: [[-14, -64, -10, -50], Object.assign([22, -72, 38, -70], { act: 'act-shake' })] })
+      + person({ x: 158, f: -1, coat: PEACH, hat: 'tricorn', arms: [[-14, -64, -10, -50], Object.assign([22, -72, 38, -70], { act: 'act-shake' })] }),
   },
   {
     year: '1867', place: 'New York', title: 'Prices on paper tape',
@@ -137,22 +138,23 @@ const ERAS = [
       + person({ x: 74, sit: true, coat: BLUE, hat: 'cap', arms: [[18, -56, 66, -50], Object.assign([22, -62, 72, -52], { act: 'act-type' })] }),
   },
   {
-    year: '2015', place: 'Chicago', title: 'The pits go quiet',
-    body: 'Traders once shouted and used hand signals on crowded floors. As orders moved to screens and code, Chicago closed most of its futures pits.',
-    alt: 'Drawing: a trader in a bright jacket signals with a raised hand while another shouts behind; screens line the wall above.',
-    draw: () => [26, 82, 138, 194].map((x) => solid(`M${x} 18h44v26h-44z`, DARK, 1.2) + ln(`M${x + 6} 34l8 -6l8 4l8 -9l8 3`, 1.4, ` stroke="${PEACH}"`)).join('')
-      + ln('M10 172q120 -26 240 0M24 160q106 -22 212 0', 1.1)
-      + person({ x: 186, f: -1, s: 0.78, y: 160, coat: BLUE, arms: [Object.assign([-18, -110, -12, -128], { act: 'act-wave' }), Object.assign([18, -112, 16, -130], { act: 'act-wave2' })] })
-      + person({ x: 102, coat: PEACH, under: solid('M3 -78h8v10h-8z', PAPER, 1), arms: [[16, -64, 28, -70], Object.assign([24, -110, 30, -130], { act: 'act-signal', hold: ln('M-2 -4v-6M1 -5v-7M4 -4v-6', 1.6) })] }),
-  },
-  {
     year: '2009', place: 'Online', title: 'Money on a shared ledger',
-    body: 'Bitcoin starts running: a currency where a public chain of records, not a bank, keeps track of who owns what.',
+    body: 'Bitcoin goes live: a currency where a public chain of records, kept by thousands of computers instead of a bank, tracks who owns what.',
     alt: 'Drawing: a person in a hoodie works at a laptop while a chain of linked blocks rises out of the screen.',
     draw: () => ground() + ln('M96 124h70M104 124v48M158 124v48M48 172V104M48 134h26M74 134V172', 1.8)
       + solid('M118 122l6 -30h34l-4 30z', '#cfc6b2', 1.3) + ln('M108 122h52', 2.2)
-      + `<g class="blocks">${[[166, 86], [190, 66], [214, 46], [236, 28]].map(([x, y], i) => (i ? ln(`M${x - 13} ${y + 13}L${x - 5} ${y + 5}`, 1.4) : '') + `<rect class="blk" x="${x - 9}" y="${y - 9}" width="18" height="18" fill="${i === 3 ? PEACH : PAPER}" stroke="${INK}" stroke-width="1.4" transform="rotate(${(i % 2 ? 6 : -5)} ${x} ${y})"/>`).join('')}</g>`
+      + `<g class="blocks">${ln('M150 96C160 84 168 80 178 80M194 72L202 64M218 56L226 48', 1.6)}${[[186, 76], [210, 60], [234, 44]].map(([x, y], i) => `<rect class="blk" x="${x - 9}" y="${y - 9}" width="18" height="18" fill="${i === 2 ? PEACH : PAPER}" stroke="${INK}" stroke-width="1.4" transform="rotate(${(i % 2 ? 6 : -5)} ${x} ${y})"/>` + ln(`M${x - 5} ${y - 2}h10M${x - 5} ${y + 3}h7`, 0.9)).join('')}</g>`
       + person({ x: 62, sit: true, coat: DARK, hat: 'hood', arms: [[18, -56, 52, -50], Object.assign([22, -62, 58, -52], { act: 'act-type' })] }),
+  },
+  {
+    year: '2015', place: 'Chicago', title: 'The pits go quiet',
+    body: 'Traders once packed the trading floor, shouting and signalling orders by hand. With most orders now sent by computer, Chicago closes most of its futures pits.',
+    alt: 'Drawing: a trader in a bright jacket signals with a raised hand while another waves behind; price screens line the wall above the pit.',
+    draw: () => [[34, 'M4 20l7 -5l6 3l7 -8l8 4l6 -6'], [90, 'M4 10l7 6l6 -3l7 5l8 -2l6 4'], [146, 'M4 18l6 -2l7 -7l7 4l8 -6l6 1'], [202, 'M4 14l7 3l6 -6l7 2l8 5l6 -3']]
+      .map(([x, d]) => `<g transform="translate(${x} 24)">${solid('M0 0h46v28h-46z', DARK, 1.3)}${ln(d, 1.6, PEACH)}</g>`).join('')
+      + ln('M12 172q118 -22 236 0M30 158q100 -16 200 0', 1.1)
+      + person({ x: 188, f: -1, s: 0.8, y: 160, coat: BLUE, arms: [Object.assign([-16, -104, -10, -122], { act: 'act-wave' }), Object.assign([18, -106, 14, -124], { act: 'act-wave2' })] })
+      + person({ x: 100, coat: PEACH, under: solid('M3 -78h8v10h-8z', PAPER, 1), arms: [[16, -64, 28, -70], Object.assign([24, -98, 30, -114], { act: 'act-signal', hold: ln('M-2 -4v-6M1 -5v-7M4 -4v-6', 1.6) })] }),
   },
   {
     year: '2016', place: 'India', title: 'Pay by scanning a code',
@@ -201,6 +203,19 @@ export function mountEras(calm) {
   const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
   const wide = () => window.innerWidth >= 900 && window.innerHeight >= 560 && !calm();
   let travel = 0, pinned = false;
+  // The bar under the strip is a small map of it: one tick per plate, and a window that covers the plates on screen.
+  const plates = [...track.querySelectorAll('.plate')], rail = bar?.querySelector('i');
+  let ticks = [], span = { x: 0, w: 1 };
+  if (rail) {
+    rail.insertAdjacentHTML('beforeend', '<u></u>' + plates.map(() => '<b></b>').join(''));
+    ticks = [...rail.querySelectorAll('b')];
+  }
+  const measure = () => {
+    if (!plates.length) return;
+    const a = plates[0].getBoundingClientRect(), z = plates[plates.length - 1].getBoundingClientRect();
+    span = { x: a.left, w: Math.max(1, z.right - a.left) };
+    plates.forEach((pl, i) => { const r = pl.getBoundingClientRect(); ticks[i]?.style.setProperty('--x', ((r.left + r.width / 2 - span.x) / span.w).toFixed(4)); });
+  };
 
   const layout = () => {
     pinned = wide();
@@ -209,6 +224,7 @@ export function mountEras(calm) {
     if (pinned) { travel = Math.max(0, track.scrollWidth - window.innerWidth); sec.style.height = `${Math.round(travel / 0.94) + window.innerHeight}px`; }
     else { travel = 0; sec.style.height = ''; }
     track.tabIndex = pinned ? -1 : 0;
+    measure();
     move();
   };
   const progress = () => {
@@ -219,7 +235,13 @@ export function mountEras(calm) {
   const move = () => {
     const p = progress();
     if (pinned) track.style.transform = `translate3d(${f1(-p * travel)}px,0,0)`;
-    if (bar) bar.style.setProperty('--p', p.toFixed(4));
+    if (!bar || !plates.length) return;
+    // Where the visible part of the strip sits, as a share of the first plate's left edge to the last plate's right.
+    const first = plates[0].getBoundingClientRect().left, tr = track.getBoundingClientRect();
+    const L = pinned ? 0 : tr.left, R = pinned ? window.innerWidth : tr.right;
+    const a = Math.max(0, Math.min(1, (L - first) / span.w)), b = Math.max(a, Math.min(1, (R - first) / span.w));
+    bar.style.setProperty('--a', a.toFixed(4)); bar.style.setProperty('--b', b.toFixed(4));
+    ticks.forEach((t) => { const x = Number(t.style.getPropertyValue('--x')); t.classList.toggle('on', x >= a && x <= b); });
   };
   let raf = 0; const kick = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; move(); }); };
   window.addEventListener('scroll', kick, { passive: true });

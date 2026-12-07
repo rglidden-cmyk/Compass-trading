@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Home: the "Money keeps changing shape" logbook
+
+- **The plates run in date order.** 2009 (Bitcoin) now comes before 2015 (Chicago's pits).
+- **The 2015 drawing's price screens show their charts.** They used to print as plain black boxes, cut off at the top of the plate.
+- **The bar under the strip is a map of it.** It has one dot per plate, and a highlighted window over the plates on screen, so it lines up with what you see at any screen width. It used to be a single dot that sat far from the plates you were looking at on wide screens.
+- **Cleaner drawings:** the 1792 brokers shake hands beside the buttonwood tree rather than through its trunk, and the 2009 chain of blocks rises from the laptop instead of floating off the corner.
+- **Clearer copy** for 1792, 2009 and 2015.
+- **Test:** plates must be in date order, the 2015 screens must draw their lines, and the bar's lit dots must match the plates on screen.
+
 ### App: header and search
 
 - **The prices chip in the header never reads as a bare "off".** On 1280px laptops it now says "Live prices off" in full; it used to cut the label at exactly that width. Tablets show "Prices off". Hover still explains why.
