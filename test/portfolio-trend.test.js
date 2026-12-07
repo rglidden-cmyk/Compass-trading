@@ -185,3 +185,30 @@ test('core and satellite: off changes nothing; on holds the equal-weight core pl
   const cut = 1900, pre = trendPortfolio(Object.fromEntries(ids.map((k) => [k, s[k].slice(0, cut)])), { volTarget: 0.1, core: 0.5 });
   for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], c.weights[t]);
 });
+
+test('rebalance tranching: off changes nothing; on averages phase-shifted copies of the same book', () => {
+  const s = universe(5), opt = { volTarget: 0.1 };
+  const base = trendPortfolio(s, opt);
+  assert.deepEqual(trendPortfolio(s, { ...opt, tranches: 1 }).curve, base.curve);
+  assert.deepEqual(trendPortfolio(s, { ...opt, phase: 0 }).weights, base.weights);
+  const tr = trendPortfolio(s, { ...opt, tranches: 4 });
+  assert.equal(tr.tranches, 4);
+  const subs = [0, 5, 11, 16].map((phase) => trendPortfolio(s, { ...opt, phase }));
+  assert.deepEqual(subs[0].curve, base.curve, 'the first tranche is the untranched book');
+  assert.equal(tr.start, Math.max(...subs.map((x) => x.start)));
+  assert.equal(subs[1].start, base.start + 5, 'a phase shifts the first decision day');
+  for (let t = tr.start + 1; t < tr.curve.length; t++) {
+    const want = subs.reduce((a, x) => a + x.curve[t] / x.curve[t - 1] - 1, 0) / 4;
+    assert.ok(Math.abs(tr.curve[t] / tr.curve[t - 1] - 1 - want) < 1e-12, `return t=${t}`);
+    for (const id of Object.keys(s)) {
+      const w = subs.reduce((a, x) => a + (x.weights[t][id] ?? 0), 0) / 4;
+      assert.ok(Math.abs(tr.weights[t][id] - w) < 1e-12 && tr.weights[t][id] <= 0.25 + 1e-12);
+    }
+  }
+  // Rebalances are spread over the cycle: the combined weights change on more distinct days than one tranche's do.
+  const changes = (r) => r.weights.filter((w, t) => t > r.start && JSON.stringify(w) !== JSON.stringify(r.weights[t - 1])).length;
+  assert.ok(changes(tr) > 2 * changes(base), `${changes(tr)} vs ${changes(base)}`);
+  // No look-ahead: weights on a prefix equal the full run.
+  const cut = 1900, pre = trendPortfolio(Object.fromEntries(Object.keys(s).map((k) => [k, s[k].slice(0, cut)])), { ...opt, tranches: 4 });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], tr.weights[t]);
+});

@@ -57,11 +57,13 @@ function corrMatrix(R, ids, from, to) {
 /**
  * series: { SYM: bars }. Options: model (quantModel31 params), volTarget (portfolio, default 0.12), assetVolTarget
  * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756),
- * core (0 = off; a share of capital held as an equal-weight core, the rest in the trend book).
+ * core (0 = off; a share of capital held as an equal-weight core, the rest in the trend book), phase (0: shifts the
+ * rebalance days by this many days) and tranches (1 = off; see tranchedPortfolio).
  */
 const MODEL_CACHE = new WeakMap();
 
 export function trendPortfolio(series, opt = {}) {
+  if (opt.tranches > 1) return tranchedPortfolio(series, opt);
   const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, xsTilt: 0, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
   // Carry filter (option): p.carry = { id: [{ t, carry }] } from etfCarry. Matched to dates using the latest value
@@ -107,6 +109,8 @@ export function trendPortfolio(series, opt = {}) {
   };
   let regimeM = [1, 1, 1, 1];
 
+  // Rebalance-day offset (option, default 0): the first decision is on day window + phase, then every `rebalance` days.
+  const ph = Math.max(0, Math.floor(p.phase || 0));
   const weights = new Array(T).fill(null);
   let w = Object.fromEntries(ids.map((id) => [id, 0]));
   let inst = null, lastFit = -Infinity;
@@ -127,7 +131,7 @@ export function trendPortfolio(series, opt = {}) {
     // Regime statistics: add yesterday's state → today's (vol-normalised) return, now that today's return is known.
     if (RS && t > 0) for (const id of ids) { const st = regimeState(id, t - 1), v = zVol[id][t - 1]; if (st != null && v > 0 && R[id][t] != null) { const z = R[id][t] / v; RS[st].n++; RS[st].s += z; RS[st].q += z * z; } }
     // 2. decide new weights at today's close (monthly), using data up to t only
-    if (t >= p.window && (t - p.window) % p.rebalance === 0) {
+    if (t >= p.window + ph && (t - p.window - ph) % p.rebalance === 0) {
       if (RS) regimeM = regimeMult();
       const live = ids.filter((id) => target(id, t) != null);
       if (live.length) {
@@ -210,6 +214,31 @@ export function trendPortfolio(series, opt = {}) {
   const rets = []; for (let t = s + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
   const years = Math.max(1e-9, (T - 1 - s) / YEAR);
   return { dates, ids, curve, weights, start: s, turnoverPerYear: traded / years, metrics: summarize(rets) };
+}
+
+/**
+ * Rebalance tranching (Hoffstein, Faber & Braun 2020, "Rebalance Timing Luck"). A book that trades every 21 days on
+ * fixed dates can look better or worse purely because of which days those are. Here the capital is split into
+ * `tranches` equal parts that run the same strategy with rebalance days spread evenly over the cycle (offsets
+ * round(j × rebalance / tranches)), and the parts are combined every day. Same signals, same settings, same average
+ * exposure; only the dependence on the calendar is removed. The book counts from the day every tranche is invested.
+ * Accounting matches trendPortfolio: each tranche pays its own trading costs, and the combined weights are the average
+ * of the tranches' weights (so the combined daily return is the average of the tranches' daily returns).
+ */
+export function tranchedPortfolio(series, opt = {}) {
+  const reb = opt.rebalance ?? 21, k = Math.max(1, Math.min(reb, Math.floor(opt.tranches || 1)));
+  const subs = Array.from({ length: k }, (_, j) => trendPortfolio(series, { ...opt, tranches: 1, phase: (opt.phase || 0) + Math.round((j * reb) / k) }));
+  const { dates, ids } = subs[0], T = dates.length;
+  const start = Math.max(...subs.map((s) => s.start));
+  const curve = new Array(T).fill(1), weights = new Array(T).fill(null);
+  let eq = 1;
+  for (let t = 0; t < T; t++) {
+    if (t > start) { let r = 0; for (const s of subs) r += s.curve[t] / s.curve[t - 1] - 1; eq *= 1 + r / k; }
+    curve[t] = eq;
+    weights[t] = Object.fromEntries(ids.map((id) => [id, subs.reduce((a, s) => a + (s.weights[t]?.[id] ?? 0), 0) / k]));
+  }
+  const rets = []; for (let t = start + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
+  return { dates, ids, curve, weights, start, tranches: k, turnoverPerYear: subs.reduce((a, s) => a + s.turnoverPerYear, 0) / k, metrics: summarize(rets) };
 }
 
 /**

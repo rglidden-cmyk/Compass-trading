@@ -21,7 +21,8 @@
     "backcast": "node scripts/backcast.mjs",
     "zoo": "node scripts/zoo.mjs",
     "crosscheck": "node scripts/crosscheck.mjs",
-    "explore": "node scripts/explore.mjs"
+    "explore": "node scripts/explore.mjs",
+    "timing-luck": "node scripts/timing-luck.mjs"
   },
   "engines": {
     "node": ">=22"
