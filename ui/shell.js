@@ -22,7 +22,7 @@ const ICON = {
 
 // ---------- settings (stored in this browser only) ----------
 const SKEY = 'compass-settings-v1';
-const DEFAULTS = { dense: false, calm: false, chartType: 'candles' };
+const DEFAULTS = { dense: false, calm: false };
 export function settings() { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || '{}') }; } catch { return { ...DEFAULTS }; } }
 function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* storage blocked: settings last for this visit */ } applySettings(s); }
 function applySettings(s) { document.documentElement.classList.toggle('dense', !!s.dense); document.documentElement.classList.toggle('calm', !!s.calm); }
@@ -77,14 +77,12 @@ function wireSettings() {
   const render = () => {
     const s = settings();
     pop.innerHTML = `<h3>Display</h3>
-      <div class="row"><label class="check" for="sDense">Compact tables</label><input type="checkbox" id="sDense" ${s.dense ? 'checked' : ''}></div>
-      <div class="row"><label class="check" for="sCalm">Reduce motion</label><input type="checkbox" id="sCalm" ${s.calm ? 'checked' : ''}></div>
-      <div class="row"><span>Default chart</span><div class="seg" role="group" aria-label="Default chart type">${['candles', 'ohlc', 'line', 'area'].map((t) => `<button type="button" data-ct="${t}" aria-pressed="${s.chartType === t}">${t}</button>`).join('')}</div></div>
+      <div class="row"><div><label for="sDense">Compact tables</label><span class="desc" id="sDenseD">Tighter rows in every table.</span></div><input type="checkbox" role="switch" id="sDense" aria-describedby="sDenseD" ${s.dense ? 'checked' : ''}></div>
+      <div class="row"><div><label for="sCalm">Reduce motion</label><span class="desc" id="sCalmD">Stops animation. Your system setting is always followed too.</span></div><input type="checkbox" role="switch" id="sCalm" aria-describedby="sCalmD" ${s.calm ? 'checked' : ''}></div>
       <p class="small-note" style="margin:8px 0 0">Saved in this browser only. There are no accounts.</p>`;
   };
   btn.addEventListener('click', () => { const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) render(); });
   pop.addEventListener('change', (e) => { const s = settings(); if (e.target.id === 'sDense') s.dense = e.target.checked; if (e.target.id === 'sCalm') s.calm = e.target.checked; saveSettings(s); document.dispatchEvent(new CustomEvent('compass:settings', { detail: s })); });
-  pop.addEventListener('click', (e) => { const b = e.target.closest('[data-ct]'); if (!b) return; const s = settings(); s.chartType = b.dataset.ct; saveSettings(s); render(); document.dispatchEvent(new CustomEvent('compass:settings', { detail: s })); });
   document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.pop-wrap')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
 }

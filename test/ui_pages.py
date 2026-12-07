@@ -134,6 +134,13 @@ with sync_playwright() as p:
     assert pal("back")[1].startswith("Backtest Run"), "the Backtest page should come first for 'back'"
     assert "No matches" in pal("xyzq")[0]
 
+    # Settings: two switches that do something (the chart-type picker that changed nothing is gone).
+    page.click("#setBtn")
+    assert len(page.query_selector_all("#setPop input[role=switch]")) == 2 and not page.query_selector("#setPop [data-ct]")
+    page.click("label[for=sDense]"); assert "dense" in page.get_attribute("html", "class")
+    page.click("label[for=sDense]"); assert "dense" not in (page.get_attribute("html", "class") or "")
+    page.keyboard.press("Escape")
+
     # Lab: tabs switch; status labels are derived, never 'Verified' with a 1-day record.
     page.click("#detail [role=tab]:nth-child(3)")
     assert not page.is_hidden("#panel-2")

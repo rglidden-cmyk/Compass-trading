@@ -11,6 +11,11 @@ Notable changes, newest first.
 - **Print or save as PDF** sits next to "Check your own strategy", with room between them and the card. The printed page is white, with no site header or buttons.
 - **Test:** the browser tests sign a certificate on a throwaway key, check the seal and the print button, then edit one number in the link and check the seal is gone.
 
+### App: settings that say what they do
+
+- **Compact tables and Reduce motion are switches** with a line under each saying what it changes.
+- **The "Default chart" picker is gone.** Nothing on the site read it, so choosing candles or lines changed nothing.
+
 ### App: tables fit their cards at laptop widths
 
 - **Evidence at a glance** switches to its stacked rows whenever its card is too narrow for four columns, not only on phones. At 1024 to 1280 pixels the Reading column (the verdict) was scrolled out of sight.
