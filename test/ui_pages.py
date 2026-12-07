@@ -137,6 +137,7 @@ with sync_playwright() as p:
     # Lab: tabs switch; status labels are derived, never 'Verified' with a 1-day record.
     page.click("#detail [role=tab]:nth-child(3)")
     assert not page.is_hidden("#panel-2")
+    assert page.is_hidden("#panel-0") and page.is_hidden("#panel-1"), "the other tab panels must hide"
     assert "Verified" not in page.inner_text("#stratList")
 
     # Evidence: clicking a bar shows that version's details; the zoo has 15 rows.

@@ -1685,3 +1685,10 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 /* Backtest charts: the legend sits above the plot, so it never covers a line or the in/out-of-sample marks. */
 .chart-legend.xl { position: static; max-width: none; min-height: 18px; margin: 0 0 6px; padding-left: 56px; row-gap: 2px; }
 @media (max-width: 560px) { .chart-legend.xl { padding-left: 4px; min-height: 34px; align-content: flex-start; } }
+/* Batch results: hide trade-log columns when no file was a trade log; the strategy name stays put while the table scrolls. */
+table.batch.no-trades .c-tl { display: none; }
+table.batch th:first-child, table.batch td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+table.batch thead th:first-child { z-index: 3; background: #111216; }
+table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td:first-child { background: var(--raised); }
+/* The hidden attribute always wins: a class that sets display (like .grid on a tab panel) must not show a hidden element. */
+[hidden] { display: none !important; }
