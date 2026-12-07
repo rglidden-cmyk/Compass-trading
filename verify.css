@@ -547,15 +547,26 @@ thead th { background: #111216; letter-spacing: .12em; }
 .drop { border-radius: var(--r3); background: repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,.012) 10px 20px), #050507; transition: border-color var(--dur2), background var(--dur2), box-shadow var(--dur2); }
 .drop:hover { border-color: rgba(159,215,255,.6); background: rgba(159,215,255,.04); }
 .drop.over { border-style: solid; border-color: var(--violet); background: radial-gradient(60% 80% at 50% 50%, rgba(120,199,255,.18), transparent 75%), #060A0C; box-shadow: 0 0 0 1px var(--violet), 0 0 48px rgba(120,199,255,.4), inset 0 0 40px rgba(120,199,255,.18); }
-.catch, .quote { transition: border-color var(--dur), background var(--dur), transform 180ms var(--ease); }
+.catch, .quote { transition: border-color var(--dur), background var(--dur), scale 160ms var(--ease); }
+/* on touch screens (no tilt) a card gives a little as it is pressed */
+@media (prefers-reduced-motion: no-preference) { html:not(.calm) :is(.catch, .quote):not(.t3d):active { scale: .985; } }
 .catch:hover { border-color: rgba(159,215,255,.55); }
 .alloc svg path:focus-visible { outline: none; stroke: #fff; stroke-width: 2; }
 
-/* tilt toward the pointer with a moving spotlight (cards only, never tables or forms) */
-.t3d { position: relative; transform-style: preserve-3d; will-change: transform; transition: transform 180ms var(--ease), border-color var(--dur); }
+/* tilt toward the pointer with a moving spotlight (cards only, never tables or forms). The script eases the tilt, lift
+   and light every frame and sets --mx/--my (where the light sits) and --lift (0 at rest, 1 fully raised); CSS only
+   fades colours, so nothing here fights the script's motion. */
+.t3d { position: relative; transform-style: preserve-3d; transition: border-color var(--dur), background var(--dur); }
+.t3d.tilting { will-change: transform; box-shadow: 0 calc(var(--lift, 0) * 22px) calc(var(--lift, 0) * 44px) -18px rgba(0,0,0,.75), 0 0 calc(var(--lift, 0) * 28px) -10px rgba(120,199,255,.28); }
 .t3d::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 240ms; background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 50%), rgba(159,215,255,.13), transparent 55%); z-index: 0; }
 .t3d:hover::before { opacity: 1; }
 .t3d:hover { border-color: rgba(159,215,255,.38); }
+/* a thin rim of light on the card's edge, brightest nearest the pointer */
+.t3d::after { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; z-index: 2; opacity: 0;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(190,228,255,.95), rgba(159,215,255,.25) 45%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.t3d.tilting::after { opacity: var(--lift, 0); }
 
 @media (max-width: 980px) {
   .menu-btn { display: inline-flex; }
@@ -589,8 +600,12 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-scr::after { content: attr(data-g); position: absolute; left: 0; top: 0; color: rgba(159,215,255,.6); }
 .mx-sec { max-width: 1360px; margin: 0 auto; padding: 160px 24px 0; }
 .mx-sec > .mx-btn, .mx-after { margin-top: 32px; display: inline-flex; }
-.rv { opacity: 0; transform: translateY(24px); transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out); }
-.rv.in { opacity: 1; transform: none; }
+/* scroll reveal: uses translate and scale, not transform, so a revealed card can still tilt without the two fighting.
+   Cards rise from slightly smaller; items that arrive together come in one after another (--rv-d, set by the script). */
+.rv { opacity: 0; translate: 0 24px; transition: opacity 900ms var(--ease-out), translate 900ms var(--ease-out), scale 900ms var(--ease-out); transition-delay: var(--rv-d, 0ms); }
+.rv:is(.mx-f, .mx-case) { translate: 0 32px; scale: .96; }
+.t3d.rv { transition: opacity 900ms var(--ease-out), translate 900ms var(--ease-out), scale 900ms var(--ease-out), border-color var(--dur), background var(--dur); transition-delay: var(--rv-d, 0ms); }
+.rv.in { opacity: 1; translate: none; scale: none; }
 .sim { font: 600 .72em var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--warn); }
 .mx-chip { display: inline-flex; height: 24px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid rgba(255,255,255,.16); border-radius: 3px; font: 500 var(--fs-xs) var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text2); white-space: nowrap; }
 .mx-chip.ill { color: var(--warn); border-color: rgba(232,180,91,.4); background: rgba(232,180,91,.06); }
@@ -920,14 +935,15 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 
 /* reduced motion: everything still, fully readable */
 @media (prefers-reduced-motion: reduce) {
-  .rv { opacity: 1; transform: none; transition: none; }
+  .rv, .rv:is(.mx-f, .mx-case) { opacity: 1; translate: none; scale: none; transition: none; }
+  .t3d.tilting::after { opacity: 0; } .t3d.tilting { box-shadow: none; }
   .mx-scroll i, .mx-caret, .mx-art .pulse { animation: none; }
   .mx-art .draw { animation: none; stroke-dashoffset: 0; }
   .mx-final::before { transform: translateX(-50%); opacity: 1; transition: none; }
   .mx-tile-sec { height: auto; } .mx-tile-stick { position: static; height: auto; padding: 120px 0 0; }
   .mx-how { height: auto; } .mx-how-stick { position: static; height: auto; }
 }
-.calm .rv { opacity: 1; transform: none; }
+.calm .rv, .calm .rv:is(.mx-f, .mx-case) { opacity: 1; translate: none; scale: none; }
 .calm .mx-art .draw { stroke-dashoffset: 0; }
 .calm .mx-final::before { transform: translateX(-50%); opacity: 1; }
 .calm .mx-tile-sec { height: auto; } .calm .mx-tile-stick { position: static; height: auto; padding: 120px 0 0; }
@@ -1473,13 +1489,13 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .mx-conv .cv-a::after { content: ""; position: absolute; left: 12px; bottom: 3px; border: 4.5px solid transparent; border-top: 6px solid var(--peach); border-bottom: 0; }
 .mx-conv .cv-a span { font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--peach); }
 .mx-conv figcaption { margin-top: 8px; font: 400 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); opacity: .8; }
-.mx-f.rv .mx-conv code, .mx-f.rv .mx-conv .cv-a { opacity: 0; transform: translateY(4px); transition: opacity .5s, transform .5s var(--ease); }
+.mx-f.rv .mx-conv code, .mx-f.rv .mx-conv .cv-a { opacity: 0; transform: translateY(4px); transition: opacity .5s, transform .5s var(--ease); transition-delay: var(--rv-d, 0s); }
 .mx-f.rv.in .mx-conv code, .mx-f.rv.in .mx-conv .cv-a { opacity: 1; transform: none; }
-.mx-f.rv.in .mx-conv .cv-p:first-child code:nth-of-type(2) { transition-delay: .12s; }
-.mx-f.rv.in .mx-conv .cv-p:first-child code:nth-of-type(3) { transition-delay: .24s; }
-.mx-f.rv.in .mx-conv .cv-a { transition-delay: .42s; }
-.mx-f.rv.in .mx-conv .out code:nth-of-type(1) { transition-delay: .6s; }
-.mx-f.rv.in .mx-conv .out code:nth-of-type(2) { transition-delay: .72s; }
+.mx-f.rv.in .mx-conv .cv-p:first-child code:nth-of-type(2) { transition-delay: calc(var(--rv-d, 0s) + .12s); }
+.mx-f.rv.in .mx-conv .cv-p:first-child code:nth-of-type(3) { transition-delay: calc(var(--rv-d, 0s) + .24s); }
+.mx-f.rv.in .mx-conv .cv-a { transition-delay: calc(var(--rv-d, 0s) + .42s); }
+.mx-f.rv.in .mx-conv .out code:nth-of-type(1) { transition-delay: calc(var(--rv-d, 0s) + .6s); }
+.mx-f.rv.in .mx-conv .out code:nth-of-type(2) { transition-delay: calc(var(--rv-d, 0s) + .72s); }
 @media (prefers-reduced-motion: reduce) { .mx-f.rv .mx-conv code, .mx-f.rv .mx-conv .cv-a { opacity: 1; transform: none; transition: none; } }
 .calm .mx-f.rv .mx-conv code, .calm .mx-f.rv .mx-conv .cv-a { opacity: 1; transform: none; transition: none; }
 .mx-conv code { background: none; border: 0; border-radius: 0; padding: 0; }

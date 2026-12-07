@@ -597,8 +597,17 @@ accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => 
 })();
 
 // ---------- reveal once, headings unscramble in view, the closing glow rises ----------
+// Items that come into view together arrive one after another, top to bottom and left to right (at most ~half a second apart).
+function revealIn(es, obs) {
+  const at = (e) => e.boundingClientRect, hit = es.filter((e) => e.isIntersecting).sort((p, q) => (Math.round(at(p).top / 8) - Math.round(at(q).top / 8)) || (at(p).left - at(q).left));
+  hit.forEach((e, i) => {
+    const el = e.target, d = Math.min(i, 6) * 90; obs.unobserve(el);
+    if (d) { el.style.setProperty('--rv-d', `${d}ms`); setTimeout(() => el.style.removeProperty('--rv-d'), 1100 + d); }
+    el.classList.add('in');
+  });
+}
 if ('IntersectionObserver' in window && !calm()) {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  const io = new IntersectionObserver(revealIn, { rootMargin: '0px 0px -8% 0px' });
   $$('.rv, .mx-final').forEach((el) => io.observe(el));
   const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); so.unobserve(e.target); } }), { threshold: 0.6 });
   $$('[data-scramble-on-view]').forEach((h) => so.observe(h));
@@ -777,7 +786,7 @@ if ('IntersectionObserver' in window && !calm()) {
   nums.forEach((el) => { el.dataset.final = el.dataset.v; });
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { countUp(e.target, e.target.dataset.final); io.unobserve(e.target); } }), { threshold: 0.6 });
   nums.forEach((el) => io.observe(el));
-  const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  const ro = new IntersectionObserver(revealIn, { rootMargin: '0px 0px -8% 0px' });
   $$('#cases .rv, #bench .rv, #zooFig').forEach((el) => ro.observe(el));
 } else $$('#cases .rv, #bench .rv, #zooFig').forEach((el) => el.classList.add('in'));
 tilt('.mx-case');
