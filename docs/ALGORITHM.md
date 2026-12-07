@@ -1,0 +1,303 @@
+# The Compass algorithm
+
+This document gives the exact rules of the trading algorithm, the evidence recorded for it, and how a version gets
+changed. It describes the code as it is. If the two ever disagree, the code is right and this file has a bug.
+
+| | |
+| --- | --- |
+| **What it is** | A long-only, diversified trend-following portfolio of 25 ETFs, rebalanced monthly |
+| **Champion** | Frozen on 2026-12-03 (configuration `46704d55`, recorded in [`research/holdouts.json`](../research/holdouts.json)) |
+| **Code** | [`quant.js`](../quant.js) and [`quant31.js`](../quant31.js) (signals per fund), [`portfolio-trend.js`](../portfolio-trend.js) (the portfolio) |
+| **Versions tracked** | 21 books in the forward paper record: the champion, 15 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
+| **How it changes** | Never by editing the champion. New ideas are new books, judged on days nobody has seen ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)) |
+| **Status** | Research and paper trading only. It places no orders and is not investment advice |
+
+**In one paragraph.** Each day, for each fund, ten simple trend and momentum rules each give an opinion on how strongly
+the fund is trending. The model weights those opinions by how well each rule has worked recently and turns the result
+into a position sized to the fund's own volatility. Once a month the portfolio combines the funds, giving equal weight
+to each group of funds that move together. It then scales the whole book so the portfolio's expected volatility is 10%
+a year. It holds no short positions and never borrows. Money not invested earns nothing.
+
+---
+
+## Contents
+
+1. [What it trades](#1-what-it-trades)
+2. [Signals for each fund](#2-signals-for-each-fund)
+3. [Building the portfolio](#3-building-the-portfolio)
+4. [Trading](#4-trading)
+5. [The frozen settings](#5-the-frozen-settings)
+6. [Guarantees, and how they are checked](#6-guarantees-and-how-they-are-checked)
+7. [Every version in the paper record](#every-version-in-the-paper-record)
+8. [Evidence so far](#8-evidence-so-far)
+9. [Known limitations](#9-known-limitations)
+10. [How a challenger can replace the champion](#10-how-a-challenger-can-replace-the-champion)
+
+---
+
+## 1. What it trades
+
+Twenty-five US-listed ETFs, fixed on 2026-12-03 before any result existed
+([`research/universe.json`](../research/universe.json)). Changing the list after seeing results would be a hidden try,
+so it is never changed.
+
+| Group | Funds |
+| --- | --- |
+| US stocks | SPY (S&P 500), QQQ (Nasdaq 100), IWM (small caps) |
+| Other stocks | EFA (developed markets), EEM (emerging markets) |
+| Government bonds | IEF (7–10 year), TLT (20+ year), TIP (inflation-linked) |
+| Credit | LQD (investment grade), HYG (high yield) |
+| Real assets | GLD (gold), DBC (commodities), VNQ (real estate) |
+| Currency | UUP (US dollar) |
+| US sectors | XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV, XLY |
+
+A fund can be held once its signals have about two years of history (one to put the rules on a common scale, one
+to weight them). It then joins at the next yearly refit of the portfolio weights (section 3.1). Prices are daily
+closes adjusted for splits and dividends.
+
+A second list of 25 different funds, also fixed in advance, is used once only, as a cross-market check
+([`research/universe-crosscheck.json`](../research/universe-crosscheck.json)).
+
+## 2. Signals for each fund
+
+`quantModel31` in [`quant31.js`](../quant31.js), using the building blocks in [`quant.js`](../quant.js). It runs at
+every daily close and uses only prices up to that close.
+
+### 2.1 Ten rules
+
+| Rule | Looks at | Says "trend up" when |
+| --- | --- | --- |
+| EWMAC 8/32, 16/64, 32/128, 64/256 | Fast against slow moving average, at four speeds | The fast average is above the slow one, measured in units of the fund's daily price moves |
+| Breakout 20, 80, 160 | Where the close sits in its 20-, 80- or 160-day range | The close is in the top half of the range |
+| Momentum 126, 252 | The return over 6 or 12 months, divided by the fund's recent volatility scaled to that span | The fund has risen more than its noise |
+| Reversal 5 | Distance from a 5-day average | The fund has just *fallen* (a short-term bounce rule; the weights decide whether to use it) |
+
+Sources: time-series momentum (Moskowitz, Ooi & Pedersen 2012), trend at several speeds (Hurst, Ooi & Pedersen 2017),
+and the forecast scaling of Carver (2015). Full references are in [LITERATURE.md](research/LITERATURE.md).
+
+### 2.2 Putting the rules on one scale
+
+Each rule's raw value is divided by its own average absolute value so far (once it has 250 days of history). After
+that, every rule's typical value is 10. Values are capped at ±20, so no single rule can dominate on an extreme day.
+
+### 2.3 Weighting the rules
+
+Every 21 trading days the model looks back one year. It measures what each rule would have earned holding a position
+equal to its forecast ÷ 10. It weights the rules by mean–variance: the expected return of each, against how risky and
+how alike they are. Covariances are shrunk halfway toward their diagonal so the weights are less noisy. Rules with no
+edge get weight 0, and the weights add up to 1. If no rule has an edge, the fund gets no position.
+
+Blending rules that are not perfectly correlated gives a quieter signal than any single rule. A *diversification
+multiplier* corrects for that so the blend is not under-sized. It is capped at 2.5.
+
+### 2.4 From forecast to position
+
+- The combined forecast is capped at ±20 and smoothed over about five days, so day-to-day noise does not cause trades.
+- The position is the forecast ÷ 10, kept between 0 and 2, times 20% ÷ the fund's volatility, and capped at 100% of
+  the fund's share of capital.
+- Volatility blends a recent estimate (about seven weeks) with a one-year estimate, 70:30.
+- A negative forecast means *hold none*: the algorithm never shorts.
+
+In words: a fund with a typical up-trend gets a position that would make it run at 20% volatility on its own. A strong
+trend gets up to twice that, and a down-trend gets nothing.
+
+## 3. Building the portfolio
+
+`trendPortfolio` in [`portfolio-trend.js`](../portfolio-trend.js). It decides at a close using data up to that close
+only, and the new weights earn the next day's returns.
+
+### 3.1 Weights between funds (refit once a year, on the last three years)
+
+1. **Group funds that move together.** Funds are clustered by the correlation of their daily returns (average
+   linkage, merging while the average correlation is above 0.7). Each cluster gets an equal share, split equally among
+   its funds. Eleven sector funds that all track the stock market therefore count as roughly one idea, not eleven.
+2. **Correct for diversification.** The portfolio of weakly correlated funds is quieter than any one of them, so the
+   weights are scaled up by an *instrument diversification multiplier* (capped at 2.5). The correlations behind it are
+   shrunk toward their average (Schäfer & Strimmer 2005). This keeps the multiplier from jumping when one correlation
+   estimate is noisy.
+
+### 3.2 Each fund's weight (every rebalance)
+
+The fund's cluster weight, times the multiplier, times its signal position (section 2.4), times 10% ÷ 20% (the
+portfolio's risk target over the fund's). The result is capped at 25% of capital per fund. If the total comes to more
+than 100%, everything is scaled down to 100%.
+
+### 3.3 Risk overlay
+
+Volatility targets set fund by fund misjudge the portfolio's risk. They understate it when funds start falling
+together, as in a crisis. They overstate it when only a few funds have signals or the signals offset each other.
+
+So before trading, the overlay estimates the planned book's volatility from the funds' joint history. It weights the
+last three months 70% and the last three years 30%. It then scales the whole book toward 10%:
+
+- **down** whenever the estimate is above 10%;
+- **up** by at most 2×, and never past 100% invested.
+
+Sources: volatility-managed portfolios (Moreira & Muir 2017) and risk-managed momentum (Barroso & Santa-Clara 2015).
+
+## 4. Trading
+
+| | |
+| --- | --- |
+| **When** | Every 21 trading days, at the close (the first rebalance comes three years after the data start) |
+| **Buffer** | A fund's weight is changed only if it moves by 2 percentage points or more (or goes to zero) |
+| **Costs** | 5 basis points (0.05%) of every amount traded |
+| **Idle cash** | Earns 0%. This understates returns whenever T-bills pay interest; the `tbill-cash` book measures the difference |
+| **Borrowing** | None (gross exposure ≤ 100%). Only the `aggressive` variant may borrow, and it pays 5% a year on what it borrows |
+| **Turnover** | About 3.7 times the portfolio a year (training era, A-001) |
+
+## 5. The frozen settings
+
+Only two settings were chosen from data, both on the first 70% of dates before the one-shot holdout. Everything else
+was set in advance from the literature or the playbook and has never been tuned.
+
+| Setting | Value | How it was set |
+| --- | --- | --- |
+| Portfolio volatility target | **10%** a year | Chosen in training from 5 logged variants |
+| Cross-sectional momentum tilt | **off** | Chosen in training (same 5 variants) |
+| Fund volatility target | 20% | Default, never tuned |
+| Cap per fund · total | 25% · 100% | Default |
+| Rebalance · buffer · cost | 21 days · 2 points · 5 bps | Default (the robustness check found 42 days consistently worse, 10–21 similar) |
+| Correlation window · refit | 3 years · yearly | Default |
+| Cluster threshold · multiplier caps | 0.7 · 2.5 | Default |
+| Risk overlay | both directions, up to 2× | Default |
+| Rule weights | mean–variance, refit every 21 days on one year | Default |
+
+The paper record stores the two trained settings in its own file ([`research/paper.json`](../research/paper.json)). The
+defaults live in the code, and `test/champion-pin.test.js` fails if a code change alters what they produce.
+
+## 6. Guarantees, and how they are checked
+
+| Guarantee | Checked by |
+| --- | --- |
+| **No look-ahead.** Every decision uses data up to that close only | Unit tests that change future prices and confirm earlier weights stay the same (`test/portfolio-trend.test.js`, `test/quant*.test.js`) |
+| **Deterministic.** The same prices always give the same result | Every test, and the fingerprint test below |
+| **The champion and every registered book never change** | `test/champion-pin.test.js` runs every trend book except `carry` (which needs live yield data) on fixed synthetic prices and compares fingerprints recorded when each was registered |
+| **The paper record cannot be backfilled** | Each day's entry is hash-chained to the one before and committed by a GitHub Action after the close (`npm run paper -- --check` verifies the chain) |
+| **No prices are stored** | The record keeps returns and weights only; data-provider terms are respected |
+
+## Every version in the paper record
+
+Defined once in [`scripts/_books.mjs`](../scripts/_books.mjs), which both the paper record and the cross-market check
+use. Each line changes one thing from the champion unless it says otherwise. *Early* books were in the record from its
+first day (2026-12-03). *Late* books start on the first booking day after they were added and are judged only on days
+from then on.
+
+| Book | Type | What changes | Added |
+| --- | --- | --- | --- |
+| `champion` | Champion | Nothing: the frozen settings above | Early |
+| `xs-tilt` | Challenger | Leans toward the funds with the best 12-month returns (Asness, Moskowitz & Pedersen 2013) | Early |
+| `vol-12` | Challenger | 12% volatility target instead of 10% | Early |
+| `slow-only` | Challenger | Drops the fastest rules (EWMAC 8, Breakout 20, Reversal) | Early |
+| `weekly` | Challenger | Rebalances every 5 days instead of 21 | Early |
+| `no-overlay` | Ablation | Without the risk overlay, to measure what it adds | Early |
+| `aggressive` | Variant | Up to 2× gross, 60% per fund, 50% volatility target, financing charged | Early |
+| `kalman` | Challenger | Adds a Kalman-filter trend rule (Benhamou 2016) | 2026-12-04 |
+| `erc` | Challenger | Equal risk contribution between funds instead of clusters (Maillard, Roncalli & Teïletche 2010) | 2026-12-04 |
+| `es-overlay` | Challenger | Also cuts risk when the past year's expected shortfall is worse than normal (Rockafellar & Uryasev 2000) | 2026-12-04 |
+| `barbell` | Challenger | Fast and slow rules only, no medium ones (Etienne et al. 2025) | 2026-12-04 |
+| `linear-trend` | Challenger | Adds a least-squares trend t-statistic rule (Baltas & Kosowski 2013) | 2026-12-04 |
+| `yang-zhang` | Challenger | Volatility from open, high, low and close (Yang & Zhang 2000) | 2026-12-04 |
+| `regime` | Challenger | Sizes by bull, correction, bear or rebound state (Zakamulin 2026; Goulding, Harvey & Mazzoleni 2023) | 2026-12-04 |
+| `advanced` | Challenger | Kalman + ERC + expected shortfall together | 2026-12-04 |
+| `carry` | Challenger | Halves longs in income funds whose yield is below T-bills (Koijen et al. 2018). Needs a Tiingo key on GitHub | 2026-12-04 |
+| `tbill-cash` | Variant | Idle cash earns a T-bill fund's return (BIL) instead of 0% | 2026-12-04 |
+| `core-satellite` | Challenger | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (playbook 3.6, option C) | 2026-12-04 |
+| `tranched` | Challenger | The champion split into 4 parts that rebalance on different days (Hoffstein, Faber & Braun 2020; [A-001](research/EXPERIMENTS.md#a-001--rebalance-timing-luck-and-a-tranched-champion)) | 2026-12-07 |
+| `60-40` | Benchmark | 60% SPY, 40% IEF, rebalanced daily | Early |
+| `spy` | Benchmark | 100% SPY | Early |
+
+The quarterly retrain (`npm run paper -- --retrain`, run by the paper Action in January, April, July and October) adds
+more. It picks the best of 16 settings (volatility target, rebalance interval, tilt) on all data to date and
+registers it as a new late book, `retrain-YYYYqN`. All 16 are counted as tries.
+
+## 8. Evidence so far
+
+Every test below used real data and ran once. The records are in [`research/`](../research/). Sharpe is the return per
+unit of risk; the worst drawdown is the largest fall from a peak.
+
+### 8.1 One-shot tests (each used once; cannot be re-run)
+
+| Test | Data the algorithm never saw | Champion | Benchmarks | What it shows |
+| --- | --- | --- | --- | --- |
+| **Holdout** (2026-12-03) | Last 30% of dates, late 2024 → Dec 2026, Alpaca data | Sharpe **1.28**, 10.1% a year, worst drop **8.4%** | Equal weight 1.17 / 11.3% · 60/40 0.90 / 10.5% · SPY 0.81 / 18.7% | Ahead, over one short period |
+| **Backcast** (2026-12-04) | 1996 → Oct 2018, before the training data, Tiingo | Sharpe 0.60, 3.7% a year, worst drop **15.6%** | Equal weight 0.64 / 40.2% · 60/40 0.59 / 46.5% · SPY 0.53 / 55.2% | Large crash protection; no risk-adjusted edge (lead over 60/40: p = 0.48) |
+| **Cross-market** (2026-12-04) | 25 other funds (17 countries, silver, oil, currencies, bonds), 1999 → 2026 | Sharpe 0.52, worst drop **30%** | Equal weight 0.47 / 52% | Slightly ahead; no version proven after counting 17 tries |
+
+### 8.2 Training-era studies (real data to 2023-12-31; diagnostics, not proof)
+
+These reuse data the settings were chosen on. They are good for finding problems and poor for proving anything.
+
+- **Robustness** (2026-12-03): 53% of 36 nearby settings came within 0.15 Sharpe of the champion. That is a mixed
+  result: neither a single spike nor a broad plateau.
+- **Every version, one calendar each** (2026-12-05): the champion's Sharpe was 0.56 against equal weight's 0.65.
+  `core-satellite` reached 0.67, and every other version was within about ±0.1 of the champion. The trend book's edge
+  faded after 2009: Sharpe 0.67 from 1996 to 2009, then 0.37 from 2010 to 2023.
+- **Rebalance timing luck** ([A-001](research/EXPERIMENTS.md#a-001--rebalance-timing-luck-and-a-tranched-champion),
+  2026-12-07): the same champion run on the 21 possible rebalance calendars ranges from **0.43 to 0.60** Sharpe, and
+  from 13.5% to 22.7% worst drawdown. The champion's own calendar is average on Sharpe (0.55, median 0.54) but lucky
+  on drawdown (15.6% against a median of 17.1%). Splitting it into four calendars (`tranched`) gives the median Sharpe
+  (0.54) with a smaller drawdown (14.8%) and the same turnover.
+- **Every version with calendar luck averaged out**
+  ([A-002](research/EXPERIMENTS.md#a-002--every-version-compared-with-calendar-luck-averaged-out), 2026-12-07):
+  _result pending_.
+
+### 8.3 What the evidence says
+
+- **Crash protection is real.** In every test, the champion's worst fall was smaller than every benchmark's: 8%
+  against 11–19% in the holdout, 16% against 40–55% in the backcast, and 30% against 52% across other markets.
+- **A risk-adjusted edge over simple diversification is not proven.** Equal weight matched or beat it in the
+  backcast and the training era. The holdout lead covers about two years, and the cross-market lead is within noise.
+- **Small differences between versions mean nothing.** The rebalance calendar alone moves the Sharpe by up to 0.17.
+- **The forward paper record will decide.** It has booked since 2026-12-03, and the first promotion review is due
+  after 252 booked days.
+
+## 9. Known limitations
+
+- **Idle cash earns 0%.** Real cash earned 4–5% a year in parts of the record, so the champion's returns are
+  understated whenever it is partly in cash. `tbill-cash` measures this.
+- **Weights do not drift between rebalances.** The simulation holds each fund at a fixed fraction of capital between
+  rebalances. A real account's weights would drift with prices. Over 21 days the difference is small, but it is a
+  difference.
+- **Trading happens at the close it was decided on.** The paper record books close to close. Real orders placed after
+  the close would fill at the next open, a slippage the 5 bps cost only partly covers.
+- **The calendar matters.** See A-001. Results from a single calendar overstate how precisely they are known.
+- **Long only.** It cannot profit from falling markets, only step aside. Gains in bear markets come from bonds, gold
+  or the dollar trending up.
+- **Short holdout.** About two years, in a strong market for most of the funds.
+- **Edge decay.** Published research and the training-era split both show weaker trend-following returns after 2009.
+- **ETF history.** Many of the funds started between 1999 and 2007, and the backcast's first years (1996 to late 1998)
+  hold SPY alone. Those years test a single-fund trend rule more than a diversified portfolio.
+- **The paper record's data window.** Each booking fetches up to ten years of daily history. Today the start is fixed
+  by where Alpaca's free history begins (late 2018). From about late 2028 the start will slide forward a day at a
+  time, and the rebalance calendar with it. Before then the booking should pin its start date or use tranches.
+
+## 10. How a challenger can replace the champion
+
+The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-1`,
+declared 2026-12-07). In short:
+
+- **When:** after every 252 booked days of the forward record. The first review is after 252 days, the next after
+  504, and so on.
+- **Who:** every trend book except the champion, the ablation and any book that borrows (`aggressive`). Benchmarks
+  are never candidates.
+- **Test:** for each candidate, a paired block-bootstrap test of whether its Sharpe beats the champion's on the same
+  days. All candidates are corrected together (Holm). The significance level is 2.5% at the first review, 1.25% at
+  the second, and keeps halving, so all reviews together never exceed 5%. Looking every year does not raise the
+  chance of a false promotion.
+- **Guards:** its worst drawdown may be at most 5 points deeper than the champion's over the same days, and Compass
+  Verify must not call its record "Data problem" or "Likely overfit".
+- **Outcome:** the rule only recommends. The candidate with the strongest evidence (lowest corrected p-value) is
+  named, and replacing the champion stays a person's decision, recorded in git. Books are never removed from the
+  record, so the old champion would keep booking beside the new one. If no candidate qualifies, the champion stays.
+- **No second looks:** review *k* only reads the first *k* × 252 days. Running it again later in the same year gives
+  the same answer, so nobody can keep checking until luck produces a yes.
+
+Running `npm run paper -- --promote` prints the review. Until 252 days are booked, it says when the first one is due.
+
+---
+
+Related: [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md) (how ideas are tested) ·
+[EXPERIMENTS.md](research/EXPERIMENTS.md) (every pre-registered study and its result) ·
+[QUANT_METHODOLOGY.md](engineering/QUANT_METHODOLOGY.md) (the equations) ·
+[LITERATURE.md](research/LITERATURE.md) (the research behind it).

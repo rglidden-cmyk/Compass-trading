@@ -113,7 +113,7 @@ the record every weekday. After about
 - Quant Ensemble v3: combined forecast smoothed (EWMA, `smooth` = 5 days) and sizing volatility blended
   (0.7·σ₃₆ + 0.3·σ₂₅₂). Demo turnover fell from 13× to 5.6× a year (principled change, not tuned on demo data).
   Test added: more smoothing → less turnover. 171 unit tests pass.
-- `docs/SUPER_PROMPT.md`: a paced plan for one long Claude Code session (algorithm items A1–A6, terminal items
+- `docs/SUPER_PROMPT.md` (since removed): a paced plan for one long Claude Code session (algorithm items A1–A6, terminal items
   T1–T5, rules, definition of done, hand-off). Start the next session with it.
 
 ## 2026-12-02 (later): Quant Ensemble v3

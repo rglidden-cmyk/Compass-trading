@@ -2,7 +2,8 @@
 // report statistics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRATEGIES, engineOptions, statusOf, byId, MIN_PAPER_DAYS } from '../ui/catalog.js';
+import { STRATEGIES, engineOptions, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
+import { PROMOTION_RULE } from '../promotion.js';
 import { earlyBooks, lateBooks } from '../scripts/_books.mjs';
 import { descriptive } from '../verify.js';
 
@@ -15,6 +16,10 @@ test('catalog: engine options match the books used by the paper record and the c
     assert.ok(byId[id], `catalog has ${id}`);
   }
   assert.deepEqual(engineOptions('champion'), champ);
+});
+
+test('catalog: the promotion rule shown on the site is the one in promotion.js', () => {
+  for (const k of Object.keys(PROMOTION)) assert.equal(PROMOTION[k], PROMOTION_RULE[k], k);
 });
 
 test('catalog: status labels never claim more than the record shows', () => {
