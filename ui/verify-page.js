@@ -308,7 +308,12 @@ async function onReportAction(act) {
   const slug = (rep.meta.name || 'strategy').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); }
   if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); }
-  if (act === 'print') window.print();
+  if (act === 'print') {
+    // Print only this report, on white paper: the rest of the Screening page stays on screen.
+    document.body.classList.add('print-report');
+    window.addEventListener('afterprint', () => document.body.classList.remove('print-report'), { once: true });
+    window.print();
+  }
   if (act === 'register') {
     if (!last.returns) return toast('Registering needs the original returns.');
     const rec = register(rep, last.returns, { name: rep.meta.name, today: today() });

@@ -43,6 +43,16 @@ with sync_playwright() as p:
     for s in ("Why", "What would make it more convincing", "Key numbers", "How the score is made", "Trading costs", "simulated"):
         assert s.lower() in txt.lower(), f"missing {s}"
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
+    # "Print / save PDF" prints only the report, on white paper with dark text.
+    page.emulate_media(media="print")
+    page.evaluate("document.body.classList.add('print-report')")
+    pr = page.evaluate("""(() => ({ bg: getComputedStyle(document.body).backgroundColor, h: getComputedStyle(document.querySelector('#result1 h3') || document.body).color,
+      batch: getComputedStyle(document.querySelector('#batch')).display, form: getComputedStyle(document.querySelector('#check > .grid')).display, report: getComputedStyle(document.querySelector('#result1')).display }))()""")
+    assert pr["bg"] in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"), pr
+    assert sum(int(c) for c in pr["h"][pr["h"].index("(") + 1:pr["h"].index(")")].split(",")[:3]) < 384, f"report text should print dark: {pr}"
+    assert pr["batch"] == "none" and pr["form"] == "none" and pr["report"] != "none", pr
+    page.evaluate("document.body.classList.remove('print-report')")
+    page.emulate_media(media="screen")
 
     # Overfit sample → not verified, PBO shown.
     page.click(".samples [data-sample=overfit]")
