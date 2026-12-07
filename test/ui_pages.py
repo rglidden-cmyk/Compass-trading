@@ -190,6 +190,13 @@ with sync_playwright() as p:
         spill = m.evaluate("(() => { const bar = document.querySelector('.top-in').getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.top-right > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().right - bar.right)); })()")
         assert spill <= 0, f"header control spills {spill}px out of the bar at {w}px"
 
+    # Laptop width: no table on Overview or Evidence is wider than its card (the verdict column was once scrolled out of sight).
+    m.set_viewport_size({"width": 1024, "height": 800})
+    for pg in ("/overview.html", "/evidence.html"):
+        m.goto(BASE + pg, wait_until="networkidle"); wait(m, "window.__pageReady === true")
+        wide = m.evaluate("[...document.querySelectorAll('table')].filter((t) => t.getClientRects().length).map((t) => t.scrollWidth - (t.closest('.tablewrap') || t.parentElement).clientWidth).filter((d) => d > 1)")
+        assert not wide, f"a table on {pg} is wider than its card at 1024px: {wide}"
+
     # The luck card draws the whole curve from the same function as the slider; the dot follows the slider.
     m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
     assert m.query_selector("#luckCurve path.ln"), "luck curve should be drawn"

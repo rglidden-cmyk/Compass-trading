@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### App: tables fit their cards at laptop widths
+
+- **Evidence at a glance** switches to its stacked rows whenever its card is too narrow for four columns, not only on phones. At 1024 to 1280 pixels the Reading column (the verdict) was scrolled out of sight.
+- **Evidence tables** let their column headings take two lines when space is short, so the cross-market and paper-record tables fit at 1024 pixels with every status label on one line. On a tablet, long version names and labels wrap too.
+- **Overview performance tiles** come in rows of 2, 4 or 8, never 5 and 3 with a hole at the end.
+- **The 404 page** stacks its three ways back at one width on a phone, and its chart labels are big enough to read.
+- **Phones** have less empty space above the footer.
+- **Test:** at 1024 pixels no table on Overview or Evidence may be wider than its card.
+
 ### App: screening results lead with the verdict
 
 - **The batch table follows its own ranking:** strategy, verdict, score and your rules come first, then the numbers behind them. On a phone the first screen now shows what matters, not three columns of returns.
