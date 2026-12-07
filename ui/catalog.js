@@ -132,6 +132,20 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { core: 0.5 }, book: 'late',
   },
   {
+    id: 'handcrafted', name: 'Handcrafted rule weights', role: 'challenger', short: 'Equal weight per signal cluster',
+    cite: 'DeMiguel, Garlappi & Uppal 2009; Carver 2015',
+    description: 'The champion picks its ten trend rules\' weights per asset by mean-variance on their own past returns, which swings toward whichever rule had a lucky stretch. This version groups the rules into correlation clusters and gives each cluster an equal share instead, the approach that usually holds up best out of sample when returns are noisy.',
+    signal: 'Same ten rules as the champion.', construction: 'Rule weights equal per correlation cluster (ρ > 0.7 merges); forecast diversification multiplier from the forecasts\' own correlations.', risk: 'Same as the champion.',
+    data: 'Same as the champion.', settings: { model: { weights: 'handcrafted', fdmFrom: 'forecasts' } }, book: 'late',
+  },
+  {
+    id: 'blend', name: 'Blend of versions', role: 'challenger', short: 'Average of 14 trend versions',
+    cite: 'Timmermann 2006',
+    description: 'Holds equal capital in fourteen trend versions: the champion and every unlevered challenger that needs no extra data. None of them has been shown to beat the others, so instead of betting on one, this averages them, which cancels part of each version\'s estimation luck. The member list was fixed by that rule before any data was seen.',
+    signal: 'Each member\'s own.', construction: 'Average of the members\' weights, rebalanced with them.', risk: 'Each member\'s own; turnover shown is the members\' average (an upper bound).',
+    data: 'Same as the champion.', settings: { blend: 'champion, xs-tilt, vol-12, slow-only, weekly, no-overlay, kalman, erc, es-overlay, barbell, linear-trend, yang-zhang, regime, handcrafted' }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -148,6 +162,9 @@ export const STRATEGIES = [
     description: 'Buy and hold the S&P 500 ETF.', signal: 'None.', construction: '100% SPY.', risk: 'None.', data: 'SPY daily closes.', settings: { SPY: 1 }, book: 'early',
   },
 ];
+
+/** Members of the blend challenger (same list as scripts/_books.mjs). */
+export const BLEND_MEMBERS = ['champion', 'xs-tilt', 'vol-12', 'slow-only', 'weekly', 'no-overlay', 'kalman', 'erc', 'es-overlay', 'barbell', 'linear-trend', 'yang-zhang', 'regime', 'handcrafted'];
 
 export const byId = Object.fromEntries(STRATEGIES.map((s) => [s.id, s]));
 export const ROLE_LABEL = { champion: 'Champion', challenger: 'Challenger', ablation: 'Ablation', benchmark: 'Benchmark' };
@@ -186,6 +203,8 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
     'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
     aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 },
+    handcrafted: { ...champ, model: { weights: 'handcrafted', fdmFrom: 'forecasts' } },
   };
+  map.blend = { ...champ, blend: BLEND_MEMBERS.map((m) => map[m]) };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;
 }

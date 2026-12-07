@@ -57,11 +57,13 @@ function corrMatrix(R, ids, from, to) {
 /**
  * series: { SYM: bars }. Options: model (quantModel31 params), volTarget (portfolio, default 0.12), assetVolTarget
  * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756),
- * core (0 = off; a share of capital held as an equal-weight core, the rest in the trend book).
+ * core (0 = off; a share of capital held as an equal-weight core, the rest in the trend book), blend (an array of
+ * option objects: run each version and hold their average, see blendPortfolio).
  */
 const MODEL_CACHE = new WeakMap();
 
 export function trendPortfolio(series, opt = {}) {
+  if (opt.blend?.length) return blendPortfolio(series, opt);
   const p = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, costBps: 5, window: 756, financing: 0.05, riskOverlay: 'both', maxScaleUp: 2, xsTilt: 0, ...opt };
   const { dates, ids, close, idx } = alignBars(series);
   // Carry filter (option): p.carry = { id: [{ t, carry }] } from etfCarry. Matched to dates using the latest value
@@ -210,6 +212,32 @@ export function trendPortfolio(series, opt = {}) {
   const rets = []; for (let t = s + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
   const years = Math.max(1e-9, (T - 1 - s) / YEAR);
   return { dates, ids, curve, weights, start: s, turnoverPerYear: traded / years, metrics: summarize(rets) };
+}
+
+/**
+ * Equal-capital blend of several versions (option `blend`, Timmermann 2006 "Forecast combinations"). When many
+ * versions look alike in testing and none can be shown to be better, an equal-weight average is the robust choice:
+ * it does not bet on whichever one was luckiest, and estimation error partly cancels. Each member runs with the outer
+ * options (costs, cash fund) plus its own settings. Member weights are fractions of equity between rebalances, so the
+ * average of their weights earns exactly the average of their daily returns (a daily-rebalanced blend). Turnover is
+ * the members' average, an upper bound: trades that offset across members would net out in one account. Causal
+ * because every member is causal.
+ */
+export function blendPortfolio(series, { blend, ...rest }) {
+  const runs = blend.map((m) => trendPortfolio(series, { ...rest, ...m }));
+  const { dates, ids } = runs[0], T = dates.length, k = runs.length;
+  const start = Math.max(...runs.map((r) => r.start));
+  const weights = dates.map((_, t) => {
+    const w = Object.fromEntries(ids.map((id) => [id, 0]));
+    for (const r of runs) for (const [id, x] of Object.entries(r.weights[t] || {})) w[id] += x / k;
+    return w;
+  });
+  const curve = new Array(T).fill(1), rets = [];
+  for (let t = start + 1; t < T; t++) {
+    let r = 0; for (const m of runs) r += (m.curve[t] / m.curve[t - 1] - 1) / k;
+    curve[t] = curve[t - 1] * (1 + r); rets.push(r);
+  }
+  return { dates, ids, curve, weights, start, turnoverPerYear: runs.reduce((a, r) => a + r.turnoverPerYear, 0) / k, metrics: summarize(rets), members: k };
 }
 
 /**

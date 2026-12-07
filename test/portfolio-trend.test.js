@@ -185,3 +185,36 @@ test('core and satellite: off changes nothing; on holds the equal-weight core pl
   const cut = 1900, pre = trendPortfolio(Object.fromEntries(ids.map((k) => [k, s[k].slice(0, cut)])), { volTarget: 0.1, core: 0.5 });
   for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], c.weights[t]);
 });
+
+test('blend: one member equals that member; two members average weights and daily returns', () => {
+  const u = universe(5, 1800), a = { volTarget: 0.1 }, b = { volTarget: 0.1, rebalance: 5, riskOverlay: false };
+  const solo = trendPortfolio(u, a), one = trendPortfolio(u, { blend: [a] });
+  assert.deepEqual(one.weights, solo.weights);
+  for (let t = solo.start; t < solo.curve.length; t++) assert.ok(Math.abs(one.curve[t] / one.curve[solo.start] - solo.curve[t] / solo.curve[solo.start]) < 1e-12);
+  const ra = trendPortfolio(u, a), rb = trendPortfolio(u, b), m = trendPortfolio(u, { blend: [a, b] });
+  const t = m.curve.length - 1;
+  for (const id of m.ids) assert.ok(Math.abs(m.weights[t][id] - (ra.weights[t][id] + rb.weights[t][id]) / 2) < 1e-12);
+  const want = ((ra.curve[t] / ra.curve[t - 1] - 1) + (rb.curve[t] / rb.curve[t - 1] - 1)) / 2;
+  assert.ok(Math.abs(m.curve[t] / m.curve[t - 1] - 1 - want) < 1e-12);
+  assert.equal(m.members, 2);
+});
+
+test('blend and handcrafted rule weights: no look-ahead', () => {
+  const u = universe(4, 1700);
+  const opts = [{ blend: [{ volTarget: 0.1 }, { volTarget: 0.1, weighting: 'erc' }] }, { volTarget: 0.1, model: { weights: 'handcrafted', fdmFrom: 'forecasts' } }];
+  for (const o of opts) {
+    const full = trendPortfolio(u, o);
+    const cut = 1400, part = trendPortfolio(Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.slice(0, cut)])), o);
+    for (let t = 0; t < cut; t++) assert.deepEqual(part.weights[t], full.weights[t], `weights differ at ${t}`);
+  }
+});
+
+test('the pre-registered blend book matches the catalog and its members', async () => {
+  const { lateBooks, BLEND_MEMBERS } = await import('../scripts/_books.mjs');
+  const { engineOptions, BLEND_MEMBERS: CAT } = await import('../ui/catalog.js');
+  assert.deepEqual(CAT, BLEND_MEMBERS);
+  const b = lateBooks({ volTarget: 0.1, xsTilt: 0 }).blend;
+  assert.equal(b.opt.blend.length, BLEND_MEMBERS.length);
+  assert.ok(b.opt.blend.every((o) => !o.blend && (o.maxGross ?? 1) <= 1 && !o.core), 'members are unlevered single versions');
+  assert.deepEqual(engineOptions('blend'), JSON.parse(JSON.stringify(b.opt)));
+});

@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-07
 
+### Algorithm: two new challengers, judged forward only
+
+- **Handcrafted rule weights.** Same as the champion, but each asset's ten trend rules are weighted equally per
+  correlation cluster instead of by mean-variance on their noisy past returns.
+- **Blend of versions.** Equal capital in the champion and 13 unlevered challengers, instead of betting on one.
+- Both were fixed before any data was seen with them. They join the paper record on its next successful run and are
+  judged only on later days. The champion is unchanged.
+
 ### Site: icon, home screen and search engines
 
 - **The browser-tab icon is the Compass compass**, the same mark as the header logo and the link-preview card. It replaces an orange square left over from an earlier design that appeared nowhere else on the site.

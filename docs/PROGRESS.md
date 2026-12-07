@@ -4,6 +4,34 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-07: two pre-registered challengers (handcrafted rule weights, blend of versions)
+
+Rowen asked to make the algorithm better, meaning better return per unit of risk. Every historical window is spent
+(holdout, backcast, cross-market), so nothing was tuned or run on real data in this session; both ideas are fixed in
+advance and judged only on the forward paper record. Prices could not be downloaded from the cloud workspace.
+
+- **Paper record stalled:** only the 2026-12-03 entry exists. Every Action run since 2026-12-04 failed with Alpaca
+  401 (keys rejected). Nothing can be judged until the GitHub secrets hold working keys.
+
+### Experiment: handcrafted rule weights (`handcrafted`)
+- Hypothesis: mean-variance weights on ten highly correlated, noisy rule returns chase lucky rules (playbook 1.2,
+  reason 3). Equal weight per correlation cluster, with the FDM from the forecasts' own correlations, should give
+  equal or better forward Sharpe with steadier weights (DeMiguel, Garlappi & Uppal 2009; Carver 2015).
+- Falsified if: forward Sharpe below the champion's after the paper report's 60-day minimum and onward.
+- Option: `model: { weights: 'handcrafted', fdmFrom: 'forecasts' }` (existing quant31 options; champion unchanged).
+- Mechanism tests: truncation ✓. Trials added: 1 (counted when the paper report judges it).
+
+### Experiment: blend of versions (`blend`)
+- Hypothesis: 17 versions look alike in history and none is proven better. An equal-capital blend of the 14
+  unlevered versions that need no extra data cancels part of each version's estimation luck and should match or beat
+  the median version's forward Sharpe with a smaller worst drop (Timmermann 2006, forecast combinations).
+- Falsified if: forward Sharpe below the champion's, or worst drop larger than the champion's.
+- Option: new `blend` (array of member options) in `trendPortfolio`; member list fixed by rule in
+  `scripts/_books.mjs` (`BLEND_MEMBERS`), not by results. Turnover reported is the members' average (an upper bound).
+- Mechanism tests: one member equals that member, two members average weights and daily returns exactly,
+  truncation ✓, catalog matches books ✓. Simulated speed: about 12 s for 25 funds × 30 years (fine for the Action).
+- Trials added: 1.
+
 ## 2026-12-05: first real-data look at every version (training era only), public site
 
 - Site: deployed on Vercel (project `compass-trading`, team UPREP Hacks), public. Engraved verdict dial, zoo chart,
