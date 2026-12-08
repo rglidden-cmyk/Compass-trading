@@ -1896,3 +1896,21 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 .mx-top li.sum a:hover { color: #fff; text-decoration-color: currentColor; }
 /* Notes and readings stop at a comfortable line length on wide screens (they ran past 200 characters a line). */
 main .small-note, main .notice > p { max-width: 100ch; }
+
+/* Phones and tablets. Header buttons, range buttons and the "i" explanations were 14 to 28px tall, below the
+   24px WCAG 2.2 minimum for the "i" and awkward to hit for the rest. On touch screens they grow to comfortable
+   sizes, and an "i" opens its explanation when tapped (hover never fires on touch). The explanation is pinned
+   to the metric's own box so it can't run off the side of a narrow screen. */
+@media (hover: none) and (pointer: coarse) {
+  .top .iconbtn { height: 36px; min-width: 36px; }
+  .seg button { height: 32px; padding: 0 10px; }
+  .i-tip { width: 22px; height: 22px; font-size: 11px; }
+  .metrics { overflow: visible; }
+  .metrics > .metric:first-child { border-top-left-radius: inherit; }
+  .metrics > .metric:last-child { border-bottom-right-radius: inherit; }
+  [data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 280px; padding: 8px 10px; background: var(--raised2); color: var(--text); border: 1px solid var(--line2); border-radius: var(--r2); font: 400 var(--fs-sm)/1.45 var(--sans); letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; box-shadow: var(--shadow-pop); z-index: 60; pointer-events: none; }
+}
+@media (max-width: 560px) {
+  .metric .i-tip[data-tip] { position: static; }
+  .metric .i-tip[data-tip]::after { left: 8px !important; right: 8px; top: 36px; bottom: auto !important; transform: none !important; width: auto !important; max-width: none !important; }
+}
