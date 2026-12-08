@@ -82,19 +82,40 @@ function scramble(el) {
   const text = el.textContent, html = el.innerHTML; el.setAttribute('aria-label', text);
   if (calm()) return;
   // Every letter becomes a span inside its own parent (so accents such as <em> keep their style); the real letter keeps
-  // its place in the layout (transparent) and the random glyph is drawn over it, so nothing reflows.
+  // its place in the layout (transparent) and the random glyph is drawn over it.
   const spans = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
   while (walk.nextNode()) nodes.push(walk.currentNode);
-  nodes.forEach((n) => {
+  // Split letters can set slightly wider than the whole word (Chrome stops kerning at each overlay glyph), which can
+  // push a word onto a new line and move the page below. So note where each line starts now, and keep exactly
+  // those breaks, and no others, until the real text is back. Only once the fonts are in: breaks measured in a
+  // fallback font would be the wrong ones.
+  const lock = !document.fonts || document.fonts.status === 'loaded';
+  // A new line is where the text jumps back to the left and down (the serif accent sits lower than the sans words
+  // on the same line, so height alone would mislead).
+  const lineStart = new Set(), range = document.createRange(); let last = null;
+  if (lock) nodes.forEach((n, ni) => [...n.textContent].forEach((ch, i) => {
+    if (!ch.trim()) return;
+    range.setStart(n, i); range.setEnd(n, i + 1);
+    const r = range.getClientRects()[0];
+    if (!r) return;
+    const mid = r.top + r.height / 2;
+    if (last && r.left < last.left - 1 && mid > last.mid) lineStart.add(`${ni}:${i}`);
+    last = { left: r.left, mid };
+  }));
+  nodes.forEach((n, ni) => {
     const frag = document.createDocumentFragment();
-    [...n.textContent].forEach((ch) => { const sp = document.createElement('span'); sp.textContent = ch; sp.setAttribute('aria-hidden', 'true'); if (ch.trim()) { sp.className = 'mx-scr'; sp.dataset.g = pick(); } spans.push(sp); frag.append(sp); });
+    [...n.textContent].forEach((ch, i) => {
+      if (lineStart.has(`${ni}:${i}`)) frag.append(document.createElement('br'));
+      const sp = document.createElement('span'); sp.textContent = ch; sp.setAttribute('aria-hidden', 'true'); if (ch.trim()) { sp.className = 'mx-scr'; sp.dataset.g = pick(); } spans.push(sp); frag.append(sp);
+    });
     n.replaceWith(frag);
   });
+  if (lock) el.style.whiteSpace = 'nowrap';
   const start = performance.now(), dur = 1100;
   const step = (now) => {
     const k = (now - start) / dur; let done = true;
     spans.forEach((sp, i) => { if (!sp.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) sp.className = ''; else { done = false; if (Math.random() < 0.45) sp.dataset.g = pick(); } });
-    if (!done) requestAnimationFrame(step); else el.innerHTML = html;
+    if (!done) requestAnimationFrame(step); else { el.innerHTML = html; el.style.whiteSpace = ''; }
   };
   requestAnimationFrame(step);
 }
@@ -535,6 +556,17 @@ const showStep = (i, focus) => {
 tabs.forEach((b, i) => { b.addEventListener('click', () => showStep(i)); b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') showStep((i + 1) % 3, true); if (e.key === 'ArrowLeft') showStep((i + 2) % 3, true); if (e.key === 'Home') showStep(0, true); if (e.key === 'End') showStep(2, true); }); });
 $$('#stepCards li').forEach((li) => li.addEventListener('click', () => showStep(Number(li.dataset.i))));
 $('#copyTerm').addEventListener('click', () => copy(STEPS[stepIdx].cmd.join('\n')));
+// Hold the terminal at the height of its longest step at this width (the clone address wraps on a phone), so typing
+// or switching steps never pushes the step cards below it.
+const fitTerm = () => {
+  const keep = term.innerHTML; term.style.minHeight = '';
+  const floor = parseFloat(getComputedStyle(term).minHeight) || 0; term.style.minHeight = '0px';
+  const tallest = Math.max(floor, ...STEPS.map((st) => { term.innerHTML = `${fullTerm(st)}<span class="mx-caret"></span>`; return term.offsetHeight; }));
+  term.innerHTML = keep; term.style.minHeight = `${Math.ceil(tallest)}px`;
+};
+fitTerm();
+document.fonts?.ready.then(fitTerm);
+let ft = 0; addEventListener('resize', () => { clearTimeout(ft); ft = setTimeout(fitTerm, 120); });
 showStep(0);
 onView($('#sp'), (v) => { if (v && !termSeen) { termSeen = true; showStep(stepIdx); } }, { threshold: 0.5 });
 
@@ -702,17 +734,18 @@ const showReport = async (kind) => {
 };
 $('#sampleSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) showReport(b.dataset.s); });
 const honestR = parseReturnsCsv(sampleCsv('honest').csv).strategy.r;
-let chalBuilt = false;
+// The chart keeps its final shape from the start (four empty columns and the key), so the replays filling it in
+// when it comes into view never push the cards below it down.
+const chalCols = (n) => Array.from({ length: n }, () => '<div class="mx-cb"><div class="mx-cb-bars"><i class="p" style="transform:scaleY(0)"></i><i class="b" style="transform:scaleY(0)"></i></div><span>&nbsp;</span><small>&nbsp;</small></div>').join('') + '<div class="mx-cb-key"><span><i class="p"></i>Pass</span><span><i class="b"></i>Breach</span></div>';
+$('#chalBars').innerHTML = chalCols(4);
 const chal = () => {
   const target = Number($('#cTarget').value) / 100, maxLoss = Number($('#cLoss').value) / 100;
   $('#cTargetOut').textContent = `${Math.round(target * 100)}%`; $('#cLossOut').textContent = `${Math.round(maxLoss * 100)}%`;
   const z = challengeSizes(honestR, { target, maxLoss, maxDaily: 0.05, days: 30 });
-  if (!chalBuilt) {
-    $('#chalBars').innerHTML = z.map((x) => `<div class="mx-cb"><div class="mx-cb-bars"><i class="p" style="transform:scaleY(0)"></i><i class="b" style="transform:scaleY(0)"></i></div><span>${x.size}×</span><small></small></div>`).join('') + '<div class="mx-cb-key"><span><i class="p"></i>Pass</span><span><i class="b"></i>Breach</span></div>';
-    chalBuilt = true; void $('#chalBars').offsetWidth;
-  }
+  if ($$('#chalBars .mx-cb').length !== z.length) { $('#chalBars').innerHTML = chalCols(z.length); void $('#chalBars').offsetWidth; }
   $$('#chalBars .mx-cb').forEach((el, i) => {
     const x = z[i]; el.querySelector('.p').style.transform = `scaleY(${x.pass.toFixed(3)})`; el.querySelector('.b').style.transform = `scaleY(${x.breach.toFixed(3)})`;
+    el.querySelector('span').textContent = `${x.size}×`;
     el.querySelector('small').textContent = `${pct(x.pass, 0)} / ${pct(x.breach, 0)}`;
   });
 };

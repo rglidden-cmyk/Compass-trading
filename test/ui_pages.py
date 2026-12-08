@@ -268,6 +268,29 @@ with sync_playwright() as p:
         c.goto(BASE + pg, wait_until="networkidle"); c.wait_for_timeout(600)
         shift = c.evaluate("window.__cls")
         assert shift < 0.05, f"layout shift {shift:.3f} on {pg} at 390px"
+    # The home page on a phone holds still as it fills in (each of these once pushed the page down): a heading keeps its
+    # lines while its letters scramble, the setup terminal holds its longest step, and the challenge chart and the
+    # top-five list are already their finished size before they fill.
+    c.goto(BASE + "/", wait_until="networkidle"); wait(c, "window.__landingReady === true")
+    size = lambda sel: c.evaluate(f"document.querySelector('{sel}').offsetHeight")
+    chal0, top0, term0 = size("#chalBars"), size("#topList"), size("#termBody")
+    assert len(c.query_selector_all("#chalBars .mx-cb")) == 4, "the challenge chart should hold its four columns before the replays run"
+    sample = """(async (sel) => { const el = document.querySelector(sel), seen = new Set(); el.scrollIntoView({ block: 'center' });
+      for (let i = 0; i < 25; i++) { seen.add(el.offsetHeight); await new Promise((r) => setTimeout(r, 100)); } return [...seen]; })"""
+    for sel in ("#saysTitle", "#termBody"):
+        seen = c.evaluate(f"{sample}('{sel}')")
+        assert len(seen) == 1, f"{sel} changed height as it animated on a phone: {seen}"
+    assert size("#termBody") == term0, "the setup terminal should already be the height of its longest step"
+    c.evaluate("document.querySelector('#chalBars').scrollIntoView({ block: 'center' })")
+    wait(c, "document.querySelector('#chalBars small').textContent.includes('%')")
+    assert size("#chalBars") == chal0, f"the challenge chart grew from {chal0}px to {size('#chalBars')}px when it filled"
+    c.evaluate("document.querySelector('#runBatch').scrollIntoView({ block: 'center' })")
+    wait(c, "!!document.querySelector('#topList li.sum')", 30000)
+    assert size("#topList") == top0, f"the top-five list grew from {top0}px to {size('#topList')}px when the run finished"
+    # A certificate's footer starts below the fold while the signature is checked, so the certificate never pushes it.
+    c.set_viewport_size({"width": 1440, "height": 900}); c.goto(BASE + "/report.html", wait_until="networkidle")
+    foot = c.evaluate("document.querySelector('#foot').getBoundingClientRect().top")
+    assert foot >= 900, f"the certificate page's footer starts at {foot}px, inside the first screen"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")

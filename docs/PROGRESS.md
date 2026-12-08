@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-08: nightly polish (layout shift)
+
+- Audit at 1440, 1024, 768 and 390 px of every page: no console errors, no horizontal overflow. Fixed the layout
+  shifts found: certificate page (0.22 at 768px, now ~0), home page on a phone (0.09, now 0.01). Causes: the
+  certificate replacing a one-line placeholder; scrambled headings wrapping (Chrome stops kerning at each overlay
+  glyph, so `scramble()` in `ui/landing.js` now keeps the measured line breaks while fonts are loaded); the challenge
+  chart built only on view; the top-five list's reserved height not counting its summary; the setup terminal growing
+  past its 196px floor when the clone URL wraps (`fitTerm`).
+- Test: `test/ui_pages.py` checks each of these on a phone and the certificate footer at 1440px.
+- Left: Overview at 768px still shifts 0.03 on load when its "record is behind" notice and paper note arrive after
+  the first paint (below the 0.1 "good" mark).
+
 ## 2026-12-07 (evening): the paper record's data window fixed; honest status on the site
 
 - `npm run paper` and `--retrain` now fetch from a fixed date stored in the record as `dataFrom` (default: ten years
