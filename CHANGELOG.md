@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-08
 
+### Site: easier to use on a phone
+
+- **The phone menu closes the way you'd expect.** It used to stay open until you pressed the menu button again: Escape did nothing, a tap elsewhere did nothing, and opening settings or search left the menu open underneath. It now closes on Escape (focus goes back to the menu button), on a tap outside it, when you pick a link, when settings or search opens, and if the window widens past the phone layout.
+- **The "i" explanations on the Overview work on touch screens.** They only showed on mouse hover, so on a phone tapping one did nothing. A tap now opens the explanation, pinned inside the metric's box so it can't run off the edge of the screen.
+- **Bigger touch targets.** On touch screens the header buttons grow from 28 to 36px, the 1M to MAX range buttons from 24 to 32px, and the "i" buttons from 14 to 22px (WCAG 2.2 asks for at least 24px including spacing). Mouse layouts are unchanged.
+- A browser test checks that the menu closes on Escape, on a tap outside, and when settings open.
+
 ### Site: pages hold still as they fill in
 
 - **A certificate no longer shoves the footer down.** While the signature was being checked, the certificate page was one short line, with the footer just under it; when the certificate appeared, the footer jumped down by its full height. The footer now starts below the first screen, so nothing moves (layout shift on a tablet: 0.22 before, 0.0006 after).

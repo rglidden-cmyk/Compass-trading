@@ -72,6 +72,23 @@ async function fillStatus() {
   const s = $('#syncChip'); if (s) s.querySelector('b').textContent = last || 'none';
 }
 
+// ---------- phone menu ----------
+// The menu closes like the settings popover: Escape (focus returns to the button), a tap outside it, choosing a
+// link, opening settings or search, or widening the window past the phone layout.
+function wireMenu(menu, nav) {
+  if (!menu || !nav) return;
+  const set = (o, refocus = false) => {
+    nav.classList.toggle('open', o); menu.setAttribute('aria-expanded', String(o));
+    if (!o && refocus) menu.focus();
+  };
+  const isOpen = () => nav.classList.contains('open');
+  menu.addEventListener('click', () => { const o = !isOpen(); set(o); if (o) nav.querySelector('[aria-current="page"], a')?.focus({ preventScroll: true }); });
+  nav.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+  document.addEventListener('click', (e) => { if (isOpen() && !e.target.closest('#nav, #menuBtn')) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) set(false, true); });
+  matchMedia('(min-width: 981px)').addEventListener?.('change', (m) => { if (m.matches) set(false); });
+}
+
 // ---------- settings popover ----------
 function wireSettings() {
   const btn = $('#setBtn'), pop = $('#setPop'); if (!btn) return;
@@ -176,7 +193,7 @@ export function mountShell(active = '') {
   const top = $('#top'); if (top) top.innerHTML = header(active);
   const foot = $('#foot'); if (foot) foot.innerHTML = footer();
   const menu = $('#menuBtn'), nav = $('#nav');
-  menu?.addEventListener('click', () => { const o = !nav.classList.contains('open'); nav.classList.toggle('open', o); menu.setAttribute('aria-expanded', String(o)); });
+  wireMenu(menu, nav);
   wireSettings();
   const pal = wirePalette();
   fillStatus();

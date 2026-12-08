@@ -198,6 +198,12 @@ with sync_playwright() as p:
         over = m.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
         assert over <= 1, f"horizontal overflow {over}px on {pg}"
     m.click("#menuBtn"); assert m.is_visible("#nav a[href='/evidence.html']")
+    # The phone menu closes on Escape (focus back on its button), on a tap outside it, and when settings open.
+    m.keyboard.press("Escape"); assert not m.is_visible("#nav a[href='/evidence.html']"), "Escape should close the menu"
+    assert m.evaluate("document.activeElement.id") == "menuBtn" and m.get_attribute("#menuBtn", "aria-expanded") == "false"
+    m.click("#menuBtn"); m.mouse.click(200, 700); assert not m.is_visible("#nav a[href='/evidence.html']"), "a tap outside should close the menu"
+    m.click("#menuBtn"); m.click("#setBtn"); assert not m.is_visible("#nav a[href='/evidence.html']"), "opening settings should close the menu"
+    m.click("#setBtn")
     # No horizontal scroll on the landing page at any common width.
     for w in (320, 390, 768, 1024, 1920):
         m.set_viewport_size({"width": w, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
