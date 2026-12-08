@@ -2,6 +2,17 @@
 
 Notable changes, newest first.
 
+## 2026-12-08
+
+### Site: pages hold still as they fill in
+
+- **A certificate no longer shoves the footer down.** While the signature was being checked, the certificate page was one short line, with the footer just under it; when the certificate appeared, the footer jumped down by its full height. The footer now starts below the first screen, so nothing moves (layout shift on a tablet: 0.22 before, 0.0006 after).
+- **Headings keep their lines while their letters scramble.** On a phone, "What the research says." broke onto a second line during the scramble and pushed the section below down, then pulled it back up. Each heading now keeps exactly the line breaks it will end with.
+- **The prop-challenge chart is its finished size from the start.** It used to be a thin empty strip that grew about 150 pixels when its replays ran, pushing the cards below it. The four columns and the key are there before the numbers arrive.
+- **The "Screen 30 traders" list keeps room for its summary line.** The top five and the "1 of 30 pass" line no longer push the card taller when the run finishes, including on phones, where the summary takes two lines.
+- **The setup terminal is the height of its longest step.** On narrow phones the clone address wraps over several lines, and the terminal grew as it typed, pushing the step cards down. It now measures its longest step for the screen width and holds that height.
+- Layout shift measured while scrolling the whole home page on a phone: 0.09 before, 0.01 after. A browser test checks each of these.
+
 ## 2026-12-07
 
 ### Paper record and site: later the same day
