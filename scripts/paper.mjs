@@ -18,13 +18,14 @@ import { ROOT, fetchUniverse, fetchTiingo, hasTiingo, loadJson } from './_data.m
 import { trendPortfolio, etfCarry } from '../portfolio-trend.js';
 import { fnv1a } from '../verify.js';
 import { earlyBooks, lateBooks } from './_books.mjs';
+import { bookDay, PAPER_ACCOUNTING } from '../paper-book.js';
 
 const FILE = join(ROOT, 'research/paper.json');
 const universe = loadJson('research/universe.json', null);
 const holdouts = loadJson('research/holdouts.json', { runs: [] });
 const record = existsSync(FILE) ? loadJson('research/paper.json', null) : null;
 const hashOf = (prev, e) => fnv1a(prev + JSON.stringify({ ...e, hash: undefined }));
-const FINANCING = 0.05; // a year, on anything borrowed above 100% invested (aggressive book only)
+const FINANCING = PAPER_ACCOUNTING.financing; // a year, on anything borrowed above 100% invested (aggressive book only)
 
 if (process.argv.includes('--check')) {
   if (!record) { console.log('No paper record yet.'); process.exit(0); }
@@ -180,22 +181,23 @@ if (Object.values(rec.books).some((b) => b.needsCarry) && hasTiingo()) {
   const bil = tg.find((d) => d.symbol === 'BIL')?.bars;
   if (bil) carryMap = Object.fromEntries(tg.filter((d) => d.symbol !== 'BIL').map((d) => [d.symbol, etfCarry(d.bars, bil)]));
 }
+// Booking follows paper-book.js: yesterday's holdings earn today's price changes, and moving to today's weights pays
+// the backtest's trading costs (5 bps of each traded amount unless the book sets its own).
+const change = (a, b) => (a && b ? b / a - 1 : null);
+if (last) rec.costsFrom ??= today;
 const books = {};
 for (const [id, def] of Object.entries(rec.books)) {
   const prev = last?.books?.[id];
-  let ret = 0;
-  if (prev) {
-    let gross = 0;
-    for (const [sym, w] of Object.entries(prev.weights)) { const a = closeOn(sym, last.date), b = closeOn(sym, today); if (w && a && b) ret += w * (b / a - 1); gross += w; }
-    if (gross > 1) ret -= (gross - 1) * FINANCING * years;
-    else if (def.cash) { const a = cashCloseOn(last.date), b = cashCloseOn(today); if (a && b) ret += (1 - gross) * (b / a - 1); }
-  }
   let weights;
   if (def.kind === 'fixed') weights = Object.fromEntries(Object.entries(def.weights).filter(([s]) => series[s]));
   else if (def.needsCarry && !carryMap) { weights = prev?.weights ?? {}; console.log(`${id}: no carry data this run (Tiingo unavailable); weights kept from the last run.`); }
   else weights = trendPortfolio(series, def.needsCarry ? { ...def.opt, carry: carryMap } : def.opt).weights.at(-1);
   weights = Object.fromEntries(Object.entries(weights).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));
-  books[id] = { ret: +ret.toFixed(6), equity: +((prev?.equity ?? 1) * (1 + ret)).toFixed(6), weights };
+  books[id] = bookDay(prev, weights, {
+    move: (sym) => change(closeOn(sym, last.date), closeOn(sym, today)),
+    cashMove: def.cash && last ? change(cashCloseOn(last.date), cashCloseOn(today)) : null,
+    years, financing: FINANCING, costBps: def.opt?.costBps ?? PAPER_ACCOUNTING.costBps,
+  });
 }
 const entry = { date: today, books };
 entry.hash = hashOf(last?.hash ?? rec.genesis, entry);
