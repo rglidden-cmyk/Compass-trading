@@ -597,7 +597,7 @@ const showArt = (k) => {
 accordion($$('.mx-ai-row > button'), { rowOf: (b) => b.parentElement, label: (b, o) => { b.querySelector('.pl').textContent = o ? '−' : '+'; }, onOpen: (b) => showArt(b.dataset.art) });
 showArt('prop');
 // 12. FAQ
-accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => { b.innerHTML = o ? 'Hide answer <span aria-hidden="true">−</span>' : 'Show answer <span aria-hidden="true">+</span>'; } });
+accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => { b.innerHTML = `<span class="mx-show-t">${o ? 'Hide' : 'Show'} answer</span> <span aria-hidden="true">${o ? '−' : '+'}</span>`; } });
 
 // ---------- 10. research marquee: auto-scrolls, pauses on hover and focus, previous/next and a pause button ----------
 (() => {

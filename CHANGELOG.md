@@ -2,6 +2,17 @@
 
 Notable changes, newest first.
 
+## 2026-12-09
+
+### Site: a steadier Overview, an easier FAQ
+
+- **Overview no longer jumps when it loads.** The note under the champion's numbers and the "record is behind" notice arrive with the record, a moment after the page first draws, and pushed every card below them down by about 150 pixels on a tablet. Those cards now wait, hidden, until the record is in, then fade into their final place (layout shift on a tablet: 0.053 before, 0.0006 after). They are shown after four seconds even if the record never arrives.
+- **On a phone, FAQ questions get the whole row.** "SHOW ANSWER +" took about a third of each row, so short questions broke over two or three lines. A round + (− when open) now stands in for the words, which screen readers still hear.
+- **Tap anywhere on a question to open its answer**, on any screen, not only the small button beside it.
+- **Each answer button names its question for screen readers.** The five buttons were all just "Show answer"; each is now described by its own question.
+- **Less empty space before the close on a phone.** The last section kept its desktop spacing, leaving most of a screen of black between the questions and "Set a heading". It now matches the other sections on phones.
+- A browser test covers each of these.
+
 ## 2026-12-08
 
 ### Site: pages hold still as they fill in

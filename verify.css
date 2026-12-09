@@ -910,6 +910,16 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-fq .mx-fold p { margin: 0; padding: 0 0 26px; color: var(--muted); font-size: var(--fs-lg); max-width: 70ch; }
 .mx-show { display: inline-flex; gap: 8px; align-items: center; background: none; border: 0; color: var(--text2); font: 500 var(--fs-sm) var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; min-height: 32px; }
 .mx-show:hover { color: var(--violet); }
+/* The whole question opens its answer, not only the small button beside it. */
+.mx-fq-h { position: relative; }
+.mx-show::after { content: ""; position: absolute; inset: 0; }
+@media (hover: hover) { .mx-fq-h:hover h3, .mx-fq-h:hover .mx-show { color: var(--violet); } }
+/* On a phone the words give their room to the question; a round sign stays, and screen readers still hear the words. */
+@media (max-width: 600px) {
+  .mx-show-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mx-show { width: 36px; height: 36px; padding: 0; justify-content: center; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; font: 400 1.25rem/1 var(--sans); letter-spacing: 0; }
+  .mx-show[aria-expanded=true] { border-color: var(--violet); color: var(--violet); }
+}
 
 /* 13. closing */
 .mx-final { position: relative; text-align: center; padding: 200px 24px 120px; overflow: hidden; isolation: isolate; }
@@ -1099,6 +1109,8 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 
 /* Final call to action: a compass rose with a slow sweep. */
 .mx-final { padding-top: 220px; padding-bottom: 200px; }
+/* Phones: the same breathing room as the other sections, instead of a screen of empty space before the close. */
+@media (max-width: 760px) { .mx-final { padding-top: 128px; padding-bottom: 140px; } }
 .mx-rose { position: absolute; left: 50%; top: 50%; width: min(1100px, 150vw); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: -1; pointer-events: none; -webkit-mask-image: radial-gradient(closest-side, transparent 22%, #000 45%, #000 80%, transparent 100%); mask-image: radial-gradient(closest-side, transparent 22%, #000 45%, #000 80%, transparent 100%); }
 .mx-rose svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mx-rose .rg { fill: none; stroke: rgba(159,215,255,.14); }
@@ -1146,6 +1158,13 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .crumbs .brg i::before { content: ""; position: absolute; left: 50%; top: 1px; transform: translateX(-50%); border: 2.5px solid transparent; border-bottom: 5px solid var(--peach); border-top: 0; }
 .crumbs .brg i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; border-radius: 50%; background: #fff; }
 .page { overflow-x: clip; }
+/* Overview: the cards below the champion's numbers wait, hidden, for the record (its note and any "record is behind"
+   notice arrive with it and would otherwise push them down), then fade in. Shown after 4s whatever happens. */
+.page.waiting #perfSec ~ * { visibility: hidden; opacity: 0; animation: unwait 0s 4s forwards; }
+@keyframes unwait { to { visibility: visible; opacity: 1; } }
+#perfSec ~ * { transition: opacity 280ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { #perfSec ~ * { transition: none; } }
+.calm #perfSec ~ * { transition: none; }
 
 /* Overview: one honest panel when no price source is configured */
 .quotes.off { display: block; }
