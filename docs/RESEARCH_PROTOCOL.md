@@ -73,11 +73,13 @@ running anything. The entry fixes:
 npm run explore                    # every trend version vs equal weight, one calendar each
 npm run explore -- --tranches 4    # the same with calendar luck averaged out
 npm run timing-luck                # the champion on all 21 rebalance calendars
+npm run shortcuts                  # the champion with real holdings, next-day trading and higher costs (A-003)
 npm run robustness                 # 36 nearby settings: plateau or spike?
 ```
 
-None of these write anything. They need a free Tiingo key and use about 26 of the roughly 50 requests an hour that
-the free plan allows, so allow an hour between runs. Prices stay in memory and are never saved.
+None of these write anything, except `npm run shortcuts -- --write`, which saves its summary numbers for the
+Evidence page. They need a free Tiingo key and use about 26 of the roughly 50 requests an hour that the free plan
+allows, so allow an hour between runs. Prices stay in memory and are never saved.
 
 ### 4. Record the result
 
@@ -139,6 +141,7 @@ After every 252 booked days, `npm run paper -- --promote` applies the promotion 
 | Command | Needs | Writes |
 | --- | --- | --- |
 | `npm run explore`, `timing-luck`, `robustness` | Tiingo key | Nothing |
+| `npm run shortcuts -- --write` | Tiingo key | `research/shortcuts.json`: summary numbers, no prices (A-003, run once) |
 | `npm run paper` | Alpaca keys | `research/paper.json` (normally only the Action runs it) |
 | `npm run paper -- --check` / `--report` / `--promote` | Nothing | Nothing |
 | `npm run paper -- --retrain` | Alpaca keys | A new book and its tries (quarterly, by the Action) |
