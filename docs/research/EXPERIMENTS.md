@@ -169,7 +169,7 @@ Compass Verify's verdict against equal weight is "Likely overfit" for every vers
 
 ## A-003 · How much do the backtest's shortcuts flatter the champion?
 
-**Registered:** 2026-12-09, before any run. **Status:** registered; not yet run.
+**Registered:** 2026-12-09, before any run (commit `14c20b9`). **Status:** run once on 2026-12-09; no book added.
 
 **Why.** Every backtest here, the holdout that chose the champion and the forward paper record use the same
 accounting, with three shortcuts a real account could not take:
@@ -239,3 +239,46 @@ try, and nothing is added to `research/trials.json`. Nothing here is holdout evi
 
 **Command.** `npm run shortcuts -- --write`. It needs `TIINGO_API_KEY` and saves the summary numbers, never prices, to
 `research/shortcuts.json`.
+
+**Result** (run once, 2026-12-09 19:07 UTC; real data, all 25 funds, measured 1996-02-27 to 2023-12-29; every variant
+on all 21 calendars, on the same dates). All four expectations were met.
+
+| Variant | Sharpe, calendar 0 | Sharpe, 21-calendar mean | vs as tested | Its range over 21 calendars | Annual return | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`as-tested`** | **0.55** | **0.53** | | | **3.4%** | **17.6%** | **3.7×** |
+| `drift` | 0.54 | 0.52 | −0.01 | −0.02 to +0.01 | 3.3% | 17.8% | 3.7× |
+| `next-day` | 0.56 | 0.53 | −0.00 | −0.07 to +0.05 | 3.4% | 17.7% | 3.7× |
+| `realistic` | 0.55 | 0.52 | −0.02 | −0.07 to +0.02 | 3.3% | 17.8% | 3.7× |
+| `realistic-10` | 0.52 | 0.49 | −0.04 | −0.10 to −0.00 | 3.1% | 18.0% | 3.7× |
+| `realistic-20` | 0.46 | 0.43 | −0.10 | −0.15 to −0.06 | 2.7% | 18.4% | 3.7× |
+| `realistic-tbills` | 0.57 | 0.54 | +0.01 | −0.05 to +0.05 | 3.5% | 17.8% | 3.7× |
+
+Annual return, worst drawdown and turnover are 21-calendar means. Calendar 0 of `as-tested` is the frozen champion
+exactly: its 0.55 and 15.6% worst drawdown match A-001, so adding the options changed nothing by default.
+
+- **E1 met.** Real holdings lower the mean Sharpe by 0.01, and no calendar moves by more than 0.02.
+- **E2 met.** Next-day trading lowers the mean Sharpe by 0.0025, just inside the expected 0 to 0.05.
+- **E3 met.** From 5 to 10 basis points the mean annual return falls 0.19 points, and from 10 to 20 by 0.38. Turnover
+  × the extra cost predicts 0.19 and 0.38.
+- **E4 met.** Both shortcuts together: 0.52 against 0.53, a gap of 0.02.
+
+**What it means.**
+- **The shortcuts flatter the champion very little.** With real holdings and next-day trading together, the mean
+  Sharpe is 0.52 against 0.53, and the annual return 3.3% against 3.4%. That gap is a small fraction of the calendar
+  luck A-001 measured (0.17). The earlier results did not depend on these shortcuts.
+- **Trading a day later costs nothing measurable on average, but moves any one calendar by up to 0.07 either way.**
+  On a single calendar the delay would look like a gain or a loss by luck alone. Averaging all 21 calendars is what
+  isolates it. Most of the champion's signals are slow, so one day barely matters.
+- **Costs matter more than either shortcut.** Each extra 5 basis points takes about 0.2 points a year off the
+  return, at a turnover of 3.7 times the book a year. At 20 basis points the mean Sharpe falls by 0.10, to 0.43.
+  Costs are the assumption to watch if the champion is ever run on less liquid funds.
+- **The shortcut that understates roughly cancels the ones that flatter.** With idle cash in T-bills as well, the
+  realistic book's mean Sharpe is 0.54, 0.01 above as tested.
+
+**Health bands** (the frozen champion, 1996-01-26 to 2023-12-29): realised volatility over 63 trading days between
+2.5% and 10.8% a year (5th to 95th percentile; median 5.7%); a fall from the one-year high deeper than 8.6% on 5% of
+days (median 2.0%); worst drawdown 15.6%.
+
+**Done as decided.** The `realistic` figures are in [ALGORITHM.md](../ALGORITHM.md) and on the Evidence page. No book
+is added: `realistic` is 0.02 below `as-tested`, well inside the 0.08 threshold. The health bands are frozen in
+`health.js` as rule `health-1`, before any forward return day was booked.
