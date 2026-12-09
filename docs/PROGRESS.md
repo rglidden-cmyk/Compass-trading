@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-09: nightly polish (Overview load, FAQ)
+
+- Audit at 1440, 1024, 768 and 390 px: no console errors or horizontal overflow; the only flagged item was Overview at
+  768px (0.053, up from 0.03 as the unbooked gap grows). Fixed by holding the sections after `#perfSec` hidden
+  (`.page.waiting`) until the record has rendered; `ui/overview.js` removes the class, with a 4s timer and a CSS
+  animation as fallbacks. Now 0.0006.
+- FAQ: question ids `q1`–`q5` describe their buttons; the button's hit area covers the whole question row; on phones
+  (≤600px) the label is screen-reader only and a round sign remains. Closing section padding on phones 128/140px.
+- Test: `test/ui_pages.py` checks Overview layout shift at 768px, the FAQ row on a phone, tapping a question, and the
+  space before the close.
+- Still open: the paper record is stuck at 2026-12-03 until the Alpaca secrets are renewed.
+
 ## 2026-12-08: nightly polish (layout shift)
 
 - Audit at 1440, 1024, 768 and 390 px of every page: no console errors, no horizontal overflow. Fixed the layout

@@ -291,6 +291,26 @@ with sync_playwright() as p:
     c.set_viewport_size({"width": 1440, "height": 900}); c.goto(BASE + "/report.html", wait_until="networkidle")
     foot = c.evaluate("document.querySelector('#foot').getBoundingClientRect().top")
     assert foot >= 900, f"the certificate page's footer starts at {foot}px, inside the first screen"
+    # Overview on a tablet: the cards below the champion's numbers wait for the record, so its note and the "record is
+    # behind" notice never push them down (they once moved about 150px on load).
+    c.set_viewport_size({"width": 768, "height": 1024}); c.goto(BASE + "/overview.html", wait_until="networkidle"); wait(c, "window.__pageReady === true")
+    c.wait_for_timeout(500)
+    assert "waiting" not in (c.get_attribute("#main", "class") or ""), "Overview's lower cards should be shown once the record is in"
+    shift = c.evaluate("window.__cls")
+    assert shift < 0.01, f"layout shift {shift:.3f} on Overview at 768px"
+    # FAQ on a phone: the question has the row (the button is a round sign, its words kept for screen readers), a tap
+    # anywhere on the question opens it, and each button is described by its own question. The close follows without
+    # a screen of empty space.
+    c.set_viewport_size({"width": 390, "height": 844}); c.goto(BASE + "/", wait_until="networkidle"); wait(c, "window.__landingReady === true")
+    c.evaluate("document.querySelector('#faq').scrollIntoView({ block: 'start', behavior: 'instant' })")
+    wait(c, "document.querySelector('#faq').classList.contains('in')"); c.wait_for_timeout(900)
+    row = c.evaluate("(() => { const h = document.querySelector('#q4'), b = h.nextElementSibling; return { h: h.getBoundingClientRect().width, row: h.parentElement.getBoundingClientRect().width, b: b.getBoundingClientRect().width, name: b.textContent.trim(), desc: b.getAttribute('aria-describedby') }; })()")
+    assert row["b"] <= 44 and row["h"] > row["row"] * 0.75, f"the FAQ question should have the row on a phone: {row}"
+    assert row["name"].startswith("Show answer") and row["desc"] == "q4", f"FAQ button should say what it does and name its question: {row}"
+    bb = c.locator("#q2").bounding_box(); c.mouse.click(bb["x"] + 10, bb["y"] + bb["height"] / 2); c.wait_for_timeout(600)
+    assert c.get_attribute("#q2 + .mx-show", "aria-expanded") == "true" and c.is_visible("#a2"), "tapping a question should open its answer"
+    gap = c.evaluate("document.querySelector('#final .mx-talk').getBoundingClientRect().top - document.querySelector('.mx-faq-side').getBoundingClientRect().bottom")
+    assert gap < 200, f"{gap:.0f}px of empty space before the closing section on a phone"
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
