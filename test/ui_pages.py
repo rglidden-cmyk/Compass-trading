@@ -163,6 +163,14 @@ with sync_playwright() as p:
     assert "Equal risk contribution" in page.inner_text("#ccDetail")
     assert len(page.query_selector_all("#zoo .zrow")) == 15
     assert page.query_selector("#paper .era.fwd"), "forward record not marked as forward"
+    # Evidence: the shortcuts test (A-003) lists the champion as tested and six variants; the paper record shows the
+    # three health checks; the section bar links to the new test.
+    rows = page.eval_on_selector_all("#scTable tbody tr", "rs => rs.map(r => r.cells[0].textContent)")
+    assert len(rows) == 7 and rows[0] == "As tested", f"shortcuts table rows: {rows}"
+    assert "calendar" in (page.get_attribute("#shortcuts svg", "aria-label") or ""), "the shortcuts chart needs a text alternative"
+    checks = page.eval_on_selector_all("#health .hchecks li h4", "hs => hs.map(h => h.textContent)")
+    assert checks == ["Within its limits", "Day-to-day swings", "Fall from its high"], f"health checks: {checks}"
+    assert page.query_selector("#evToc a[data-id=shortcuts]"), "the section bar should link to the shortcuts test"
 
     # Backtest without market data: says up front that a run uses SIMULATED prices made in the browser (so it works
     # on a deployment with no data service), and reports in- and out-of-sample separately.
@@ -175,6 +183,16 @@ with sync_playwright() as p:
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
         assert s.lower() in t.lower(), f"backtest missing {s}"
     page.screenshot(path=f"{OUT}/page_backtest_run.png", full_page=False)
+    # Real execution (holdings drift, trades a day later): says so, and the rebalance history still lists trades, not
+    # every day the weights moved with prices.
+    n_reb = lambda: int(page.inner_text("#dlReb >> xpath=..").split(" rebalances")[0].strip().split()[-1])
+    tested = n_reb()
+    page.select_option("select[name=exec]", "real"); page.click("#runBtn")
+    page.wait_for_selector("text=Real execution", timeout=60000)
+    real = n_reb()
+    assert 10 < real <= tested + 2, f"real execution lists {real} rebalances (as tested: {tested})"
+    assert '"drift": true' in page.inner_text("pre.code") and '"lag": 1' in page.inner_text("pre.code"), "the config should record the execution options"
+    page.select_option("select[name=exec]", "tested")
     # The monthly table shows all twelve months and the year total without scrolling at laptop width.
     page.set_viewport_size({"width": 1024, "height": 900}); page.wait_for_timeout(200)
     heat = page.evaluate("(() => { const t = document.querySelector('table.heat'); return t.scrollWidth - t.parentElement.clientWidth; })()")
@@ -253,6 +271,8 @@ with sync_playwright() as p:
     assert clear > 0, f"the section heading is {-clear}px under the section bar"
     zw = r.evaluate("(() => { const s = document.querySelector('#zoo svg'); return s.viewBox.baseVal.width / s.getBoundingClientRect().width; })()")
     assert 0.8 < zw < 1.25, f"zoo chart is drawn at {zw:.2f}x its shown width on a phone (text would shrink)"
+    sw = r.evaluate("(() => { const s = document.querySelector('#shortcuts svg'); return s.viewBox.baseVal.width / s.getBoundingClientRect().width; })()")
+    assert 0.9 < sw < 1.1, f"shortcuts chart is drawn at {sw:.2f}x its shown width on a phone (text would shrink)"
 
     # Strategies on a phone: the card row fades at its right edge until the end is reached; Sharpe stays in one piece.
     r.goto(BASE + "/lab.html", wait_until="networkidle"); wait(r, "window.__pageReady === true")

@@ -122,15 +122,19 @@ export function trendPortfolio(series, opt = {}) {
   const curve = new Array(T).fill(1);
   let eq = 1, traded = 0, start = null;
   // Move the holdings to the targets at today's close: changes smaller than the buffer are skipped (a holding is
-  // always closed completely), and every traded amount pays costs.
-  const trade = (tgt) => {
+  // always closed completely), and every traded amount pays costs. Each trading day is listed in `trades`.
+  const trades = [];
+  const trade = (tgt, t) => {
+    let did = null;
     for (const id of ids) {
       const nw = tgt[id];
       if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
         const d = Math.abs(nw - w[id]);
+        if (d) (did ??= {})[id] = nw - w[id];
         traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
       }
     }
+    if (did) trades.push({ t, d: did });
   };
   // Option lag: a decision waits this many days (fewer than the rebalance interval) before it is traded.
   const lag = Math.max(0, Math.min(p.rebalance - 1, Math.floor(p.lag || 0)));
@@ -152,7 +156,7 @@ export function trendPortfolio(series, opt = {}) {
     // Regime statistics: add yesterday's state → today's (vol-normalised) return, now that today's return is known.
     if (RS && t > 0) for (const id of ids) { const st = regimeState(id, t - 1), v = zVol[id][t - 1]; if (st != null && v > 0 && R[id][t] != null) { const z = R[id][t] / v; RS[st].n++; RS[st].s += z; RS[st].q += z * z; } }
     // Option lag: carry out the trade decided `lag` days ago, at today's close.
-    if (pending && pending.at === t) { trade(pending.tgt); pending = null; if (start == null) start = t; }
+    if (pending && pending.at === t) { trade(pending.tgt, t); pending = null; if (start == null) start = t; }
     // 2. decide new weights at today's close (monthly), using data up to t only
     if (t >= p.window + ph && (t - p.window - ph) % p.rebalance === 0) {
       if (RS) regimeM = regimeMult();
@@ -226,7 +230,7 @@ export function trendPortfolio(series, opt = {}) {
           tgt[id] = nw;
         }
         if (lag) pending = { at: t + lag, tgt };
-        else { trade(tgt); if (start == null) start = t; }
+        else { trade(tgt, t); if (start == null) start = t; }
       }
     }
     curve[t] = eq;
@@ -235,7 +239,7 @@ export function trendPortfolio(series, opt = {}) {
   const s = start ?? T - 1;
   const rets = []; for (let t = s + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
   const years = Math.max(1e-9, (T - 1 - s) / YEAR);
-  return { dates, ids, curve, weights, start: s, turnoverPerYear: traded / years, metrics: summarize(rets) };
+  return { dates, ids, curve, weights, start: s, trades, turnoverPerYear: traded / years, metrics: summarize(rets) };
 }
 
 /**
@@ -267,8 +271,17 @@ export function tranchedPortfolio(series, opt = {}) {
     curve[t] = eq;
     weights[t] = Object.fromEntries(ids.map((id) => [id, subs.reduce((a, s) => a + (s.weights[t]?.[id] ?? 0), 0) / k]));
   }
+  // Each tranche's trades, as changes to the combined weights: by its share of the capital on that day.
+  const byDay = new Map();
+  subs.forEach((s, j) => {
+    for (const tr of s.trades) {
+      const share = opt.drift && tr.t >= start ? (s.curve[tr.t] / s.curve[start]) / subs.reduce((a, x) => a + x.curve[tr.t] / x.curve[start], 0) : 1 / k;
+      const m = byDay.get(tr.t) || {}; for (const [id, d] of Object.entries(tr.d)) m[id] = (m[id] || 0) + d * share; byDay.set(tr.t, m);
+    }
+  });
+  const trades = [...byDay].sort((a, b) => a[0] - b[0]).map(([t, d]) => ({ t, d }));
   const rets = []; for (let t = start + 1; t < T; t++) rets.push(curve[t] / curve[t - 1] - 1);
-  return { dates, ids, curve, weights, start, tranches: k, turnoverPerYear: subs.reduce((a, s) => a + s.turnoverPerYear, 0) / k, metrics: summarize(rets) };
+  return { dates, ids, curve, weights, start, tranches: k, trades, turnoverPerYear: subs.reduce((a, s) => a + s.turnoverPerYear, 0) / k, metrics: summarize(rets) };
 }
 
 /**

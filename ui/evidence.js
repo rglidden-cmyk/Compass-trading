@@ -3,6 +3,7 @@ import { mountShell } from './shell.js';
 import { $, $$, esc, num, snum, pct, spct, records, sortable } from './fmt.js';
 import { perfTable, hbars, lineSvg, badge, paperLagNotice } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
+import { healthCheck, HEALTH_RULE } from '../health.js';
 
 mountShell('evidence');
 const rec = await records();
@@ -113,6 +114,56 @@ function zoo() {
     <p class="small-note" style="margin-top:8px">${esc(z.note || '')} ${esc(z.reference ? `Reference: ${z.reference}.` : '')}</p>`);
 }
 
+// ---------- the backtest's shortcuts (experiment A-003) ----------
+// Drawn at the card's real width, like the zoo: on a phone each variant's name sits above its line.
+const SC_NAMES = { 'as-tested': 'As tested', drift: 'Real holdings', 'next-day': 'Trades the next day', realistic: 'Both together', 'realistic-10': 'Both, at 10 bps costs', 'realistic-20': 'Both, at 20 bps costs', 'realistic-tbills': 'Both, idle cash in T-bills' };
+const scName = (v) => SC_NAMES[v.id] || v.id;
+// Rounded half away from zero first, as the experiment log rounds (toFixed alone turns a stored 0.045 into 0.04).
+const d2 = (x) => { const r = Math.sign(x) * Math.round(Math.abs(x) * 100) / 100; return r === 0 ? '0.00' : snum(r); };
+let scNarrow = null;
+function scSvg(avail) {
+  const rows = rec.shortcuts.variants.filter((v) => v.vsAsTested), narrow = avail < 560; scNarrow = narrow;
+  const W = narrow ? Math.round(avail) : 760, rowH = narrow ? 46 : 32, top = narrow ? 40 : 30, H = rows.length * rowH + top + 20;
+  const L = narrow ? 8 : 210, R = W - (narrow ? 14 : 64);
+  const lo = Math.min(-0.15, ...rows.map((r) => r.vsAsTested.min)) - 0.01, hi = Math.max(0.05, ...rows.map((r) => r.vsAsTested.max)) + 0.01;
+  const X = (v) => L + ((v - lo) / (hi - lo)) * (R - L);
+  const ticks = [-0.15, -0.1, -0.05, 0, 0.05].filter((t) => t >= lo && t <= hi);
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Change in the champion's Sharpe ratio from the version every test measured, averaged over 21 rebalance calendars, with the lowest and highest calendar: ${rows.map((r) => `${scName(r)} ${d2(r.vsAsTested.mean)}, ${d2(r.vsAsTested.min)} to ${d2(r.vsAsTested.max)}`).join('; ')}.">
+    ${ticks.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="${top - 14}" y2="${H - 22}" stroke="${t === 0 ? 'var(--muted)' : 'var(--grid)'}" ${t === 0 ? 'stroke-dasharray="4 3"' : ''}/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t === 0 ? '0' : snum(t)}</text>`).join('')}
+    <text x="${X(0)}" y="${top - 18}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">As tested</text>
+    ${rows.map((r, i) => { const y = top + i * rowH + (narrow ? 14 : 8), m = r.vsAsTested; return `<g><title>${esc(`${scName(r)}: ${d2(m.mean)} on average; ${d2(m.min)} to ${d2(m.max)} across the 21 calendars`)}</title>
+      <text x="${narrow ? L : L - 14}" y="${narrow ? y - 13 : y + 4}" text-anchor="${narrow ? 'start' : 'end'}" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(scName(r))}</text>
+      <line x1="${X(m.min)}" x2="${X(m.max)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="${X(m.mean)}" cy="${y}" r="5.5" fill="var(--blue)" stroke="var(--raised)" stroke-width="2"/>
+      <text x="${narrow ? R : Math.max(X(m.max), X(0)) + 10}" y="${narrow ? y - 13 : y + 4}" text-anchor="${narrow ? 'end' : 'start'}" font-size="11" fill="var(--text2)" font-family="var(--mono)">${d2(m.mean)}</text></g>`; }).join('')}
+  </svg>`;
+}
+const scAvail = () => { const cb = $('#shortcuts .card-b'); return Math.max(260, cb ? cb.clientWidth - 32 : ($('#sections')?.clientWidth || 900) - 56); };
+function shortcuts() {
+  const z = rec.shortcuts; if (!z?.variants?.length) return '';
+  const by = Object.fromEntries(z.variants.map((v) => [v.id, v])), a = by['as-tested'], real = by.realistic, c20 = by['realistic-20'];
+  if (!a || !real || !c20) return '';
+  const met = z.expectations?.filter((e) => e.met).length ?? 0;
+  return sec('shortcuts', 'hist', 'Shortcuts: does the backtest flatter itself?', `Experiment A-003 · ${esc(z.funds)} funds, training years ${esc(z.span)} · every version on all ${esc(z.calendars)} rebalance calendars · run ${esc(z.date)}`,
+    `<p class="ev-lede">Every test so far held each fund at a fixed share of the book between rebalances and traded at the same close it decided on, paying 5 basis points a trade. A real account's holdings move with prices, and its orders go in the next day. This test ran the champion both ways, on all ${esc(z.calendars)} possible rebalance calendars so calendar luck cancels out.</p>
+    <div class="grid g-main"><div class="card"><div class="card-h"><h3>Change in Sharpe from the version every test measured</h3><div class="tools"><div class="legend"><span><i style="background:var(--blue);border-radius:50%"></i>Average of ${esc(z.calendars)} calendars</span><span><i style="background:var(--line2);height:3px"></i>Lowest to highest</span></div></div></div><div class="card-b">${scSvg(scAvail())}</div></div>
+    <div class="card"><div class="card-h"><h3>What it shows</h3><div class="tools"><span class="badge pos">${met} of ${z.expectations?.length ?? 4} predictions met</span></div></div><div class="card-b"><dl class="kv"><dt>Sharpe as tested</dt><dd>${num(a.sharpe.mean)}</dd><dt>Real holdings, next-day trades</dt><dd>${num(real.sharpe.mean)}</dd><dt>Return a year, as tested</dt><dd>${pct(a.cagr.mean)}</dd><dt>Return a year, real holdings</dt><dd>${pct(real.cagr.mean)}</dd><dt>With costs of 20 bps</dt><dd>${num(c20.sharpe.mean)}</dd><dt>Trades a year</dt><dd>${num(a.turnover.mean, 1)}× the book</dd></dl>
+    <p class="small-note" style="margin:12px 0 0">Sharpe and return are averages over the ${esc(z.calendars)} calendars. Calendar luck alone moves a single calendar's Sharpe by up to 0.17 (A-001).</p></div></div></div>
+    <div class="tablewrap" style="margin-top:16px"><table class="cardtable" id="scTable"><thead><tr><th scope="col">Version</th><th class="n" scope="col">Sharpe, its own calendar</th><th class="n" scope="col">Average of ${esc(z.calendars)}</th><th class="n" scope="col">vs as tested</th><th class="n" scope="col">Lowest to highest</th><th class="n" scope="col">Return / yr</th><th class="n" scope="col">Worst drawdown</th></tr></thead><tbody>
+    ${z.variants.map((v) => `<tr${v.id === 'as-tested' ? ' class="me"' : ''}><td>${esc(scName(v))}</td><td class="n">${num(v.sharpe.cal0)}</td><td class="n">${num(v.sharpe.mean)}</td><td class="n">${v.vsAsTested ? d2(v.vsAsTested.mean) : '—'}</td><td class="n">${v.vsAsTested ? `${d2(v.vsAsTested.min)} to ${d2(v.vsAsTested.max)}` : '—'}</td><td class="n">${pct(v.cagr.mean)}</td><td class="n">−${pct(v.maxDD.mean)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small-note" style="margin-top:8px">Return and worst drawdown are averages over the ${esc(z.calendars)} calendars. On the champion's own calendar the worst drawdown was ${pct(a.maxDD.cal0)}.</p>
+    <div class="notice" style="margin-top:12px"><p><b>Reading.</b> The shortcuts flatter the champion very little: with real holdings and next-day trading together its average Sharpe is ${num(real.sharpe.mean)} against ${num(a.sharpe.mean)}, a gap far smaller than calendar luck. Trading costs matter more: at 20 basis points a trade instead of 5, the Sharpe falls to ${num(c20.sharpe.mean)}. Earning T-bill interest on idle cash, which every test leaves out, about cancels the shortcuts that flatter. Training-era data only, with no holdout years. The predictions and what would follow from each result were published before it ran, and nothing was changed or chosen because of it.</p></div>`);
+}
+
+// ---------- forward health checks (health.js, rule health-1) ----------
+function healthCard(p) {
+  const h = healthCheck(p);
+  return `<div class="card" id="health" style="margin-top:16px"><div class="card-h"><h3>Is the champion behaving as its training years said?</h3><div class="tools"><span class="badge">Rule ${esc(h.rule)}</span></div></div><div class="card-b">
+    <ul class="hchecks">${h.checks.map((c) => `<li><h4>${esc(c.title)}</h4><span class="badge ${esc(c.tone)}">${esc(c.status)}</span><p>${esc(c.text)}</p></li>`).join('')}</ul>
+    <p class="small-note" style="margin:14px 0 0">The bands were fixed on ${esc(new Date(`${HEALTH_RULE.declared}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, before the record booked a single return day, from the champion's training years (A-003). They describe the record; they never change a book.</p></div></div>`;
+}
+
 function paper() {
   const p = rec.paper; if (!p) return sec('paper', 'fwd', 'Forward paper record', 'Not available', '<div class="card"><div class="unavail"><strong>The paper record could not be loaded.</strong></div></div>');
   const E = p.entries || [], last = E.at(-1), days = Math.max(0, E.length - 1);
@@ -127,9 +178,10 @@ function paper() {
   const chart = E.length > 2 ? lineSvg([{ values: line('champion').map((v) => (v == null ? null : v - 1)), color: 'var(--blue)', width: 2 }, { values: line('60-40').map((v) => (v == null ? null : v - 1)), color: 'var(--neu)', dash: true }], { zero: 0, fmtY: (v) => spct(v), ariaLabel: 'Forward paper equity: champion against 60/40' })
     : `<div class="unavail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><strong>${days} trading day${days === 1 ? '' : 's'} booked so far</strong><p>The equity chart appears after the first few trading days. Every weekday after the US close a GitHub Action books one new day for every version and commits it, chained to the day before.</p></div>`;
   return sec('paper', 'fwd', 'Forward paper record', `Since ${esc(p.started)} · ${days} trading day${days === 1 ? '' : 's'} · genesis <code>${esc(p.genesis)}</code> · paper only, no real orders`,
-    `${paperLagNotice(p).replace('<div class="notice warn"', '<div class="notice warn" style="margin-bottom:12px"')}<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> Each day is booked after the close and committed to GitHub with a timestamp; a book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</p></div>
+    `${paperLagNotice(p).replace('<div class="notice warn"', '<div class="notice warn" style="margin-bottom:12px"')}<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> Each day is booked after the close and committed to GitHub with a timestamp, with the backtest's own accounting, trading costs included. A book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</p></div>
     <div class="grid g-main"><div class="card"><div class="card-h"><h3>Champion vs 60/40</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${chart}</div></div>
     <div class="card"><div class="card-h"><h3>Latest day</h3></div><div class="card-b"><dl class="kv"><dt>Date</dt><dd>${esc(last?.date || '—')}</dd><dt>Champion total</dt><dd>${spct((last?.books?.champion?.equity ?? 1) - 1, 2)}</dd><dt>60/40 total</dt><dd>${bm == null ? '—' : spct(bm - 1, 2)}</dd><dt>Books tracked</dt><dd>${rows.length}</dd><dt>Days to first verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd><dt>Days to first promotion review</dt><dd>${Math.max(0, PROMOTION.reviewEvery - days)}</dd></dl></div></div></div>
+    ${healthCard(p)}
     <div class="tablewrap" style="margin-top:16px"><table class="cardtable"><thead><tr><th scope="col">Version</th><th scope="col">Description</th><th scope="col">Since</th><th class="n" scope="col">Observations</th><th class="n" scope="col">Total</th><th class="n" scope="col">vs 60/40</th><th scope="col">Status</th></tr></thead><tbody>
     ${rows.map((r) => `<tr${r.id === 'champion' ? ' class="me"' : ''}><td>${CAT[r.id] ? `<a href="/lab.html#${esc(r.id)}">${esc(r.name)}</a>` : esc(r.name)}</td><td class="muted" style="white-space:normal;min-width:220px">${esc(r.def.label)}</td><td class="mono">${esc(r.def.since || p.started)}</td><td class="n">${r.n}</td><td class="n">${r.eq == null ? '—' : spct(r.eq - 1, 2)}</td><td class="n">${r.eq == null || bm == null || r.id === '60-40' ? '—' : spct(r.eq - bm, 2)}</td><td>${badge(r.st)}</td></tr>`).join('')}
     </tbody></table></div>
@@ -138,7 +190,9 @@ function paper() {
 }
 
 timeline();
-$('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), paper()].join('');
+$('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), shortcuts(), paper()].join('');
+// On a phone, redraw the shortcuts chart at its card's exact width now that the card exists (before the first paint).
+if (scNarrow) { const s0 = $('#shortcuts .card-b svg'); if (s0) s0.outerHTML = scSvg(scAvail()); }
 // Section bar: a link for each test that was published; the one being read is marked as you scroll.
 $$('#evToc a').forEach((a) => { if (!document.getElementById(a.dataset.id)) a.remove(); });
 if ('IntersectionObserver' in window) {
@@ -198,6 +252,14 @@ if (rec.zoo) {
     const a = zooAvail(); if ((a < 560) === zooNarrow && !(a < 560)) return;
     const sel = $('#zoo .zrow .zhit[fill^="rgba"]')?.closest('.zrow')?.dataset.i;
     $('#zoo .card-b svg').outerHTML = zooSvg(a); if (sel != null) show(Number(sel));
+  }, 150); });
+}
+// shortcuts chart: redrawn at the card's width when the layout changes between phone and wider screens
+if (rec.shortcuts?.variants?.length) {
+  let sT = 0; addEventListener('resize', () => { clearTimeout(sT); sT = setTimeout(() => {
+    const svg = $('#shortcuts .card-b svg'), a = scAvail(); if (!svg) return;
+    if ((a < 560) === scNarrow && (!scNarrow || Math.abs(a - Number(svg.getAttribute('width'))) < 24)) return;
+    svg.outerHTML = scSvg(a);
   }, 150); });
 }
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

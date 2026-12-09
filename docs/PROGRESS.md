@@ -4,6 +4,39 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-09 (later): backtest shortcuts measured, paper costs, health checks
+
+- Engine (`portfolio-trend.js`): options `drift` and `lag`, both off by default, so the pin test is unchanged.
+  `trendPortfolio` and `tranchedPortfolio` return `trades` ([{ t, d: { sym: change } }]); their total over the years
+  equals `turnoverPerYear`. Tests: accounting adds up with drift, no look-ahead with drift or lag, and the trades match
+  the weight changes.
+- A-003 (REAL DATA, Tiingo, 25 funds, 1996-02-27 to 2023-12-29, 21 calendars): pre-registered in `14c20b9`, then run
+  once with `npm run shortcuts -- --write`, which saves `research/shortcuts.json`. Mean Sharpe:
+  - as tested: 0.53;
+  - real holdings plus next-day trading: 0.52 (−0.02; −0.07 to +0.02 by calendar);
+  - the same at 20 bps: 0.43;
+  - the same with T-bills on cash: 0.54.
+
+  E1–E4 were met. No ablation book was added (the rule was a gap of more than 0.08), and no challenger was designed
+  from the result (A-002's commitment).
+- Paper record: `paper-book.js` (`bookDay`, accounting `book-2`) charges 5 bps per unit traded. `scripts/paper.mjs`
+  uses it and stamps `costsFrom` on the record at its next booking. The fix came before any return day was booked.
+  Test: `test/paper-book.test.js` replays the engine through `bookDay` and matches its curve within 1e-4.
+- Health checks: `health.js` (`health-1`) takes its bands from A-003's as-tested run (calendar 0), and
+  `test/health.test.js` ties them to `research/shortcuts.json`. `npm run paper -- --check` prints them.
+- Site:
+  - Evidence: a `#shortcuts` section (dot-and-range chart and a table) and a `#health` card in the paper section.
+  - Overview glance: two new rows.
+  - Backtest: an Execution select (`exec=real` sets drift and lag 1), and the rebalance history is built from
+    `res.trades`.
+  - `server.js` serves `research/shortcuts.json`.
+
+  Audited at 1440 and 390 px: no overflow and no console errors. The glance table's longest result was shortened, so
+  the table no longer runs 8px past its card at 1440.
+- Tests: `test/ui_pages.py` checks the shortcuts table, the chart label, the health titles, the TOC link, a real-execution backtest
+  and the phone chart's scale.
+- Still open: the paper record is stuck at 2026-12-03. The Alpaca secrets are rejected with a 401 and need renewing.
+
 ## 2026-12-09: nightly polish (Overview load, FAQ)
 
 - Audit at 1440, 1024, 768 and 390 px: no console errors or horizontal overflow; the only flagged item was Overview at

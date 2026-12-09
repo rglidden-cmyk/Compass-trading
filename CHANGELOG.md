@@ -4,6 +4,32 @@ Notable changes, newest first.
 
 ## 2026-12-09
 
+### Algorithm and research: is the backtest too kind to itself?
+
+- **The backtest's shortcuts are measured (experiment A-003).** Every published test took three shortcuts:
+  - it reset each fund to its target share every day, instead of letting holdings move with prices between trades;
+  - it traded at the same close it decided on, not the next day;
+  - it earned nothing on cash.
+
+  On training-era data (25 funds, 1996–2023, all 21 rebalance calendars), real holdings plus next-day trading cost the frozen champion 0.02 Sharpe on average (0.53 → 0.52; between −0.07 and +0.02 by calendar). That is well inside calendar luck. Costs matter more: at 10 or 20 basis points a trade instead of 5, the average Sharpe falls by 0.04 or 0.10. Interest on idle cash, which the backtest also left out, adds about 0.02 back: with all three made real, the average is 0.54. All four pre-registered predictions were met. By the rule fixed before the run, no new book was added, and the champion is unchanged.
+- **The engine can trade the way an account would.** New options `drift` (holdings move with prices between trades) and `lag` (trade a set number of days after deciding) are off by default, so every registered book is unchanged; the pin test still passes. The engine now also returns the trades it made.
+- **The paper record now charges trading costs**: 5 basis points of every amount traded, the same as the backtest. Before, it charged nothing. No return day had been booked yet, so no booked number changes. The rule is `paper-book.js` (version `book-2`). A test books the backtest day by day and gets the same curve.
+- **Health checks for the champion (rule `health-1`)**, fixed before any return day is booked. Each band comes from A-003's training-era run. The three checks:
+  - Within its limits: no fund above 25%, and never more than 100% invested.
+  - Day-to-day swings: within the training years' usual range of 2.5% to 10.8% a year, over 63 days.
+  - Fall from its one-year high: usually under 8.6%; the worst training year fell 15.6%.
+
+  The checks describe the record and never change a book. `npm run paper -- --check` prints them.
+- **New command:** `npm run shortcuts`. Add `-- --write` to save `research/shortcuts.json`.
+
+### Site: the new evidence, and a backtest that trades like an account
+
+- **Evidence has a Shortcuts section.** A chart shows how far each shortcut moves the champion's Sharpe: the average over the 21 calendars, with the full range. A table lists every version of the run.
+- **Evidence shows the champion's health checks** above the paper record's table, each with its status in words.
+- **Overview's "Evidence at a glance"** now lists the shortcuts test and the health checks.
+- **The backtest page has an Execution choice:** "As every test measured it" or "Real holdings, traded the next day". The rebalance history now lists the trades the engine made. Before, it listed every day the weights changed, which with real holdings is every day.
+- A browser test covers each of these.
+
 ### Site: a steadier Overview, an easier FAQ
 
 - **Overview no longer jumps when it loads.** The note under the champion's numbers and the "record is behind" notice arrive with the record, a moment after the page first draws, and pushed every card below them down by about 150 pixels on a tablet. Those cards now wait, hidden, until the record is in, then fade into their final place (layout shift on a tablet: 0.053 before, 0.0006 after). They are shown after four seconds even if the record never arrives.

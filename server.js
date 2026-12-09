@@ -37,7 +37,7 @@ const TYPES = {
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json', '.xml']);
 /** The only JSON files served: Compass's own published research records (shown on the page). */
-const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json', 'research/zoo.json', 'research/universe.json', 'research/universe-crosscheck.json']);
+const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json', 'research/zoo.json', 'research/universe.json', 'research/universe-crosscheck.json', 'research/shortcuts.json']);
 
 /**
  * Only these public files are ever served: known asset types, no dot-paths (.env, .git), and nothing from

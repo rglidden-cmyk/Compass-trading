@@ -271,6 +271,10 @@ in **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md)**.
 - **With that luck averaged out, the versions sit close together** (A-002). Thirteen of sixteen are within ±0.05
   Sharpe of the champion, and only the half buy-and-hold `core-satellite` matches equal weight. None is better than
   luck after counting every try.
+- **The backtest's shortcuts flatter it very little** (A-003). Letting holdings move with prices and trading the
+  day after each decision cost the champion 0.02 Sharpe on average, well inside calendar luck. Costs matter more: at
+  20 basis points a trade instead of 5 it loses 0.10. The paper record now charges the same costs as the backtest, and
+  three health checks, with bands from this run, say whether the champion is behaving as it did in training.
 - **The promotion rule is fixed before the evidence exists.** Once a year, a challenger may replace the champion only
   if it beats it on unseen days by a test corrected for every challenger and every review, without a deeper fall
   ([promotion.js](promotion.js)).
@@ -319,9 +323,10 @@ cross-market universe was fixed before anything ran on it ([universe-crosscheck.
 | `npm run portfolio` | Train on the first 70% of dates, judge once on the last 30% |
 | `npm run backcast` | One-shot test on the years before the training data (Tiingo) |
 | `npm run crosscheck` | One-shot test of every version on 25 never-used funds (Tiingo) |
-| `npm run paper` | Forward paper record; `--check` verifies the chain, `--report` judges each book, `--promote` runs the yearly promotion review, `--live` gives an intraday look |
+| `npm run paper` | Forward paper record; `--check` verifies the chain and prints the health checks, `--report` judges each book, `--promote` runs the yearly promotion review, `--live` gives an intraday look |
 | `npm run explore` | Every version on training-era data (to 2023), judged against equal weight; `--tranches 4` averages out calendar luck (Tiingo) |
 | `npm run timing-luck` | The champion on all 21 rebalance calendars (Tiingo) |
+| `npm run shortcuts` | How much the backtest's shortcuts (fixed holdings, same-day trades, no interest on cash) and its cost assumption flatter the champion (Tiingo) |
 | `npm run robustness` | Plateau or spike? 36 nearby settings, training dates only |
 | `npm run zoo` | 15 textbook strategies judged by Compass Verify (`--long` for Tiingo history) |
 | `npm run data` | Coverage, gaps and bad prints; Alpaca vs Tiingo cross-check |

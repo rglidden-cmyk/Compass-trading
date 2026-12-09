@@ -265,3 +265,20 @@ test('tranches with drift: each tranche keeps its own capital from the common st
   }
   assert.equal(tr.curve[tr.start], 1);
 });
+
+test('trades: the engine lists every trade it made; they add up to its turnover, also with drift and tranches', () => {
+  const s = universe(5);
+  for (const opt of [{ volTarget: 0.1 }, { volTarget: 0.1, drift: true, lag: 1 }]) {
+    const r = trendPortfolio(s, opt), years = (r.dates.length - 1 - r.start) / 252;
+    const total = r.trades.reduce((a, x) => a + Object.values(x.d).reduce((b, d) => b + Math.abs(d), 0), 0);
+    assert.ok(Math.abs(total / years - r.turnoverPerYear) < 1e-9, `${total / years} vs ${r.turnoverPerYear}`);
+    assert.ok(r.trades.length > 20 && r.trades.length < r.dates.length / 5, `${r.trades.length} trading days`);
+    // Without drift, holdings only change on trading days, by exactly the traded amounts.
+    if (!opt.drift) for (const { t, d } of r.trades) for (const [id, x] of Object.entries(d)) assert.ok(Math.abs(r.weights[t][id] - (r.weights[t - 1]?.[id] ?? 0) - x) < 1e-12);
+  }
+  // Tranched: the combined trades are each tranche's trades at a quarter of the size.
+  const tr = trendPortfolio(s, { volTarget: 0.1, tranches: 4 });
+  for (let i = 1; i < tr.trades.length; i++) assert.ok(tr.trades[i].t > tr.trades[i - 1].t);
+  const t0 = tr.trades.find((x) => x.t > tr.start);
+  for (const [id, x] of Object.entries(t0.d)) assert.ok(Math.abs(tr.weights[t0.t][id] - tr.weights[t0.t - 1][id] - x) < 1e-12);
+});

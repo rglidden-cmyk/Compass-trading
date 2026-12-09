@@ -106,7 +106,7 @@ async function fetchAll(symbols, simulated) {
 $('#cfg').addEventListener('submit', async (e) => {
   e.preventDefault();
   const simulated = !ms.connected; // no market data here: run on SIMULATED prices, and say so everywhere
-  const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench');
+  const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench'), real = f.get('exec') === 'real';
   const symbols = rec.universe?.symbols || [];
   $('#runBtn').disabled = true;
   $('#out').innerHTML = `<div class="card"><div class="card-b"><p class="muted">Loading ${symbols.length} instruments and running ${esc(byId[id].name)}…</p><div class="skel" style="height:300px"></div></div></div>`;
@@ -115,7 +115,8 @@ $('#cfg').addEventListener('submit', async (e) => {
     const { series, demo, provider } = await fetchAll(id === 'tbill-cash' ? [...symbols, 'BIL'] : symbols, simulated);
     const cash = id === 'tbill-cash' ? series.BIL : null; delete series.BIL;
     if (Object.keys(series).length < 5) throw new Error('Too few instruments returned data.');
-    const opt = optsFor(id, costBps);
+    // Real execution (experiment A-003): holdings drift with prices between trades, and each decision trades a day later.
+    const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);
     const res = await run({ series, opt, bench, cash });
     render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 });
   } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p></div></div>`; }
@@ -135,8 +136,9 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   const r = rets(curve), dd = (() => { let p = 1; return curve.map((v) => { p = Math.max(p, v); return v / p - 1; }); })();
   const bdd = (() => { let p = 1; return bcurve.map((v) => { if (v == null) return null; p = Math.max(p, v); return v / p - 1; }); })();
   const W = res.weights.slice(s), gross = W.map((w) => (w ? Object.values(w).reduce((a, b) => a + Math.abs(b), 0) : null));
-  // rebalances: days the weights changed
-  const reb = []; for (let i = 1; i < W.length; i++) { const a = W[i - 1] || {}, b = W[i] || {}; const ch = Object.keys({ ...a, ...b }).map((k) => [k, (b[k] || 0) - (a[k] || 0)]).filter(([, d]) => Math.abs(d) > 1e-9); if (ch.length) { const turn = ch.reduce((x, [, d]) => x + Math.abs(d), 0); reb.push({ d: dates[i], n: ch.length, turn, gross: gross[i], top: ch.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3) }); } }
+  // Rebalances: the trades the engine made after the first day (with real holdings the weights also move every day
+  // with prices, so changes in weight are not trades).
+  const reb = (res.trades || []).filter((x) => x.t > s).map((x) => { const i = x.t - s, ch = Object.entries(x.d); return { d: dates[i], n: ch.length, turn: ch.reduce((a, [, d]) => a + Math.abs(d), 0), gross: gross[i], top: ch.sort((p, q) => Math.abs(q[1]) - Math.abs(p[1])).slice(0, 3) }; });
   const totalTurn = reb.reduce((a, x) => a + x.turn, 0), years = dates.length / 252, costDrag = (totalTurn / years) * (costBps / 1e4);
   // monthly returns
   const months = new Map(); dates.forEach((d, i) => { if (!i) return; const k = d.slice(0, 7); months.set(k, (months.get(k) ?? 1) * (curve[i] / curve[i - 1])); });
@@ -149,6 +151,7 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   const money = (x) => (x == null ? '—' : x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }));
   $('#out').innerHTML = `
     ${demo ? '<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> This site has no market data, so these prices were generated in your browser. Every number below describes simulated data, not markets. Run Compass locally with a data key for real prices.</p></div>' : ''}
+    ${opt.drift ? '<div class="notice"><p><b>Real execution.</b> Holdings move with their prices between trades, and each decision is traded at the next day\'s close. For the champion on all 21 rebalance calendars this cost about 0.02 in Sharpe (experiment A-003 on the <a href="/evidence.html#shortcuts">Evidence</a> page).</p></div>' : ''}
     <div class="notice"><p><b>Exploration, not evidence.</b> This run is not recorded and does not count as a try. The published, one-shot results are on the <a href="/evidence.html">Evidence</a> page; changing costs or versions here cannot change them.</p></div>
     <div class="metrics">
       <div class="metric"><div class="m-l">Final value</div><div class="m-v">${money(capital * curve.at(-1))}</div><div class="m-s">from <b>${money(capital)}</b></div></div>
