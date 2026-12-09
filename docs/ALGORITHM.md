@@ -141,10 +141,11 @@ Sources: volatility-managed portfolios (Moreira & Muir 2017) and risk-managed mo
 | --- | --- |
 | **When** | Every 21 trading days, at the close (the first rebalance comes three years after the data start) |
 | **Buffer** | A fund's weight is changed only if it moves by 2 percentage points or more (or goes to zero) |
-| **Costs** | 5 basis points (0.05%) of every amount traded |
+| **Costs** | 5 basis points (0.05%) of every amount traded, in the backtest and in the forward paper record alike. Higher costs are the assumption that matters most (A-003, below) |
 | **Idle cash** | Earns 0%. This understates returns whenever T-bills pay interest; the `tbill-cash` book measures the difference |
 | **Borrowing** | None (gross exposure ≤ 100%). Only the `aggressive` variant may borrow, and it pays 5% a year on what it borrows |
 | **Turnover** | About 3.7 times the portfolio a year (training era, A-001) |
+| **Holdings** | Each fund is held at a fixed fraction of the book between rebalances, and trades happen at the close they were decided on. The engine can also simulate real holdings (`drift`) and next-day trading (`lag`); both are off for every book, and A-003 measured what they change: very little |
 
 ## 5. The frozen settings
 
@@ -176,6 +177,8 @@ defaults live in the code, and `test/champion-pin.test.js` fails if a code chang
 | **The paper record's calendar never shifts** | Every booking fetches prices from the same fixed date, stored in the record as `dataFrom`, rather than a rolling ten-year window that would start sliding once the provider's history grew longer (`test/data-since.test.js`) |
 | **The paper record cannot be backfilled** | Each day's entry is hash-chained to the one before and committed by a GitHub Action after the close (`npm run paper -- --check` verifies the chain) |
 | **No prices are stored** | The record keeps returns and weights only; data-provider terms are respected |
+| **The paper record books what the backtest computes** | Each day is booked by [`paper-book.js`](../paper-book.js): yesterday's holdings earn today's price changes, and trades pay the backtest's 5 basis points. A test books the engine day by day and gets its backtest back (`test/paper-book.test.js`). Costs are charged from the first booked return day; before 2026-12-09 the record left them out, but it held only its start day |
+| **Forward health is checked against fixed bands** | [`health.js`](../health.js) (rule `health-1`, declared 2026-12-09 before any return day was booked) compares the champion's record with its training years: limits, day-to-day swings, fall from its high. `npm run paper -- --check` prints it and the Evidence page shows it. The bands are tested against the run that measured them (`test/health.test.js`) |
 
 ## Every version in the paper record
 
@@ -268,6 +271,18 @@ These reuse data the settings were chosen on. They are good for finding problems
 | `aggressive` | 0.31 | 4.1% | 49.6% | 0.17–0.37 |
 | Equal weight | 0.65 | 9.0% | 40.2% | |
 
+- **The backtest's shortcuts** ([A-003](research/EXPERIMENTS.md#a-003--how-much-do-the-backtests-shortcuts-flatter-the-champion),
+  2026-12-09): the champion with real holdings and next-day trading, each variant on all 21 calendars so calendar
+  luck cancels. The shortcuts flatter it very little, and costs matter more than either.
+
+| The champion's settings, 21-calendar means | Sharpe | vs as tested | Annual return | Worst drawdown |
+| --- | ---: | ---: | ---: | ---: |
+| As tested (fixed fractions, trades at the deciding close, 5 bps) | 0.53 | | 3.4% | 17.6% |
+| Real holdings and next-day trading | 0.52 | −0.02 | 3.3% | 17.8% |
+| The same at 10 bps | 0.49 | −0.04 | 3.1% | 18.0% |
+| The same at 20 bps | 0.43 | −0.10 | 2.7% | 18.4% |
+| The same with idle cash in T-bills | 0.54 | +0.01 | 3.5% | 17.8% |
+
 ### 8.3 What the evidence says
 
 - **Crash protection is real.** In every test, the champion's worst fall was smaller than every benchmark's: 8%
@@ -276,6 +291,8 @@ These reuse data the settings were chosen on. They are good for finding problems
   backcast and the training era. The holdout lead covers about two years, and the cross-market lead is within noise.
 - **Small differences between versions mean nothing.** The rebalance calendar alone moves the Sharpe by up to 0.17,
   and with it averaged out most versions land within ±0.05 of the champion.
+- **The backtests do not lean on their shortcuts.** Real holdings and next-day trading together cost 0.02 Sharpe
+  on average (A-003). Higher trading costs would cost more.
 - **The forward paper record will decide.** It has booked since 2026-12-03, and the first promotion review is due
   after 252 booked days.
 
@@ -283,11 +300,13 @@ These reuse data the settings were chosen on. They are good for finding problems
 
 - **Idle cash earns 0%.** Real cash earned 4–5% a year in parts of the record, so the champion's returns are
   understated whenever it is partly in cash. `tbill-cash` measures this.
-- **Weights do not drift between rebalances.** The simulation holds each fund at a fixed fraction of capital between
-  rebalances. A real account's weights would drift with prices. Over 21 days the difference is small, but it is a
-  difference.
-- **Trading happens at the close it was decided on.** The paper record books close to close. Real orders placed after
-  the close would fill at the next open, a slippage the 5 bps cost only partly covers.
+- **Weights do not drift between rebalances, and trades happen at the close they were decided on.** A real account's
+  holdings move with prices, and its orders go in after the close. Measured in A-003 on the training era: together
+  these cost 0.02 Sharpe and 0.1 point of annual return, averaged over all 21 calendars, against calendar
+  luck of up to 0.17. The paper record keeps the backtest's accounting so the two stay comparable.
+- **Costs are assumed, not measured.** Every book pays 5 basis points a trade. Each extra 5 basis points takes about
+  0.2 points a year off the return, and at 20 basis points the Sharpe falls by 0.10 (A-003). The large funds trade
+  for less than 5; the small ones may cost more.
 - **The calendar matters.** See A-001. Results from a single calendar overstate how precisely they are known.
 - **Long only.** It cannot profit from falling markets, only step aside. Gains in bear markets come from bonds, gold
   or the dollar trending up.

@@ -46,6 +46,8 @@
           <label class="field">Benchmark <select name="bench"><option value="60-40">60/40 (SPY / IEF)</option><option value="SPY">SPY</option><option value="ew">Equal weight of the universe</option></select></label>
           <label class="field">Transaction cost per trade (bps) <input name="cost" type="number" min="0" max="100" step="0.5" value="5"></label>
           <label class="field">Extra slippage (bps) <input name="slip" type="number" min="0" max="100" step="0.5" value="0"></label>
+          <label class="field">Execution <select name="exec" aria-describedby="execNote"><option value="tested">As every test measured it</option><option value="real">Real holdings, traded the next day</option></select></label>
+          <p class="small-note" id="execNote" style="margin:-4px 0 0">Every published test held each fund at a fixed share of the book and traded at the close it decided on. A real account's holdings move with prices, and its orders go in the next day.</p>
           <div><div class="small-note" style="margin:0 0 6px">Fixed by the version</div><dl class="kv" id="fixed" style="font-size:.75rem"></dl></div>
           <button class="btn primary" type="submit" id="runBtn">Run backtest</button>
           <p class="small-note" style="margin:0">In-sample is the first 70% of dates, out-of-sample the last 30%: the same split used to choose the champion.</p>

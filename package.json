@@ -22,7 +22,8 @@
     "zoo": "node scripts/zoo.mjs",
     "crosscheck": "node scripts/crosscheck.mjs",
     "explore": "node scripts/explore.mjs",
-    "timing-luck": "node scripts/timing-luck.mjs"
+    "timing-luck": "node scripts/timing-luck.mjs",
+    "shortcuts": "node scripts/shortcuts.mjs"
   },
   "engines": {
     "node": ">=22"

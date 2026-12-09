@@ -21,11 +21,11 @@ export async function getJSON(url) {
 const cache = new Map();
 /** The published research records (each fetched once per page). */
 export function records() {
-  if (!cache.has('rec')) cache.set('rec', Promise.all([getJSON('/research/holdouts.json'), getJSON('/research/paper.json'), getJSON('/research/zoo.json'), getJSON('/research/universe.json'), getJSON('/research/universe-crosscheck.json')])
-    .then(([holdouts, paper, zoo, universe, crossUniverse]) => {
+  if (!cache.has('rec')) cache.set('rec', Promise.all([getJSON('/research/holdouts.json'), getJSON('/research/paper.json'), getJSON('/research/zoo.json'), getJSON('/research/universe.json'), getJSON('/research/universe-crosscheck.json'), getJSON('/research/shortcuts.json')])
+    .then(([holdouts, paper, zoo, universe, crossUniverse, shortcuts]) => {
       const runs = holdouts?.runs || [];
       const pick = (t) => runs.filter((r) => r.type === t && !r.forced).at(-1) || null;
-      return { holdouts, paper, zoo, universe, crossUniverse, portfolio: pick('portfolio'), backcast: pick('backcast'), crosscheck: pick('crosscheck') };
+      return { holdouts, paper, zoo, universe, crossUniverse, shortcuts, portfolio: pick('portfolio'), backcast: pick('backcast'), crosscheck: pick('crosscheck') };
     }));
   return cache.get('rec');
 }

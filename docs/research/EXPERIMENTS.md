@@ -164,3 +164,121 @@ Compass Verify's verdict against equal weight is "Likely overfit" for every vers
 
 **Done as decided.** Nothing added, changed or dropped. This table is the training-era picture in
 [ALGORITHM.md](../ALGORITHM.md).
+
+---
+
+## A-003 · How much do the backtest's shortcuts flatter the champion?
+
+**Registered:** 2026-12-09, before any run (commit `14c20b9`). **Status:** run once on 2026-12-09; no book added.
+
+**Why.** Every backtest here, the holdout that chose the champion and the forward paper record use the same
+accounting, with three shortcuts a real account could not take:
+1. **Fixed fractions.** Between rebalances each holding stays at the same share of the book. That is the same as
+   rebalancing back to it every day for free. In a real account each holding moves with its own price.
+2. **Trading at the deciding close.** A decision made with the closing prices is traded at those same prices. A real
+   account would see the close and trade the next day at the earliest.
+3. **Costs of 5 basis points a trade.** Fair for the biggest funds; perhaps low for the smaller ones.
+
+One shortcut runs the other way: idle cash earns 0%, where a real account would earn T-bill interest. The engine now
+has options for real holdings (`drift`) and next-day trading (`lag: 1`), both off by default so no book changes.
+(Separately, on the same day, the paper record started charging the backtest's trading costs, which it had left out.
+That fixes an omission; it is not part of this experiment.)
+
+**Data.** As A-001 and A-002: Tiingo daily closes adjusted for splits and dividends, the 25 funds in
+`research/universe.json`, and BIL for the T-bill row. Training era only: nothing after 2023-12-31. All or nothing: if
+any fund fails to load, nothing is computed and the run is tried again later.
+
+**Method.** The champion's frozen settings, run as seven variants, each on all 21 rebalance calendars (phases 0–20),
+every run measured on the same dates:
+
+| Variant | What changes |
+| --- | --- |
+| `as-tested` | Nothing: the champion as every test so far measured it |
+| `drift` | Holdings move with their prices between trades |
+| `next-day` | Each decision is traded at the next day's close |
+| `realistic` | Both of those together |
+| `realistic-10`, `realistic-20` | Both, with costs of 10 and 20 basis points |
+| `realistic-tbills` | Both, with idle cash in T-bills (context: the shortcut that understates) |
+
+A one-day delay also moves the trading days, and A-001 showed that the calendar alone moves the Sharpe by up to 0.17.
+Averaged over all 21 calendars every variant trades on the same set of days, so the average difference from
+`as-tested` is the cost of the shortcut itself. Reported for each variant: Sharpe on calendar 0 (the champion's own),
+the 21-calendar means of Sharpe, annual return, worst drawdown and turnover, and the mean and range of its
+calendar-by-calendar Sharpe difference from `as-tested`.
+
+**Expectations.**
+- E1. Drift moves the mean Sharpe by less than 0.05 either way. Holdings drift for 21 days at most.
+- E2. Next-day trading lowers the mean Sharpe by between 0 and 0.05. Most of the signals are slow.
+- E3. A bug check: going from 5 to 10 and from 10 to 20 basis points lowers the mean annual return by about
+  turnover × the extra cost a year, within ±0.1 percentage point.
+- E4. Both shortcuts together (`realistic`) leave the mean Sharpe within 0.08 of `as-tested`, the calendar-luck band
+  from A-001 and A-002.
+
+**Decision, fixed now.**
+- Whatever the result, the champion, every book, the paper record's accounting and the promotion rule stay as they
+  are. No variant is a candidate setting.
+- The `realistic` figures go into [ALGORITHM.md](../ALGORITHM.md) and onto the Evidence page next to the as-tested
+  ones, whatever they show. The full table goes into this entry.
+- If `realistic` comes out more than 0.08 below `as-tested` in mean Sharpe, an ablation book `realistic` (the champion
+  with drift and next-day trading) joins the forward paper record. The record would then also show what an account
+  that really followed the champion earned. Like every ablation it is never a candidate for promotion, and it counts
+  as a try like every trend book. Otherwise no book is added: a gap inside calendar luck is too small for a forward
+  record of a few years to measure.
+
+**Health bands, from the same run.** The forward record will be checked against what the champion did in its training
+years. The bands come from `as-tested` on calendar 0, which is the frozen champion exactly:
+- the 5th and 95th percentiles of its realised volatility over 63 trading days;
+- the 95th percentile of its daily fall from the highest value of the previous 252 trading days;
+- its worst drawdown.
+
+They are frozen in `health.js` (rule `health-1`) before any forward return day is booked, and are never refitted to
+forward data. The checks describe the record. They never change a book.
+
+**Counting.** The seven variants are one configuration under different accounting, not candidates. This is not a
+try, and nothing is added to `research/trials.json`. Nothing here is holdout evidence.
+
+**Command.** `npm run shortcuts -- --write`. It needs `TIINGO_API_KEY` and saves the summary numbers, never prices, to
+`research/shortcuts.json`.
+
+**Result** (run once, 2026-12-09 19:07 UTC; real data, all 25 funds, measured 1996-02-27 to 2023-12-29; every variant
+on all 21 calendars, on the same dates). All four expectations were met.
+
+| Variant | Sharpe, calendar 0 | Sharpe, 21-calendar mean | vs as tested | Its range over 21 calendars | Annual return | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`as-tested`** | **0.55** | **0.53** | | | **3.4%** | **17.6%** | **3.7×** |
+| `drift` | 0.54 | 0.52 | −0.01 | −0.02 to +0.01 | 3.3% | 17.8% | 3.7× |
+| `next-day` | 0.56 | 0.53 | 0.00 | −0.07 to +0.05 | 3.4% | 17.7% | 3.7× |
+| `realistic` | 0.55 | 0.52 | −0.02 | −0.07 to +0.02 | 3.3% | 17.8% | 3.7× |
+| `realistic-10` | 0.52 | 0.49 | −0.04 | −0.10 to 0.00 | 3.1% | 18.0% | 3.7× |
+| `realistic-20` | 0.46 | 0.43 | −0.10 | −0.15 to −0.06 | 2.7% | 18.4% | 3.7× |
+| `realistic-tbills` | 0.57 | 0.54 | +0.01 | −0.05 to +0.05 | 3.5% | 17.8% | 3.7× |
+
+Annual return, worst drawdown and turnover are 21-calendar means. Calendar 0 of `as-tested` is the frozen champion
+exactly: its 0.55 and 15.6% worst drawdown match A-001, so adding the options changed nothing by default.
+
+- **E1 met.** Real holdings lower the mean Sharpe by 0.01, and no calendar moves by more than 0.02.
+- **E2 met.** Next-day trading lowers the mean Sharpe by 0.0025, just inside the expected 0 to 0.05.
+- **E3 met.** From 5 to 10 basis points the mean annual return falls 0.19 points, and from 10 to 20 by 0.38. Turnover
+  × the extra cost predicts 0.19 and 0.38.
+- **E4 met.** Both shortcuts together: 0.52 against 0.53, a gap of 0.02.
+
+**What it means.**
+- **The shortcuts flatter the champion very little.** With real holdings and next-day trading together, the mean
+  Sharpe is 0.52 against 0.53, and the annual return 3.3% against 3.4%. That gap is a small fraction of the calendar
+  luck A-001 measured (0.17). The earlier results did not depend on these shortcuts.
+- **Trading a day later costs nothing measurable on average, but moves any one calendar by up to 0.07 either way.**
+  On a single calendar the delay would look like a gain or a loss by luck alone. Averaging all 21 calendars is what
+  isolates it. Most of the champion's signals are slow, so one day barely matters.
+- **Costs matter more than either shortcut.** Each extra 5 basis points takes about 0.2 points a year off the
+  return, at a turnover of 3.7 times the book a year. At 20 basis points the mean Sharpe falls by 0.10, to 0.43.
+  Costs are the assumption to watch if the champion is ever run on less liquid funds.
+- **The shortcut that understates roughly cancels the ones that flatter.** With idle cash in T-bills as well, the
+  realistic book's mean Sharpe is 0.54, 0.01 above as tested.
+
+**Health bands** (the frozen champion, 1996-01-26 to 2023-12-29): realised volatility over 63 trading days between
+2.5% and 10.8% a year (5th to 95th percentile; median 5.7%); a fall from the one-year high deeper than 8.6% on 5% of
+days (median 2.0%); worst drawdown 15.6%.
+
+**Done as decided.** The `realistic` figures are in [ALGORITHM.md](../ALGORITHM.md) and on the Evidence page. No book
+is added: `realistic` is 0.02 below `as-tested`, well inside the 0.08 threshold. The health bands are frozen in
+`health.js` as rule `health-1`, before any forward return day was booked.

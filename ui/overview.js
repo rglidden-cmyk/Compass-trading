@@ -4,6 +4,7 @@ import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, price, records, marketStatus, getJSON, bars } from './fmt.js';
 import { byId as CAT, statusOf } from './catalog.js';
 import { badge, paperLagNotice } from './render.js';
+import { healthCheck } from '../health.js';
 
 mountShell('overview');
 // Lay the metric tiles out before the records arrive, so the grid already has its final shape and nothing below it jumps.
@@ -146,8 +147,16 @@ function glance() {
   if (rec.backcast) rows.push(['Backcast 1996–2018', rec.backcast.date, `DD −${pct(rec.backcast.results.portfolio.maxDD, 0)} vs −${pct(rec.backcast.results['60/40'].maxDD, 0)}`, '<span class="badge warn">No Sharpe edge</span>', 'hist', '#backcast']);
   if (rec.crosscheck) rows.push(['Cross-market', rec.crosscheck.date, `Sharpe ${num(rec.crosscheck.results.champion.sharpe)} vs EW ${num(rec.crosscheck.equalWeight.sharpe)}`, '<span class="badge warn">Not proven</span>', 'hist', '#crosscheck']);
   if (rec.zoo) rows.push(['Strategy zoo', rec.zoo.date, `${rec.zoo.passed} of ${rec.zoo.tries} pass`, '<span class="badge neg">0 survive</span>', 'hist', '#zoo']);
+  const sc = rec.shortcuts?.variants, scA = sc?.find((v) => v.id === 'as-tested'), scR = sc?.find((v) => v.id === 'realistic');
+  if (scA && scR) rows.push(['Backtest shortcuts', rec.shortcuts.date, `Sharpe ${num(scA.sharpe.mean)} → ${num(scR.sharpe.mean)}`, '<span class="badge info">Little effect</span>', 'hist', '#shortcuts']);
   const st = statusOf(CAT.champion, { paper: P });
   rows.push(['Forward paper record', E.at(-1)?.date || '—', `${champ.length} days booked`, badge(st), 'fwd', '#paper']);
+  // Health checks (health.js): the worst status decides the badge; checks still waiting for days are counted apart.
+  if (P) {
+    const h = healthCheck(P), wait = h.checks.filter((c) => c.tone === 'info').length, ok = h.checks.filter((c) => c.tone === 'pos').length;
+    const worst = h.checks.some((c) => c.tone === 'neg') ? ['neg', 'Out of range'] : h.checks.some((c) => c.tone === 'warn') ? ['warn', 'Unusual'] : wait ? ['info', 'Fine so far'] : ['pos', 'As designed'];
+    rows.push(['Champion health', E.at(-1)?.date || '—', `${ok} of ${h.checks.length} as usual${wait ? `, ${wait} waiting` : ''}`, `<span class="badge ${worst[0]}">${worst[1]}</span>`, 'fwd', '#health']);
+  }
   $('#glance').innerHTML = `<table class="cardtable"><thead><tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col">Result</th><th scope="col">Reading</th></tr></thead><tbody>${rows.map(([t, d, r, b, era, h]) => `<tr><td><span class="era ${era}" style="margin-right:8px">${era === 'fwd' ? 'Fwd' : 'Hist'}</span><a href="/evidence.html${h}">${t}</a></td><td class="mono">${esc(d)}</td><td class="mono">${r}</td><td>${b}</td></tr>`).join('')}</tbody></table>`;
 }
 
