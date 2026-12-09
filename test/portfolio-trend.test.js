@@ -212,3 +212,56 @@ test('rebalance tranching: off changes nothing; on averages phase-shifted copies
   const cut = 1900, pre = trendPortfolio(Object.fromEntries(Object.keys(s).map((k) => [k, s[k].slice(0, cut)])), { ...opt, tranches: 4 });
   for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], tr.weights[t]);
 });
+
+test('drift: off changes nothing; on, holdings move with their prices between trades and the accounting adds up', () => {
+  const s = universe(5), opt = { volTarget: 0.1 };
+  const base = trendPortfolio(s, opt);
+  assert.deepEqual(trendPortfolio(s, { ...opt, drift: false, lag: 0 }).curve, base.curve);
+  const d = trendPortfolio(s, { ...opt, drift: true });
+  const { close } = alignBars(s), ids = Object.keys(s);
+  const R = (id, t) => (close[id][t] != null && close[id][t - 1] != null ? close[id][t] / close[id][t - 1] - 1 : 0);
+  let moved = 0;
+  for (let t = d.start + 1; t < d.curve.length; t++) {
+    // The day's return is yesterday's holdings times today's price moves (idle cash earns 0) ...
+    const r = ids.reduce((a, id) => a + (d.weights[t - 1][id] || 0) * R(id, t), 0);
+    const g = d.curve[t] / d.curve[t - 1] - 1;
+    const traded = ids.some((id) => Math.abs(d.weights[t][id] - (d.weights[t - 1][id] * (1 + R(id, t))) / (1 + r)) > 1e-12);
+    // ... less costs on a day it trades; on any other day, each holding is yesterday's grown by its own price.
+    if (!traded) { assert.ok(Math.abs(g - r) < 1e-12, `return t=${t}`); if (ids.some((id) => d.weights[t][id] !== d.weights[t - 1][id])) moved++; }
+    else assert.ok(g <= r + 1e-12, `costs t=${t}`);
+  }
+  assert.ok(moved > 100, `holdings drifted on ${moved} days`);
+  // Fixed fractions never change between rebalances.
+  const still = base.weights.filter((w, t) => t > base.start && JSON.stringify(w) !== JSON.stringify(base.weights[t - 1])).length;
+  assert.ok(still < moved / 5, `${still} changes without drift vs ${moved} with`);
+  // No look-ahead.
+  const cut = 1900, pre = trendPortfolio(Object.fromEntries(ids.map((k) => [k, s[k].slice(0, cut)])), { ...opt, drift: true });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], d.weights[t]);
+});
+
+test('lag: a decision is traded at the next close; the same holdings arrive one day later, with no look-ahead', () => {
+  const s = universe(5), opt = { volTarget: 0.1 };
+  const base = trendPortfolio(s, opt), late = trendPortfolio(s, { ...opt, lag: 1 });
+  assert.equal(late.start, base.start + 1, 'the book is invested from the day after the first decision');
+  for (let t = 1; t < base.weights.length; t++) assert.deepEqual(late.weights[t], base.weights[t - 1], `t=${t}`);
+  assert.notDeepEqual(late.curve, base.curve);
+  // A lag longer than the rebalance cycle is cut to one day less than the cycle.
+  assert.deepEqual(trendPortfolio(s, { ...opt, rebalance: 5, lag: 30 }).weights, trendPortfolio(s, { ...opt, rebalance: 5, lag: 4 }).weights);
+  // No look-ahead, with drift too: weights on a prefix equal the full run.
+  const both = trendPortfolio(s, { ...opt, lag: 1, drift: true });
+  const cut = 1900, pre = trendPortfolio(Object.fromEntries(Object.keys(s).map((k) => [k, s[k].slice(0, cut)])), { ...opt, lag: 1, drift: true });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], both.weights[t]);
+});
+
+test('tranches with drift: each tranche keeps its own capital from the common start', () => {
+  const s = universe(5), opt = { volTarget: 0.1, drift: true };
+  const tr = trendPortfolio(s, { ...opt, tranches: 4 });
+  const subs = [0, 5, 11, 16].map((phase) => trendPortfolio(s, { ...opt, phase }));
+  const at = (t) => subs.map((x) => x.curve[t] / x.curve[tr.start]);
+  for (let t = tr.start; t < tr.curve.length; t += 37) {
+    const v = at(t), sum = v.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(tr.curve[t] - sum / 4) < 1e-12, `equity t=${t}`);
+    for (const id of Object.keys(s)) assert.ok(Math.abs(tr.weights[t][id] - subs.reduce((a, x, j) => a + v[j] * (x.weights[t][id] ?? 0), 0) / sum) < 1e-12);
+  }
+  assert.equal(tr.curve[tr.start], 1);
+});

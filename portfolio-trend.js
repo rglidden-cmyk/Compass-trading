@@ -59,6 +59,11 @@ function corrMatrix(R, ids, from, to) {
  * (default 0.2), maxAsset (0.25), maxGross (1), rebalance (21 days), buffer (0.02), costBps (5), window (756),
  * core (0 = off; a share of capital held as an equal-weight core, the rest in the trend book), phase (0: shifts the
  * rebalance days by this many days) and tranches (1 = off; see tranchedPortfolio).
+ * Realistic execution (both off by default, so every registered book keeps its output; experiment A-003):
+ *   drift (false): between trades each holding moves with its own price, as in a real account. Off, the book holds
+ *                  fixed fractions of its value, which is the same as rebalancing back to them every day for free.
+ *   lag (0):       trade this many trading days after the decision, at that day's close (1 = the next close), not
+ *                  at the close the decision was made on. Until then the old holdings stay in place.
  */
 const MODEL_CACHE = new WeakMap();
 
@@ -116,6 +121,20 @@ export function trendPortfolio(series, opt = {}) {
   let inst = null, lastFit = -Infinity;
   const curve = new Array(T).fill(1);
   let eq = 1, traded = 0, start = null;
+  // Move the holdings to the targets at today's close: changes smaller than the buffer are skipped (a holding is
+  // always closed completely), and every traded amount pays costs.
+  const trade = (tgt) => {
+    for (const id of ids) {
+      const nw = tgt[id];
+      if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
+        const d = Math.abs(nw - w[id]);
+        traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
+      }
+    }
+  };
+  // Option lag: a decision waits this many days (fewer than the rebalance interval) before it is traded.
+  const lag = Math.max(0, Math.min(p.rebalance - 1, Math.floor(p.lag || 0)));
+  let pending = null;
   for (let t = 0; t < T; t++) {
     // 1. earn today's returns with yesterday's weights
     if (t > 0) {
@@ -127,9 +146,13 @@ export function trendPortfolio(series, opt = {}) {
       // Option: uninvested cash earns a cash fund's return (e.g. a T-bill ETF's bars), not 0%.
       else if (cashRet && cashRet[t] != null) r += (1 - gross) * cashRet[t];
       eq *= 1 + r;
+      // Option drift: each holding's share of the book moves with its own price until the next trade.
+      if (p.drift && 1 + r > 0) for (const id of ids) if (w[id]) w[id] *= (1 + (R[id][t] ?? 0)) / (1 + r);
     }
     // Regime statistics: add yesterday's state → today's (vol-normalised) return, now that today's return is known.
     if (RS && t > 0) for (const id of ids) { const st = regimeState(id, t - 1), v = zVol[id][t - 1]; if (st != null && v > 0 && R[id][t] != null) { const z = R[id][t] / v; RS[st].n++; RS[st].s += z; RS[st].q += z * z; } }
+    // Option lag: carry out the trade decided `lag` days ago, at today's close.
+    if (pending && pending.at === t) { trade(pending.tgt); pending = null; if (start == null) start = t; }
     // 2. decide new weights at today's close (monthly), using data up to t only
     if (t >= p.window + ph && (t - p.window - ph) % p.rebalance === 0) {
       if (RS) regimeM = regimeMult();
@@ -196,15 +219,14 @@ export function trendPortfolio(series, opt = {}) {
         // above size the trend sleeve only. The core earns the assets' long-run premia in calm uptrends, when the
         // trend book is often partly in cash; the sleeve still cuts exposure in sustained falls.
         const coreW = p.core > 0 ? p.core / live.length : 0, liveSet = p.core > 0 ? new Set(live) : null;
+        const tgt = {};
         for (const id of ids) {
           let nw = Math.min(p.maxAsset, want[id] * scale);
           if (liveSet) nw = (1 - p.core) * nw + (liveSet.has(id) ? coreW : 0);
-          if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
-            const d = Math.abs(nw - w[id]);
-            traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
-          }
+          tgt[id] = nw;
         }
-        if (start == null) start = t;
+        if (lag) pending = { at: t + lag, tgt };
+        else { trade(tgt); if (start == null) start = t; }
       }
     }
     curve[t] = eq;
@@ -233,6 +255,14 @@ export function tranchedPortfolio(series, opt = {}) {
   const curve = new Array(T).fill(1), weights = new Array(T).fill(null);
   let eq = 1;
   for (let t = 0; t < T; t++) {
+    if (opt.drift && t >= start) {
+      // Realistic holdings (option drift): each tranche keeps the capital it started with on the common start day and
+      // grows on its own; nothing moves money between tranches. Weights are each tranche's weights by its capital.
+      const v = subs.map((s) => s.curve[t] / s.curve[start]), sum = v.reduce((a, b) => a + b, 0);
+      curve[t] = sum / k;
+      weights[t] = Object.fromEntries(ids.map((id) => [id, subs.reduce((a, s, j) => a + v[j] * (s.weights[t]?.[id] ?? 0), 0) / sum]));
+      continue;
+    }
     if (t > start) { let r = 0; for (const s of subs) r += s.curve[t] / s.curve[t - 1] - 1; eq *= 1 + r / k; }
     curve[t] = eq;
     weights[t] = Object.fromEntries(ids.map((id) => [id, subs.reduce((a, s) => a + (s.weights[t]?.[id] ?? 0), 0) / k]));
