@@ -32,6 +32,11 @@ if (process.argv.includes('--check')) {
   let prev = record.genesis, ok = true;
   for (const e of record.entries) { if (hashOf(prev, e) !== e.hash) { ok = false; console.log(`Chain BROKEN at ${e.date}`); break; } prev = e.hash; }
   if (ok) console.log(`Chain intact: ${record.entries.length} entries since ${record.started}.`);
+  // Health checks (health.js, rule declared 2026-12-09): they describe the champion's record and never fail the run.
+  const { healthCheck } = await import('../health.js');
+  const h = healthCheck(record);
+  console.log(`\nChampion health (${h.rule}, ${h.days} booked return day${h.days === 1 ? '' : 's'}):`);
+  for (const c of h.checks) console.log(`  ${c.title.padEnd(20)} ${c.status.padEnd(30)} ${c.text}`);
   process.exit(ok ? 0 : 1);
 }
 
