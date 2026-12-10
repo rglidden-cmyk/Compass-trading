@@ -189,6 +189,7 @@ export function mountShell(active = '') {
   chartEntrances();
   pauseOffscreen();
   quietTransitions();
+  tips();
   return pal;
 }
 
@@ -247,6 +248,57 @@ function quietTransitions() {
     const r = e.reason;
     if ((r?.name === 'InvalidStateError' || r?.name === 'AbortError') && String(r.message).startsWith('Transition was')) e.preventDefault();
   });
+}
+
+/**
+ * Explanations ([data-tip]) open in one bubble of the page's own, placed on screen beside their element. Drawn inside
+ * the element (the stylesheet's fallback without this script), a bubble was cut off by any box that clips: Overview's
+ * metrics grid showed a sliver of each "i" explanation, and tables clipped the reasons behind their badges. A pointer
+ * opens it on hover, the keyboard on focus, and a tap toggles it on a touch screen; Escape, a tap elsewhere or a touch
+ * scroll closes it. It stays inside the screen and below the header (above its element when there is room, else
+ * below), and while open it describes its element to screen readers, unless the element's name already says it.
+ * Idempotent.
+ */
+function tips() {
+  const root = document.documentElement;
+  if (root.classList.contains('tipjs')) return;
+  root.classList.add('tipjs');
+  const box = document.createElement('div');
+  box.id = 'tipbox'; box.className = 'tipbox'; box.setAttribute('role', 'tooltip'); box.hidden = true;
+  document.body.append(box);
+  let on = null, touch = false;
+  function hide() {
+    if (!on) return;
+    if (on.getAttribute('aria-describedby') === 'tipbox') on.removeAttribute('aria-describedby');
+    on = null; box.hidden = true;
+  }
+  const place = () => {
+    if (!on) return;
+    if (!on.isConnected) { hide(); return; }
+    const r = on.getBoundingClientRect(), m = 8, vw = root.clientWidth, vh = innerHeight;
+    const top = Math.max(0, $('#top')?.getBoundingClientRect().bottom ?? 0);
+    const w = box.offsetWidth, h = box.offsetHeight;
+    const x = Math.min(Math.max(r.left + r.width / 2 - w / 2, m), Math.max(m, vw - m - w));
+    const up = r.top - m - h >= top + m || r.top - top > vh - r.bottom;
+    box.style.translate = `${Math.round(x)}px ${Math.round(up ? r.top - m - h : r.bottom + m)}px`;
+  };
+  const show = (el) => {
+    if (on === el) return;
+    hide();
+    on = el; box.textContent = el.dataset.tip; box.hidden = false;
+    if (!el.hasAttribute('aria-describedby') && !(el.getAttribute('aria-label') || '').includes(el.dataset.tip)) el.setAttribute('aria-describedby', 'tipbox');
+    place();
+  };
+  const tipOf = (e) => e.target.closest?.('[data-tip]');
+  addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; if (on && !on.contains(e.target)) hide(); }, { passive: true });
+  addEventListener('pointerover', (e) => { const t = e.pointerType !== 'touch' && tipOf(e); if (t) show(t); }, { passive: true });
+  addEventListener('pointerout', (e) => { if (e.pointerType !== 'touch' && on?.contains(e.target) && !on.contains(e.relatedTarget)) hide(); }, { passive: true });
+  addEventListener('click', (e) => { const t = touch && tipOf(e); if (t) { if (on === t) hide(); else show(t); } });
+  addEventListener('focusin', (e) => { const t = tipOf(e); if (t?.matches(':focus-visible')) show(t); });
+  addEventListener('focusout', (e) => { if (on && !on.contains(e.relatedTarget)) hide(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  addEventListener('scroll', () => { if (on) { if (touch) hide(); else place(); } }, { passive: true, capture: true });
+  addEventListener('resize', place, { passive: true });
 }
 
 /** Scrollable regions must be reachable by keyboard: give any container that actually scrolls a tab stop and a name. */
