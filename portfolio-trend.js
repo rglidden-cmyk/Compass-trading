@@ -64,6 +64,11 @@ function corrMatrix(R, ids, from, to) {
  *                  fixed fractions of its value, which is the same as rebalancing back to them every day for free.
  *   lag (0):       trade this many trading days after the decision, at that day's close (1 = the next close), not
  *                  at the close the decision was made on. Until then the old holdings stay in place.
+ * Turnover control (off by default; experiment A-004):
+ *   tradeRate (1): each trade moves a holding only this share of the way to its target (0.5 = half way), so noise in
+ *                  the targets is partly netted out before it is traded (Gârleanu & Pedersen 2013). Whether to trade
+ *                  is still decided on the whole gap with the usual buffer, and holdings whose target is zero are
+ *                  still closed completely.
  */
 const MODEL_CACHE = new WeakMap();
 
@@ -123,12 +128,15 @@ export function trendPortfolio(series, opt = {}) {
   let eq = 1, traded = 0, start = null;
   // Move the holdings to the targets at today's close: changes smaller than the buffer are skipped (a holding is
   // always closed completely), and every traded amount pays costs. Each trading day is listed in `trades`.
+  // Option tradeRate (experiment A-004): move only this share of the way to each target. The buffer still looks at
+  // the whole gap, a holding whose target is zero is still closed completely, and none ends above the per-fund cap.
+  const rate = p.tradeRate > 0 && p.tradeRate < 1 ? p.tradeRate : 1;
   const trades = [];
   const trade = (tgt, t) => {
     let did = null;
     for (const id of ids) {
-      const nw = tgt[id];
-      if (Math.abs(nw - w[id]) >= p.buffer || (nw === 0 && w[id] !== 0)) {
+      const full = tgt[id], nw = rate === 1 || full === 0 ? full : Math.min(p.maxAsset, w[id] + rate * (full - w[id]));
+      if (Math.abs(full - w[id]) >= p.buffer || (full === 0 && w[id] !== 0)) {
         const d = Math.abs(nw - w[id]);
         if (d) (did ??= {})[id] = nw - w[id];
         traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;

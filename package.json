@@ -23,7 +23,8 @@
     "crosscheck": "node scripts/crosscheck.mjs",
     "explore": "node scripts/explore.mjs",
     "timing-luck": "node scripts/timing-luck.mjs",
-    "shortcuts": "node scripts/shortcuts.mjs"
+    "shortcuts": "node scripts/shortcuts.mjs",
+    "turnover": "node scripts/turnover.mjs"
   },
   "engines": {
     "node": ">=22"
