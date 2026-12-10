@@ -287,7 +287,7 @@ is added: `realistic` is 0.02 below `as-tested`, well inside the 0.08 threshold.
 
 ## A-004 · Turnover control: trade half of the gap at each rebalance
 
-**Registered:** 2026-12-10, before any run (the commit that adds this entry). **Status:** registered; not run yet.
+**Registered:** 2026-12-10, before any run (commit `33ae3d3`). **Status:** run once on 2026-12-10; `partial-trade` registered.
 
 **Why.** A-003 found that trading costs move the champion's result more than any of the backtest's shortcuts: each
 extra 5 basis points a trade takes about 0.2 points a year off its return, because it turns over 3.7 times the book
@@ -364,3 +364,56 @@ counts as a try when the forward record is judged, like every trend book. Nothin
 
 **Command.** `npm run turnover -- --write`. It needs `TIINGO_API_KEY`, uses 25 Tiingo requests, and saves the summary
 numbers, never prices, to `research/turnover.json`.
+
+**Result** (run once, 2026-12-10 at 01:31 UTC). The run used real data for all 25 funds, measured from 1996-02-27 to
+2023-12-29, with every variant on all 21 calendars and on the same dates. Four of the five expectations were met. E2
+was not met, because the Sharpe ratio rose by more than expected.
+
+| Variant | Sharpe, calendar 0 | Sharpe, 21-calendar mean | vs champion | Its range over 21 calendars | Annual return | Volatility | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`champion`** | **0.55** | **0.53** | | | **3.4%** | **6.8%** | **17.6%** | **3.7×** |
+| **`partial`** | **0.58** | **0.57** | **+0.04** | **+0.02 to +0.07** | **3.3%** | **6.0%** | **16.3%** | **2.3×** |
+| `champion-real` | 0.55 | 0.52 | | | 3.3% | 6.8% | 17.8% | 3.7× |
+| `partial-real` | 0.57 | 0.56 | +0.04 | +0.01 to +0.08 | 3.2% | 6.0% | 16.1% | 2.3× |
+| `champion-real-10` | 0.52 | 0.49 | | | 3.1% | 6.8% | 18.0% | 3.7× |
+| `partial-real-10` | 0.55 | 0.54 | +0.05 | +0.01 to +0.09 | 3.1% | 6.0% | 16.2% | 2.3× |
+| `champion-real-20` | 0.46 | 0.43 | | | 2.7% | 6.8% | 18.4% | 3.7× |
+| `partial-real-20` | 0.51 | 0.50 | +0.07 | +0.03 to +0.11 | 2.9% | 6.0% | 16.4% | 2.3× |
+
+Annual return, volatility, worst drawdown and turnover are 21-calendar means. Each half-way row is compared with the
+champion row under the same accounting. Calendar 0 of `champion` is the frozen champion exactly: its 0.55 and 15.6%
+worst drawdown match A-001 and A-003.
+
+- **E1 met.** Turnover fell by 38%, from 3.7 to 2.3 times the book a year.
+- **E2 not met, on the upside.** The mean Sharpe rose by 0.04, above the expected range of −0.05 to +0.02. It rose on
+  every one of the 21 calendars, by between 0.02 and 0.07.
+- **E3 met.** With real execution at 20 basis points, the mean Sharpe was 0.50 against 0.43.
+- **E4 met.** The mean worst drawdown was 1.4 points shallower: 16.3% against 17.6%.
+- **E5 met.** `tradeRate: 1` gave the champion exactly, on every calendar.
+
+**Decision, as fixed.**
+- D1 held: turnover fell 38%, against the 25% required.
+- D2 held: Sharpe changed by +0.04, where the limit was −0.05.
+- D3 held: worst drawdown was 1.4 points shallower, where the limit was 2 points deeper.
+
+So `partial-trade` is registered.
+
+**What it means.**
+- **Trading half the gap cut turnover by 38% and cost nothing in these years.** The mean Sharpe was 0.04 higher, on
+  every calendar, and the worst fall was shallower. The higher the trading costs, the larger the gain: +0.04 at
+  5 basis points, +0.05 at 10 and +0.07 at 20, with real execution.
+- **The half-way book carried less risk.** Its volatility was 6.0% a year against 6.8%, and its return was 0.1 point
+  a year lower: 3.3% against 3.4%.
+  - It builds a position over about two rebalances but still closes one in a single trade, so on average it is a
+    little less invested.
+  - With idle cash earning nothing, holding less does not by itself raise the Sharpe ratio. The gain more likely
+    comes from trading less of the noise in the targets. That was not tested separately.
+- **A result better than expected calls for more caution, not less.** It is one rule, chosen in advance, on 28 years
+  of one set of funds. Those years can still flatter it, and it may do worse in the forward record. Only unseen days
+  decide, under the promotion rule.
+
+**Done as decided.**
+- `partial-trade`, the champion with `tradeRate: 0.5`, is registered in `scripts/_books.mjs` and `ui/catalog.js`.
+- It is pinned in `test/champion-pin.test.js`.
+- It joins the paper record on its next booking day.
+- The champion is unchanged, and no other rate was run.

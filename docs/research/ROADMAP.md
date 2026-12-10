@@ -1,6 +1,6 @@
 # How to make the algorithm better: research roadmap
 
-Last updated 7 December 2026. Each idea becomes a pre-registered challenger in the paper record. It is judged only
+Last updated 10 December 2026. Each idea becomes a pre-registered challenger in the paper record. It is judged only
 on days after it was added, with every challenger counted as a try. The champion never changes on in-sample evidence.
 How an idea moves from here to the record is in [RESEARCH_PROTOCOL.md](../RESEARCH_PROTOCOL.md); every study run so
 far is in [EXPERIMENTS.md](EXPERIMENTS.md).
@@ -20,6 +20,7 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 | Idle cash in T-bills | Backcast: the portfolio sat partly in cash earning 0% while T-bills paid several percent | Challenger `tbill-cash`; `cash` option for research scripts |
 | Core and satellite: half equal-weight buy-and-hold, half the champion | Playbook 3.6, option C: the backcast showed the trend book often partly in cash in calm uptrends | Challenger `core-satellite` |
 | Rebalance tranching | Hoffstein, Faber & Braun (2020): the arbitrary rebalance day moves results as much as a change of method; A-001 confirmed it here (0.43–0.60 Sharpe across 21 calendars) | Challenger `tranched` |
+| Turnover control: trade half of the gap at each rebalance | Gârleanu & Pedersen (2013): with trading costs, move only part of the way to the target. A-004: 38% less turnover, Sharpe 0.57 against 0.53 over 21 calendars (training era) | Challenger `partial-trade` |
 | Quarterly retrain | All data to date, 16 candidates | Automatic, as new challengers |
 
 ## What the training-era studies changed (A-001, A-002)
@@ -46,14 +47,13 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
    asset, each sized by its walk-forward Sharpe-optimal exposure relative to bull. Challenger `regime`. Zakamulin's
    article reports average out-of-sample Sharpe rising from 0.208 (time-series momentum) to 0.506 with two regimes
    across 18 datasets, and optimal bear exposure near zero.
-3. **Turnover control.** Research on path-dependent trading rules and turnover penalties reports large cost
-   reductions. Compass already has a buffer; next is a partial-trade rule (move part of the way to the target)
-   tested as a challenger.
+3. ~~Turnover control~~ **Built (10 Dec):** half-way trading (engine option `tradeRate`), pre-registered as A-004
+   and registered as challenger `partial-trade` by its decision rule. Next step if the record supports it: a rate
+   tied to each fund's trading cost, which needs measured costs first.
 4. **Dynamic horizon weights.** Etienne et al. learn horizon weights per asset with a persistence filter against
    overfitting. Only worth trying after the barbell challenger shows whether horizon choice matters here.
-5. **Drifting weights in the simulation.** Between rebalances the engine holds fixed fractions of capital, which is
-   like rebalancing daily for free. Letting weights drift with prices is more realistic. It would change every
-   book's output, so it can only arrive as an option, off by default, used by new books (see the pin test).
+5. ~~Drifting weights in the simulation~~ **Built (9 Dec):** engine options `drift` and `lag`, off by default.
+   A-003 measured them: together they cost the champion 0.02 Sharpe, well inside calendar luck.
 
 ## What the research warns against
 
@@ -75,3 +75,4 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 - Alpha Architect (May 2026), *Rethinking Trend Following: Optimal Regime-Dependent Allocation*
 - Yang & Zhang (2000), *Drift-Independent Volatility Estimation Based on High, Low, Open, and Close Prices*, Journal of Business
 - Hoffstein, Faber & Braun (2020), *Rebalance Timing Luck: The (Dumb) Luck of Smart Beta*, Newfound Research
+- Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, Journal of Finance 68

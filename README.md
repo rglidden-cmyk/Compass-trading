@@ -275,6 +275,10 @@ in **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md)**.
   day after each decision cost the champion 0.02 Sharpe on average, well inside calendar luck. Costs matter more: at
   20 basis points a trade instead of 5 it loses 0.10. The paper record now charges the same costs as the backtest, and
   three health checks, with bands from this run, say whether the champion is behaving as it did in training.
+- **Trading half way to each target cut turnover by 38%** (A-004). On the training years, averaged over all 21
+  calendars, the Sharpe ratio was 0.57 against the champion's 0.53, higher on every calendar, with a shallower worst
+  fall. By the rule fixed before the run, it joined the forward record as the `partial-trade` challenger. The
+  champion is unchanged, and only unseen days can promote it.
 - **The promotion rule is fixed before the evidence exists.** Once a year, a challenger may replace the champion only
   if it beats it on unseen days by a test corrected for every challenger and every review, without a deeper fall
   ([promotion.js](promotion.js)).
@@ -286,7 +290,7 @@ GitHub Action books every weekday after the US close and commits the result, so 
 never trades and never stores prices.
 
 <details>
-<summary><b>All 21 books, and what the cross-market check said about each</b></summary>
+<summary><b>All 22 books, and what the cross-market check said about each</b></summary>
 
 | Book | What it tests | Cross-market Sharpe |
 | --- | --- | --- |
@@ -309,6 +313,7 @@ never trades and never stores prices.
 | Aggressive | Up to 2× gross, financing charged | 0.28 |
 | Core and satellite | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (added 4 Dec 2026) | not run (registered after the check) |
 | Tranched | The champion on four rebalance calendars at once (added 7 Dec 2026, A-001) | not run (registered after the check) |
+| Partial trading | Trades half of the gap to its targets at each rebalance (added 10 Dec 2026, A-004) | not run (registered after the check) |
 | 60/40, SPY | Benchmarks | — |
 
 Equal weight of the 25 cross-market funds: 0.47. After correcting for 17 tries, no version was a proven winner. The
@@ -327,6 +332,7 @@ cross-market universe was fixed before anything ran on it ([universe-crosscheck.
 | `npm run explore` | Every version on training-era data (to 2023), judged against equal weight; `--tranches 4` averages out calendar luck (Tiingo) |
 | `npm run timing-luck` | The champion on all 21 rebalance calendars (Tiingo) |
 | `npm run shortcuts` | How much the backtest's shortcuts (fixed holdings, same-day trades, no interest on cash) and its cost assumption flatter the champion (Tiingo) |
+| `npm run turnover` | The champion against half-way trading on all 21 calendars, as tested and with real execution at 5, 10 and 20 bps (Tiingo) |
 | `npm run robustness` | Plateau or spike? 36 nearby settings, training dates only |
 | `npm run zoo` | 15 textbook strategies judged by Compass Verify (`--long` for Tiingo history) |
 | `npm run data` | Coverage, gaps and bad prints; Alpaca vs Tiingo cross-check |

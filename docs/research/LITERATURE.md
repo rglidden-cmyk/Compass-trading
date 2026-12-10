@@ -32,7 +32,7 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Ledoit & Wolf (2004), *Honey, I Shrunk the Sample Covariance Matrix*, JPM; Schäfer & Strimmer (2005) | Shrinking the sample covariance improves out-of-sample risk | **Used**: correlation shrinkage for the IDM |
 | López de Prado (2016), *Building Diversified Portfolios that Outperform Out of Sample*, JPM (HRP) | Hierarchical clustering allocation avoids matrix inversion | **Not used**: later out-of-sample comparisons are mixed; Compass uses a simpler cluster split |
 | Carver (2015), *Systematic Trading* (book) | Forecast scaling, diversification multipliers, buffering | **Used**: IDM, FDM, buffer |
-| Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, JF | Trade partly toward the target to save costs | **Used** in simpler form: the no-trade buffer |
+| Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, JF | Trade partly toward the target to save costs | **Used**: the no-trade buffer in every book, and half-way trading in the `partial-trade` challenger (A-004) |
 | Frazzini, Israel & Moskowitz (2018), *Trading Costs*, working paper | Realistic institutional costs are lower than retail, but not zero | **Used**: 5 bps per side default, cost table in reports |
 | Hoffstein, Faber & Braun (2020), *Rebalance Timing Luck: The (Dumb) Luck of Smart Beta*, Newfound Research | For strategies rebalanced on fixed dates, the arbitrary choice of day moves results as much as a change of method; splitting capital across rebalance days (tranching) removes it | **Option**: `tranches` in `portfolio-trend.js`, challenger `tranched`; measured in experiment A-001 |
 
