@@ -282,3 +282,85 @@ days (median 2.0%); worst drawdown 15.6%.
 **Done as decided.** The `realistic` figures are in [ALGORITHM.md](../ALGORITHM.md) and on the Evidence page. No book
 is added: `realistic` is 0.02 below `as-tested`, well inside the 0.08 threshold. The health bands are frozen in
 `health.js` as rule `health-1`, before any forward return day was booked.
+
+---
+
+## A-004 · Turnover control: trade half of the gap at each rebalance
+
+**Registered:** 2026-12-10, before any run (the commit that adds this entry). **Status:** registered; not run yet.
+
+**Why.** A-003 found that trading costs move the champion's result more than any of the backtest's shortcuts: each
+extra 5 basis points a trade takes about 0.2 points a year off its return, because it turns over 3.7 times the book
+a year. Costs are also the assumption nobody has measured. The roadmap's next item since 4 December is turnover
+control by a partial-trade rule. Gârleanu & Pedersen (2013, *Dynamic Trading with Predictable Returns and Transaction
+Costs*, Journal of Finance) show that when trading costs money, the best policy moves only part of the way toward the
+target each time. Part of every change in the target is noise that would be traded back later, and moving part of the
+way nets some of it out before it is paid for. The price is following the signals more slowly, about one rebalance
+later at half the gap. The idea predates this data and was not suggested by any result here.
+
+**What changes.** A new engine option, `tradeRate`, off by default, so every registered book is unchanged (the pin
+test checks this). At each rebalance, each holding moves only `tradeRate` of the way to its target. Three rules stay
+as they are:
+- whether to trade a fund is still decided on the whole gap, with the usual 2% buffer;
+- a holding whose target is zero is still closed completely;
+- no holding ends a trade above the 25% cap.
+
+The candidate is `tradeRate: 0.5`, the plain half-way point, chosen before any run and not fitted. No other rate is
+run under this entry.
+
+**Data.** As A-001 to A-003:
+- Tiingo daily closes, adjusted for splits and dividends, for the 25 funds in `research/universe.json`;
+- training era only, with nothing after 2023-12-31;
+- idle cash earns 0%, as in the champion;
+- all or nothing: if any fund fails to load, nothing is computed and the run is tried again later.
+
+**Method.** Eight variants, each on all 21 rebalance calendars (phases 0–20), all measured on the same dates:
+
+| Variant | What it is |
+| --- | --- |
+| `champion` | The champion as every test measured it: fixed fractions, trades at the deciding close, 5 bps |
+| `partial` | The same with `tradeRate: 0.5` (the candidate) |
+| `champion-real`, `partial-real` | Both with A-003's real execution (holdings drift, next-day trading), at 5 bps |
+| `champion-real-10`, `partial-real-10` | The same at 10 bps |
+| `champion-real-20`, `partial-real-20` | The same at 20 bps |
+
+For every variant the report gives the same figures as A-003:
+- Sharpe on calendar 0;
+- the 21-calendar means of Sharpe, annual return, worst drawdown and turnover.
+
+For each half-way variant it adds three comparisons with the champion under the same accounting:
+- its calendar-by-calendar difference in Sharpe;
+- its calendar-by-calendar difference in worst drawdown;
+- its cut in turnover.
+
+**Expectations.**
+- E1. Turnover falls by 30% to 50%. If changes in the targets were pure noise around a slow drift, moving half of
+  the gap would cut turnover by about 42%. Complete exits are not halved.
+- E2. As tested at 5 bps, the mean Sharpe moves by between −0.05 and +0.02. Lower costs add about 0.01, and
+  following the signals more slowly costs a little, since most of them are slow.
+- E3. With real execution at 20 bps, the half-way book's mean Sharpe is above the champion's.
+- E4. The mean worst drawdown moves by less than 2 points either way. Exits are still made in full; only cuts in
+  size are slower.
+- E5. Bug check: `tradeRate: 1` gives the champion exactly, on every calendar.
+
+**Decision, fixed now.**
+- All three tests below use the as-tested rows, which is how the paper record keeps every book, and 21-calendar means:
+  - D1: turnover is at least 25% lower than the champion's.
+  - D2: the mean Sharpe is no more than 0.05 below the champion's (A-002's band for "close").
+  - D3: the mean worst drawdown is no more than 2 points deeper.
+- If all three hold, `partial-trade` (the champion with `tradeRate: 0.5`) joins the forward paper record as a
+  challenger. Like every challenger, it can replace the champion only under the promotion rule, on forward days.
+- Otherwise it is dropped and no book is added. A different rate would need a new pre-registration, not a retry
+  under this one.
+- If E5 fails, the option has a bug. The results are then void and nothing is registered. The run is repeated after
+  the fix, and both runs are reported here.
+- Whatever the result:
+  - the champion and every existing book stay as they are;
+  - the real-execution and cost rows are reported, but they decide nothing.
+
+**Counting.** One candidate, so one try. The real-execution and cost rows evaluate the same candidate under different
+accounting, and are not tries. The 21 calendars are diagnostics, as in A-001. If the book is registered, it also
+counts as a try when the forward record is judged, like every trend book. Nothing here is holdout evidence.
+
+**Command.** `npm run turnover -- --write`. It needs `TIINGO_API_KEY`, uses 25 Tiingo requests, and saves the summary
+numbers, never prices, to `research/turnover.json`.

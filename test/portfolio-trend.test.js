@@ -282,3 +282,32 @@ test('trades: the engine lists every trade it made; they add up to its turnover,
   const t0 = tr.trades.find((x) => x.t > tr.start);
   for (const [id, x] of Object.entries(t0.d)) assert.ok(Math.abs(tr.weights[t0.t][id] - tr.weights[t0.t - 1][id] - x) < 1e-12);
 });
+
+test('tradeRate: off changes nothing; at 0.5 each trade goes half way, exits close fully, no look-ahead, caps hold', () => {
+  const s = universe(5), opt = { volTarget: 0.1 };
+  const base = trendPortfolio(s, opt);
+  for (const tradeRate of [1, 0, 2, undefined]) assert.deepEqual(trendPortfolio(s, { ...opt, tradeRate }).curve, base.curve, `tradeRate ${tradeRate} is off`);
+  const half = trendPortfolio(s, { ...opt, tradeRate: 0.5 });
+  assert.equal(half.start, base.start);
+  // A decision's targets do not depend on what is held, so on a day the champion trades a fund, its new holding is the
+  // target. On that day the half-rate book, if it trades the fund too, ends half way from its own holding to it.
+  const tradedOn = new Map(half.trades.map((x) => [x.t, x.d]));
+  let checked = 0, closes = 0;
+  for (const { t, d } of base.trades) for (const id of Object.keys(d)) {
+    if (!tradedOn.get(t)?.[id]) continue;
+    const full = base.weights[t][id], old = half.weights[t - 1]?.[id] ?? 0;
+    const want = full === 0 ? 0 : old + 0.5 * (full - old);
+    assert.ok(Math.abs(half.weights[t][id] - want) < 1e-12, `t=${t} ${id}: ${half.weights[t][id]} vs ${want}`);
+    checked++; if (full === 0 && old) closes++;
+  }
+  assert.ok(checked > 50 && closes > 0, `${checked} trades checked, ${closes} complete closes`);
+  assert.ok(half.turnoverPerYear < base.turnoverPerYear, `turnover ${half.turnoverPerYear} vs ${base.turnoverPerYear}`);
+  // With drift as well: no holding ends a trade above the per-fund cap, and weights on a prefix equal the full run.
+  const both = trendPortfolio(s, { ...opt, tradeRate: 0.5, drift: true, lag: 1 });
+  for (const { t, d } of both.trades) for (const id of Object.keys(d)) assert.ok(both.weights[t][id] <= 0.25 + 1e-12, `t=${t} ${id}`);
+  const cut = 1900, pre = trendPortfolio(Object.fromEntries(Object.keys(s).map((k) => [k, s[k].slice(0, cut)])), { ...opt, tradeRate: 0.5, drift: true, lag: 1 });
+  for (let t = 0; t < cut; t++) assert.deepEqual(pre.weights[t], both.weights[t]);
+  // Its trades still add up to its turnover.
+  const years = (both.dates.length - 1 - both.start) / 252, total = both.trades.reduce((a, x) => a + Object.values(x.d).reduce((b, v) => b + Math.abs(v), 0), 0);
+  assert.ok(Math.abs(total / years - both.turnoverPerYear) < 1e-9);
+});
