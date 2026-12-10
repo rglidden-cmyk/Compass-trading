@@ -148,6 +148,14 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { tradeRate: 0.5 }, book: 'late',
   },
   {
+    id: 'equal-rules', name: 'Equal rule weights', role: 'challenger', short: 'The same share for every rule',
+    cite: 'DeMiguel, Garlappi & Uppal 2009 (equal against fitted weights); experiment A-005',
+    description: 'Identical to the champion, except that inside each fund its ten rules get the same share of the blend, instead of weights fitted every month on the past year of their returns. A year is far too short to tell the rules apart, so fitted weights mostly follow luck. On 28 years of training-era data they moved about a fifth of the weight every month and gave the one rule that bets against the trend twice an equal share. With equal shares the Sharpe ratio averaged 0.60 against 0.53 over 21 trading calendars, with 16% less trading, and was higher on 14 of the 21. Training-era results only: the forward record decides.',
+    signal: 'Same ten rules as the champion.', construction: 'Within each fund, every rule that has a forecast gets an equal share of the blend, and nothing is fitted. The blend is scaled for diversification by the champion\'s own measure, and the portfolio is built as in the champion.',
+    risk: 'Same limits as the champion.',
+    data: 'Same as the champion.', settings: { model: { weights: 'equal' } }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -205,6 +213,7 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
     'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
     aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 }, tranched: { ...champ, tranches: 4 }, 'partial-trade': { ...champ, tradeRate: 0.5 },
+    'equal-rules': { ...champ, model: { weights: 'equal' } },
   };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;
 }

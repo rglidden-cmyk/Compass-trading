@@ -422,7 +422,7 @@ So `partial-trade` is registered.
 
 ## A-005 · Rule weights: the same share for every rule, instead of weights fitted each month
 
-**Registered:** 2026-12-10, before any run (the commit that adds this entry). **Status:** registered; not run yet.
+**Registered:** 2026-12-10, before any run (commit `58ddbd9`). **Status:** run once on 2026-12-10; `equal-rules` registered.
 
 **Why.** Inside each fund the champion blends its ten rules with mean-variance weights. Every 21 trading days it
 looks at the past year of each rule's returns and gives more weight to the rules that earned more for the risk they
@@ -513,3 +513,70 @@ holdout evidence.
 
 **Command.** `npm run rule-weights -- --write`. It needs `TIINGO_API_KEY`, uses 25 Tiingo requests, and saves the
 summary numbers, never prices, to `research/rule-weights.json`.
+
+**Result** (run once, 2026-12-10 at 17:01 UTC). The run used real data for all 25 funds, measured from 1996-02-27 to
+2023-12-29, with every variant on all 21 calendars and on the same dates. Four of the five expectations were met. E3
+was not met, because the Sharpe ratio rose by more than expected.
+
+| Variant | Sharpe, calendar 0 | Sharpe, 21-calendar mean | vs champion | Its range over 21 calendars | Annual return | Volatility | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`champion`** | **0.55** | **0.53** | | | **3.4%** | **6.8%** | **17.6%** | **3.7×** |
+| **`equal`** | **0.67** | **0.60** | **+0.07** | **−0.05 to +0.20** | **3.7%** | **6.5%** | **16.5%** | **3.1×** |
+| `champion-real-20` | 0.46 | 0.43 | | | 2.7% | 6.8% | 18.4% | 3.7× |
+| `equal-real-20` | 0.59 | 0.51 | +0.08 | −0.04 to +0.21 | 3.2% | 6.5% | 17.4% | 3.1× |
+
+Annual return, volatility, worst drawdown and turnover are 21-calendar means. Each equal-weight row is compared with
+the champion row under the same accounting.
+
+The weights inside the funds, at all 6,101 monthly refits from the first measured day:
+
+| | Fitted (champion) | Equal (candidate) |
+| --- | ---: | ---: |
+| Rules with any weight, on average | 5.1 of 10 | 9.8 of 10 |
+| Largest single weight, on average | 43% | 11% |
+| Weight that moves at each refit | 22% | 1% |
+| Reversal rule: refits where it has weight, and its average weight | 68%, 20% | 99%, 10% |
+| Refits where the fund is switched off (every weight zero) | 0.6% | none |
+| Diversification multiplier, average | 1.40 | 1.41 |
+
+The equal book falls short of 10 rules, and moves 1% of its weight, only in young funds whose slowest rules are still
+warming up.
+
+- **E1 met.** The fitted weights used 5.1 of the 10 rules on average, and 22% of the weight moved at each refit.
+- **E2 met.** Turnover fell by 16%, from 3.7 to 3.1 times the book a year.
+- **E3 not met, on the upside.** The mean Sharpe rose by 0.07, above the expected range of −0.03 to +0.06. It was
+  higher on 14 of the 21 calendars and lower on 7, by up to 0.05.
+- **E4 met.** The mean worst drawdown was 1.2 points shallower: 16.5% against 17.6%.
+- **E5 met.** The `champion` rows reproduced A-004's to four decimals (Sharpe 0.5507 on calendar 0 and 0.5306 over
+  21, worst drawdown 17.65%, turnover 3.709×). Every equal weight was exactly 1/k at every refit.
+
+**Decision, as fixed.**
+- D1 held: the Sharpe ratio changed by +0.07, where the limit was −0.02.
+- D2 held: the worst drawdown was 1.2 points shallower, where the limit was 2 points deeper.
+- D3 held: turnover fell by 16%, where the limit was a rise of 25%.
+
+So `equal-rules` is registered.
+
+**What it means.**
+- **The monthly fit was unsteady, as the sources predicted.** It leaned on about five rules at a time, put 43% of
+  the weight on the largest, and moved a fifth of the weight every month.
+- **The fit favoured the one rule that bets against the trend.** It gave the five-day reversal rule an average of
+  20% of the weight, twice an equal share, and used it at two refits in three. Mean-variance weighting rewards a rule
+  that moves against the others, because it lowers the blend's risk, even if it earns little. Equal shares halve it.
+  Whether that is where the gain comes from was not tested separately.
+- **The gain is less steady than A-004's.** Half-way trading was better on all 21 calendars. Equal rule weights were
+  better on 14, and the difference ranged from −0.05 to +0.20, so the trading calendar matters a lot here.
+- **The gain held at higher costs.** With real execution at 20 basis points the mean Sharpe was 0.51 against 0.43,
+  helped by trading 16% less.
+- **A result better than expected calls for more caution, not less.** It is one rule, chosen in advance, on 28 years
+  of one set of funds. Equal and fitted weights are both made only from past data, so this was a fair race between
+  two ways of weighting. But these years can still flatter the winner, and it may do worse in the forward record.
+  Only unseen days decide, under the promotion rule.
+
+**Done as decided.**
+- `equal-rules`, the champion with `model: { weights: 'equal' }`, is registered in `scripts/_books.mjs` and
+  `ui/catalog.js`.
+- It is pinned in `test/champion-pin.test.js`.
+- It joins the paper record on its next booking day.
+- The champion is unchanged. No other weighting was run, and equal weights were not combined with half-way trading;
+  that would be a new pre-registration.

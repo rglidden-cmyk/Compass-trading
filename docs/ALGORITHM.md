@@ -8,7 +8,7 @@ changed. It describes the code as it is. If the two ever disagree, the code is r
 | **What it is** | A long-only, diversified trend-following portfolio of 25 ETFs, rebalanced monthly |
 | **Champion** | Frozen on 2026-12-03 (configuration `46704d55`, recorded in [`research/holdouts.json`](../research/holdouts.json)) |
 | **Code** | [`quant.js`](../quant.js) and [`quant31.js`](../quant31.js) (signals per fund), [`portfolio-trend.js`](../portfolio-trend.js) (the portfolio) |
-| **Versions tracked** | 22 books in the forward paper record: the champion, 16 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
+| **Versions tracked** | 23 books in the forward paper record: the champion, 17 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
 | **How it changes** | Never by editing the champion. New ideas are new books, judged on days nobody has seen ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)) |
 | **Status** | Research and paper trading only. It places no orders and is not investment advice |
 
@@ -209,6 +209,7 @@ from then on.
 | `core-satellite` | Challenger | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (playbook 3.6, option C) | 2026-12-04 |
 | `tranched` | Challenger | The champion split into 4 parts that rebalance on different days (Hoffstein, Faber & Braun 2020; [A-001](research/EXPERIMENTS.md#a-001--rebalance-timing-luck-and-a-tranched-champion)) | 2026-12-07 |
 | `partial-trade` | Challenger | Each rebalance trades half of the gap to the targets; exits still close in full (Gârleanu & Pedersen 2013; [A-004](research/EXPERIMENTS.md#a-004--turnover-control-trade-half-of-the-gap-at-each-rebalance)) | 2026-12-10 |
+| `equal-rules` | Challenger | Inside each fund, the same share for every rule instead of weights fitted each month (DeMiguel, Garlappi & Uppal 2009; [A-005](research/EXPERIMENTS.md#a-005--rule-weights-the-same-share-for-every-rule-instead-of-weights-fitted-each-month)) | 2026-12-10 |
 | `60-40` | Benchmark | 60% SPY, 40% IEF, rebalanced daily | Early |
 | `spy` | Benchmark | 100% SPY | Early |
 
@@ -297,6 +298,21 @@ These reuse data the settings were chosen on. They are good for finding problems
 | Half-way trading as tested (5 bps) | 0.57 | +0.04 | 3.3% | 6.0% | 16.3% | 2.3× |
 | Champion, real execution, 20 bps | 0.43 | | 2.7% | 6.8% | 18.4% | 3.7× |
 | Half-way trading, real execution, 20 bps | 0.50 | +0.07 | 2.9% | 6.0% | 16.4% | 2.3× |
+
+- **Rule weights** ([A-005](research/EXPERIMENTS.md#a-005--rule-weights-the-same-share-for-every-rule-instead-of-weights-fitted-each-month),
+  2026-12-10): the champion with the same share for every rule inside each fund, instead of weights fitted every
+  month on the past year (model option `weights: 'equal'`, off for every other book). Each variant ran on all 21
+  calendars. The fitted weights leaned on about five rules, moved a fifth of the weight each month and gave the
+  reversal rule twice an equal share. With equal shares the mean Sharpe rose by 0.07, on 14 of the 21 calendars, and
+  turnover fell by 16%. The gain was more than the pre-registration expected, a reason for caution. By the rule fixed
+  in advance, it joined the forward record as the `equal-rules` challenger. It is not a change to the champion.
+
+| 21-calendar means | Sharpe | vs champion | Annual return | Volatility | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Champion as tested (5 bps) | 0.53 | | 3.4% | 6.8% | 17.6% | 3.7× |
+| Equal rule weights as tested (5 bps) | 0.60 | +0.07 | 3.7% | 6.5% | 16.5% | 3.1× |
+| Champion, real execution, 20 bps | 0.43 | | 2.7% | 6.8% | 18.4% | 3.7× |
+| Equal rule weights, real execution, 20 bps | 0.51 | +0.08 | 3.2% | 6.5% | 17.4% | 3.1× |
 
 ### 8.3 What the evidence says
 
