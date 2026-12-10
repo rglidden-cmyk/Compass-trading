@@ -375,6 +375,49 @@ with sync_playwright() as p:
         assert q.evaluate(HELD, "body") == 0, f"with {name} the Overview charts should be drawn at once"
         cx.close()
 
+    # Explanations, names, headings and fields. An explanation opens in a bubble that no box can cut off (Overview's
+    # metrics grid clips its content, and a bubble drawn inside it showed only a sliver): a hover shows all of it on
+    # screen and leaving closes it; on a phone a tap opens it inside the screen and a tap elsewhere closes it. While a
+    # badge's reason shows, it describes the badge. Long bar-chart names wrap instead of being cut, no heading ends on
+    # a lone word, and on a phone no field has text small enough to make an iPhone zoom into it.
+    READY = "window.__pageReady === true || window.__landingReady === true || window.__verifyReady === true"
+    TIP = "(() => { const t = document.getElementById('tipbox'); if (!t || t.hidden) return null; const r = t.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight, text: t.textContent }; })()"
+    LONE = """[...document.querySelectorAll('h1, h2, h3, h4')].filter((h) => h.getBoundingClientRect().height > 0).filter((h) => {
+      const cs = getComputedStyle(h), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2, ends = [];
+      const tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
+      while ((n = tw.nextNode())) for (const m of n.data.matchAll(/\\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const rs = r.getClientRects(); if (rs.length) ends.push(rs[rs.length - 1].bottom); }
+      if (ends.length < 3 || Math.round(h.getBoundingClientRect().height / lh) < 2) return false;
+      const last = ends[ends.length - 1]; return ends.filter((e) => Math.abs(e - last) < lh / 2).length === 1;
+    }).map((h) => h.textContent.trim())"""
+    tx = b.new_context(viewport={"width": 1440, "height": 900}); t = tx.new_page(); t.on("pageerror", lambda e: errors.append(str(e)))
+    t.goto(BASE + "/overview.html", wait_until="networkidle"); wait(t, READY)
+    i = t.locator("#perf button.i-tip").nth(1); i.hover(); t.wait_for_timeout(200)
+    box = t.evaluate(TIP)
+    assert box and box["text"] == i.get_attribute("data-tip"), f"hovering an explanation should show it: {box}"
+    assert box["l"] >= 0 and box["r"] <= box["w"] and box["t"] >= 0 and box["b"] <= box["h"], f"the explanation should be wholly on screen: {box}"
+    t.mouse.move(5, 5); t.wait_for_timeout(150)
+    assert t.evaluate(TIP) is None, "moving away should close the explanation"
+    t.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(t, READY)
+    cut = t.evaluate("[...document.querySelectorAll('.hb .lbl')].filter((l) => l.scrollWidth > l.clientWidth + 1 || l.scrollHeight > l.clientHeight + 1).map((l) => l.textContent)")
+    assert not cut, f"bar-chart names should not be cut off: {cut}"
+    bd = t.locator(".badge[data-tip]").first; bd.scroll_into_view_if_needed(); bd.hover(); t.wait_for_timeout(200)
+    assert t.evaluate(TIP) and bd.get_attribute("aria-describedby") == "tipbox", "a badge's reason should show, and describe the badge"
+    tx.close()
+    ph = b.new_context(**p.devices["iPhone 13"]); f = ph.new_page(); f.on("pageerror", lambda e: errors.append(str(e)))
+    f.goto(BASE + "/overview.html", wait_until="networkidle"); wait(f, READY)
+    f.locator("#perf button.i-tip").nth(1).tap(); f.wait_for_timeout(200)
+    box = f.evaluate(TIP)
+    assert box and box["l"] >= 0 and box["r"] <= box["w"], f"on a phone a tapped explanation should open inside the screen: {box}"
+    f.locator("h1").first.tap(); f.wait_for_timeout(200)
+    assert f.evaluate(TIP) is None, "a tap elsewhere should close the explanation"
+    for pg in ("/screen.html", "/evidence.html", "/backtest.html"):
+        f.goto(BASE + pg, wait_until="networkidle"); wait(f, READY)
+        lone = f.evaluate(LONE)
+        assert not lone, f"headings on {pg} should not end on a lone word: {lone}"
+        small = f.evaluate("[...document.querySelectorAll('input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=file]), select, textarea')].filter((e) => e.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.name || e.id)")
+        assert not small, f"on a phone these fields on {pg} would make an iPhone zoom in: {small}"
+    ph.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

@@ -4,6 +4,31 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-10 (night): nightly polish (explanations, names, headings, fields)
+
+- Audit at 1440, 1024, 768 and 390 px of every page: no console errors, no horizontal overflow, layout shift at most
+  0.01. A second probe (tap targets, text cut off by its box, focus rings, headings ending on a lone word, field text
+  size) found the defects fixed here.
+- Explanations (`[data-tip]`): the bubble was a `::after` of its element, so any clipping ancestor cut it. Overview's
+  `.metrics` grid has `overflow: hidden` (for its rounded 1px-gap grid), which hid the top row's bubbles (all eight at
+  ≥1380px); `.tablewrap` clipped badge reasons on Evidence; on a 390px phone a centred 302px bubble ran 81px off the
+  right edge. `tips()` in `ui/shell.js` now shows one `#tipbox` (`position: fixed`, `role="tooltip"`) placed in the
+  viewport, below the header, above its element when there is room. Mouse: hover; keyboard: `:focus-visible` focus;
+  touch: a tap toggles, a tap elsewhere or a scroll closes; Escape closes. While open it is the element's
+  `aria-describedby`, unless the element's `aria-label` already contains the text. `html.tipjs` turns the CSS
+  bubble off; without the script the old bubble remains. The `.i-tip` hit area is 24px (32px on coarse pointers).
+- `.hb .lbl` (bar-chart names) wraps to two lines instead of an ellipsis. Headings `h1`–`h4` use
+  `text-wrap-style: balance` (the longhand, so `white-space: nowrap` elsewhere still holds); `#heroTitle` keeps its
+  set breaks. Fields use 16px text at ≤760px or on coarse pointers (iOS zooms into fields under 16px). The backtest
+  placeholder's ghost chart is 160px tall at ≤640px so its labels stay inside the card.
+- Test: `test/ui_pages.py` checks the bubble on hover (wholly on screen, closes on leave), a badge's description, a
+  phone tap (inside the screen, closed by a tap elsewhere), no cut bar-chart names, no lone-word headings and no field
+  under 16px on Screening, Evidence and Backtest on a phone.
+- Seen once locally: the page-fade check (`window.__vt`) reported a cut instead of a fade in one full `ui_pages` run
+  and passed on every rerun. Not explained; a likely cause is Chrome dropping a cross-document fade when the next page
+  is slow to show. Watch it in CI.
+- Still open: the paper record is stuck at 2026-12-03 until the Alpaca secrets are renewed.
+
 ## 2026-12-10: turnover control (A-004, `partial-trade`) and animations
 
 - Engine (`portfolio-trend.js`): option `tradeRate` (off by default; the pin test is unchanged). Each trade moves a

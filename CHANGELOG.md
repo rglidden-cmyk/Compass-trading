@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-10
 
+### Site: explanations you can read, names in full, no zoom on an iPhone
+- **The explanations behind the numbers can be read again.** Each number on Overview has an "i" that explains it. The explanation was drawn inside the box of numbers, which cuts off anything that reaches past its edge, so hovering an "i" in the top row showed only a sliver of it. On a wide screen, where all eight numbers sit in one row, none could be read. Tables could cut off the reasons behind their status badges in the same way. Explanations now open in a bubble of their own that nothing cuts off. It sits beside its "i" or badge, inside the screen and below the header.
+- **On a phone, a tap opens an explanation, and a tap elsewhere closes it.** It opens inside the screen; before, a bubble near the right edge ran about 80 pixels off it. The "i" marks keep their size, but the area that answers a tap is now 32 pixels across.
+- **Screen readers hear a badge's reason.** While a status badge's explanation is open, it describes the badge.
+- **Long names in bar charts are shown in full.** In Evidence's cross-market check, "Expected-shortfall overlay" was cut to "Expected-shortfall ov…". A long name now takes a second line.
+- **Headings no longer end on a single word.** A heading that wraps now shares its words between its lines. On a phone, "Backtest and trade-log screening" no longer leaves "screening" alone, and the same goes for headings on Evidence, the 404 page and the home page's cards and questions. The home page's headline keeps its own line breaks.
+- **Typing on an iPhone no longer zooms the page.** An iPhone zooms the whole page into any field whose text is smaller than 16 pixels, and leaves it zoomed. The 18 fields on Screening and the 6 on Backtest used 13-pixel text. On phones and touch screens, fields now use 16-pixel text.
+- **On a phone, the backtest's placeholder chart fits its card.** Its bottom labels ran a few pixels past the edge.
+
 ### Algorithm and research: trading less (experiment A-004)
 
 - **Trading half of the gap cut turnover by 38% (experiment A-004).** A-003 showed that trading costs move the champion's result more than anything else the backtest leaves out. The champion trades 3.7 times its book a year. A-004 tested one rule, chosen before the run: at each rebalance, move each holding only half of the way to its target (Gârleanu & Pedersen 2013). It used training-era data only: 25 funds, 1996–2023, all 21 rebalance calendars. Results, as averages over the 21 calendars:

@@ -55,6 +55,11 @@ h1, h2, h3, h4 { color: var(--text); font-weight: 600; letter-spacing: -.012em; 
 h1 { font-size: var(--fs-2xl); line-height: 1.2; }
 h2 { font-size: var(--fs-xl); line-height: 1.25; }
 h3 { font-size: var(--fs-lg); line-height: 1.3; }
+/* A heading that wraps shares its words between its lines instead of leaving one alone on the last ("…before /
+   lunch"). The longhand only: the text-wrap shorthand would also undo any white-space: nowrap. The home page's
+   headline keeps its own set line breaks. */
+:where(h1, h2, h3, h4) { text-wrap-style: balance; }
+#heroTitle { text-wrap-style: auto; }
 h4 { font-size: var(--fs-md); }
 p { margin: 0 0 var(--s3); }
 code, kbd, .num, td.n, th.n, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums slashed-zero; }
@@ -165,6 +170,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
 .seg button[disabled] { color: var(--faint); cursor: not-allowed; }
 input, select, textarea { font: 400 var(--fs-md) var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r2); padding: 6px 9px; min-height: 32px; }
 input[type="number"], input[type="date"] { font-family: var(--mono); }
+/* An iPhone zooms the whole page into any field whose text is under 16px, and leaves it zoomed: on phones and touch
+   screens, fields use 16px text. */
+@media (max-width: 760px), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { font-size: 16px; }
+}
 input:hover, select:hover { border-color: rgba(255,255,255,.24); }
 input::placeholder { color: var(--faint); }
 select { cursor: pointer; }
@@ -203,6 +213,18 @@ label { color: var(--muted); font-size: var(--fs-sm); }
 /* Tooltips: [data-tip] shows on hover and keyboard focus. */
 [data-tip] { position: relative; }
 [data-tip]:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 280px; padding: 8px 10px; background: var(--raised2); color: var(--text); border: 1px solid var(--line2); border-radius: var(--r2); font: 400 var(--fs-sm)/1.45 var(--sans); letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; box-shadow: var(--shadow-pop); z-index: 60; pointer-events: none; }
+/* With the shell's script (html.tipjs) the explanation opens in one bubble of the page's own, placed on screen beside
+   its element (ui/shell.js tips()). Drawn inside the element, it was cut off by any box that clips: Overview's
+   metrics grid showed only a sliver of each "i" explanation, and tables clipped the reasons behind their badges. */
+html.tipjs [data-tip]:is(:hover, :focus-visible)::after { content: none; }
+.tipbox { position: fixed; left: 0; top: 0; z-index: 80; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 8px 10px; background: var(--raised2); color: var(--text); border: 1px solid var(--line2); border-radius: var(--r2); font: 400 var(--fs-sm)/1.45 var(--sans); letter-spacing: 0; text-transform: none; text-align: left; box-shadow: var(--shadow-pop); pointer-events: none; }
+.tipbox[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { html:not(.calm) .tipbox { animation: tipIn 140ms var(--ease-out); } }
+@keyframes tipIn { from { opacity: 0; } }
+@media print { .tipbox { display: none !important; } }
+/* The "i" marks stay 14px; the area that answers a pointer is 24px, and 32px on a touch screen. */
+.i-tip::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+@media (pointer: coarse) { .i-tip::before { inset: -9px; } }
 
 /* ---------- data tables ---------- */
 .tablewrap { overflow: auto; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r3); background: var(--surface); }
@@ -294,7 +316,8 @@ table.plain { border: 0; }
 .hb { display: grid; grid-template-columns: 150px 1fr 54px; gap: var(--s3); align-items: center; font-size: var(--fs-sm); padding: 2px 4px; border-radius: var(--r1); }
 .hb.btnrow { cursor: pointer; background: none; border: 0; text-align: left; color: inherit; font: inherit; width: 100%; }
 .hb.btnrow:hover, .hb.btnrow[aria-pressed="true"] { background: var(--raised); }
-.hb .lbl { color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name takes a second line rather than losing its end ("Expected-shortfall ov…" told nobody which book it was). */
+.hb .lbl { color: var(--text2); line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .hb .track { position: relative; height: 14px; background: var(--bg2); border-radius: 2px; }
 .hb .track i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 2px; }
 .hb .v { text-align: right; font-family: var(--mono); color: var(--text); }
@@ -1051,7 +1074,8 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .bt-empty-in { position: relative; text-align: center; max-width: 420px; padding: 28px; border-radius: var(--r3); background: rgba(0,0,0,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--line); }
 .bt-empty-in strong { display: block; font-size: 20px; font-weight: 400; letter-spacing: -.01em; color: #fff; }
 .bt-empty-in p { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 10px 0 18px; }
-@media (max-width: 640px) { .bt-ghost-k { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* On a phone the four ghost tiles take two rows; a shorter ghost chart keeps its labels inside the card. */
+@media (max-width: 640px) { .bt-ghost-k { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bt-ghost svg { height: 160px; } }
 
 /* ---------- Dithered glow, giant wordmark, perspective tunnel ---------- */
 /* A dot screen lit from below by a violet and peach glow: sits behind key panels and the footer wordmark. */
