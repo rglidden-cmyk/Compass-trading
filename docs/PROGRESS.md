@@ -4,6 +4,40 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-10: turnover control (A-004, `partial-trade`) and animations
+
+- Engine (`portfolio-trend.js`): option `tradeRate` (off by default; the pin test is unchanged). Each trade moves a
+  holding `tradeRate` of the way to its target; the trade/no-trade decision still uses the whole gap and the 2% buffer,
+  a zero target still closes in full, and no trade ends above the 25% cap. Tests: off changes nothing, half-way
+  arithmetic, full exits, caps with drift and lag, no look-ahead, trades add up to `turnoverPerYear`.
+- A-004 (REAL DATA, Tiingo, 25 funds, 1996-02-27 to 2023-12-29, 21 calendars, one try): pre-registered in `33ae3d3`,
+  then run once with `npm run turnover -- --write`, which saves `research/turnover.json`. 21-calendar means, as
+  tested at 5 bps: turnover 3.7× → 2.3× a year (−38%); Sharpe 0.53 → 0.57 (higher on all 21 calendars, +0.02 to
+  +0.07); worst drawdown 17.6% → 16.3%; volatility 6.8% → 6.0%; return 3.4% → 3.3%. With real execution at 20 bps:
+  0.43 → 0.50. E1, E3, E4, E5 met; E2 missed on the upside. D1–D3 held, so `partial-trade` (the champion with
+  `tradeRate: 0.5`) is registered: `scripts/_books.mjs`, `ui/catalog.js`, pinned in `test/champion-pin.test.js`. It
+  books from the next booking day. Training-era evidence only; nothing here is a holdout claim.
+- Site motion (`ui/shell.js`, `verify.css`):
+  - Chart entrances: a chart drawn with `data-anim` holds its marks (`ch-line`, `ch-area`, `ch-bar`, `ch-dot`,
+    `ch-slide`, `ch-seg`, `ch-label`) until it is in view, then plays once (`data-anim` "" → "play" → "done").
+    Only with `html.anim` (set by the script), motion allowed, calm off and on screen; print and reduced motion show
+    the finished chart. `animAttr(prev)` in `ui/render.js` keeps a redrawn chart still. Tagged: `hbars`, `lineSvg`,
+    the Evidence timeline, zoo and shortcuts charts, the backtest charts, Overview's donut and exposure bars, and the
+    screening growth and tracking charts.
+  - Page transitions: `@view-transition` (motion allowed only); `main` fades up 8px, the header holds still. `main`
+    is named only under `:active-view-transition`: a permanent name made it a stacking context (a z-index inside it
+    could no longer rise above the header). `pageswap`/`pagereveal` skip the fade under calm. When the browser drops a
+    fade (a key pressed before the new page's first frame, seen under CPU load), the rejection it raises is kept out
+    of the console.
+  - Off-screen loops: `main section` and `footer` get `data-off` outside the viewport (+120px), which pauses every CSS
+    animation inside. The live dot's pulse is a transform/opacity ring instead of a box-shadow.
+  - `ui/landing.js` parses each sample once (it parsed the overfit sample twice in the frame "How it works" ran in).
+- Tests: `test/ui_pages.py` checks a below-the-fold chart waits, plays and ends as drawn, a resize redraw stays still,
+  the page fade happens with motion and is a cut with reduced motion or calm, nothing is held back in either, and the
+  home page's rose pauses off screen.
+- Still open: the paper record is stuck at 2026-12-03. The Alpaca secrets are rejected with a 401 and need renewing;
+  `partial-trade` starts booking when they are.
+
 ## 2026-12-09 (later): backtest shortcuts measured, paper costs, health checks
 
 - Engine (`portfolio-trend.js`): options `drift` and `lag`, both off by default, so the pin test is unchanged.

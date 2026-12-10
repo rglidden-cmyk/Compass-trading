@@ -2,6 +2,36 @@
 
 Notable changes, newest first.
 
+## 2026-12-10
+
+### Algorithm and research: trading less (experiment A-004)
+
+- **Trading half of the gap cut turnover by 38% (experiment A-004).** A-003 showed that trading costs move the champion's result more than anything else the backtest leaves out. The champion trades 3.7 times its book a year. A-004 tested one rule, chosen before the run: at each rebalance, move each holding only half of the way to its target (Gârleanu & Pedersen 2013). It used training-era data only: 25 funds, 1996–2023, all 21 rebalance calendars. Results, as averages over the 21 calendars:
+  - turnover fell from 3.7 to 2.3 times the book a year;
+  - the mean Sharpe ratio rose from 0.53 to 0.57, and it rose on every calendar, by between 0.02 and 0.07;
+  - the worst fall was 16.3%, against 17.6%;
+  - volatility was 6.0% a year against 6.8%, and the return was 0.1 point lower (3.3% against 3.4%);
+  - with real holdings, next-day trading and 20 basis points a trade, the mean Sharpe was 0.50 against 0.43.
+
+  Four of the five predictions were met. The fifth, a Sharpe change between −0.05 and +0.02, was missed on the upside. A better result than expected is a reason for more caution, not less: this is one rule on 28 years of one set of funds.
+- **A new challenger, `partial-trade`**, is the champion with that one change. By the rule fixed before the run, it joins the forward paper record as a challenger. Like every challenger, it can replace the champion only under the promotion rule, on days nobody has seen. The champion is unchanged, and the pin test still passes.
+- **The engine has a `tradeRate` option**, off by default, so every other book is unchanged. A holding the signals want closed is still closed in full, and no trade ends above the 25% cap. Tests check both rules and that the option never looks ahead.
+- **New command:** `npm run turnover`. Add `-- --write` to save `research/turnover.json`.
+
+### Site: animations that explain the charts, and cost less
+
+- **Charts draw themselves in, once, as you reach them.** Lines and shaded areas sweep in from the left, bars grow from their baseline, and labels arrive last. On Evidence:
+  - in the strategy zoo, each blue dot slides back from the Sharpe ratio a rule reported to what is left after the luck correction;
+  - in the shortcuts chart, each dot moves out from "As tested" to its average, then its range opens around it.
+
+  The allocation ring on Overview sweeps round, and the backtest and screening charts wipe in. A chart redrawn when the window changes size stays still.
+- **Pages fade into each other.** The content of the page you leave fades out and the next page's content rises into place, while the header holds still. This needs a browser that supports it (Chrome and Edge, recent Safari); elsewhere pages change as before.
+- **Animations you cannot see stop running.** The home page's endless loops kept running while their sections were off screen: eleven of them, among them the compass rose, the night chart's sweep, the terminal's scan line and the blinking carets. They now pause, and carry on where they were when you scroll back.
+- **The "Live check" dot pulses without repainting its card.** Its pulse is now a growing, fading ring.
+- **A smoother scroll on the home page.** When "How it works" came near, the page parsed the same 2,500-row sample file twice in one frame. It now parses it once.
+- **"Reduce motion" covers all of it.** With the system setting or the site's own switch, charts are drawn at once, nothing waits to appear, and pages change without a fade. Printing always shows the finished charts.
+- A browser test covers each of these.
+
 ## 2026-12-09
 
 ### Algorithm and research: is the backtest too kind to itself?

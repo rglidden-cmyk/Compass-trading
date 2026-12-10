@@ -987,8 +987,10 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-hv::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, color-mix(in srgb, var(--tone) 70%, transparent), transparent 40%, transparent 70%, rgba(255,147,103,.35)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; transition: background .6s ease; }
 .mx-hv-top { display: flex; align-items: center; gap: 10px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .mx-hv-live { display: inline-flex; align-items: center; gap: 8px; color: var(--text2); }
-.mx-hv-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(39,201,63,.6); animation: hvPulse 2s infinite; }
-@keyframes hvPulse { 70% { box-shadow: 0 0 0 7px rgba(39,201,63,0); } 100% { box-shadow: 0 0 0 0 rgba(39,201,63,0); } }
+/* The live dot's pulse is a ring that grows and fades (transform and opacity only), so it never repaints the card. */
+.mx-hv-live i { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
+.mx-hv-live i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(39,201,63,.6); opacity: 0; animation: hvPulse 2s var(--ease-out) infinite; }
+@keyframes hvPulse { 0% { opacity: 1; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(3); } }
 .mx-hv .sim { color: #E8B45B; border: 1px solid rgba(232,180,91,.35); border-radius: 4px; padding: 3px 6px; font-size: 10px; }
 .mx-hv-pause { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--text2); cursor: pointer; }
 .mx-hv-pause svg { width: 12px; height: 12px; fill: currentColor; }
@@ -1024,8 +1026,8 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-hv.busy .mx-hv-verdict, .mx-hv.busy .mx-hv-curve { opacity: .55; transition: opacity .2s; }
 @media (max-width: 1080px) { .mx-hero-in { grid-template-columns: minmax(0, 1fr); gap: 40px; } .mx-hv { justify-self: start; } }
 @media (max-width: 760px) { .mx-hero-copy { position: relative; } .mx-hero-copy::before { content: ""; position: absolute; inset: -40px -24px; z-index: -1; background: radial-gradient(80% 70% at 30% 50%, rgba(0,0,0,.82), transparent 80%); pointer-events: none; } .mx-hv { padding: 14px; } .mx-hv-verdict { font-size: 22px; } .mx-hv-stats dd { font-size: 17px; } }
-@media (prefers-reduced-motion: reduce) { .mx-hv-live i { animation: none; } .mx-hv-ring .fg { transition: none; } }
-.calm .mx-hv-live i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mx-hv-live i::after { animation: none; } .mx-hv-ring .fg { transition: none; } }
+.calm .mx-hv-live i::after { animation: none; }
 .calm .mx-hv-ring .fg { transition: none; }
 
 /* Benchmarks span the full width; research cards fade at the edges */
@@ -1924,3 +1926,56 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 .mx-top li.sum a:hover { color: #fff; text-decoration-color: currentColor; }
 /* Notes and readings stop at a comfortable line length on wide screens (they ran past 200 characters a line). */
 main .small-note, main .notice > p { max-width: 100ch; }
+
+/* ---------- Motion: charts draw in once, pages change with a short fade, loops rest off screen ---------- */
+/* A chart marked data-anim holds its marks back until shell.js sees it come into view (data-anim="play"); then each
+   mark plays once: lines and areas wipe in from the left, bars grow from their baseline, dots settle, labels come
+   last. Marks are only held back on screens, with motion allowed, once the script has run (html.anim) and while the
+   site's own "Reduce motion" switch is off, so print, reduced motion and a failed script all show the finished
+   chart. Each animation ends on the mark's own style, so hover and selection styles keep working afterwards. */
+[data-anim] :is(.ch-bar, .ch-dot, .ch-slide) { transform-box: fill-box; }
+[data-anim] .ch-bar { transform-origin: var(--o, 0%) 50%; }
+[data-anim] .ch-bar.ch-r { --o: 100%; }
+[data-anim] :is(.ch-dot, .ch-slide) { transform-origin: 50% 50%; }
+[data-anim] .ch-seg { transform-box: view-box; transform-origin: 50% 50%; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.anim:not(.calm) [data-anim=""] :is(.ch-line, .ch-area) { clip-path: inset(-20px calc(100% + 20px) -20px -20px); }
+  html.anim:not(.calm) [data-anim=""] .ch-bar { transform: scaleX(0); }
+  html.anim:not(.calm) [data-anim=""] :is(.ch-dot, .ch-slide, .ch-seg, .ch-label) { opacity: 0; }
+  html.anim:not(.calm) [data-anim="play"] :is(.ch-line, .ch-area, .ch-bar, .ch-dot, .ch-slide, .ch-seg, .ch-label) { transition: none; }
+  html.anim:not(.calm) [data-anim="play"] :is(.ch-line, .ch-area) { animation: chWipe 1100ms var(--ease-out) backwards; }
+  html.anim:not(.calm) [data-anim="play"] .ch-bar { animation: chGrow 640ms var(--ease-out) backwards; animation-delay: min(calc(var(--i, 0) * 40ms), 480ms); }
+  html.anim:not(.calm) [data-anim="play"] .ch-dot { animation: chPop 420ms var(--ease-out) backwards; animation-delay: min(calc(var(--i, 0) * 40ms), 480ms); }
+  html.anim:not(.calm) [data-anim="play"] .ch-slide { animation: chSlide 760ms var(--ease-out) backwards; animation-delay: calc(min(calc(var(--i, 0) * 40ms), 480ms) + 220ms); }
+  html.anim:not(.calm) [data-anim="play"] .ch-seg { animation: chSeg 560ms var(--ease-out) backwards; animation-delay: min(calc(var(--i, 0) * 55ms), 600ms); }
+  html.anim:not(.calm) [data-anim="play"] .ch-label { animation: chFade 420ms var(--ease) backwards; animation-delay: calc(min(calc(var(--i, 0) * 40ms), 480ms) + 520ms); }
+  /* Zoo: the luck line follows the blue dot as it slides back from the reported Sharpe. Shortcuts: the spread opens
+     out around each dot once it has arrived. */
+  html.anim:not(.calm) [data-anim="play"] .ch-follow { animation-duration: 760ms; animation-delay: calc(min(calc(var(--i, 0) * 40ms), 480ms) + 220ms); }
+  html.anim:not(.calm) [data-anim="play"] .ch-after { animation-duration: 520ms; animation-delay: calc(min(calc(var(--i, 0) * 40ms), 480ms) + 640ms); }
+}
+@keyframes chWipe { from { clip-path: inset(-20px calc(100% + 20px) -20px -20px); } to { clip-path: inset(-20px); } }
+@keyframes chGrow { from { transform: scaleX(0); } }
+@keyframes chPop { from { opacity: 0; transform: scale(.3); } }
+@keyframes chSlide { 0% { opacity: 0; transform: translateX(var(--dx, 0px)); } 20% { opacity: 1; } }
+@keyframes chSeg { from { opacity: 0; transform: rotate(-14deg) scale(.9); } }
+@keyframes chFade { from { opacity: 0; } }
+
+/* Endless decorative loops pause while their section is off screen (shell.js sets data-off), so scrolling the
+   home page never pays for animations nobody can see. */
+[data-off] *, [data-off] *::before, [data-off] *::after { animation-play-state: paused !important; }
+
+/* Moving between pages: the page content fades out and the next page's content fades up into place, while the
+   header and the night background hold still. Only with motion allowed; shell.js skips it under "Reduce motion". */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  /* named only while a transition runs: a name makes main a stacking context, which would trap tooltips under the header */
+  html:active-view-transition main { view-transition-name: page; }
+  ::view-transition-group(page) { animation-duration: 0s; }
+  ::view-transition-old(page) { animation: pgOut 140ms var(--ease) both; }
+  ::view-transition-new(page) { animation: pgIn 300ms var(--ease-out) 60ms both; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
+}
+html.calm::view-transition-group(*), html.calm::view-transition-old(*), html.calm::view-transition-new(*) { animation: none !important; }
+@keyframes pgOut { to { opacity: 0; } }
+@keyframes pgIn { from { opacity: 0; transform: translateY(8px); } }

@@ -249,14 +249,14 @@ function growthHtml(dates, r, b, holdout) {
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
     <figcaption><b>Growth and drawdowns</b><span>From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}</span></figcaption>
-    <svg viewBox="0 0 ${W} ${H + HD}" role="img" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; holdout from ${esc(holdout)}` : ''}.">
+    <svg viewBox="0 0 ${W} ${H + HD}" data-anim role="img" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; holdout from ${esc(holdout)}` : ''}.">
       ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 8}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">Holdout</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${fx(t)}</text>`).join('')}
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
       ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${X(i).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
-      ${gb ? `<path d="${line(gb)}" class="g-bench"/>` : ''}
-      <path d="${line(g)}" class="g-line"/>
-      <path d="M${X(0)} ${YD(0)}${dd.map((v, i) => `L${X(i).toFixed(1)} ${YD(v).toFixed(1)}`).join('')}L${X(n - 1)} ${YD(0)}Z" class="g-dd"/>
+      ${gb ? `<path d="${line(gb)}" class="g-bench ch-line"/>` : ''}
+      <path d="${line(g)}" class="g-line ch-line"/>
+      <path d="M${X(0)} ${YD(0)}${dd.map((v, i) => `L${X(i).toFixed(1)} ${YD(v).toFixed(1)}`).join('')}L${X(n - 1)} ${YD(0)}Z" class="g-dd ch-area"/>
       <text x="${L - 6}" y="${(YD(minDD) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${(minDD * 100).toFixed(0)}%</text>
       <line class="g-x" x1="0" x2="0" y1="4" y2="${H + HD - 14}" visibility="hidden"/>
       <circle class="g-dot" r="4" visibility="hidden"/>
@@ -413,7 +413,7 @@ function bandSvg(b) {
   const y = (v) => H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 12);
   const area = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].hi).toFixed(1)}`).join('L')}L${xs.map((x, i) => [x, i]).reverse().map(([x, i]) => `${x.toFixed(1)},${y(b.path[i].lo).toFixed(1)}`).join('L')}Z`;
   const line = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].cum).toFixed(1)}`).join('L')}`;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live cumulative return against the backtest's 90% expected band"><path d="${area}" fill="var(--ok)" opacity=".15"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)" stroke-dasharray="4 4"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live cumulative return against the backtest's 90% expected band" data-anim><path class="ch-area" d="${area}" fill="var(--ok)" opacity=".15"/><path class="ch-line" d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)" stroke-dasharray="4 4"/></svg>`;
 }
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());

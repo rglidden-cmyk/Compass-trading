@@ -670,7 +670,8 @@ const hvShow = async (kind, user) => {
     if (!hvCache[kind]) {
       const sm = sampleCsv(kind);
       const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta });
-      hvCache[kind] = { r, sm, c: curvePath(parseReturnsCsv(sm.csv).strategy.r) };
+      const p = parseReturnsCsv(sm.csv);
+      hvCache[kind] = { r, sm, p, c: curvePath(p.strategy.r) };
     }
     if (seq !== hvSeq) return;
     const { r, sm, c } = hvCache[kind];
@@ -857,9 +858,10 @@ $$('.mx-label b[data-b] i').forEach((i) => { i.style.transform = `rotate(${i.par
     $$('button', pick).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === kind)));
     how.classList.add('busy');
     try {
-      if (!hvCache[kind]) { const sm = sampleCsv(kind); const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta }); hvCache[kind] = { r, sm, c: curvePath(parseReturnsCsv(sm.csv).strategy.r) }; }
+      // The sample is parsed once and kept with the engine's result: parsing it again here cost a long frame mid-scroll.
+      if (!hvCache[kind]) { const sm = sampleCsv(kind); const r = await job({ type: 'verify', input: { csv: sm.csv }, meta: sm.meta }); const p = parseReturnsCsv(sm.csv); hvCache[kind] = { r, sm, p, c: curvePath(p.strategy.r) }; }
       if (seq !== howSeq) return;
-      const { r, sm } = hvCache[kind], p = parseReturnsCsv(sm.csv), m = r.meta || {};
+      const { r, sm, p } = hvCache[kind], m = r.meta || {};
       // Layer 1: the file itself.
       const rows = sm.csv.split('\n').slice(0, 7).map((l) => esc(l)).join('\n');
       $('.s1 pre').innerHTML = `${rows}\n<b>versions_tried: ${m.trials ?? 1}</b>\n<b>holdout_from: ${esc(m.holdoutStart || '—')}</b><span class="caret"></span>`;

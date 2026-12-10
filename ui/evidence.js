@@ -1,7 +1,7 @@
 // The Evidence: every one-shot test and the forward paper record, read from the published research records.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, snum, pct, spct, records, sortable } from './fmt.js';
-import { perfTable, hbars, lineSvg, badge, paperLagNotice } from './render.js';
+import { perfTable, hbars, lineSvg, badge, paperLagNotice, animAttr } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
 import { healthCheck, HEALTH_RULE } from '../health.js';
 
@@ -24,10 +24,11 @@ function timeline() {
   const trainStart = '2018-11-01', split = yr(trainStart) + 0.7 * (yr(fwd) - yr(trainStart));
   const ROW = narrow ? 50 : 38, TOP = narrow ? 20 : 22, BH = narrow ? 18 : 24, H = TOP + ROW * 3 + 22;
   const fits = (label, w) => label.length * 6.3 + 12 < w;
-  const band = (row, a, b, fill, label, dash) => {
+  // k orders the entrance: the two run-once tests sweep in together, then training, the holdout and the paper record.
+  const band = (row, a, b, fill, label, dash, k) => {
     const x = X(a), w = Math.max(3, X(b) - X(a)), y = TOP + row * ROW;
-    const t = label && fits(label, w) ? `<text x="${x + 6}" y="${y + BH / 2 + 4}" font-size="11" fill="${fill === 'var(--pos)' ? '#06140F' : 'var(--text)'}" font-family="var(--sans)">${esc(label)}</text>` : '';
-    return `<rect x="${x}" y="${y}" width="${w}" height="${BH}" rx="2" fill="${fill}" ${dash ? 'stroke="var(--line2)" stroke-dasharray="4 3"' : ''}/>${t}`;
+    const t = label && fits(label, w) ? `<text class="ch-label" style="--i:${k}" x="${x + 6}" y="${y + BH / 2 + 4}" font-size="11" fill="${fill === 'var(--pos)' ? '#06140F' : 'var(--text)'}" font-family="var(--sans)">${esc(label)}</text>` : '';
+    return `<rect class="ch-bar" style="--i:${k}" x="${x}" y="${y}" width="${w}" height="${BH}" rx="2" fill="${fill}" ${dash ? 'stroke="var(--line2)" stroke-dasharray="4 3"' : ''}/>${t}`;
   };
   const ticks = []; for (let y = 1996; y <= 2026; y += narrow ? 10 : 5) ticks.push(`<line x1="${X(y)}" x2="${X(y)}" y1="${TOP - 8}" y2="${H - 18}" stroke="var(--grid)"/><text x="${X(y)}" y="${H - 4}" font-size="10" fill="var(--muted)" text-anchor="${narrow && y === 1996 ? 'start' : 'middle'}" font-family="var(--mono)">${y}</text>`);
   const rows = ['Research universe', 'Cross-market funds', 'Forward record'].map((t, i) => narrow
@@ -35,14 +36,14 @@ function timeline() {
     : `<text x="0" y="${TOP + i * ROW + BH / 2 + 4}" font-size="11" fill="var(--muted)" font-family="var(--sans)">${t}</text>`).join('');
   const funds = rec.crosscheck?.funds ?? 25;
   const legend = narrow ? `<ul class="tl-key"><li><i class="k-run"></i>Run once</li><li><i class="k-train"></i>Training 70%</li><li><i class="k-hold"></i>Holdout</li><li><i class="k-paper"></i>Paper record</li></ul>` : '';
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Timeline of the tests: backcast 1996 to 2018, training from late 2018, holdout from about 2024, cross-market 1999 to 2026 on different funds, forward paper record from December 2026." style="width:100%;height:auto;display:block;overflow:visible">
+  host.innerHTML = `<svg ${animAttr(host.querySelector('svg'))} viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Timeline of the tests: backcast 1996 to 2018, training from late 2018, holdout from about 2024, cross-market 1999 to 2026 on different funds, forward paper record from December 2026." style="width:100%;height:auto;display:block;overflow:visible">
     ${ticks.join('')}
     ${rows}
-    ${band(0, yr(bt[0]), yr(bt[1]), 'var(--raised2)', 'Backcast (run once)', true)}
-    ${band(0, yr(trainStart), split, 'rgba(149,160,177,.25)', 'Training 70%')}
-    ${band(0, split, yr(fwd), 'rgba(159,215,255,.45)', 'Holdout')}
-    ${band(1, yr(cc[0]), yr(cc[1]), 'var(--raised2)', narrow ? `Cross-market, ${funds} funds (run once)` : `Cross-market check, ${funds} never-used funds (run once)`, true)}
-    ${band(2, yr(fwd), Math.max(yr(end), yr(fwd) + 0.25), 'var(--pos)', 'Paper →')}
+    ${band(0, yr(bt[0]), yr(bt[1]), 'var(--raised2)', 'Backcast (run once)', true, 0)}
+    ${band(0, yr(trainStart), split, 'rgba(149,160,177,.25)', 'Training 70%', false, 5)}
+    ${band(0, split, yr(fwd), 'rgba(159,215,255,.45)', 'Holdout', false, 9)}
+    ${band(1, yr(cc[0]), yr(cc[1]), 'var(--raised2)', narrow ? `Cross-market, ${funds} funds (run once)` : `Cross-market check, ${funds} never-used funds (run once)`, true, 1)}
+    ${band(2, yr(fwd), Math.max(yr(end), yr(fwd) + 0.25), 'var(--pos)', 'Paper →', false, 12)}
   </svg>${legend}
   <p class="small-note" style="margin:8px 0 0">Training starts at the backcast cut-off (1 Nov 2018); the 70/30 split point is approximate on this axis. Settings were chosen only in the training segment. The forward record began ${esc(fwd)} and grows by one trading day at a time.</p>`;
 }
@@ -94,14 +95,14 @@ function zooSvg(avail) {
   const W = narrow ? Math.round(avail) : 760, rowH = narrow ? 42 : 24, top = narrow ? 28 : 16, H = rows.length * rowH + top + 18;
   const L = narrow ? 6 : 220, R = W - (narrow ? 92 : 60), max = Math.max(...rows.map((r) => r.sharpe)) * 1.08;
   const X = (v) => L + (v / max) * (R - L);
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Reported Sharpe versus Sharpe after the luck correction for each textbook strategy">
+  return `<svg ${animAttr($('#zoo .card-b svg'))} viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Reported Sharpe versus Sharpe after the luck correction for each textbook strategy">
     ${[0, 0.25, 0.5, 0.75, 1].filter((t) => t <= max).map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H - 22}" stroke="var(--grid)"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t.toFixed(2)}</text>`).join('')}
-    ${rows.map((r, i) => { const y = top + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)} ${num(r.sharpe)} → ${num(r.cut)}" style="cursor:pointer">
+    ${rows.map((r, i) => { const y = top + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)} ${num(r.sharpe)} → ${num(r.cut)}" style="cursor:pointer;--i:${i}">
       <rect x="0" y="${y - (narrow ? 26 : 11)}" width="${W}" height="${rowH - 2}" rx="4" fill="transparent" class="zhit"/>
       <text x="${narrow ? L : L - 12}" y="${narrow ? y - 9 : y + 4}" text-anchor="${narrow ? 'start' : 'end'}" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(r.name)}</text>
-      <line x1="${X(r.cut)}" x2="${X(r.sharpe)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="2"/>
-      <circle cx="${X(r.sharpe)}" cy="${y}" r="5" fill="var(--neu)"/><circle cx="${X(r.cut)}" cy="${y}" r="5" fill="var(--blue)"/>
-      <text x="${X(r.sharpe) + 10}" y="${y + 4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${num(r.sharpe)} → ${num(r.cut)}</text></g>`; }).join('')}
+      <line class="ch-bar ch-r ch-follow" x1="${X(r.cut)}" x2="${X(r.sharpe)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="2"/>
+      <circle class="ch-dot" cx="${X(r.sharpe)}" cy="${y}" r="5" fill="var(--neu)"/><circle class="ch-slide" style="--dx:${(X(r.sharpe) - X(r.cut)).toFixed(1)}px" cx="${X(r.cut)}" cy="${y}" r="5" fill="var(--blue)"/>
+      <text class="ch-label" x="${X(r.sharpe) + 10}" y="${y + 4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${num(r.sharpe)} → ${num(r.cut)}</text></g>`; }).join('')}
   </svg>`;
 }
 const zooAvail = () => { const cb = $('#zoo .card-b'); return Math.max(260, cb ? cb.clientWidth - 32 : ($('#sections')?.clientWidth || 900) - 56); };
@@ -128,14 +129,14 @@ function scSvg(avail) {
   const lo = Math.min(-0.15, ...rows.map((r) => r.vsAsTested.min)) - 0.01, hi = Math.max(0.05, ...rows.map((r) => r.vsAsTested.max)) + 0.01;
   const X = (v) => L + ((v - lo) / (hi - lo)) * (R - L);
   const ticks = [-0.15, -0.1, -0.05, 0, 0.05].filter((t) => t >= lo && t <= hi);
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Change in the champion's Sharpe ratio from the version every test measured, averaged over 21 rebalance calendars, with the lowest and highest calendar: ${rows.map((r) => `${scName(r)} ${d2(r.vsAsTested.mean)}, ${d2(r.vsAsTested.min)} to ${d2(r.vsAsTested.max)}`).join('; ')}.">
+  return `<svg ${animAttr($('#shortcuts .card-b svg'))} viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Change in the champion's Sharpe ratio from the version every test measured, averaged over 21 rebalance calendars, with the lowest and highest calendar: ${rows.map((r) => `${scName(r)} ${d2(r.vsAsTested.mean)}, ${d2(r.vsAsTested.min)} to ${d2(r.vsAsTested.max)}`).join('; ')}.">
     ${ticks.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="${top - 14}" y2="${H - 22}" stroke="${t === 0 ? 'var(--muted)' : 'var(--grid)'}" ${t === 0 ? 'stroke-dasharray="4 3"' : ''}/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t === 0 ? '0' : snum(t)}</text>`).join('')}
     <text x="${X(0)}" y="${top - 18}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">As tested</text>
-    ${rows.map((r, i) => { const y = top + i * rowH + (narrow ? 14 : 8), m = r.vsAsTested; return `<g><title>${esc(`${scName(r)}: ${d2(m.mean)} on average; ${d2(m.min)} to ${d2(m.max)} across the 21 calendars`)}</title>
+    ${rows.map((r, i) => { const y = top + i * rowH + (narrow ? 14 : 8), m = r.vsAsTested; const o = X(m.max) - X(m.min) > 0.5 ? ((X(m.mean) - X(m.min)) / (X(m.max) - X(m.min))) * 100 : 50; return `<g style="--i:${i}"><title>${esc(`${scName(r)}: ${d2(m.mean)} on average; ${d2(m.min)} to ${d2(m.max)} across the 21 calendars`)}</title>
       <text x="${narrow ? L : L - 14}" y="${narrow ? y - 13 : y + 4}" text-anchor="${narrow ? 'start' : 'end'}" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(scName(r))}</text>
-      <line x1="${X(m.min)}" x2="${X(m.max)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="${X(m.mean)}" cy="${y}" r="5.5" fill="var(--blue)" stroke="var(--raised)" stroke-width="2"/>
-      <text x="${narrow ? R : Math.max(X(m.max), X(0)) + 10}" y="${narrow ? y - 13 : y + 4}" text-anchor="${narrow ? 'end' : 'start'}" font-size="11" fill="var(--text2)" font-family="var(--mono)">${d2(m.mean)}</text></g>`; }).join('')}
+      <line class="ch-bar ch-after" style="--o:${o.toFixed(1)}%" x1="${X(m.min)}" x2="${X(m.max)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="3" stroke-linecap="round"/>
+      <circle class="ch-slide" style="--dx:${(X(0) - X(m.mean)).toFixed(1)}px" cx="${X(m.mean)}" cy="${y}" r="5.5" fill="var(--blue)" stroke="var(--raised)" stroke-width="2"/>
+      <text class="ch-label" x="${narrow ? R : Math.max(X(m.max), X(0)) + 10}" y="${narrow ? y - 13 : y + 4}" text-anchor="${narrow ? 'end' : 'start'}" font-size="11" fill="var(--text2)" font-family="var(--mono)">${d2(m.mean)}</text></g>`; }).join('')}
   </svg>`;
 }
 const scAvail = () => { const cb = $('#shortcuts .card-b'); return Math.max(260, cb ? cb.clientWidth - 32 : ($('#sections')?.clientWidth || 900) - 56); };
