@@ -8,7 +8,7 @@ changed. It describes the code as it is. If the two ever disagree, the code is r
 | **What it is** | A long-only, diversified trend-following portfolio of 25 ETFs, rebalanced monthly |
 | **Champion** | Frozen on 2026-12-03 (configuration `46704d55`, recorded in [`research/holdouts.json`](../research/holdouts.json)) |
 | **Code** | [`quant.js`](../quant.js) and [`quant31.js`](../quant31.js) (signals per fund), [`portfolio-trend.js`](../portfolio-trend.js) (the portfolio) |
-| **Versions tracked** | 21 books in the forward paper record: the champion, 15 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
+| **Versions tracked** | 22 books in the forward paper record: the champion, 16 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
 | **How it changes** | Never by editing the champion. New ideas are new books, judged on days nobody has seen ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)) |
 | **Status** | Research and paper trading only. It places no orders and is not investment advice |
 
@@ -144,7 +144,7 @@ Sources: volatility-managed portfolios (Moreira & Muir 2017) and risk-managed mo
 | **Costs** | 5 basis points (0.05%) of every amount traded, in the backtest and in the forward paper record alike. Higher costs are the assumption that matters most (A-003, below) |
 | **Idle cash** | Earns 0%. This understates returns whenever T-bills pay interest; the `tbill-cash` book measures the difference |
 | **Borrowing** | None (gross exposure ≤ 100%). Only the `aggressive` variant may borrow, and it pays 5% a year on what it borrows |
-| **Turnover** | About 3.7 times the portfolio a year (training era, A-001) |
+| **Turnover** | About 3.7 times the portfolio a year (training era, A-001). The `partial-trade` challenger trades half of each gap and turns over 2.3 times (A-004) |
 | **Holdings** | Each fund is held at a fixed fraction of the book between rebalances, and trades happen at the close they were decided on. The engine can also simulate real holdings (`drift`) and next-day trading (`lag`); both are off for every book, and A-003 measured what they change: very little |
 
 ## 5. The frozen settings
@@ -208,6 +208,7 @@ from then on.
 | `tbill-cash` | Variant | Idle cash earns a T-bill fund's return (BIL) instead of 0% | 2026-12-04 |
 | `core-satellite` | Challenger | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (playbook 3.6, option C) | 2026-12-04 |
 | `tranched` | Challenger | The champion split into 4 parts that rebalance on different days (Hoffstein, Faber & Braun 2020; [A-001](research/EXPERIMENTS.md#a-001--rebalance-timing-luck-and-a-tranched-champion)) | 2026-12-07 |
+| `partial-trade` | Challenger | Each rebalance trades half of the gap to the targets; exits still close in full (Gârleanu & Pedersen 2013; [A-004](research/EXPERIMENTS.md#a-004--turnover-control-trade-half-of-the-gap-at-each-rebalance)) | 2026-12-10 |
 | `60-40` | Benchmark | 60% SPY, 40% IEF, rebalanced daily | Early |
 | `spy` | Benchmark | 100% SPY | Early |
 
@@ -283,6 +284,20 @@ These reuse data the settings were chosen on. They are good for finding problems
 | The same at 20 bps | 0.43 | −0.10 | 2.7% | 18.4% |
 | The same with idle cash in T-bills | 0.54 | +0.01 | 3.5% | 17.8% |
 
+- **Turnover control** ([A-004](research/EXPERIMENTS.md#a-004--turnover-control-trade-half-of-the-gap-at-each-rebalance),
+  2026-12-10): the champion moving each holding only half of the way to its target at every rebalance (engine option
+  `tradeRate`, off for every other book). Each variant ran on all 21 calendars. Turnover fell by 38%, and the Sharpe
+  ratio rose on every calendar. The mean Sharpe gain was more than the pre-registration expected, a reason for caution.
+  By the rule fixed in advance, it joined the forward record as the `partial-trade` challenger. It is not a change to
+  the champion.
+
+| 21-calendar means | Sharpe | vs champion | Annual return | Volatility | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Champion as tested (5 bps) | 0.53 | | 3.4% | 6.8% | 17.6% | 3.7× |
+| Half-way trading as tested (5 bps) | 0.57 | +0.04 | 3.3% | 6.0% | 16.3% | 2.3× |
+| Champion, real execution, 20 bps | 0.43 | | 2.7% | 6.8% | 18.4% | 3.7× |
+| Half-way trading, real execution, 20 bps | 0.50 | +0.07 | 2.9% | 6.0% | 16.4% | 2.3× |
+
 ### 8.3 What the evidence says
 
 - **Crash protection is real.** In every test, the champion's worst fall was smaller than every benchmark's: 8%
@@ -293,6 +308,8 @@ These reuse data the settings were chosen on. They are good for finding problems
   and with it averaged out most versions land within ±0.05 of the champion.
 - **The backtests do not lean on their shortcuts.** Real holdings and next-day trading together cost 0.02 Sharpe
   on average (A-003). Higher trading costs would cost more.
+- **Trading less looks like the most promising improvement so far.** Moving half way to each target cut turnover by
+  38% with no loss in the training years (A-004). The forward record has to confirm it, as for every challenger.
 - **The forward paper record will decide.** It has booked since 2026-12-03, and the first promotion review is due
   after 252 booked days.
 
@@ -306,7 +323,8 @@ These reuse data the settings were chosen on. They are good for finding problems
   luck of up to 0.17. The paper record keeps the backtest's accounting so the two stay comparable.
 - **Costs are assumed, not measured.** Every book pays 5 basis points a trade. Each extra 5 basis points takes about
   0.2 points a year off the return, and at 20 basis points the Sharpe falls by 0.10 (A-003). The large funds trade
-  for less than 5; the small ones may cost more.
+  for less than 5; the small ones may cost more. The `partial-trade` challenger is less exposed, because it trades
+  38% less (A-004).
 - **The calendar matters.** See A-001. Results from a single calendar overstate how precisely they are known.
 - **Long only.** It cannot profit from falling markets, only step aside. Gains in bear markets come from bonds, gold
   or the dollar trending up.

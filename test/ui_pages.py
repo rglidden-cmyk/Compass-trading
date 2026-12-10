@@ -332,6 +332,49 @@ with sync_playwright() as p:
     gap = c.evaluate("document.querySelector('#final .mx-talk').getBoundingClientRect().top - document.querySelector('.mx-faq-side').getBoundingClientRect().bottom")
     assert gap < 200, f"{gap:.0f}px of empty space before the closing section on a phone"
 
+    # Motion. A chart below the fold holds its marks back until it comes into view, plays its entrance once and ends
+    # exactly as drawn, and a redraw (a resize) does not play it again. With reduced motion, or the site's own "Reduce
+    # motion" switch, nothing is ever held back and moving between pages is a plain cut instead of a fade. Endless
+    # loops on the home page pause while their section is off screen.
+    HELD = """(scope) => [...document.querySelectorAll(['.ch-line', '.ch-area', '.ch-bar', '.ch-dot', '.ch-slide', '.ch-seg', '.ch-label'].map((s) => `${scope} ${s}`).join(','))]
+      .filter((m) => { const s = getComputedStyle(m); return s.opacity === '0' || s.transform.startsWith('matrix(0,') || s.clipPath !== 'none'; }).length"""
+    VT = "addEventListener('pagereveal', (e) => { window.__vt = e.viewTransition ? 'fade' : 'cut'; });"
+    mx = b.new_context(viewport={"width": 1440, "height": 900}); mx.add_init_script(VT)
+    m = mx.new_page(); m.on("pageerror", lambda e: errors.append(str(e)))
+    m.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(m, "window.__pageReady === true")
+    assert m.get_attribute("#zoo .card-b svg", "data-anim") == "" and m.evaluate(HELD, "#zoo") > 0, "the zoo chart, below the fold, should hold its marks until it is seen"
+    m.evaluate("document.getElementById('zoo').scrollIntoView({ block: 'start', behavior: 'instant' })")
+    wait(m, "document.querySelector('#zoo .card-b svg').dataset.anim === 'done'", 8000)
+    assert m.evaluate(HELD, "#zoo") == 0, "the zoo chart should end fully drawn"
+    assert m.evaluate("[...document.querySelectorAll('#zoo .ch-slide, #zoo .ch-bar')].every((c) => getComputedStyle(c).transform === 'none')"), "the zoo's marks should end where they are drawn"
+    m.set_viewport_size({"width": 520, "height": 900}); m.wait_for_timeout(600)
+    assert m.get_attribute("#zoo .card-b svg", "data-anim") == "done" and m.evaluate(HELD, "#zoo") == 0, "a redrawn chart should not play its entrance again"
+    m.set_viewport_size({"width": 1440, "height": 900})
+    fades = m.evaluate("'CSSViewTransitionRule' in window")
+    m.click("header .nav a[href*='overview']"); m.wait_for_url("**/overview.html"); wait(m, "window.__vt !== undefined && window.__pageReady === true")
+    if fades: assert m.evaluate("window.__vt") == "fade", "moving between pages should fade when motion is allowed"
+    wait(m, "!!document.querySelector('#alloc svg')")
+    m.evaluate("document.getElementById('alloc').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    wait(m, "document.querySelector('#alloc svg').dataset.anim === 'done'", 8000)
+    assert m.evaluate(HELD, "#alloc") == 0, "the allocation donut should end fully drawn"
+    m.goto(BASE + "/", wait_until="networkidle"); wait(m, "window.__landingReady === true")
+    rose = "(() => { const a = document.getAnimations().find((x) => x.animationName === 'roseSweep'); return a ? a.playState : 'none'; })()"
+    wait(m, "document.getElementById('final').hasAttribute('data-off')")
+    assert m.evaluate(rose) == "paused", f"the closing compass rose should rest while off screen, not {m.evaluate(rose)}"
+    m.evaluate("document.getElementById('final').scrollIntoView({ behavior: 'instant' })")
+    wait(m, f"{rose} === 'running'", 5000)
+    mx.close()
+    for name, kw, calm in (("reduced motion", {"reduced_motion": "reduce"}, False), ("the Reduce motion switch", {}, True)):
+        cx = b.new_context(viewport={"width": 1440, "height": 900}, **kw); cx.add_init_script(VT)
+        if calm: cx.add_init_script("localStorage.setItem('compass-settings-v1', JSON.stringify({ calm: true }))")
+        q = cx.new_page(); q.on("pageerror", lambda e: errors.append(str(e)))
+        q.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(q, "window.__pageReady === true")
+        assert q.evaluate(HELD, "body") == 0, f"with {name} no chart mark should ever be held back"
+        q.click("header .nav a[href*='overview']"); q.wait_for_url("**/overview.html"); wait(q, "window.__vt !== undefined && window.__pageReady === true")
+        assert q.evaluate("window.__vt") == "cut", f"with {name} moving between pages should be a plain cut"
+        assert q.evaluate(HELD, "body") == 0, f"with {name} the Overview charts should be drawn at once"
+        cx.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

@@ -27,17 +27,23 @@ export function perfTable(rows, { first = 'Portfolio', vol = true } = {}) {
   </tbody></table>`;
 }
 
+/**
+ * data-anim for a chart drawn again in place of `prev` (a resize, a phone layout): one that has already played, or
+ * begun to, is redrawn still; one still waiting for its entrance keeps waiting. See chartEntrances() in shell.js.
+ */
+export const animAttr = (prev) => `data-anim="${prev?.dataset.anim ? 'done' : ''}"`;
+
 /** Horizontal bars. items: [{ id, label, value, tone, note }]; refLine: { value, label }. */
 export function hbars(items, { max, min = 0, refLine, fmt = (v) => num(v), interactive = false, ariaLabel = 'Bar chart' } = {}) {
   const hi = max ?? Math.max(...items.map((i) => i.value), refLine?.value ?? 0) * 1.08;
   const lo = Math.min(min, ...items.map((i) => i.value));
   const x = (v) => ((v - lo) / (hi - lo || 1)) * 100;
   const ref = refLine ? `<i style="left:calc(${x(refLine.value).toFixed(2)}% - 1px);width:0;border-left:2px dashed var(--muted);background:none" title="${esc(refLine.label)}"></i>` : '';
-  const row = (it) => {
-    const inner = `<span class="lbl">${esc(it.label)}</span><span class="track" aria-hidden="true"><i style="left:${x(Math.min(0, it.value)).toFixed(2)}%;width:${Math.abs(x(it.value) - x(0)).toFixed(2)}%;background:${it.color || (it.tone === 'hl' ? 'var(--blue)' : it.tone === 'pos' ? 'var(--pos)' : it.tone === 'neg' ? 'var(--neg)' : 'var(--line2)')}"></i>${ref}</span><span class="v">${fmt(it.value)}</span>`;
-    return interactive ? `<button type="button" class="hb btnrow" data-id="${esc(it.id)}" aria-pressed="false">${inner}</button>` : `<div class="hb">${inner}</div>`;
+  const row = (it, i) => {
+    const inner = `<span class="lbl">${esc(it.label)}</span><span class="track" aria-hidden="true"><i class="ch-bar${it.value < 0 ? ' ch-r' : ''}" style="left:${x(Math.min(0, it.value)).toFixed(2)}%;width:${Math.abs(x(it.value) - x(0)).toFixed(2)}%;background:${it.color || (it.tone === 'hl' ? 'var(--blue)' : it.tone === 'pos' ? 'var(--pos)' : it.tone === 'neg' ? 'var(--neg)' : 'var(--line2)')}"></i>${ref}</span><span class="v">${fmt(it.value)}</span>`;
+    return interactive ? `<button type="button" class="hb btnrow" data-id="${esc(it.id)}" aria-pressed="false" style="--i:${i}">${inner}</button>` : `<div class="hb" style="--i:${i}">${inner}</div>`;
   };
-  return `<div class="hbars" role="${interactive ? 'group' : 'img'}" aria-label="${esc(ariaLabel)}">${items.map(row).join('')}</div>`;
+  return `<div class="hbars" role="${interactive ? 'group' : 'img'}" aria-label="${esc(ariaLabel)}" data-anim>${items.map(row).join('')}</div>`;
 }
 
 /** Simple SVG line chart. series: [{ values, color, dash, label }], x labels optional. */
@@ -50,10 +56,10 @@ export function lineSvg(series, { w = 600, h = 160, zero = null, ariaLabel = 'Li
   const X = (i) => 44 + (i / Math.max(1, n - 1)) * (w - 52), Y = (v) => 8 + (1 - (v - lo) / (hi - lo)) * (h - 24);
   const ticks = [lo + pad, (lo + hi) / 2, hi - pad];
   const path = (vals) => vals.map((v, i) => (fin(v) ? `${X(i).toFixed(1)},${Y(v).toFixed(1)}` : null)).filter(Boolean).join(' ');
-  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(ariaLabel)}" style="width:100%;height:auto;display:block">
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(ariaLabel)}" style="width:100%;height:auto;display:block" data-anim>
     ${ticks.map((t) => `<line x1="44" x2="${w - 8}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="40" y="${Y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(t))}</text>`).join('')}
     ${zero != null ? `<line x1="44" x2="${w - 8}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)" stroke-dasharray="3 3"/>` : ''}
-    ${series.map((s) => `<polyline fill="none" stroke="${s.color || 'var(--blue)'}" stroke-width="${s.width || 1.6}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} points="${path(s.values)}" vector-effect="non-scaling-stroke"/>`).join('')}
+    ${series.map((s) => `<polyline class="ch-line" fill="none" stroke="${s.color || 'var(--blue)'}" stroke-width="${s.width || 1.6}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} points="${path(s.values)}" vector-effect="non-scaling-stroke"/>`).join('')}
   </svg>`;
 }
 

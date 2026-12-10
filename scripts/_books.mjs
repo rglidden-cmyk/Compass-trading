@@ -34,6 +34,7 @@ export function lateBooks(champ, { withCarry = false } = {}) {
   'core-satellite': { label: 'Challenger: core and satellite, half equal-weight buy-and-hold, half the champion, idle cash in T-bills (playbook 3.6 option C)', kind: 'trend', cash: 'BIL', opt: { ...champ, core: 0.5 } },
   advanced: { label: 'Challenger: all three (Kalman + ERC + expected shortfall)', kind: 'trend', opt: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } } },
   tranched: { label: 'Challenger: the champion in 4 rebalance tranches, so its results do not hang on which days it trades (Hoffstein, Faber & Braun 2020; experiment A-001)', kind: 'trend', opt: { ...champ, tranches: 4 } },
+  'partial-trade': { label: 'Challenger: trades half of the gap to its targets at each rebalance, to cut turnover (Gârleanu & Pedersen 2013; experiment A-004)', kind: 'trend', opt: { ...champ, tradeRate: 0.5 } },
   };
   if (withCarry) books.carry = { label: 'Challenger: carry filter, halve longs in income funds with negative carry (Koijen et al. 2018)', kind: 'trend', needsCarry: true, opt: { ...champ } };
   return books;

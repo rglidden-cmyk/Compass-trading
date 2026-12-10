@@ -56,13 +56,13 @@ function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log 
   const ticks = [0, 0.5, 1].map((k) => lo + k * (hi - lo));
   const yrs = []; let ly = null; dates.forEach((d, i) => { const y = d.slice(0, 4); if (y !== ly) { if (ly) yrs.push([i, y]); ly = y; } });
   const pathOf = (vals2) => { let p = '', on = false; vals2.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return p; };
-  host.innerHTML = `<div style="position:relative"><div class="chart-legend xl"></div><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}">
+  host.innerHTML = `<div style="position:relative"><div class="chart-legend xl"></div><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}" data-anim>
     ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(159,215,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/>` : ''}
     ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="10" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(log ? Math.exp(t) : t))}</text>`).join('')}
     ${zero != null ? `<line x1="${L}" x2="${R}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)"/>` : ''}
     ${yrs.filter((_, i) => yrs.length < 12 || i % 2 === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
-    ${area ? `<path d="${pathOf(area.values)} L${X(n - 1)} ${Y(0)} L${X(0)} ${Y(0)} Z" fill="${area.fill}"/>` : ''}
-    ${series.map((s) => `<path d="${pathOf(s.values)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.5}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
+    ${area ? `<path class="ch-area" d="${pathOf(area.values)} L${X(n - 1)} ${Y(0)} L${X(0)} ${Y(0)} Z" fill="${area.fill}"/>` : ''}
+    ${series.map((s) => `<path class="ch-line" d="${pathOf(s.values)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.5}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
     ${split != null ? `<text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">IN-SAMPLE</text>` : ''}
     <line class="xh" x1="0" x2="0" y1="${T}" y2="${B}" stroke="rgba(241,244,248,.4)" stroke-dasharray="3 3" visibility="hidden"/>
   </svg></div>`;

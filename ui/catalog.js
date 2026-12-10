@@ -140,6 +140,14 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { tranches: 4 }, book: 'late',
   },
   {
+    id: 'partial-trade', name: 'Partial trading', role: 'challenger', short: 'Trades half of each change',
+    cite: 'Gârleanu & Pedersen 2013 (trading with costs); experiment A-004',
+    description: 'Identical to the champion, except that at each rebalance it moves every holding only half of the way to its new target. Part of every change in the targets is noise that would be traded back later, and moving half way nets some of it out before it is paid for. It still closes a holding completely when the target is zero. On 28 years of training-era data, averaged over all 21 rebalance calendars, it traded 38% less, with a Sharpe ratio of 0.57 against the champion\'s 0.53 and a worst drop of 16.3% against 17.6%. That is a reason to test it on unseen days, not evidence that it is better.',
+    signal: 'Same as the champion.', construction: 'Same targets as the champion. Each rebalance trades half of the gap between a holding and its target; whether to trade still depends on the whole gap and the 2% buffer, and a holding whose target is zero is closed completely.',
+    risk: 'Same limits as the champion. It reaches a new target over about two rebalances instead of one, so it also cuts a position more slowly when the target falls but stays above zero.',
+    data: 'Same as the champion.', settings: { tradeRate: 0.5 }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -196,7 +204,7 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     'vol-12': { ...champ, volTarget: 0.12 }, 'slow-only': { ...champ, model: { exclude: ['EWMAC 8/', 'Breakout 20', 'Reversal'] } },
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
     'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
-    aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 }, tranched: { ...champ, tranches: 4 },
+    aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 }, tranched: { ...champ, tranches: 4 }, 'partial-trade': { ...champ, tradeRate: 0.5 },
   };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;
 }

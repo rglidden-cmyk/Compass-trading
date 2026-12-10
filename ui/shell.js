@@ -186,7 +186,67 @@ export function mountShell(active = '') {
   footMarks();
   pageBearing(active);
   mountCursor();
+  chartEntrances();
+  pauseOffscreen();
+  quietTransitions();
   return pal;
+}
+
+const stillNow = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+
+/**
+ * Charts: a chart drawn with data-anim plays its entrance once, when it comes into view (CSS "chart entrances").
+ * data-anim="" holds the marks back, "play" runs the entrance and "done" leaves the chart as drawn, so turning
+ * "Reduce motion" off later never replays it. Charts drawn later are found too. `anim` on <html> tells the stylesheet
+ * that this script runs; without it nothing is ever held back. Idempotent.
+ */
+export function chartEntrances() {
+  const root = document.documentElement;
+  if (root.classList.contains('anim') || !('IntersectionObserver' in window)) return;
+  root.classList.add('anim');
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    const el = e.target; io.unobserve(el);
+    if (stillNow()) { el.dataset.anim = 'done'; return; }
+    el.dataset.anim = 'play';
+    setTimeout(() => { el.dataset.anim = 'done'; }, 2400);
+  }), { rootMargin: '0px 0px -12% 0px' });
+  watchNew('[data-anim]', (el) => { if (el.dataset.anim === '') io.observe(el); });
+}
+
+/** Endless decorative loops stop while their section is off screen, and carry on where they were when it returns. */
+function pauseOffscreen() {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.target.toggleAttribute('data-off', !e.isIntersecting)), { rootMargin: '120px 0px' });
+  watchNew('main section, footer', (el) => io.observe(el));
+}
+
+/**
+ * Calls fn once for every element matching sel: those on the page now and those added later. Only added elements are
+ * looked at, so text that changes on every frame (the heading readout, typing terminals) costs nothing.
+ */
+const visitors = [];
+let addedWatch = null;
+function watchNew(sel, fn) {
+  const seen = new WeakSet(), take = (el) => { if (!seen.has(el)) { seen.add(el); fn(el); } };
+  const visit = (n) => { if (n.matches(sel)) take(n); for (const el of n.querySelectorAll(sel)) take(el); };
+  visitors.push(visit); visit(document.body);
+  addedWatch ??= new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) visitors.forEach((v) => v(n)); });
+  addedWatch.observe(document.body, { childList: true, subtree: true });
+}
+
+/**
+ * Moving to another page fades between them (CSS @view-transition); with reduced motion or calm it is a plain cut.
+ * When the browser cannot run the fade (a key pressed before the new page's first frame, for one) it drops it and
+ * rejects a promise no script was given. The page is unaffected, so that rejection is kept out of the console.
+ */
+function quietTransitions() {
+  addEventListener('pageswap', (e) => { if (e.viewTransition && stillNow()) e.viewTransition.skipTransition(); });
+  addEventListener('pagereveal', (e) => { if (e.viewTransition && stillNow()) e.viewTransition.skipTransition(); });
+  addEventListener('unhandledrejection', (e) => {
+    const r = e.reason;
+    if ((r?.name === 'InvalidStateError' || r?.name === 'AbortError') && String(r.message).startsWith('Transition was')) e.preventDefault();
+  });
 }
 
 /** Scrollable regions must be reachable by keyboard: give any container that actually scrolls a tab stop and a name. */
