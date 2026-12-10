@@ -62,6 +62,7 @@ const PINNED = {
   advanced: 'b76ff37746cfbdd7',
   tranched: 'fecb1d62fb91c4ef', // added 2026-12-07 (A-001)
   'partial-trade': '25bcc262d769b466', // added 2026-12-10 (A-004)
+  'equal-rules': '09e5e916ecb93a99', // added 2026-12-10 (A-005)
 };
 
 test('champion and every registered trend book give the same output as when they were registered', () => {

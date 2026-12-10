@@ -280,6 +280,10 @@ in **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md)**.
   calendars, the Sharpe ratio was 0.57 against the champion's 0.53, higher on every calendar, with a shallower worst
   fall. By the rule fixed before the run, it joined the forward record as the `partial-trade` challenger. The
   champion is unchanged, and only unseen days can promote it.
+- **Equal shares for the ten rules did better than fitted weights** (A-005). Inside each fund the champion refits
+  its rule weights every month on one year of returns, which is mostly noise. Giving every rule the same share raised
+  the training-era Sharpe ratio from 0.53 to 0.60 averaged over 21 calendars, higher on 14 of them, with 16% less
+  trading. It joined the forward record as the `equal-rules` challenger.
 - **The promotion rule is fixed before the evidence exists.** Once a year, a challenger may replace the champion only
   if it beats it on unseen days by a test corrected for every challenger and every review, without a deeper fall
   ([promotion.js](promotion.js)).
@@ -291,7 +295,7 @@ GitHub Action books every weekday after the US close and commits the result, so 
 never trades and never stores prices.
 
 <details>
-<summary><b>All 22 books, and what the cross-market check said about each</b></summary>
+<summary><b>All 23 books, and what the cross-market check said about each</b></summary>
 
 | Book | What it tests | Cross-market Sharpe |
 | --- | --- | --- |
@@ -315,6 +319,7 @@ never trades and never stores prices.
 | Core and satellite | Half equal-weight buy-and-hold, half the champion, idle cash in T-bills (added 4 Dec 2026) | not run (registered after the check) |
 | Tranched | The champion on four rebalance calendars at once (added 7 Dec 2026, A-001) | not run (registered after the check) |
 | Partial trading | Trades half of the gap to its targets at each rebalance (added 10 Dec 2026, A-004) | not run (registered after the check) |
+| Equal rule weights | The same share for each rule inside every fund, instead of fitted weights (added 10 Dec 2026, A-005) | not run (registered after the check) |
 | 60/40, SPY | Benchmarks | — |
 
 Equal weight of the 25 cross-market funds: 0.47. After correcting for 17 tries, no version was a proven winner. The

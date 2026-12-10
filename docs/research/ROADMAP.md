@@ -21,6 +21,7 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 | Core and satellite: half equal-weight buy-and-hold, half the champion | Playbook 3.6, option C: the backcast showed the trend book often partly in cash in calm uptrends | Challenger `core-satellite` |
 | Rebalance tranching | Hoffstein, Faber & Braun (2020): the arbitrary rebalance day moves results as much as a change of method; A-001 confirmed it here (0.43–0.60 Sharpe across 21 calendars) | Challenger `tranched` |
 | Turnover control: trade half of the gap at each rebalance | Gârleanu & Pedersen (2013): with trading costs, move only part of the way to the target. A-004: 38% less turnover, Sharpe 0.57 against 0.53 over 21 calendars (training era) | Challenger `partial-trade` |
+| Equal rule weights inside each fund | DeMiguel, Garlappi & Uppal (2009): fitted weights rarely beat an equal split out of sample. A-005: the monthly fit moved a fifth of the weight each month; equal shares gave Sharpe 0.60 against 0.53 over 21 calendars, 16% less turnover (training era) | Challenger `equal-rules` |
 | Quarterly retrain | All data to date, 16 candidates | Automatic, as new challengers |
 
 ## What the training-era studies changed (A-001, A-002)
@@ -50,9 +51,13 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 3. ~~Turnover control~~ **Built (10 Dec):** half-way trading (engine option `tradeRate`), pre-registered as A-004
    and registered as challenger `partial-trade` by its decision rule. Next step if the record supports it: a rate
    tied to each fund's trading cost, which needs measured costs first.
-4. **Dynamic horizon weights.** Etienne et al. learn horizon weights per asset with a persistence filter against
+4. ~~Robust rule weights~~ **Built (10 Dec):** equal shares for the rules inside each fund (model option
+   `weights: 'equal'`), pre-registered as A-005 and registered as challenger `equal-rules` by its decision rule.
+   Not yet tested: equal rule weights together with half-way trading. Both were registered separately, so a
+   combined book would need its own pre-registration.
+5. **Dynamic horizon weights.** Etienne et al. learn horizon weights per asset with a persistence filter against
    overfitting. Only worth trying after the barbell challenger shows whether horizon choice matters here.
-5. ~~Drifting weights in the simulation~~ **Built (9 Dec):** engine options `drift` and `lag`, off by default.
+6. ~~Drifting weights in the simulation~~ **Built (9 Dec):** engine options `drift` and `lag`, off by default.
    A-003 measured them: together they cost the champion 0.02 Sharpe, well inside calendar luck.
 
 ## What the research warns against
@@ -76,3 +81,6 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 - Yang & Zhang (2000), *Drift-Independent Volatility Estimation Based on High, Low, Open, and Close Prices*, Journal of Business
 - Hoffstein, Faber & Braun (2020), *Rebalance Timing Luck: The (Dumb) Luck of Smart Beta*, Newfound Research
 - Gârleanu & Pedersen (2013), *Dynamic Trading with Predictable Returns and Transaction Costs*, Journal of Finance 68
+- DeMiguel, Garlappi & Uppal (2009), *Optimal Versus Naive Diversification: How Inefficient Is the 1/N Portfolio Strategy?*, Review of Financial Studies 22
+- Chopra & Ziemba (1993), *The Effect of Errors in Means, Variances, and Covariances on Optimal Portfolio Choice*, Journal of Portfolio Management 19
+- Carver (2015), *Systematic Trading*, Harriman House

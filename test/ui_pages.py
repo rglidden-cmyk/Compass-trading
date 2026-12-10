@@ -70,6 +70,13 @@ with sync_playwright() as p:
         page.mouse.move(1200, 800); page.wait_for_timeout(300)
         h2 = page.evaluate("[...document.querySelectorAll('#eras .hd')].map(h => h.getAttribute('transform')).join('|')")
         assert h1 != h2 and 'translate' in h2, "heads should follow the pointer"
+        # A plate picked up by the mouse lifts toward it, and settles back to rest once the pointer leaves.
+        pl = page.evaluate("""(() => { const p = [...document.querySelectorAll('#eras .plate')].find((p) => { const r = p.getBoundingClientRect(); return r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight; });
+          if (!p) return null; p.dataset.t = ''; const r = p.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()""")
+        assert pl, "a logbook plate should be wholly on screen"
+        page.mouse.move(pl[0], pl[1], steps=3); page.wait_for_timeout(600)
+        assert page.evaluate("document.querySelector('#eras .plate[data-t]').style.transform") != "", "a plate should lift toward the mouse"
+        page.mouse.move(5, 5); wait(page, "document.querySelector('#eras .plate[data-t]').style.transform === ''", 3000)
     # Plates that have been on screen are sketched in, then left fully drawn: no hidden strokes once they settle.
     page.wait_for_timeout(2400)
     inked = page.evaluate("[...document.querySelectorAll('#eras .plate.inked')].length")
@@ -209,6 +216,7 @@ with sync_playwright() as p:
     assert "Strategy" in page.inner_text("#result1 .g-read"), "hovering the growth chart should read out values"
 
     # Phone: every page fits without horizontal scrolling; the menu opens.
+    page.close()
     m = b.new_page(viewport={"width": 390, "height": 844})
     m.on("pageerror", lambda e: errors.append(str(e)))
     for pg in PAGES:
@@ -253,6 +261,7 @@ with sync_playwright() as p:
     m.goto(BASE + "/report.html", wait_until="networkidle")
     assert "No certificate in this link" in m.inner_text("#cert") and m.query_selector("#cert a[href='/screen.html']")
     # Still layout on a phone: no screen of black under the passage chart.
+    m.close()
     r = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     r.goto(BASE + "/", wait_until="networkidle")
     gap = r.evaluate("(() => { const s = document.querySelector('#tileSec'), k = s.querySelector('.mx-tile-stick'); return s.getBoundingClientRect().height - k.getBoundingClientRect().height; })()")
@@ -282,6 +291,7 @@ with sync_playwright() as p:
     assert r.inner_text("#stratList .shp").startswith("· Sharpe ")
 
     # Layout shift on a phone: content that arrives after the first paint has its room kept, so nothing jumps.
+    r.close()
     c = b.new_page(viewport={"width": 390, "height": 844})
     c.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
     for pg in ("/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"):
@@ -331,14 +341,24 @@ with sync_playwright() as p:
     assert c.get_attribute("#q2 + .mx-show", "aria-expanded") == "true" and c.is_visible("#a2"), "tapping a question should open its answer"
     gap = c.evaluate("document.querySelector('#final .mx-talk').getBoundingClientRect().top - document.querySelector('.mx-faq-side').getBoundingClientRect().bottom")
     assert gap < 200, f"{gap:.0f}px of empty space before the closing section on a phone"
+    c.close()
 
     # Motion. A chart below the fold holds its marks back until it comes into view, plays its entrance once and ends
     # exactly as drawn, and a redraw (a resize) does not play it again. With reduced motion, or the site's own "Reduce
-    # motion" switch, nothing is ever held back and moving between pages is a plain cut instead of a fade. Endless
-    # loops on the home page pause while their section is off screen.
+    # motion" switch, nothing is ever held back, moving between pages is a plain cut instead of a fade, and no light runs
+    # around a home-page card as it arrives. Endless loops on the home page pause while their section is off screen.
     HELD = """(scope) => [...document.querySelectorAll(['.ch-line', '.ch-area', '.ch-bar', '.ch-dot', '.ch-slide', '.ch-seg', '.ch-label'].map((s) => `${scope} ${s}`).join(','))]
       .filter((m) => { const s = getComputedStyle(m); return s.opacity === '0' || s.transform.startsWith('matrix(0,') || s.clipPath !== 'none'; }).length"""
-    VT = "addEventListener('pagereveal', (e) => { window.__vt = e.viewTransition ? 'fade' : 'cut'; });"
+    # Also notes whether the old page started a fade, so a failure can say where it was dropped.
+    VT = """(() => { const ss = () => { try { return sessionStorage; } catch { return null; } }; // some documents may not use it
+      addEventListener('pageswap', (e) => { ss()?.setItem('vtWhy', e.viewTransition ? 'the old page started a fade; the browser dropped it before the new page showed' : 'the old page started no fade'); });
+      addEventListener('pagereveal', (e) => { window.__vt = e.viewTransition ? 'fade' : 'cut'; window.__vtWhy = ss()?.getItem('vtWhy') || 'no swap seen'; }); })()"""
+    # Counts the arrival lights added to cards, and the places a light is drawn at as it runs.
+    RIMS = """() => { const w = window.__rim = { seen: 0, at: new Set() };
+      new MutationObserver((ms) => { for (const m of ms) {
+        if (m.type === 'childList') { for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('.rim-run, .rim-glow')) w.seen++; }
+        else if (m.target.parentElement?.matches('.rim-run')) w.at.add(m.target.style.transform);
+      } }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] }); }"""
     mx = b.new_context(viewport={"width": 1440, "height": 900}); mx.add_init_script(VT)
     m = mx.new_page(); m.on("pageerror", lambda e: errors.append(str(e)))
     m.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(m, "window.__pageReady === true")
@@ -352,11 +372,19 @@ with sync_playwright() as p:
     m.set_viewport_size({"width": 1440, "height": 900})
     fades = m.evaluate("'CSSViewTransitionRule' in window")
     m.click("header .nav a[href*='overview']"); m.wait_for_url("**/overview.html"); wait(m, "window.__vt !== undefined && window.__pageReady === true")
-    if fades: assert m.evaluate("window.__vt") == "fade", "moving between pages should fade when motion is allowed"
+    if fades: assert m.evaluate("window.__vt") == "fade", f"moving between pages should fade when motion is allowed ({m.evaluate('window.__vtWhy')})"
     wait(m, "!!document.querySelector('#alloc svg')")
     m.evaluate("document.getElementById('alloc').scrollIntoView({ block: 'center', behavior: 'instant' })")
     wait(m, "document.querySelector('#alloc svg').dataset.anim === 'done'", 8000)
     assert m.evaluate(HELD, "#alloc") == 0, "the allocation donut should end fully drawn"
+    # A page whose script arrives late, as on a slow connection, still fades in. Chrome reads a page's opt-in to the fade
+    # from the styles in place when the parser reaches <body>; ui/early.js, a plain script after verify.css, makes the
+    # parser wait for it. Before, such a page was shown with no fade and an error in the console.
+    m.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(m, "window.__pageReady === true")
+    m.route("**/ui/overview.js", lambda route: (time.sleep(1.2), route.continue_()))
+    m.click("header .nav a[href*='overview']"); m.wait_for_url("**/overview.html"); wait(m, "window.__vt !== undefined && window.__pageReady === true", 15000)
+    m.unroute("**/ui/overview.js")
+    if fades: assert m.evaluate("window.__vt") == "fade", f"a page whose script arrives late should still fade in ({m.evaluate('window.__vtWhy')})"
     m.goto(BASE + "/", wait_until="networkidle"); wait(m, "window.__landingReady === true")
     rose = "(() => { const a = document.getAnimations().find((x) => x.animationName === 'roseSweep'); return a ? a.playState : 'none'; })()"
     wait(m, "document.getElementById('final').hasAttribute('data-off')")
@@ -373,6 +401,16 @@ with sync_playwright() as p:
         q.click("header .nav a[href*='overview']"); q.wait_for_url("**/overview.html"); wait(q, "window.__vt !== undefined && window.__pageReady === true")
         assert q.evaluate("window.__vt") == "cut", f"with {name} moving between pages should be a plain cut"
         assert q.evaluate(HELD, "body") == 0, f"with {name} the Overview charts should be drawn at once"
+        if calm:  # the switch holds from the first frame, even before (here: without) the page's own script
+            q.route("**/ui/landing.js", lambda route: route.abort())
+            q.goto(BASE + "/", wait_until="load"); q.wait_for_timeout(300)
+            early = q.evaluate("({ calm: document.documentElement.classList.contains('calm'), shown: getComputedStyle(document.querySelector('.rv')).opacity })")
+            assert early == {"calm": True, "shown": "1"}, f"the Reduce motion switch should hold before the page's script runs: {early}"
+            q.unroute("**/ui/landing.js")
+        q.goto(BASE + "/", wait_until="networkidle"); wait(q, "window.__landingReady === true"); q.evaluate(RIMS)
+        for y in range(0, q.evaluate("document.documentElement.scrollHeight"), 600): q.evaluate(f"scrollTo(0, {y})"); q.wait_for_timeout(60)
+        q.wait_for_timeout(1000)
+        assert q.evaluate("window.__rim.seen") == 0, f"with {name} no light should run around a card as it arrives"
         cx.close()
 
     # Explanations, names, headings and fields. An explanation opens in a bubble that no box can cut off (Overview's
@@ -421,6 +459,58 @@ with sync_playwright() as p:
         assert not small, f"on a phone these fields on {pg} would make an iPhone zoom in: {small}"
     ph.close()
 
+    # Cards. As a feature or case card arrives, a light runs once around its edge, in two small layers that are removed
+    # afterwards. Pointing at a card raises its heading and text above its face. Pressing a slider inside a card holds the
+    # card still, neither leaning nor pressing in, so the slider stays under the pointer, and the card follows the
+    # pointer again once it is let go. Keyboard focus inside a card lights its rim without leaning it. Lift and lean
+    # follow a spring in real time, so a card lifts and settles as fast on a 144 Hz screen as at 60 Hz (checked below;
+    # they used to move a fixed share each frame, which made them two to three times as fast at 144 Hz).
+    PROP = "document.querySelector('.mx-f:has(#cTarget)')"
+    LIFT = """() => { const el = document.querySelector('.mx-f:has(#cTarget)'), tr = window.__lift = { t: [], v: [], enter: 0, leave: 0, rest: 0 };
+      new MutationObserver(() => { const now = performance.now(); tr.t.push(now); tr.v.push(parseFloat(el.style.getPropertyValue('--lift')) || 0);
+        if (tr.leave && !tr.rest && !el.classList.contains('tilting')) tr.rest = now; }).observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+      el.addEventListener('pointermove', () => { tr.enter ||= performance.now(); }); el.addEventListener('pointerleave', () => { tr.leave ||= performance.now(); });
+      const r = el.getBoundingClientRect(); return [r.x + r.width * 0.3, r.y + 24]; }"""
+    LIFTED = "(() => { const tr = window.__lift, i = tr.v.findIndex((v) => v >= 0.9); return { rise: i < 0 ? 0 : tr.t[i] - tr.enter, rest: tr.rest ? tr.rest - tr.leave : 0 }; })()"
+
+    def card_lift(pg):
+        """Milliseconds for the prop card to reach 90% of its lift once pointed at, and to come to rest once left."""
+        pg.mouse.move(5, 5)
+        pg.evaluate(f"{PROP}.scrollIntoView({{ block: 'center', behavior: 'instant' }})")
+        wait(pg, f"{PROP}.classList.contains('in') && window.__rims() === 0", 8000); pg.wait_for_timeout(300)
+        x, y = pg.evaluate(LIFT)
+        pg.mouse.move(x, y); pg.wait_for_timeout(900)
+        pg.mouse.move(5, 5); wait(pg, "window.__lift.rest > 0", 3000)
+        return pg.evaluate(LIFTED)
+
+    cc = b.new_context(viewport={"width": 1440, "height": 900}); cp = cc.new_page(); cp.on("pageerror", lambda e: errors.append(str(e)))
+    cp.goto(BASE + "/", wait_until="networkidle"); wait(cp, "window.__landingReady === true")
+    cp.mouse.move(5, 5); cp.evaluate(RIMS)
+    cp.evaluate("document.querySelector('.mx-feats').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    wait(cp, "window.__rim.seen > 0", 5000)
+    wait(cp, "window.__rims() === 0 && !document.querySelector('.rim-run, .rim-glow')", 8000)
+    assert cp.evaluate("window.__rim.at.size") >= 10, f"the arrival light should run along the edge, not stand still: {cp.evaluate('window.__rim.at.size')} places"
+    hx = cp.evaluate(f"(() => {{ const r = {PROP}.querySelector('h3').getBoundingClientRect(); return [r.x + 20, r.y + r.height / 2]; }})()")
+    cp.mouse.move(hx[0], hx[1], steps=3); cp.wait_for_timeout(900)
+    z = cp.evaluate(f"(() => {{ const k = {PROP}, z = (e) => parseFloat(getComputedStyle(e).translate.split(' ')[2] || 0); return {{ on: k.classList.contains('tilting'), h3: z(k.querySelector('h3')), text: z(k.querySelector('h3 + *')) }}; }})()")
+    assert z["on"] and z["h3"] > z["text"] > 0, f"a card that is pointed at should raise its heading above its text, and its text above its face: {z}"
+    SL = "(() => ({ tf: document.querySelector('.mx-f:has(#cTarget)').style.transform, v: +document.getElementById('cTarget').value }))()"
+    sx = cp.evaluate("(() => { const r = document.getElementById('cTarget').getBoundingClientRect(); return [r.x + r.width * 0.375, r.y + r.height / 2]; })()")
+    cp.mouse.move(sx[0], sx[1], steps=3); cp.wait_for_timeout(900)
+    s0 = cp.evaluate(SL); cp.mouse.down(); cp.wait_for_timeout(300); s1 = cp.evaluate(SL)
+    cp.mouse.move(sx[0] + 90, sx[1] + 30, steps=6); cp.wait_for_timeout(500); s2 = cp.evaluate(SL); cp.mouse.up()
+    assert s2["v"] > s1["v"], f"dragging the slider should move it: {s1} -> {s2}"
+    assert s0["tf"] and s1["tf"] == s0["tf"] and s2["tf"] == s0["tf"], f"a card should hold still while a slider in it is pressed and dragged: {s0['tf']} / {s1['tf']} / {s2['tf']}"
+    cp.mouse.move(hx[0], hx[1], steps=3); cp.wait_for_timeout(600)
+    assert cp.evaluate(SL)["tf"] != s0["tf"], "once the slider is let go the card should follow the pointer again"
+    cp.mouse.move(5, 5); wait(cp, f"!{PROP}.classList.contains('tilting')", 3000)
+    cp.focus("#cTarget"); cp.keyboard.press("Tab"); cp.wait_for_timeout(500)
+    kf = cp.evaluate(f"(() => {{ const k = {PROP}; return {{ inside: k.contains(document.activeElement), rim: +getComputedStyle(k, '::after').opacity, lean: k.style.transform }}; }})()")
+    assert kf["inside"] and kf["rim"] > 0.3 and kf["lean"] == "", f"keyboard focus inside a card should light its rim without leaning it: {kf}"
+    cp.evaluate("document.activeElement.blur()")
+    lift60 = card_lift(cp)
+    cc.close()
+
     # The home page's animations on a fast screen, and what it tells a screen reader. With frames arriving 144 times a
     # second, the "lucky pick" film and the research marquee keep the speed they have at 60 Hz (both used to move a
     # fixed step per frame, so a 144 Hz screen ran them 2.4 times as fast). The film copies its grey walks from a layer
@@ -466,6 +556,9 @@ with sync_playwright() as p:
     hp.evaluate("document.getElementById('marquee').scrollIntoView({ block: 'center', behavior: 'instant' })")
     mq = hp.evaluate(SPEED, "marquee")
     assert 12 <= mq["speed"] <= 34, f"the marquee should move about 24 pixels a second on any screen, not {mq['speed']:.0f} ({mq['fps']:.0f} animation callbacks a second)"
+    lift144 = card_lift(hp)
+    for k, lo, hi in (("rise", 40, 400), ("rest", 200, 1500)):
+        assert lo <= lift60[k] <= hi and 0.7 <= lift144[k] / lift60[k] <= 1.4, f"a card should lift and settle as fast at 144 Hz as at 60 Hz ({k}, ms): {lift60} / {lift144}"
     hz.close()
 
     assert not errors, errors

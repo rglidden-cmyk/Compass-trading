@@ -4,6 +4,34 @@ Notable changes, newest first.
 
 ## 2026-12-10
 
+### Algorithm and research: the same share for each rule (experiment A-005)
+
+- **Giving each of the ten rules the same share did better than fitting the shares every month (experiment A-005).** In each fund, the champion blends ten rules that follow or fade the trend. Every month it fits how much each rule counts from the past year, and a year is far too short for that: most of what the fit sees is noise. Published studies predicted this (DeMiguel, Garlappi & Uppal 2009; Carver 2015). A-005 tested one change, chosen before the run: the same share for every rule that has a forecast that day, with nothing fitted. On the training years, 1996 to 2023, over the same 21 trading calendars:
+  - the mean Sharpe ratio rose from 0.53 to 0.60. It was higher on 14 of the 21 calendars, and lower on 7 by up to 0.05;
+  - the worst fall was 16.5%, against 17.6%;
+  - turnover fell by 16%, from 3.7 to 3.1 times the book a year;
+  - with real holdings, next-day trading and 20 basis points a trade, the mean Sharpe was 0.51 against 0.43.
+
+  The diagnosis held: the fitted shares used about 5 of the 10 rules at a time, put 43% on the largest, and moved 22% of the weight every month. Four of the five predictions were met. The fifth, a Sharpe change between −0.03 and +0.06, was missed on the upside. As with A-004, a better result than expected calls for more caution, not less. The gain is also less steady across calendars than A-004's, and only days nobody has seen will decide.
+- **A new challenger, `equal-rules`**, is the champion with that one change. By the rule fixed before the run, it joins the forward paper record as a challenger, and it can replace the champion only under the promotion rule. The champion is unchanged. Equal shares were not combined with half-way trading; that would need its own pre-registration.
+- **The per-fund model has a new weighting, `'equal'`**, off by default, so every other book is unchanged. Tests check that each share is exactly one over the number of rules with a forecast, that the scaling for diversification uses the champion's own formula, and that nothing looks ahead.
+- **New command:** `npm run rule-weights`. Add `-- --write` to save `research/rule-weights.json`.
+
+### Site: cards that move like things you can pick up
+
+- **A light runs once around each card as it arrives.** On the home page, as a feature card or a case card lands, a light runs clockwise around its edge from the top-left corner, and its glow spills onto the card. It runs once, takes about a second and a quarter whatever the card's shape, and stops if your pointer reaches the card first. It costs almost nothing: the light is two small layers that only move and fade, so nothing is redrawn, and both are removed when it ends. On a processor slowed to a phone's speed, the page kept the same frame rate, within run-to-run variation. With reduced motion, or the site's Reduce motion switch, it never runs.
+- **Cards have depth.** When you point at a card, its heading rises above its face and the rest of its content rises half as far, so it leans like an object rather than a flat picture.
+- **Cards move at the same speed on every screen, with a little give.** A card's lean, lift and press used to move a fixed share of the way each frame. A 144 Hz monitor shows more frames each second, so it ran them two to three times as fast as a 60 Hz screen, and a busy computer that drew fewer frames made them drag. They now follow a spring timed in real time. A card lifts to 90% in about a tenth of a second on either screen (112 and 111 ms in the test; before, 293 and 102), and settles about half a second after the pointer leaves. The lean follows the pointer without overshooting; the lift and the press overshoot by a few percent and settle back. The drawn plates in the money logbook use the same spring.
+- **Controls inside a card hold still.** Pressing a slider in a card, such as "Prop challenge replays" or "The luck correction", used to lean the card and press it in, so the slider slid out from under the pointer as you dragged it. A card now holds still while a control in it is pressed, and follows the pointer again once you let go.
+- **Keyboard users can see which card they are in.** Tabbing into a card lights its edge and raises its shadow, as pointing at it does, without the lean.
+- A browser test covers each of these, including that the arrival light never runs with reduced motion or the Reduce motion switch.
+
+### Site: page fades that don't drop out, and Reduce motion from the first frame
+
+- **Pages fade into each other on slow connections too.** Chrome decides whether a page takes part in the fade from the styles it has when it starts reading the page's content, and the site's styles could still be loading then. Whenever a page's own script arrived after its first frame, as it can on a slow connection, the page appeared with no fade and the browser logged an error. A small script at the top of every page now waits for the styles first. In a test that slows a page's script by a second and a half, the fade dropped every time before (4 of 4) and never after (0 of 4).
+- **Reduce motion holds from the first frame.** The site's own Reduce motion switch was applied by each page's main script, so on a slow load the page could start animating before the setting took effect. The same small script applies it, and the Compact setting, before anything is drawn.
+- Browser tests cover both, including a page whose script is held back.
+
 ### Site: a smoother home page that speaks only when asked
 - **Scrolling past the "lucky pick" film is smooth on a phone.** The film drew all forty of its lines again on every frame. On a processor as fast as a mid-range phone's, that held the whole page to about 16 frames a second while the film was on screen. The grey lines never change, so they are now drawn once and reused, and the page keeps about 54 frames a second there. The picture is the same.
 - **The glow behind the headline costs less.** Each frame it worked out a separate colour for each of up to a few thousand characters. It now uses 16 shades and changes only how bright each character is. On a laptop that is about a sixth less work, and the picture is the same.

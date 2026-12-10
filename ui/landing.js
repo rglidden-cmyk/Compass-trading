@@ -659,8 +659,43 @@ function revealIn(es, obs) {
     const el = e.target, d = Math.min(i, 6) * 90; obs.unobserve(el);
     if (d) { el.style.setProperty('--rv-d', `${d}ms`); setTimeout(() => el.style.removeProperty('--rv-d'), 1100 + d); }
     el.classList.add('in');
+    if (el.matches('.mx-f, .mx-case')) rimRun(el, d);
   });
 }
+
+// A card's arrival: once it has nearly landed, a light runs once around its edge, clockwise from the top-left corner,
+// its glow spilling onto the card face. Two small layers are added for the run (verify.css: .rim-run, .rim-glow) and
+// removed after it; each frame only moves and fades them, so nothing is repainted. The light keeps one speed along
+// the edge whatever the card's shape, in real time so it takes as long on any screen. One loop serves every card; a
+// pointer that reaches a card first ends its run. Reveals, and so this, never run with reduced motion or calm.
+const runs = new Set();
+let runRaf = 0;
+function rimRun(el, delay) {
+  runs.add({ el, t0: performance.now() + delay + 380, dur: 1250, w: el.offsetWidth, h: el.offsetHeight, parts: null });
+  if (!runRaf) runRaf = requestAnimationFrame(rimFrame);
+}
+function rimFrame(now) {
+  runRaf = 0;
+  for (const r of runs) {
+    const { el, w, h } = r, u = (now - r.t0) / r.dur;
+    if (u < 0) continue;
+    if (u >= 1 || el.classList.contains('tilting') || calm()) { r.parts?.forEach((p) => p.remove()); runs.delete(r); continue; }
+    if (!r.parts) {
+      r.parts = ['rim-glow', 'rim-run'].map((c) => { const i = document.createElement('i'); i.className = c; i.setAttribute('aria-hidden', 'true'); i.append(document.createElement('b')); return i; });
+      el.append(...r.parts);
+    }
+    const s = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u); // eased in and out
+    let d = s * 2 * (w + h), x = 0, y = 0;
+    if (d < w) x = d;
+    else if ((d -= w) < h) { x = w; y = d; }
+    else if ((d -= h) < w) { x = w - d; y = h; }
+    else y = h - (d - w);
+    const o = Math.max(0, Math.min(1, u / 0.12, (1 - u) / 0.3)).toFixed(3), tf = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    for (const p of r.parts) { p.style.opacity = o; p.firstChild.style.transform = tf; }
+  }
+  if (runs.size) runRaf = requestAnimationFrame(rimFrame);
+}
+window.__rims = () => runs.size;
 if ('IntersectionObserver' in window && !calm()) {
   const io = new IntersectionObserver(revealIn, { rootMargin: '0px 0px -8% 0px' });
   $$('.rv, .mx-final').forEach((el) => io.observe(el));

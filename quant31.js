@@ -1,6 +1,6 @@
 // quant31.js — Compass Quant Ensemble v3.1 (experimental).
 // Same pipeline as v3 (quant.js) with these options, each OFF when its value equals v3's:
-//   weights:      'mv' (v3) | 'shrunk' | 'handcrafted'
+//   weights:      'mv' (v3) | 'shrunk' | 'handcrafted' | 'equal' (experiment A-005)
 //   refit:        days between weight refits (v3: 21)
 //   ruleCosts:    charge each rule its own trading cost before weighting (v3: false)
 //   costPerSide:  fraction per side used by ruleCosts (default 0.0005)
@@ -216,9 +216,17 @@ export function quantModel31(bars, p = {}) {
         const cl = clusterRules(C, 0.7);
         w = new Array(K).fill(0);
         for (const g of cl) for (const k of g) w[k] = 1 / cl.length / g.length;
+      } else if (mode === 'equal') {
+        // Experiment A-005: the same share for every rule that has a forecast today, and nothing fitted. A year of
+        // returns is far too short to tell the rules apart (DeMiguel, Garlappi & Uppal 2009).
+        const m = f.reduce((a, fk) => a + (fk[i] != null ? 1 : 0), 0);
+        w = f.map((fk) => (m && fk[i] != null ? 1 / m : 0));
       }
       if (cap < 1) w = capAndRenormalise(w, cap);
-      const fdm = (p.fdmFrom ?? 'returns') === 'forecasts' ? fdmOf(w, forecastCorr(f, first, i)) : base.fdm;
+      // The diversification multiplier must match the weights in use. For 'equal' it is the champion's own formula
+      // (the rules' return correlations over the same window), applied to the equal weights.
+      const fdm = (p.fdmFrom ?? 'returns') === 'forecasts' ? fdmOf(w, forecastCorr(f, first, i))
+        : mode === 'equal' ? (base.corr ? fdmOf(w, base.corr) : 1) : base.fdm;
       cur = { w, fdm };
     }
     weightsAt[i] = cur.w; fdmAt[i] = cur.fdm;
