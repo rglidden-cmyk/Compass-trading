@@ -417,3 +417,99 @@ So `partial-trade` is registered.
 - It is pinned in `test/champion-pin.test.js`.
 - It joins the paper record on its next booking day.
 - The champion is unchanged, and no other rate was run.
+
+---
+
+## A-005 · Rule weights: the same share for every rule, instead of weights fitted each month
+
+**Registered:** 2026-12-10, before any run (the commit that adds this entry). **Status:** registered; not run yet.
+
+**Why.** Inside each fund the champion blends its ten rules with mean-variance weights. Every 21 trading days it
+looks at the past year of each rule's returns and gives more weight to the rules that earned more for the risk they
+took, and none to rules with a negative fitted weight. One year is far too short for that. A rule with a Sharpe ratio
+of 0.3 has a t-statistic of about 0.3 after a year, so most of the differences the fit sees are noise, and the weights
+follow whichever rules had a lucky year. The playbook lists this as one of the reasons the model lags (1.2, reason 3)
+and ranks the fix third of its ideas (3.3). Three sources predate this data:
+- DeMiguel, Garlappi & Uppal (2009, *Optimal Versus Naive Diversification*, Review of Financial Studies) tested 14
+  fitted portfolio rules on seven datasets. None beat the plain 1/N split reliably out of sample. They estimate that
+  mean-variance needs about 3,000 months of data to beat 1/N with 25 assets.
+- Chopra & Ziemba (1993, Journal of Portfolio Management) found errors in estimated means to be about ten times as
+  costly as errors in variances. Expected returns are what the monthly fit leans on most.
+- Carver (2015, *Systematic Trading*) makes the same point for trading rules: their Sharpe ratios rarely differ by
+  enough to tell apart without decades of data, so he blends them with fixed weights rather than fitted ones.
+
+The idea was not suggested by any result here.
+
+**What changes.** A new value for the per-fund model's existing `weights` option, `'equal'`. The default stays
+`'mv'`, so every registered book is unchanged; the pin test checks this. With `'equal'`:
+- at every refit, each rule that has a forecast that day gets the same share, 1/k for k such rules, and nothing is
+  fitted;
+- the diversification multiplier, which scales the blend back up because the rules partly cancel, is the champion's
+  own formula (the rules' return correlations over the same year), applied to the equal weights;
+- everything else is the champion's: the rules, the year-long window, the 21-day refit, the sizing and the portfolio.
+
+The candidate is the champion with `model: { weights: 'equal' }`, chosen before any run and not fitted. The model's
+other weight modes (`shrunk`, `handcrafted`) are not run under this entry.
+
+**Data.** As A-001 to A-004:
+- Tiingo daily closes, adjusted for splits and dividends, for the 25 funds in `research/universe.json`;
+- training era only, with nothing after 2023-12-31;
+- idle cash earns 0%, as in the champion;
+- all or nothing: if any fund fails to load, nothing is computed and the run is tried again later.
+
+**Method.** Four variants, each on all 21 rebalance calendars (phases 0–20), all measured on the same dates:
+
+| Variant | What it is |
+| --- | --- |
+| `champion` | The champion as every test measured it: fixed fractions, trades at the deciding close, 5 bps |
+| `equal` | The same with equal rule weights (the candidate) |
+| `champion-real-20`, `equal-real-20` | Both with A-003's real execution (holdings drift, next-day trading) at 20 bps |
+
+For every variant the report gives the same figures as A-004: Sharpe on calendar 0, and the 21-calendar means of
+Sharpe, annual return, volatility, worst drawdown and turnover. For each equal-weight variant it adds, against the
+champion under the same accounting:
+- its calendar-by-calendar difference in Sharpe;
+- its calendar-by-calendar difference in worst drawdown;
+- its change in turnover.
+
+It also describes the weights inside each fund at every monthly refit from the first measured day: how many rules
+have any weight, how often a fund is switched off because every fitted weight is zero, the largest weight, how much
+of the weight moves at each refit, the reversal rule's share and the diversification multiplier.
+
+**Expectations.**
+- E1. The diagnosis holds: the fitted weights use fewer than 6 of the 10 rules on average, and at least 10% of the
+  weight moves at each monthly refit.
+- E2. Turnover changes by less than 25% either way. Fixed weights remove the jumps at each refit, but every rule
+  keeps its share, including the fast ones that the fit often drops.
+- E3. As tested at 5 bps, the mean Sharpe moves by between −0.03 and +0.06. Removing the fitting noise should help,
+  as in DeMiguel et al. The reversal rule's fixed tenth and the end of the fit's habit of switching a fund off after a
+  bad year could cost something.
+- E4. The mean worst drawdown moves by less than 2 points either way.
+- E5. Plumbing and bug checks:
+  - the `champion` rows reproduce A-004's champion row, to the precision it reported (Sharpe 0.55 on calendar 0,
+    0.53 over 21 calendars, worst drawdown 17.6%, turnover 3.7×);
+  - at every refit in every fund, each equal weight is exactly 1/k.
+
+**Decision, fixed now.**
+- All three tests below use the as-tested rows, which is how the paper record keeps every book, and 21-calendar means:
+  - D1: the mean Sharpe is no more than 0.02 below the champion's. The candidate's whole case is that it does at
+    least as well with nothing fitted, so the band is tighter than A-004's 0.05.
+  - D2: the mean worst drawdown is no more than 2 points deeper.
+  - D3: turnover is no more than 25% higher.
+- If all three hold, `equal-rules` (the champion with equal rule weights) joins the forward paper record as a
+  challenger. Like every challenger, it can replace the champion only under the promotion rule, on forward days.
+- Otherwise it is dropped and no book is added. Another weighting (shrunk, handcrafted, capped) would need a new
+  pre-registration, not a retry under this one.
+- If E5 fails, the results are void and nothing is registered. The run is repeated after the fix, and both runs are
+  reported here.
+- Whatever the result:
+  - the champion and every existing book stay as they are;
+  - the real-execution rows and the weight diagnostics are reported, but they decide nothing.
+
+**Counting.** One candidate, so one try. The real-execution rows evaluate the same candidate under different
+accounting, and are not tries. The 21 calendars and the weight diagnostics are diagnostics, as in A-001. If the book
+is registered, it also counts as a try when the forward record is judged, like every trend book. Nothing here is
+holdout evidence.
+
+**Command.** `npm run rule-weights -- --write`. It needs `TIINGO_API_KEY`, uses 25 Tiingo requests, and saves the
+summary numbers, never prices, to `research/rule-weights.json`.

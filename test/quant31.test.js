@@ -125,3 +125,51 @@ test('Yang-Zhang volatility: close to the true volatility of simulated prices, a
   const pre = yangZhangVol(bars.slice(0, 800)), full = yangZhangVol(bars);
   for (let i = 0; i < 800; i++) assert.equal(pre[i], full[i]);
 });
+
+// Experiment A-005: equal rule weights, nothing fitted. These checks run before the study touches real data.
+test("equal weights: every rule with a forecast gets the same share at every refit, and nothing else", () => {
+  for (const seed of [3, 11]) {
+    const m = quantModel31(randomWalk(1600, { seed }), { weights: 'equal' });
+    let refits = 0, partial = 0;
+    for (let i = 0; i < m.weightsAt.length; i++) {
+      const w = m.weightsAt[i];
+      if (!w || (i % 21 !== 0 && m.weightsAt[i - 1])) continue; // refit bars only (and the first)
+      refits++;
+      const on = m.forecasts.map((fk) => fk[i] != null), k = on.filter(Boolean).length;
+      if (k < on.length) partial++;
+      w.forEach((x, j) => assert.equal(x, on[j] ? 1 / k : 0, `seed ${seed} bar ${i} rule ${j}`));
+      if (k) assert.ok(Math.abs(w.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+    }
+    assert.ok(refits > 50, `${refits} refits`);
+    assert.ok(partial > 0, 'some early refits have rules still warming up');
+  }
+});
+
+test("equal weights: the diversification multiplier is the champion's formula for those weights", () => {
+  const bars = randomWalk(1400, { seed: 8 });
+  const m = quantModel31(bars, { weights: 'equal' });
+  const c = bars.map((b) => b.c), r = c.map((x, i) => (i > 0 ? x / c[i - 1] - 1 : 0));
+  for (const i of [693, 903, 1281]) { // refit bars (multiples of 21) late enough for every rule
+    assert.equal(i % 21, 0);
+    const first = i - 252 + 1;
+    const R = m.forecasts.map((fk) => { const xs = []; for (let t = first; t <= i; t++) xs.push((fk[t - 1] == null ? 0 : fk[t - 1] / 10) * r[t]); return xs; });
+    const mu = R.map((xs) => xs.reduce((a, b) => a + b, 0) / xs.length);
+    const cv = (a, b) => R[a].reduce((s, x, t) => s + (x - mu[a]) * (R[b][t] - mu[b]), 0);
+    const w = m.weightsAt[i];
+    let q = 0;
+    for (let a = 0; a < w.length; a++) for (let b = 0; b < w.length; b++) q += w[a] * w[b] * cv(a, b) / Math.sqrt(cv(a, a) * cv(b, b));
+    assert.ok(Math.abs(m.fdmAt[i] - Math.min(2.5, 1 / Math.sqrt(q))) < 1e-9, `bar ${i}: ${m.fdmAt[i]} vs ${1 / Math.sqrt(q)}`);
+    assert.ok(m.fdmAt[i] > 1, 'ten imperfectly correlated rules diversify');
+  }
+});
+
+test('equal weights: no look-ahead, and a different blend from the fitted weights', () => {
+  const bars = trending(1500, { seed: 5 });
+  const full = quantModel31(bars, { weights: 'equal' });
+  for (const k of [600, 1000]) {
+    const part = quantModel31(bars.slice(0, k), { weights: 'equal' });
+    for (let i = 0; i < k; i++) assert.equal(part.target[i], full.target[i], `i=${i} k=${k}`);
+  }
+  const mv = quantModel31(bars, {});
+  assert.notDeepEqual(full.combined, mv.combined);
+});
