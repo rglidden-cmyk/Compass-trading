@@ -609,7 +609,25 @@ thead th { background: #111216; letter-spacing: .12em; }
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(190,228,255,.95), rgba(159,215,255,.25) 45%, transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* a card's arrival: a light runs once around its edge, its glow spilling onto the card face. The script adds these two
+   layers for the run and removes them after it, and only moves (transform) and fades (opacity) them, so nothing is
+   repainted while the light runs. */
+.t3d > :is(.rim-run, .rim-glow) { position: absolute; border-radius: inherit; pointer-events: none; opacity: 0; overflow: hidden; }
+.t3d > .rim-run { inset: -1px; padding: 1.5px; z-index: 2;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.t3d > .rim-glow { inset: 0; z-index: 0; }
+:is(.rim-run, .rim-glow) b { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform; }
+.rim-run b { width: 340px; height: 340px; margin: -170px 0 0 -170px; background: radial-gradient(closest-side, #fff, rgba(190,228,255,.7) 28%, rgba(159,215,255,.14) 62%, transparent); }
+.rim-glow b { width: 600px; height: 600px; margin: -300px 0 0 -300px; background: radial-gradient(closest-side, rgba(159,215,255,.2), rgba(159,215,255,.06) 40%, transparent 62%); }
 .t3d.tilting::after { opacity: var(--lift, 0); }
+/* depth: while a card is raised its contents rise toward the viewer, the heading most, so they shift against the
+   card's face as it leans */
+.t3d.tilting > :not(.rim-run, .rim-glow) { translate: 0 0 calc(var(--lift, 0) * 12px); }
+.t3d.tilting > :is(h3, .catch-title, .v) { translate: 0 0 calc(var(--lift, 0) * 24px); }
+/* keyboard focus inside a card lights its rim and raises its shadow, as a pointer does, without the lean */
+.t3d:is(:focus-visible, :has(:focus-visible)):not(.tilting) { border-color: rgba(159,215,255,.45); box-shadow: 0 14px 34px -18px rgba(0,0,0,.75), 0 0 24px -10px rgba(120,199,255,.3); }
+.t3d:is(:focus-visible, :has(:focus-visible)):not(.tilting)::after { opacity: .6; background: linear-gradient(160deg, rgba(190,228,255,.95), rgba(159,215,255,.18) 55%, rgba(159,215,255,.4)); }
 
 @media (max-width: 980px) {
   .menu-btn { display: inline-flex; }
@@ -991,7 +1009,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 /* reduced motion: everything still, fully readable */
 @media (prefers-reduced-motion: reduce) {
   .rv, .rv:is(.mx-f, .mx-case) { opacity: 1; translate: none; scale: none; transition: none; }
-  .t3d.tilting::after { opacity: 0; } .t3d.tilting { box-shadow: none; }
+  .t3d.tilting::after { opacity: 0; } .t3d.tilting { box-shadow: none; } .t3d.tilting > * { translate: none; } .rim-run, .rim-glow { display: none; }
   .mx-scroll i, .mx-caret, .mx-art .pulse { animation: none; }
   .mx-art .draw { animation: none; stroke-dashoffset: 0; }
   .mx-final::before { transform: translateX(-50%); opacity: 1; transition: none; }

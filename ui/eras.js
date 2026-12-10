@@ -4,6 +4,8 @@
 // like a misregistered print). Each drawing sketches itself in the first time it comes into view. Heads and eyes turn
 // toward the pointer; a plate lifts toward the mouse, and hovering it makes it act out its moment. On wide screens the strip moves sideways as you scroll and can be dragged; otherwise it is a normal
 // horizontal scroller. With reduced motion everything is still.
+import { spring, frameDt } from './spring.js';
+
 const INK = '#1d1a16', PAPER = '#F6F0E2', BLUE = '#3567a0', PEACH = '#E8774F', GOLD = '#D9A441', GREEN = '#7d9a6a', DARK = '#2b2622';
 const f1 = (v) => Math.round(v * 10) / 10;
 
@@ -271,15 +273,18 @@ export function mountEras(calm) {
   }
 
   // With a mouse, a plate is picked up: it straightens and lifts, leans toward the pointer, and its hard shadow drops
-  // away; pressing pushes it back down onto the page. Eased every frame, so it follows the pointer without lag, and it
-  // settles back to its resting angle when the pointer leaves.
+  // away; pressing pushes it back down onto the page. It moves on a spring in real time, so it takes as long on any
+  // screen, and it settles back to its resting angle when the pointer leaves.
   if (fine) sec.querySelectorAll('.plate').forEach((pl) => {
     const r0 = parseFloat(pl.style.getPropertyValue('--r')) || 0;
-    const rest = { x: 0.5, y: 0.5, h: 0, p: 0 }, cur = { ...rest }, to = { ...rest };
-    let raf = 0;
-    const frame = () => {
-      raf = 0; let moving = false;
-      for (const k in cur) { const d = to[k] - cur[k]; if (Math.abs(d) > 0.002) { cur[k] += d * 0.18; moving = true; } else cur[k] = to[k]; }
+    const rest = { x: 0.5, y: 0.5, h: 0, p: 0 }, cur = { ...rest }, to = { ...rest }, vel = { x: 0, y: 0, h: 0, p: 0 };
+    let raf = 0, last = 0;
+    // The cards' spring (ui/spring.js): the lean follows without overshoot, the lift and the press give a little.
+    const feel = { x: { w: 20, z: 0.85 }, y: { w: 20, z: 0.85 }, h: { w: 18, z: 0.62 }, p: { w: 22, z: 0.6 } };
+    const frame = (now) => {
+      raf = 0;
+      const moving = spring(cur, vel, to, frameDt(now, last), feel);
+      last = moving ? now : 0;
       const { x, y, h, p } = cur;
       if (!moving && !h && !p) { pl.style.transform = ''; pl.style.boxShadow = ''; pl.classList.remove('held'); return; }
       pl.style.transform = `perspective(900px) translateY(${f1(-7 * h + 6 * p)}px) rotate(${(r0 * (1 - h)).toFixed(2)}deg) rotateX(${((0.5 - y) * 5 * h).toFixed(2)}deg) rotateY(${((x - 0.5) * 7 * h).toFixed(2)}deg)`;

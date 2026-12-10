@@ -4,6 +4,75 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-10 (evening): equal rule weights (A-005), cards on a spring, dependable page fades
+
+- A-005 (rule weights) was pre-registered in `docs/research/EXPERIMENTS.md` (commit `58ddbd9`) before any run, then
+  run once on real Tiingo data: 25 funds, 1996-02-27 → 2023-12-29, 21 calendars. `quant31.js` has a new
+  `weights: 'equal'` mode: 1/k for the k rules with a forecast at each refit, and the FDM from the champion's formula
+  (`fdmOf` on the year's rule-return correlations) applied to those weights. The default stays `'mv'`; pins unchanged.
+  - Result: mean Sharpe 0.53 → 0.60 (+0.07; −0.05..+0.20 by calendar, better on 14 of 21); worst drawdown 17.6% →
+    16.5%; turnover 3.71× → 3.12× (−16%); real execution at 20 bps 0.43 → 0.51.
+  - Diagnostics over 6,101 refits: the fitted weights use 5.1 of 10 rules, the top weight is 43%, 22% moves per
+    refit, and the 5-day reversal rule averages 20% (used at 68% of refits).
+  - E1, E2, E4 and E5 met; E3 missed on the upside. D1–D3 held, so `equal-rules` is registered (`scripts/_books.mjs`,
+    `ui/catalog.js`, pin `09e5e916ecb93a99`). ALGORITHM (23 books, 17 challengers), README and ROADMAP updated; equal
+    weights with half-way trading are not tested and need their own pre-registration.
+  - Command: `npm run rule-weights [-- --write | -- --dry-run]`.
+- Cards: `ui/spring.js` (new) is a damped spring stepped in real time (sub-steps ≤ 8 ms, frame dt capped at 64 ms).
+  The card tilt (`tilt()` in `ui/shell.js`) and the logbook plates (`ui/eras.js`) use it instead of `cur += d · 0.18`
+  per frame. Feel: lean x/y w 20, z 0.85 (no overshoot); lift and press w 20, z 0.62 (about 7% overshoot).
+  - Measured in Chrome, lift to 90%: 112 ms at 60 Hz and 111 ms under a fake 144 Hz rAF (old: 293 and 102).
+  - Rest after the pointer leaves: 531 and 518 ms (old: 598 and 266).
+- Pressing a control inside a card (`input, select, textarea, button, a, label, canvas, [role=slider],
+  [contenteditable]`) sets `held`: no press, and pointermove/pointerleave are ignored until a window `pointerup` or
+  `pointercancel`, which returns the card to rest if the pointer ended outside it. Before, dragging a slider leaned the
+  card and scaled it to 0.985.
+- Depth: while tilting, the card's children get `translate: 0 0 calc(var(--lift) · 12px)`, and `h3`, `.catch-title`
+  and `.v` get 24px (the card has `transform-style: preserve-3d`). Keyboard: a card matching
+  `:is(:focus-visible, :has(:focus-visible))` that is not tilting lights its `::after` rim (opacity 0.6) and raises
+  its shadow.
+- Arrival light (`rimRun()`/`rimFrame()` in `ui/landing.js`, `.rim-run`/`.rim-glow` in `verify.css`):
+  - When a `.mx-f` or `.mx-case` card is revealed, two `<i><b>` layers are added 380 ms after its reveal delay and
+    removed after 1,250 ms.
+  - Each frame sets only the `b`'s `transform`, a point along the perimeter by arc length, eased in and out, and the
+    layers' `opacity`. One rAF loop serves every card; a tilt or the calm setting ends a run.
+  - A first version moved gradients through custom properties on pseudo-elements. That repainted card-sized layers
+    every frame: feature cards at a 4× throttle fell from 21.3 to 13.6 fps.
+  - The layer version: main-thread busy share, unthrottled, 21–23% old vs 19–21% new. Phone at 4×, medians 28.3 →
+    26.7 fps (feature cards) and 32.8 → 29.5 (case cards), within run-to-run spread.
+  - Both layers clip to the card (`overflow: hidden`); page width is unchanged during a run at 390 and 1440.
+- Tests (`test/ui_pages.py`):
+  - the arrival adds layers that move (≥ 10 distinct positions) and are all removed, and never runs with reduced
+    motion or the Reduce motion switch;
+  - while a card is pointed at, its h3's z > its text's z > 0;
+  - pressing and dragging `#cTarget` leaves the card's transform unchanged while the value moves, and the card
+    follows the pointer after release;
+  - Tab into the card gives its `::after` opacity > 0.3 with no lean;
+  - the lift (90%) and rest times under a fake 144 Hz rAF are 0.7–1.4× those at 60 Hz;
+  - a logbook plate lifts, then returns to `transform: ''`.
+
+  Against the old site the arrival, depth, slider, focus and timing checks fail.
+- Page fade (`@view-transition`): `test/ui_pages.py`'s fade check failed now and then ("cut"), and once the run's
+  page errors held `InvalidStateError: Transition was aborted because of invalid state. ViewTransition opt-in
+  disabled`. Cause, from Chromium's source (`view_transition_supplement.cc`): the new document computes its opt-in in
+  `WillInsertBody()` (an active-style update when the parser inserts `<body>`), and `pagereveal` resolves the inbound
+  transition with that value. The value is refreshed only by a later active-style update. `verify.css` loads
+  asynchronously, so when no style update happened between the sheet loading and the first frame, the opt-in read
+  "disabled". That happens when the page's module, which usually forces a style update, arrives after the first frame.
+  The rejection came before shell.js had registered its quieting handler, so it reached the console.
+  - Reproduced deterministically by delaying `/ui/overview.js` 1.5 s: 0 of 4 navigations faded, each with that error;
+    4 of 4 without the delay.
+  - Fix: `ui/early.js`, a classic script right after the stylesheet link on all ten pages. A classic script waits
+    for the style sheets above it, so `verify.css` is active when `<body>` is inserted. It also applies the stored
+    `calm`/`dense` classes before the first frame, and holds the transition handlers `quietTransitions()` had in
+    shell.js (removed there). With the delay, 4 of 4 fade.
+  - Tests: with `overview.js` delayed 1.2 s the navigation still fades; with the calm setting and `landing.js`
+    blocked, `html.calm` is set and `.rv` is shown at opacity 1. The fade check's message now says whether the old
+    page started a fade.
+  - The page suite also closes each page when its block ends; four pages used to stay open, some animating.
+- Still open: the paper record is stuck at 2026-12-03 until the Alpaca secrets are renewed, so `equal-rules` and
+  `partial-trade` have no forward days yet.
+
 ## 2026-12-10 (day): home page cost, steady speeds, quiet live regions, exposure bars
 
 - Method: Chrome CPU profile (CDP `Profiler`) with the part on screen for 4 s, main-thread busy share; 4× CPU throttle

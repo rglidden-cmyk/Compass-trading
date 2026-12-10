@@ -3,6 +3,7 @@
 import { $, $$, esc, records, marketStatus } from './fmt.js';
 import { STRATEGIES } from './catalog.js';
 import { mountCursor } from './cursor.js';
+import { spring, frameDt } from './spring.js';
 
 export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/><path d="M12 3.2 14.1 12 12 20.8 9.9 12Z" fill="#fff"/><path d="M12 3.2 14.1 12 12 20.8Z" fill="#9FD7FF"/><circle cx="12" cy="12" r="1.4" fill="#000" stroke="#fff" stroke-width=".8"/></svg>`;
 
@@ -188,7 +189,6 @@ export function mountShell(active = '') {
   mountCursor();
   chartEntrances();
   pauseOffscreen();
-  quietTransitions();
   tips();
   return pal;
 }
@@ -234,20 +234,6 @@ function watchNew(sel, fn) {
   visitors.push(visit); visit(document.body);
   addedWatch ??= new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) visitors.forEach((v) => v(n)); });
   addedWatch.observe(document.body, { childList: true, subtree: true });
-}
-
-/**
- * Moving to another page fades between them (CSS @view-transition); with reduced motion or calm it is a plain cut.
- * When the browser cannot run the fade (a key pressed before the new page's first frame, for one) it drops it and
- * rejects a promise no script was given. The page is unaffected, so that rejection is kept out of the console.
- */
-function quietTransitions() {
-  addEventListener('pageswap', (e) => { if (e.viewTransition && stillNow()) e.viewTransition.skipTransition(); });
-  addEventListener('pagereveal', (e) => { if (e.viewTransition && stillNow()) e.viewTransition.skipTransition(); });
-  addEventListener('unhandledrejection', (e) => {
-    const r = e.reason;
-    if ((r?.name === 'InvalidStateError' || r?.name === 'AbortError') && String(r.message).startsWith('Transition was')) e.preventDefault();
-  });
 }
 
 /**
@@ -331,44 +317,62 @@ export function reveal(sel = '.reveal') {
 }
 
 /**
- * Cards lean toward a fine pointer, lift a little and catch the light, then settle back when it leaves. Tilt, lift,
- * light and a press are eased toward their targets every frame, so a card follows the pointer smoothly and never
- * snaps. Never on touch, never with reduced motion or the calm setting. Idempotent.
+ * Cards lean toward a fine pointer, lift a little and catch the light, then settle back when it leaves. Lean, lift,
+ * light and a press follow a damped spring in real time (ui/spring.js), so a card moves the same on a 60, 120 or 144 Hz
+ * screen; the lean follows the pointer without overshoot, the lift and the press spring a little. Pressing a control
+ * inside a card (a slider, button, link or field) holds the card's lean still until release, so the control stays
+ * under the pointer, and does not press the card in. Never on touch, never with reduced motion or the calm setting.
+ * Idempotent.
  */
 export function tilt(sel) {
   if (!window.matchMedia?.('(pointer: fine)').matches) return;
   const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
   const unit = (v) => Math.max(0, Math.min(1, v));
+  const feel = { x: { w: 20, z: 0.85 }, y: { w: 20, z: 0.85 }, h: { w: 20, z: 0.62 }, p: { w: 20, z: 0.62 } };
+  const control = 'input, select, textarea, button, a, label, canvas, [role="slider"], [contenteditable]';
   $$(sel).forEach((el) => {
     if (el.dataset.tilt === 'on') return; el.dataset.tilt = 'on'; el.classList.add('t3d');
-    const rest = { x: 0.5, y: 0.5, h: 0, p: 0 }, cur = { ...rest }, to = { ...rest };
-    let raf = 0;
-    const frame = () => {
-      raf = 0; let moving = false;
-      for (const k in cur) {
-        const d = to[k] - cur[k];
-        if (Math.abs(d) > 0.002) { cur[k] += d * 0.16; moving = true; } else cur[k] = to[k];
-      }
+    const rest = { x: 0.5, y: 0.5, h: 0, p: 0 }, cur = { ...rest }, to = { ...rest }, vel = { x: 0, y: 0, h: 0, p: 0 };
+    let raf = 0, last = 0, held = false;
+    const frame = (now) => {
+      raf = 0;
+      const moving = spring(cur, vel, to, frameDt(now, last), feel);
+      last = moving ? now : 0;
       const { x, y, h, p } = cur;
       if (!moving && !h && !p) { // settled at rest: hand the card back to its stylesheet
         el.style.transform = ''; el.style.removeProperty('--lift'); el.classList.remove('tilting'); return;
       }
       el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`); el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-      el.style.setProperty('--lift', h.toFixed(3));
+      el.style.setProperty('--lift', Math.max(0, h).toFixed(3));
       el.style.transform = `perspective(900px) rotateX(${((0.5 - y) * 6 * h).toFixed(2)}deg) rotateY(${((x - 0.5) * 8 * h).toFixed(2)}deg) translateZ(${(6 * h).toFixed(2)}px) scale(${(1 - 0.015 * p).toFixed(4)})`;
       if (moving) raf = requestAnimationFrame(frame);
     };
     const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
     el.addEventListener('pointermove', (ev) => {
-      if (still()) return;
+      if (still() || held) return;
       const r = el.getBoundingClientRect();
       to.x = unit((ev.clientX - r.left) / r.width); to.y = unit((ev.clientY - r.top) / r.height); to.h = 1;
       if (!el.classList.contains('tilting')) { cur.x = to.x; cur.y = to.y; el.classList.add('tilting'); } // light starts where the pointer came in
       go();
     });
-    el.addEventListener('pointerleave', () => { Object.assign(to, rest); go(); });
-    el.addEventListener('pointerdown', () => { if (!still()) { to.p = 1; go(); } });
-    el.addEventListener('pointerup', () => { to.p = 0; go(); });
+    el.addEventListener('pointerleave', () => { if (!held) { Object.assign(to, rest); go(); } });
+    el.addEventListener('pointerdown', (ev) => {
+      if (still()) return;
+      const c = ev.target.closest?.(control);
+      if (c && c !== el && el.contains(c)) { held = true; return; } // a control inside the card: hold the lean
+      to.p = 1; go();
+    });
+    // Released anywhere: let go of the lean (back to rest if the pointer ended up outside the card) and the press.
+    const release = (ev) => {
+      if (!held && !to.p) return;
+      if (held) {
+        held = false;
+        const r = el.getBoundingClientRect();
+        if (!(ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom)) Object.assign(to, rest);
+      }
+      to.p = 0; go();
+    };
+    window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
   });
 }
 
