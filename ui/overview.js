@@ -137,7 +137,7 @@ function allocation() {
   const cls = {}; for (const [k, v] of items) cls[ASSET_CLASS[k] || 'Other'] = (cls[ASSET_CLASS[k] || 'Other'] || 0) + v; cls.Cash = cash;
   const bm = { 'US equity': 0.6, Treasuries: 0.4 };
   const keys = [...new Set([...Object.keys(cls), ...Object.keys(bm)])].sort((a, b) => (cls[b] || 0) - (cls[a] || 0));
-  $('#exposure').innerHTML = `<div class="hbars" data-anim>${keys.map((k, i) => `<div class="hb" style="grid-template-columns:150px 1fr 110px;--i:${i}"><span class="lbl">${esc(k)}</span><span class="track" aria-hidden="true" style="height:16px"><i class="ch-bar" style="width:${((cls[k] || 0) * 100).toFixed(1)}%;height:8px;top:0;background:var(--blue)"></i><i class="ch-bar" style="width:${((bm[k] || 0) * 100).toFixed(1)}%;height:6px;top:9px;background:var(--neu)"></i></span><span class="v">${pct(cls[k] || 0, 0)} <span class="muted">/ ${pct(bm[k] || 0, 0)}</span></span></div>`).join('')}</div>
+  $('#exposure').innerHTML = `<div class="hbars" data-anim>${keys.map((k, i) => `<div class="hb pair" style="--i:${i}"><span class="lbl">${esc(k)}</span><span class="track" aria-hidden="true" style="height:16px"><i class="ch-bar" style="width:${((cls[k] || 0) * 100).toFixed(1)}%;height:8px;top:0;background:var(--blue)"></i><i class="ch-bar" style="width:${((bm[k] || 0) * 100).toFixed(1)}%;height:6px;top:9px;background:var(--neu)"></i></span><span class="v">${pct(cls[k] || 0, 0)} <span class="muted">/ ${pct(bm[k] || 0, 0)}</span></span></div>`).join('')}</div>
     <p class="small-note" style="margin:10px 0 0">Champion paper book vs the 60/40 benchmark book. Sectors are the SPDR sector ETFs.</p>`;
 }
 

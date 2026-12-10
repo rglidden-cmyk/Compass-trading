@@ -112,7 +112,7 @@
           <canvas id="film" role="img" aria-label="Illustration: forty random strategies with no edge. The best-looking one is picked at the dashed line, then goes nowhere once new data arrives."></canvas>
           <p class="mx-film-side r"><b>Keep the luckiest</b><span>It looks like skill, until new data arrives.</span></p>
         </div>
-        <div class="mx-scrub"><label for="filmScrub">Timeline</label><input type="range" id="filmScrub" min="0" max="259" step="1" value="0"><output id="filmDay" for="filmScrub">Day 0</output></div>
+        <div class="mx-scrub"><label for="filmScrub">Timeline</label><input type="range" id="filmScrub" min="0" max="259" step="1" value="0"><output id="filmDay" for="filmScrub" aria-live="off">Day 0</output></div>
         <figcaption id="filmCap" class="mx-cap">Illustration: 40 random strategies with no edge at all. The luckiest is picked where the backtest ends. After that it does what chance does.</figcaption>
       </figure>
       <a class="mx-btn ghost mx-after" href="/evidence.html">See the evidence <span aria-hidden="true">›</span></a>
@@ -202,7 +202,7 @@
       </div>
       <div class="mx-feats">
         <article class="mx-f wide t3d rv"><h3>Screen 30 traders, live</h3>
-          <div class="mx-f-viz"><button type="button" class="mx-btn" id="runBatch">Run 30 now <span aria-hidden="true">›</span></button><span class="mx-num" id="speed" aria-live="polite">–</span><div class="mx-vbar" id="vbar" aria-hidden="true"></div><p class="mx-vkey" id="vkey"><span data-k="verified"><i aria-hidden="true"></i><b>–</b> Verified</span><span data-k="promising"><i aria-hidden="true"></i><b>–</b> Promising</span><span data-k="unproven"><i aria-hidden="true"></i><b>–</b> Unproven</span><span data-k="under"><i aria-hidden="true"></i><b>–</b> Underperforming</span><span data-k="overfit"><i aria-hidden="true"></i><b>–</b> Likely overfit</span><span data-k="data"><i aria-hidden="true"></i><b>–</b> Data problem</span></p></div>
+          <div class="mx-f-viz"><button type="button" class="mx-btn" id="runBatch">Run 30 now <span aria-hidden="true">›</span></button><span class="mx-num" id="speed">–</span><div class="mx-vbar" id="vbar" aria-hidden="true"></div><p class="mx-vkey" id="vkey"><span data-k="verified"><i aria-hidden="true"></i><b>–</b> Verified</span><span data-k="promising"><i aria-hidden="true"></i><b>–</b> Promising</span><span data-k="unproven"><i aria-hidden="true"></i><b>–</b> Unproven</span><span data-k="under"><i aria-hidden="true"></i><b>–</b> Underperforming</span><span data-k="overfit"><i aria-hidden="true"></i><b>–</b> Likely overfit</span><span data-k="data"><i aria-hidden="true"></i><b>–</b> Data problem</span></p></div>
           <ol class="mx-top" id="topList" aria-live="polite"><li class="empty">Press run: the top five appear here.</li></ol>
           <p>30 <span class="sim">simulated</span> applicants, each checked for luck, look-ahead and data problems, then ranked. Up to 200 at once on the Screening page.</p></article>
         <article class="mx-f t3d rv"><h3>What a report holds</h3>
@@ -211,13 +211,13 @@
         <article class="mx-f t3d rv"><h3>Works with your files</h3><div class="mx-fmt"><span class="mx-chip">Returns CSV</span><span class="mx-chip">Equity curve</span><span class="mx-chip">MT4</span><span class="mx-chip">MT5</span><span class="mx-chip">NinjaTrader</span><span class="mx-chip">Broker export</span></div><figure class="mx-conv" aria-label="Illustration: three trades from an MT5 statement become two days of returns"><div class="cv-p"><span class="cv-h">MT5 statement</span><code><i>2024.01.02 09:31</i><i>buy</i><b class="up">+41.20</b></code><code><i>2024.01.02 14:05</i><i>sell</i><b class="dn">−12.80</b></code><code><i>2024.01.03 10:12</i><i>buy</i><b class="up">+8.40</b></code></div><div class="cv-a" aria-hidden="true"><span>by day · costs in</span></div><div class="cv-p out"><span class="cv-h">Daily returns</span><code><i>2024-01-02</i><b>+0.0028</b></code><code><i>2024-01-03</i><b>+0.0008</b></code></div><figcaption>Illustration · $10,000 account</figcaption></figure><p>Commission and swap are included, and you set the account size. Drop a file on the Screening page.</p><a class="mx-link" href="/screen.html">Open screening ›</a></article>
         <article class="mx-f t3d rv"><h3>Prop challenge replays</h3>
           <div class="mx-chal" id="chalBars" aria-live="polite"></div>
-          <label class="mx-range">Profit target <input type="range" id="cTarget" min="4" max="20" step="1" value="10"><output id="cTargetOut">10%</output></label>
-          <label class="mx-range">Max loss <input type="range" id="cLoss" min="4" max="20" step="1" value="10"><output id="cLossOut">10%</output></label>
+          <label class="mx-range">Profit target <input type="range" id="cTarget" min="4" max="20" step="1" value="10"><output id="cTargetOut" aria-live="off">10%</output></label>
+          <label class="mx-range">Max loss <input type="range" id="cLoss" min="4" max="20" step="1" value="10"><output id="cLossOut" aria-live="off">10%</output></label>
           <p>Pass and breach odds at four position sizes, from 1,000 replays each of a <span class="sim">simulated</span> strategy.</p></article>
         <article class="mx-f t3d rv"><h3>The luck correction</h3>
           <div class="mx-luck"><div class="mx-luck-row"><span>Reported</span><span><i></i></span><b>1.00</b></div><div class="mx-luck-row"><span>After tries</span><span><i id="luckBar"></i></span><b id="luckVal">1.00</b></div></div>
           <svg class="mx-luck-curve" id="luckCurve" viewBox="0 0 320 120" role="img" aria-label="What is left of a Sharpe ratio of 1.0 as the number of versions tried grows from 1 to 200"></svg>
-          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="20"><output id="luckNOut">20</output></label>
+          <label class="mx-range">Versions tried <input type="range" id="luckN" min="1" max="200" step="1" value="20"><output id="luckNOut" aria-live="off">20</output></label>
           <p>A Sharpe ratio of 1.0 over 5 years, and what is left of it as the number of versions tried grows.</p></article>
         <article class="mx-f wide t3d rv"><h3>Stays on this machine</h3><div class="mx-split"><div><span class="mx-chip">Stays in your browser</span><pre class="mx-json">date,return
 2024-01-02,0.0041
