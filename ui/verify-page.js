@@ -48,7 +48,7 @@ async function run(job) {
 }
 
 // ---------- outcome cloud (3D projection on a 2D canvas; no libraries) ----------
-const cloud = { data: null, angle: 0.6, raf: 0, visible: true, drag: null };
+const cloud = { data: null, angle: 0.6, raf: 0, last: 0, visible: true, drag: null };
 function drawCloud() {
   const cv = $('#cloud'); if (!cv || !cloud.data?.points?.length) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -97,10 +97,12 @@ function drawCloud() {
   ctx.globalAlpha = 1; ctx.fillStyle = muted; ctx.font = '11px "Geist", sans-serif';
   halo(`${Math.round(cloud.data.share * 100)}% of resampled histories beat the benchmark`, 12, h - 12);
 }
-function loop() {
+// The cloud turns 0.0035 radians per 60 Hz frame, scaled by the time since the last frame: one speed on any screen.
+function loop(now) {
   cancelAnimationFrame(cloud.raf);
-  if (!cloud.visible || document.hidden || reduced()) { drawCloud(); return; }
-  if (!cloud.drag) cloud.angle += 0.0035;
+  if (!cloud.visible || document.hidden || reduced()) { cloud.last = 0; drawCloud(); return; }
+  const k = cloud.last && now ? Math.min(4, (now - cloud.last) / (1000 / 60)) : 1; cloud.last = now || 0;
+  if (!cloud.drag) cloud.angle += 0.0035 * k;
   drawCloud();
   cloud.raf = requestAnimationFrame(loop);
 }

@@ -379,7 +379,8 @@ with sync_playwright() as p:
     # metrics grid clips its content, and a bubble drawn inside it showed only a sliver): a hover shows all of it on
     # screen and leaving closes it; on a phone a tap opens it inside the screen and a tap elsewhere closes it. While a
     # badge's reason shows, it describes the badge. Long bar-chart names wrap instead of being cut, no heading ends on
-    # a lone word, and on a phone no field has text small enough to make an iPhone zoom into it.
+    # a lone word, and on a phone no field has text small enough to make an iPhone zoom into it. On a phone Overview's
+    # exposure bars sit beneath their names and get the card's width.
     READY = "window.__pageReady === true || window.__landingReady === true || window.__verifyReady === true"
     TIP = "(() => { const t = document.getElementById('tipbox'); if (!t || t.hidden) return null; const r = t.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight, text: t.textContent }; })()"
     LONE = """[...document.querySelectorAll('h1, h2, h3, h4')].filter((h) => h.getBoundingClientRect().height > 0).filter((h) => {
@@ -410,6 +411,8 @@ with sync_playwright() as p:
     assert box and box["l"] >= 0 and box["r"] <= box["w"], f"on a phone a tapped explanation should open inside the screen: {box}"
     f.locator("h1").first.tap(); f.wait_for_timeout(200)
     assert f.evaluate(TIP) is None, "a tap elsewhere should close the explanation"
+    tracks = f.evaluate("[...document.querySelectorAll('#exposure .hb .track')].map((t) => Math.round(t.getBoundingClientRect().width))")
+    assert tracks and min(tracks) >= 200, f"on a phone Overview's exposure bars should get the card's width, not {tracks}px"
     for pg in ("/screen.html", "/evidence.html", "/backtest.html"):
         f.goto(BASE + pg, wait_until="networkidle"); wait(f, READY)
         lone = f.evaluate(LONE)
@@ -417,6 +420,53 @@ with sync_playwright() as p:
         small = f.evaluate("[...document.querySelectorAll('input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=file]), select, textarea')].filter((e) => e.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.name || e.id)")
         assert not small, f"on a phone these fields on {pg} would make an iPhone zoom in: {small}"
     ph.close()
+
+    # The home page's animations on a fast screen, and what it tells a screen reader. With frames arriving 144 times a
+    # second, the "lucky pick" film and the research marquee keep the speed they have at 60 Hz (both used to move a
+    # fixed step per frame, so a 144 Hz screen ran them 2.4 times as fast). The film copies its grey walks from a layer
+    # drawn once: up to "now" they are there, and after it nothing is drawn. Scrolling through the page, film playing
+    # and demo cards filling themselves in, changes no live region (it used to make about sixty announcements); a card
+    # speaks once it is used. The characters behind the headline are drawn.
+    HZ144 = """(() => { let n = 0; const q = new Map(); window.__frames = 0;
+      window.requestAnimationFrame = (cb) => { const i = ++n; q.set(i, setTimeout(() => { q.delete(i); window.__frames++; cb(performance.now()); }, 1000 / 144)); return i; };
+      window.cancelAnimationFrame = (i) => { clearTimeout(q.get(i)); q.delete(i); }; })()"""
+    SPEED = """(what) => new Promise((res) => setTimeout(() => {
+      const film = what === 'film', s = document.getElementById('filmScrub'), o = [...document.querySelectorAll('#mqTrack .mx-q:not([aria-hidden])')];
+      const read = () => (film ? +s.value : window.__marquee.pos()), W = film ? Infinity : o.at(-1).offsetLeft + o.at(-1).offsetWidth + 16 - o[0].offsetLeft;
+      const v0 = read(), f0 = window.__frames, t0 = performance.now();
+      setTimeout(() => { const t = (performance.now() - t0) / 1000; let d = read() - v0; if (d < 0) d += W; res({ speed: d / t, fps: (window.__frames - f0) / t }); }, 1000);
+    }, 300))"""
+    LIVE = """addEventListener('DOMContentLoaded', () => { window.__live = {}; const live = (x) => { for (let e = x.nodeType === 1 ? x : x.parentElement; e; e = e.parentElement) {
+        const v = e.getAttribute('aria-live'); if (v) return v !== 'off' && e; if (e.matches('output, [role=status], [role=log], [role=alert]')) return e; } return null; };
+      new MutationObserver((ms) => { for (const m of ms) { const r = live(m.target); if (r) window.__live[r.id || r.tagName] = (window.__live[r.id || r.tagName] || 0) + 1; } })
+        .observe(document.body, { subtree: true, childList: true, characterData: true }); });"""
+    FILM = """() => { const c = document.getElementById('film'), d = c.getContext('2d'), k = c.width / c.clientWidth, w = c.clientWidth, h = c.clientHeight, X = (i) => 36 + i / 259 * (w - 72);
+      const lit = (x0, x1) => { const im = d.getImageData(Math.round(x0 * k), Math.round(50 * k), Math.round((x1 - x0) * k), Math.round((h - 100) * k)).data; let n = 0; for (let i = 3; i < im.length; i += 4) if (im[i] > 8) n++; return n; };
+      return { drawn: lit(X(0) + 4, X(100) - 4), ahead: lit(X(100) + 20, X(170) - 4) }; }"""
+    SCRUB = "(v) => { const s = document.getElementById('filmScrub'); s.value = String(v); s.dispatchEvent(new Event('input')); }"
+    hz = b.new_context(viewport={"width": 1440, "height": 900}); hz.add_init_script(HZ144); hz.add_init_script(LIVE)
+    hp = hz.new_page(); hp.on("pageerror", lambda e: errors.append(str(e)))
+    hp.goto(BASE + "/", wait_until="networkidle"); wait(hp, "window.__landingReady === true")
+    lit = hp.evaluate("(() => { const c = document.getElementById('field'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; })()")
+    assert lit > 2000, f"the characters behind the headline should be drawn: {lit} lit pixels"
+    hp.mouse.move(5, 5)
+    for y in range(0, hp.evaluate("document.documentElement.scrollHeight"), 450): hp.evaluate(f"scrollTo(0, {y})"); hp.wait_for_timeout(150)
+    hp.evaluate("document.getElementById('film').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    wait(hp, "document.getElementById('filmScrub').value !== '0'", 5000); hp.wait_for_timeout(1500)
+    assert hp.evaluate("window.__live") == {}, f"scrolling through the page should not make a screen reader speak: {hp.evaluate('window.__live')}"
+    hp.locator("#runBatch").click(); wait(hp, "!!document.querySelector('#topList li.sum') && !document.querySelector('#runBatch').disabled", 15000)
+    assert hp.get_attribute("#topList", "aria-live") == "polite" and hp.evaluate("window.__live.topList") > 0, f"a run someone asked for should be announced: {hp.evaluate('window.__live')}"
+    hp.evaluate("document.getElementById('film').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    hp.evaluate(SCRUB, 0); hp.click("#filmToggle")  # back to day 0 (which pauses it), then play
+    film = hp.evaluate(SPEED, "film")
+    assert 40 <= film["speed"] <= 110, f"the film should advance about 78 days a second on any screen, not {film['speed']:.0f} ({film['fps']:.0f} animation callbacks a second)"
+    hp.evaluate(SCRUB, 100); hp.wait_for_timeout(200)
+    fl = hp.evaluate(FILM)
+    assert fl["drawn"] > 500 and fl["ahead"] == 0, f"the film should show the walks up to now and nothing after it: {fl}"
+    hp.evaluate("document.getElementById('marquee').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    mq = hp.evaluate(SPEED, "marquee")
+    assert 12 <= mq["speed"] <= 34, f"the marquee should move about 24 pixels a second on any screen, not {mq['speed']:.0f} ({mq['fps']:.0f} animation callbacks a second)"
+    hz.close()
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")

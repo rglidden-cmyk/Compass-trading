@@ -4,6 +4,42 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-10 (day): home page cost, steady speeds, quiet live regions, exposure bars
+
+- Method: Chrome CPU profile (CDP `Profiler`) with the part on screen for 4 s, main-thread busy share; 4× CPU throttle
+  for a phone (390px, DPR 2). The app pages idle at ~1%; the home page did not. At 4× the film and the hero saturate
+  the thread, so the frame rate of the whole page (an idle rAF counter) is the comparable figure there.
+- Film (`film()` in `ui/landing.js`): stroking the 39 grey walks every frame was the cost (busy 86% unthrottled at
+  390/DPR 2; 29% with them removed; the glow's `shadowBlur` and the DOM writes were ~5% each). They are now stroked
+  once into a layer canvas at the canvas's device size (redrawn when that changes) and copied each frame with
+  `drawImage` up to `ceil(X(now) · dpr)`. Source-over is associative, so the copy equals stroking them directly; a
+  pixel diff of days 100, 200 and 259 at 390 and 1440 differs only at the clip edge (19 pixels). Busy 86% → 26%;
+  page frame rate at 4× with the film on screen 16 → 54 fps. Scrubber/output/`aria-valuetext` are written only when
+  the day changes.
+- Hero field (`field()`): one `rgba()` string per character per frame (build + parse). Now 16 shades: characters are
+  bucketed by glow level, each bucket sets `fillStyle` once and each character sets `globalAlpha`. Identical picture
+  (max channel difference 5 under a seeded `Math.random`). Busy 34% → 30% (phone), 47% → 39% (1440). Tried and not
+  adopted: copying each glyph from a pre-drawn sheet with `drawImage` (canvas or `ImageBitmap` source); in this software
+  raster it was 2.5× slower than `fillText` (5.6 vs 2.2 ms a frame for 800 glyphs), and there is no GPU here to show
+  it pays off elsewhere.
+- Frame-rate independence: the film (1.3 days), marquee (0.4 px, and its 0.12 ease), the field (`t`, and ≥28 ms between
+  draws instead of every other frame) and Screening's cloud (0.0035 rad) scale their step by `dt / 16.67 ms`, capped
+  at 4 frames, with the clock reset when a loop restarts. Under a fake 144 Hz `requestAnimationFrame` the old film ran
+  183 days/s and the marquee 59 px/s; now 78 and 24.
+- Live regions: `#filmDay` (an `<output>`, so implicitly `role=status`) got a new text every frame. It and the slider
+  readouts (`#cTargetOut`, `#cLossOut`, `#luckNOut`, which repeat the slider's own value) are `aria-live="off"`;
+  `#speed` (a 700 ms tween, ~43 writes a run) is no longer live. The demo cards' polite regions (`#topList`,
+  `#repJson`, `#chalBars`, `#chain`) start `off` (marked `data-speak`) and turn `polite` on the first `pointerdown`,
+  `keydown` or `input` inside their `.mx-f` card, so the scroll-triggered auto-runs are silent. Scroll-through
+  without input: 59 live mutations → 0.
+- Overview exposure rows: class `hb pair` (was an inline `grid-template-columns: 150px 1fr 110px`); at ≤560px the
+  track moves to a second grid row spanning the card (40px → 324px at 390).
+- Tests (`test/ui_pages.py`): with a fake 144 Hz rAF, the film advances 40–110 days/s and the marquee 12–34 px/s; at
+  day 100 the film has its walks before "now" and nothing between "now" and the pick; scrolling the whole home page
+  changes no live region, and a pressed "Run" is announced; the hero canvas has lit pixels; on a phone the exposure
+  tracks are ≥200px. Run against the old site, the new checks fail (410 film-counter and 110 timer announcements).
+- Still open: the paper record is stuck at 2026-12-03 until the Alpaca secrets are renewed.
+
 ## 2026-12-10 (night): nightly polish (explanations, names, headings, fields)
 
 - Audit at 1440, 1024, 768 and 390 px of every page: no console errors, no horizontal overflow, layout shift at most

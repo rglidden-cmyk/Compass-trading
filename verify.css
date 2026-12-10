@@ -321,6 +321,14 @@ table.plain { border: 0; }
 .hb .track { position: relative; height: 14px; background: var(--bg2); border-radius: 2px; }
 .hb .track i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 2px; }
 .hb .v { text-align: right; font-family: var(--mono); color: var(--text); }
+/* Two bars in one track (Overview's exposure: the champion and the 60/40 book) and both shares after it. On a phone the
+   name and the shares share a line and the bars get the card's whole width beneath them: beside a 150px name and 110px
+   of shares they were 40px long, too short to tell 52% from 22%. */
+.hb.pair { grid-template-columns: 150px 1fr 110px; }
+@media (max-width: 560px) {
+  .hb.pair { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; padding: 4px; }
+  .hb.pair .track { grid-row: 2; grid-column: 1 / -1; }
+}
 .legend { display: flex; gap: var(--s4); flex-wrap: wrap; font-size: var(--fs-sm); color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

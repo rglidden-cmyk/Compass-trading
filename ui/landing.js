@@ -30,47 +30,58 @@ const pinProgress = (el) => { const r = el.getBoundingClientRect(); return clamp
 const viewProgress = (el) => { const r = el.getBoundingClientRect(); return clamp((vh() - r.top) / (r.height + vh())); };
 
 // ---------- 1. character field: a grid of characters lit by a slow, pointer-seeking glow ----------
+// Up to a few thousand characters, drawn about 30 times a second. The glow's colour is taken in 16 steps, so a frame
+// sets 16 colours and varies only each character's strength, instead of building and parsing a colour for every
+// character. The glow drifts at the same speed on a 60, 120 or 144 Hz screen.
 function field(cv) {
-  const ctx = cv.getContext('2d'); const S = 15;
-  let w = 0, h = 0, cells = [], t = 0, raf = 0, visible = true, px = null, py = null, cx = null, cy = null, odd = false;
+  const ctx = cv.getContext('2d'); const S = 15, LV = 16;
+  const shades = Array.from({ length: LV }, (_, L) => { const g = (L + 0.5) / LV; return `rgb(${(105 + 110 * g) | 0},${(170 + 70 * g) | 0},255)`; });
+  const lit = Array.from({ length: LV }, () => []);
+  let w = 0, h = 0, cells = [], t = 0, raf = 0, last = 0, drawn = 0, visible = true, px = null, py = null, cx = null, cy = null;
   const host = cv.parentElement;
   host.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; });
   host.addEventListener('pointerleave', () => { px = py = null; });
   const size = () => {
     const dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cells = []; for (let y = S; y < h; y += S) for (let x = S / 2; x < w; x += S) cells.push({ x, y, c: pick(), r: Math.random() });
+    cells = []; for (let y = S; y < h; y += S) for (let x = S / 2; x < w; x += S) cells.push({ x, y, c: pick(), r: Math.random(), a: 0 });
   };
-  const draw = () => {
+  const paint = (moving) => {
+    ctx.clearRect(0, 0, w, h); ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
+    const ax = w * (0.56 + 0.06 * Math.sin(t / 260)), ay = h * (0.58 + 0.06 * Math.cos(t / 320));
+    cx = cx == null ? ax : lerp(cx, px == null ? ax : ax + (px - ax) * 0.3, 0.05); cy = cy == null ? ay : lerp(cy, py == null ? ay : ay + (py - ay) * 0.3, 0.05);
+    const R = Math.max(w, h) * 0.5, spotR = R * 0.75, beamL = R * 1.7;
+    // A diagonal beam of light through the glow point, rising to the right, that sways slowly.
+    const th = -0.5 + 0.06 * Math.sin(t / 400), ux = Math.cos(th), uy = Math.sin(th), bw = h * 0.26;
+    for (const b of lit) b.length = 0;
+    for (const p of cells) {
+      const dx = p.x - cx, dy = p.y - cy, along = dx * ux + dy * uy, across = Math.abs(-dx * uy + dy * ux);
+      const beam = Math.max(0, 1 - across / bw) * Math.max(0, 1 - Math.abs(along) / beamL);
+      const spot = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy * 1.69) / spotR);
+      const g = Math.min(1, Math.max(beam, spot * 0.8));
+      if (g < 0.04) continue;
+      if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
+      p.a = g ** 1.6 * (0.35 + 0.65 * p.r);
+      lit[Math.min(LV - 1, (g * LV) | 0)].push(p);
+    }
+    for (let L = 0; L < LV; L++) {
+      if (!lit[L].length) continue;
+      ctx.fillStyle = shades[L];
+      for (const p of lit[L]) { ctx.globalAlpha = p.a; ctx.fillText(p.c, p.x, p.y); }
+    }
+    ctx.globalAlpha = 1;
+  };
+  const frame = (now) => {
     raf = 0;
     const moving = !calm() && visible && !document.hidden;
-    // Draw every other frame (about 30 fps): the glow drifts slowly, so this halves the cost with no visible loss.
-    odd = !odd;
-    if (!moving || odd || t === 0) {
-      ctx.clearRect(0, 0, w, h); ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
-      const ax = w * (0.56 + 0.06 * Math.sin(t / 260)), ay = h * (0.58 + 0.06 * Math.cos(t / 320));
-      cx = cx == null ? ax : lerp(cx, px == null ? ax : ax + (px - ax) * 0.3, 0.05); cy = cy == null ? ay : lerp(cy, py == null ? ay : ay + (py - ay) * 0.3, 0.05);
-      const R = Math.max(w, h) * 0.5;
-      // A diagonal beam of light through the glow point, rising to the right, that sways slowly.
-      const th = -0.5 + 0.06 * Math.sin(t / 400), ux = Math.cos(th), uy = Math.sin(th), bw = h * 0.26;
-      for (const p of cells) {
-        const dx = p.x - cx, dy = p.y - cy, along = dx * ux + dy * uy, across = Math.abs(-dx * uy + dy * ux);
-        const beam = Math.max(0, 1 - across / bw) * Math.max(0, 1 - Math.abs(along) / (R * 1.7));
-        const spot = Math.max(0, 1 - Math.hypot(dx, dy * 1.3) / (R * 0.75));
-        const g = Math.min(1, Math.max(beam, spot * 0.8));
-        if (g < 0.04) continue;
-        if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
-        const a = g ** 1.6 * (0.35 + 0.65 * p.r);
-        ctx.fillStyle = `rgba(${(105 + 110 * g) | 0},${(170 + 70 * g) | 0},255,${a.toFixed(3)})`;
-        ctx.fillText(p.c, p.x, p.y);
-      }
-    }
-    t++;
-    if (moving) raf = requestAnimationFrame(draw);
+    if (moving && last) t += Math.min(4, (now - last) / (1000 / 60)); // t counts 60 Hz frames, whatever the screen's rate
+    last = moving ? now : 0;
+    if (!moving || !drawn || now - drawn >= 28) { drawn = moving ? now : 0; paint(moving); }
+    if (moving) raf = requestAnimationFrame(frame);
   };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  size(); draw();
-  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); kick(); }, 120); });
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  size(); frame(performance.now());
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); drawn = 0; kick(); }, 120); });
   onView(cv, (v) => { visible = v; if (v) kick(); });
   document.addEventListener('visibilitychange', kick);
   document.addEventListener('compass:settings', kick);
@@ -262,22 +273,27 @@ function film(cv, scrub, out) {
   const after = paths[(best + 7) % N]; // after the pick the same strategy keeps its zero edge: its later path is just more noise
   const flat = paths.flat(), lo = Math.min(...flat), hi = Math.max(...flat);
   const ctx = cv.getContext('2d');
-  let pos = calm() ? T - 1 : 0, raf = 0, visible = false, paused = false, hold = 0;
+  // The 39 grey walks never change, and stroking them every frame was most of the film's cost. They are drawn once, in
+  // full, on a layer the canvas's size, and each frame copies that layer up to the "now" line.
+  const layer = document.createElement('canvas'), lc = layer.getContext('2d');
+  let pos = calm() ? T - 1 : 0, raf = 0, last = 0, visible = false, paused = false, hold = 0, day = -1;
   const draw = () => {
-    const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     const X = (i) => 36 + (i / (T - 1)) * (w - 72), Y = (v) => h - 44 - ((v - lo) / (hi - lo)) * (h - 104);
+    if (layer.width !== W || layer.height !== H) {
+      layer.width = W; layer.height = H;
+      lc.setTransform(dpr, 0, 0, dpr, 0, 0); lc.strokeStyle = 'rgba(170,175,200,.16)'; lc.lineWidth = 1;
+      paths.forEach((p, k) => { if (k === best) return; lc.beginPath(); for (let i = 0; i <= cut; i++) lc[i ? 'lineTo' : 'moveTo'](X(i), Y(p[i])); lc.stroke(); });
+    }
     const shown = Math.round(pos) + 1;
     ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
     // where the backtest ends and the luckiest is picked
     ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(cut), 44); ctx.lineTo(X(cut), h - 30); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillText('PICKED', X(cut), h - 14);
-    paths.forEach((p, k) => {
-      if (k === best) return;
-      ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(p[i]));
-      ctx.strokeStyle = 'rgba(170,175,200,.16)'; ctx.lineWidth = 1; ctx.stroke();
-    });
+    const upto = shown > cut + 1 ? W : Math.min(W, Math.ceil(X(shown - 1) * dpr));
+    if (shown > 1) ctx.drawImage(layer, 0, 0, upto, H, 0, 0, upto / dpr, h);
     const b = paths[best];
     ctx.beginPath(); for (let i = 0; i < Math.min(shown, cut + 1); i++) ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(b[i]));
     ctx.strokeStyle = '#B5E0FF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(130,203,255,.9)'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
@@ -291,19 +307,23 @@ function film(cv, scrub, out) {
     ctx.fillStyle = '#FF9367'; ctx.fillText('NOW', clamp(nx, 30, w - 30), 38);
     ctx.font = '12px "Geist Mono", ui-monospace, monospace'; ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.fillText(shown > cut + 1 ? 'NEW DATA: THE EDGE WAS LUCK' : 'IN THE BACKTEST: LOOKS LIKE SKILL', w / 2, 20);
-    scrub.value = String(Math.round(pos));
-    const day = Math.round(pos);
-    out.textContent = `Day ${day}`;
-    scrub.setAttribute('aria-valuetext', `Day ${day} of ${T - 1}, ${day > cut ? 'after the pick: new data' : 'inside the backtest'}`);
+    if (Math.round(pos) !== day) {
+      day = Math.round(pos);
+      scrub.value = String(day);
+      out.textContent = `Day ${day}`;
+      scrub.setAttribute('aria-valuetext', `Day ${day} of ${T - 1}, ${day > cut ? 'after the pick: new data' : 'inside the backtest'}`);
+    }
   };
-  const tick = () => {
+  // 1.3 days per 60 Hz frame (about 80 a second), measured in time, so the film runs at one speed on any screen.
+  const tick = (now) => {
     raf = 0;
-    if (calm() || paused || !visible || document.hidden) { draw(); return; }
+    if (calm() || paused || !visible || document.hidden) { last = 0; draw(); return; }
+    const k = last ? Math.min(4, (now - last) / (1000 / 60)) : 1; last = now;
     if (pos >= T - 1) { if (!hold) hold = performance.now(); if (performance.now() - hold > 2600) { pos = 0; hold = 0; } }
-    else pos = Math.min(T - 1, pos + 1.3);
+    else pos = Math.min(T - 1, pos + 1.3 * k);
     draw(); raf = requestAnimationFrame(tick);
   };
-  const kick = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
+  const kick = () => { cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick); };
   onView(cv, (v) => { visible = v; kick(); }, { threshold: 0.25 });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 100); });
   scrub.addEventListener('input', () => { pos = Number(scrub.value); hold = 0; if (!paused) api.setPaused(true); draw(); });
@@ -604,17 +624,20 @@ accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => 
   const view = $('.mx-mq-view'), track = $('#mqTrack'), box = $('#marquee'), pauseBtn = $('#mqPause');
   const originals = $$('.mx-q', track);
   originals.forEach((f) => { const c = f.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.inert = true; track.append(c); });
-  let pos = 0, goal = null, raf = 0, visible = false, held = false, userPaused = false;
+  let pos = 0, goal = null, raf = 0, last = 0, visible = false, held = false, userPaused = false;
   const setW = () => originals.at(-1).offsetLeft + originals.at(-1).offsetWidth + 16 - originals[0].offsetLeft;
   const stepW = () => originals[0].offsetWidth + 16;
-  const frame = () => {
+  // Speeds are per 60 Hz frame, scaled by the time since the last frame: 24 pixels a second on any screen.
+  const frame = (now) => {
     raf = 0; const W = setW();
-    if (goal != null) { pos += (goal - pos) * 0.12; if (Math.abs(goal - pos) < 0.5) { pos = goal; goal = null; } }
-    else if (!calm() && !held && !userPaused) pos += 0.4;
+    const k = last ? Math.min(4, (now - last) / (1000 / 60)) : 1; last = now;
+    if (goal != null) { pos += (goal - pos) * (1 - 0.88 ** k); if (Math.abs(goal - pos) < 0.5) { pos = goal; goal = null; } }
+    else if (!calm() && !held && !userPaused) pos += 0.4 * k;
     if (pos >= W) { pos -= W; if (goal != null) goal -= W; }
     if (pos < 0) { pos += W; if (goal != null) goal += W; }
     track.style.transform = `translate3d(${(-pos).toFixed(1)}px,0,0)`;
     if (visible && !document.hidden && (goal != null || (!calm() && !held && !userPaused))) raf = requestAnimationFrame(frame);
+    else last = 0;
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
   const nudge = (d) => { const s = stepW(); goal = (Math.round((goal ?? pos) / s) + d) * s; kick(); };
@@ -792,6 +815,14 @@ const drawChain = async () => {
 $('#chainAdd').addEventListener('click', () => { const last = chain.at(-1)[0], d = new Date(last); d.setDate(d.getDate() + (d.getDay() === 5 ? 3 : 1)); chain.push([d.toISOString().slice(0, 10), `${Math.random() < 0.5 ? '−' : '+'}${(Math.random() * 0.8).toFixed(2)}%`]); if (chain.length > 7) chain.splice(0, 1); drawChain(); });
 $('#chainTamper').addEventListener('click', (e) => { tampered = !tampered; e.currentTarget.textContent = tampered ? 'Undo the edit' : 'Edit day 2'; drawChain(); });
 drawChain();
+// The cards fill themselves in as they come into view, and a screen reader should not read out what nobody asked for
+// (scrolling past them made about sixty announcements). So each card's live regions start silent and speak from the
+// first press, key or slider move inside that card.
+$$('.mx-f [aria-live="polite"]').forEach((el) => { el.setAttribute('aria-live', 'off'); el.dataset.speak = ''; });
+$$('.mx-f').forEach((card) => {
+  const speak = () => card.querySelectorAll('[data-speak]').forEach((el) => el.setAttribute('aria-live', 'polite'));
+  ['pointerdown', 'keydown', 'input'].forEach((t) => card.addEventListener(t, speak, { passive: true }));
+});
 // Defer the heavier engine cards until they come into view.
 if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); const bo = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { bo.disconnect(); if (!$('#topList li.sum') && !$('#runBatch').disabled) $('#runBatch').click(); } }, { threshold: 0.4 }); bo.observe($('#runBatch').closest('article')); } else { chal(); showReport('honest'); }
 
