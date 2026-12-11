@@ -60,10 +60,10 @@
             </div>
             <form id="metaForm" class="meta" autocomplete="off">
               <label>Name <input name="name" placeholder="My strategy" maxlength="80" /></label>
-              <label title="Every version you backtested, including the ones you threw away. This drives the luck correction.">Versions tried <input name="trials" type="number" min="1" step="1" value="1" /></label>
-              <label title="The first date you did NOT use to choose settings.">Stopped tuning on <input name="holdoutStart" type="date" /></label>
-              <label title="How many times the account is traded per year, e.g. 5.">Turnover / year <input name="turnoverPerYear" type="number" min="0" step="0.1" placeholder="optional" /></label>
-              <label title="Only for trade logs: the starting balance used to turn profits into returns.">Account size (trade logs) <input name="accountSize" type="number" min="1" step="1" placeholder="100000" /></label>
+              <div class="fld"><label for="mTrials">Versions tried</label><button type="button" class="i-tip" data-tip="Every version you backtested, including the ones you threw away. This drives the luck correction." aria-label="About “Versions tried”. Every version you backtested, including the ones you threw away. This drives the luck correction.">i</button><input id="mTrials" name="trials" type="number" min="1" step="1" value="1" /></div>
+              <div class="fld"><label for="mHoldout">Stopped tuning on</label><button type="button" class="i-tip" data-tip="The first date you did NOT use to choose settings." aria-label="About “Stopped tuning on”. The first date you did NOT use to choose settings.">i</button><input id="mHoldout" name="holdoutStart" type="date" /></div>
+              <div class="fld"><label for="mTurnover">Turnover / year</label><button type="button" class="i-tip" data-tip="How many times the account is traded per year, e.g. 5." aria-label="About “Turnover / year”. How many times the account is traded per year, e.g. 5.">i</button><input id="mTurnover" name="turnoverPerYear" type="number" min="0" step="0.1" placeholder="optional" /></div>
+              <div class="fld"><label for="mAccount">Account size (trade logs)</label><button type="button" class="i-tip" data-tip="Only for trade logs: the starting balance used to turn profits into returns." aria-label="About “Account size (trade logs)”. Only for trade logs: the starting balance used to turn profits into returns.">i</button><input id="mAccount" name="accountSize" type="number" min="1" step="1" placeholder="100000" /></div>
               <label class="chk"><input name="live" type="checkbox" /> Live or forward-tracked</label>
               <details class="rules">
                 <summary>Prop-firm challenge rules <span class="muted">(defaults: 10% target, 5% daily loss, 10% max loss, 30 days)</span></summary>
@@ -73,7 +73,7 @@
                   <label>Max total loss % <input name="cLoss" type="number" min="0.1" max="100" step="0.1" value="10" /></label>
                   <label>Trading days <input name="cDays" type="number" min="1" max="500" step="1" value="30" /></label>
                   <label>Loss limit <select name="cDrawdown"><option value="static">From the starting balance</option><option value="trailing">Trailing the high point</option></select></label>
-                  <label title="Optional: no single day may make more than this share of the profit.">Consistency rule % <input name="cConsistency" type="number" min="1" max="100" step="1" placeholder="none" /></label>
+                  <div class="fld"><label for="mConsistency">Consistency rule %</label><button type="button" class="i-tip" data-tip="Optional: no single day may make more than this share of the profit." aria-label="About “Consistency rule %”. Optional: no single day may make more than this share of the profit.">i</button><input id="mConsistency" name="cConsistency" type="number" min="1" max="100" step="1" placeholder="none" /></div>
                 </div>
               </details>
             </form>
@@ -142,8 +142,8 @@
             <label>Min Deflated Sharpe % <input name="minDsr" type="number" min="0" max="100" step="1" value="80" /></label>
             <label>Max drawdown % <input name="maxDrawdown" type="number" min="1" max="100" step="1" value="35" /></label>
             <label>Max overfitting % <input name="maxPbo" type="number" min="0" max="100" step="1" value="40" /></label>
-            <label title="Applied to every strategy unless its file says otherwise.">Versions tried (each) <input name="trials" type="number" min="1" step="1" value="10" /></label>
-            <label title="For trade-log files: the starting balance used to turn profits into returns.">Account size (trade logs) <input name="accountSize" type="number" min="1" step="1" placeholder="100000" /></label>
+            <div class="fld"><label for="bTrials">Versions tried (each)</label><button type="button" class="i-tip" data-tip="Applied to every strategy unless its file says otherwise." aria-label="About “Versions tried (each)”. Applied to every strategy unless its file says otherwise.">i</button><input id="bTrials" name="trials" type="number" min="1" step="1" value="10" /></div>
+            <div class="fld"><label for="bAccount">Account size (trade logs)</label><button type="button" class="i-tip" data-tip="For trade-log files: the starting balance used to turn profits into returns." aria-label="About “Account size (trade logs)”. For trade-log files: the starting balance used to turn profits into returns.">i</button><input id="bAccount" name="accountSize" type="number" min="1" step="1" placeholder="100000" /></div>
           </form>
           <div class="drop" id="drop2">
             <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>

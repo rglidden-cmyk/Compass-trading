@@ -561,6 +561,53 @@ with sync_playwright() as p:
         assert lo <= lift60[k] <= hi and 0.7 <= lift144[k] / lift60[k] <= 1.4, f"a card should lift and settle as fast at 144 Hz as at 60 Hz ({k}, ms): {lift60} / {lift144}"
     hz.close()
 
+    # On a phone (a touch screen: no hover, so no tilt):
+    # - a results card's arrival light runs around its edge, and the card keeps its size while it runs. Without the tilt
+    #   the light's two layers once sat in the card's column: each card grew by a line and shrank back, which moved the
+    #   page (0.18 of layout shift), and the light showed as a blur outside the cards;
+    # - "How it works" shows all four samples (the fourth was hidden past the edge of a row that scrolled sideways);
+    # - Screening's field explanations and the header's prices chip open with a tap (a title shows on hover only), and
+    #   each field keeps its own name.
+    tc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    tc.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+    tp = tc.new_page(); tp.on("pageerror", lambda e: errors.append(str(e)))
+    tp.goto(BASE + "/", wait_until="networkidle"); wait(tp, "window.__landingReady === true")
+    assert tp.evaluate("matchMedia('(pointer: coarse)').matches"), "the phone should have a touch pointer"
+    tp.evaluate(RIMS)
+    tp.evaluate("document.getElementById('cases').scrollIntoView({ block: 'start', behavior: 'instant' })")
+    cls0 = tp.evaluate("window.__cls")
+    runs = tp.evaluate("""(async () => { const cards = [...document.querySelectorAll('#cases .mx-case')], seen = cards.map(() => new Set()), pos = new Set();
+      for (let i = 0; i < 50; i++) { cards.forEach((c, k) => seen[k].add(c.offsetHeight)); document.querySelectorAll('#cases .rim-run').forEach((r) => pos.add(getComputedStyle(r).position));
+        await new Promise((r) => setTimeout(r, 50)); } return { heights: seen.map((s) => [...s]), pos: [...pos] }; })()""")
+    lit = tp.evaluate("[window.__rim.seen, window.__rim.at.size]")
+    assert lit[0] > 0 and lit[1] >= 10, f"on a phone a results card's arrival light should run along its edge (lights, places): {lit}"
+    assert runs["pos"] == ["absolute"] and all(len(h) == 1 for h in runs["heights"]), f"a card should keep its size while its light runs on a phone: {runs}"
+    shift = tp.evaluate("window.__cls") - cls0
+    assert shift < 0.005, f"the results cards moved the page by {shift:.3f} as they arrived on a phone"
+    tp.evaluate("document.getElementById('howPick').scrollIntoView({ block: 'center', behavior: 'instant' })"); tp.wait_for_timeout(300)
+    pick = tp.evaluate("""(() => { const p = document.getElementById('howPick'), r = p.getBoundingClientRect(), bs = [...p.querySelectorAll('button')];
+      return { n: bs.length, over: p.scrollWidth - p.clientWidth, low: Math.min(...bs.map((b) => b.getBoundingClientRect().height)),
+        out: bs.filter((b) => { const q = b.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1 || q.right > innerWidth; }).map((b) => b.textContent) }; })()""")
+    assert pick["n"] == 4 and pick["over"] <= 0 and not pick["out"] and pick["low"] >= 32, f"all four samples should show on a phone, each easy to tap: {pick}"
+    tp.locator("#howPick [data-s='martingale']").tap()
+    wait(tp, "document.querySelector(\"#howPick [data-s='martingale']\").getAttribute('aria-pressed') === 'true'", 5000)
+    tp.goto(BASE + "/screen.html", wait_until="networkidle"); wait(tp, "window.__verifyReady === true || window.__pageReady === true")
+    assert not tp.query_selector_all(".meta [title]"), "a field's explanation should not live in a title, which a touch screen never shows"
+    assert tp.evaluate("document.querySelectorAll('.meta .fld .i-tip[data-tip]').length") == 7, "each explained field on Screening should have its i"
+    assert tp.get_by_role("spinbutton", name="Versions tried", exact=True).count() == 1, "a field should keep its own name, without its explanation"
+    tp.evaluate("document.getElementById('mTrials').scrollIntoView({ block: 'center', behavior: 'instant' })"); tp.wait_for_timeout(200)
+    tp.locator(".fld:has(#mTrials) .i-tip").tap(); tp.wait_for_timeout(200)
+    tip = tp.evaluate("(() => { const t = document.getElementById('tipbox'), r = t.getBoundingClientRect(); return { open: !t.hidden, text: t.textContent, inside: r.left >= 0 && r.right <= innerWidth }; })()")
+    assert tip["open"] and tip["text"].startswith("Every version you backtested") and tip["inside"], f"a tap on a field's i should open its explanation on screen: {tip}"
+    tp.goto(BASE + "/lab.html", wait_until="networkidle"); wait(tp, "window.__pageReady === true")
+    wait(tp, "document.querySelector('#dataChip b').textContent !== '…'")
+    chip = tp.get_by_role("button", name="Live prices off", exact=True)
+    assert chip.count() == 1, "the prices chip should be a button named for what it shows, even where only its dot shows"
+    chip.tap(); tp.wait_for_timeout(200)
+    tip = tp.evaluate("(() => { const t = document.getElementById('tipbox'); return { open: !t.hidden, text: t.textContent }; })()")
+    assert tip["open"] and tip["text"].startswith("No market data on this site") and ".env" not in tip["text"], f"a tap on the prices chip should explain it in the site's own words: {tip}"
+    tc.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

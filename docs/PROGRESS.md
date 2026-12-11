@@ -4,6 +4,32 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-11 (night): touch screens
+
+- Audit at 1440×900, 1024×768, 768×1024 and 390×844 (phone emulation: touch, `pointer: coarse`), scrolling in
+  viewport steps. There were no console errors, no sideways scroll, no broken links, and keyboard focus was never
+  hidden under the header once smooth scrolling settled. Layout shift on the home page: 0.0012 at 1440, 0.19 at 390.
+- The 390 shift came from the arrival light (2026-12-10). `tilt()` returns early unless `(pointer: fine)`, so the
+  JS-built `.mx-case` cards never get `.t3d`, while `revealIn` still calls `rimRun` on them. The light's styles were
+  scoped to `.t3d >`, so its two `<i>` layers fell back to `.mx-case > * { position: relative }`: two flex items in a
+  column with a 10 px gap, so the card grew 20 px for about 1.1 s. Their 340 and 600 px gradient discs were not
+  clipped either. The fix scopes the rules to `:is(.t3d, .mx-case) >` and sets `.mx-case { position: relative }`.
+  Shift at 390 is now 0.
+- `#howPick` at ≤520 px is a 2×2 grid with the SIMULATED label across the top, so the row no longer scrolls with a
+  hidden scroll bar; buttons are 36 px.
+- Screening: the seven `label[title]` fields are now `.fld` wrappers (`label[for]`, `button.i-tip[data-tip]`, input
+  with an id), using the shared `tips()` bubble. The input's accessible name stays the label text; `FormData` and
+  `fillMetaForm` read by name, so the script is unchanged.
+- `#dataChip` is a `button[data-tip]`, and `fillStatus` sets its `aria-label` ("Live prices off" or "Market data
+  <provider>"), because at ≤520 px only the dot renders. The tip uses the site's own sentence, not `ms.reason` (the
+  API's note names `.env`). `api/` is unchanged.
+- Test: one phone block in `test/ui_pages.py`. It checks each card's `offsetHeight` sampled every 50 ms through the
+  light, the light's layers are absolute, the layout shift while the cards arrive is under 0.005, all four samples
+  are inside the picker and at least 32 px tall, no `.meta [title]`, 7 field tips, and the field's name is exact.
+  It also taps a field's "i" and the chip and checks both bubbles. On the old code it fails at the first check
+  (heights 364 → 384).
+- Still open: the Alpaca secrets for the paper record (see 2026-12-10).
+
 ## 2026-12-10 (evening): equal rule weights (A-005), cards on a spring, dependable page fades
 
 - A-005 (rule weights) was pre-registered in `docs/research/EXPERIMENTS.md` (commit `58ddbd9`) before any run, then
