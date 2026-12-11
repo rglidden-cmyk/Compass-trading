@@ -2,6 +2,16 @@
 
 Notable changes, newest first.
 
+## 2026-12-11
+
+### Site: phones and touch screens get what a mouse gets
+
+- **On a phone, the results cards no longer jump as they arrive.** Last night's arrival light was styled only for cards that lean under a pointer, and a phone has no pointer to lean them. On a phone, each of the six results cards on the home page ("Tested on our own algorithm first" and "The textbook rules, checked") grew by a line while its light ran and then shrank back, moving everything below it. Scrolling through the whole page on a phone added up to 0.18 of layout shift, the browser's measure of content moving on its own. The light also showed as a large blur beside the cards instead of running along their edge. It now runs around the card's edge as it does on a computer, and the page holds still: the shift is 0.
+- **"How it works" shows all four samples on a phone.** The samples sat in one row that scrolled sideways with no scroll bar, so "Martingale" was hidden past the edge of the screen. On a phone they now sit in two rows of two under their "Simulated" label, and each button is 36 pixels tall, so it is easy to tap.
+- **Screening's fields explain themselves on any screen.** What "Versions tried", "Stopped tuning on", "Turnover / year", "Account size" and "Consistency rule" mean was kept in a pop-up that only a mouse can show, so on a phone or tablet, or from the keyboard, the fields had no explanation. Each now has an "i" beside its name, as on Overview. It opens on hover, on a tap or from the keyboard, and a screen reader still hears just the field's name.
+- **The prices chip in the header explains itself on a tap.** On a phone the chip shows only an orange dot, and its explanation was also kept in a mouse-only pop-up. It is now a button, so a tap, the keyboard or a pointer opens it. It explains in plain words that this site has no market data and never invents prices. Before, it showed the server's note about keys and its settings file.
+- A browser test on an emulated phone covers each of these, and fails on the previous version.
+
 ## 2026-12-10
 
 ### Algorithm and research: the same share for each rule (experiment A-005)

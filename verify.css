@@ -94,6 +94,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
 .status-chip { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r2); font: 500 var(--fs-xs) var(--mono); color: var(--muted); white-space: nowrap; background: var(--bg2); }
 .status-chip b { color: var(--text2); font-weight: 500; }
+button.status-chip { cursor: help; }
+button.status-chip:hover { color: var(--text); border-color: var(--line2); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--neu); flex: none; display: inline-block; }
 .dot.on { background: var(--pos); box-shadow: 0 0 0 3px var(--pos-soft); }
 .dot.off { background: var(--warn); }
@@ -375,6 +377,9 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--s3); margin: var(--s3) 0; }
 .meta label { display: grid; gap: 4px; }
 .meta .chk { display: flex; align-items: center; gap: 6px; align-self: end; padding-bottom: 6px; }
+/* a field with an explanation: its name and its "i" share the first line, the input takes the next */
+.meta .fld { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.meta .fld > :is(input, select) { flex: 1 0 100%; }
 .meta .chk input { min-height: 0; accent-color: var(--blue); }
 .rules { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: var(--r2); padding: 8px var(--s3); background: var(--bg2); }
 .rules summary { cursor: pointer; color: var(--text2); font-size: var(--fs-md); display: block; padding: 6px 0; min-height: 28px; }
@@ -611,12 +616,12 @@ thead th { background: #111216; letter-spacing: .12em; }
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 /* a card's arrival: a light runs once around its edge, its glow spilling onto the card face. The script adds these two
    layers for the run and removes them after it, and only moves (transform) and fades (opacity) them, so nothing is
-   repainted while the light runs. */
-.t3d > :is(.rim-run, .rim-glow) { position: absolute; border-radius: inherit; pointer-events: none; opacity: 0; overflow: hidden; }
-.t3d > .rim-run { inset: -1px; padding: 1.5px; z-index: 2;
+   repainted while the light runs. A case card on a touch screen has no tilt (and so no .t3d), and runs the light too. */
+:is(.t3d, .mx-case) > :is(.rim-run, .rim-glow) { position: absolute; border-radius: inherit; pointer-events: none; opacity: 0; overflow: hidden; }
+:is(.t3d, .mx-case) > .rim-run { inset: -1px; padding: 1.5px; z-index: 2;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.t3d > .rim-glow { inset: 0; z-index: 0; }
+:is(.t3d, .mx-case) > .rim-glow { inset: 0; z-index: 0; }
 :is(.rim-run, .rim-glow) b { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform; }
 .rim-run b { width: 340px; height: 340px; margin: -170px 0 0 -170px; background: radial-gradient(closest-side, #fff, rgba(190,228,255,.7) 28%, rgba(159,215,255,.14) 62%, transparent); }
 .rim-glow b { width: 600px; height: 600px; margin: -300px 0 0 -300px; background: radial-gradient(closest-side, rgba(159,215,255,.2), rgba(159,215,255,.06) 40%, transparent 62%); }
@@ -936,7 +941,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 /* 9 + 11. numbers from the records */
 .mx-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 56px; }
 .mx-bench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 56px; max-width: 1040px; }
-.mx-case { border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 28px; background: var(--card-grad), #07070a; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mx-case { position: relative; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 28px; background: var(--card-grad), #07070a; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .mx-case > * { position: relative; z-index: 1; }
 .mx-case .v { font: 300 clamp(3rem, 6vw, 5rem)/1 var(--sans); letter-spacing: -.05em; color: #fff; margin-top: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mx-case .v span[aria-hidden] { display: inline-block; }
@@ -1563,10 +1568,11 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
   .mx-how-sub { display: none; }
   .mx-how-body { height: calc(100svh - var(--nav-h) - 150px); }
 }
+/* On a phone the four samples sit in two rows of two under their label, so none is hidden past the edge */
 @media (max-width: 520px) {
-  .mx-how-pick { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; padding: 0 2px 4px; }
-  .mx-how-pick::-webkit-scrollbar { display: none; }
-  .mx-how-pick button { flex: none; }
+  .mx-how-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 360px; margin-inline: auto; }
+  .mx-how-pick .sim { grid-column: 1 / -1; justify-self: center; margin: 0; }
+  .mx-how-pick button { height: 36px; padding: 0 8px; }
 }
 @media (min-width: 1101px) and (max-height: 780px) {
   .mx-call li { padding: 10px 12px; }

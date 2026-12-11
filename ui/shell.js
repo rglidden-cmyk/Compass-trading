@@ -35,7 +35,7 @@ function header(active) {
     <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}</a>`).join('')}</nav>
     <div class="top-right">
       <span class="hdg" id="hdg" aria-hidden="true" title="Heading: how far down the page you are"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path class="tk" d="M10 1.5v2.2M18.5 10h-2.2M10 18.5v-2.2M1.5 10h2.2"/><g class="nd"><path class="n" d="M10 4.2 11.6 10H8.4Z"/><path class="s" d="M10 15.8 8.4 10h3.2Z"/></g></svg><b>000°</b></span>
-      <span class="status-chip data" id="dataChip" title="Market data connection on this server"><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span><span class="lbl-s">Data</span> <b>…</b></span>
+      <button type="button" class="status-chip data" id="dataChip" aria-label="Market data" data-tip="Checking for market data on this server."><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span><span class="lbl-s">Data</span> <b>…</b></button>
       <span class="status-chip sync" id="syncChip" title="Latest day in the forward paper record (published on GitHub)">Paper record <b>…</b></span>
       <button type="button" class="iconbtn search-btn" id="palBtn" title="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
       <div class="pop-wrap"><button type="button" class="iconbtn" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="setPop">${ICON.gear}</button><div class="pop" id="setPop" hidden></div></div>
@@ -67,7 +67,11 @@ async function fillStatus() {
     chip.querySelector('.lbl').textContent = ms.connected ? 'Market data' : 'Live prices';
     chip.querySelector('.lbl-s').textContent = ms.connected ? 'Data' : 'Prices';
     chip.querySelector('b').textContent = ms.connected ? (ms.provider || 'connected') : 'off';
-    chip.title = ms.connected ? `Market data from ${ms.provider} (${ms.feed || 'daily bars'}).` : (ms.reason || 'No market data on this site. Pages say so instead of inventing prices; run Compass on your own machine with a data key for live prices.');
+    // A button, so its explanation opens on a tap or from the keyboard as well as on hover (a title shows on hover only).
+    // On a phone only the dot shows, so the name is set here. Visitors get the site's own words, not the server's note
+    // about keys.
+    chip.setAttribute('aria-label', ms.connected ? `Market data ${ms.provider || 'connected'}` : 'Live prices off');
+    chip.dataset.tip = ms.connected ? `Market data from ${ms.provider} (${ms.feed || 'daily bars'}).` : 'No market data on this site. Pages say so instead of inventing prices; run Compass on your own machine with a data key for live prices.';
   }
   const last = rec.paper?.entries?.at(-1)?.date;
   const s = $('#syncChip'); if (s) s.querySelector('b').textContent = last || 'none';
