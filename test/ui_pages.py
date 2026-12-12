@@ -608,6 +608,110 @@ with sync_playwright() as p:
     assert tip["open"] and tip["text"].startswith("No market data on this site") and ".env" not in tip["text"], f"a tap on the prices chip should explain it in the site's own words: {tip}"
     tc.close()
 
+    # Touch screens, part two: what you read with a finger.
+    # - Backtest's charts and Screening's growth chart show a date's values on a tap or a sideways slide of a finger,
+    #   and the reading stays once it lifts, so Backtest's other charts can be scrolled to at the same date. A swipe up
+    #   or down still scrolls and leaves the reading as it was; a tap elsewhere clears it. Before, Backtest's charts
+    #   took the slide for a scroll and showed nothing, and Screening's reading cleared as soon as the finger lifted.
+    #   Their hints, and Evidence's and Screening's "click" hints, say what to do on a touch screen.
+    # - Screening's outcome cloud keeps turning after a swipe across it (it stopped for good once a swipe became a
+    #   scroll, waiting for a lift that never came).
+    # - Names in tables answer a tap anywhere in their cell, and a card's link, the legal links, the GitHub address and
+    #   the evidence links 12 px above and below their text.
+    # - Evidence's section bar fades where more links continue, instead of cutting a name off at the screen's edge.
+    # And on a wide screen, notes and readings stop at about 100 characters a line (they ran to 140).
+    gc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    g = gc.new_page(); g.on("pageerror", lambda e: errors.append(str(e))); cdp = gc.new_cdp_session(g)
+    def finger(sel, fx=0.3, dx=0, dy=0, steps=12):
+        r = g.evaluate(f"(() => {{ const r = document.querySelector({sel!r}).getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})()")
+        x, y = r[0] + r[2] * fx, r[1] + r[3] * 0.5
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        for k in range(1, steps + 1):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * k / steps, "y": y + dy * k / steps}]}); g.wait_for_timeout(16)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); g.wait_for_timeout(300)
+    DATES = "[...document.querySelectorAll('.chart-legend')].map((l) => { const t = (l.querySelector('span:first-child b') || {}).textContent || ''; return /^\\d{4}-\\d{2}-\\d{2}$/.test(t) ? t : null; })"
+    g.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(g, "window.__pageReady === true")
+    g.locator("#emptyRun").tap(); wait(g, "document.querySelectorAll('.chart-legend').length >= 3", 60000); g.wait_for_timeout(500)
+    hint = g.evaluate("[...document.querySelectorAll('.card-h .small-note')].map((s) => s.textContent).join(' | ')")
+    assert "Tap or slide along any chart" in hint and "Hover" not in hint, f"Backtest's chart hint should say what to do with a finger: {hint}"
+    g.evaluate("document.getElementById('cEq').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(300)
+    rest = g.evaluate(DATES)
+    finger("#cEq svg", 0.3, dx=120)
+    slid = g.evaluate(DATES)
+    assert all(d is None for d in rest) and slid[0] and len(set(slid)) == 1, f"a finger sliding along a Backtest chart should show one date in every chart, and keep it once it lifts: {rest} -> {slid}"
+    y0 = g.evaluate("scrollY"); finger("#cEq svg", 0.6, dy=-220)
+    assert g.evaluate("scrollY") > y0 + 60 and g.evaluate(DATES) == slid, f"a swipe up a chart should scroll the page and keep the reading: {y0} -> {g.evaluate('scrollY')}, {g.evaluate(DATES)}"
+    g.locator("h1").tap(); g.wait_for_timeout(200)
+    assert all(d is None for d in g.evaluate(DATES)), "a tap outside the charts should put them back at rest"
+    g.goto(BASE + "/screen.html", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.locator("button.chip[data-sample=honest]").tap(); wait(g, "!!document.querySelector('.growth svg')", 30000)
+    g.evaluate("document.querySelector('.growth svg').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(300)
+    assert g.text_content(".g-read") == "Tap or slide along the chart", f"Screening's chart hint should say what to do with a finger: {g.text_content('.g-read')}"
+    finger(".growth svg", 0.4, dx=100)
+    read = g.text_content(".g-read")
+    assert read[:4].isdigit() and "Strategy" in read, f"Screening's growth chart should keep its reading once the finger lifts: {read!r}"
+    SIG = "(() => { const d = document.getElementById('cloud').toDataURL(); let h = 0; for (let i = 0; i < d.length; i += 5) h = (h * 31 + d.charCodeAt(i)) | 0; return h; })()"
+    g.evaluate("document.getElementById('cloud').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(400)
+    finger("#cloud", 0.5, dy=-150); g.wait_for_timeout(150)
+    s1 = g.evaluate(SIG); g.wait_for_timeout(600); s2 = g.evaluate(SIG)
+    assert s1 != s2, "the outcome cloud should keep turning after a swipe across it"
+    g.evaluate("document.getElementById('cloud').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(300)
+    chk = g.evaluate("(() => { const l = document.querySelector('.meta .chk'), i = l.querySelector('input'); return [l.getBoundingClientRect().height, i.getBoundingClientRect().width]; })()")
+    assert chk[0] >= 32 and chk[1] >= 18, f"the 'Live or forward-tracked' box should be easy to tap: {chk}"
+    # A link answers a tap at points around it; `cell` also tries the far end of its table cell.
+    REACH = """([sel, dy, cell]) => [...document.querySelectorAll(sel)].map((a) => { a.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = a.getBoundingClientRect(), y = r.top + r.height / 2, x = r.left + Math.min(8, r.width / 2);
+      const hit = (px, py) => { const e = document.elementFromPoint(px, py); return !!e && (e === a || a.contains(e)); };
+      const out = [hit(x, y - dy), hit(x, y + dy)]; if (cell) { const c = a.closest('td').getBoundingClientRect(); out.push(hit(c.right - 4, y)); }
+      return { t: a.textContent.trim().slice(0, 20), h: Math.round(r.height), ok: out.every(Boolean), out }; })"""
+    def reach(sel, dy, cell=False):
+        rows = g.evaluate(REACH, [sel, dy, cell]); bad = [x for x in rows if not x["ok"]]
+        assert rows and not bad, f"on a phone these should answer a tap around them ({sel}): {bad or rows}"
+    g.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(g, "window.__pageReady === true")
+    MASK = "(() => { const r = document.querySelector('#evToc .ev-toc-in'), s = getComputedStyle(r); return { l: r.classList.contains('more-l'), r: r.classList.contains('more-r'), mask: (s.maskImage || s.webkitMaskImage) !== 'none', over: r.scrollWidth > r.clientWidth }; })()"
+    top = g.evaluate(MASK)
+    assert top == {"l": False, "r": True, "mask": True, "over": True}, f"at the start, Evidence's section bar should fade only on the right: {top}"
+    g.evaluate("document.getElementById('zoo').scrollIntoView({ block: 'start', behavior: 'instant' })"); g.wait_for_timeout(900)
+    mid = g.evaluate(MASK)
+    assert mid["l"] and mid["r"] and mid["mask"], f"in the middle, the section bar should fade on both sides: {mid}"
+    g.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); g.wait_for_timeout(900)
+    end = g.evaluate(MASK)
+    assert end["l"] and not end["r"], f"at the end, the section bar should fade only on the left: {end}"
+    reach("#paper table.cardtable td:first-child > a", 11, cell=True)
+    g.evaluate("document.querySelector('#crosscheck .hb.btnrow').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(200)
+    g.locator("#crosscheck .hb.btnrow").first.tap(); g.wait_for_timeout(300)
+    reach(".ev-go a", 11)
+    g.goto(BASE + "/overview.html", wait_until="networkidle"); wait(g, "window.__pageReady === true")
+    reach("#glance td:first-child > a", 11, cell=True)
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__landingReady === true")
+    reach(".mx-link", 11); reach(".mx-mail a", 11); reach(".mx-legal a", 11)
+    gc.close()
+    wc = b.new_context(viewport={"width": 1440, "height": 900}); w = wc.new_page(); w.on("pageerror", lambda e: errors.append(str(e)))
+    CPL = """(sel) => [...document.querySelectorAll(sel)].map((p) => { const r = p.getBoundingClientRect(), s = getComputedStyle(p), lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.55;
+      const lines = Math.round(r.height / lh); return lines >= 2 ? Math.round(p.textContent.trim().length / lines) : 0; })"""
+    for path, sel in (("/evidence.html", "main .notice > p, main p.small-note"), ("/overview.html", "main .notice > p"), ("/screen.html", "#batch p.muted, #track p.muted"), ("/privacy.html", ".doc p")):
+        w.goto(BASE + path, wait_until="networkidle"); w.wait_for_timeout(600)
+        H = w.evaluate("document.documentElement.scrollHeight")
+        for y in range(0, H, 900): w.evaluate(f"scrollTo({{ top: {y}, behavior: 'instant' }})"); w.wait_for_timeout(60)
+        w.wait_for_timeout(400)
+        cpl = w.evaluate(CPL, sel)
+        assert cpl and max(cpl) <= 108, f"on a wide screen a note on {path} should hold about 100 characters a line at most: {sorted(cpl)[-5:]}"
+    w.goto(BASE + "/evidence.html", wait_until="networkidle"); w.wait_for_timeout(500)
+    wide = w.evaluate("(() => { const r = document.querySelector('#evToc .ev-toc-in'); return [r.classList.contains('more-l'), r.classList.contains('more-r'), r.scrollWidth - r.clientWidth]; })()")
+    assert wide == [False, False, 0], f"on a wide screen the whole section bar shows, with no fade: {wide}"
+    wc.close()
+    # With the site's Reduce motion switch on, the section bar jumps to the test being read instead of sliding there.
+    kc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    kc.add_init_script("localStorage.setItem('compass-settings-v1', JSON.stringify({ calm: true }))")
+    k = kc.new_page(); k.on("pageerror", lambda e: errors.append(str(e)))
+    k.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(k, "window.__pageReady === true")
+    x1 = k.evaluate("""(async () => { const a = document.querySelector('#evToc a[data-id=zoo]'), row = document.querySelector('#evToc .ev-toc-in');
+      document.getElementById('zoo').scrollIntoView({ block: 'start', behavior: 'instant' });
+      for (let i = 0; i < 120 && !a.hasAttribute('aria-current'); i++) await new Promise((r) => requestAnimationFrame(r));
+      await new Promise((r) => setTimeout(r, 0)); return row.scrollLeft; })()""")
+    k.wait_for_timeout(700); x2 = k.evaluate("document.querySelector('#evToc .ev-toc-in').scrollLeft")
+    assert x1 > 0 and abs(x1 - x2) < 1, f"with Reduce motion on, the section bar should jump to the test being read, not slide: {x1} -> {x2}"
+    kc.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

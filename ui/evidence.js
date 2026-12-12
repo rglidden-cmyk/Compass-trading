@@ -1,6 +1,6 @@
 // The Evidence: every one-shot test and the forward paper record, read from the published research records.
 import { mountShell } from './shell.js';
-import { $, $$, esc, num, snum, pct, spct, records, sortable } from './fmt.js';
+import { $, $$, esc, num, snum, pct, spct, records, sortable, touchFirst, reduced } from './fmt.js';
 import { perfTable, hbars, lineSvg, badge, paperLagNotice, animAttr } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
 import { healthCheck, HEALTH_RULE } from '../health.js';
@@ -79,7 +79,7 @@ function crosscheck() {
   const uni = (u, title) => `<div><h4 style="margin-bottom:6px">${title} <span class="muted">(${u?.symbols?.length ?? 0})</span></h4><div style="display:flex;flex-wrap:wrap;gap:4px">${(u?.symbols || []).map((s) => `<span class="badge">${esc(s)}</span>`).join('')}</div></div>`;
   return sec('crosscheck', 'hist', `Cross-market check: ${r.tries} versions, ${r.funds} never-used funds`, `${esc(r.span)} · universe fixed ${esc(r.universeAsOf)} before anything ran · run ${esc(r.date)}`,
     `<div class="card" style="margin-bottom:16px"><div class="card-b grid g2">${uni(rec.universe, 'Research universe: settings were chosen here')}${uni(rec.crossUniverse, 'Cross-market universe: never used for anything else')}</div></div>
-    <div class="grid g-main"><div class="card"><div class="card-h"><h3>Sharpe ratio by version</h3><div class="tools"><span class="small-note">Click a bar for details</span></div></div><div class="card-b">${hbars(res.slice().sort((a, b) => b.sharpe - a.sharpe).map((m) => ({ id: m.id, label: m.name, value: m.sharpe, tone: m.id === 'champion' ? 'hl' : '' })), { refLine: { value: r.equalWeight.sharpe, label: 'Equal weight' }, interactive: true, ariaLabel: 'Cross-market Sharpe by version' })}
+    <div class="grid g-main"><div class="card"><div class="card-h"><h3>Sharpe ratio by version</h3><div class="tools"><span class="small-note">${touchFirst() ? 'Tap' : 'Click'} a bar for details</span></div></div><div class="card-b">${hbars(res.slice().sort((a, b) => b.sharpe - a.sharpe).map((m) => ({ id: m.id, label: m.name, value: m.sharpe, tone: m.id === 'champion' ? 'hl' : '' })), { refLine: { value: r.equalWeight.sharpe, label: 'Equal weight' }, interactive: true, ariaLabel: 'Cross-market Sharpe by version' })}
     <div class="legend" style="margin-top:10px"><span><i style="background:var(--blue)"></i>Champion</span><span><i style="background:var(--line2)"></i>Challengers and ablations</span><span><i style="border-left:2px dashed var(--muted);width:0;height:10px;border-radius:0"></i>Equal weight of the ${r.funds} funds: ${num(r.equalWeight.sharpe)}</span></div></div></div>
     <div class="card" id="ccDetail" aria-live="polite"></div></div>
     <div class="tablewrap" style="margin-top:16px"><table class="cardtable" id="ccTable"><thead><tr><th data-sort="name" scope="col">Version</th><th class="n" data-sort="sharpe" scope="col">Sharpe</th><th class="n" data-sort="cagr" scope="col">Return / yr</th><th class="n" data-sort="vol" scope="col">Volatility</th><th class="n" data-sort="maxDD" scope="col">Worst drawdown</th><th class="n" data-sort="haircutSharpe" scope="col">After ${r.tries} tries</th><th class="n" data-sort="score" scope="col">Score</th><th scope="col">Compass verdict</th></tr></thead><tbody></tbody>
@@ -196,23 +196,28 @@ $('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), shortcut
 if (scNarrow) { const s0 = $('#shortcuts .card-b svg'); if (s0) s0.outerHTML = scSvg(scAvail()); }
 // Section bar: a link for each test that was published; the one being read is marked as you scroll.
 $$('#evToc a').forEach((a) => { if (!document.getElementById(a.dataset.id)) a.remove(); });
+// Where the links run past the bar's edge (a phone, a tablet), that edge fades, so no name is cut off flat and it shows
+// there is more to scroll to.
+{ const row = $('#evToc .ev-toc-in'), edges = () => { const end = row.scrollWidth - row.clientWidth; row.classList.toggle('more-l', row.scrollLeft > 2); row.classList.toggle('more-r', row.scrollLeft < end - 2); };
+  row.addEventListener('scroll', edges, { passive: true }); addEventListener('resize', edges); edges(); document.fonts?.ready.then(edges); }
 if ('IntersectionObserver' in window) {
-  const links = $$('#evToc a');
-  const spy = new IntersectionObserver((es) => {
-    for (const e of es) {
-      if (!e.isIntersecting) continue;
-      links.forEach((a) => (a.dataset.id === e.target.id ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')));
-      // On a narrow screen the bar scrolls sideways: keep the current test's link in view.
-      const bar = $('#evToc'), cur = bar.querySelector('[aria-current]');
-      if (cur && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
-  }, { rootMargin: '-30% 0px -65% 0px' });
+  const links = $$('#evToc a'), row = $('#evToc .ev-toc-in');
+  // Marks the test being read. On a narrow screen the bar scrolls sideways, so its link is brought to the middle.
+  const mark = (id) => {
+    let cur = null;
+    links.forEach((a) => { if (a.dataset.id === id) { a.setAttribute('aria-current', 'location'); cur = a; } else a.removeAttribute('aria-current'); });
+    if (!cur || row.scrollWidth <= row.clientWidth) return;
+    const left = row.scrollLeft + cur.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - cur.offsetWidth) / 2;
+    row.scrollTo({ left, behavior: reduced() ? 'auto' : 'smooth' }); // a jump with reduced motion or the Reduce motion switch
+  };
+  const spy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) mark(e.target.id); }, { rootMargin: '-30% 0px -65% 0px' });
   links.forEach((a) => spy.observe(document.getElementById(a.dataset.id)));
   // Out of the way while reading down; back as soon as you scroll up, which is when you want to jump.
   let lastY = scrollY; const bar = $('#evToc');
   addEventListener('scroll', () => { const y = scrollY, d = y - lastY; if (Math.abs(d) < 6) return; bar.classList.toggle('tuck', d > 0 && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1 && !bar.contains(document.activeElement)); lastY = y; }, { passive: true });
   // The last test can be too short to reach the marker line: at the bottom of the page it is the one being read.
-  addEventListener('scroll', () => { if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) links.forEach((a, i) => (i === links.length - 1 ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current'))); }, { passive: true });
+  // Its link is brought into view as well (it was marked but could stay past the bar's edge on a phone).
+  addEventListener('scroll', () => { const last = links.at(-1); if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && !last.hasAttribute('aria-current')) mark(last.dataset.id); }, { passive: true });
 }
 
 // cross-market interactions
@@ -228,7 +233,7 @@ if (cc) {
     $$('#crosscheck .hb.btnrow').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
     $('#ccDetail').innerHTML = `<div class="card-h"><h3>${esc(m.name)}</h3><div class="tools"><span class="pill ${m.verdict === 'Likely overfit' ? 'overfit' : 'neutral'}">${esc(m.verdict)}</span></div></div><div class="card-b"><p class="muted" style="font-size:.8125rem">${esc(s?.description || '')}</p>
       <dl class="kv"><dt>Sharpe</dt><dd>${num(m.sharpe)}</dd><dt>vs equal weight</dt><dd>${snum(m.sharpe - cc.equalWeight.sharpe)}</dd><dt>Luck-adjusted (${cc.tries} tries)</dt><dd>${num(m.haircutSharpe)}</dd><dt>Return / yr</dt><dd>${pct(m.cagr)}</dd><dt>Volatility</dt><dd>${pct(m.vol)}</dd><dt>Worst drawdown</dt><dd>−${pct(m.maxDD)}</dd><dt>Skill score</dt><dd>${m.score} / 100</dd></dl>
-      ${s ? `<p style="margin:12px 0 0"><a href="/lab.html#${esc(id)}">Research page →</a> · <a href="/backtest.html?v=${esc(id)}">Backtest →</a></p>` : ''}</div>`;
+      ${s ? `<p class="ev-go" style="margin:12px 0 0"><a href="/lab.html#${esc(id)}">Research page →</a> · <a href="/backtest.html?v=${esc(id)}">Backtest →</a></p>` : ''}</div>`;
   };
   $('#crosscheck').addEventListener('click', (e) => { const b = e.target.closest('.hb.btnrow'); if (b) show(b.dataset.id); const tr = e.target.closest('tr[data-row]'); if (tr) show(tr.dataset.row); });
   show('champion');

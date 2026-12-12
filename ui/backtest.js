@@ -1,7 +1,7 @@
 // Backtesting workspace: any catalog version, on real daily bars, with the research engine (portfolio-trend.js) in
 // a worker. In-sample and out-of-sample are always reported separately; every run shows how to reproduce it.
 import { mountShell, addCommands } from './shell.js';
-import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast } from './fmt.js';
+import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst } from './fmt.js';
 import { STRATEGIES, byId, engineOptions } from './catalog.js';
 
 mountShell('backtest');
@@ -73,8 +73,8 @@ function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log 
     lg.innerHTML = `<span><b>${esc(dates[i])}</b></span>${series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${esc(s.label)} <b>${s.values[i] == null ? '—' : fmtY(s.values[i])}</b></span>`).join('')}`;
   };
   const c = { dates, showAt }; charts.push(c); showAt(null);
-  svg.addEventListener('pointermove', (e) => { const r = svg.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * W; const i = Math.max(0, Math.min(n - 1, Math.round(((x - L) / (R - L)) * (n - 1)))); const d = dates[i]; for (const o of charts) o.showAt(o.dates.indexOf(d) >= 0 ? o.dates.indexOf(d) : null); });
-  svg.addEventListener('pointerleave', () => charts.forEach((o) => o.showAt(null)));
+  // Every chart shows the date under the pointer (or the finger: see scrub in fmt.js); off the charts, the last values.
+  scrub(svg, (cx) => { const r = svg.getBoundingClientRect(); const x = ((cx - r.left) / r.width) * W; const i = Math.max(0, Math.min(n - 1, Math.round(((x - L) / (R - L)) * (n - 1)))); const d = dates[i]; for (const o of charts) o.showAt(o.dates.indexOf(d) >= 0 ? o.dates.indexOf(d) : null); }, () => charts.forEach((o) => o.showAt(null)));
 }
 
 // ---------- run ----------
@@ -166,7 +166,7 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
       <tr><td class="muted">Dates</td><td class="n mono" colspan="2">${esc(dates[0])} → ${esc(dates[split])}</td><td class="n mono" colspan="2">${esc(dates[split])} → ${esc(dates.at(-1))}</td><td class="n mono" colspan="2">${S.full?.n ?? 0} days</td></tr>
       ${row('Total return', 'total', (v) => spct(v))}${row('CAGR', 'cagr', (v) => spct(v))}${row('Volatility', 'vol', (v) => pct(v))}${row('Sharpe', 'sharpe', (v) => num(v))}${row('Sortino', 'sortino', (v) => num(v))}${row('Max drawdown', 'maxDD', (v) => `−${pct(v)}`)}${row('Calmar', 'calmar', (v) => num(v))}
       </tbody></table></div></div>
-    <div class="card"><div class="card-h"><h2>Equity curve (log scale)</h2><div class="tools"><span class="small-note">Hover any chart: all charts follow</span></div></div><div class="card-b" id="cEq"></div></div>
+    <div class="card"><div class="card-h"><h2>Equity curve (log scale)</h2><div class="tools"><span class="small-note">${touchFirst() ? 'Tap or slide along any chart' : 'Hover any chart'}: all charts follow</span></div></div><div class="card-b" id="cEq"></div></div>
     <div class="grid g2"><div class="card"><div class="card-h"><h3>Drawdown</h3></div><div class="card-b" id="cDd"></div></div><div class="card"><div class="card-h"><h3>Exposure (gross)</h3></div><div class="card-b" id="cExp"></div></div></div>
     <div class="grid g2"><div class="card"><div class="card-h"><h3>Rolling Sharpe (126 days)</h3></div><div class="card-b" id="cRs"></div></div><div class="card"><div class="card-h"><h3>Rolling volatility (63 days)</h3></div><div class="card-b" id="cRv"></div></div></div>
     <div class="card"><div class="card-h"><h2>Monthly returns</h2></div><div class="card-b flush"><div class="tablewrap" style="border:0;border-radius:0">${heatmap(months, yearsList, annual)}</div></div></div>

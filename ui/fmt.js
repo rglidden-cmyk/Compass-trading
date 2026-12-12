@@ -12,6 +12,31 @@ export const tone = (x) => (!fin(x) || x === 0 ? '' : x > 0 ? 'pos' : 'neg');
 export const price = (x) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: x < 10 ? 4 : 2 }) : '—');
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Phones and tablets can't hover, so there the hints say "tap" and "slide" instead of "hover" and "click".
+export const touchFirst = () => !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+
+// A chart that reads out the values under the pointer: `show(clientX)` reads, `clear()` puts it back at rest. A mouse
+// or pen reads as it moves and clears when it leaves. A finger reads on a tap or a sideways slide (verify.css gives
+// [data-scrub] `touch-action: pan-y pinch-zoom`, so a slide isn't taken for a scroll), and the reading stays once it
+// lifts, so charts that follow each other can be scrolled to at the same date. A swipe up or down still scrolls: the
+// browser cancels the touch, and the reading kept before it comes back. A tap outside every chart clears it.
+let kept = null;
+export function scrub(el, show, clear) {
+  el.dataset.scrub = '';
+  const touch = (e) => e.pointerType === 'touch';
+  el.addEventListener('pointermove', (e) => show(e.clientX));
+  el.addEventListener('pointerleave', (e) => { if (!touch(e)) clear(); });
+  el.addEventListener('pointerup', (e) => {
+    if (!touch(e)) return;
+    if (kept && kept.el !== el && kept.el.isConnected) kept.clear();
+    const x = e.clientX; show(x); kept = { el, clear, show: () => show(x) };
+  });
+  el.addEventListener('pointercancel', (e) => { if (!touch(e)) return; clear(); if (kept?.el.isConnected) kept.show(); else kept = null; });
+  if (!scrub.wired) {
+    scrub.wired = true;
+    document.addEventListener('pointerup', (e) => { if (kept && touch(e) && !e.target.closest?.('[data-scrub]')) { const k = kept; kept = null; if (k.el.isConnected) k.clear(); } }, true);
+  }
+}
 
 /** GET JSON from this site. Returns null on any failure (callers show an unavailable state). */
 export async function getJSON(url) {

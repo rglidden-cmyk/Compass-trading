@@ -4,6 +4,50 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-12 (night): reading by touch, tap areas, line length
+
+- Audit at 1440×900, 1024×768, 768×1024 and 390×844 (phone: touch, `pointer: coarse`): no console errors, no sideways
+  scroll, no broken links. One 0.015 shift at load on the home page at 1440 did not reproduce (0 in nine fresh
+  contexts, three cold browsers, and with the fonts held back 700 ms: ≤ 0.007 on every page), so nothing was changed.
+- Touch readouts: `scrub(el, show, clear)` and `touchFirst()` in `ui/fmt.js`. A mouse or pen reads on move and clears
+  on leave. A finger reads on a tap or a sideways slide and the reading is kept after the finger lifts (one at a time,
+  module-level `kept`). `pointercancel` (the browser took a vertical swipe as a scroll) clears this chart and restores
+  the kept reading. A touch `pointerup` outside every `[data-scrub]` clears it (one capture listener, added once).
+  `[data-scrub], #cloud { touch-action: pan-y pinch-zoom }`.
+  - Before: Backtest's `tsChart` svg had no touch-action, so a slide got `pointercancel` after two moves and showed
+    nothing; Screening's `.growth svg` read while sliding but `pointerleave` cleared it on lift.
+  - Both use `scrub` now. Their hints, Evidence's "Click a bar" and the batch table's "Click a column" read "Tap"
+    when `(hover: none) and (pointer: coarse)`.
+- Outcome cloud: `pointerdown` set `cloud.drag`, and only `pointerup` cleared it. After a `pointercancel`, `loop()`
+  skipped the auto-rotation forever. `pointercancel` now ends the drag too.
+- Tap areas, `(pointer: coarse)` only and layout-neutral:
+  - `.cardtable td:first-child > a[href]::after` covers its cell (the td is `position: relative`; Screening's batch
+    table has no links there, so its sticky first column is untouched).
+  - In Overview's stacked `#glance` (container ≤ 650 px), the `::after` covers the whole `tr`, and the badge cell is
+    `z-index: 1`, so its tip still opens on a tap.
+  - `.mx-link`, `.mx-legal a`, `.mx-mail a` and `.ev-go a` (new class on the cross-market detail's links) reach
+    12 px above and below.
+  - `.meta .chk` is 40 px tall, with a 20 px box.
+  - Probe at 390 and 768: no extended area covers another control's corners or centre.
+- Evidence section bar: the links moved into `.ev-toc-in` (the scroller). The nav keeps its border and shadow, which a
+  mask on it would have cut. `.more-l`/`.more-r` mask the side with more, set on scroll/resize/fonts.ready.
+  - `mark(id)` now does both the marking and the centring. The centring is measured with `getBoundingClientRect`,
+    because `offsetLeft` is now relative to the nav. The bottom-of-page rule calls it too: before, it marked "Paper
+    record" without scrolling the bar. It scrolls with `reduced()` (the media query or the calm switch); before, it
+    checked the media query only, so with the switch on it still slid (185 px in the test).
+- Line length: in Geist, 1ch (the width of a "0") ≈ 1.4 average characters, so the `100ch` cap from 2026-12-07 gave
+  116–142 characters a line on Evidence and Overview notes. Now `main .small-note, main .notice > p, .doc p` are capped
+  at `72ch` (≈ 100 characters), and so are the two inline `90ch` notes on Screening (125 characters).
+- Test: one block in `test/ui_pages.py`. It drives touch through CDP `Input.dispatchTouchEvent`, because Playwright's
+  tap cannot slide. On the old code every behaviour check fails:
+  - no date after a slide;
+  - the Screening reading is cleared on lift;
+  - the cloud is frozen after a swipe;
+  - the checkbox is 13 px;
+  - every tap-area point misses;
+  - notes run to 142/127/125/111 characters a line.
+- Still open: the Alpaca secrets for the paper record (see 2026-12-10).
+
 ## 2026-12-11 (night): touch screens
 
 - Audit at 1440×900, 1024×768, 768×1024 and 390×844 (phone emulation: touch, `pointer: coarse`), scrolling in
