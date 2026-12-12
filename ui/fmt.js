@@ -12,12 +12,12 @@ export const tone = (x) => (!fin(x) || x === 0 ? '' : x > 0 ? 'pos' : 'neg');
 export const price = (x) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: x < 10 ? 4 : 2 }) : '—');
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Phones and tablets can't hover: there, hints say "tap" and "slide", and a chart's reading stays once the finger lifts.
+// Phones and tablets can't hover, so there the hints say "tap" and "slide" instead of "hover" and "click".
 export const touchFirst = () => !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
 
 // A chart that reads out the values under the pointer: `show(clientX)` reads, `clear()` puts it back at rest. A mouse
 // or pen reads as it moves and clears when it leaves. A finger reads on a tap or a sideways slide (verify.css gives
-// [data-scrub] `touch-action: pan-y`, so a slide isn't taken for a scroll), and the reading stays once the finger
+// [data-scrub] `touch-action: pan-y pinch-zoom`, so a slide isn't taken for a scroll), and the reading stays once it
 // lifts, so charts that follow each other can be scrolled to at the same date. A swipe up or down still scrolls: the
 // browser cancels the touch, and the reading kept before it comes back. A tap outside every chart clears it.
 let kept = null;

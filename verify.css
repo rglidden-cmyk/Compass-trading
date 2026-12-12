@@ -1998,8 +1998,11 @@ main .small-note, main .notice > p, .doc p { max-width: 72ch; }
    in a table answers anywhere in its cell; a card's link, the legal links, the GitHub address and the evidence links
    answer 12 px above and below their text. The "Live or forward-tracked" box is bigger and its row is 40 px tall. */
 @media (pointer: coarse) {
-  .cardtable td:first-child:has(> a[href]) { position: relative; }
-  .cardtable td:first-child > a[href]::after { content: ""; position: absolute; inset: 0; }
+  /* Only where :has() works: without it the cell would not hold the link's area, which would then cover the table. */
+  @supports selector(:has(a)) {
+    .cardtable td:first-child:has(> a[href]) { position: relative; }
+    .cardtable td:first-child > a[href]::after { content: ""; position: absolute; inset: 0; }
+  }
   :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a) { position: relative; }
   :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a)::after { content: ""; position: absolute; inset: -12px -6px; }
   .meta .chk { min-height: 40px; }

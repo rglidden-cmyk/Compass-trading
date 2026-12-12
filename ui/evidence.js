@@ -1,6 +1,6 @@
 // The Evidence: every one-shot test and the forward paper record, read from the published research records.
 import { mountShell } from './shell.js';
-import { $, $$, esc, num, snum, pct, spct, records, sortable, touchFirst } from './fmt.js';
+import { $, $$, esc, num, snum, pct, spct, records, sortable, touchFirst, reduced } from './fmt.js';
 import { perfTable, hbars, lineSvg, badge, paperLagNotice, animAttr } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
 import { healthCheck, HEALTH_RULE } from '../health.js';
@@ -208,7 +208,7 @@ if ('IntersectionObserver' in window) {
     links.forEach((a) => { if (a.dataset.id === id) { a.setAttribute('aria-current', 'location'); cur = a; } else a.removeAttribute('aria-current'); });
     if (!cur || row.scrollWidth <= row.clientWidth) return;
     const left = row.scrollLeft + cur.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - cur.offsetWidth) / 2;
-    row.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    row.scrollTo({ left, behavior: reduced() ? 'auto' : 'smooth' }); // a jump with reduced motion or the Reduce motion switch
   };
   const spy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) mark(e.target.id); }, { rootMargin: '-30% 0px -65% 0px' });
   links.forEach((a) => spy.observe(document.getElementById(a.dataset.id)));

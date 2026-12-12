@@ -33,7 +33,8 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   mask on it would have cut. `.more-l`/`.more-r` mask the side with more, set on scroll/resize/fonts.ready.
   - `mark(id)` now does both the marking and the centring. The centring is measured with `getBoundingClientRect`,
     because `offsetLeft` is now relative to the nav. The bottom-of-page rule calls it too: before, it marked "Paper
-    record" without scrolling the bar.
+    record" without scrolling the bar. It scrolls with `reduced()` (the media query or the calm switch); before, it
+    checked the media query only, so with the switch on it still slid (185 px in the test).
 - Line length: in Geist, 1ch (the width of a "0") ≈ 1.4 average characters, so the `100ch` cap from 2026-12-07 gave
   116–142 characters a line on Evidence and Overview notes. Now `main .small-note, main .notice > p, .doc p` are capped
   at `72ch` (≈ 100 characters), and so are the two inline `90ch` notes on Screening (125 characters).

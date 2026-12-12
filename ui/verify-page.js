@@ -280,8 +280,8 @@ function wireGrowth(host, dates, r, b) {
   let peak = 1; const dd = g.map((v) => { peak = Math.max(peak, v); return v / peak - 1; });
   const path = fig.querySelector('.g-line'); const vb = svg.viewBox.baseVal;
   const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  const show = (cx) => {
-    const rc = svg.getBoundingClientRect(), px = ((cx - rc.left) / rc.width) * vb.width;
+  const show = (clientX) => {
+    const rc = svg.getBoundingClientRect(), px = ((clientX - rc.left) / rc.width) * vb.width;
     const i = Math.max(0, Math.min(n - 1, Math.round(((px - 52) / (vb.width - 64)) * (n - 1))));
     const xx = 52 + (i / (n - 1)) * (vb.width - 64);
     x.setAttribute('x1', xx); x.setAttribute('x2', xx); x.setAttribute('visibility', 'visible');
