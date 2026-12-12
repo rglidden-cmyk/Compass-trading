@@ -6,6 +6,7 @@ import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
 import { mountShell } from './shell.js';
+import { scrub, touchFirst } from './fmt.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -117,7 +118,10 @@ function wireCloud() {
   cv.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { cloud.angle += e.key === 'ArrowLeft' ? -0.15 : 0.15; drawCloud(); e.preventDefault(); } });
   cv.addEventListener('pointerdown', (e) => { cloud.drag = { x: e.clientX, a: cloud.angle }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', (e) => { if (cloud.drag) { cloud.angle = cloud.drag.a + (e.clientX - cloud.drag.x) * 0.01; drawCloud(); } });
-  cv.addEventListener('pointerup', () => { cloud.drag = null; loop(); });
+  // A drag ends when the finger lifts, and also when the browser takes the gesture for a scroll (pointercancel): the
+  // cloud used to wait for a lift that never came, and stopped turning for good.
+  const endDrag = () => { cloud.drag = null; loop(); };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
   window.addEventListener('resize', drawCloud);
   const s = sampleCsv('honest');
   const p = parseReturnsCsv(s.csv);
@@ -263,9 +267,10 @@ function growthHtml(dates, r, b, holdout) {
       <line class="g-x" x1="0" x2="0" y1="4" y2="${H + HD - 14}" visibility="hidden"/>
       <circle class="g-dot" r="4" visibility="hidden"/>
     </svg>
-    <p class="g-read" aria-hidden="true"><span>Hover the chart</span></p>
+    <p class="g-read" aria-hidden="true"><span>${growthHint()}</span></p>
   </figure>`;
 }
+function growthHint() { return touchFirst() ? 'Tap or slide along the chart' : 'Hover the chart'; }
 function wireGrowth(host, dates, r, b) {
   const fig = host.querySelector('.growth'); if (!fig) return;
   const svg = fig.querySelector('svg'), x = fig.querySelector('.g-x'), dot = fig.querySelector('.g-dot'), read = fig.querySelector('.g-read');
@@ -275,8 +280,8 @@ function wireGrowth(host, dates, r, b) {
   let peak = 1; const dd = g.map((v) => { peak = Math.max(peak, v); return v / peak - 1; });
   const path = fig.querySelector('.g-line'); const vb = svg.viewBox.baseVal;
   const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  const show = (e) => {
-    const rc = svg.getBoundingClientRect(), px = ((e.clientX - rc.left) / rc.width) * vb.width;
+  const show = (cx) => {
+    const rc = svg.getBoundingClientRect(), px = ((cx - rc.left) / rc.width) * vb.width;
     const i = Math.max(0, Math.min(n - 1, Math.round(((px - 52) / (vb.width - 64)) * (n - 1))));
     const xx = 52 + (i / (n - 1)) * (vb.width - 64);
     x.setAttribute('x1', xx); x.setAttribute('x2', xx); x.setAttribute('visibility', 'visible');
@@ -284,8 +289,7 @@ function wireGrowth(host, dates, r, b) {
     const seg = path.getAttribute('d').split(/[ML]/).filter(Boolean)[i]; if (seg) { const [cx, cy] = seg.trim().split(' '); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('visibility', 'visible'); }
     read.innerHTML = `<b>${esc(String(d[i]).slice(0, 10))}</b><span>Strategy <b>${pct1(g[i] - 1)}</b></span>${gb ? `<span>Benchmark <b>${pct1(gb[i] - 1)}</b></span>` : ''}<span>Below peak <b>${pct1(dd[i])}</b></span>`;
   };
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerleave', () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = '<span>Hover the chart</span>'; });
+  scrub(svg, show, () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = `<span>${growthHint()}</span>`; });
 }
 async function check(input, meta, source) {
   const out = $('#result1');
@@ -374,7 +378,7 @@ function batchTbody(res) {
   }).join('');
 }
 function batchHtml(res) {
-  return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. Click a column to sort, a row for its full report.</span></p>
+  return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
   <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" /><span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span><span style="margin-left:auto"></span><button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n" data-sort="total">Total return</th><th class="n" data-sort="sharpe">Sharpe</th><th class="n" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n" data-sort="sortino">Sortino</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="pf">Profit factor</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-tl" data-sort="acct">Account</th><th class="n c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}

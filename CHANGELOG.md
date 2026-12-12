@@ -2,6 +2,24 @@
 
 Notable changes, newest first.
 
+## 2026-12-12
+
+### Site: charts you can read with a finger, links you can hit, notes you can read
+
+- **Backtest's charts show a day's values on a phone.** With a mouse, pointing at a chart shows that day's values in every chart. On a phone, the browser took a finger sliding along a chart for a scroll, so the charts never showed a value. Now a tap or a sideways slide along a chart shows that day in every chart. The reading stays after you lift your finger, so you can scroll down to the drawdown and rolling charts at the same date. A swipe up or down still scrolls the page, and a tap anywhere else puts the charts back to their latest values. On a touch screen the hint above them says "Tap or slide along any chart".
+- **Screening's growth chart keeps its reading.** On a phone the values vanished as soon as your finger lifted, and the hint said "Hover the chart". The reading now stays until you tap somewhere else, and the hint says "Tap or slide along the chart".
+- **The outcome cloud keeps turning on a phone.** A swipe across Screening's turning cloud started a drag, and when the browser turned the swipe into a scroll, the drag never ended, so the cloud stopped turning for good. It now starts turning again, and a sideways drag turns it, as with a mouse.
+- **Hints say "tap" on a touch screen**: "Tap a bar for details" on Evidence, and "Tap a column to sort, a row for its full report" in Screening's batch results.
+- **Small links are easier to tap on a phone.** The names in Evidence's paper-record table and in Overview's "Evidence at a glance" were 17 pixels tall. The home page's "Open screening" link, GitHub address and legal links were 15 to 19 pixels tall. On a touch screen:
+  - a name in a table answers a tap anywhere in its cell;
+  - on a phone, Overview's tests are stacked as a list, and each test answers a tap anywhere in its entry except its badge, which still opens the badge's explanation;
+  - the other links answer a tap up to 12 pixels above and below their text.
+
+  Only the area that answers a tap is bigger; nothing moves, and no link's area covers another control. The "Live or forward-tracked" box on Screening is 20 pixels instead of 13.
+- **Evidence's section bar fades at its edges on a phone.** The bar that jumps between the tests scrolls sideways on a narrow screen, and its edge cut a name in half: the left edge showed "ut", the end of "Holdout". The side with more links now fades out, so you can see there is more. At the bottom of the page, the bar also brings "Paper record" into view. Before, the bar marked it as the test you were reading but could leave it past the edge.
+- **Notes are easier to read on a wide screen.** Notes ran to between 110 and 142 characters a line, past the point where the eye easily finds the next line: the readings under Evidence's tables, the "record is behind" notes on Overview and Evidence, Screening's notes and the Privacy page. They now stop at about 100. The entry for 7 December said they already stopped at about 100, but the limit used a unit wider than an average letter, so lines ran to about 140.
+- A browser test on an emulated phone covers each of these, and fails on the previous version.
+
 ## 2026-12-11
 
 ### Site: phones and touch screens get what a mouse gets

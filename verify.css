@@ -1508,7 +1508,7 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .growth figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
 .growth figcaption b { font-weight: 600; color: var(--text); }
 .growth figcaption span { color: var(--muted); font-size: var(--fs-sm); }
-.growth svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.growth svg { display: block; width: 100%; height: auto; touch-action: pan-y pinch-zoom; cursor: crosshair; }
 .growth .g-grid { stroke: var(--grid, rgba(255,255,255,.06)); }
 .growth .g-one { stroke: var(--line2); stroke-dasharray: 3 3; }
 .growth .g-ax { font: 10px var(--mono); fill: var(--muted); }
@@ -1782,8 +1782,14 @@ input[type="date"]:focus-within { outline: 2px solid var(--violet); outline-offs
 .pal li.none { padding: 18px 10px; color: var(--muted); font-size: var(--fs-md); text-align: center; }
 
 /* Evidence: sticky bar of the tests on the page. */
-.ev-toc { position: sticky; top: calc(var(--nav-h) + 22px); z-index: 20; display: flex; gap: 2px; width: max-content; max-width: 100%; margin: 24px 0 0; padding: 4px; overflow-x: auto; scrollbar-width: none; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; background: #08080a; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
-.ev-toc::-webkit-scrollbar { display: none; }
+.ev-toc { position: sticky; top: calc(var(--nav-h) + 22px); z-index: 20; display: flex; width: max-content; max-width: 100%; margin: 24px 0 0; padding: 4px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; background: #08080a; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.ev-toc-in { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ev-toc-in::-webkit-scrollbar { display: none; }
+/* Where the links run past the bar's edge, that edge fades instead of cutting a name off flat (ui/evidence.js marks
+   the sides with more). The fade is on the row inside the bar, so the bar's own edge and shadow stay. */
+.ev-toc-in.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.ev-toc-in.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
+.ev-toc-in.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .ev-toc a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; color: var(--muted); text-decoration: none; font: 500 var(--fs-sm)/1.2 var(--sans); white-space: nowrap; transition: color var(--dur), background var(--dur); }
 .ev-toc a:hover { color: var(--text); }
 .ev-toc a[aria-current] { background: var(--raised2); color: var(--text); box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; }
@@ -1980,8 +1986,31 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 /* Screen 30 traders: the summary links to the screening rules it applies. */
 .mx-top li.sum a { color: var(--text2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.3); }
 .mx-top li.sum a:hover { color: #fff; text-decoration-color: currentColor; }
-/* Notes and readings stop at a comfortable line length on wide screens (they ran past 200 characters a line). */
-main .small-note, main .notice > p { max-width: 100ch; }
+/* Notes and readings stop at about 100 characters a line on wide screens (they ran past 200 characters a line). One
+   ch is the width of a "0", about 1.4 average characters in Geist, so 72ch holds about 100; 100ch let lines run to 140. */
+main .small-note, main .notice > p, .doc p { max-width: 72ch; }
+
+/* Charts that read out a date's values under the pointer, and Screening's outcome cloud: a sideways slide of a finger
+   reads (or turns the cloud) instead of being taken for a scroll; up and down still scroll, and pinching still zooms. */
+[data-scrub], #cloud { touch-action: pan-y pinch-zoom; }
+
+/* Touch screens: small links that stand on their own answer a tap over a bigger area, without moving anything. A name
+   in a table answers anywhere in its cell; a card's link, the legal links, the GitHub address and the evidence links
+   answer 12 px above and below their text. The "Live or forward-tracked" box is bigger and its row is 40 px tall. */
+@media (pointer: coarse) {
+  .cardtable td:first-child:has(> a[href]) { position: relative; }
+  .cardtable td:first-child > a[href]::after { content: ""; position: absolute; inset: 0; }
+  :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a) { position: relative; }
+  :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a)::after { content: ""; position: absolute; inset: -12px -6px; }
+  .meta .chk { min-height: 40px; }
+  .meta .chk input { width: 20px; height: 20px; }
+  /* Overview's tests, stacked into a list: a test's whole entry answers a tap, except its badge, which opens its reason. */
+  @container (max-width: 650px) {
+    #glance tr { position: relative; }
+    #glance td:first-child:has(> a[href]) { position: static; }
+    #glance td:nth-child(4) { position: relative; z-index: 1; }
+  }
+}
 
 /* ---------- Motion: charts draw in once, pages change with a short fade, loops rest off screen ---------- */
 /* A chart marked data-anim holds its marks back until shell.js sees it come into view (data-anim="play"); then each
