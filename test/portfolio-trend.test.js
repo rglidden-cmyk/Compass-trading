@@ -311,3 +311,17 @@ test('tradeRate: off changes nothing; at 0.5 each trade goes half way, exits clo
   const years = (both.dates.length - 1 - both.start) / 252, total = both.trades.reduce((a, x) => a + Object.values(x.d).reduce((b, v) => b + Math.abs(v), 0), 0);
   assert.ok(Math.abs(total / years - both.turnoverPerYear) < 1e-9);
 });
+
+test('equal rule weights with half-way trading together (equal-partial, A-006): no look-ahead, and it is neither parent', () => {
+  const s = universe(5), cut = 1900, opt = { volTarget: 0.1, tradeRate: 0.5, model: { weights: 'equal' } };
+  const prefix = () => Object.fromEntries(Object.keys(s).map((k) => [k, s[k].slice(0, cut)]));
+  // As registered, and under A-003's realistic accounting: weights and the curve on a prefix equal the full run's.
+  for (const o of [opt, { ...opt, drift: true, lag: 1, costBps: 20 }]) {
+    const full = trendPortfolio(s, o), pre = trendPortfolio(prefix(), o);
+    assert.ok(full.trades.length > 20, `${full.trades.length} trades`);
+    for (let t = 0; t < cut; t++) { assert.deepEqual(pre.weights[t], full.weights[t], `t=${t}`); assert.equal(pre.curve[t], full.curve[t], `t=${t}`); }
+  }
+  const both = trendPortfolio(s, opt);
+  assert.notDeepEqual(both.curve, trendPortfolio(s, { volTarget: 0.1, tradeRate: 0.5 }).curve, 'equal weights should change the book');
+  assert.notDeepEqual(both.curve, trendPortfolio(s, { volTarget: 0.1, model: { weights: 'equal' } }).curve, 'half-way trading should change the book');
+});
