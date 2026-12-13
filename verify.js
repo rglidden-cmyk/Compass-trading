@@ -342,6 +342,10 @@ export function splitBatchCsv(text) {
   const head = lines[0].split(',').map((h) => h.trim());
   const idCol = head.findIndex((h) => /^(strategy[_ ]?id|strategy|id|name|trader)$/i.test(h));
   if (idCol < 0) return [];
+  // A column called "strategy" that holds numbers is one strategy's returns (date,strategy,benchmark), not the names of
+  // many: split by it and every day would become a "strategy" of its own.
+  const ids = lines.slice(1, 201).map((l) => (l.split(',')[idCol] || '').trim()).filter(Boolean);
+  if (ids.filter((v) => Number.isFinite(Number(v.replace(/%$/, '')))).length > ids.length / 2) return [];
   const rest = head.filter((_, i) => i !== idCol).join(',');
   const groups = new Map();
   for (const line of lines.slice(1)) {

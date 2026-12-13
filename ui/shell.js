@@ -93,6 +93,26 @@ function wireSettings() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
 }
 
+// ---------- the menu on phones and tablets ----------
+// Its links come before the menu button in the page, so Tab from the button would skip past them: opened from the
+// keyboard, the menu moves focus to its first link. Escape, a tap or click outside it, or focus moving out of it closes
+// it. Outside taps are caught at pointerdown, which a phone sends for a tap on anything, plain text included.
+function wireMenu(btn, nav) {
+  const isOpen = () => nav.classList.contains('open');
+  const set = (open) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+  btn.addEventListener('click', (e) => {
+    set(!isOpen());
+    if (isOpen() && e.detail === 0) nav.querySelector('a')?.focus(); // detail 0: Enter or Space, not a pointer
+  });
+  document.addEventListener('pointerdown', (e) => { if (isOpen() && !nav.contains(e.target) && !btn.contains(e.target)) set(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    const inside = nav.contains(document.activeElement);
+    set(false); if (inside) btn.focus();
+  });
+  nav.addEventListener('focusout', (e) => { const to = e.relatedTarget; if (isOpen() && to && !nav.contains(to) && to !== btn) set(false); });
+}
+
 // ---------- command palette ----------
 const extraCommands = [];
 /** Pages can add their own commands: { group, label, hint, run }. */
@@ -181,7 +201,7 @@ export function mountShell(active = '') {
   const top = $('#top'); if (top) top.innerHTML = header(active);
   const foot = $('#foot'); if (foot) foot.innerHTML = footer();
   const menu = $('#menuBtn'), nav = $('#nav');
-  menu?.addEventListener('click', () => { const o = !nav.classList.contains('open'); nav.classList.toggle('open', o); menu.setAttribute('aria-expanded', String(o)); });
+  if (menu && nav) wireMenu(menu, nav);
   wireSettings();
   const pal = wirePalette();
   fillStatus();
