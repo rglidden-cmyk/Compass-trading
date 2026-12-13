@@ -4,6 +4,7 @@ import { $, $$, esc, num, snum, pct, spct, records, sortable, touchFirst, reduce
 import { perfTable, hbars, lineSvg, badge, paperLagNotice, animAttr } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
 import { healthCheck, HEALTH_RULE } from '../health.js';
+import { positions, glide, swap } from './motion.js';
 
 mountShell('evidence');
 const rec = await records();
@@ -230,13 +231,22 @@ if (cc) {
   const tbody = $('#ccTable tbody');
   const render = () => { tbody.innerHTML = rows.map((m) => `<tr data-row="${esc(m.id)}"${m.id === 'champion' ? ' class="me"' : ''}><td>${esc(m.name)}</td><td class="n">${num(m.sharpe)}</td><td class="n">${pct(m.cagr)}</td><td class="n">${pct(m.vol)}</td><td class="n">−${pct(m.maxDD)}</td><td class="n">${num(m.haircutSharpe)}</td><td class="n">${m.score}</td><td><span class="pill ${m.verdict === 'Likely overfit' ? 'overfit' : 'neutral'}">${esc(m.verdict)}</span></td></tr>`).join(''); };
   rows.sort((a, b) => b.sharpe - a.sharpe); render();
-  sortable($('#ccTable'), rows, (r, k) => (k === 'name' ? r.name : -r[k] * (k === 'maxDD' || k === 'vol' ? -1 : 1)), render);
+  // Sorting moves each row from where it was to its new place, so the eye can follow a strategy up or down the table.
+  const rowKey = (tr) => tr.dataset.row;
+  sortable($('#ccTable'), rows, (r, k) => (k === 'name' ? r.name : -r[k] * (k === 'maxDD' || k === 'vol' ? -1 : 1)), () => {
+    const before = positions($$('#ccTable tbody tr'), rowKey);
+    render();
+    glide($$('#ccTable tbody tr'), rowKey, before, { fadeNew: false });
+  });
+  let ccShown = null;
   const show = (id) => {
     const m = rows.find((r) => r.id === id), s = CAT[id];
     $$('#crosscheck .hb.btnrow').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
-    $('#ccDetail').innerHTML = `<div class="card-h"><h3>${esc(m.name)}</h3><div class="tools"><span class="pill ${m.verdict === 'Likely overfit' ? 'overfit' : 'neutral'}">${esc(m.verdict)}</span></div></div><div class="card-b"><p class="muted" style="font-size:.8125rem">${esc(s?.description || '')}</p>
+    if (id === ccShown) return;
+    const first = ccShown == null; ccShown = id;
+    swap($('#ccDetail'), () => { $('#ccDetail').innerHTML = `<div class="card-h"><h3>${esc(m.name)}</h3><div class="tools"><span class="pill ${m.verdict === 'Likely overfit' ? 'overfit' : 'neutral'}">${esc(m.verdict)}</span></div></div><div class="card-b"><p class="muted" style="font-size:.8125rem">${esc(s?.description || '')}</p>
       <dl class="kv"><dt>Sharpe</dt><dd>${num(m.sharpe)}</dd><dt>vs equal weight</dt><dd>${snum(m.sharpe - cc.equalWeight.sharpe)}</dd><dt>Luck-adjusted (${cc.tries} tries)</dt><dd>${num(m.haircutSharpe)}</dd><dt>Return / yr</dt><dd>${pct(m.cagr)}</dd><dt>Volatility</dt><dd>${pct(m.vol)}</dd><dt>Worst drawdown</dt><dd>−${pct(m.maxDD)}</dd><dt>Skill score</dt><dd>${m.score} / 100</dd></dl>
-      ${s ? `<p class="ev-go" style="margin:12px 0 0"><a href="/lab.html#${esc(id)}">Research page →</a> · <a href="/backtest.html?v=${esc(id)}">Backtest →</a></p>` : ''}</div>`;
+      ${s ? `<p class="ev-go" style="margin:12px 0 0"><a href="/lab.html#${esc(id)}">Research page →</a> · <a href="/backtest.html?v=${esc(id)}">Backtest →</a></p>` : ''}</div>`; }, { instant: first });
   };
   $('#crosscheck').addEventListener('click', (e) => { const b = e.target.closest('.hb.btnrow'); if (b) show(b.dataset.id); const tr = e.target.closest('tr[data-row]'); if (tr) show(tr.dataset.row); });
   show('champion');
@@ -244,15 +254,19 @@ if (cc) {
 // zoo interactions
 if (rec.zoo) {
   const z = rec.zoo;
+  let zShown = null;
   const show = (i) => {
     const r = z.rows[i];
     $$('#zoo .zrow .zhit').forEach((h) => h.setAttribute('fill', 'transparent'));
     const g = $(`#zoo .zrow[data-i="${i}"] .zhit`); if (g) g.setAttribute('fill', 'rgba(159,215,255,.08)');
-    $('#zooDetail').innerHTML = `<div class="card-h"><h3>${esc(r.name)}</h3><div class="tools">${r.verdict ? `<span class="pill ${/overfit|Under/.test(r.verdict) ? 'overfit' : 'neutral'}">${esc(r.verdict)}</span>` : '<span class="badge">Not Verified or Promising</span>'}</div></div><div class="card-b">
+    // The same row again (a resize redraws the chart and re-marks it): the card below stays as it is.
+    if (i === zShown) return;
+    const first = zShown == null; zShown = i;
+    swap($('#zooDetail'), () => { $('#zooDetail').innerHTML = `<div class="card-h"><h3>${esc(r.name)}</h3><div class="tools">${r.verdict ? `<span class="pill ${/overfit|Under/.test(r.verdict) ? 'overfit' : 'neutral'}">${esc(r.verdict)}</span>` : '<span class="badge">Not Verified or Promising</span>'}</div></div><div class="card-b">
       <dl class="kv"><dt>Sharpe as reported</dt><dd>${num(r.sharpe)}</dd><dt>After ${z.tries} tries</dt><dd>${num(r.cut)}</dd><dt>Haircut</dt><dd>${r.sharpe > 0 ? pct(1 - r.cut / r.sharpe, 0) : '—'}</dd>
       ${r.oos != null ? `<dt>Out-of-sample Sharpe</dt><dd>${num(r.oos)}</dd>` : ''}${r.maxDD != null ? `<dt>Worst drawdown</dt><dd>−${pct(r.maxDD)}</dd>` : ''}${r.score != null ? `<dt>Skill score</dt><dd>${r.score}</dd>` : ''}</dl>
       ${r.verdict == null ? '<p class="small-note" style="margin:12px 0 0">This run saved only the two Sharpe ratios. None of the rules earned "Verified" or "Promising". The next run of <code>npm run zoo</code> records the full report for each rule here.</p>' : ''}
-      ${r.flags?.length ? `<p class="small-note">Flags: ${r.flags.map(esc).join(', ')}</p>` : ''}</div>`;
+      ${r.flags?.length ? `<p class="small-note">Flags: ${r.flags.map(esc).join(', ')}</p>` : ''}</div>`; }, { instant: first });
   };
   $('#zoo').addEventListener('click', (e) => { const g = e.target.closest('.zrow'); if (g) show(Number(g.dataset.i)); });
   $('#zoo').addEventListener('keydown', (e) => { const g = e.target.closest('.zrow'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(Number(g.dataset.i)); } });

@@ -3,6 +3,7 @@ import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, records } from './fmt.js';
 import { STRATEGIES, byId, statusOf, ROLE_LABEL, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
 import { badge, perfTable, hbars } from './render.js';
+import { marker, travel, swap, riseIn } from './motion.js';
 
 mountShell('lab');
 const rec = await records();
@@ -44,7 +45,15 @@ function evidence(s) {
 
 function detail(id) {
   const s = byId[id] || champ, st = statusOf(s, { paper: rec.paper });
+  // Moving to another strategy: the highlight travels from the old one to the new one, and the page about it rises
+  // into place (motion.js; nothing moves under Reduce motion).
+  const was = $('#stratList [aria-current="true"]'), wasRect = was?.getBoundingClientRect(), first = !$('#detail').children.length;
   list(s.id);
+  if (was && was.dataset.id !== s.id) travel($('#stratList'), wasRect, $('#stratList [aria-current="true"]'));
+  swap($('#detail'), () => page(s, st), { instant: first });
+}
+
+function page(s, st) {
   $('#detail').innerHTML = `
     <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
     <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
@@ -63,8 +72,15 @@ function detail(id) {
     <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden><div class="tablewrap">${settingsDiff(s)}</div><p class="small-note" style="margin-top:8px">Definitions mirror <code>scripts/_books.mjs</code>, used by both the paper record and the cross-market check. Changing a definition after a book starts would change what it means, so new ideas get new books.</p></div>
     <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden><div class="stack">${evidence(s)}</div></div>
     <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden><div class="tablewrap"><table class="cardtable"><thead><tr><th scope="col">Date</th><th scope="col">Event</th></tr></thead><tbody>${(s.history || [[CHAMPION_FROZEN, s.book === 'early' ? 'Registered with the paper record on its first day.' : 'Pre-registered as a later challenger.'], ...(rec.crosscheck?.results?.[s.id] ? [[rec.crosscheck.date, 'Cross-market check (one run).']] : [])]).map(([d, e]) => `<tr><td class="mono">${esc(d)}</td><td style="white-space:normal">${esc(e)}</td></tr>`).join('')}</tbody></table></div></div>`;
-  const tabs = $$('#detail [role=tab]');
-  const sel = (i) => { tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $(`#panel-${j}`).hidden = i !== j; }); tabs[i].focus(); };
+  const tabs = $$('#detail [role=tab]'), bar = $('#detail [role=tablist]');
+  marker(bar, '[aria-selected="true"]');
+  const sel = (i) => {
+    const moved = tabs[i].getAttribute('aria-selected') !== 'true';
+    tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; $(`#panel-${j}`).hidden = i !== j; });
+    tabs[i].focus();
+    marker(bar, '[aria-selected="true"]');
+    if (moved) riseIn($(`#panel-${i}`), { stagger: 30 });
+  };
   tabs.forEach((t, i) => { t.addEventListener('click', () => sel(i)); t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') sel((i + 1) % tabs.length); if (e.key === 'ArrowLeft') sel((i + tabs.length - 1) % tabs.length); }); });
   // "Compare with champion" opens the Settings tab, where every setting is shown against the champion's.
   $('#detail [data-tab]')?.addEventListener('click', (e) => sel(Number(e.currentTarget.dataset.tab)));

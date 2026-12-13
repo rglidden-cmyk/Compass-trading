@@ -7,6 +7,7 @@ import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
+import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -173,7 +174,7 @@ function bestSize(sizes) {
 function gauge(score, tone) {
   const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;
   const color = `var(--${tone === 'good' ? 'good' : tone === 'ok' ? 'ok' : tone === 'bad' ? 'bad' : 'neutral'})`;
-  return `<svg class="gauge" viewBox="0 0 112 112" role="img" aria-label="Skill score ${score} out of 100"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 56 56)"/><text x="56" y="62" text-anchor="middle" font-size="26" font-weight="600">${score}</text><text x="56" y="80" text-anchor="middle" font-size="10" fill="var(--muted)">skill score</text></svg>`;
+  return `<svg class="gauge" viewBox="0 0 112 112" role="img" aria-label="Skill score ${score} out of 100"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle class="g-arc" cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" data-c="${c.toFixed(1)}" transform="rotate(-90 56 56)"/><text class="g-num" x="56" y="62" text-anchor="middle" font-size="26" font-weight="600" aria-hidden="true">${score}</text><text x="56" y="80" text-anchor="middle" font-size="10" fill="var(--muted)">skill score</text></svg>`;
 }
 function reportHtml(rep) {
   if (!rep.ok) {
@@ -223,6 +224,35 @@ function reportHtml(rep) {
     <button type="button" data-act="badge">Get a signed certificate</button>
   </div>
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
+}
+/**
+ * The verdict arrives in order (motion.js; nothing moves under Reduce motion): the report rises in, the score ring fills
+ * while its number counts up, the verdict lands, the Sharpe after the luck correction counts down from the one
+ * reported, and the parts of the score grow. Its live region is marked busy meanwhile, so a screen reader reads the
+ * final report once instead of every passing number. Every value ends exactly as the report wrote it.
+ */
+function reveal(box) {
+  if (!box || reduced() || typeof box.animate !== 'function') return;
+  const live = box.closest('[aria-live]');
+  if (live) { clearTimeout(live.__busy); live.setAttribute('aria-busy', 'true'); live.__busy = setTimeout(() => live.removeAttribute('aria-busy'), 1800); }
+  riseIn(box, { ms: 420, stagger: 70, rise: 10 });
+  const arc = box.querySelector('.gauge .g-arc');
+  arc?.animate([{ strokeDasharray: `0 ${arc.dataset.c}` }, { strokeDasharray: arc.getAttribute('stroke-dasharray') }], { duration: 1100, delay: 140, easing: EASE_OUT, fill: 'backwards' });
+  roll(box.querySelector('.gauge .g-num'), '0', { ms: 1100, delay: 140 });
+  box.querySelector('[data-verdict]')?.animate([
+    { opacity: 0, transform: 'scale(1.16)', filter: 'blur(3px)' },
+    { opacity: 1, transform: 'scale(.985)', filter: 'blur(0)', offset: 0.65 },
+    { opacity: 1, transform: 'none', filter: 'blur(0)' },
+  ], { duration: 560, delay: 380, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  const [reported, corrected] = box.querySelectorAll('.haircut b.num');
+  if (reported && corrected) roll(corrected, reported.textContent, { ms: 950, delay: 640 });
+  box.querySelectorAll('.parts .bar i').forEach((i, k) => i.animate([{ width: '0%' }, { width: i.style.width }], { duration: 700, delay: 560 + k * 80, easing: EASE_OUT, fill: 'backwards' }));
+}
+/** Redraws the batch table after a sort or a filter; each row glides from where it was (rows coming back fade in). */
+function redrawBatch(fadeNew) {
+  const key = (tr) => tr.dataset.id, before = positions($$('#result2 tbody tr[data-id]'), key);
+  $('#result2 tbody').innerHTML = batchTbody(lastBatch);
+  glide($$('#result2 tbody tr[data-id]'), key, before, { fadeNew });
 }
 function markdown(rep) {
   const s = rep.stats, m = rep.meta;
@@ -301,6 +331,7 @@ async function check(input, meta, source) {
     last = { input, meta, report: rep, returns };
     out.innerHTML = reportHtml(rep);
     if (rep.ok && returns && dates?.length === returns.length) { out.querySelector('.verdict')?.insertAdjacentHTML('afterend', growthHtml(dates, returns, bench, rep.meta?.holdoutStart)); wireGrowth(out, dates, returns, bench); }
+    reveal(out);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
     out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
@@ -530,7 +561,7 @@ function init() {
     if (th && lastBatch) {
       const k = th.dataset.sort, dir = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
       sortKey = (a, b) => { const x = batchVal(a, k), y = batchVal(b, k); return (x < y ? -1 : x > y ? 1 : 0) * dir; };
-      $('#result2 tbody').innerHTML = batchTbody(lastBatch);
+      redrawBatch(false);
       $$('#result2 th[data-sort]').forEach((h) => h.setAttribute('aria-sort', h === th ? (dir > 0 ? 'ascending' : 'descending') : 'none'));
       return;
     }
@@ -541,10 +572,10 @@ function init() {
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const tr = e.target.closest('tr[data-id]');
-    if (tr && lastBatch) { $$('#result2 tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; }
+    if (tr && lastBatch) { $$('#result2 tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; reveal($('#batchDetail')); }
   });
   $('#result2').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id], th[data-sort]')) e.target.click(); });
-  $('#result2').addEventListener('input', (e) => { if (e.target.id === 'bFilter' && lastBatch) { batchFilter = e.target.value; $('#result2 tbody').innerHTML = batchTbody(lastBatch); } });
+  $('#result2').addEventListener('input', (e) => { if (e.target.id === 'bFilter' && lastBatch) { batchFilter = e.target.value; redrawBatch(true); } });
   $('#trackList').addEventListener('click', onTrackAction);
   $('#trackList').addEventListener('change', onTrackFile);
   renderTracks();

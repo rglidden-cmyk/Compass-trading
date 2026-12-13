@@ -850,6 +850,104 @@ with sync_playwright() as p:
     assert cq2.evaluate("document.querySelector('.mx-word') !== null"), "the home page keeps its wordmark"
     cc2.close()
 
+    # Motion on the tool pages (2026-12-13, ui/motion.js): a change moves from where it was to where it goes instead of
+    # jumping, and ends exactly on the final markup; with Reduce motion on, nothing moves. Most checks start the change
+    # from the page's own script and read the result in the same step, so they do not depend on the machine's speed.
+    SAMPLER = """([name, sel, what]) => {
+      const seen = (window.__seen = window.__seen || {})[name] = [], stop = performance.now() + 5000;
+      const read = () => { const e = document.querySelector(sel); if (!e) return null;
+        return what === 'text' ? e.textContent : what === 'transform' ? e.style.transform : what === 'points' ? (e.getAttribute('d') || '').split('L').length : null; };
+      (function tick() { const v = read(); if (v != null && seen[seen.length - 1] !== v) seen.push(v); if (performance.now() < stop) requestAnimationFrame(tick); })();
+    }"""
+    ANIMS = "((sel) => [...document.querySelectorAll(sel)].reduce((a, e) => a + e.getAnimations().length, 0))"
+    settled_report = {}
+    for calm in (False, True):
+        tag = "with Reduce motion on" if calm else "with motion"
+        mc = b.new_context(viewport={"width": 1440, "height": 900})
+        if calm: mc.add_init_script("localStorage.setItem('compass-settings-v1', JSON.stringify({ calm: true }))")
+        mq = mc.new_page(); mq.on("pageerror", lambda e: errors.append(str(e))); mq.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        # The header: an underline under the current page, named for the page-to-page glide, and the bearing needle,
+        # which swings from the last page's heading to this one's.
+        mq.goto(BASE + "/overview.html", wait_until="networkidle"); wait(mq, "window.__pageReady === true")
+        assert mq.evaluate("getComputedStyle(document.querySelector('#top .nav [aria-current=page] .nav-ind')).viewTransitionName") == "nav-ind", "the header's underline should glide between pages"
+        # Overview: the period switch's pill slides to the chosen period.
+        pm = mq.evaluate("""(() => { const g = document.getElementById('period'), i = g.querySelector('.mo-ind'); g.querySelector('[data-k="1M"]').click();
+          return [getComputedStyle(i).transitionDuration, i.style.getPropertyValue('--x') === g.querySelector('[aria-pressed=true]').offsetLeft + 'px', g.querySelector('[aria-pressed=true]').dataset.k]; })()""")
+        assert pm == ["0s" if calm else "0.32s, 0.32s, 0.32s", True, "1M"], f"the period pill should {'jump' if calm else 'slide'} to 1M {tag}: {pm}"
+        mq.goto(BASE + "/lab.html", wait_until="domcontentloaded"); mq.evaluate(SAMPLER, ["brg", ".crumbs .brg i", "transform"])
+        wait(mq, "window.__pageReady === true"); wait(mq, "document.querySelector('.crumbs .brg i').style.transform === 'rotate(72deg)'", 5000)
+        brg = mq.evaluate("window.__seen.brg")
+        assert brg[-1] == "rotate(72deg)" and (len(brg) == 1 if calm else len(brg) >= 4), f"the bearing should {'hold' if calm else 'swing'} to 072° {tag}: {brg[:3]}…{brg[-2:]} ({len(brg)} values)"
+        # Strategies: the selection travels to the chosen strategy, its page rises into place, and the tab underline
+        # moves to the chosen tab.
+        mq.evaluate("document.querySelector('#stratList [data-id=\"equal-partial\"]').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        st = mq.evaluate(f"""(() => {{ document.querySelector('#stratList [data-id="equal-partial"]').click();
+          return [!!document.querySelector('#stratList > .mo-travel'), {ANIMS}('#detail > *') > 0]; }})()""")
+        assert st == ([False, False] if calm else [True, True]), f"choosing a strategy should {'change at once' if calm else 'move the highlight and raise its page'} {tag}: {st}"
+        mq.wait_for_timeout(700)
+        assert mq.evaluate("[document.querySelectorAll('.mo-travel').length, document.getElementById('stratList').classList.contains('mo-moving'), document.querySelector('#stratList [aria-current=true]').dataset.id]") == [0, False, "equal-partial"], "the travelling highlight should clean up after itself"
+        tm = mq.evaluate("""(() => { const bar = document.querySelector('#detail [role=tablist]'), i = bar.querySelector('.mo-ind'); document.getElementById('tab-1').click();
+          return [getComputedStyle(i).transitionDuration, i.style.getPropertyValue('--x') === bar.querySelector('[aria-selected=true]').offsetLeft + 'px']; })()""")
+        assert tm == ["0s" if calm else "0.32s, 0.32s, 0.32s", True], f"the tab underline should move to the chosen tab {tag}: {tm}"
+        # Evidence: sorted rows glide to their new places; the chosen version's card rises in.
+        mq.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(mq, "window.__pageReady === true")
+        mq.evaluate("document.getElementById('ccTable').scrollIntoView({ block: 'center', behavior: 'instant' })"); mq.wait_for_timeout(200)
+        ev = mq.evaluate(f"""(() => {{ document.querySelector('#ccTable th[data-sort=cagr]').click(); const rows = {ANIMS}('#ccTable tbody tr');
+          const b = [...document.querySelectorAll('#crosscheck .hb.btnrow')].find((x) => x.getAttribute('aria-pressed') !== 'true'); b.click();
+          return [rows > 0, {ANIMS}('#ccDetail > *') > 0, !!document.querySelector('#ccDetail h3').textContent]; }})()""")
+        assert ev == ([False, False, True] if calm else [True, True, True]), f"sorting and choosing a version should {'change at once' if calm else 'glide and rise'} {tag}: {ev}"
+        # Screening: the verdict arrives in order (the score counts up while its ring fills, the luck-corrected Sharpe
+        # counts down from the reported one), and the region is busy until it settles so screen readers hear it once.
+        mq.goto(BASE + "/screen.html", wait_until="networkidle"); wait(mq, "window.__pageReady === true || window.__verifyReady === true")
+        mq.evaluate(SAMPLER, ["score", "#result1 .g-num", "text"]); mq.evaluate(SAMPLER, ["cut", "#result1 .haircut > span:nth-child(3) b.num", "text"])
+        mq.click(".samples [data-sample=honest]"); wait(mq, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+        busy = mq.evaluate("document.getElementById('result1').getAttribute('aria-busy')")
+        mq.wait_for_timeout(2400)
+        score, cut, after = mq.evaluate("[window.__seen.score, window.__seen.cut, [document.getElementById('result1').getAttribute('aria-busy'), document.querySelector('#result1 .g-num').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]]")
+        assert after[0] is None and f"Skill score {after[1]} out of 100" == after[2], f"the score should settle on the report's value {tag}: {after}"
+        if calm:
+            assert busy is None and len(score) == 1 and len(cut) == 1, f"with Reduce motion on, the verdict should appear as it is: busy {busy}, {score}, {cut}"
+        else:
+            assert busy == "true" and score[0] == "0" and len(score) >= 4 and len(cut) >= 3 and cut[-1] != cut[0], f"the score should count up and the corrected Sharpe count down: busy {busy}, {score[:4]}…, {cut}"
+        settled_report[calm] = mq.inner_text("#result1")
+        # The batch table: sorted and filtered rows glide; rows coming back fade in.
+        mq.click("#sampleBatch"); wait(mq, "document.querySelectorAll('#result2 tbody tr[data-id]').length > 5", 60000)
+        mq.evaluate("document.querySelector('#result2 table').scrollIntoView({ block: 'center', behavior: 'instant' })"); mq.wait_for_timeout(200)
+        bt = mq.evaluate(f"""(() => {{ document.querySelector('#result2 th[data-sort=score]').click(); const sorted = {ANIMS}('#result2 tbody tr[data-id]');
+          const f = document.getElementById('bFilter'), id = document.querySelector('#result2 tbody tr[data-id]:nth-child(3)').dataset.id;
+          f.value = id; f.dispatchEvent(new Event('input', {{ bubbles: true }})); const narrowed = document.querySelectorAll('#result2 tbody tr[data-id]').length;
+          f.value = ''; f.dispatchEvent(new Event('input', {{ bubbles: true }})); return [sorted > 0, narrowed < 6, {ANIMS}('#result2 tbody tr[data-id]') > 0]; }})()""")
+        assert bt == ([False, True, False] if calm else [True, True, True]), f"batch rows should {'change at once' if calm else 'glide when sorted and fade back when the filter clears'} {tag}: {bt}"
+        # Popovers fade out instead of vanishing (and at once with Reduce motion on).
+        px = mq.evaluate("""(() => { const b = document.getElementById('setBtn'), p = document.getElementById('setPop'); b.click(); const open = !p.hidden && getComputedStyle(p).display !== 'none'; b.click();
+          return [open, p.hidden, getComputedStyle(p).display !== 'none']; })()""")
+        mq.wait_for_timeout(600)
+        assert px == [True, True, not calm] and mq.evaluate("getComputedStyle(document.getElementById('setPop')).display") == "none", f"the settings popover should {'close at once' if calm else 'fade out, then leave the layout'} {tag}: {px}"
+        mc.close()
+    assert settled_report[False] == settled_report[True], "once settled, the animated Screening report should read exactly like the still one"
+
+    # Backtest: a second run keeps the last results on screen, dimmed, while the engine works (the button says
+    # "Running…" and the form keeps its width); then every figure counts to its new value, the lines move to their new
+    # shapes, and the result is exactly what the run produced (the tiles agree with the segment table).
+    mc = b.new_context(viewport={"width": 1440, "height": 900}); mq = mc.new_page()
+    mq.on("pageerror", lambda e: errors.append(str(e))); mq.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    mq.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(mq, "window.__pageReady === true")
+    w0 = mq.evaluate("document.getElementById('vSel').getBoundingClientRect().width")
+    mq.click("#runBtn"); wait(mq, "!!document.querySelector('#out .metrics') && !document.getElementById('runBtn').disabled", 60000); mq.wait_for_timeout(600)
+    mq.select_option("#vSel", "equal-partial")
+    mq.evaluate(SAMPLER, ["tile", "#out .metric .m-v", "text"]); mq.evaluate(SAMPLER, ["line", "#cEq .ch-line", "points"])
+    busy = mq.evaluate("(() => { document.getElementById('runBtn').click(); return [document.getElementById('out').classList.contains('rerun'), document.getElementById('runBtn').textContent, !!document.querySelector('#out .metrics'), document.getElementById('vSel').getBoundingClientRect().width]; })()")
+    assert busy[:3] == [True, "Running…", True] and abs(busy[3] - w0) < 0.5, f"a re-run should keep the last results, dimmed, with a busy button and a steady form: {busy} (form {w0})"
+    wait(mq, "!document.getElementById('out').classList.contains('rerun')", 60000); mq.wait_for_timeout(1600)
+    tile, line = mq.evaluate("[window.__seen.tile, window.__seen.line]")
+    fin = mq.evaluate("""(() => { const t = (l) => [...document.querySelectorAll('#out .metric')].find((m) => m.querySelector('.m-l').textContent === l).querySelector('.m-v').textContent;
+      const c = (l, i) => [...document.querySelectorAll('#segTable tbody tr')].find((r) => r.cells[0].textContent === l).cells[i].textContent;
+      return { rolling: document.querySelectorAll('#out .mo-rolling').length, anim: document.querySelector('#cEq svg').dataset.anim, label: document.getElementById('runBtn').textContent,
+        agree: [t('Out-of-sample Sharpe') === c('Sharpe', 3), t('Out-of-sample CAGR') === c('CAGR', 3), t('Worst drawdown (full)') === c('Max drawdown', 5)] }; })()""")
+    assert len(tile) >= 3 and min(line) < line[-1] and line[-1] > 1000, f"the figures should count and the equity line move, ending on the full line: {tile[:3]}…, {line[:3]}…{line[-1:]}"
+    assert fin == {"rolling": 0, "anim": "done", "label": "Run on simulated prices", "agree": [True, True, True]}, f"after a re-run settles, the tiles should agree with the table: {fin}"
+    mc.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()
