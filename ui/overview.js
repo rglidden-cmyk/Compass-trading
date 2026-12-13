@@ -4,6 +4,7 @@ import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, price, records, marketStatus, getJSON, bars } from './fmt.js';
 import { byId as CAT, statusOf } from './catalog.js';
 import { badge, paperLagNotice } from './render.js';
+import { marker, texts, rollAll } from './motion.js';
 import { healthCheck } from '../health.js';
 
 mountShell('overview');
@@ -89,7 +90,17 @@ function perf(key) {
 }
 const periods = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 $('#period').innerHTML = periods.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === 'MAX'}">${k}</button>`).join('');
-$('#period').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; $$('#period button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); perf(b.dataset.k); });
+marker($('#period'), '[aria-pressed="true"]');
+// Switching the period slides the pill across and rolls each figure from its old value to its new one.
+const metricKey = (el) => el.closest('.metric')?.querySelector('.m-l')?.textContent;
+$('#period').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  $$('#period button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  marker($('#period'), '[aria-pressed="true"]');
+  const v = texts($('#perf'), '.m-v', metricKey), s = texts($('#perf'), '.m-s b', metricKey);
+  perf(b.dataset.k);
+  rollAll($('#perf'), '.m-v', metricKey, v); rollAll($('#perf'), '.m-s b', metricKey, s);
+});
 
 // ---------- allocation ----------
 const COLORS = ['#9FD7FF', '#FF9367', '#2FD27A', '#E8B45B', '#7DCFFF', '#F59ECF', '#7AA2F7', '#9ECE6A', '#FF9E64', '#73DACA', '#9AD0F7', '#E0AF68', '#7DCFFF', '#C0CAF5'];

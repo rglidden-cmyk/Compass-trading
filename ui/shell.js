@@ -1,6 +1,6 @@
 // App shell shared by every page: top navigation, data-status chips, settings, footer and the Ctrl+K command
 // palette. Pages include <header class="top" id="top"></header> and <footer class="footer" id="foot"></footer>.
-import { $, $$, esc, records, marketStatus } from './fmt.js';
+import { $, $$, esc, records, marketStatus, reduced } from './fmt.js';
 import { STRATEGIES } from './catalog.js';
 import { mountCursor } from './cursor.js';
 import { spring, frameDt } from './spring.js';
@@ -32,7 +32,7 @@ function header(active) {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   return `<div class="top-in">
     <a class="brand" href="/">${LOGO}<span>Compass</span><small>RESEARCH</small></a>
-    <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}</a>`).join('')}</nav>
+    <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}${p.key === active ? '<i class="nav-ind" aria-hidden="true"></i>' : ''}</a>`).join('')}</nav>
     <div class="top-right">
       <span class="hdg" id="hdg" aria-hidden="true" title="Heading: how far down the page you are"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path class="tk" d="M10 1.5v2.2M18.5 10h-2.2M10 18.5v-2.2M1.5 10h2.2"/><g class="nd"><path class="n" d="M10 4.2 11.6 10H8.4Z"/><path class="s" d="M10 15.8 8.4 10h3.2Z"/></g></svg><b>000°</b></span>
       <button type="button" class="status-chip data" id="dataChip" aria-label="Market data" data-tip="Checking for market data on this server."><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span><span class="lbl-s">Data</span> <b>…</b></button>
@@ -433,14 +433,38 @@ function footMarks() {
   upd();
 }
 
-/** App pages: each has its own bearing (Overview 000°, Strategies 072° …), shown as a needle beside the crumbs. */
+/**
+ * App pages: each has its own bearing (Overview 000°, Strategies 072° …), shown as a needle beside the crumbs. Coming
+ * from another page, the needle swings from that page's bearing to this one the short way round, overshoots a little
+ * and settles, like a compass card, while the degrees count with it. Held still under Reduce motion.
+ */
 const PT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const BRG_KEY = 'compass-bearing';
+const brgText = (d) => { const v = ((Math.round(d) % 360) + 360) % 360; return `${String(v).padStart(3, '0')}° ${PT[Math.round(v / 45) % 8]}`; };
 function pageBearing(active) {
   const i = PAGES.findIndex((p) => p.key === active), c = $('.page-head .crumbs');
   if (i < 0 || !c || c.querySelector('.brg')) return;
   const deg = i * 72;
+  let prev = null;
+  try { prev = sessionStorage.getItem(BRG_KEY); sessionStorage.setItem(BRG_KEY, String(deg)); } catch { /* storage off: no swing */ }
   const b = document.createElement('span'); b.className = 'brg'; b.setAttribute('aria-hidden', 'true');
-  b.innerHTML = `<i></i>${String(deg).padStart(3, '0')}° ${PT[Math.round(deg / 45) % 8]}`;
-  b.querySelector('i').style.transform = `rotate(${deg}deg)`;
+  b.innerHTML = `<i></i><span class="brg-t">${brgText(deg)}</span>`;
+  const nd = b.querySelector('i'), txt = b.querySelector('.brg-t');
+  nd.style.transform = `rotate(${deg}deg)`;
   c.prepend(b);
+  const from = prev == null ? null : Number(prev);
+  if (from == null || !Number.isFinite(from) || from === deg || reduced()) return;
+  // The short way round: from 288° to 000° turns 72° clockwise, not 288° back.
+  const start = deg + ((((from - deg) % 360) + 540) % 360) - 180;
+  const cur = { a: start }, vel = { a: 0 }, to = { a: deg }, feel = { a: { w: 11, z: 0.42 } };
+  const draw = () => { nd.style.transform = `rotate(${cur.a.toFixed(2)}deg)`; txt.textContent = brgText(cur.a); };
+  draw();
+  let last = 0;
+  const frame = (now) => {
+    const moving = spring(cur, vel, to, frameDt(now, last), feel); last = now;
+    draw();
+    if (moving && !reduced()) requestAnimationFrame(frame); else { cur.a = deg; draw(); }
+  };
+  // Wait for the page to fade in (the view transition between pages), so the swing is seen.
+  setTimeout(() => requestAnimationFrame(frame), 160);
 }

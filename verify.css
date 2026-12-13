@@ -2082,3 +2082,83 @@ main .small-note, main .notice > p, .doc p { max-width: 72ch; }
 html.calm::view-transition-group(*), html.calm::view-transition-old(*), html.calm::view-transition-new(*) { animation: none !important; }
 @keyframes pgOut { to { opacity: 0; } }
 @keyframes pgIn { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- Motion on the tool pages (ui/motion.js) ----------
+   A marker slides between options (tabs, the period switch), a highlight travels between list items, the header's
+   underline glides to the next page, and popovers, the command palette, tooltips and the phone menu leave as smoothly
+   as they arrive. Only with motion allowed: under Reduce motion (system or the site's switch) everything is instant. */
+
+/* Sliding markers, placed by marker() with --x, --y, --w and --h. */
+.has-ind { position: relative; }
+.mo-ind { position: absolute; left: 0; top: 0; pointer-events: none; translate: var(--x, 0) var(--y, 0); width: var(--w, 0); height: var(--h, 0); }
+.tabs > .mo-ind { translate: var(--x, 0) calc(var(--y, 0px) + var(--h, 0px) - 2px); height: 2px; background: var(--violet); border-radius: 2px; }
+.tabs.has-ind button[aria-selected="true"] { border-bottom-color: transparent; }
+.seg.has-ind { isolation: isolate; }
+.seg > .mo-ind { background: #F4F4F5; border-radius: var(--r1); z-index: -1; }
+.seg.has-ind button[aria-pressed="true"] { background: transparent; }
+/* A figure counting from its old value to its new one keeps every digit the same width, so it does not shiver. */
+.mo-rolling { font-variant-numeric: tabular-nums; }
+/* Screening's verdict lands from its left edge, where the text starts. */
+.vlabel { transform-origin: 0 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.calm) .mo-ind:not(.mo-now) { transition: translate 320ms var(--ease-out), width 320ms var(--ease-out), height 320ms var(--ease-out); }
+  html:not(.calm) .seg.has-ind button { transition: color 260ms var(--ease-out); }
+}
+
+/* A highlight that travels between the strategies in the list (travel()); the real one shows again once it lands. */
+#stratList { position: relative; }
+.mo-travel { position: absolute; z-index: 0; pointer-events: none; transform-origin: 0 0; background: var(--blue-soft); box-shadow: 2px 0 0 var(--violet) inset; }
+#stratList .strat-list button { position: relative; z-index: 1; }
+#stratList.mo-moving .strat-list button[aria-current="true"] { background: transparent; box-shadow: none; }
+@media (max-width: 860px) {
+  .mo-travel { border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 60%, transparent) inset; }
+  #stratList.mo-moving .strat-list button[aria-current="true"] { border-color: var(--line); }
+}
+
+/* The header: the current page's underline is an element of its own, so it can glide to the next page's link while
+   the pages change (a view transition, where the browser has them). */
+.nav-ind { position: absolute; left: 11px; right: 11px; bottom: 12px; height: 1px; background: var(--violet); pointer-events: none; view-transition-name: nav-ind; }
+.nav a[aria-current="page"]:has(.nav-ind)::after { display: none; }
+@media (max-width: 980px) { .nav-ind { display: none; } }
+::view-transition-group(nav-ind) { animation-duration: 420ms; animation-timing-function: var(--ease-out); }
+
+/* Popovers, the palette, tooltips and the phone menu: in and out alike. An element leaving keeps its box until it
+   has faded (display changes last), and @starting-style gives the first frame of an element arriving. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.calm) .pop { animation: none; transition: opacity 170ms var(--ease), translate 220ms var(--ease-out), display 220ms allow-discrete; }
+  html:not(.calm) .pop[hidden] { opacity: 0; translate: 0 6px; }
+  html:not(.calm) .palette { transition: opacity 200ms var(--ease), display 220ms allow-discrete; }
+  html:not(.calm) .palette[hidden] { opacity: 0; }
+  html:not(.calm) .pal { animation: none; transition: translate 260ms var(--ease-out), scale 260ms var(--ease-out); }
+  html:not(.calm) .palette[hidden] .pal { translate: 0 -8px; scale: .98; }
+  html:not(.calm) .tipbox { animation: none; transition: opacity 140ms var(--ease-out), display 140ms allow-discrete; }
+  html:not(.calm) .tipbox[hidden] { opacity: 0; }
+  @starting-style {
+    html:not(.calm) .pop:not([hidden]) { opacity: 0; translate: 0 6px; }
+    html:not(.calm) .palette:not([hidden]) { opacity: 0; }
+    html:not(.calm) .palette:not([hidden]) .pal { translate: 0 -8px; scale: .98; }
+    html:not(.calm) .tipbox:not([hidden]) { opacity: 0; }
+  }
+}
+@media (max-width: 980px) and (prefers-reduced-motion: no-preference) {
+  html:not(.calm) .nav { transition: opacity 200ms var(--ease), translate 240ms var(--ease-out), display 240ms allow-discrete; }
+  html:not(.calm) .nav:not(.open) { opacity: 0; translate: 0 -8px; }
+  html:not(.calm) .nav.open { animation: none; }
+  @starting-style { html:not(.calm) .nav.open { opacity: 0; translate: 0 -8px; } }
+}
+
+/* The page bearing beside the crumbs: its needle swings from the last page's bearing to this one (shell.js). */
+.crumbs .brg i { will-change: transform; }
+
+/* Backtest: while a new run is on its way, the last result stays, dimmed, under a moving bar (it then changes in
+   place: numbers roll, lines bend into their new shape, changed cells glow). */
+#out.rerun { position: relative; }
+#out.rerun > * { opacity: .45; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { html:not(.calm) #out.rerun > * { transition: opacity 200ms var(--ease); } }
+#out.rerun::before { content: ""; position: sticky; top: calc(var(--nav-h) + 20px); display: block; height: 2px; margin-bottom: -2px; z-index: 2; background: linear-gradient(90deg, transparent, var(--violet), transparent) 0 0 / 40% 100% no-repeat; animation: vbSweep 1.1s ease-in-out infinite; }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]::before { content: ""; width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1px solid currentColor; background: conic-gradient(from 0deg, transparent 0 330deg, currentColor 330deg 360deg); }
+@media (prefers-reduced-motion: no-preference) { html:not(.calm) .btn[aria-busy="true"]::before { animation: spin 900ms linear infinite; } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #out.rerun::before { animation: none; background: var(--violet); opacity: .5; } }
+html.calm #out.rerun::before { animation: none; background: var(--violet); opacity: .5; }

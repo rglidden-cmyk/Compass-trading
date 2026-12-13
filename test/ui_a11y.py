@@ -13,6 +13,9 @@ found = {}
 
 
 def audit(page, where):
+    # Audit the page as it settles, not a frame of an entrance: a region that is still arriving (Screening's verdict
+    # fading in, a backtest re-running) says so with aria-busy, and colours measured mid-fade are not the page's.
+    wait(page, "!document.querySelector('[aria-busy=\"true\"]')")
     page.wait_for_timeout(300)
     if not page.evaluate("!!window.axe"):
         page.add_script_tag(content=AXE)

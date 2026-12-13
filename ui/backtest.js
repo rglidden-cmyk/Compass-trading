@@ -3,6 +3,7 @@
 import { mountShell, addCommands } from './shell.js';
 import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst, reduced } from './fmt.js';
 import { STRATEGIES, byId, engineOptions } from './catalog.js';
+import { texts, rollAll, flashChanged, morphLine, riseIn } from './motion.js';
 
 mountShell('backtest');
 const [rec, ms] = await Promise.all([records(), marketStatus()]);
@@ -14,6 +15,7 @@ if (!ms.connected) {
   $('.bt-empty-in').innerHTML = `<strong>Try the engine on simulated prices</strong><p>This site has no market data, so a run here uses <span class="sim">SIMULATED</span> prices made in your browser: the research engine works exactly as it does on real data, but the numbers describe nothing real. For real prices, run Compass on your own machine with a data key. To check a strategy of your own, use Screening.</p><div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn primary" id="emptyRun">Run on simulated prices <span aria-hidden="true">›</span></button><a class="btn" href="/screen.html">Check your own returns</a></div>`;
   $('#runBtn').textContent = 'Run on simulated prices';
 }
+const RUN_LABEL = $('#runBtn').textContent; // while a run is going the button says "Running…" (short, so it never widens the form)
 $('.bt-empty')?.classList.add('is-set'); // its text depends on the data source: shown once known, so it never jumps
 $('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span>${ms.connected ? `Real data · ${esc(ms.provider)}` : 'No live prices · runs use simulated ones'}`;
 addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); $('#cfg').requestSubmit(); } })));
@@ -47,7 +49,7 @@ const volOf = (x) => { const m = x.reduce((a, b) => a + b, 0) / x.length; return
 
 // ---------- synchronized time-series charts ----------
 const charts = [];
-function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log = false, zero = null, area = null, h = 200, label }) {
+function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log = false, zero = null, area = null, h = 200, label, still = false }) {
   const W = Math.max(320, Math.round(host.clientWidth || 900)), L = 56, R = W - 10, T = 10, B = h - 22;
   const vals = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
   let lo = Math.min(...vals, zero ?? Infinity), hi = Math.max(...vals, zero ?? -Infinity);
@@ -56,12 +58,12 @@ function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log 
   const ticks = [0, 0.5, 1].map((k) => lo + k * (hi - lo));
   const yrs = []; let ly = null; dates.forEach((d, i) => { const y = d.slice(0, 4); if (y !== ly) { if (ly) yrs.push([i, y]); ly = y; } });
   const pathOf = (vals2) => { let p = '', on = false; vals2.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return p; };
-  host.innerHTML = `<div style="position:relative"><div class="chart-legend xl"></div><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}" data-anim>
+  host.innerHTML = `<div style="position:relative"><div class="chart-legend xl"></div><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}" data-anim${still ? '="done"' : ''}>
     ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(159,215,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/>` : ''}
     ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="10" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(log ? Math.exp(t) : t))}</text>`).join('')}
     ${zero != null ? `<line x1="${L}" x2="${R}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)"/>` : ''}
     ${yrs.filter((_, i) => yrs.length < 12 || i % 2 === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
-    ${area ? `<path class="ch-area" d="${pathOf(area.values)} L${X(n - 1)} ${Y(0)} L${X(0)} ${Y(0)} Z" fill="${area.fill}"/>` : ''}
+    ${area ? (() => { const tail = ` L${X(n - 1)} ${Y(0)} L${X(0)} ${Y(0)} Z`; return `<path class="ch-area" d="${pathOf(area.values)}${tail}" data-tail="${tail}" fill="${area.fill}"/>`; })() : ''}
     ${series.map((s) => `<path class="ch-line" d="${pathOf(s.values)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.5}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
     ${split != null ? `<text x="${X(split) + 6}" y="${T + 12}" font-size="10" fill="var(--blue)" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 12}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">IN-SAMPLE</text>` : ''}
     <line class="xh" x1="0" x2="0" y1="${T}" y2="${B}" stroke="rgba(241,244,248,.4)" stroke-dasharray="3 3" visibility="hidden"/>
@@ -108,8 +110,11 @@ $('#cfg').addEventListener('submit', async (e) => {
   const simulated = !ms.connected; // no market data here: run on SIMULATED prices, and say so everywhere
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench'), real = f.get('exec') === 'real';
   const symbols = rec.universe?.symbols || [];
-  $('#runBtn').disabled = true;
-  $('#out').innerHTML = `<div class="card"><div class="card-b"><p class="muted">Loading ${symbols.length} instruments and running ${esc(byId[id].name)}…</p><div class="skel" style="height:300px"></div></div></div>`;
+  const before = snapshot();
+  $('#runBtn').disabled = true; $('#runBtn').setAttribute('aria-busy', 'true'); $('#runBtn').textContent = 'Running…';
+  // A second run keeps the last results on screen, dimmed, until the new ones replace them (no blank page between).
+  if (before) { $('#out').classList.add('rerun'); $('#out').setAttribute('aria-busy', 'true'); }
+  else $('#out').innerHTML = `<div class="card"><div class="card-b"><p class="muted">Loading ${symbols.length} instruments and running ${esc(byId[id].name)}…</p><div class="skel" style="height:300px"></div></div></div>`;
   const t0 = performance.now();
   try {
     const { series, demo, provider } = await fetchAll(id === 'tbill-cash' ? [...symbols, 'BIL'] : symbols, simulated);
@@ -118,13 +123,42 @@ $('#cfg').addEventListener('submit', async (e) => {
     // Real execution (experiment A-003): holdings drift with prices between trades, and each decision trades a day later.
     const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);
     const res = await run({ series, opt, bench, cash });
-    render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 });
+    await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 }, before);
   } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p></div></div>`; }
-  $('#runBtn').disabled = false;
+  if ($('#out').classList.contains('rerun')) {
+    $('#out').classList.remove('rerun'); $('#out').removeAttribute('aria-busy');
+    if (!reduced()) [...$('#out').children].forEach((c) => c.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })); // back up from dimmed
+  }
+  $('#runBtn').disabled = false; $('#runBtn').removeAttribute('aria-busy'); $('#runBtn').textContent = RUN_LABEL;
   if ($('#out').getBoundingClientRect().top < 0 || $('#out').getBoundingClientRect().top > innerHeight * 0.6) $('#out').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 });
 
-async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }) {
+// ---------- moving from one run to the next ----------
+// What a run looked like, read just before the next one starts: each figure by its label, each cell of the segment
+// table by row and column, and each chart line by chart. After the new run is drawn, the figures count from their
+// old values to their new ones (changed cells glow briefly) and every line moves to its new shape (motion.js; all of
+// it is instant under Reduce motion). The final text and paths are exactly what the new run produced.
+const metricKey = (el) => el.closest('.metric')?.querySelector('.m-l')?.textContent;
+const cellKey = (td) => `${td.parentElement.cells[0].textContent}|${td.cellIndex}`;
+const lineKey = (p) => { const c = p.getAttribute('class'); return `${p.closest('[id]')?.id}|${c}|${[...p.parentNode.querySelectorAll(`.${c}`)].indexOf(p)}`; };
+const lineOf = (p) => { const d = p.getAttribute('d') || '', t = p.dataset.tail || ''; return t && d.endsWith(t) ? d.slice(0, -t.length) : d; };
+function snapshot() {
+  const out = $('#out');
+  if (!out.querySelector('.metrics')) return null;
+  return {
+    v: texts(out, '.metric .m-v', metricKey), s: texts(out, '.metric .m-s b', metricKey), cells: texts(out, '#segTable td.n', cellKey),
+    lines: new Map([...out.querySelectorAll('.ch-line, .ch-area')].map((p) => [lineKey(p), lineOf(p)])),
+  };
+}
+function settle(before) {
+  const out = $('#out');
+  flashChanged(out, '#segTable td.n', cellKey, before.cells); // before the rolls start, while each cell still shows its new value
+  rollAll(out, '.metric .m-v', metricKey, before.v); rollAll(out, '.metric .m-s b', metricKey, before.s);
+  rollAll(out, '#segTable td.n', cellKey, before.cells, { ms: 520 });
+  out.querySelectorAll('.ch-line, .ch-area').forEach((p) => morphLine(p, before.lines.get(lineKey(p)), { tail: p.dataset.tail || '' }));
+}
+
+async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }, before = null) {
   charts.length = 0;
   const s = res.start, dates = res.dates.slice(s).map((d) => String(d).slice(0, 10)), curve = res.curve.slice(s).map((v) => v / res.curve[s]);
   const bmap = new Map(res.bench.dates.map((d, i) => [String(d).slice(0, 10), res.bench.curve[i]])); let b0 = null;
@@ -162,7 +196,7 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
       <div class="metric"><div class="m-l">Cost drag / year</div><div class="m-v">${pct(costDrag, 2)}</div><div class="m-s">at <b>${num(costBps, 1)} bps</b></div></div>
     </div>
     <div class="card"><div class="card-h"><h2>Performance by segment</h2><div class="tools"><span class="split-steps"><span>In-sample</span><span>Out-of-sample</span><span class="muted">Cross-market: Evidence</span><span class="muted">Forward: paper record</span></span></div></div>
-      <div class="card-b flush"><table class="cardtable"><thead><tr><th scope="col"></th><th class="n" scope="col">In-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Out-of-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Full period</th><th class="n" scope="col">${esc(bname)}</th></tr></thead><tbody>
+      <div class="card-b flush"><table class="cardtable" id="segTable"><thead><tr><th scope="col"></th><th class="n" scope="col">In-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Out-of-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Full period</th><th class="n" scope="col">${esc(bname)}</th></tr></thead><tbody>
       <tr><td class="muted">Dates</td><td class="n mono" colspan="2">${esc(dates[0])} → ${esc(dates[split])}</td><td class="n mono" colspan="2">${esc(dates[split])} → ${esc(dates.at(-1))}</td><td class="n mono" colspan="2">${S.full?.n ?? 0} days</td></tr>
       ${row('Total return', 'total', (v) => spct(v))}${row('CAGR', 'cagr', (v) => spct(v))}${row('Volatility', 'vol', (v) => pct(v))}${row('Sharpe', 'sharpe', (v) => num(v))}${row('Sortino', 'sortino', (v) => num(v))}${row('Max drawdown', 'maxDD', (v) => `−${pct(v)}`)}${row('Calmar', 'calmar', (v) => num(v))}
       </tbody></table></div></div>
@@ -175,13 +209,15 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
     <div class="card"><div class="card-h"><h2>Reproducibility</h2><div class="tools"><span class="badge">config ${esc(hash)}</span><button type="button" class="btn sm" id="dlCfg">Download config</button></div></div><div class="card-b">
       <pre class="code" tabindex="0">${esc(JSON.stringify(cfg, null, 2))}</pre>
       <p class="small-note" style="margin:8px 0 0">Same engine as <code>npm run portfolio</code> and the paper record. The published holdout used data up to its own run date; a backtest run later includes newer days, so its numbers can differ. Ran in ${num(took / 1000, 1)} s in your browser.</p></div></div>`;
-  tsChart($('#cEq'), { dates, series: [{ values: curve.map((v) => v * capital), color: 'var(--blue)', label: name, width: 2 }, { values: bcurve.map((v) => (v == null ? null : v * capital)), color: 'var(--neu)', label: bname, dash: true }], split, log: true, fmtY: (v) => money(v), h: 260, label: `Equity of ${name} against ${bname}` });
-  tsChart($('#cDd'), { dates, series: [{ values: dd, color: 'var(--neg)', label: name }, { values: bdd, color: 'var(--neu)', label: bname, dash: true }], area: { values: dd, fill: 'rgba(240,100,100,.15)' }, split, zero: 0, fmtY: (v) => pct(v, 0), label: 'Drawdown' });
-  tsChart($('#cExp'), { dates, series: [{ values: gross, color: 'var(--cyan)', label: 'Gross exposure' }], split, zero: 0, fmtY: (v) => pct(v, 0), label: 'Gross exposure' });
-  tsChart($('#cRs'), { dates, series: [{ values: [null, ...rolling(r, 126, sharpeOf)], color: 'var(--blue)', label: 'Sharpe 126d' }], split, zero: 0, fmtY: (v) => num(v, 1), label: 'Rolling Sharpe' });
-  tsChart($('#cRv'), { dates, series: [{ values: [null, ...rolling(r, 63, volOf)], color: 'var(--warn)', label: 'Vol 63d' }, { values: dates.map(() => opt.volTarget), color: 'var(--muted)', label: 'Target', dash: true }], split, fmtY: (v) => pct(v, 0), label: 'Rolling volatility' });
+  tsChart($('#cEq'), { still: !!before, dates, series: [{ values: curve.map((v) => v * capital), color: 'var(--blue)', label: name, width: 2 }, { values: bcurve.map((v) => (v == null ? null : v * capital)), color: 'var(--neu)', label: bname, dash: true }], split, log: true, fmtY: (v) => money(v), h: 260, label: `Equity of ${name} against ${bname}` });
+  tsChart($('#cDd'), { still: !!before, dates, series: [{ values: dd, color: 'var(--neg)', label: name }, { values: bdd, color: 'var(--neu)', label: bname, dash: true }], area: { values: dd, fill: 'rgba(240,100,100,.15)' }, split, zero: 0, fmtY: (v) => pct(v, 0), label: 'Drawdown' });
+  tsChart($('#cExp'), { still: !!before, dates, series: [{ values: gross, color: 'var(--cyan)', label: 'Gross exposure' }], split, zero: 0, fmtY: (v) => pct(v, 0), label: 'Gross exposure' });
+  tsChart($('#cRs'), { still: !!before, dates, series: [{ values: [null, ...rolling(r, 126, sharpeOf)], color: 'var(--blue)', label: 'Sharpe 126d' }], split, zero: 0, fmtY: (v) => num(v, 1), label: 'Rolling Sharpe' });
+  tsChart($('#cRv'), { still: !!before, dates, series: [{ values: [null, ...rolling(r, 63, volOf)], color: 'var(--warn)', label: 'Vol 63d' }, { values: dates.map(() => opt.volTarget), color: 'var(--muted)', label: 'Target', dash: true }], split, fmtY: (v) => pct(v, 0), label: 'Rolling volatility' });
   $('#dlCfg').addEventListener('click', () => download(`compass-backtest-${id}-${hash}.json`, JSON.stringify(cfg, null, 2), 'application/json'));
   $('#dlReb').addEventListener('click', () => download(`compass-rebalances-${id}.csv`, ['date,changes,turnover,gross_after', ...reb.map((x) => `${x.d},${x.n},${x.turn.toFixed(4)},${x.gross.toFixed(4)}`)].join('\n'), 'text/csv'));
+  // The first run's results rise into place; a re-run moves from the last results to the new ones instead.
+  if (before) settle(before); else riseIn($('#out'), { stagger: 45 });
   toast(`${name}: backtest finished${demo ? ' on SIMULATED data' : ''}.`);
 }
 

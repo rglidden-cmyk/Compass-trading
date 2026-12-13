@@ -4,6 +4,74 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-13 (evening): motion on the tool pages (`ui/motion.js`)
+
+- **`ui/motion.js`** (new, no dependencies).
+  - Its helpers are time-based. They do nothing under Reduce motion (`reduced()`: the media query or `html.calm`), and
+    they always end on the exact final markup.
+  - `tween(ms, step, { ease, delay, done })`: a requestAnimationFrame loop that returns a cancel function.
+  - Rolling numbers:
+    - `numberShape` and `rollText` keep the format (sign, thousands commas, decimals, %); they jump straight to the
+      end for dates or a change of shape;
+    - `roll(el, from, { ms, delay })` is skipped inside a live region, unless the region is `aria-busy` or the figure
+      is `aria-hidden`;
+    - `texts` and `rollAll`, plus `flashChanged`.
+  - Lines:
+    - `linePoints`, `sampleLine` and `lineFrames` (up to 600 samples);
+    - `morphLine(el, from, { tail })`: an area keeps its closing edge.
+  - Layout:
+    - `positions` and `glide`: FLIP, only for rows near the screen;
+    - `travel`: a highlight box moving between list items;
+    - `marker`: a sliding tab or segment indicator, placed by `--x/--y/--w/--h`, with a ResizeObserver;
+    - `swap(el, update, { instant })`: height plus rise; and `riseIn`.
+- **Shell** (`ui/shell.js`, `verify.css`):
+  - `.nav-ind` with `view-transition-name: nav-ind`;
+  - `pageBearing()` springs the needle from the previous page's bearing (sessionStorage `compass-bearing`), the short
+    way round;
+  - exits for `.pop`, `.palette`, `.tipbox` and the phone `.nav`, using `transition-behavior: allow-discrete` and
+    `@starting-style`.
+- **Strategies** (`ui/lab.js`):
+  - `travel()` between list items;
+  - `swap()` of `#detail`, but not on the first render;
+  - `marker()` on the tabs, and `riseIn()` on a newly chosen panel.
+- **Overview** (`ui/overview.js`):
+  - `marker()` on `#period`;
+  - `rollAll()` of `.m-v` and `.m-s b`, keyed by metric label.
+- **Evidence** (`ui/evidence.js`):
+  - `glide()` when `#ccTable` is sorted;
+  - `swap()` of `#ccDetail` and `#zooDetail`.
+- **Backtest** (`ui/backtest.js`):
+  - Before a re-run:
+    - `snapshot()` records the current results;
+    - `#out.rerun` dims them under a sweep bar;
+    - `#runBtn` gets `aria-busy` and the label "Running…", so the form keeps its width.
+  - After `render()`, which is now awaited:
+    - `flashChanged()` and `rollAll()` on `#segTable td.n`;
+    - `rollAll()` on the tiles;
+    - `morphLine()` on every `.ch-line` and `.ch-area`.
+  - `tsChart({ still })` sets `data-anim="done"` on a re-run.
+  - The first run's results `riseIn()`.
+- **Screening** (`ui/verify-page.js`):
+  - `reveal()`, in order:
+    - the gauge arc's `stroke-dasharray`;
+    - the score rolling up from 0;
+    - the verdict stamp;
+    - the haircut rolling down from the reported Sharpe;
+    - the score-part bars.
+  - The live region is `aria-busy` for 1.8 s while it plays.
+  - `redrawBatch()` glides sorted and filtered rows, and the batch detail reveals in the same way.
+- **Tests.**
+  - `test/motion.test.js` (7 tests): number shapes, rolling, line frames, easing, and tween timing with a delay and
+    with reduced motion on a fake clock.
+  - A motion block in `test/ui_pages.py`, run with motion on and with the Reduce motion switch:
+    - the nav underline, the period pill, and the bearing swing;
+    - the list highlight travel and the tabs;
+    - the sort glide and the detail rise;
+    - the Screening reveal: a busy region, counting, and settled text identical to the still run;
+    - the batch glide and the popover exit;
+    - the Backtest re-run: busy state, steady form width, counting, the line morph back to full resolution, and tiles
+      that agree with the table.
+
 ## 2026-12-13 (day): A-006 `equal-partial`; night-chart hero, surfacing headings, plain footers
 
 - **A-006**: half-way trading (A-004) and equal rule weights (A-005) together.

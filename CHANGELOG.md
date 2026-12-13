@@ -4,6 +4,36 @@ Notable changes, newest first.
 
 ## 2026-12-13
 
+### Motion on the tool pages: things move from where they were to where they go
+
+Until now almost every change on the tool pages was instant. Picking another strategy or period, sorting a table or
+running a backtest again swapped the page in one frame. Now each change shows where things went, and every animation
+ends exactly on the final text and lines. With Reduce motion on (the system setting or the site's own switch),
+everything is instant again.
+
+- **Every page.**
+  - The underline under the current page in the header glides to the next page as you move between pages.
+  - The bearing beside each page title swings like a compass needle, from the last page's heading to this one's.
+  - Settings, the command palette, tooltips and the phone menu fade out as smoothly as they open.
+- **Strategies.** The highlight in the list travels to the strategy you pick, its page rises into place, and the tab
+  underline slides to the tab you choose.
+- **Overview.** The period switch's pill slides to the period you pick. The figures count from their old values to
+  the new ones, once the forward record has enough days to show them.
+- **Evidence.** Sorting the cross-market table moves each row to its new place, so you can follow a version up or down.
+  The card for the version you pick rises in.
+- **Backtest.** A second run no longer blanks the page.
+  - The last results stay on screen, dimmed, while the engine works, and the button says "Running…".
+  - Then every figure counts from its old value to its new one, and changed cells in the segment table glow for a
+    moment.
+  - Each chart line moves to its new shape.
+- **Screening.** A verdict arrives in order.
+  - The score ring fills while the score counts up, then the verdict lands.
+  - The Sharpe ratio after the luck correction counts down from the one reported.
+  - Screen readers hear the finished report once, not every passing number.
+  - Rows in the batch table glide when sorted or filtered.
+- **How it is built.** One small shared file, `ui/motion.js`, with no new dependencies. It has its own unit tests, and
+  the browser tests check each animation with motion on and with Reduce motion on.
+
 ### Algorithm: the two turnover fixes together, now a challenger; site: a night chart, quieter headings, plain footers
 
 **Algorithm (study A-006).**
