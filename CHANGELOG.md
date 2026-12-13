@@ -4,6 +4,54 @@ Notable changes, newest first.
 
 ## 2026-12-13
 
+### Algorithm: the two turnover fixes together, now a challenger; site: a night chart, quieter headings, plain footers
+
+**Algorithm (study A-006).**
+- **What was tested.** Two earlier studies each found a change that made the trend book trade less and score better on
+  the training years. A-004 moves only half-way to the new weights at each rebalance ("half-way trading"). A-005 gives
+  each fund's trend rules equal weight. A-006 asked whether the two add up. The question, the expected results and the
+  rule for acting on them were written down and committed before the run, as the research protocol requires.
+- **How.** It was run once, on the training years only (February 1996 to December 2023), on the 25 funds, over 21
+  rebalancing calendars. The years from 2024 on were not touched.
+- **The result: they mostly add up.** The average Sharpe ratio over the 21 calendars was:
+  - 0.53 for the champion;
+  - 0.57 with half-way trading;
+  - 0.60 with equal rule weights;
+  - 0.63 with both.
+
+  With both, the book trades half as much (2.0 times its value a year, against 3.7). Its worst drop is smaller (15.4%
+  against 17.6%). It scored higher than the champion on 20 of the 21 calendars; on the other one it was lower by less
+  than 0.01. Under A-003's realistic accounting (20 basis points a trade, trading the day after the signal), its
+  Sharpe ratio was 0.57 against the champion's 0.43, and higher on all 21 calendars.
+- **So it is now a challenger: "Equal rules, half-way trading" (`equal-partial`).** The rule fixed in advance held. It
+  beat each fix alone, and its worst drop was no more than 2 points deeper than the champion's. It is listed on
+  Strategies with the other challengers.
+- **The champion has not changed.** Its fingerprint test still passes. A challenger can replace it only on days after
+  it was registered, under the promotion rule.
+- **Read these numbers with care.** This is the third look at the same 28 years: A-004 and A-005 chose the two parts on
+  these years. It is a reason to watch the combined book on unseen days, not evidence that it is better.
+- **Its forward record has not started.** The paper record has been stuck at 3 December since its Alpaca data keys
+  were rejected. Until the keys are renewed in the repository's GitHub settings, no book adds forward days.
+
+**Site: more its own, less clutter.**
+- **The home page opens on a night chart.** The field of random characters behind the headline is gone. In its place
+  is a nautical chart at night, with depth contours and soundings, lit by a slowly drifting light that leans toward
+  your pointer. The seabed is invented and fixed: it is decoration, not data, and screen readers skip it. On a wide
+  screen the chart stays dim under the headline, so the words are never read through soundings. With Reduce motion on
+  (the site's switch or the system setting), the chart is drawn once and holds still.
+- **Headings rise out of a blur, word by word.** Before, their letters scrambled through random characters. Only
+  the words' opacity and sharpness change, so no line moves. With Reduce motion on, headings appear at once, as
+  before.
+- **The home page takes less scrolling.** The compass tile, the "how it works" stack and the eras strip each stay
+  pinned for a shorter stretch. On a 1440 × 900 screen the page is 1,744 pixels shorter (18,351 instead of 20,095).
+- **The other pages end with a plain footer.** The moving heading tape and the giant Compass wordmark now appear only
+  at the foot of the home page. On the other pages, the empty space above the footer is 120 pixels instead of 184 on a
+  wide screen, and 80 instead of 120 on a phone.
+- Browser tests cover each of these:
+  - the chart's light drifts, and holds still with Reduce motion on;
+  - a heading surfaces word by word, and gets its own text and markup back afterwards;
+  - the other pages' footers have no wordmark, and the home page keeps it.
+
 ### Site: a menu that closes, files Screening can read, a timeline that holds still
 
 - **The menu on a phone or tablet closes the way you expect.** Before, only another tap on the menu button closed it. Now:

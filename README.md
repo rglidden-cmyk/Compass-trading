@@ -55,12 +55,12 @@ since 3 December 2026, will settle it.
 
 ## The platform
 
-<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a glowing character field" width="100%"></p>
+<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a night chart of depth contours and soundings" width="100%"></p>
 
 Six pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
 searches pages, strategies, instruments, reports, chart layouts and docs. The look is pure black with hairline borders, one violet accent, self-hosted Geist and Geist Mono,
-a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a glowing
-character field, scramble-in headings, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
+a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a night
+chart of depth contours and soundings lit by a drifting light, headings that surface word by word, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
 "lucky pick" film, a pinned exploding four-layer stack, a hand-drawn logbook of how trading, money and payments changed (its people look toward your mouse), a typing terminal, live engine cards that run the real checks
 on simulated samples, count-up results from the published records and a research marquee. Across the app, charts draw
 themselves in once as you reach them, pages fade into each other, and decorative loops pause while they are off

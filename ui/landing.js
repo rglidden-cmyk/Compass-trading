@@ -1,4 +1,4 @@
-// Landing page: the cinematic layer. A glowing character field, scramble-in headings, the night chart,
+// Landing page: the cinematic layer. A night chart lit by a drifting beam, headings that surface, the passage chart,
 // the "lucky pick" film with a scrubber, a pinned exploding stack, a typing terminal, live engine cards (real engine,
 // simulated samples), our own published results and a research marquee. Every loop pauses off-screen and when the tab
 // is hidden, and everything is still and readable with reduced motion (OS setting or the site's own "Reduce motion").
@@ -13,8 +13,6 @@ mountShell('');
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
 mountEras(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm'));
-const GLYPHS = '0123456789%$#+-=<>/\\()[]*~:.;';
-const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (t) => 1 - (1 - t) ** 3;
@@ -29,106 +27,117 @@ const pinProgress = (el) => { const r = el.getBoundingClientRect(); return clamp
 /** Progress of an element passing through the viewport: 0 entering at the bottom, 1 leaving at the top. */
 const viewProgress = (el) => { const r = el.getBoundingClientRect(); return clamp((vh() - r.top) / (r.height + vh())); };
 
-// ---------- 1. character field: a grid of characters lit by a slow, pointer-seeking glow ----------
-// Up to a few thousand characters, drawn about 30 times a second. The glow's colour is taken in 16 steps, so a frame
-// sets 16 colours and varies only each character's strength, instead of building and parsing a colour for every
-// character. The glow drifts at the same speed on a 60, 120 or 144 Hz screen.
+// ---------- 1. night chart: depth contours and soundings, lit by a slow, pointer-seeking glow ----------
+// The chart is drawn once per size into an offscreen canvas, as on a nautical chart: a faint graticule, depth contours
+// traced from a fixed relief (marching squares on a 12 px grid) and soundings in fathoms. Each frame shows the whole
+// chart faintly and lights it where a pool of light and a long, slowly swaying beam fall, about 30 times a second.
+// The light drifts at the same speed on a 60, 120 or 144 Hz screen, and stands still with reduced motion.
 function field(cv) {
-  const ctx = cv.getContext('2d'); const S = 15, LV = 16;
-  const shades = Array.from({ length: LV }, (_, L) => { const g = (L + 0.5) / LV; return `rgb(${(105 + 110 * g) | 0},${(170 + 70 * g) | 0},255)`; });
-  const lit = Array.from({ length: LV }, () => []);
-  let w = 0, h = 0, cells = [], t = 0, raf = 0, last = 0, drawn = 0, visible = true, px = null, py = null, cx = null, cy = null;
+  const ctx = cv.getContext('2d');
+  const chart = document.createElement('canvas'), mask = document.createElement('canvas'), lit = document.createElement('canvas');
+  const cc = chart.getContext('2d'), mc = mask.getContext('2d'), lc = lit.getContext('2d');
+  let w = 0, h = 0, dpr = 1, t = 0, raf = 0, last = 0, drawn = 0, visible = true, px = null, py = null, cx = null, cy = null;
   const host = cv.parentElement;
   host.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; });
   host.addEventListener('pointerleave', () => { px = py = null; });
-  const size = () => {
-    const dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cells = []; for (let y = S; y < h; y += S) for (let x = S / 2; x < w; x += S) cells.push({ x, y, c: pick(), r: Math.random(), a: 0 });
+  // A fixed relief, so the chart is the same on every visit: shoals and deeps on a gentle swell (low is shallow).
+  const hash = (i, j) => { let x = Math.imul(i * 374761393 + j * 668265263, 1274126177); x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+  const bumps = Array.from({ length: 9 }, (_, k) => ({ u: hash(k, 1), v: hash(k, 2), s: 0.08 + 0.16 * hash(k, 3), a: (hash(k, 4) < 0.6 ? -1 : 1) * (0.35 + 0.65 * hash(k, 5)) }));
+  const depth = (u, v) => { let z = 0.5 + 0.08 * Math.sin(u * 7.1 + 1.3) * Math.cos(v * 5.3 - 0.7); for (const b of bumps) { const du = u - b.u, dv = (v - b.v) * 1.35; z += b.a * 0.22 * Math.exp(-(du * du + dv * dv) / (2 * b.s * b.s)); } return z; };
+  // Marching squares: which edges a contour crosses in a cell, by its corners above the level (top-left 8, top-right
+  // 4, bottom-right 2, bottom-left 1). Edges: 0 top, 1 right, 2 bottom, 3 left; saddles get two segments.
+  const CASES = [[], [3, 2], [2, 1], [3, 1], [0, 1], [3, 0, 2, 1], [0, 2], [3, 0], [3, 0], [0, 2], [3, 2, 0, 1], [0, 1], [3, 1], [2, 1], [3, 2], []];
+  const draw = () => {
+    for (const c of [chart, mask, lit]) { c.width = cv.width; c.height = cv.height; }
+    cc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cc.strokeStyle = 'rgb(150,205,255)'; cc.fillStyle = 'rgb(175,218,255)'; cc.lineCap = 'round';
+    cc.globalAlpha = 0.3; cc.lineWidth = 0.6; cc.beginPath();
+    for (let x = 80; x < w; x += 160) { cc.moveTo(x, 0); cc.lineTo(x, h); }
+    for (let y = 80; y < h; y += 160) { cc.moveTo(0, y); cc.lineTo(w, y); }
+    cc.stroke();
+    const g = 12, nx = Math.ceil(w / g) + 1, ny = Math.ceil(h / g) + 1, Z = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) Z[j * nx + i] = depth((i * g) / Math.max(1, w), (j * g) / Math.max(1, h));
+    [0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76].forEach((L, li) => {
+      cc.globalAlpha = li % 2 ? 0.5 : 0.9; cc.lineWidth = li ? 0.9 : 1.4; cc.beginPath();
+      for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+        const a = Z[j * nx + i], b = Z[j * nx + i + 1], c = Z[(j + 1) * nx + i + 1], d = Z[(j + 1) * nx + i];
+        const k = (a > L ? 8 : 0) | (b > L ? 4 : 0) | (c > L ? 2 : 0) | (d > L ? 1 : 0), e = CASES[k];
+        if (!e.length) continue;
+        const x = i * g, y = j * g, f = (p, q) => (L - p) / (q - p);
+        const at = [[x + g * f(a, b), y], [x + g, y + g * f(b, c)], [x + g * f(d, c), y + g], [x, y + g * f(a, d)]];
+        for (let s = 0; s < e.length; s += 2) { cc.moveTo(at[e[s]][0], at[e[s]][1]); cc.lineTo(at[e[s + 1]][0], at[e[s + 1]][1]); }
+      }
+      cc.stroke();
+    });
+    // Soundings on a loose, staggered grid; the shallowest ground stays bare, as dry land would.
+    cc.globalAlpha = 0.55; cc.font = '10px "Geist Mono", ui-monospace, monospace'; cc.textAlign = 'center';
+    for (let r = 0, y = 46; y < h; r++, y += 66) for (let q = 0, x = 30 + (r % 2) * 33; x < w; q++, x += 66) {
+      const sx = x + (hash(q, r + 99) - 0.5) * 22, sy = y + (hash(r, q + 77) - 0.5) * 18, z = depth(sx / Math.max(1, w), sy / Math.max(1, h));
+      if (z > 0.22) cc.fillText(String(Math.round((z - 0.22) * 60) + 1), sx, sy);
+    }
+    cc.globalAlpha = 1;
   };
-  const paint = (moving) => {
-    ctx.clearRect(0, 0, w, h); ctx.font = '11px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center';
+  const size = () => {
+    dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); draw();
+  };
+  const paint = () => {
     const ax = w * (0.56 + 0.06 * Math.sin(t / 260)), ay = h * (0.58 + 0.06 * Math.cos(t / 320));
     cx = cx == null ? ax : lerp(cx, px == null ? ax : ax + (px - ax) * 0.3, 0.05); cy = cy == null ? ay : lerp(cy, py == null ? ay : ay + (py - ay) * 0.3, 0.05);
-    const R = Math.max(w, h) * 0.5, spotR = R * 0.75, beamL = R * 1.7;
-    // A diagonal beam of light through the glow point, rising to the right, that sways slowly.
-    const th = -0.5 + 0.06 * Math.sin(t / 400), ux = Math.cos(th), uy = Math.sin(th), bw = h * 0.26;
-    for (const b of lit) b.length = 0;
-    for (const p of cells) {
-      const dx = p.x - cx, dy = p.y - cy, along = dx * ux + dy * uy, across = Math.abs(-dx * uy + dy * ux);
-      const beam = Math.max(0, 1 - across / bw) * Math.max(0, 1 - Math.abs(along) / beamL);
-      const spot = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy * 1.69) / spotR);
-      const g = Math.min(1, Math.max(beam, spot * 0.8));
-      if (g < 0.04) continue;
-      if (moving && Math.random() < 0.02 * g * g * g) p.c = pick(); // flicker most where the glow is brightest
-      p.a = g ** 1.6 * (0.35 + 0.65 * p.r);
-      lit[Math.min(LV - 1, (g * LV) | 0)].push(p);
-    }
-    for (let L = 0; L < LV; L++) {
-      if (!lit[L].length) continue;
-      ctx.fillStyle = shades[L];
-      for (const p of lit[L]) { ctx.globalAlpha = p.a; ctx.fillText(p.c, p.x, p.y); }
-    }
-    ctx.globalAlpha = 1;
+    const R = Math.max(w, h) * 0.5, th = -0.5 + 0.06 * Math.sin(t / 400);
+    // The light: a pool around the glow point and a long beam through it.
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, mask.width, mask.height);
+    mc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let gr = mc.createRadialGradient(cx, cy, 0, cx, cy, R * 0.75); gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    mc.fillStyle = gr; mc.fillRect(0, 0, w, h);
+    mc.globalCompositeOperation = 'lighter'; mc.translate(cx, cy); mc.rotate(th); mc.scale(1, 0.16);
+    gr = mc.createRadialGradient(0, 0, 0, 0, 0, R * 1.7); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    mc.fillStyle = gr; mc.fillRect(-R * 1.7, -R * 1.7, R * 3.4, R * 3.4);
+    // The lit chart is the chart kept only where the light falls; under it, the whole chart, faint.
+    lc.globalCompositeOperation = 'source-over'; lc.clearRect(0, 0, lit.width, lit.height); lc.drawImage(chart, 0, 0);
+    lc.globalCompositeOperation = 'destination-in'; lc.drawImage(mask, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.globalAlpha = 0.16; ctx.drawImage(chart, 0, 0);
+    ctx.globalAlpha = 1; ctx.drawImage(lit, 0, 0);
   };
   const frame = (now) => {
     raf = 0;
     const moving = !calm() && visible && !document.hidden;
     if (moving && last) t += Math.min(4, (now - last) / (1000 / 60)); // t counts 60 Hz frames, whatever the screen's rate
     last = moving ? now : 0;
-    if (!moving || !drawn || now - drawn >= 28) { drawn = moving ? now : 0; paint(moving); }
+    if (!moving || !drawn || now - drawn >= 28) { drawn = moving ? now : 0; paint(); }
     if (moving) raf = requestAnimationFrame(frame);
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
   size(); frame(performance.now());
+  // The soundings are set in the site's mono face: draw the chart again once it has loaded.
+  document.fonts?.ready.then(() => { draw(); drawn = 0; kick(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); drawn = 0; kick(); }, 120); });
   onView(cv, (v) => { visible = v; if (v) kick(); });
   document.addEventListener('visibilitychange', kick);
   document.addEventListener('compass:settings', kick);
 }
 
-// ---------- scramble-in text (the real text stays the accessible name throughout) ----------
-function scramble(el) {
+// ---------- headings surface: each word comes up out of a blur, in turn (the real text stays the accessible name) ----------
+// Words are wrapped in plain inline spans inside their own parent, so accents such as <em> keep their style, and only
+// their opacity and blur change. Nothing moves a line or the page. The real text returns once the last word is up.
+function surface(el) {
   if (!el) return;
   const text = el.textContent, html = el.innerHTML; el.setAttribute('aria-label', text);
   if (calm()) return;
-  // Every letter becomes a span inside its own parent (so accents such as <em> keep their style); the real letter keeps
-  // its place in the layout (transparent) and the random glyph is drawn over it.
-  const spans = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
   while (walk.nextNode()) nodes.push(walk.currentNode);
-  // Split letters can set slightly wider than the whole word (Chrome stops kerning at each overlay glyph), which can
-  // push a word onto a new line and move the page below. So note where each line starts now, and keep exactly
-  // those breaks, and no others, until the real text is back. Only once the fonts are in: breaks measured in a
-  // fallback font would be the wrong ones.
-  const lock = !document.fonts || document.fonts.status === 'loaded';
-  // A new line is where the text jumps back to the left and down (the serif accent sits lower than the sans words
-  // on the same line, so height alone would mislead).
-  const lineStart = new Set(), range = document.createRange(); let last = null;
-  if (lock) nodes.forEach((n, ni) => [...n.textContent].forEach((ch, i) => {
-    if (!ch.trim()) return;
-    range.setStart(n, i); range.setEnd(n, i + 1);
-    const r = range.getClientRects()[0];
-    if (!r) return;
-    const mid = r.top + r.height / 2;
-    if (last && r.left < last.left - 1 && mid > last.mid) lineStart.add(`${ni}:${i}`);
-    last = { left: r.left, mid };
-  }));
-  nodes.forEach((n, ni) => {
+  let n = 0;
+  nodes.forEach((node) => {
     const frag = document.createDocumentFragment();
-    [...n.textContent].forEach((ch, i) => {
-      if (lineStart.has(`${ni}:${i}`)) frag.append(document.createElement('br'));
-      const sp = document.createElement('span'); sp.textContent = ch; sp.setAttribute('aria-hidden', 'true'); if (ch.trim()) { sp.className = 'mx-scr'; sp.dataset.g = pick(); } spans.push(sp); frag.append(sp);
+    node.textContent.split(/(\s+)/).forEach((part) => {
+      if (!part) return;
+      if (!part.trim()) { frag.append(part); return; }
+      const sp = document.createElement('span'); sp.className = 'mx-surf'; sp.style.setProperty('--i', n++); sp.setAttribute('aria-hidden', 'true'); sp.textContent = part; frag.append(sp);
     });
-    n.replaceWith(frag);
+    node.replaceWith(frag);
   });
-  if (lock) el.style.whiteSpace = 'nowrap';
-  const start = performance.now(), dur = 1100;
-  const step = (now) => {
-    const k = (now - start) / dur; let done = true;
-    spans.forEach((sp, i) => { if (!sp.className) return; const at = (i / spans.length) * 0.75; if (k > at + 0.25) sp.className = ''; else { done = false; if (Math.random() < 0.45) sp.dataset.g = pick(); } });
-    if (!done) requestAnimationFrame(step); else { el.innerHTML = html; el.style.whiteSpace = ''; }
-  };
-  requestAnimationFrame(step);
+  setTimeout(() => { el.innerHTML = html; }, 1000 + n * 75);
 }
 
 // ---------- 2. the compass tile: brushed metal, engraved emblem, real thickness ----------
@@ -367,7 +376,7 @@ function tween(el, to, fmt, dur = 420) {
 
 // ---------- boot the hero, tile and film ----------
 field($('#field'));
-scramble($('[data-scramble]'));
+surface($('[data-surface]'));
 chartMotion();
 { const ld = $('#logDate'); if (ld) ld.textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
 const filmCtl = film($('#film'), $('#filmScrub'), $('#filmDay'));
@@ -651,7 +660,7 @@ accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => 
   window.__marquee = { pos: () => pos };
 })();
 
-// ---------- reveal once, headings unscramble in view, the closing glow rises ----------
+// ---------- reveal once, headings surface in view, the closing glow rises ----------
 // Items that come into view together arrive one after another, top to bottom and left to right (at most ~half a second apart).
 function revealIn(es, obs) {
   const at = (e) => e.boundingClientRect, hit = es.filter((e) => e.isIntersecting).sort((p, q) => (Math.round(at(p).top / 8) - Math.round(at(q).top / 8)) || (at(p).left - at(q).left));
@@ -699,8 +708,8 @@ window.__rims = () => runs.size;
 if ('IntersectionObserver' in window && !calm()) {
   const io = new IntersectionObserver(revealIn, { rootMargin: '0px 0px -8% 0px' });
   $$('.rv, .mx-final').forEach((el) => io.observe(el));
-  const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); so.unobserve(e.target); } }), { threshold: 0.6 });
-  $$('[data-scramble-on-view]').forEach((h) => so.observe(h));
+  const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { surface(e.target); so.unobserve(e.target); } }), { threshold: 0.6 });
+  $$('[data-surface-on-view]').forEach((h) => so.observe(h));
 } else $$('.rv, .mx-final').forEach((el) => el.classList.add('in'));
 tilt('.t3d, .mx-case, .mx-steps li');
 
