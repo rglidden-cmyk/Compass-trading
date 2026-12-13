@@ -86,6 +86,15 @@ test('batch: split one CSV by strategy_id, rank, screen with thresholds', () => 
   assert.equal(strict.pass, false);
 });
 
+test('batch: a file whose "strategy" column holds returns is one strategy, not one per day', () => {
+  const one = ['date,strategy,benchmark', ...D.slice(0, 80).map((d, i) => `${d},${(i % 7 - 3) / 1000},${bench[i]}`)].join('\n');
+  assert.deepEqual(splitBatchCsv(one), []);
+  const pct = ['date,strategy', ...D.slice(0, 80).map((d, i) => `${d},${(i % 5 - 2) / 10}%`)].join('\n');
+  assert.deepEqual(splitBatchCsv(pct), []);
+  const named = ['date,strategy,return', ...D.slice(0, 80).flatMap((d, i) => [`${d},alpha,${(i % 7 - 3) / 1000}`, `${d},beta,${(i % 5 - 2) / 1000}`])].join('\n');
+  assert.deepEqual(splitBatchCsv(named).map((p) => p.id).sort(), ['alpha', 'beta']);
+});
+
 test('public summary and badge carry no return series and escape text', () => {
   const rep = verify({ dates: D, returns: series(N, 1, 0.0009, 0.008), benchmark: bench }, { name: '<script>x</script>', trials: 2 });
   const sum = publicSummary(rep);

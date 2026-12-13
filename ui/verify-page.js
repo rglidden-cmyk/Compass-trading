@@ -6,7 +6,7 @@ import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
 import { mountShell } from './shell.js';
-import { scrub, touchFirst } from './fmt.js';
+import { scrub, touchFirst, reduced } from './fmt.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -14,7 +14,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const pct = (x, d = 1) => (Number.isFinite(x) ? `${(x * 100).toFixed(d)}%` : '—');
 const num = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 const today = () => new Date().toISOString().slice(0, 10);
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 function toast(msg) {
   const t = $('#vtoast'); t.textContent = msg; t.hidden = false;
@@ -398,14 +397,15 @@ async function screenMany(items, source) {
   } catch (e) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; }
 }
 async function filesToItems(files) {
-  const items = [];
+  const items = [], skipped = [];
   for (const f of files) {
-    const text = await f.text();
+    const { text, error } = await readText(f);
+    if (error) { skipped.push(error); continue; }
     const split = splitBatchCsv(text);
     if (split.length) items.push(...split.map((x) => ({ id: x.id, csv: x.csv })));
     else items.push({ id: f.name.replace(/\.(csv|txt)$/i, ''), csv: text });
   }
-  return items.slice(0, 200);
+  return { items: items.slice(0, 200), skipped };
 }
 
 // ---------- tracking (browser storage; records can be exported) ----------
@@ -448,11 +448,50 @@ async function onTrackFile(e) {
   if (!e.target.matches('[data-append]')) return;
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
-  let p; try { p = parseReturnsCsv(await file.text()); } catch (err) { return toast(err.message); }
+  const { text, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
+  let p; try { p = parseReturnsCsv(text); } catch (err) { return toast(err.message); }
   const { record, added, skipped } = append(rec, p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })));
   if (!checkChain(record)) return toast('The chain did not verify; nothing was saved.');
   all[rec.id] = record; saveTracks(all); renderTracks();
   toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
+}
+
+// ---------- reading a file ----------
+// Files are read from their bytes, so the usual ways spreadsheets and trading platforms save text all work: UTF-8
+// (with or without a byte-order mark), UTF-16 (Excel's "Unicode text" and some platform exports) and the older
+// Windows-1252 (a "£" or "€" that isn't UTF-8). A file that isn't text, such as a workbook, a PDF or a statement saved
+// as a web page, gets a plain reason and what to do instead, rather than a row of garbled characters.
+const CSV_HOW = 'Compass reads CSV text: dates with daily returns, or one row per closed trade with a close time and a profit.';
+async function readText(file) {
+  const b = new Uint8Array(await file.arrayBuffer()), name = `“${file.name}”`;
+  const starts = (...sig) => sig.every((x, i) => b[i] === x);
+  const fail = (what, how) => ({ error: { what: `${name} ${what}`, how: `${CSV_HOW} ${how}` } });
+  const exportCsv = 'Export your returns or trade history as CSV and drop that file.';
+  if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) return fail('is a packed file, such as an Excel workbook (.xlsx) or a ZIP archive, not text.', 'Save the sheet as CSV (comma-separated), or unzip the archive, and drop the CSV.');
+  if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
+  if (starts(0x25, 0x50, 0x44, 0x46)) return fail('is a PDF, not text.', exportCsv);
+  if (starts(0x89, 0x50, 0x4E, 0x47) || starts(0xFF, 0xD8, 0xFF) || starts(0x47, 0x49, 0x46, 0x38)) return fail('is a picture, not text.', exportCsv);
+  let enc = 'utf-8';
+  if (starts(0xFF, 0xFE)) enc = 'utf-16le';
+  else if (starts(0xFE, 0xFF)) enc = 'utf-16be';
+  else {
+    // UTF-16 without a byte-order mark: in plain text, every other byte is zero. Any other zero byte means binary.
+    const n = Math.min(b.length, 4096); let ev = 0, od = 0;
+    for (let i = 0; i < n; i++) if (b[i] === 0) { if (i % 2) od++; else ev++; }
+    if (n >= 8 && od > n * 0.3 && ev < n * 0.02) enc = 'utf-16le';
+    else if (n >= 8 && ev > n * 0.3 && od < n * 0.02) enc = 'utf-16be';
+    else if (ev + od) return fail('is not a text file.', exportCsv);
+  }
+  let text;
+  if (enc !== 'utf-8') text = new TextDecoder(enc).decode(b);
+  else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = new TextDecoder('windows-1252').decode(b).replace(/^\u00EF\u00BB\u00BF/, ''); } }
+  if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fail('is a web page or an XML file, such as a MetaTrader statement saved as a report.', 'Open it in a spreadsheet, keep the table of closed trades with its header row at the top, save it as CSV and drop that file.');
+  return { text };
+}
+/** Show why a file could not be read, in the same box as any other data problem. */
+function unreadable(out, { what, how }) {
+  out.innerHTML = reportHtml({ ok: false, reasons: [what, how] });
+  out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 }
 
 // ---------- wiring ----------
@@ -468,7 +507,8 @@ function init() {
   mountShell('screen');
   wireCloud();
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
-    const csv = await files[0].text();
+    const { text: csv, error } = await readText(files[0]);
+    if (error) { last = null; return unreadable($('#result1'), error); }
     const meta = { ...readMetaForm(), name: readMetaForm().name || files[0].name.replace(/\.(csv|txt)$/i, '') };
     check({ csv }, meta, 'file');
   });
@@ -477,7 +517,13 @@ function init() {
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
-  wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => screenMany(await filesToItems(files), 'file'));
+  wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
+    const { items, skipped } = await filesToItems(files), out = $('#result2');
+    if (!items.length) return unreadable(out, skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
+    await screenMany(items, 'file');
+    // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
+    if (skipped.length) out.insertAdjacentHTML('afterbegin', `<div class="flag" style="margin:0 0 12px">Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that ${skipped.length === 1 ? 'is' : 'are'} not text: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}</div>`);
+  });
   $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch(), 'sample'));
   $('#result2').addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');

@@ -4,6 +4,94 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-13 (night): phone menu, file reading, Evidence timeline, label sizes
+
+- **Audit.** 10 pages at 1440×900, 1024×768, 768×1024 and 390×844 (phone: touch, `pointer: coarse`), plus 320 and
+  360 px:
+  - no console errors, no sideways scroll, no broken links;
+  - every focusable element shows a visible change on focus;
+  - tabbing backwards never leaves focus under the header once smooth scrolling settles. A first probe said it did,
+    but it measured mid-scroll.
+- **Layout shift.**
+  - Evidence at 768: 0.0147, three times out of three, at about 160 ms. `#sections` moved 41 px.
+  - Home: ≤ 0.0008 once scrolling settles. The audit's 0.011–0.013 came from its smooth-scroll steps.
+- **Phone menu** (`wireMenu` in `ui/shell.js`). Before, it only toggled on a click.
+  - A click with `detail === 0` (Enter or Space) moves focus to the first link. `#nav` comes before `#menuBtn` in the
+    DOM, so Tab from the button skipped the links.
+  - Escape closes it, and returns focus to the button if focus was inside.
+  - `pointerdown` outside the nav and the button closes it. A phone sends `pointerdown` for a tap on plain text;
+    iOS does not reliably bubble `click` from it.
+  - `focusout` to anything but the nav or the button closes it.
+  - CSS (≤ 980 px): `max-height: calc(100dvh - var(--nav-h) - 26px)`, with a `100vh` line first as a fallback, plus
+    `overflow-y: auto; overscroll-behavior: contain`. At 844×390 the last link ended at 402 px.
+  - `a.brand` joins the `(pointer: coarse)` `::after` tap areas (−12px −6px).
+- **Evidence timeline.**
+  - It was drawn with `viewBox` width = `#timeline.clientWidth`, which includes the card's 2 × 16 px padding. The SVG
+    was scaled by (cw − 32)/cw: 0.912 at 390, 0.873 at 320.
+  - `tlWidth()` is now the content-box width. "Narrow" is a content width under 608 px, the same breakpoint as the
+    old `clientWidth < 640`. The minimum W is 240 (it was 300).
+  - The key (`.tl-key`) and the note are static in `evidence.html`, and the start date is in `#tlFwd`.
+  - `#timeline` is a size container named `tl`. `.tl-chart > .skel` is 158 px, or 192 px under
+    `@container tl (width < 608px)`, where the key also shows.
+  - The old min-heights (213 / 333 px, set on 2026-12-07), measured against the drawn height at each viewport width:
+
+    | Width | Error |
+    |---|---|
+    | ≥ 770 px | 34–36 px short |
+    | 690–760 px | 86–87 px too tall |
+    | 480–680 px | 16–33 px too tall |
+    | 320–360 px | 18–30 px short |
+
+  - The `#sections` placeholder's margin is now `var(--s7)` (32 px), like `.section`; it was 24 px, which gave the
+    other 8 px.
+  - Placeholder and drawn heights now match exactly at every width tried from 320 to 1440 px, including both
+    sides of the width where the chart switches to its narrow layout.
+  - CLS at 768 went from 0.0147 to 0.0006: the header's data chip widens 27 px when it fills in. At 1440 it went from
+    0.0023 to 0.0001.
+  - If an older cached `evidence.html` meets the new script, the script falls back to drawing into `#timeline`.
+- **File reading** (`readText` in `ui/verify-page.js`), used by the single check, the batch and the track append.
+  - By magic number: zip (`PK\x03\x04` / `PK\x05\x06`: xlsx/ods/zip), OLE2 (`.xls`), `%PDF`, PNG/JPEG/GIF.
+  - FF FE / FE FF byte-order marks give UTF-16LE/BE. Without one, UTF-16 is recognised when more than 30% of the
+    first 4 KB are zero bytes at odd (LE) or even (BE) positions and under 2% at the other. Any other zero byte
+    means a binary file.
+  - Otherwise strict UTF-8, falling back to `windows-1252`. A leading `<!doctype|html|?xml|head|body|table` means a
+    web page or XML file.
+  - Chrome's `Blob.text()` already honoured UTF-16 byte-order marks. It did not read UTF-16 without one (zero bytes
+    between letters) or Windows-1252 (a "�").
+  - The old messages, checked against last night's build:
+    - xlsx, xls and htm got "Need a header row and at least two rows of data";
+    - PDF and PNG got "Need at least two columns";
+    - random bytes got `Row 2: "<garbage>" is not a date`;
+    - in a batch, an unreadable file became a failing row of its own;
+    - a Windows-1252 batch file showed "Stratégie €" as "Strat�gie �".
+- **`splitBatchCsv`** (`verify.js`, the Screening batch, not the trading algorithm): an id column whose first 200
+  values are more than half numbers (a trailing `%` is allowed) is returns, so the file is not split. Before, a
+  `date,strategy,benchmark` file (the documented single-strategy format) became one "strategy" per distinct return,
+  capped at 200.
+- **Labels.** 9–10.5 px raised to 11 px:
+  - `.mx-hv-ring small` (now at `bottom: 18px`), `.mx-hv .sim`, `.mx-hv-stats dt`, `.mx-hv-tabs button` (≤ 760 px)
+    and `.mx-cb small` (it inherited `smaller`);
+  - `.mx-cmp .cap`, `.mx-conv .cv-h`/`figcaption`/`.cv-a span`, `.mx-zero span`, `.mx-chart-cap` and `.tl-key`;
+  - `.sim`, `code` and `.q-off code` became `max(11px, …em)`.
+
+  No overflow from 360 to 1440 px. Still under 11 px:
+  - icons and art: `.i-tip` glyphs, sort arrows, decorative art (`.mx-glyph`, `.slab`, `.file-h`);
+  - the Backtest empty-state ghost labels;
+  - SVG chart text at 8.5–10 px (`#chartSvg .ct3`/`.wpn`, `#dialSvg .dn`, `.growth .g-ax`/`.g-lbl`,
+    `.mx-luck-curve .ax`, `.mx-zoo-ax i`). These need a pass of their own.
+- **Reduce motion.** `ui/verify-page.js` had its own `reduced()` that checked the media query only, so with the calm
+  switch on, the cloud loop kept turning (canvas hash changed in 700 ms). It now uses `reduced` from `fmt.js`, which
+  checks the media query or `.calm`, and so does Backtest's scroll to results.
+- **Tests.** A new block in `test/ui_pages.py`, and a unit test in `test/verify.test.js` that fails on the old
+  splitter.
+  - On the old code the browser block fails 25 checks.
+  - Two checks pass there: Chrome already read UTF-16 that has a byte-order mark, and the Escape check passes only
+    because an earlier failure left the menu shut. The first probe showed Escape did not close it.
+- **Still open:**
+  - the Alpaca secrets for the paper record (see 2026-12-10);
+  - the header data chip widening as it fills in (0.0006);
+  - chart axis text under 11 px.
+
 ## 2026-12-12 (night): reading by touch, tap areas, line length
 
 - Audit at 1440×900, 1024×768, 768×1024 and 390×844 (phone: touch, `pointer: coarse`): no console errors, no sideways

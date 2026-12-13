@@ -712,6 +712,118 @@ with sync_playwright() as p:
     assert x1 > 0 and abs(x1 - x2) < 1, f"with Reduce motion on, the section bar should jump to the test being read, not slide: {x1} -> {x2}"
     kc.close()
 
+    # The phone menu behaves like a menu: a tap outside it or Escape closes it; opened from the keyboard it takes focus
+    # (its links come before the button, so Tab would skip them); focus leaving it closes it; on a phone turned on its
+    # side it scrolls inside itself; and the Compass name answers a tap above and below it.
+    mc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    mp = mc.new_page(); mp.on("pageerror", lambda e: errors.append(str(e)))
+    mp.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(mp, "window.__pageReady === true")
+    is_open = "document.querySelector('#nav').classList.contains('open') && document.querySelector('#menuBtn').getAttribute('aria-expanded') === 'true'"
+    is_shut = "!document.querySelector('#nav').classList.contains('open') && document.querySelector('#menuBtn').getAttribute('aria-expanded') === 'false'"
+    mp.tap("#menuBtn"); mp.wait_for_timeout(100)
+    assert mp.evaluate(is_open), "a tap on the menu button should open the menu"
+    mp.touchscreen.tap(195, mp.evaluate("document.querySelector('#nav').getBoundingClientRect().bottom") + 100); mp.wait_for_timeout(100)
+    assert mp.evaluate(is_shut), "a tap outside the menu should close it"
+    mp.focus("#menuBtn"); mp.keyboard.press("Enter"); mp.wait_for_timeout(100)
+    assert mp.evaluate(is_open) and mp.evaluate("document.activeElement === document.querySelector('#nav a')"), "opened from the keyboard, the menu should move focus to its first link"
+    mp.keyboard.press("Escape"); mp.wait_for_timeout(100)
+    assert mp.evaluate(is_shut) and mp.evaluate("document.activeElement.id") == "menuBtn", "Escape should close the menu and give focus back to its button"
+    mp.keyboard.press("Enter"); mp.wait_for_timeout(100); mp.keyboard.press("Shift+Tab"); mp.wait_for_timeout(100)
+    assert mp.evaluate(is_shut), "moving focus out of the menu should close it"
+    reach = mp.evaluate("""(() => { const a = document.querySelector('.top a.brand'), r = a.getBoundingClientRect(), x = r.left + r.width / 2;
+      return [r.top - 11, r.bottom + 11].map((y) => !!document.elementFromPoint(x, y)?.closest('a.brand')); })()""")
+    assert reach == [True, True], f"on a touch screen the Compass name should answer a tap 11 px above and below it: {reach}"
+    mc.close()
+    lc = b.new_context(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True)
+    lp = lc.new_page(); lp.on("pageerror", lambda e: errors.append(str(e)))
+    lp.goto(BASE + "/overview.html", wait_until="networkidle"); lp.tap("#menuBtn"); lp.wait_for_timeout(400)
+    fit = lp.evaluate("""(() => { const n = document.querySelector('#nav'); n.scrollTop = n.scrollHeight;
+      return [n.getBoundingClientRect().bottom <= innerHeight, [...n.querySelectorAll('a')].at(-1).getBoundingClientRect().bottom <= innerHeight]; })()""")
+    assert fit == [True, True], f"on a phone turned on its side every link in the menu should be reachable: {fit}"
+    lc.close()
+
+    # The Evidence timeline holds its place while it loads (it pushed the page down by 34 to 37 px at tablet and laptop
+    # widths, and by up to 87 px the other way just below them) and is drawn at the card's inner width, so its text
+    # keeps its size (on a phone it was drawn 32 px too wide and shrunk to fit).
+    for w in (1440, 768, 680, 390, 320):
+        tl = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500)
+        hp = tl.new_page(); hp.route("**/ui/evidence.js", lambda r: r.abort())
+        hp.goto(BASE + "/evidence.html", wait_until="load")
+        held = hp.evaluate("[document.querySelector('#timeline').getBoundingClientRect().height, document.querySelector('#sections').getBoundingClientRect().top]")
+        hp.close(); dp = tl.new_page(); dp.on("pageerror", lambda e: errors.append(str(e)))
+        dp.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(dp, "window.__pageReady === true"); dp.evaluate("scrollTo({ top: 0, behavior: 'instant' })")
+        drawn = dp.evaluate("[document.querySelector('#timeline').getBoundingClientRect().height, document.querySelector('#sections').getBoundingClientRect().top]")
+        scale = dp.evaluate("(() => { const s = document.querySelector('#timeline svg'); return s.getBoundingClientRect().width / s.viewBox.baseVal.width; })()")
+        assert abs(held[0] - drawn[0]) <= 1 and abs(held[1] - drawn[1]) <= 1, f"the Evidence timeline should hold its place while it loads at {w}px: {held} -> {drawn}"
+        assert abs(scale - 1) < 0.01, f"the Evidence timeline should be drawn at its card's inner width at {w}px, not scaled by {scale:.3f}"
+        tl.close()
+
+    # Screening reads the ways spreadsheets and trading platforms save text, and says plainly why it can't read a file
+    # that isn't text. Several ordinary single-strategy files screen as that many strategies, not one per day.
+    ex_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples")
+    ex1 = open(os.path.join(ex_dir, "1-steady-edge.csv"), encoding="utf-8").read()
+    ex2 = open(os.path.join(ex_dir, "2-best-of-40-tries.csv"), encoding="utf-8").read()
+    xlsx = {"name": "book.xlsx", "mimeType": "application/octet-stream", "buffer": b"PK\x03\x04" + bytes(60)}
+    sp = b.new_page(viewport={"width": 1280, "height": 900}); sp.on("pageerror", lambda e: errors.append(str(e)))
+    sp.goto(BASE + "/screen.html", wait_until="networkidle"); wait(sp, "window.__pageReady === true || window.__verifyReady === true")
+
+    def drop_one(name, data):
+        sp.evaluate("document.querySelector('#result1').innerHTML = ''")
+        sp.set_input_files("#file1", files=[{"name": name, "mimeType": "application/octet-stream", "buffer": data}])
+        wait(sp, "(() => { const t = document.querySelector('#result1').innerText.trim(); return !!t && t !== 'Checking…'; })()")
+        return " ".join(sp.inner_text("#result1").split())
+
+    t = drop_one("Unicode text.txt", b"\xff\xfe" + "\r\n".join(l.replace(",", "\t") for l in ex1.strip().splitlines()).encode("utf-16-le"))
+    assert "skill score" in t and "Data problem" not in t, f"a UTF-16 file (Excel's Unicode text) should be checked like any CSV: {t[:120]}"
+    t = drop_one("no-mark.csv", ex1.encode("utf-16-le"))
+    assert "skill score" in t and "Data problem" not in t, f"a UTF-16 file without a byte-order mark should be checked too: {t[:120]}"
+    t = drop_one("book.xlsx", xlsx["buffer"])
+    assert "Data problem" in t and "Excel workbook" in t and "Save the sheet as CSV" in t, f"a workbook should be explained: {t[:160]}"
+    t = drop_one("Statement.htm", b"<!DOCTYPE html><html><body><table><tr><td>Profit</td></tr></table></body></html>")
+    assert "web page" in t and "MetaTrader statement" in t, f"a statement saved as a web page should be explained: {t[:160]}"
+    t = drop_one("noise.csv", bytes(range(256)) * 4)
+    assert "not a text file" in t, f"a binary file should be called that, not shown as garbled characters: {t[:160]}"
+
+    def drop_many(files):
+        sp.evaluate("document.querySelector('#result2').innerHTML = ''")
+        sp.set_input_files("#file2", files=files)
+        wait(sp, "/pass your rules|Data problem/.test(document.querySelector('#result2').innerText)")
+        return sp.evaluate("[...document.querySelectorAll('#result2 tbody tr[data-id]')].map((r) => r.dataset.id)"), " ".join(sp.inner_text("#result2").split())
+
+    csv = lambda name, text: {"name": name, "mimeType": "text/csv", "buffer": text.encode()}
+    ids, t = drop_many([csv("steady.csv", ex1), csv("forty.csv", ex2)])
+    assert sorted(ids) == ["forty", "steady"], f"two date,strategy,benchmark files should screen as two strategies: {len(ids)} rows {ids[:4]}"
+    ids, t = drop_many([csv("steady.csv", ex1), xlsx])
+    assert ids == ["steady"] and "Left out 1 file" in t and "book.xlsx" in t, f"a workbook among the files should be named and left out: {ids} {t[:160]}"
+    sp.close()
+    # With the site's Reduce motion switch on, Screening's outcome cloud is drawn once and holds still (the page checked
+    # only the system setting, so the cloud kept turning).
+    cc = b.new_context(viewport={"width": 1280, "height": 900})
+    cc.add_init_script("localStorage.setItem('compass-settings-v1', JSON.stringify({ calm: true }))")
+    cq = cc.new_page(); cq.on("pageerror", lambda e: errors.append(str(e)))
+    cq.goto(BASE + "/screen.html", wait_until="networkidle"); cq.wait_for_timeout(500)
+    HASH = """((blank) => { const c = document.querySelector('#cloud'), e = document.createElement('canvas'); e.width = c.width; e.height = c.height;
+      const h = (d) => { let x = 0; for (let i = 0; i < d.length; i += 7) x = (x * 31 + d.charCodeAt(i)) | 0; return x; }; return blank ? h(e.toDataURL()) : h(c.toDataURL()); })"""
+    h1 = cq.evaluate(HASH, False); cq.wait_for_timeout(700); h2 = cq.evaluate(HASH, False)
+    assert h1 != cq.evaluate(HASH, True) and h1 == h2, "with the Reduce motion switch on, Screening's outcome cloud should be drawn and hold still"
+    cc.close()
+
+    # Labels are at least the site's 11 px on a phone: the smallest were 9 to 10.5 px ("score", "Simulated" stamps,
+    # captions, the timeline's key). The "i" marks are icons and keep their size.
+    sc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    sq = sc.new_page(); sq.on("pageerror", lambda e: errors.append(str(e)))
+    TINY = """() => [...document.querySelectorAll('body *')].filter((e) => !e.closest('svg, [aria-hidden=true], .visually-hidden, .sr-only, .i-tip')
+      && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
+      && parseFloat(getComputedStyle(e).fontSize) < 10.95).map((e) => (e.className || e.tagName) + ' "' + e.textContent.trim().slice(0, 20) + '" ' + getComputedStyle(e).fontSize)"""
+    for path in ("/", "/evidence.html", "/backtest.html", "/overview.html"):
+        sq.goto(BASE + path, wait_until="networkidle"); sq.wait_for_timeout(300)
+        H = sq.evaluate("document.documentElement.scrollHeight")
+        for y in range(0, H, 800): sq.evaluate(f"scrollTo({{ top: {y}, behavior: 'instant' }})"); sq.wait_for_timeout(60)
+        sq.wait_for_timeout(600)
+        tiny = sq.evaluate(TINY)
+        assert not tiny, f"text smaller than 11 px on {path} on a phone: {tiny[:6]}"
+    sc.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

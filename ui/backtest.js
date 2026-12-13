@@ -1,7 +1,7 @@
 // Backtesting workspace: any catalog version, on real daily bars, with the research engine (portfolio-trend.js) in
 // a worker. In-sample and out-of-sample are always reported separately; every run shows how to reproduce it.
 import { mountShell, addCommands } from './shell.js';
-import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst } from './fmt.js';
+import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst, reduced } from './fmt.js';
 import { STRATEGIES, byId, engineOptions } from './catalog.js';
 
 mountShell('backtest');
@@ -121,7 +121,7 @@ $('#cfg').addEventListener('submit', async (e) => {
     render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 });
   } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p></div></div>`; }
   $('#runBtn').disabled = false;
-  if ($('#out').getBoundingClientRect().top < 0 || $('#out').getBoundingClientRect().top > innerHeight * 0.6) $('#out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  if ($('#out').getBoundingClientRect().top < 0 || $('#out').getBoundingClientRect().top > innerHeight * 0.6) $('#out').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 });
 
 async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }) {

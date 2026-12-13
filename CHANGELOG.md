@@ -2,6 +2,43 @@
 
 Notable changes, newest first.
 
+## 2026-12-13
+
+### Site: a menu that closes, files Screening can read, a timeline that holds still
+
+- **The menu on a phone or tablet closes the way you expect.** Before, only another tap on the menu button closed it. Now:
+  - a tap outside the menu, or Escape, closes it;
+  - opened from the keyboard, it moves you to its first link. The links come before the button in the page, so Tab from the button used to skip past them;
+  - moving out of the menu with the keyboard closes it;
+  - on a phone turned on its side, the menu scrolls inside itself. It is taller than the screen there, and its last link, "Screening", was cut off at the bottom;
+  - on a touch screen, the Compass name in the header and footer answers a tap up to 12 pixels above and below it. The one in the header is only 23 pixels tall.
+- **Screening reads more of the files that spreadsheets and trading platforms save.** This applies to all three places Screening takes a file: checking one strategy, screening many, and adding days to a tracked strategy.
+  - Some exports save text as UTF-16 without a marker at the start of the file. Screening stopped at the first date of such a file ("Row 2: "2014-01-02" is not a date"). It now reads it like any CSV.
+  - Accented letters and "£" or "€" signs in files saved by older Windows programs showed as "�". This includes strategy names in a batch file, so "Stratégie €" showed as "Strat�gie �". They now show as written.
+  - A file that isn't text gets a plain reason and what to do instead. An Excel workbook, a PDF, a picture or a MetaTrader statement saved as a web page used to get a misleading message, such as "Need a header row and at least two rows of data". A workbook now gets "“book.xlsx” is a packed file, such as an Excel workbook (.xlsx) or a ZIP archive, not text", followed by how to save it as CSV.
+  - In "Screen many", such a file is named and left out, and the other files are screened.
+- **Screening several ordinary files gives one row per file.** In a file laid out like the examples (date, strategy, benchmark), Screening took the column called "strategy" for strategy names and split the file by it. Two such files came out as 200 "strategies" of one or two days each. A "strategy" column that holds numbers is now read as returns, so each file is one strategy, named after the file. Files with a column of strategy names are split as before.
+- **Evidence's timeline holds still while the page loads.** Before, the space kept for it while loading was a fixed height that no longer matched the drawn timeline. When the timeline arrived, everything below it moved:
+  - down about 35 pixels on a tablet or laptop;
+  - up 87 pixels on screens a little narrower than a tablet;
+  - by up to 33 pixels on phones and small tablets.
+
+  Now:
+  - the key and the note under the timeline are in the page from the start;
+  - the space kept for the chart is exactly the height it is drawn at.
+
+  At 768 pixels wide, the layout shift fell from 0.015 to 0.0006. What remains is the header's data chip filling in.
+- **On a phone, the timeline's text is full size.** The timeline was drawn 32 pixels wider than its card and shrunk to fit, so its 10- and 11-pixel labels came out at about 9 and 10 pixels. It is now drawn at the card's inner width. On a phone, the years and the row names are also a size larger, at 11 and 12 pixels.
+- **The smallest labels are now the same size as the site's other labels, 11 pixels.** They were 9 to 10.5 pixels:
+  - on the home page: "score" in the score ring and the "Sharpe as reported", "After … tries" and "Worst drop" labels under it, the sample buttons on a phone, the "Illustration · not to scale" captions on a phone, the "MT5 statement → Daily returns" example, the "files uploaded / cookies / analytics scripts" counts, the pass and breach odds under the prop-challenge bars, and the captions over the comparison bars;
+  - across the site: the "Simulated" stamps, the timeline's key, and code such as `npm run zoo` in small notes.
+
+  The labels fit their boxes at every width from 360 to 1440 pixels. The "i" marks are icons and keep their size.
+- **Reduce motion now stops Screening's outcome cloud.** With the site's Reduce motion switch on, the cloud kept turning, and Screening and Backtest still scrolled smoothly to their results. Both pages checked only the system setting. They now follow the switch too.
+- Browser tests cover each of these changes, and a unit test covers the batch split. Run against the previous version, the new checks fail. There are two exceptions:
+  - the check for UTF-16 with the marker passes, because Chrome already read those files;
+  - the Escape check passes only because an earlier failure had left the menu shut.
+
 ## 2026-12-12
 
 ### Site: charts you can read with a finger, links you can hit, notes you can read
