@@ -4,6 +4,70 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-13 (day): A-006 `equal-partial`; night-chart hero, surfacing headings, plain footers
+
+- **A-006**: half-way trading (A-004) and equal rule weights (A-005) together.
+  - It was pre-registered in 266ea85 before the run.
+  - `scripts/stack.mjs` (`npm run stack`) runs these variants on 21 calendars:
+    - `champion`;
+    - `partial` (`tradeRate: 0.5`);
+    - `equal` (`model: { weights: 'equal' }`);
+    - `both`;
+    - `champion-real-20` and `both-real-20` (`drift`, `lag: 1`, 20 bps).
+  - It ran once, at 2026-12-13 17:14 UTC, with `--write`, which wrote `research/stack.json`.
+  - 21-calendar mean Sharpe: 0.5306, 0.5747, 0.5984 and 0.6333; under real-20, 0.4337 against 0.5686.
+  - `both` against the champion: +0.10, higher on 20 of 21 calendars, worst calendar −0.0026. Worst drawdown 15.35%
+    against 17.65%; turnover 1.98× against 3.71×.
+  - E1, E2, E3 and E5 were met. E4 was not: the drawdown was 2.3 points shallower, outside the expected ±2.
+  - D1 and D2 held, so `equal-partial` is registered as a late book:
+    - in `scripts/_books.mjs` and `ui/catalog.js` (the list and `engineOptions`);
+    - pinned at `4b2fefcbac874f6f`. Every other pin is unchanged; the champion is still `3283ba8b93e10354`.
+  - Docs: EXPERIMENTS (the result), ROADMAP, RESEARCH_PROTOCOL (`npm run stack`), ALGORITHM (24 books, 18
+    challengers, §8.3) and README.
+- **Hero** (`field()` in `ui/landing.js`, replacing the character field):
+  - A night chart drawn once per size into an offscreen canvas:
+    - a graticule every 160 px;
+    - depth contours by marching squares on a 12 px grid of a fixed, seeded relief (nine bumps), at levels 0.2 to
+      0.76;
+    - soundings in 10 px mono on a staggered 66 px grid.
+  - Each frame (about 30 a second) builds a mask: a radial pool, plus a beam ellipse through it (`scale(1, 0.16)`,
+    `lighter`). The light drifts on its own and leans 30% of the way toward the pointer.
+  - The canvas shows the chart at α 0.16, then the chart kept only under the mask. It repaints after
+    `document.fonts.ready`.
+  - With calm or reduced motion, it is drawn once and holds still.
+  - Above 980 px, a `mask-image` dims the left of the canvas (α 0.4 to 32%, full by 60%), under the headline.
+  - Lit pixels: 46,182 at 1440 and 24,710 at 390. The test needs more than 2,000.
+- **Headings** (`surface()`, replacing `scramble()`):
+  - The heading gets its text as its `aria-label`, as before.
+  - Unless calm, each word goes into a `span.mx-surf` (`aria-hidden`, `--i`), and the original `innerHTML` comes back
+    after 1000 + 75·n ms.
+  - The `surf` keyframes change only opacity and blur, so no line breaks or moves.
+  - In `index.html`, `data-scramble` became `data-surface`. `GLYPHS` and `pick()` are gone.
+- **Scroll lengths.**
+  - `.mx-tile-sec` 220vh → 170vh, and `.mx-how` 260vh → 210vh.
+  - The eras section's pinned height is `travel / (0.94 × 1.4) + innerHeight`: the strip moves 1.4 px per pixel
+    scrolled.
+  - Home at 1440 × 900: 20,095 → 18,351 px.
+- **Footer** (`footer()` in `ui/shell.js`).
+  - The tool pages no longer render `.mx-tape` or `.mx-word`. The home page's own `.mx-foot` keeps both.
+  - `.footer` margin-top went from `--s10` to `--s8`, and from `--s9` to `--s7` at ≤ 560 px.
+  - The blank above the footer line went from 184 to 120 px at 1440, and from 120 to 80 px at 390.
+  - `report.html` keeps its full-screen `.cert-main` min-height, so its footer still starts below the first screen.
+- **Tests.** A new block in `test/ui_pages.py`:
+  - the hero canvas's hash changes over 700 ms, and stays the same with calm;
+  - there is no `.mx-scr`;
+  - `#featTitle` surfaces as `Catch`, `what`, `backtests`, keeps its `aria-label`, and gets
+    `Catch what backtests <em>hide.</em>` back;
+  - `/overview.html` has no `.footer .mx-word` or `.footer .mx-tape`, and `/` keeps `.mx-word`.
+
+  `npm test` passes 151 of 151, and `npm run test:ui` passes 3 of 3 suites (a11y, pages, verify). The new block was
+  not run against the previous version.
+- **Still open:**
+  - the Alpaca secrets for the paper record (see 2026-12-10). The record is still at 2026-12-03, and the "paper
+    record" workflow failed again on 2026-12-12;
+  - the header data chip widening as it fills in (0.0006);
+  - chart axis text under 11 px.
+
 ## 2026-12-13 (night): phone menu, file reading, Evidence timeline, label sizes
 
 - **Audit.** 10 pages at 1440×900, 1024×768, 768×1024 and 390×844 (phone: touch, `pointer: coarse`), plus 320 and

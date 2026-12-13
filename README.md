@@ -55,12 +55,12 @@ since 3 December 2026, will settle it.
 
 ## The platform
 
-<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a glowing character field" width="100%"></p>
+<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a night chart of depth contours and soundings" width="100%"></p>
 
 Six pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
 searches pages, strategies, instruments, reports, chart layouts and docs. The look is pure black with hairline borders, one violet accent, self-hosted Geist and Geist Mono,
-a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a glowing
-character field, scramble-in headings, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
+a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a night
+chart of depth contours and soundings lit by a drifting light, headings that surface word by word, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
 "lucky pick" film, a pinned exploding four-layer stack, a hand-drawn logbook of how trading, money and payments changed (its people look toward your mouse), a typing terminal, live engine cards that run the real checks
 on simulated samples, count-up results from the published records and a research marquee. Across the app, charts draw
 themselves in once as you reach them, pages fade into each other, and decorative loops pause while they are off
@@ -284,6 +284,10 @@ in **[docs/RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md)**.
   its rule weights every month on one year of returns, which is mostly noise. Giving every rule the same share raised
   the training-era Sharpe ratio from 0.53 to 0.60 averaged over 21 calendars, higher on 14 of them, with 16% less
   trading. It joined the forward record as the `equal-rules` challenger.
+- **The two fixes add up** (A-006). The champion with equal rule weights and half-way trading together had a
+  training-era Sharpe ratio of 0.63 averaged over 21 calendars. That is above either change alone (0.60 and 0.57),
+  and higher than the champion's on 20 of the 21 calendars, with half the trading. It is the third look at the same
+  years, so it joined the forward record as the `equal-partial` challenger rather than changing anything.
 - **The promotion rule is fixed before the evidence exists.** Once a year, a challenger may replace the champion only
   if it beats it on unseen days by a test corrected for every challenger and every review, without a deeper fall
   ([promotion.js](promotion.js)).
@@ -295,7 +299,7 @@ GitHub Action books every weekday after the US close and commits the result, so 
 never trades and never stores prices.
 
 <details>
-<summary><b>All 23 books, and what the cross-market check said about each</b></summary>
+<summary><b>All 24 books, and what the cross-market check said about each</b></summary>
 
 | Book | What it tests | Cross-market Sharpe |
 | --- | --- | --- |
@@ -320,6 +324,7 @@ never trades and never stores prices.
 | Tranched | The champion on four rebalance calendars at once (added 7 Dec 2026, A-001) | not run (registered after the check) |
 | Partial trading | Trades half of the gap to its targets at each rebalance (added 10 Dec 2026, A-004) | not run (registered after the check) |
 | Equal rule weights | The same share for each rule inside every fund, instead of fitted weights (added 10 Dec 2026, A-005) | not run (registered after the check) |
+| Equal rules, half-way trading | Both of the two above together (added 13 Dec 2026, A-006) | not run (registered after the check) |
 | 60/40, SPY | Benchmarks | — |
 
 Equal weight of the 25 cross-market funds: 0.47. After correcting for 17 tries, no version was a proven winner. The

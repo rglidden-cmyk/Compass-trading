@@ -299,7 +299,7 @@ with sync_playwright() as p:
         shift = c.evaluate("window.__cls")
         assert shift < 0.05, f"layout shift {shift:.3f} on {pg} at 390px"
     # The home page on a phone holds still as it fills in (each of these once pushed the page down): a heading keeps its
-    # lines while its letters scramble, the setup terminal holds its longest step, and the challenge chart and the
+    # lines while its words surface, the setup terminal holds its longest step, and the challenge chart and the
     # top-five list are already their finished size before they fill.
     c.goto(BASE + "/", wait_until="networkidle"); wait(c, "window.__landingReady === true")
     size = lambda sel: c.evaluate(f"document.querySelector('{sel}').offsetHeight")
@@ -823,6 +823,32 @@ with sync_playwright() as p:
         tiny = sq.evaluate(TINY)
         assert not tiny, f"text smaller than 11 px on {path} on a phone: {tiny[:6]}"
     sc.close()
+
+    # The home page's look (2026-12-13): the hero is a night chart (depth contours and soundings, lit by a drifting
+    # beam) instead of a field of random characters, and it holds still with Reduce motion on; headings come up out of
+    # a blur word by word instead of scrambling their letters, and get their own markup back; the pages other than the
+    # home page end with a plain footer, without the giant wordmark.
+    FIELD = """(() => { const c = document.getElementById('field'), d = c.toDataURL(); let x = 0; for (let i = 0; i < d.length; i += 7) x = (x * 31 + d.charCodeAt(i)) | 0; return x; })()"""
+    dc = b.new_context(viewport={"width": 1440, "height": 900})
+    dq = dc.new_page(); dq.on("pageerror", lambda e: errors.append(str(e)))
+    dq.goto(BASE + "/", wait_until="networkidle"); wait(dq, "window.__landingReady === true")
+    f1 = dq.evaluate(FIELD); dq.wait_for_timeout(700)
+    assert dq.evaluate(FIELD) != f1, "the light on the hero's chart should drift"
+    assert dq.evaluate("document.querySelectorAll('.mx-scr').length") == 0, "headings should not scramble their letters any more"
+    dq.evaluate("document.getElementById('featTitle').scrollIntoView({ block: 'center', behavior: 'instant' })"); dq.wait_for_timeout(250)
+    mid = dq.evaluate("[...document.querySelectorAll('#featTitle .mx-surf')].map((e) => e.textContent)")
+    assert mid[:3] == ["Catch", "what", "backtests"] and dq.get_attribute("#featTitle", "aria-label") == "Catch what backtests hide.", f"a heading should surface word by word and keep its name: {mid}"
+    wait(dq, "document.getElementById('featTitle').innerHTML === 'Catch what backtests <em>hide.</em>'", 4000)
+    dq.goto(BASE + "/overview.html", wait_until="networkidle")
+    assert dq.evaluate("document.querySelectorAll('.footer .mx-word, .footer .mx-tape').length") == 0, "the tool pages should end with a plain footer"
+    dc.close()
+    cc2 = b.new_context(viewport={"width": 1440, "height": 900}); cc2.add_init_script("localStorage.setItem('compass-settings-v1', JSON.stringify({ calm: true }))")
+    cq2 = cc2.new_page(); cq2.on("pageerror", lambda e: errors.append(str(e)))
+    cq2.goto(BASE + "/", wait_until="networkidle"); cq2.wait_for_timeout(400)
+    f1 = cq2.evaluate(FIELD); cq2.wait_for_timeout(700)
+    assert cq2.evaluate(FIELD) == f1 and cq2.evaluate("document.querySelectorAll('.mx-surf').length") == 0, "with Reduce motion on, the hero's chart should hold still and headings should not animate"
+    assert cq2.evaluate("document.querySelector('.mx-word') !== null"), "the home page keeps its wordmark"
+    cc2.close()
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")

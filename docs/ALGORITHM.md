@@ -8,7 +8,7 @@ changed. It describes the code as it is. If the two ever disagree, the code is r
 | **What it is** | A long-only, diversified trend-following portfolio of 25 ETFs, rebalanced monthly |
 | **Champion** | Frozen on 2026-12-03 (configuration `46704d55`, recorded in [`research/holdouts.json`](../research/holdouts.json)) |
 | **Code** | [`quant.js`](../quant.js) and [`quant31.js`](../quant31.js) (signals per fund), [`portfolio-trend.js`](../portfolio-trend.js) (the portfolio) |
-| **Versions tracked** | 23 books in the forward paper record: the champion, 17 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
+| **Versions tracked** | 24 books in the forward paper record: the champion, 18 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
 | **How it changes** | Never by editing the champion. New ideas are new books, judged on days nobody has seen ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)) |
 | **Status** | Research and paper trading only. It places no orders and is not investment advice |
 
@@ -210,6 +210,7 @@ from then on.
 | `tranched` | Challenger | The champion split into 4 parts that rebalance on different days (Hoffstein, Faber & Braun 2020; [A-001](research/EXPERIMENTS.md#a-001--rebalance-timing-luck-and-a-tranched-champion)) | 2026-12-07 |
 | `partial-trade` | Challenger | Each rebalance trades half of the gap to the targets; exits still close in full (Gârleanu & Pedersen 2013; [A-004](research/EXPERIMENTS.md#a-004--turnover-control-trade-half-of-the-gap-at-each-rebalance)) | 2026-12-10 |
 | `equal-rules` | Challenger | Inside each fund, the same share for every rule instead of weights fitted each month (DeMiguel, Garlappi & Uppal 2009; [A-005](research/EXPERIMENTS.md#a-005--rule-weights-the-same-share-for-every-rule-instead-of-weights-fitted-each-month)) | 2026-12-10 |
+| `equal-partial` | Challenger | Both of the two above: equal rule weights inside each fund, and half of each gap traded at each rebalance ([A-006](research/EXPERIMENTS.md#a-006--both-fixes-together-equal-rule-weights-with-half-way-trading)) | 2026-12-13 |
 | `60-40` | Benchmark | 60% SPY, 40% IEF, rebalanced daily | Early |
 | `spy` | Benchmark | 100% SPY | Early |
 
@@ -314,6 +315,22 @@ These reuse data the settings were chosen on. They are good for finding problems
 | Champion, real execution, 20 bps | 0.43 | | 2.7% | 6.8% | 18.4% | 3.7× |
 | Equal rule weights, real execution, 20 bps | 0.51 | +0.08 | 3.2% | 6.5% | 17.4% | 3.1× |
 
+- **Both fixes together** ([A-006](research/EXPERIMENTS.md#a-006--both-fixes-together-equal-rule-weights-with-half-way-trading),
+  2026-12-13): the champion with equal rule weights and half-way trading at once, against each change alone. Each
+  variant ran on all 21 calendars. The gains mostly added up: the mean Sharpe was 0.63, above both parents, and
+  higher than the champion's on 20 of the 21 calendars. Turnover halved. This is the third look at the same years, so
+  it is a reason to watch the book, not evidence. By the rule fixed in advance, it joined the forward record as the
+  `equal-partial` challenger. It is not a change to the champion.
+
+| 21-calendar means | Sharpe | vs champion | Annual return | Volatility | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Champion as tested (5 bps) | 0.53 | | 3.4% | 6.8% | 17.6% | 3.7× |
+| Half-way trading alone | 0.57 | +0.04 | 3.3% | 6.0% | 16.3% | 2.3× |
+| Equal rule weights alone | 0.60 | +0.07 | 3.7% | 6.5% | 16.5% | 3.1× |
+| Both together as tested (5 bps) | 0.63 | +0.10 | 3.6% | 5.8% | 15.4% | 2.0× |
+| Champion, real execution, 20 bps | 0.43 | | 2.7% | 6.8% | 18.4% | 3.7× |
+| Both together, real execution, 20 bps | 0.57 | +0.13 | 3.2% | 5.9% | 15.9% | 1.9× |
+
 ### 8.3 What the evidence says
 
 - **Crash protection is real.** In every test, the champion's worst fall was smaller than every benchmark's: 8%
@@ -325,9 +342,12 @@ These reuse data the settings were chosen on. They are good for finding problems
 - **The backtests do not lean on their shortcuts.** Real holdings and next-day trading together cost 0.02 Sharpe
   on average (A-003). Higher trading costs would cost more.
 - **Trading less looks like the most promising improvement so far.** Moving half way to each target cut turnover by
-  38% with no loss in the training years (A-004). The forward record has to confirm it, as for every challenger.
-- **The forward paper record will decide.** It has booked since 2026-12-03, and the first promotion review is due
-  after 252 booked days.
+  38% with no loss in the training years (A-004). Equal rule weights cut it by 16% (A-005). Together they halved it
+  and raised the mean Sharpe from 0.53 to 0.63 (A-006). All three are looks at the same 28 years, so the forward
+  record has to confirm them, as for every challenger.
+- **The forward paper record will decide.** It started on 2026-12-03, and the first promotion review is due after
+  252 booked days. It has booked no day since its start, because the data keys it uses were rejected and need
+  renewing.
 
 ## 9. Known limitations
 

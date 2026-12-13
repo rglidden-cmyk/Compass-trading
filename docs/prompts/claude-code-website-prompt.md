@@ -1,5 +1,10 @@
 # Prompt for Claude Code: finish the Compass website (night style, 3D, interactive)
 
+> **Note (13 December 2026).** This is the brief from 4 December 2026, kept as it was given. The site has moved on
+> from it in places: the hero is now a night chart of depth contours and soundings instead of a field of characters,
+> and headings surface word by word instead of scrambling. Where this brief and the site differ, the site and
+> `CHANGELOG.md` are current.
+
 Paste everything below this line into Claude Code, opened in the `Compass-trading` folder.
 
 ---

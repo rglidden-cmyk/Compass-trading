@@ -1,6 +1,6 @@
 # How to make the algorithm better: research roadmap
 
-Last updated 10 December 2026. Each idea becomes a pre-registered challenger in the paper record. It is judged only
+Last updated 13 December 2026. Each idea becomes a pre-registered challenger in the paper record. It is judged only
 on days after it was added, with every challenger counted as a try. The champion never changes on in-sample evidence.
 How an idea moves from here to the record is in [RESEARCH_PROTOCOL.md](../RESEARCH_PROTOCOL.md); every study run so
 far is in [EXPERIMENTS.md](EXPERIMENTS.md).
@@ -22,6 +22,7 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 | Rebalance tranching | Hoffstein, Faber & Braun (2020): the arbitrary rebalance day moves results as much as a change of method; A-001 confirmed it here (0.43–0.60 Sharpe across 21 calendars) | Challenger `tranched` |
 | Turnover control: trade half of the gap at each rebalance | Gârleanu & Pedersen (2013): with trading costs, move only part of the way to the target. A-004: 38% less turnover, Sharpe 0.57 against 0.53 over 21 calendars (training era) | Challenger `partial-trade` |
 | Equal rule weights inside each fund | DeMiguel, Garlappi & Uppal (2009): fitted weights rarely beat an equal split out of sample. A-005: the monthly fit moved a fifth of the weight each month; equal shares gave Sharpe 0.60 against 0.53 over 21 calendars, 16% less turnover (training era) | Challenger `equal-rules` |
+| Both turnover fixes together | Carver (2015) pairs fixed forecast weights with partial trading toward each new position. A-006: equal rule weights and half-way trading together gave Sharpe 0.63, above either alone (0.60, 0.57) and the champion's 0.53 over 21 calendars, with half the champion's turnover (training era; the third look at these years) | Challenger `equal-partial` |
 | Quarterly retrain | All data to date, 16 candidates | Automatic, as new challengers |
 
 ## What the training-era studies changed (A-001, A-002)
@@ -53,8 +54,8 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
    tied to each fund's trading cost, which needs measured costs first.
 4. ~~Robust rule weights~~ **Built (10 Dec):** equal shares for the rules inside each fund (model option
    `weights: 'equal'`), pre-registered as A-005 and registered as challenger `equal-rules` by its decision rule.
-   Not yet tested: equal rule weights together with half-way trading. Both were registered separately, so a
-   combined book would need its own pre-registration.
+   Equal rule weights together with half-way trading were then pre-registered as A-006 (13 Dec) and registered as
+   challenger `equal-partial`: the two gains mostly added up on the training era.
 5. **Dynamic horizon weights.** Etienne et al. learn horizon weights per asset with a persistence filter against
    overfitting. Only worth trying after the barbell challenger shows whether horizon choice matters here.
 6. ~~Drifting weights in the simulation~~ **Built (9 Dec):** engine options `drift` and `lag`, off by default.

@@ -156,6 +156,14 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { model: { weights: 'equal' } }, book: 'late',
   },
   {
+    id: 'equal-partial', name: 'Equal rules, half-way trading', role: 'challenger', short: 'Both turnover fixes together',
+    cite: 'DeMiguel, Garlappi & Uppal 2009; Gârleanu & Pedersen 2013; experiment A-006',
+    description: 'The champion with both of the changes above: the same share for each of its ten rules in every fund, and half of the gap to each new target traded at each rebalance. They work on different layers, the signal inside each fund and the trading of the whole book, so they were tested together. On 28 years of training-era data, averaged over all 21 rebalance calendars, the Sharpe ratio was 0.63, against 0.60 for equal rule weights alone, 0.57 for half-way trading alone and 0.53 for the champion. It traded half as much as the champion, and its worst drop was 15.4% against 17.6%. This is the third look at the same years, so it is a reason to watch the book on unseen days, not evidence that it is better.',
+    signal: 'Same ten rules as the champion, with equal shares inside each fund.', construction: 'Targets built as in the champion from the equal-share blend. Each rebalance trades half of the gap between a holding and its target; whether to trade still depends on the whole gap and the 2% buffer, and a holding whose target is zero is closed completely.',
+    risk: 'Same limits as the champion. Like partial trading, it reaches a new target over about two rebalances.',
+    data: 'Same as the champion.', settings: { tradeRate: 0.5, model: { weights: 'equal' } }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -213,7 +221,7 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
     'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
     aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 }, tranched: { ...champ, tranches: 4 }, 'partial-trade': { ...champ, tradeRate: 0.5 },
-    'equal-rules': { ...champ, model: { weights: 'equal' } },
+    'equal-rules': { ...champ, model: { weights: 'equal' } }, 'equal-partial': { ...champ, tradeRate: 0.5, model: { weights: 'equal' } },
   };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;
 }

@@ -208,7 +208,8 @@ export function mountEras(calm) {
     pinned = wide();
     sec.classList.toggle('pin', pinned);
     track.style.transform = '';
-    if (pinned) { travel = Math.max(0, track.scrollWidth - window.innerWidth); sec.style.height = `${Math.round(travel / 0.94) + window.innerHeight}px`; }
+    // The strip moves 1.4 px for every pixel scrolled, so the pinned stretch is shorter than the strip is wide.
+    if (pinned) { travel = Math.max(0, track.scrollWidth - window.innerWidth); sec.style.height = `${Math.round(travel / (0.94 * 1.4)) + window.innerHeight}px`; }
     else { travel = 0; sec.style.height = ''; }
     track.tabIndex = pinned ? -1 : 0;
     move();
