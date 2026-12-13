@@ -580,3 +580,89 @@ So `equal-rules` is registered.
 - It joins the paper record on its next booking day.
 - The champion is unchanged. No other weighting was run, and equal weights were not combined with half-way trading;
   that would be a new pre-registration.
+
+## A-006 · Both fixes together: equal rule weights with half-way trading
+
+**Registered:** 2026-12-13, before any run. **Status:** registered, not yet run.
+
+**Why.** Two studies each registered one change that calms the champion's trading. Each was tested on its own:
+- A-004, half-way trading (`partial-trade`; Gârleanu & Pedersen 2013). Each rebalance moves a holding half of the
+  way to its target. Turnover fell by 38%, and the mean Sharpe rose from 0.53 to 0.57. It was better on all 21
+  calendars.
+- A-005, equal rule weights (`equal-rules`; DeMiguel, Garlappi & Uppal 2009). Each rule in a fund gets the same
+  share, instead of weights refitted every month. Turnover fell by 16%, and the mean Sharpe rose from 0.53 to 0.60.
+  It was better on 14 of the 21 calendars.
+
+They work on different layers:
+- equal weights remove noise from each fund's signal: the fitted weights moved a fifth of their total every month;
+- half-way trading damps how the book follows its signals, whatever their source.
+
+Carver (2015, *Systematic Trading*) uses the two kinds of control together: fixed forecast weights, plus a buffer
+that trades only part of the way to a new position. A-005's entry said the pair had not been tested and that a
+combined book would need its own pre-registration. This is that pre-registration.
+
+The idea comes from A-004's and A-005's results on this same training era, so this run is in-sample for the choice
+to combine them. That is why the bar below is both parents, not the champion. Both parents are already in the
+forward record, so a combined book earns a place only if it adds something to them.
+
+**What changes.** Nothing in the engine. The candidate is the champion with two existing options, `tradeRate: 0.5`
+and `model: { weights: 'equal' }`, which were the parents' settings. They are fixed now and not fitted. No other
+trade rate or weighting is run under this entry.
+
+**Data.** As A-001 to A-005:
+- Tiingo daily closes, adjusted for splits and dividends, for the 25 funds in `research/universe.json`;
+- training era only, with nothing after 2023-12-31;
+- idle cash earns 0%, as in the champion;
+- all or nothing: if any fund fails to load, nothing is computed and the run is tried again later.
+
+**Method.** Six variants, each on all 21 rebalance calendars (phases 0–20), all measured on the same dates:
+
+| Variant | What it is |
+| --- | --- |
+| `champion` | The champion as every test measured it: fixed fractions, trades at the deciding close, 5 bps |
+| `partial` | The champion with half-way trading (A-004's candidate) |
+| `equal` | The champion with equal rule weights (A-005's candidate) |
+| `both` | The champion with both (the candidate) |
+| `champion-real-20`, `both-real-20` | The champion and the candidate with A-003's real execution (holdings drift, next-day trading) at 20 bps |
+
+For every variant the report gives the same figures as A-005: Sharpe on calendar 0, and the 21-calendar means of
+Sharpe, annual return, volatility, worst drawdown and turnover. For `both`, it also compares the candidate with each
+parent and with the champion, calendar by calendar:
+- the difference in Sharpe;
+- the calendars on which it is higher;
+- the difference in worst drawdown;
+- the change in turnover.
+
+**Expectations.**
+- E1. Turnover is lower than both parents'. It should be below half-way trading's 2.3 times a year, probably about
+  1.9 to 2.1 times.
+- E2. As tested at 5 bps, the mean Sharpe is between 0.60 and 0.66. The lower bound is equal weights' own 0.60. The
+  upper bound is the two gains added together (0.64), plus 0.02.
+- E3. The gains overlap, because both changes cut some of the same trades. Adding half-way trading to equal weights
+  raises the mean Sharpe by between 0 and +0.04, which was its gain on the champion.
+- E4. The mean worst drawdown is within 2 points of the champion's 17.6%, and probably shallower.
+- E5. Plumbing check: the `champion`, `partial` and `equal` rows reproduce the rows saved by A-004 and A-005 to the
+  precision they reported (Sharpe within 0.005, worst drawdown within 0.05 points, turnover within 0.05 times).
+
+**Decision, fixed now.**
+- Both tests use the as-tested rows, which is how the paper record keeps every book, and 21-calendar means:
+  - D1: the mean Sharpe is higher than both parents' on the same dates (`equal` and `partial`).
+  - D2: the mean worst drawdown is no more than 2 points deeper than the champion's.
+- If both hold, `equal-partial` (the champion with equal rule weights and half-way trading) joins the forward paper
+  record as a challenger. Like every challenger, it can replace the champion only under the promotion rule, on
+  forward days.
+- Otherwise it is dropped and no book is added. The parents stay in the record. Another trade rate or weighting would
+  need a new pre-registration, not a retry under this one.
+- If E5 fails, the results are void and nothing is registered. The run is repeated after the fix, and both runs are
+  reported here.
+- Whatever the result:
+  - the champion and every existing book stay as they are;
+  - the real-execution rows are reported, but they decide nothing.
+
+**Counting.** One candidate, so one try. The parents' rows reproduce earlier tries and are not new ones. The
+real-execution rows evaluate the same candidate under different accounting, and are not tries. The 21 calendars are
+diagnostics, as in A-001. If the book is registered, it also counts as a try when the forward record is judged, like
+every trend book. Nothing here is holdout evidence.
+
+**Command.** `npm run stack -- --write`. It needs `TIINGO_API_KEY`, uses 25 Tiingo requests, and saves the summary
+numbers, never prices, to `research/stack.json`.

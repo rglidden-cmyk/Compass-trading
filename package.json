@@ -25,7 +25,8 @@
     "timing-luck": "node scripts/timing-luck.mjs",
     "shortcuts": "node scripts/shortcuts.mjs",
     "turnover": "node scripts/turnover.mjs",
-    "rule-weights": "node scripts/rule-weights.mjs"
+    "rule-weights": "node scripts/rule-weights.mjs",
+    "stack": "node scripts/stack.mjs"
   },
   "engines": {
     "node": ">=22"
