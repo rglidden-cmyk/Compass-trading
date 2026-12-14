@@ -14,7 +14,9 @@ function list(active) {
   $('#stratList').innerHTML = groups.map(([role, label]) => {
     const items = STRATEGIES.filter((s) => s.role === role); if (!items.length) return '';
     return `<div class="group-label">${label}</div><ul class="strat-list">${items.map((s) => { const st = statusOf(s, { paper: rec.paper }); const cc = rec.crosscheck?.results?.[s.id];
-      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="badge ${st.tone}" style="height:18px">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span><span class="sub">${esc(s.short)}${cc ? ` <span class="shp" title="Cross-market Sharpe ratio">· Sharpe ${num(cc.sharpe)}</span>` : ''}</span></button></li>`; }).join('')}</ul>`;
+      // Name, then what it does, then a foot with its status and its Sharpe: the name has the row to itself (beside the
+      // badge it wrapped in 6 of 24 rows), and the Sharpe values line up at the right edge instead of starting a line.
+      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="sub">${esc(s.short)}</span><span class="foot"><span class="badge ${st.tone}">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span>${cc ? `<span class="shp" title="Cross-market Sharpe ratio">Sharpe ${num(cc.sharpe)}</span>` : ''}</span></button></li>`; }).join('')}</ul>`;
   }).join('');
 }
 
@@ -89,6 +91,24 @@ function page(s, st) {
 $('#stratList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { history.replaceState(null, '', `#${b.dataset.id}`); detail(b.dataset.id); $('#detail').scrollIntoView({ block: 'start', behavior: 'auto' }); } });
 window.addEventListener('hashchange', () => detail(location.hash.slice(1)));
 detail(location.hash.slice(1) || 'champion');
-// On phones the list is a sideways row of cards: its right edge fades until the last card is in view.
-{ const L = $('#stratList'), edge = () => L.classList.toggle('at-end', L.scrollLeft + L.clientWidth >= L.scrollWidth - 2); L.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge); edge(); }
+// The list is a box of its own: a column that scrolls on a computer, a sideways row of cards on a phone. While there
+// is more of it past the edge, that edge fades (.at-end once the last one is in view; .moved once the top has gone).
+// A link to one strategy (lab.html#id, from search or the evidence page) brings its row into the box, without moving
+// the page: it used to stay out of sight below the fold of the box.
+{
+  const L = $('#stratList');
+  const edge = () => {
+    L.classList.toggle('at-end', L.scrollLeft + L.clientWidth >= L.scrollWidth - 2 && L.scrollTop + L.clientHeight >= L.scrollHeight - 2);
+    L.classList.toggle('moved', L.scrollTop > 2);
+  };
+  const reveal = () => {
+    const a = $('#stratList [aria-current="true"]'); if (!a) return;
+    const lr = L.getBoundingClientRect(), ar = a.getBoundingClientRect();
+    if (L.scrollHeight > L.clientHeight + 1 && (ar.top < lr.top || ar.bottom > lr.bottom)) L.scrollTop += ar.top - lr.top - L.clientHeight / 3;
+    if (L.scrollWidth > L.clientWidth + 1 && (ar.left < lr.left || ar.right > lr.right)) L.scrollLeft += ar.left - lr.left - 12;
+    edge();
+  };
+  L.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge);
+  addEventListener('hashchange', reveal); reveal();
+}
 window.__pageReady = true;

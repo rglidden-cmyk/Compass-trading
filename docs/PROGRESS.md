@@ -4,6 +4,61 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-14 (day): Strategies list rows, "Who it is for" words, serif "i" marks, scroll-box fades
+
+- **Strategies list (`ui/lab.js` `list()`, `verify.css`).**
+  - A row is `.nm`, `.sub`, then `.foot` (`.badge` + `.shp` "Sharpe 0.52", `margin-left: auto`).
+    - The button grid is one column with rows `auto auto 1fr`. `.foot` has `align-self: end`, so on phones it sits at
+      the bottom of each stretched card.
+    - Before, the badge shared the name's row: 6 of 24 names wrapped at 1440, and 14 on phones. The Sharpe was inline in
+      `.sub`, so it started a line with "·" in 13 rows.
+  - Phone cards are `min(264px, 72vw)` with 14px side padding, so badge + Sharpe fit on one line down to 360px.
+    - The loading reservation `#stratList:empty` is now 127px (the new card row height). It was 143.
+  - Edge fades.
+    - `.at-end` now needs both axes at their end. `.moved` is set once `scrollTop > 2`.
+    - At 861px or more: a bottom mask of 64px while not `.at-end`, and a top mask of 40px when `.moved`.
+    - Before, desktop always had `.at-end` (horizontal test only), so it showed no cue.
+  - `reveal()` runs on load and on `hashchange`. It scrolls the list itself, not the page:
+    - vertically, the active row lands a third of the way down the box;
+    - on phones, horizontally, the active card lands 12px from the left edge.
+- **"Who it is for" art (`ui/landing.js` `fitArt`, `verify.css`).**
+  - In a box under 400px wide, the viewBox is `22 40 388 330`. It is otherwise `0 0 440 400`.
+    - The crop keeps ≥ 30 units below the content for the `.cap`.
+  - `--k = min(w / vbW, h / vbH)` is set on the SVG by a ResizeObserver on `#accArt`.
+  - Small words carry `.l11`–`.l14`, sized `clamp(<drawn>, 11.5px / k, 14px)`. Larger is cut off by the 14-unit cap:
+    "SIGNED VERDICT" just fits its box (now 160 wide, was 150).
+  - The one-column breakpoint for `.mx-who` moved from 640 to 760.
+    - The art's height there is `max(280px, (100vw - 48px) / 1.5)`.
+    - Not `aspect-ratio` + `min-height`: the min-height transferred through the ratio to a 420px min-width.
+  - Measured on-screen size of the smallest words:
+    - before: 7.8px at 768, 6.2px at 390, 5.7px at 360;
+    - now: ≥ 11.1px from 360 to 1440. At 320 the cap leaves them at 9.7px.
+- **"i" marks.** `.i-tip` is 15px with `italic 500 12px var(--serif)`. Its hover/focus colour is `--ink`. The hit
+  area (`::before`) is 25px, and 33px on touch.
+- **Scroll-box fades (`ui/shell.js` `keyboardScrollers`).**
+  - `edge()` also sets `data-more-y="b"` on a box with `overflow-y: auto|scroll` while rows are hidden below.
+    `#stratList` is left to its own rules.
+  - CSS masks the bottom 36px. With `data-more`, both masks are combined with `mask-composite: intersect`.
+  - Only Overview's `.alloc-rows` (240px max) is affected at present.
+- **Labels.**
+  - Night chart `.rn`: `max(18px, 11px / k)`, was `9px / k`.
+  - `.file-h` 10 → 11px.
+  - 404 at 420px or less: `.nf-isl` and `.nf-lbl` 20px.
+- **Tests (`test/ui_pages.py`).**
+  - The passage-chart block now includes `.rn` at 11px. The SMALL block now includes `#stack .file-h` at 390.
+  - New blocks:
+    - Strategies rows at 1440/1024/390/360 (wraps, one-line foot, deep link shows the row without page scroll,
+      desktop fades);
+    - all six arts at seven widths (size, cut off, SIGNED VERDICT in its box, nothing under the caption);
+    - 404 words at 390/360;
+    - `.i-tip` size, style and hit area;
+    - the allocation fade.
+  - Each new or changed check was run against the previous code and fails there.
+- **Left.**
+  - The stack's CSV text on phones is still 9.5px. It sits under the upper slabs in a 3D view and is decoration.
+  - The closing rose's N/E/S/W are 9.4px at 390. They are faded out by the rose's mask.
+  - The paper record is still stuck at 2026-12-03 until the Alpaca secrets are set.
+
 ## 2026-12-14 (night): chart words by shown width, steady header chips, settings tap, zoo dots
 
 - **Night chart (`ui/landing.js` `chartMotion`, `verify.css`).**

@@ -4,6 +4,54 @@ Notable changes, newest first.
 
 ## 2026-12-14
 
+### The Strategies list is easier to scan
+
+Each row in the Strategies list showed the name with its status badge beside it. The badge took most of the row, so
+6 of the 24 names broke over two lines on a computer and 14 on a phone. "· Sharpe 0.52" often started a line of its own.
+
+- Each row now reads: the name, then what it does, then its status on the left and its Sharpe on the right.
+  - No name wraps.
+  - The Sharpe values line up down the right edge, so they can be compared at a glance.
+- On a computer the list scrolls inside its card.
+  - It now fades at the bottom while more strategies are below. It used to stop at a row cut in half.
+  - It fades at the top once scrolled.
+- A link to one strategy, from search or the Evidence page, now scrolls the list to it. Before, the strategy was
+  selected but out of sight further down the list.
+
+### The "Who it is for" pictures can be read on phones and tablets
+
+The pictures beside the landing page's "Who it is for" list were drawn at one size and shrunk to fit. On a tablet their
+words came out at 6.5 to 8.5px, and on a phone at 5.5 to 7.5px.
+
+- On a narrow screen each picture is framed more tightly, and its small words grow back as far as the picture has room.
+  They now show at 11px or more on phones from 360px wide up.
+- Below 760px the list and the picture share one column. The picture gets the full width instead of a 257 to 315px
+  strip beside the list.
+
+### Clearer "i" marks
+
+The small "i" buttons that explain Overview's figures and Screening's fields used a 9px monospaced letter that read as a
+speck. They are now an italic serif "i" at 12px, in the same face as the accents in the page titles, and they brighten
+on hover and keyboard focus. The area that answers a pointer is 25px across, and 33px on a touch screen.
+
+### Smaller fixes
+
+- **Overview.** The allocation table scrolls inside its card. It now fades at the bottom while rows are hidden below,
+  instead of cutting a row in half.
+- **Landing page.** On phones, the night chart's "N" and the file name on the layer stack are now 11px. They were 9 and
+  10px.
+- **404 page.** The chart's two labels stay at 11px on the narrowest phones. They were about 10px at 360px.
+
+### Tests
+
+New browser tests check:
+- the Strategies rows at two computer and two phone sizes: no name wraps, status and Sharpe share a line, the list's
+  fades, and links to one strategy;
+- every "Who it is for" picture at seven widths: no word under 11px, nothing cut off, nothing under the caption;
+- the 404 labels, the "i" marks and the allocation fade.
+
+Each new check fails on the old code.
+
 ### The night chart can be read at every screen size
 
 The landing page's chart of "the backtest passage" is drawn once, large, and shrunk to fit the screen, and its words

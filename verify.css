@@ -215,7 +215,10 @@ label { color: var(--muted); font-size: var(--fs-sm); }
 .metric .m-v.na { color: var(--faint); font-size: var(--fs-base); font-family: var(--sans); font-weight: 500; letter-spacing: 0; padding: 5px 0; }
 .metric .m-s { font: 400 var(--fs-xs)/1.5 var(--mono); color: var(--muted); margin-top: 2px; }
 .metric .m-s b { color: var(--text2); font-weight: 500; }
-.i-tip { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 50%; font: 600 9px/1 var(--mono); color: var(--muted); cursor: help; background: none; padding: 0; }
+/* The "i" is the chart-room's own: an italic serif letter (the page titles' accent face) at 12px, where a 9px
+   monospaced one read as a speck. It brightens on hover and focus. */
+.i-tip { display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 50%; font: italic 500 12px/1 var(--serif); color: var(--text2); cursor: help; background: none; padding: 0 0 1px; transition: color 150ms, border-color 150ms; }
+.i-tip:is(:hover, :focus-visible) { color: var(--ink, var(--text)); border-color: color-mix(in srgb, var(--ink, #EADFC8) 55%, transparent); }
 
 /* Tooltips: [data-tip] shows on hover and keyboard focus. */
 [data-tip] { position: relative; }
@@ -229,7 +232,7 @@ html.tipjs [data-tip]:is(:hover, :focus-visible)::after { content: none; }
 @media (prefers-reduced-motion: no-preference) { html:not(.calm) .tipbox { animation: tipIn 140ms var(--ease-out); } }
 @keyframes tipIn { from { opacity: 0; } }
 @media print { .tipbox { display: none !important; } }
-/* The "i" marks stay 14px; the area that answers a pointer is 24px, and 32px on a touch screen. */
+/* The "i" marks are 15px; the area that answers a pointer is 25px, and 33px on a touch screen. */
 .i-tip::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 @media (pointer: coarse) { .i-tip::before { inset: -9px; } }
 
@@ -343,11 +346,16 @@ table.plain { border: 0; }
 
 /* ---------- strategy lab ---------- */
 .strat-list { list-style: none; margin: 0; padding: 0; }
-.strat-list button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s2); text-align: left; padding: 10px var(--s4); border: 0; border-bottom: 1px solid var(--grid); background: transparent; color: var(--text2); cursor: pointer; font: inherit; }
+.strat-list button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 2px; text-align: left; padding: 10px var(--s4); border: 0; border-bottom: 1px solid var(--grid); background: transparent; color: var(--text2); cursor: pointer; font: inherit; }
 .strat-list button:hover { background: var(--raised); }
 .strat-list button[aria-current="true"] { background: var(--blue-soft); box-shadow: 2px 0 0 var(--blue) inset; color: var(--text); }
 .strat-list .nm { font-weight: 600; font-size: var(--fs-md); color: var(--text); }
-.strat-list .sub { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--muted); font-family: var(--mono); }
+.strat-list .sub { font-size: var(--fs-xs); color: var(--muted); font-family: var(--mono); }
+/* The foot of a row: its status on the left, its cross-market Sharpe on the right (a column down the list), kept at
+   the bottom of a card when the cards of a row are stretched to one height. */
+.strat-list .foot { display: flex; flex-wrap: wrap; align-items: center; align-self: end; gap: 4px 6px; margin-top: 5px; }
+.strat-list .foot .badge { height: 18px; }
+.strat-list .shp { margin-left: auto; font: 500 var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text2); }
 .prose { max-width: 80ch; }
 .prose p, .prose li { color: var(--text2); font-size: var(--fs-base); }
 .prose ul { padding-left: 1.2em; margin: 0 0 var(--s3); }
@@ -800,7 +808,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 @keyframes scan { from { transform: translateY(-36px); } to { transform: translateY(280px); } }
 .slab.s1 { --i: 0; }
 .slab.s1 .face { background: linear-gradient(#0d0f13, #07080a); border: 1px solid rgba(255,255,255,.16); }
-.file-h { display: flex; align-items: center; gap: 5px; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); font: 500 10px var(--mono); color: var(--muted); }
+.file-h { display: flex; align-items: center; gap: 5px; padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); font: 500 11px var(--mono); color: var(--muted); }
 .file-h i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.18); }
 .file-h span { margin-left: 6px; }
 .s1 pre { margin: 0; padding: 14px 18px; font: 400 12px/1.55 var(--mono); color: var(--peach); }
@@ -950,7 +958,14 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-art .pulse { animation: pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes pulse { 50% { opacity: .35; transform: scale(.92); } }
 @media (max-width: 980px) { .mx-who { gap: 28px; } .mx-art { top: 96px; } }
-@media (max-width: 640px) { .mx-who { grid-template-columns: minmax(0, 1fr); } .mx-art { position: relative; top: 0; aspect-ratio: 1.5; } }
+/* One column from 760px down: beside the list, the picture was 257 to 315px wide and drew its words at 7 to 8.5px.
+   Below it, it spans the column, at least 280px tall so a phone's narrow box still draws them near full size. */
+@media (max-width: 760px) { .mx-who { grid-template-columns: minmax(0, 1fr); } .mx-art { position: relative; top: 0; aspect-ratio: auto; height: max(280px, calc((100vw - 48px) / 1.5)); } }
+/* The words grow back only as far as their pictures have room for (14 units: SIGNED VERDICT still inside its box). */
+#accArt .l11 { font-size: clamp(11px, calc(11.5px / var(--k, 1)), 14px); }
+#accArt .l12 { font-size: clamp(12px, calc(11.5px / var(--k, 1)), 14px); }
+#accArt .l13 { font-size: clamp(13px, calc(11.5px / var(--k, 1)), 14px); }
+#accArt .l14 { font-size: clamp(14px, calc(11.5px / var(--k, 1)), 15px); }
 
 /* 9 + 11. numbers from the records */
 .mx-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 56px; }
@@ -1284,7 +1299,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
    labels, and the title block, grow as units about their own anchor, so the gaps between them grow with them. */
 #chartSvg .snd { font-size: max(11px, calc(9.5px / var(--k, 1))); font-style: italic; fill-opacity: .32; }
 #chartSvg .isl { font-size: max(14px, calc(12px / var(--k, 1))); font-style: italic; letter-spacing: .02em; paint-order: stroke; stroke: #0f2333; stroke-width: max(4px, calc(3.5px / var(--k, 1))); }
-#chartSvg .rn { font-size: max(18px, calc(9px / var(--k, 1))); font-weight: 700; }
+#chartSvg .rn { font-size: max(18px, calc(11px / var(--k, 1))); font-weight: 700; }
 #chartSvg .cart { transform-origin: 960px 40px; transform: scale(clamp(1, calc(.97 / var(--k, 1)), 1.8)); }
 #chartSvg .ct1 { font-size: 19px; font-style: italic; }
 #chartSvg .ct2 { font-size: 12px; font-style: italic; fill-opacity: .7; }
@@ -1699,6 +1714,11 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 [data-more="r"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
 [data-more="l"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
 [data-more="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+[data-more-y="b"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+[data-more][data-more-y="b"] { -webkit-mask-composite: source-in; mask-composite: intersect; }
+[data-more="r"][data-more-y="b"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+[data-more="l"][data-more-y="b"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+[data-more="lr"][data-more-y="b"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
 /* forms on phones: two fields to a row, inputs lined up on the bottom edge */
 @media (max-width: 560px) { .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; align-items: end; } .meta label { font-size: 12.5px; line-height: 1.35; } .meta input:not([type="checkbox"]), .meta select { min-width: 0; width: 100%; } }
 @media (max-width: 560px) { .meta .chk { grid-column: 1 / -1; padding-bottom: 0; } }
@@ -1746,8 +1766,8 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
   nav.card #stratList::-webkit-scrollbar { display: none; }
   nav.card #stratList .group-label { flex: none; writing-mode: vertical-rl; transform: rotate(180deg); margin: 0; padding: 0 2px; display: flex; align-items: center; justify-content: center; border: 0; }
   nav.card #stratList .strat-list { display: flex; gap: 8px; flex: none; }
-  nav.card #stratList .strat-list li { flex: 0 0 min(230px, 68vw); scroll-snap-align: start; }
-  nav.card #stratList .strat-list button { height: 100%; align-content: start; border: 1px solid var(--line); border-radius: 10px; }
+  nav.card #stratList .strat-list li { flex: 0 0 min(264px, 72vw); scroll-snap-align: start; }
+  nav.card #stratList .strat-list button { height: 100%; align-content: start; padding-inline: 14px; border: 1px solid var(--line); border-radius: 10px; }
   nav.card #stratList .strat-list button[aria-current="true"] { border-color: color-mix(in srgb, var(--violet) 60%, transparent); }
 }
 /* Evidence timeline: the key and the note are in the page from the start, and the chart's place is held at the height
@@ -1757,7 +1777,7 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .tl-chart > .skel { height: 158px; }
 #timeline .tl-key { display: none; }
 @container tl (width < 608px) { .tl-chart > .skel { height: 192px; } #timeline .tl-key { display: flex; } }
-@media (max-width: 860px) { #stratList:empty { min-height: 143px; } }
+@media (max-width: 860px) { #stratList:empty { min-height: 127px; } }
 .metric.is-loading .m-meter { background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.05) 100%); background-size: 200% 100%; animation: m-load 1.4s ease-in-out infinite; }
 @keyframes m-load { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .metric.is-loading .m-meter { animation: none; } }
@@ -1879,6 +1899,8 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
   .nf-isl { font-size: 18px; }
   .nf-lbl { font-size: 19px; }
 }
+/* The narrowest phones draw the chart at about half size: its words are set larger again so they still show at 11px. */
+@media (max-width: 420px) { .nf-isl, .nf-lbl { font-size: 20px; } }
 
 /* Overview: eight performance tiles, so 2, 4 or 8 to a row; never 5 + 3 with a hole at the end. */
 #perf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1952,12 +1974,16 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 .notice.sim { font: 400 var(--fs-md)/1.55 var(--sans); letter-spacing: normal; text-transform: none; color: var(--text2); }
 .notice.sim .sim-stamp { margin-right: 6px; vertical-align: 1px; }
 
-/* Strategy list: the cross-market Sharpe stays in one piece ("Sharpe 0.52" never splits across lines) and reads a
-   step brighter than the description. On phones, the row of cards fades at the right edge while there is more to
-   swipe to. */
-.strat-list .shp { white-space: nowrap; color: var(--text2); }
+/* Strategy list: while there is more of it past an edge, that edge fades. On phones the row of cards fades at the
+   right until the last card is in view; on a computer the column fades at the bottom until its end is in view (it
+   used to stop at a row cut in half, with nothing to say more strategies were below), and at the top once scrolled. */
 @media (max-width: 860px) {
   nav.card #stratList:not(.at-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+}
+@media (min-width: 861px) {
+  nav.card #stratList:not(.at-end) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
+  nav.card #stratList.moved.at-end { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40px); mask-image: linear-gradient(to bottom, transparent, #000 40px); }
+  nav.card #stratList.moved:not(.at-end) { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 64px), transparent); }
 }
 
 /* Screen 30 traders: a key under the verdict bar, so each colour has a name and a count. */
