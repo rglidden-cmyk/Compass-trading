@@ -26,6 +26,15 @@ const onView = (el, cb, opts = {}) => {
 const pinProgress = (el) => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - vh())); };
 /** Progress of an element passing through the viewport: 0 entering at the bottom, 1 leaving at the top. */
 const viewProgress = (el) => { const r = el.getBoundingClientRect(); return clamp((vh() - r.top) / (r.height + vh())); };
+/**
+ * Text in an SVG is sized in the drawing's own units, so a drawing shown smaller than it was drawn shrinks its words
+ * too (the passage chart is drawn 1000 wide and shown 360 wide on a phone). Each drawing passed here gets --k, its
+ * shown width over its drawn width, and verify.css sizes its labels by it so they stay readable at every width.
+ */
+const sizeVar = 'ResizeObserver' in window ? new ResizeObserver((es) => es.forEach((e) => {
+  const vb = e.target.viewBox?.baseVal; if (vb?.width && e.contentRect.width) e.target.style.setProperty('--k', (e.contentRect.width / vb.width).toFixed(4));
+})) : null;
+const trackSize = (...svgs) => svgs.forEach((s) => s && sizeVar?.observe(s));
 
 // ---------- 1. night chart: depth contours and soundings, lit by a slow, pointer-seeking glow ----------
 // The chart is drawn once per size into an offscreen canvas, as on a nautical chart: a faint graticule, depth contours
@@ -227,13 +236,15 @@ function chartMotion() {
       const tip = [Math.sin(a) * len, -Math.cos(a) * len], l = [Math.sin(a - Math.PI / 2) * w, -Math.cos(a - Math.PI / 2) * w], rr = [-l[0], -l[1]];
       g += `<path d="M0 0L${f1(l[0])} ${f1(l[1])}L${f1(tip[0])} ${f1(tip[1])}Z" fill="${INK}" fill-opacity="${k % 8 === 0 ? '.85' : '.5'}"/><path d="M0 0L${f1(rr[0])} ${f1(rr[1])}L${f1(tip[0])} ${f1(tip[1])}Z" fill="#071624" stroke="${INK}" stroke-opacity=".7" stroke-width=".8"/>`;
     }
-    g += `<text y="-114" class="rn">N</text><path id="chNeedle" d="M0 -84V0" stroke="#FF9367" stroke-width="2.4" stroke-linecap="round"/><circle r="4" fill="#FF9367"/></g>`;
+    g += `<text y="-108" class="rn">N</text><path id="chNeedle" d="M0 -84V0" stroke="#FF9367" stroke-width="2.4" stroke-linecap="round"/><circle r="4" fill="#FF9367"/></g>`;
     return g;
   };
   s += R(150, 150);
   // The cartouche: the chart's title block.
-  s += `<g transform="translate(710 40)"><rect width="250" height="92" fill="#071624" stroke="${INK}" stroke-opacity=".6"/><rect x="5" y="5" width="240" height="82" fill="none" stroke="${INK}" stroke-opacity=".3"/>
-    <text x="125" y="32" class="ct1">The Backtest Passage</text><text x="125" y="54" class="ct2">hazards charted from the research</text><text x="125" y="74" class="ct3">ILLUSTRATION · NOT TO SCALE</text></g>`;
+  // It grows about its top-right corner on smaller screens (verify.css); "Illustration, not to scale" is the figure's
+  // caption, under the map, where it can be read at any width.
+  s += `<g class="cart"><g transform="translate(710 40)"><rect width="250" height="72" fill="#071624" stroke="${INK}" stroke-opacity=".6"/><rect x="5" y="5" width="240" height="62" fill="none" stroke="${INK}" stroke-opacity=".3"/>
+    <text x="125" y="32" class="ct1">The Backtest Passage</text><text x="125" y="54" class="ct2">hazards charted from the research</text></g></g>`;
   // The course, the waypoints and the vessel.
   const D = 'M70 560C170 470 250 360 390 318S600 290 700 340S840 420 912 470';
   s += `<path d="${D}" fill="none" stroke="${INK}" stroke-opacity=".3" stroke-dasharray="3 6"/><path id="chCourse" d="${D}" fill="none" stroke="#FF9367" stroke-width="2.2" stroke-linecap="round"/>`;
@@ -241,10 +252,11 @@ function chartMotion() {
   s = s.replace('</defs>', `<linearGradient id="chB"><stop offset="0" stop-color="#FFE7B8" stop-opacity=".55"/><stop offset="1" stop-color="#FFE7B8" stop-opacity="0"/></linearGradient><clipPath id="chC"><rect x="-890" y="-448" width="956" height="576"/></clipPath></defs>`);
   s += `<text x="70" y="590" class="wp0">Your backtest</text><g id="chShip"><path d="M10 0L-7 -6L-4 0L-7 6Z" fill="#fff"/></g>`;
   svg.innerHTML = s;
+  trackSize(svg);
   const course = $('#chCourse'), ship = $('#chShip'), needle = $('#chNeedle'), wps = $('#chWps'), L = course.getTotalLength();
   course.style.strokeDasharray = `${L} ${L}`;
   const WP = [[0.2, 'Data checked'], [0.46, 'Look-ahead cleared'], [0.72, 'Luck counted'], [1, 'Verdict']];
-  wps.innerHTML = WP.map(([t, n], k) => { const p = course.getPointAtLength(t * L); return `<g class="wp" transform="translate(${f1(p.x)} ${f1(p.y)})"><circle r="9" fill="#071624" stroke="${INK}"/><text y="4" class="wpn">${k + 1}</text><text x="${k === 3 ? -16 : 14}" y="${k % 2 ? 26 : -14}" class="wpl${k === 3 ? ' end' : ''}">${n}</text></g>`; }).join('');
+  wps.innerHTML = WP.map(([t, n], k) => { const p = course.getPointAtLength(t * L); return `<g class="wp" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="wpm"><circle r="9" fill="#071624" stroke="${INK}"/><text y="4" class="wpn">${k + 1}</text></g><g class="wpt"><text x="${k === 3 ? -16 : 14}" y="${k % 2 ? 26 : -14}" class="wpl${k === 3 ? ' end' : ''}">${n}</text></g></g>`; }).join('');
   // Keep the soundings off the course line and its labels.
   const near = Array.from({ length: 80 }, (_, k) => course.getPointAtLength((k / 79) * L));
   $$('.snd', svg).forEach((t) => { const x = +t.getAttribute('x'), y = +t.getAttribute('y'); if (near.some((q) => Math.hypot(q.x - x, q.y - y) < 40)) t.style.display = 'none'; });
@@ -416,9 +428,10 @@ onScroll();
   Z.forEach(([a, b, , c]) => { g += `<path d="${arc(a + 0.8, b - 0.8, R - 14)}" fill="none" stroke="${c}" stroke-width="10" stroke-opacity=".55"/>`; });
   for (let d = -80; d <= 80; d += 2) { const l = d % 20 === 0 ? 16 : d % 10 === 0 ? 10 : 5, [x0, y0] = pt(d, R + 4), [x1, y1] = pt(d, R + 4 - l); g += `<path d="M${f1(x0)} ${f1(y0)}L${f1(x1)} ${f1(y1)}" stroke="${INK}" stroke-opacity="${d % 20 === 0 ? '.8' : '.4'}"/>`; }
   Z.forEach(([a, b, n]) => { const [x, y] = pt((a + b) / 2, R - 40); g += `<text x="${f1(x)}" y="${f1(y)}" class="dz">${n}</text>`; });
-  g += `<text x="${cx}" y="${cy + 52}" class="dt">THE VERDICT</text><text x="${f1(pt(-84, R + 30)[0])}" y="${cy + 4}" class="ds">luck</text><text x="${f1(pt(84, R + 30)[0])}" y="${cy + 4}" class="ds">skill</text>`;
+  g += `<text x="${cx}" y="${cy + 52}" class="dt">THE VERDICT</text><text x="4" y="${cy + 6}" class="ds l">luck</text><text x="436" y="${cy + 6}" class="ds r">skill</text>`;
   g += `<g id="dialNeedle"><path d="M${cx} ${cy - R + 6}L${cx + 5} ${cy}L${cx - 5} ${cy}Z" fill="#FF9367"/><path d="M${cx} ${cy + 26}L${cx + 5} ${cy}L${cx - 5} ${cy}Z" fill="${INK}" fill-opacity=".6"/></g><circle cx="${cx}" cy="${cy}" r="9" fill="#0b0b0e" stroke="${INK}"/><circle cx="${cx}" cy="${cy}" r="3" fill="${INK}"/>`;
   svg.innerHTML = g;
+  trackSize(svg);
   const nd = $('#dialNeedle');
   let cur = -80, raf = 0, vis = false;
   // Down the page the needle sweeps from "likely overfit" toward "verified", with a little instrument wobble.
@@ -833,6 +846,7 @@ const luckCurve = (() => {
   const ticks = [1, 10, 100, 200].map((n) => `<line x1="${LX(n).toFixed(1)}" x2="${LX(n).toFixed(1)}" y1="98" y2="102" class="tk"/><text x="${LX(n).toFixed(1)}" y="114" class="ax">${n}</text>`).join('');
   const grid = [1, 0.5, 0].map((v) => `<line x1="26" x2="308" y1="${LY(v)}" y2="${LY(v)}" class="gl"/><text x="20" y="${LY(v) + 3}" class="ax y">${v.toFixed(1)}</text>`).join('');
   const svg = $('#luckCurve');
+  trackSize(svg);
   if (svg) svg.innerHTML = `${grid}${ticks}<path d="${d}L308 98L26 98Z" class="ar"/><path d="${d}" class="ln"/><line id="luckV" y1="12" y2="98" class="mk"/><circle id="luckDot" r="4.5" class="dt"/>`;
   return !!svg;
 })();

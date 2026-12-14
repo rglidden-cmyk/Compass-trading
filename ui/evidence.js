@@ -35,7 +35,7 @@ function timeline() {
     return `<rect class="ch-bar" style="--i:${k}" x="${x}" y="${y}" width="${w}" height="${BH}" rx="2" fill="${fill}" ${dash ? 'stroke="var(--line2)" stroke-dasharray="4 3"' : ''}/>${t}`;
   };
   // On a phone the years and the row names are a size larger: there is room, and they are read at arm's length.
-  const ticks = []; for (let y = 1996; y <= 2026; y += narrow ? 10 : 5) ticks.push(`<line x1="${X(y)}" x2="${X(y)}" y1="${TOP - 8}" y2="${H - 18}" stroke="var(--grid)"/><text x="${X(y)}" y="${H - 4}" font-size="${narrow ? 11 : 10}" fill="var(--muted)" text-anchor="${narrow && y === 1996 ? 'start' : 'middle'}" font-family="var(--mono)">${y}</text>`);
+  const ticks = []; for (let y = 1996; y <= 2026; y += narrow ? 10 : 5) ticks.push(`<line x1="${X(y)}" x2="${X(y)}" y1="${TOP - 8}" y2="${H - 18}" stroke="var(--grid)"/><text x="${X(y)}" y="${H - 4}" font-size="11" fill="var(--muted)" text-anchor="${narrow && y === 1996 ? 'start' : 'middle'}" font-family="var(--mono)">${y}</text>`);
   const rows = ['Research universe', 'Cross-market funds', 'Forward record'].map((t, i) => narrow
     ? `<text x="0" y="${TOP + i * ROW - 6}" font-size="12" fill="var(--muted)" font-family="var(--sans)">${t}</text>`
     : `<text x="0" y="${TOP + i * ROW + BH / 2 + 4}" font-size="11" fill="var(--muted)" font-family="var(--sans)">${t}</text>`).join('');
@@ -96,11 +96,11 @@ let zooNarrow = null;
 function zooSvg(avail) {
   const z = rec.zoo, narrow = avail < 560; zooNarrow = narrow;
   const rows = z.rows.slice().sort((a, b) => b.sharpe - a.sharpe);
-  const W = narrow ? Math.round(avail) : 760, rowH = narrow ? 42 : 24, top = narrow ? 28 : 16, H = rows.length * rowH + top + 18;
+  const W = Math.round(Math.min(avail, 760)), rowH = narrow ? 42 : 24, top = narrow ? 28 : 16, H = rows.length * rowH + top + 18;
   const L = narrow ? 6 : 220, R = W - (narrow ? 92 : 60), max = Math.max(...rows.map((r) => r.sharpe)) * 1.08;
   const X = (v) => L + (v / max) * (R - L);
   return `<svg ${animAttr($('#zoo .card-b svg'))} viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="group" aria-label="Reported Sharpe versus Sharpe after the luck correction for each textbook strategy">
-    ${[0, 0.25, 0.5, 0.75, 1].filter((t) => t <= max).map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H - 22}" stroke="var(--grid)"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t.toFixed(2)}</text>`).join('')}
+    ${[0, 0.25, 0.5, 0.75, 1].filter((t) => t <= max).map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H - 22}" stroke="var(--grid)"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">${t.toFixed(2)}</text>`).join('')}
     ${rows.map((r, i) => { const y = top + i * rowH; return `<g class="zrow" data-i="${z.rows.indexOf(r)}" tabindex="0" role="button" aria-label="${esc(r.name)} ${num(r.sharpe)} → ${num(r.cut)}" style="cursor:pointer;--i:${i}">
       <rect x="0" y="${y - (narrow ? 26 : 11)}" width="${W}" height="${rowH - 2}" rx="4" fill="transparent" class="zhit"/>
       <text x="${narrow ? L : L - 12}" y="${narrow ? y - 9 : y + 4}" text-anchor="${narrow ? 'start' : 'end'}" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(r.name)}</text>
@@ -128,14 +128,14 @@ const d2 = (x) => { const r = Math.sign(x) * Math.round(Math.abs(x) * 100) / 100
 let scNarrow = null;
 function scSvg(avail) {
   const rows = rec.shortcuts.variants.filter((v) => v.vsAsTested), narrow = avail < 560; scNarrow = narrow;
-  const W = narrow ? Math.round(avail) : 760, rowH = narrow ? 46 : 32, top = narrow ? 40 : 30, H = rows.length * rowH + top + 20;
+  const W = Math.round(Math.min(avail, 760)), rowH = narrow ? 46 : 32, top = narrow ? 40 : 30, H = rows.length * rowH + top + 20;
   const L = narrow ? 8 : 210, R = W - (narrow ? 14 : 64);
   const lo = Math.min(-0.15, ...rows.map((r) => r.vsAsTested.min)) - 0.01, hi = Math.max(0.05, ...rows.map((r) => r.vsAsTested.max)) + 0.01;
   const X = (v) => L + ((v - lo) / (hi - lo)) * (R - L);
   const ticks = [-0.15, -0.1, -0.05, 0, 0.05].filter((t) => t >= lo && t <= hi);
   return `<svg ${animAttr($('#shortcuts .card-b svg'))} viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Change in the champion's Sharpe ratio from the version every test measured, averaged over 21 rebalance calendars, with the lowest and highest calendar: ${rows.map((r) => `${scName(r)} ${d2(r.vsAsTested.mean)}, ${d2(r.vsAsTested.min)} to ${d2(r.vsAsTested.max)}`).join('; ')}.">
-    ${ticks.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="${top - 14}" y2="${H - 22}" stroke="${t === 0 ? 'var(--muted)' : 'var(--grid)'}" ${t === 0 ? 'stroke-dasharray="4 3"' : ''}/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--mono)">${t === 0 ? '0' : snum(t)}</text>`).join('')}
-    <text x="${X(0)}" y="${top - 18}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--sans)">As tested</text>
+    ${ticks.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="${top - 14}" y2="${H - 22}" stroke="${t === 0 ? 'var(--muted)' : 'var(--grid)'}" ${t === 0 ? 'stroke-dasharray="4 3"' : ''}/><text x="${X(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">${t === 0 ? '0' : snum(t)}</text>`).join('')}
+    <text x="${X(0)}" y="${top - 18}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--sans)">As tested</text>
     ${rows.map((r, i) => { const y = top + i * rowH + (narrow ? 14 : 8), m = r.vsAsTested; const o = X(m.max) - X(m.min) > 0.5 ? ((X(m.mean) - X(m.min)) / (X(m.max) - X(m.min))) * 100 : 50; return `<g style="--i:${i}"><title>${esc(`${scName(r)}: ${d2(m.mean)} on average; ${d2(m.min)} to ${d2(m.max)} across the 21 calendars`)}</title>
       <text x="${narrow ? L : L - 14}" y="${narrow ? y - 13 : y + 4}" text-anchor="${narrow ? 'start' : 'end'}" font-size="12" fill="var(--text2)" font-family="var(--sans)">${esc(scName(r))}</text>
       <line class="ch-bar ch-after" style="--o:${o.toFixed(1)}%" x1="${X(m.min)}" x2="${X(m.max)}" y1="${y}" y2="${y}" stroke="var(--line2)" stroke-width="3" stroke-linecap="round"/>
@@ -196,8 +196,13 @@ function paper() {
 
 timeline();
 $('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), shortcuts(), paper()].join('');
-// On a phone, redraw the shortcuts chart at its card's exact width now that the card exists (before the first paint).
-if (scNarrow) { const s0 = $('#shortcuts .card-b svg'); if (s0) s0.outerHTML = scSvg(scAvail()); }
+// Now that the cards exist, redraw the zoo and shortcuts charts at their cards' real widths (up to the 760 they are
+// drawn for), before the first paint, so neither is shown smaller than drawn with its words shrunk below 11px.
+const drawnW = (svg) => svg.viewBox.baseVal.width;
+const fits = (svg, a) => Math.abs(Math.min(a, 760) - drawnW(svg)) < 24;
+for (const [id, draw, avail] of [['#zoo', zooSvg, zooAvail], ['#shortcuts', scSvg, scAvail]]) {
+  const s0 = $(`${id} .card-b svg`); if (s0 && !fits(s0, avail())) s0.outerHTML = draw(avail());
+}
 // Section bar: a link for each test that was published; the one being read is marked as you scroll.
 $$('#evToc a').forEach((a) => { if (!document.getElementById(a.dataset.id)) a.remove(); });
 // Where the links run past the bar's edge (a phone, a tablet), that edge fades, so no name is cut off flat and it shows
@@ -272,7 +277,7 @@ if (rec.zoo) {
   $('#zoo').addEventListener('keydown', (e) => { const g = e.target.closest('.zrow'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(Number(g.dataset.i)); } });
   show(z.rows.indexOf(z.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]));
   let zT = 0; addEventListener('resize', () => { clearTimeout(zT); zT = setTimeout(() => {
-    const a = zooAvail(); if ((a < 560) === zooNarrow && !(a < 560)) return;
+    const a = zooAvail(), cur = $('#zoo .card-b svg'); if (!cur || ((a < 560) === zooNarrow && fits(cur, a))) return;
     const sel = $('#zoo .zrow .zhit[fill^="rgba"]')?.closest('.zrow')?.dataset.i;
     $('#zoo .card-b svg').outerHTML = zooSvg(a); if (sel != null) show(Number(sel));
   }, 150); });
@@ -281,7 +286,7 @@ if (rec.zoo) {
 if (rec.shortcuts?.variants?.length) {
   let sT = 0; addEventListener('resize', () => { clearTimeout(sT); sT = setTimeout(() => {
     const svg = $('#shortcuts .card-b svg'), a = scAvail(); if (!svg) return;
-    if ((a < 560) === scNarrow && (!scNarrow || Math.abs(a - Number(svg.getAttribute('width'))) < 24)) return;
+    if ((a < 560) === scNarrow && fits(svg, a)) return;
     svg.outerHTML = scSvg(a);
   }, 150); });
 }
