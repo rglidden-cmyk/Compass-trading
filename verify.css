@@ -1441,14 +1441,21 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-eras-bar i::after { content: ""; position: absolute; top: -6px; left: calc(var(--p, 0) * (100% - 14px)); width: 10px; height: 10px; border: 2px solid var(--inkc); border-radius: 50%; background: #E8774F; }
 /* Plates act out their moment on hover or keyboard focus */
 .plate .person .hd { transition: transform .25s ease-out; }
-.plate:hover .act-hammer, .plate:focus-within .act-hammer, .plate.play .act-hammer { animation: eraHammer .55s ease-in-out 2; }
-.plate:hover .act-wave, .plate:focus-within .act-wave, .plate.play .act-wave { animation: eraWave .9s ease-in-out 2; }
-.plate:hover .act-wave2, .plate.play .act-wave2 { animation: eraWave .8s ease-in-out .2s 2 reverse; }
-.plate:hover .act-shake, .plate.play .act-shake { animation: eraShake .3s ease-in-out 4; }
+/* Arms only turn at the shoulder (--sh) and bend at the elbow (--el), never slide, so they stay joined to the body.
+   ui/eras.js puts each pivot on its joint and sets --f to -1 for a figure facing left, which mirrors the turn.
+   --t is the timing, shared by the arm and its forearm so the two move as one. */
+.plate .arm, .plate .fore { transform-box: view-box; }
+.plate .act-hammer { --sh: 46deg; --el: 44deg; --t: .55s ease-in-out 2; }
+.plate .act-wave { --sh: -6deg; --el: -12deg; --t: .9s ease-in-out 2; }
+.plate .act-wave2 { --sh: -6deg; --el: -12deg; --t: .8s ease-in-out .2s 2 reverse; }
+.plate .act-shake { --sh: 0deg; --el: 14deg; --t: .3s ease-in-out 4; }
+.plate .act-offer { --sh: -8deg; --el: 6deg; --t: .9s ease-in-out 1; }
+.plate .act-type { --sh: 0deg; --el: 2.5deg; --t: .18s steps(2) 6; }
+.plate .act-signal { --sh: -6deg; --el: -18deg; --t: .5s ease-in-out 3; }
+.plate:is(:hover, :focus-within, .play) .arm { animation: eraShoulder var(--t); }
+.plate:is(:hover, :focus-within, .play) .arm .fore { animation: eraElbow var(--t); }
+.plate:hover .act-note, .plate:focus-within .act-note, .plate.play .act-note { animation: eraNote .9s ease-in-out 2; }
 .plate:hover .act-sway, .plate.play .act-sway { animation: eraSway 1.6s ease-in-out 1; }
-.plate:hover .act-offer, .plate:focus-within .act-offer, .plate.play .act-offer { animation: eraOffer .9s ease-in-out 1; }
-.plate:hover .act-type, .plate.play .act-type { animation: eraType .18s steps(2) 6; }
-.plate:hover .act-signal, .plate.play .act-signal { animation: eraSignal .5s ease-in-out 3; }
 .plate:hover .act-bob { animation: eraBob 1.8s ease-in-out infinite; }
 .plate:hover .tape-ink { animation: eraTape .8s linear infinite; }
 .plate:hover .crt-rows, .plate.play .crt-rows { animation: eraBlink .35s steps(2) 4; }
@@ -1473,13 +1480,10 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
   html:not(.calm) .mx-eras.sketch .plate:not(.inked) .pf { opacity: 0; translate: 6px 5px; }
   html:not(.calm) .mx-eras.sketch .plate:not(.inked) .ff { opacity: 0; }
 }
-@keyframes eraHammer { 50% { transform: rotate(38deg); } }
-@keyframes eraWave { 50% { transform: rotate(-9deg); } }
-@keyframes eraShake { 50% { transform: translateY(5px); } }
+@keyframes eraShoulder { 50% { transform: rotate(calc(var(--f, 1) * var(--sh, 0deg))); } }
+@keyframes eraElbow { 50% { transform: rotate(calc(var(--f, 1) * var(--el, 0deg))); } }
+@keyframes eraNote { 50% { transform: rotate(-9deg); } }
 @keyframes eraSway { 30% { transform: rotate(1.6deg); } 70% { transform: rotate(-1.2deg); } }
-@keyframes eraOffer { 50% { transform: translateX(5px) rotate(-3deg); } }
-@keyframes eraType { 50% { transform: translateY(1.5px); } }
-@keyframes eraSignal { 50% { transform: rotate(-14deg); } }
 @keyframes eraBob { 50% { transform: translateY(3px) rotate(-1deg); } }
 @keyframes eraTape { to { stroke-dashoffset: -14; } }
 @keyframes eraBlink { 50% { opacity: .3; } }
