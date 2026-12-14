@@ -82,6 +82,39 @@ with sync_playwright() as p:
     inked = page.evaluate("[...document.querySelectorAll('#eras .plate.inked')].length")
     left = page.evaluate("document.querySelectorAll('#eras .plate.inked :is(.sk, .sf, .pf, .ff)').length")
     assert inked >= 1 and left == 0, f"logbook plates should finish drawing: {inked} inked, {left} parts still hidden"
+    # Arms that move stay joined. Each moving arm is frozen at ten points through its motion; at each, a dot at the
+    # shoulder inside the arm must sit on the same dot on the body, and a dot at the elbow inside the forearm on the
+    # same dot on the upper arm (within half a pixel), while the hand really moves.
+    arms = page.evaluate("""() => {
+      const NS = 'http://www.w3.org/2000/svg', out = [];
+      const at = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      const dot = (parent, [x, y]) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', '.05'); parent.append(c); return c; };
+      const start = (g) => g.querySelector(':scope > path').getAttribute('d').match(/-?[0-9.]+/g).slice(0, 2);
+      for (const pl of document.querySelectorAll('#eras .plate')) {
+        const moving = [...pl.querySelectorAll('.arm')];
+        if (!moving.length) continue;
+        pl.classList.add('play');
+        const anims = pl.getAnimations({ subtree: true }); anims.forEach((a) => a.pause());
+        for (const g of moving) {
+          const fore = g.querySelector('.fore'), hand = fore.querySelector(':scope > circle');
+          const joints = [[dot(g, start(g)), dot(g.parentNode, start(g))], [dot(fore, start(fore)), dot(g, start(fore))]];
+          const mine = anims.filter((a) => g.contains(a.effect.target)), h0 = at(hand);
+          let gap = 0, moves = 0;
+          for (let k = 0.05; k < 1; k += 0.1) {
+            mine.forEach((a) => { const t = a.effect.getTiming(); a.currentTime = (t.delay || 0) + k * t.duration; });
+            for (const [a, b] of joints) { const p = at(a), q = at(b); gap = Math.max(gap, Math.hypot(p[0] - q[0], p[1] - q[1])); }
+            const h = at(hand); moves = Math.max(moves, Math.hypot(h[0] - h0[0], h[1] - h0[1]));
+          }
+          joints.flat().forEach((c) => c.remove());
+          out.push({ plate: pl.querySelector('h3').textContent, arm: g.getAttribute('class'), motions: mine.length, gap: +gap.toFixed(2), moves: +moves.toFixed(2) });
+        }
+        anims.forEach((a) => a.cancel()); pl.classList.remove('play');
+      }
+      return out;
+    }""")
+    assert len(arms) >= 12, f"logbook should have 12 moving arms, found {len(arms)}"
+    loose = [a for a in arms if a["motions"] != 2 or a["gap"] > 0.5 or a["moves"] < 0.8]
+    assert not loose, f"logbook arms should turn at the shoulder and bend at the elbow without coming loose: {loose}"
     # The how-it-works stack explodes as its pinned section scrolls.
     page.evaluate("document.querySelector('#howSec').scrollIntoView()"); page.wait_for_timeout(900)
     g1 = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#stack')).getPropertyValue('--gap'))")

@@ -4,6 +4,20 @@ Notable changes, newest first.
 
 ## 2026-12-13
 
+### Logbook drawings: arms stay on when the figures move
+
+The people in the landing page's logbook act out their moment when a card comes into view or the pointer rests on it.
+Their arms came off while they moved. On the 2015 card the traders' raised arms floated away from their bodies, and
+the coin maker's hammer arm drifted far from the shoulder. Each arm turned around a point measured on the whole
+picture instead of on the figure, so it swung around a spot well away from the body. Some arms also slid instead of
+turning.
+
+- Every moving arm now turns at its shoulder and bends at its elbow, so it stays joined to the body the whole way
+  through. The hammer comes down onto the coin, the traders signal and wave, the handshake pumps, and the typists'
+  hands tap the keys.
+- A browser test freezes each moving arm at ten points in its motion. It fails if a shoulder or elbow comes apart by
+  more than half a pixel, or if an arm stops moving.
+
 ### Motion on the tool pages: things move from where they were to where they go
 
 Until now almost every change on the tool pages was instant. Picking another strategy or period, sorting a table or

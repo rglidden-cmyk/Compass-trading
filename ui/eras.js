@@ -45,10 +45,16 @@ function person({ x, y = 172, s = 1, f = 1, coat = BLUE, hat = '', sit = false, 
   arms.forEach((a, i) => {
     if (!a) return;
     const [ex, ey, hx, hy2] = a, sx = (i === 0 ? -10 : 10), sy = sh + 3;
-    const pivot = `transform-box:view-box;transform-origin:${f1(x + X(sx) * s)}px ${f1(y + sy * s)}px`;
-    g += `<g${a.act ? ` class="${a.act}" style="${pivot}"` : ''}>` + ln(`M${X(sx)} ${sy}L${X(ex)} ${ey}L${X(hx)} ${hy2}`, 2.4)
-      + (a.hold ? `<g transform="translate(${X(hx)} ${hy2}) scale(${f} 1)">${a.hold}</g>` : '')
-      + `<circle cx="${X(hx)}" cy="${hy2}" r="2.7" fill="${PAPER}" stroke="${INK}" stroke-width="1.3"/></g>`;
+    const hand = (a.hold ? `<g transform="translate(${X(hx)} ${hy2}) scale(${f} 1)">${a.hold}</g>` : '')
+      + `<circle cx="${X(hx)}" cy="${hy2}" r="2.7" fill="${PAPER}" stroke="${INK}" stroke-width="1.3"/>`;
+    if (!a.act) { g += `<g>${ln(`M${X(sx)} ${sy}L${X(ex)} ${ey}L${X(hx)} ${hy2}`, 2.4)}${hand}</g>`; return; }
+    // An arm that moves turns at the shoulder, and its forearm (with the hand and anything held) bends at the elbow, so
+    // it stays joined to the body (verify.css sets the motion). Each pivot is the joint in this figure's own
+    // coordinates: an SVG element turns about a transform-origin read in the coordinate system it is drawn in, which
+    // here is the figure's (after its translate and scale), not the whole picture's.
+    const pin = (px, py) => `transform-origin:${X(px)}px ${py}px`;
+    g += `<g class="arm ${a.act}" style="${pin(sx, sy)};--f:${f}">${ln(`M${X(sx)} ${sy}L${X(ex)} ${ey}`, 2.4)}`
+      + `<g class="fore" style="${pin(ex, ey)}">${ln(`M${X(ex)} ${ey}L${X(hx)} ${hy2}`, 2.4)}${hand}</g></g>`;
   });
   const hatFn = HATS[hat];
   const behind = hat === 'hood' ? hatFn(hy, f) : hat === 'bun' ? hatFn(hy, f) : '';
@@ -85,7 +91,7 @@ const ERAS = [
     draw: () => ground()
       + [cash(28, 166), cash(40, 166), cash(52, 166), cash(34, 157), cash(46, 157), cash(40, 148)].join('') + ln('M40 141V170', 1)
       + person({ x: 100, coat: BLUE, hat: 'futou', arms: [[14, -68, 30, -74], [22, -84, 34, -100]] })
-      + `<g class="act-wave" style="transform-box:fill-box;transform-origin:50% 100%">${solid('M130 54h42v66h-42z', PAPER, 1.6)}${ln('M134 58h34v58h-34z', 0.9)}<rect x="152" y="96" width="12" height="12" fill="${PEACH}" transform="rotate(-4 158 102)"/>${ln('M140 64v26M146 64v20M152 64v26M158 64v14M164 64v22', 1.3)}</g>`,
+      + `<g class="act-note" style="transform-box:fill-box;transform-origin:50% 100%">${solid('M130 54h42v66h-42z', PAPER, 1.6)}${ln('M134 58h34v58h-34z', 0.9)}<rect x="152" y="96" width="12" height="12" fill="${PEACH}" transform="rotate(-4 158 102)"/>${ln('M140 64v26M146 64v20M152 64v26M158 64v14M164 64v22', 1.3)}</g>`,
   },
   {
     year: '1602', place: 'Amsterdam', title: 'A slice of a company',

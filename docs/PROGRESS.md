@@ -4,6 +4,29 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-13 (late): logbook arms stay joined (`ui/eras.js`, `verify.css`)
+
+- **Cause.**
+  - Each animated arm had `transform-box: view-box` with a `transform-origin` in whole-picture coordinates
+    (`x + X(sx) * s`, `y + sy * s`).
+  - An SVG element's transform-origin is read in the coordinate system the element is drawn in. Here that is the
+    figure's, inside `translate(x y) scale(s)`.
+  - So each arm turned about a point far from its shoulder. Measured in the browser: up to 131px off on the 600 BCE
+    hammer, and 32–50px on the 2015 traders.
+  - `eraShake`, `eraOffer` and `eraType` also translated whole arms, 1.5–6.5px off the body.
+- **Fix.**
+  - `person()` draws a moving arm as `.arm.act-*`: the upper arm, with its pivot at the shoulder. It holds `.fore`:
+    the forearm, hand and held object, with its pivot at the elbow.
+  - Both pivots are in the figure's coordinates. `--f` mirrors the turn for a figure facing left.
+  - Motions are rotations only: `eraShoulder` turns by `--sh` and `eraElbow` bends by `--el`. Both use the timing
+    `--t` that each `act-*` class sets.
+  - The 1020s banknote's class is now `act-note`, with its own `eraNote`, so it no longer picks up the arm variables.
+- **Test.**
+  - `test/ui_pages.py` freezes every `.arm` at ten points of its motion.
+  - It checks that dots at the shoulder and elbow stay within 0.5px of the body and the upper arm, and that the hand
+    moves at least 0.8px.
+  - Checked against sabotage: an off pivot or a slide fails it.
+
 ## 2026-12-13 (evening): motion on the tool pages (`ui/motion.js`)
 
 - **`ui/motion.js`** (new, no dependencies).
