@@ -35,7 +35,7 @@ function header(active) {
     <nav class="nav" id="nav" aria-label="Primary">${PAGES.map((p) => `<a href="${p.href}"${p.key === active ? ' aria-current="page"' : ''}>${p.label}${p.key === active ? '<i class="nav-ind" aria-hidden="true"></i>' : ''}</a>`).join('')}</nav>
     <div class="top-right">
       <span class="hdg" id="hdg" aria-hidden="true" title="Heading: how far down the page you are"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path class="tk" d="M10 1.5v2.2M18.5 10h-2.2M10 18.5v-2.2M1.5 10h2.2"/><g class="nd"><path class="n" d="M10 4.2 11.6 10H8.4Z"/><path class="s" d="M10 15.8 8.4 10h3.2Z"/></g></svg><b>000°</b></span>
-      <button type="button" class="status-chip data" id="dataChip" aria-label="Market data" data-tip="Checking for market data on this server."><span class="dot" aria-hidden="true"></span><span class="lbl">Market data</span><span class="lbl-s">Data</span> <b>…</b></button>
+      <button type="button" class="status-chip data" id="dataChip" aria-label="Market data" data-tip="Checking for market data on this server."><span class="dot" aria-hidden="true"></span><span class="lbl">Live prices</span><span class="lbl-s">Prices</span> <b>…</b></button>
       <span class="status-chip sync" id="syncChip" title="Latest day in the forward paper record (published on GitHub)">Paper record <b>…</b></span>
       <button type="button" class="iconbtn search-btn" id="palBtn" title="Search and commands (${isMac ? '⌘' : 'Ctrl'}+K)">${ICON.search}<span class="lbl">Search</span> <kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
       <div class="pop-wrap"><button type="button" class="iconbtn" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="setPop">${ICON.gear}</button><div class="pop" id="setPop" hidden></div></div>
@@ -87,8 +87,13 @@ function wireSettings() {
   };
   btn.addEventListener('click', () => { const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) render(); });
   pop.addEventListener('change', (e) => { const s = settings(); if (e.target.id === 'sDense') s.dense = e.target.checked; if (e.target.id === 'sCalm') s.calm = e.target.checked; saveSettings(s); document.dispatchEvent(new CustomEvent('compass:settings', { detail: s })); });
-  document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.pop-wrap')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
+  // A tap or click outside closes it. Taps are caught at pointerdown: an iPhone sends no click for a tap on plain text,
+  // so a click listener left the panel open there. Focus moving out of it (Tab past the last switch) closes it too.
+  const wrap = btn.closest('.pop-wrap');
+  const close = () => { if (pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  document.addEventListener('pointerdown', (e) => { if (!wrap.contains(e.target)) close(); });
+  wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { close(); btn.focus(); } });
 }
 
 // ---------- the menu on phones and tablets ----------

@@ -4,6 +4,58 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-14 (night): chart words by shown width, steady header chips, settings tap, zoo dots
+
+- **Night chart (`ui/landing.js` `chartMotion`, `verify.css`).**
+  - `trackSize(svg)`: a ResizeObserver sets `--k` on a drawing, its shown width over its viewBox width.
+  - Label CSS uses `max(<drawn size>, calc(<px floor> / var(--k, 1)))`.
+    - On a large screen a label keeps its drawn size. On a small one it never shows under the floor: 12px for names,
+      11px for numbers.
+  - Waypoints are `.wp > .wpm` (circle + number) and `.wpt` (label). Both are CSS-scaled about the waypoint:
+    `.wpm` by `1.15 / k`, `.wpt` by `max(1, .87 / k)`. The gaps grow with the words.
+  - The title block is `.cart`. It scales about its top-right corner (960, 40) by `clamp(1, .97 / k, 1.8)`.
+    - At 560px or less, `ct2` is hidden, and the block scales by `max(1, .6 / k)`.
+  - The in-SVG `ct3` ("ILLUSTRATION · NOT TO SCALE") was 4–8px. It is gone; `.mx-chart-cap` now shows at every width.
+    - The figure keeps room for the caption: `100svh - 356px`, was `330px`.
+  - At 560px or less, waypoint labels 1, 2 and 3 are moved with CSS transforms, clear of each other and of the course.
+  - The rose's N moved to `y=-108`.
+- **Other drawings measured with `--k`.** `#luckCurve .ax`, and `#dialSvg .dz/.dn/.dt/.ds`.
+  - The dial's "luck" and "skill" are `.ds.l` and `.ds.r`, anchored inside the drawing. At 390px they had been cut by
+    the section edge.
+- **Evidence (`ui/evidence.js`).**
+  - The zoo and shortcuts SVGs are drawn at `W = min(avail, 760)`. They used to be a fixed 760 at 560px or more, so
+    they were shown at 0.84× on tablets.
+  - After the cards are inserted, and on resize, each chart is redrawn when `|min(avail, 760) - drawn width| >= 24`
+    (`fits()`).
+  - Tick and "As tested" text 10 → 11. Timeline years are 11 at every width.
+- **Overview and Backtest.**
+  - Overview: "invested" 9 → 11.
+  - Backtest:
+    - `tsChart` axis and IN/OUT-OF-SAMPLE text 10 → 11;
+    - `.bt-ghost-k span` and `.bt-ghost-l` 10px → 11px.
+- **Header chips (`ui/shell.js`, `verify.css`).**
+  - The first wording is the usual one: "Live prices" / "Prices".
+  - The value slots have `min-width`: data `b` 3ch, `.lbl-s` 6ch, sync `b` 10ch.
+  - Measured movement before: 13px at 1024 and 1440, 26px at 768, 73px at 1600.
+- **Settings (`wireSettings`).**
+  - Outside taps are caught at `pointerdown`, as `wireMenu` already does. iOS sends no click for a tap on plain text.
+  - `focusout` to outside `.pop-wrap` also closes the panel.
+- **Zoo dots (`.zc`).**
+  - The box spans `--a` to `--b`, and the dot is its `::after` at the right end. `.fall` slides the box by
+    `translateX(-100%)`.
+  - It used to transition `left`, which counted as layout shift. Landing CLS at 1440: 0.0237 → 0.0003.
+- **Tests (`test/ui_pages.py`).** Five new blocks:
+  1. the passage chart at six widths (sizes measured without the figure's scroll transform);
+  2. no chart words under 11px (SVG measured with `getCTM`, so reveal and tilt transforms don't count);
+  3. chip boxes steady while `/api` and `/research` are held;
+  4. settings `pointerdown` outside, inside, and Tab out;
+  5. no layout-shift sources in `#zooFig`, and each dot ends on `--a`.
+  - Each block was run against the previous code and fails there.
+- **Left.**
+  - Landing: `#accArt` text 8.5px at 768; the stack's labels 9.5–10px.
+  - 404: island label 10.8px at 390.
+  - The paper record is still stuck at 2026-12-03 until the Alpaca secrets are set.
+
 ## 2026-12-13 (late): logbook arms stay joined (`ui/eras.js`, `verify.css`)
 
 - **Cause.**

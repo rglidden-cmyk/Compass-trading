@@ -2,6 +2,64 @@
 
 Notable changes, newest first.
 
+## 2026-12-14
+
+### The night chart can be read at every screen size
+
+The landing page's chart of "the backtest passage" is drawn once, large, and shrunk to fit the screen, and its words
+shrank with it. On a 1024px laptop screen the place names came out at about 10px, the waypoint numbers at 7px and the
+"Illustration · not to scale" line at 6px. On a phone the names were about 10px, the numbers 6px and the title 9px.
+
+- The words now keep a readable size at any width.
+  - Place names and waypoint labels stay at 12 to 13px.
+  - The waypoint numbers and the chart's title block stay at 11px or more.
+  - The waypoint markers and the title block grow with the words on smaller screens.
+- "Illustration · not to scale" now sits under the map at every width, at the size of the site's other labels. It
+  used to be a tiny line inside the title block. The map is a little smaller to make room, so the section still fits
+  the screen.
+- On a phone, the labels for waypoints 1, 2 and 3 move so that none overlaps another label, a marker or the course.
+
+### Small chart words brought up to 11px
+
+- **Landing page.**
+  - The words on the verdict dial, the luck curve's axis numbers and the strategy zoo's axis are now 11px or more.
+  - The dial's "luck" and "skill" are no longer cut off by the edge of a phone screen.
+- **Evidence.** The strategy zoo and backtest-shortcuts charts were drawn wider than their cards on tablets and then
+  shrunk, so their numbers showed at 9px. They are now drawn at their card's width and redrawn when the window
+  changes size. The timeline's years are 11px on wide screens too.
+- **Overview.** The word "invested" in the allocation ring.
+- **Backtest.** The chart axes, the in-sample and out-of-sample labels, and the placeholder shown before the first run.
+
+### The header holds still while it loads
+
+The market-data and paper-record chips at the top right first showed "…". When their values arrived, they grew and
+pushed the buttons beside them sideways, by 13 to 73px depending on the screen width. Each value now has a slot as
+wide as the text it usually gets, so nothing moves.
+
+### Settings close with a tap outside, on iPhone too
+
+On an iPhone, tapping plain text outside the settings panel did nothing, because Safari sends no click for that tap.
+The panel now closes on any tap or click outside it, and when keyboard focus moves out of it.
+
+### The strategy zoo's dots slide without nudging the page
+
+In the landing page's strategy zoo, each dot slides from the reported result back to what is left after counting the
+tries. The dots moved by changing their place in the page layout, so the browser counted every frame as the page
+shifting. They now slide by transform, with the same motion and no layout shift. The page's layout-shift score on a
+laptop went from 0.024 to 0.0003.
+
+### Tests
+
+Five new browser tests cover these changes:
+
+- the chart's word sizes, overlaps and caption at six widths;
+- chart words under 11px on the four pages;
+- the header chips while the status loads;
+- the settings panel and taps outside it;
+- the zoo's dots.
+
+Each test fails on the code from before this change.
+
 ## 2026-12-13
 
 ### Logbook drawings: arms stay on when the figures move

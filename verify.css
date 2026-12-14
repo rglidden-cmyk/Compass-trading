@@ -94,6 +94,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
 .status-chip { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r2); font: 500 var(--fs-xs) var(--mono); color: var(--muted); white-space: nowrap; background: var(--bg2); }
 .status-chip b { color: var(--text2); font-weight: 500; }
+/* Each value has a slot as wide as the text it usually gets ("off", "Prices", a date), so the header does not shift
+   when the "…" placeholders are filled in. */
+.status-chip.data b { min-width: 3ch; }
+.status-chip.data .lbl-s { min-width: 6ch; }
+.status-chip.sync b { min-width: 10ch; }
 button.status-chip { cursor: help; }
 button.status-chip:hover { color: var(--text); border-color: var(--line2); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--neu); flex: none; display: inline-block; }
@@ -1103,14 +1108,14 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .bt-empty { position: relative; min-height: 380px; display: grid; place-items: center; overflow: hidden; }
 .bt-ghost { position: absolute; inset: 24px; opacity: .55; -webkit-mask-image: radial-gradient(70% 70% at 50% 50%, transparent 25%, #000 75%); mask-image: radial-gradient(70% 70% at 50% 50%, transparent 25%, #000 75%); }
 .bt-ghost-k { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.bt-ghost-k span { border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.bt-ghost-k span { border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .bt-ghost-k span::after { content: ""; display: block; height: 14px; width: 55%; margin-top: 10px; border-radius: 3px; background: rgba(255,255,255,.07); }
 .bt-ghost svg { display: block; width: 100%; height: 190px; margin-top: 22px; }
 .bt-ghost .g { stroke: rgba(255,255,255,.06); fill: none; }
 .bt-ghost .is { stroke: var(--violet); stroke-width: 2; fill: none; vector-effect: non-scaling-stroke; }
 .bt-ghost .oos { stroke: var(--peach); stroke-width: 2; fill: none; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
 .bt-ghost .cut { stroke: rgba(255,255,255,.25); stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
-.bt-ghost-l { display: flex; justify-content: space-between; font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-top: 8px; }
+.bt-ghost-l { display: flex; justify-content: space-between; gap: 12px; font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-top: 8px; }
 .bt-empty-in { position: relative; text-align: center; max-width: 420px; padding: 28px; border-radius: var(--r3); background: rgba(0,0,0,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--line); }
 .bt-empty-in strong { display: block; font-size: 20px; font-weight: 400; letter-spacing: -.01em; color: #fff; }
 .bt-empty-in p { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 10px 0 18px; }
@@ -1269,17 +1274,23 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-chart-head { text-align: center; padding: 0 24px; }
 .mx-chart-head .mx-label { justify-content: center; }
 .mx-chart-t { margin: 12px auto 0; max-width: 22ch; font-size: clamp(1.75rem, 3.4vw, 3rem); line-height: 1.08; font-weight: 400; letter-spacing: -.03em; color: #fff; text-wrap: balance; }
-.mx-chart { margin: 0; width: min(1000px, 92vw, calc((100svh - 330px) * 1.61)); min-width: min(340px, 92vw); transform-origin: 50% 60%; will-change: transform;
+.mx-chart { margin: 0; width: min(1000px, 92vw, calc((100svh - 356px) * 1.61)); min-width: min(340px, 92vw); transform-origin: 50% 60%; will-change: transform;
   border-radius: 6px; box-shadow: 0 60px 120px rgba(0,0,0,.7), 0 0 0 1px rgba(234,223,200,.18), 0 0 90px rgba(80,160,230,.12); }
 .mx-chart svg { display: block; width: 100%; height: auto; border-radius: 6px; }
 #chartSvg text { font-family: var(--serif); fill: var(--ink); text-anchor: middle; }
-#chartSvg .snd { font-size: 11px; font-style: italic; fill-opacity: .32; }
-#chartSvg .isl { font-size: 14px; font-style: italic; letter-spacing: .02em; paint-order: stroke; stroke: #0f2333; stroke-width: 4px; }
-#chartSvg .rn { font-size: 18px; font-weight: 700; }
+/* The chart is drawn 1000 units wide and shown anywhere from 1000px to about 350px wide. --k (set by landing.js) is the
+   shown width over the drawn width, and the words are sized by it: each keeps its drawn size on a large screen and
+   never shows smaller than its floor in px (12px names, 11px numbers) on a small one. The waypoint markers and their
+   labels, and the title block, grow as units about their own anchor, so the gaps between them grow with them. */
+#chartSvg .snd { font-size: max(11px, calc(9.5px / var(--k, 1))); font-style: italic; fill-opacity: .32; }
+#chartSvg .isl { font-size: max(14px, calc(12px / var(--k, 1))); font-style: italic; letter-spacing: .02em; paint-order: stroke; stroke: #0f2333; stroke-width: max(4px, calc(3.5px / var(--k, 1))); }
+#chartSvg .rn { font-size: max(18px, calc(9px / var(--k, 1))); font-weight: 700; }
+#chartSvg .cart { transform-origin: 960px 40px; transform: scale(clamp(1, calc(.97 / var(--k, 1)), 1.8)); }
 #chartSvg .ct1 { font-size: 19px; font-style: italic; }
 #chartSvg .ct2 { font-size: 12px; font-style: italic; fill-opacity: .7; }
-#chartSvg .ct3 { font-family: var(--mono); font-size: 8.5px; letter-spacing: .2em; fill: #FF9367; }
-#chartSvg .wp0 { font-size: 14px; font-style: italic; text-anchor: start; fill-opacity: .8; }
+#chartSvg .wp0 { font-size: max(14px, calc(12px / var(--k, 1))); font-style: italic; text-anchor: start; fill-opacity: .8; paint-order: stroke; stroke: #071624; stroke-width: max(4px, calc(3.5px / var(--k, 1))); }
+#chartSvg .wpm { transform: scale(max(1, calc(1.15 / var(--k, 1)))); }
+#chartSvg .wpt { transform: scale(max(1, calc(.87 / var(--k, 1)))); }
 #chartSvg .wpn { font-family: var(--mono); font-size: 10px; }
 #chartSvg .wpl { font-size: 15px; font-style: italic; text-anchor: start; fill-opacity: .45; transition: fill-opacity 400ms; paint-order: stroke; stroke: #071624; stroke-width: 4px; }
 #chartSvg .wpl.end { text-anchor: end; }
@@ -1290,7 +1301,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 #chartSvg #chShip { filter: drop-shadow(0 0 6px rgba(255,255,255,.8)); }
 #chartSvg .beam { transform-box: view-box; transform-origin: 0 0; animation: lh-sweep 7s linear infinite; }
 @keyframes lh-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@media (max-width: 760px) { .mx-chart { width: 94vw; } #chartSvg .snd { display: none; } #chartSvg .wpl, #chartSvg .isl, #chartSvg .wp0 { font-size: 22px; } }
+@media (max-width: 760px) { .mx-chart { width: 94vw; } #chartSvg .snd { display: none; } }
 @media (prefers-reduced-motion: reduce) { #chartSvg .beam { animation: none; } }
 .calm #chartSvg .beam { animation: none; }
 
@@ -1342,15 +1353,19 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .zt i { position: absolute; top: 50%; }
 .zl { left: var(--a); width: calc(var(--b) - var(--a)); height: 2px; margin-top: -1px; background: linear-gradient(90deg, var(--peach), rgba(234,223,200,.35)); transform-origin: right; transform: scaleX(0); transition: transform 1200ms var(--ease-out, ease-out); }
 .zr { left: var(--b); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid rgba(234,223,200,.8); background: #0b0b0e; }
-.zc { left: var(--b); width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--peach); box-shadow: 0 0 0 2px #0b0b0e, 0 0 12px rgba(255,147,103,.6); transition: left 1200ms var(--ease-out, ease-out); }
-.mx-zoo.fall .zc { left: var(--a); }
+/* The dot slides from the reported Sharpe (--b) back to the one left after counting the tries (--a). It moves by
+   transform, so nothing around it is laid out again (a moving left edge counted as layout shift): the dot's box spans
+   --a to --b with the dot drawn at its right end, and sliding the box one width left puts the dot on --a. */
+.zc { left: var(--a); width: calc(var(--b) - var(--a)); height: 0; pointer-events: none; transform: translateX(0); transition: transform 1200ms var(--ease-out, ease-out); }
+.zc::after { content: ""; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--peach); box-shadow: 0 0 0 2px #0b0b0e, 0 0 12px rgba(255,147,103,.6); }
+.mx-zoo.fall .zc { transform: translateX(-100%); }
 .mx-zoo.fall .zl { transform: scaleX(1); }
 .mx-zoo-rows li:nth-child(n) .zc, .mx-zoo-rows li:nth-child(n) .zl { transition-delay: calc(var(--d, 0) * 1ms); }
 .zv { font: 500 .8125rem var(--mono); color: var(--muted); text-align: right; padding-right: 8px; white-space: nowrap; }
 .zv b { color: #fff; font-weight: 500; }
 .mx-zoo-ax { margin-top: 6px; height: 18px; }
 .mx-zoo-ax .ax { position: relative; height: 100%; }
-.mx-zoo-ax i { position: absolute; left: var(--x); transform: translateX(-50%); font: 500 10px var(--mono); font-style: normal; color: var(--faint); }
+.mx-zoo-ax i { position: absolute; left: var(--x); transform: translateX(-50%); font: 500 11px var(--mono); font-style: normal; color: var(--faint); }
 @media (max-width: 760px) {
   .mx-zoo { padding: 20px 16px; }
   .mx-zoo-rows li, .mx-zoo-ax { grid-template-columns: minmax(0, 1fr) 78px; gap: 4px 10px; }
@@ -1375,10 +1390,13 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-dial svg { display: block; width: 100%; height: auto; overflow: visible; }
 .mx-dial figcaption { margin-top: 10px; text-align: center; font: italic 400 .9375rem var(--serif); color: rgba(234,223,200,.6); }
 #dialSvg text { font-family: var(--serif); fill: var(--ink); text-anchor: middle; }
-#dialSvg .dz { font-size: 13px; font-style: italic; }
-#dialSvg .dn { font-family: var(--mono); font-size: 10px; fill-opacity: .55; }
-#dialSvg .dt { font-family: var(--mono); font-size: 11px; letter-spacing: .4em; fill-opacity: .7; }
-#dialSvg .ds { font-size: 12px; font-style: italic; fill-opacity: .5; }
+/* Sized by --k (shown width over drawn width, from landing.js) so no word on the dial shows under 11px. */
+#dialSvg .dz { font-size: max(13px, calc(12px / var(--k, 1))); font-style: italic; }
+#dialSvg .dn { font-family: var(--mono); font-size: max(10px, calc(11px / var(--k, 1))); fill-opacity: .55; }
+#dialSvg .dt { font-family: var(--mono); font-size: max(11px, calc(11px / var(--k, 1))); letter-spacing: .4em; fill-opacity: .7; }
+#dialSvg .ds { font-size: max(12px, calc(11.5px / var(--k, 1))); font-style: italic; fill-opacity: .5; }
+/* "luck" and "skill" sit at the ends of the scale, inside the drawing, so a phone's screen edge does not cut them. */
+#dialSvg .ds.l { text-anchor: start; } #dialSvg .ds.r { text-anchor: end; }
 #dialNeedle { filter: drop-shadow(0 0 6px rgba(255,147,103,.55)); }
 .mx-big em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); }
 @media (max-width: 960px) { .mx-what { grid-template-columns: minmax(0, 1fr); } .mx-dial { grid-column: 1; grid-row: 2; max-width: 460px; width: 100%; justify-self: center; } }
@@ -1625,7 +1643,8 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .mx-luck-curve { display: block; width: 100%; height: auto; overflow: visible; }
 .mx-luck-curve .gl { stroke: rgba(255,255,255,.07); }
 .mx-luck-curve .tk { stroke: rgba(255,255,255,.3); }
-.mx-luck-curve .ax { fill: var(--muted); font: 500 9px var(--mono); text-anchor: middle; }
+/* --k: shown width over drawn width (landing.js), so the axis numbers show at 11px however wide the panel is. */
+.mx-luck-curve .ax { fill: var(--muted); font: 500 9px var(--mono); font-size: max(9px, calc(11px / var(--k, 1))); text-anchor: middle; }
 .mx-luck-curve .ax.y { text-anchor: end; }
 .mx-luck-curve .ar { fill: rgba(159,215,255,.07); }
 .mx-luck-curve .ln { fill: none; stroke: var(--violet); stroke-width: 1.6; }
@@ -1822,20 +1841,19 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 .ev-toc.tuck:focus-within { transform: none; opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .ev-toc { transition: none; } }
 .calm .ev-toc { transition: none; }
-/* The passage chart is drawn at 1000 units and shown ~360px wide on a phone: enlarge what must be read, drop the decoration. */
+/* On a phone the title block keeps only its title, centred in the block, and the soundings are left out. The
+   waypoints are close together there, so their labels move to where the course and the other labels are not: 1's
+   below and to the right, 2's above its marker, 3's below and to the left. */
 @media (max-width: 560px) {
-  #chartSvg .snd, #chartSvg .ct2 { display: none; }
-  #chartSvg .isl { font-size: 27px; stroke-width: 7px; }
-  #chartSvg .wpl { font-size: 27px; stroke-width: 7px; }
-  #chartSvg .wp0 { font-size: 26px; }
-  #chartSvg .wpn { font-size: 16px; }
-  #chartSvg .wp circle { r: 14px; }
-  #chartSvg .ct1 { font-size: 24px; }
-  #chartSvg .ct3 { font-size: 11.5px; letter-spacing: .06em; }
-  #chWps .wp:nth-child(2) .wpl { text-anchor: middle; transform: translate(-14px, 12px); }
+  #chartSvg .ct2 { display: none; }
+  #chartSvg .cart { transform: scale(max(1, calc(.6 / var(--k, 1)))); }
+  #chartSvg .ct1 { transform: translateY(9px); }
+  #chWps .wp:nth-child(1) .wpl { transform: translate(0, 40px); }
+  #chWps .wp:nth-child(2) .wpl { text-anchor: middle; transform: translate(-6px, -41px); }
+  #chWps .wp:nth-child(3) .wpl { text-anchor: end; transform: translate(-26px, 44px); }
 }
-.mx-chart-cap { display: none; }
-@media (max-width: 560px) { .mx-chart-cap { display: block; margin-top: 8px; text-align: right; font: 500 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #FF9367; opacity: .85; } }
+/* "Illustration · not to scale", under the map at every width (it was a line in the title block, too small to read). */
+.mx-chart-cap { display: block; margin: 0; padding: 8px 12px 7px; text-align: right; font: 500 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #FF9367; opacity: .85; }
 @media (max-width: 860px) { .footer-in > div:first-child { grid-column: 1 / -1; } .footer-in > div:first-child p { max-width: 46ch !important; } .footer-in { row-gap: var(--s5); } }
 @media (max-width: 560px) { .footer-in { padding-top: var(--s7); } .footer nav a, .footer nav span { padding: 4px 0; font-size: var(--fs-base); } }
 @media (min-width: 561px) and (max-width: 860px) { .footer-in { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -981,6 +981,113 @@ with sync_playwright() as p:
     assert fin == {"rolling": 0, "anim": "done", "label": "Run on simulated prices", "agree": [True, True, True]}, f"after a re-run settles, the tiles should agree with the table: {fin}"
     mc.close()
 
+    # The passage chart is drawn 1000 units wide and shown from 1000 px down to about 340 px. At every width its names
+    # show at 12 px or more and its numbers and title block at 11 px (the faint soundings and the rose's N are
+    # decoration), no label overlaps another or a waypoint marker, and "Illustration · not to scale" shows under the
+    # map, legibly, with the pinned section still fitting the screen (the scroll hint under the map stays in view).
+    for w, h in [(1440, 900), (1366, 768), (1024, 768), (600, 900), (390, 844), (360, 740)]:
+        nc = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 500)
+        npg = nc.new_page(); npg.on("pageerror", lambda e: errors.append(str(e)))
+        npg.goto(BASE + "/", wait_until="networkidle"); wait(npg, "window.__landingReady === true")
+        npg.evaluate("(() => { const s = document.querySelector('#tileSec'); scrollTo({ top: s.getBoundingClientRect().top + scrollY + (s.offsetHeight - innerHeight) * 0.97, behavior: 'instant' }); })()")
+        npg.wait_for_timeout(900)
+        # Sizes as laid out: the figure's scroll effect (a slight tilt, and a scale of 0.94 to 1) is taken off first.
+        chart = npg.evaluate("""(() => { const vis = (t) => getComputedStyle(t).display !== 'none' && t.getBoundingClientRect().width > 0;
+          document.querySelector('#chart').style.transform = 'none';
+          const px = (t) => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a;
+          const words = [...document.querySelectorAll('#chartSvg .isl, #chartSvg .wpl, #chartSvg .wp0, #chartSvg .ct1, #chartSvg .ct2')].filter(vis);
+          const small = [...words, ...document.querySelectorAll('#chartSvg .wpn')].filter((t) => px(t) < (t.matches('.wpn, .ct1, .ct2') ? 10.95 : 11.95)).map((t) => `${t.textContent} ${px(t).toFixed(1)}px`);
+          const boxes = [...words.map((t) => [t.textContent, t.getBoundingClientRect()]), ...[...document.querySelectorAll('#chartSvg .wpm circle')].map((c, i) => ['marker ' + (i + 1), c.getBoundingClientRect()])];
+          const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          const hits = []; boxes.forEach(([n, r], i) => boxes.slice(i + 1).forEach(([m, q]) => { if (ov(r, q) && !(n.startsWith('marker') && m.startsWith('marker'))) hits.push(`${n} / ${m}`); }));
+          const cap = document.querySelector('.mx-chart-cap'), cr = cap.getBoundingClientRect();
+          return { small, hits, cap: vis(cap) && parseFloat(getComputedStyle(cap).fontSize) >= 11 && cr.bottom <= innerHeight, inSvg: !!document.querySelector('#chartSvg .ct3'),
+            hint: document.querySelector('#tileSec .mx-scroll').getBoundingClientRect().top < innerHeight - 12 };
+        })()""")
+        assert chart == {"small": [], "hits": [], "cap": True, "inSvg": False, "hint": True}, f"the passage chart at {w}px: {chart}"
+        nc.close()
+
+    # Chart words stay at 11 px or more wherever a drawing is shown smaller than it was drawn: the landing page's dial,
+    # luck curve and strategy zoo on a phone and a tablet, the Evidence charts at tablet widths (including after the
+    # window is made narrower) and the Overview and Backtest pages.
+    SMALL = """(roots) => { const out = [];
+      for (const root of roots) for (const el of document.querySelectorAll(root)) for (const t of [el, ...el.querySelectorAll('*')]) {
+        if (!(t instanceof SVGTextElement || t instanceof HTMLElement) || !t.getBoundingClientRect().width || t.closest('.visually-hidden, .sr-only, [hidden]')) continue;
+        if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        // As laid out: an SVG's own scale (getCTM stops at the drawing), not a reveal or tilt passing over the page.
+        const px = parseFloat(getComputedStyle(t).fontSize) * (t instanceof SVGElement ? t.getCTM().a : 1);
+        if (px < 10.95) out.push(`${root}: ${t.textContent.trim().slice(0, 20)} ${px.toFixed(1)}px`); }
+      return out.slice(0, 8); }"""
+    for path, w, roots, resize in [("/", 390, ["#dialSvg", "#luckCurve", "#zooFig"], None), ("/", 768, ["#dialSvg", "#luckCurve", "#zooFig"], None),
+                                   ("/evidence.html", 768, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
+                                   ("/evidence.html", 640, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
+                                   ("/evidence.html", 1440, ["#zoo .card-b", "#shortcuts .card-b"], 700),
+                                   ("/overview.html", 1440, ["#alloc"], None), ("/backtest.html", 1440, ["#out"], None), ("/backtest.html", 390, ["#out"], None)]:
+        sx = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500)
+        sg = sx.new_page(); sg.on("pageerror", lambda e: errors.append(str(e)))
+        sg.goto(BASE + path, wait_until="networkidle"); wait(sg, "window.__pageReady === true || window.__landingReady === true")
+        if resize: sg.set_viewport_size({"width": resize, "height": 900}); sg.wait_for_timeout(450)
+        for r in roots: sg.evaluate(f"document.querySelector('{r}')?.scrollIntoView({{ block: 'center', behavior: 'instant' }})"); sg.wait_for_timeout(150)
+        small = sg.evaluate(SMALL, roots)
+        assert not small, f"chart words under 11px on {path} at {resize or w}px: {small}"
+        sx.close()
+
+    # The header's status chips keep their size when their values arrive ("…" becomes "off" or a date), so the
+    # controls beside them do not jump sideways while the page loads.
+    for w in (1600, 1440, 1024, 768):
+        hc = b.new_context(viewport={"width": w, "height": 900}); hq = hc.new_page(); hq.on("pageerror", lambda e: errors.append(str(e)))
+        held = []
+        hq.route("**/api/**", lambda route: held.append(route)); hq.route("**/research/**", lambda route: held.append(route))
+        hq.goto(BASE + "/screen.html", wait_until="domcontentloaded"); hq.wait_for_timeout(500)
+        BOX = """[...['#dataChip', '#syncChip', '.top-right']].map((s) => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const r = e.getBoundingClientRect(); return [r.left, r.width]; })"""
+        loading = hq.evaluate(BOX)
+        assert hq.evaluate("document.querySelector('#dataChip b').textContent") == "…", "the data chip should show … while the status loads"
+        for rt in held: rt.continue_()
+        hq.unroute("**/api/**"); hq.unroute("**/research/**")
+        wait(hq, "document.querySelector('#dataChip b').textContent !== '…' && document.querySelector('#syncChip b').textContent !== '…'")
+        loaded = hq.evaluate(BOX)
+        moved = [None if a is None or c is None else max(abs(a[0] - c[0]), abs(a[1] - c[1])) for a, c in zip(loading, loaded)]
+        assert all(m is None or m < 0.6 for m in moved) and [m is None for m in moved] == [a is None for a in loading], f"the header chips should not change size when their values arrive at {w}px: {loading} -> {loaded}"
+        hc.close()
+
+    # The settings panel closes on a tap outside it, even on plain text, which on an iPhone sends pointer events but no
+    # click; a tap inside it leaves it open; and moving focus out of it with Tab closes it.
+    sx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    sg = sx.new_page(); sg.on("pageerror", lambda e: errors.append(str(e)))
+    sg.goto(BASE + "/overview.html", wait_until="networkidle"); wait(sg, "window.__pageReady === true")
+    TOUCH = """(sel) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(), o = { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: r.left + 6, clientY: r.top + 4 };
+      el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); }"""
+    shown = "!document.querySelector('#setPop').hidden && document.querySelector('#setBtn').getAttribute('aria-expanded') === 'true'"
+    sg.tap("#setBtn"); sg.wait_for_timeout(150)
+    assert sg.evaluate(shown), "a tap on the gear should open the settings panel"
+    sg.evaluate(TOUCH, "#setPop .desc"); sg.wait_for_timeout(100)
+    assert sg.evaluate(shown), "a tap inside the settings panel should leave it open"
+    sg.evaluate(TOUCH, "main h1"); sg.wait_for_timeout(100)
+    assert not sg.evaluate(shown), "a tap on plain text outside the settings panel should close it (an iPhone sends no click for it)"
+    sg.focus("#setBtn"); sg.keyboard.press("Enter"); sg.wait_for_timeout(100)
+    assert sg.evaluate(shown), "Enter on the gear should open the settings panel"
+    for _ in range(3): sg.keyboard.press("Tab")
+    sg.wait_for_timeout(100)
+    assert not sg.evaluate(shown), "Tab past the panel's last switch should close it"
+    sx.close()
+
+    # The strategy zoo's dots slide back from the reported Sharpe to what is left after counting the tries by transform:
+    # nothing around them is laid out again (sliding by `left` counted as layout shift), and each ends on its value.
+    zx = b.new_context(viewport={"width": 1440, "height": 900})
+    zx.add_init_script("""window.__zs = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) for (const s of e.sources || []) window.__zs.push(s.node); })
+      .observe({ type: 'layout-shift', buffered: true });""")
+    zg = zx.new_page(); zg.on("pageerror", lambda e: errors.append(str(e)))
+    zg.goto(BASE + "/", wait_until="networkidle"); wait(zg, "window.__landingReady === true")
+    zg.evaluate("document.querySelector('#zooFig').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    wait(zg, "document.querySelector('#zooFig').classList.contains('fall')")
+    zg.wait_for_timeout(100)
+    wait(zg, "[...document.querySelectorAll('#zoo .zc')].every((z) => !z.getAnimations().length)", 8000)
+    zoo = zg.evaluate("""(() => ({ shifted: window.__zs.filter((n) => n && (n.nodeType === 1 ? n : n.parentElement)?.closest('#zooFig')).length,
+      off: Math.max(...[...document.querySelectorAll('#zoo .zt')].map((t) => { const r = t.getBoundingClientRect(), d = t.querySelector('.zc').getBoundingClientRect();
+        return Math.abs(d.right - (r.left + parseFloat(getComputedStyle(t).getPropertyValue('--a')) / 100 * r.width)); })) }))()""")
+    assert zoo["shifted"] == 0 and zoo["off"] < 1.5, f"the zoo's dots should slide by transform (no layout shift) and end on their values: {zoo}"
+    zx.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()
