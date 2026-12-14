@@ -321,7 +321,7 @@ with sync_playwright() as p:
     assert "at-end" not in (r.get_attribute("#stratList", "class") or ""), "the card row should show there is more to swipe"
     r.evaluate("(() => { const L = document.querySelector('#stratList'); L.scrollLeft = L.scrollWidth; })()"); r.wait_for_timeout(200)
     assert "at-end" in r.get_attribute("#stratList", "class")
-    assert r.inner_text("#stratList .shp").startswith("· Sharpe ")
+    assert r.inner_text("#stratList .shp").startswith("Sharpe ")
 
     # Layout shift on a phone: content that arrives after the first paint has its room kept, so nothing jumps.
     r.close()
@@ -982,7 +982,7 @@ with sync_playwright() as p:
     mc.close()
 
     # The passage chart is drawn 1000 units wide and shown from 1000 px down to about 340 px. At every width its names
-    # show at 12 px or more and its numbers and title block at 11 px (the faint soundings and the rose's N are
+    # show at 12 px or more and its numbers, title block and the rose's N at 11 px (the faint soundings are
     # decoration), no label overlaps another or a waypoint marker, and "Illustration · not to scale" shows under the
     # map, legibly, with the pinned section still fitting the screen (the scroll hint under the map stays in view).
     for w, h in [(1440, 900), (1366, 768), (1024, 768), (600, 900), (390, 844), (360, 740)]:
@@ -996,7 +996,7 @@ with sync_playwright() as p:
           document.querySelector('#chart').style.transform = 'none';
           const px = (t) => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a;
           const words = [...document.querySelectorAll('#chartSvg .isl, #chartSvg .wpl, #chartSvg .wp0, #chartSvg .ct1, #chartSvg .ct2')].filter(vis);
-          const small = [...words, ...document.querySelectorAll('#chartSvg .wpn')].filter((t) => px(t) < (t.matches('.wpn, .ct1, .ct2') ? 10.95 : 11.95)).map((t) => `${t.textContent} ${px(t).toFixed(1)}px`);
+          const small = [...words, ...document.querySelectorAll('#chartSvg .wpn, #chartSvg .rn')].filter((t) => px(t) < (t.matches('.wpn, .ct1, .ct2, .rn') ? 10.95 : 11.95)).map((t) => `${t.textContent} ${px(t).toFixed(1)}px`);
           const boxes = [...words.map((t) => [t.textContent, t.getBoundingClientRect()]), ...[...document.querySelectorAll('#chartSvg .wpm circle')].map((c, i) => ['marker ' + (i + 1), c.getBoundingClientRect()])];
           const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
           const hits = []; boxes.forEach(([n, r], i) => boxes.slice(i + 1).forEach(([m, q]) => { if (ov(r, q) && !(n.startsWith('marker') && m.startsWith('marker'))) hits.push(`${n} / ${m}`); }));
@@ -1018,7 +1018,7 @@ with sync_playwright() as p:
         const px = parseFloat(getComputedStyle(t).fontSize) * (t instanceof SVGElement ? t.getCTM().a : 1);
         if (px < 10.95) out.push(`${root}: ${t.textContent.trim().slice(0, 20)} ${px.toFixed(1)}px`); }
       return out.slice(0, 8); }"""
-    for path, w, roots, resize in [("/", 390, ["#dialSvg", "#luckCurve", "#zooFig"], None), ("/", 768, ["#dialSvg", "#luckCurve", "#zooFig"], None),
+    for path, w, roots, resize in [("/", 390, ["#dialSvg", "#luckCurve", "#zooFig", "#stack .file-h"], None), ("/", 768, ["#dialSvg", "#luckCurve", "#zooFig"], None),
                                    ("/evidence.html", 768, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
                                    ("/evidence.html", 640, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
                                    ("/evidence.html", 1440, ["#zoo .card-b", "#shortcuts .card-b"], 700),
@@ -1087,6 +1087,86 @@ with sync_playwright() as p:
         return Math.abs(d.right - (r.left + parseFloat(getComputedStyle(t).getPropertyValue('--a')) / 100 * r.width)); })) }))()""")
     assert zoo["shifted"] == 0 and zoo["off"] < 1.5, f"the zoo's dots should slide by transform (no layout shift) and end on their values: {zoo}"
     zx.close()
+
+    # Strategies: a row is its name, what it does, then its status and its Sharpe. The name has the row to itself (beside
+    # the badge, 6 of 24 names wrapped on a computer and 14 on a phone) and "Sharpe" never starts a line of its own. On
+    # a computer the column scrolls inside its card and fades at its foot until its end is in view (it stopped at a row
+    # cut in half, with nothing to say more were below). A link to one strategy brings its row into the list without
+    # moving the page (it stayed out of sight further down the list).
+    for w, h in [(1440, 900), (1024, 768), (390, 844), (360, 740)]:
+        lx = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+        lp = lx.new_page(); lp.on("pageerror", lambda e: errors.append(str(e)))
+        lp.goto(BASE + "/lab.html#aggressive", wait_until="networkidle"); wait(lp, "window.__pageReady === true")
+        rows = lp.evaluate("""(() => { const L = document.querySelector('#stratList'), lr = L.getBoundingClientRect();
+          const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+          const bs = [...L.querySelectorAll('.strat-list button')], a = L.querySelector('[aria-current=true]').getBoundingClientRect();
+          return { wraps: bs.filter((x) => lines(x.querySelector('.nm')) > 1).map((x) => x.dataset.id),
+            feet: bs.filter((x) => (x.querySelector('.foot')?.getBoundingClientRect().height ?? 99) > 20).map((x) => x.dataset.id),
+            sharpes: bs.filter((x) => x.querySelector('.foot .shp')?.textContent.startsWith('Sharpe ')).length,
+            shown: a.top >= lr.top - 1 && a.bottom <= lr.bottom + 1 && a.left >= lr.left - 1 && a.right <= lr.right + 1, y: scrollY }; })()""")
+        assert rows["wraps"] == [] and rows["feet"] == [] and rows["sharpes"] >= 15, f"strategy rows at {w}px: {rows}"
+        assert rows["shown"] and rows["y"] == 0, f"a link to one strategy should bring its row into the list without moving the page at {w}px: {rows}"
+        if w > 860:
+            lp.goto(BASE + "/lab.html", wait_until="networkidle"); wait(lp, "window.__pageReady === true")
+            FADE = "(() => { const L = document.querySelector('#stratList'); return [L.classList.contains('at-end'), getComputedStyle(L).maskImage]; })()"
+            end, mask = lp.evaluate(FADE)
+            assert not end and "calc(100% - 64px)" in mask, f"the list should fade at its foot while more strategies are below at {w}px: {end} {mask}"
+            lp.evaluate("(() => { const L = document.querySelector('#stratList'); L.scrollTop = L.scrollHeight; })()"); lp.wait_for_timeout(150)
+            end, mask = lp.evaluate(FADE)
+            assert end and "calc(100% - 64px)" not in mask, f"at the end of the list its foot should be clear at {w}px: {mask}"
+        lx.close()
+
+    # "Who it is for": the six pictures keep their words at 11 px or more at every width, none cut off by the frame,
+    # "SIGNED VERDICT" inside its box and nothing under the "Illustration" caption. A box under 400 px wide frames its
+    # picture tighter, and from 760 px down the list and the picture share one column (beside it the picture was 257 to
+    # 315 px wide). Drawn whole in a 1.5:1 box, a 390 px phone showed these words at 6.8 px.
+    ART = """(() => { document.getAnimations().forEach((x) => { if (x.effect?.getComputedTiming().iterations === Infinity) x.cancel(); else x.finish(); });
+      const a = document.querySelector('#accArt'), s = a.querySelector('svg'), r = a.getBoundingClientRect(), k = s.getCTM().a, out = [];
+      for (const t of s.querySelectorAll('text')) { const px = parseFloat(getComputedStyle(t).fontSize) * k, q = t.getBoundingClientRect();
+        if (px < 10.95) out.push(`${t.textContent} ${px.toFixed(1)}px`);
+        if (q.left < r.left - .5 || q.right > r.right + .5 || q.top < r.top - .5 || q.bottom > r.bottom + .5) out.push(`${t.textContent} cut off`); }
+      const sv = [...s.querySelectorAll('text')].find((t) => t.textContent === 'SIGNED VERDICT'), box = s.querySelector('rect.pulse');
+      if (sv && sv.getBoundingClientRect().right > box.getBoundingClientRect().right) out.push('SIGNED VERDICT outside its box');
+      const cap = a.querySelector('.cap').getBoundingClientRect();
+      for (const e of s.querySelectorAll('text, rect, circle')) { const q = e.getBoundingClientRect(); if (q.width && q.right > cap.left && q.left < cap.right && q.bottom > cap.top && q.top < cap.bottom) out.push(`${e.textContent || e.tagName} under the caption`); }
+      return out; })()"""
+    for w in (1440, 1024, 768, 700, 600, 390, 360):
+        ax = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500, reduced_motion="reduce")
+        ap = ax.new_page(); ap.on("pageerror", lambda e: errors.append(str(e)))
+        ap.goto(BASE + "/", wait_until="networkidle"); wait(ap, "window.__landingReady === true")
+        ap.evaluate("document.querySelector('#accArt').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        for art in ("prop", "market", "copy", "community", "students", "own"):
+            if art != "prop": ap.evaluate(f"document.querySelector('[data-art={art}]').click()"); ap.wait_for_timeout(80)
+            bad = ap.evaluate(ART)
+            assert not bad, f"the '{art}' picture at {w}px: {bad}"
+        ax.close()
+
+    # The 404 chart's two words stay at 11 px on the narrowest phones (9.9 px at 360 px).
+    for w in (390, 360):
+        fx = b.new_context(viewport={"width": w, "height": 800}, has_touch=True, is_mobile=True)
+        fp = fx.new_page(); fp.goto(BASE + "/404.html", wait_until="networkidle")
+        px = fp.evaluate("[...document.querySelectorAll('.nf-chart .nf-isl, .nf-chart .nf-lbl')].map((t) => +(parseFloat(getComputedStyle(t).fontSize) * t.getCTM().a).toFixed(2))")
+        assert len(px) == 2 and min(px) >= 10.95, f"the 404 chart's words at {w}px: {px}"
+        fx.close()
+
+    # The "i" marks are an italic serif letter at 12 px (the 9 px monospaced one read as a speck) and answer a pointer
+    # over 24 px or more.
+    ix = b.new_context(viewport={"width": 1440, "height": 900}); ip = ix.new_page(); ip.on("pageerror", lambda e: errors.append(str(e)))
+    for path in ("/overview.html", "/screen.html"):
+        ip.goto(BASE + path, wait_until="networkidle"); wait(ip, "[...document.querySelectorAll('.i-tip')].some((t) => t.offsetWidth)")
+        tips = ip.evaluate("""[...document.querySelectorAll('.i-tip')].filter((t) => t.offsetWidth).map((t) => { const cs = getComputedStyle(t);
+          return [parseFloat(cs.fontSize), cs.fontStyle, t.offsetWidth - 2 * parseFloat(getComputedStyle(t, '::before').left)]; })""")
+        assert all(t[0] >= 12 and t[1] == "italic" and t[2] >= 24 for t in tips), f"the i marks on {path}: {tips[:3]}"
+    ix.close()
+
+    # Overview's allocation scrolls inside its card: its foot fades while rows are hidden below and is clear at the end.
+    ox = b.new_context(viewport={"width": 1440, "height": 900}); op = ox.new_page(); op.on("pageerror", lambda e: errors.append(str(e)))
+    op.goto(BASE + "/overview.html", wait_until="networkidle"); wait(op, "window.__pageReady === true")
+    wait(op, "document.querySelector('#alloc .tablewrap')?.dataset.moreY === 'b'")
+    assert "gradient" in op.evaluate("getComputedStyle(document.querySelector('#alloc .tablewrap')).maskImage"), "the allocation should fade at its foot"
+    op.evaluate("(() => { const t = document.querySelector('#alloc .tablewrap'); t.scrollTop = t.scrollHeight; })()")
+    wait(op, "!document.querySelector('#alloc .tablewrap').dataset.moreY && getComputedStyle(document.querySelector('#alloc .tablewrap')).maskImage === 'none'", 3000)
+    ox.close()
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
