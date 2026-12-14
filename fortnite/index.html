@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>My Fortnite Hub</title>
+  <meta name="description" content="A personal Fortnite hub: today's item shop, your drop map, a friends leaderboard, item search, tier lists and news." />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="hub.css" />
+  <!-- Plain scripts (not modules), so the hub also works when this file is opened straight from disk. -->
+  <script defer src="js/logic.js"></script>
+  <script defer src="js/core.js"></script>
+  <script defer src="js/shop.js"></script>
+  <script defer src="js/drops.js"></script>
+  <script defer src="js/players.js"></script>
+  <script defer src="js/items.js"></script>
+  <script defer src="js/tiers.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" id="brand" href="#home">My Fortnite Hub</a>
+    <nav class="topnav" aria-label="Hub sections">
+      <a href="#home" data-view="home">Home</a>
+      <a href="#shop" data-view="shop">Item Shop</a>
+      <a href="#drops" data-view="drops">Drop map</a>
+      <a href="#stats" data-view="stats">Leaderboard</a>
+      <a href="#items" data-view="items">Items</a>
+      <a href="#tiers" data-view="tiers">Tier list</a>
+      <a href="#news" data-view="news">News</a>
+    </nav>
+    <button type="button" class="btn ghost" id="settingsBtn">Settings</button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="view-home" class="view" hidden></section>
+    <section id="view-shop" class="view" hidden></section>
+    <section id="view-drops" class="view drops" hidden></section>
+    <section id="view-stats" class="view" hidden></section>
+    <section id="view-items" class="view" hidden></section>
+    <section id="view-tiers" class="view" hidden></section>
+    <section id="view-news" class="view" hidden></section>
+    <noscript><p class="empty">This hub needs JavaScript.</p></noscript>
+  </main>
+
+  <footer class="foot">
+    Unofficial fan-made hub, not affiliated with Epic Games. Data and pictures from
+    <a href="https://fortnite-api.com" target="_blank" rel="noopener noreferrer">fortnite-api.com</a>.
+    Everything you save stays in this browser.
+  </footer>
+
+  <dialog id="itemDialog" class="dlg wide" aria-labelledby="itemTitle">
+    <button type="button" class="icon-btn dlg-close" data-close aria-label="Close">✕</button>
+    <div class="dlg-body"></div>
+  </dialog>
+  <dialog id="settingsDialog" class="dlg" aria-labelledby="settingsTitle">
+    <button type="button" class="icon-btn dlg-close" data-close aria-label="Close">✕</button>
+    <div class="dlg-body"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

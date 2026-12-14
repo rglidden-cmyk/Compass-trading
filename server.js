@@ -23,6 +23,15 @@ export const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * The Fortnite hub (/fortnite/) is a separate, personal page that reads game data and pictures from fortnite-api.com in
+ * the browser. It keeps every other rule above; only those two hosts (and Epic's picture CDN) are added for it.
+ */
+export const HUB_CSP = CSP
+  .replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://fortnite-api.com https://*.fortnite-api.com https://cdn2.unrealengine.com")
+  .replace("connect-src 'self'", "connect-src 'self' https://fortnite-api.com");
+export const HUB_PREFIX = '/fortnite/';
+
 export const SECURITY_HEADERS = {
   'Content-Security-Policy': CSP,
   'X-Content-Type-Options': 'nosniff',
@@ -47,6 +56,7 @@ export function publicFile(urlPath, root = ROOT) {
   let p;
   try { p = decodeURIComponent(urlPath); } catch { return null; }
   if (p === '/' || p === '') p = '/index.html';
+  else if (p.endsWith('/')) p += 'index.html'; // a folder's own page, e.g. /fortnite/
   if (!TYPES[extname(p)] || p.includes('\0')) return null;
   const segs = p.split('/').filter(Boolean);
   if (segs.some((s) => s.startsWith('.') || s === '..')) return null;
@@ -74,6 +84,8 @@ export function createHandler(routes, root = ROOT) {
   return async function handle(req, res) {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
     const path = new URL(req.url, 'http://x').pathname;
+    if (path === HUB_PREFIX.slice(0, -1)) { res.statusCode = 308; res.setHeader('Location', HUB_PREFIX); return res.end(); }
+    if (path.startsWith(HUB_PREFIX)) res.setHeader('Content-Security-Policy', HUB_CSP);
     if (routes[path]) {
       // Compress larger JSON answers (price history can be hundreds of KB).
       if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {

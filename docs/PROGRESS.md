@@ -4,6 +4,26 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-14 (evening): personal Fortnite hub at `/fortnite/` (separate from Compass)
+
+- **What it is.** A standalone fan hub in `fortnite/`, served at `/fortnite/`. It is unrelated to Compass and shares
+  no code with `ui/`. Plain HTML/CSS/JS with classic `<script defer>` files, so `fortnite/index.html` also works opened
+  from disk.
+  - Views: Home, Item Shop, Drop map, Leaderboard, Items (new / search / wishlist / locker), Tier list, News.
+  - Data comes from `fortnite-api.com`, called from the browser. Saved things (games, wishlist, locker, players, tier
+    lists, settings) stay in `localStorage` under `fnhub:`.
+  - Leaderboard stats need the person's own free key from dash.fortnite-api.com. It is kept only in their browser and
+    is never written into a backup.
+- **Pure logic in `fortnite/js/logic.js`**, tested by `test/fortnite.test.js` (vm-loaded, no DOM).
+  - Shop sections follow in-game order: `layout.rank`, highest first. Loose `alc.*` offers go last under "More in the shop".
+  - Only `https:` picture URLs are used (`safeUrl`). The DOM is built with `h()`, never `innerHTML`.
+- **Headers.** `server.js` `HUB_CSP` is the site CSP plus `fortnite-api.com`, `*.fortnite-api.com` and
+  `cdn2.unrealengine.com` for images, and `fortnite-api.com` for `connect-src`. It applies only under `/fortnite/`.
+  - `vercel.json`: the strict rule's source is now `/((?!fortnite/).*)`, and `/fortnite/(.*)` gets the hub CSP.
+    `/fortnite` redirects to `/fortnite/`. `robots.txt` disallows `/fortnite/`, and the page has `noindex`.
+- **Not verified live.** The container cannot reach `fortnite-api.com`, so the hub was driven in Chromium against faked
+  answers (route interception). Live CORS and the stats endpoint's `Authorization` behaviour were not checked.
+
 ## 2026-12-14 (day): Strategies list rows, "Who it is for" words, serif "i" marks, scroll-box fades
 
 - **Strategies list (`ui/lab.js` `list()`, `verify.css`).**

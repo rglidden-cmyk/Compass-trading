@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /fortnite/
 
 Sitemap: https://compass-trading-kappa.vercel.app/sitemap.xml

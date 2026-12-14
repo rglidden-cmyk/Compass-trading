@@ -1,0 +1,244 @@
+// The Fortnite hub (/fortnite/): its pure rules (shop, drops, stats, tier lists, backups) and how it is served.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { CSP, HUB_CSP, HUB_PREFIX, publicFile, createHandler } from '../server.js';
+
+const ctx = {};
+vm.runInNewContext(readFileSync(new URL('../fortnite/js/logic.js', import.meta.url), 'utf8'), ctx);
+const L = ctx.FNLogic;
+const plain = (v) => JSON.parse(JSON.stringify(v)); // values from the vm context have their own prototypes
+
+// A few real-shaped entries from fortnite-api.com /v2/shop (trimmed).
+const SHOP = {
+  status: 200,
+  data: {
+    hash: 'x', date: '2026-12-14T00:00:00Z', vbuckIcon: 'https://fortnite-api.com/images/vbuck.png',
+    entries: [
+      { regularPrice: 3000, finalPrice: 2100, offerId: 'v2:/ski', inDate: '2026-12-14T00:00:00Z', outDate: '2026-12-16T23:59:59.999Z', sortPriority: -1,
+        bundle: { name: 'Winter Ski Bundle', image: 'https://fortnite-api.com/b.png' }, banner: { value: '900 V-Bucks Off' },
+        layout: { name: 'Winter Legends', index: 26, rank: 190 }, colors: { color1: '5bd6e6ff', color3: '2987a7ff' }, tileSize: 'Size_1_x_1',
+        brItems: [
+          { id: 'CID_061', name: 'Mogul Master', type: { value: 'outfit', displayValue: 'Outfit' }, rarity: { value: 'epic', displayValue: 'Epic' }, images: { icon: 'https://fortnite-api.com/i1.png' }, set: { value: 'Winter Ski' } },
+          { id: 'BID_014', name: 'Mogul Ski Bag', type: { value: 'backpack', displayValue: 'Back Bling' }, rarity: { value: 'epic', displayValue: 'Epic' }, images: { icon: 'https://fortnite-api.com/i2.png' } },
+        ] },
+      { regularPrice: 1500, finalPrice: 1500, offerId: 'v2:/mogul', inDate: '2026-12-14T00:00:00Z', outDate: '2026-12-16T23:59:59.999Z', sortPriority: -2,
+        layout: { name: 'Winter Legends', index: 26, rank: 190 }, colors: { color1: '5bd6e6ff' },
+        brItems: [
+          { id: 'CID_061', name: 'Mogul Master', type: { value: 'outfit', displayValue: 'Outfit' }, rarity: { value: 'epic', displayValue: 'Epic' }, images: { featured: 'https://fortnite-api.com/f.png' } },
+          { id: 'BID_014', name: 'Mogul Ski Bag', type: { value: 'backpack', displayValue: 'Back Bling' }, rarity: { value: 'epic' } },
+        ] },
+      { regularPrice: 500, finalPrice: 500, offerId: 'v2:/track', inDate: '2026-12-01T00:00:00Z', outDate: '2026-12-31T23:59:59.999Z', sortPriority: -101,
+        layout: { name: 'Jam Tracks', index: 3, rank: 175 }, tracks: [{ id: 'sid_1', title: 'Take On Me', artist: 'a-ha', releaseYear: 1985, albumArt: 'https://cdn.fortnite-api.com/t.jpg' }] },
+      { regularPrice: 300, finalPrice: 300, offerId: 'v2:/alc', inDate: '2026-12-13T00:00:00Z', outDate: '2026-12-14T23:59:59.999Z', layoutId: 'alc.0',
+        brItems: [{ id: 'BID_403', name: 'Shortwave', type: { value: 'backpack', displayValue: 'Back Bling' }, rarity: { value: 'rare' }, images: { icon: 'javascript:alert(1)' } }] },
+      { regularPrice: 1200, finalPrice: 1200, offerId: 'v2:/marvel', inDate: '2026-12-11T00:00:00Z', outDate: '2026-12-14T23:59:59.999Z', sortPriority: -1,
+        layout: { name: 'Marvel', index: 56, rank: 184 }, tileSize: 'Size_2_x_1',
+        brItems: [{ id: 'CID_A_340', name: 'Gambit', type: { value: 'outfit', displayValue: 'Outfit' }, rarity: { value: 'marvel' }, series: { value: 'MARVEL SERIES', colors: ['ed1c24ff'] } }] },
+      { regularPrice: 2500, finalPrice: 2500, offerId: 'v2:/van', layout: { name: 'TMNT', index: 32, rank: 188 }, bundle: { name: 'Turtle Van' },
+        cars: [{ id: 'CarBody_Frog', name: 'Turtle Van', type: { value: 'body', displayValue: 'Body' }, rarity: { value: 'epic' }, images: { large: 'https://fortnite-api.com/c.png' } }] },
+      { finalPrice: 1, offerId: 'v2:/empty' },
+    ],
+  },
+};
+
+test('shop: normalises offers, keeps only https pictures, and knows what is new today', () => {
+  const shop = plain(L.normalizeShop(SHOP));
+  assert.equal(shop.offers.length, 6, 'an offer with no items is dropped');
+  const ski = shop.offers.find((o) => o.id === 'v2:/ski');
+  assert.equal(ski.name, 'Winter Ski Bundle');
+  assert.equal(ski.kind, 'bundle');
+  assert.equal(ski.price, 2100);
+  assert.equal(ski.regular, 3000);
+  assert.equal(ski.isNew, true);
+  assert.deepEqual(ski.bg, ['#5bd6e6', '#2987a7']);
+  assert.equal(ski.items.length, 2);
+  assert.equal(ski.items[0].set, 'Winter Ski');
+  const track = shop.offers.find((o) => o.id === 'v2:/track');
+  assert.equal(track.kind, 'track');
+  assert.equal(track.items[0].desc, 'a-ha · 1985');
+  assert.equal(track.isNew, false);
+  const alc = shop.offers.find((o) => o.id === 'v2:/alc');
+  assert.equal(alc.section, 'More in the shop');
+  assert.equal(alc.items[0].icon, '', 'a non-https picture is never used');
+  const gambit = shop.offers.find((o) => o.id === 'v2:/marvel');
+  assert.equal(gambit.color, '#ed1c24', 'series colour wins over rarity');
+  assert.equal(gambit.wide, 2);
+  assert.equal(shop.offers.find((o) => o.id === 'v2:/van').items[0].kind, 'car');
+});
+
+test('shop: sections in shop order, filters, sorting and what the wishlist costs today', () => {
+  const shop = L.normalizeShop(SHOP);
+  const groups = plain(L.groupSections(shop.offers));
+  assert.deepEqual(groups.map((g) => g.name), ['Winter Legends', 'TMNT', 'Marvel', 'Jam Tracks', 'More in the shop'], 'highest layout rank first, as in game');
+  assert.deepEqual(groups[0].offers.map((o) => o.id), ['v2:/ski', 'v2:/mogul'], '-1 priority first');
+
+  const none = new Set();
+  assert.equal(L.filterOffers(shop.offers, { kind: 'outfit' }, none, none).length, 2);
+  assert.equal(L.filterOffers(shop.offers, { q: 'winter ski' }, none, none).length, 1, 'set names are searchable');
+  assert.equal(L.filterOffers(shop.offers, { newOnly: true }, none, none).length, 2);
+  const owned = new Set(['CID_061', 'BID_014']);
+  assert.equal(L.filterOffers(shop.offers, { hideOwned: true }, none, owned).length, 4, 'both Mogul offers are fully owned');
+  assert.equal(L.isOwned(shop.offers[0], new Set(['CID_061'])), false, 'a bundle is owned only when every item is');
+
+  assert.deepEqual(plain(L.sortOffers(shop.offers, 'price-asc').map((o) => o.price)), [300, 500, 1200, 1500, 2100, 2500]);
+  const w = L.wishlistInShop(shop.offers, new Set(['CID_061', 'sid_1']));
+  assert.equal(w.items, 2);
+  assert.equal(w.total, 1500 + 500, 'the cheapest offer for each wished item, counted once');
+  assert.equal(L.wishlistInShop(shop.offers, new Set(['CID_061', 'BID_014'])).total, 1500);
+});
+
+test('shop clock: resets at 00:00 UTC; "last day" and durations read plainly', () => {
+  const now = Date.parse('2026-12-14T20:30:00Z');
+  assert.equal(L.msToReset(now), 3.5 * 3600 * 1000);
+  assert.equal(L.fmtDuration(3.5 * 3600 * 1000), '3h 30m');
+  assert.equal(L.fmtDuration(2 * 86400000 + 3600000), '2d 1h');
+  assert.equal(L.fmtDuration(65000), '1m 05s');
+  assert.equal(L.leavesIn('2026-12-14T23:59:59.999Z', now), 'Last day');
+  assert.equal(L.leavesIn('2026-12-16T23:59:59.999Z', now), 'Leaves in 2d 3h');
+  assert.equal(L.leavesIn('2026-12-13T23:59:59.999Z', now), 'Gone');
+  assert.deepEqual(plain(L.shopSeen(['2026-12-01T00:00:00Z', '2026-11-01T00:00:00Z'], now)), { last: '2026-12-01', days: 13, count: 2 });
+  assert.equal(L.shopSeen([], now), null);
+});
+
+test('drops: games are cleaned, grouped by landing spot and summarised', () => {
+  const now = Date.parse('2026-12-14T12:00:00Z');
+  assert.equal(L.cleanGame({ placement: 0 }), null);
+  assert.equal(L.cleanGame({ placement: 101 }), null);
+  const g = plain(L.cleanGame({ placement: '3', kills: '250', mode: 'Nope', x: 1.4, y: 0.2, dx: 0.5, date: 'bad' }, now));
+  assert.equal(g.kills, 99);
+  assert.equal(g.mode, 'Other');
+  assert.equal(g.x, 1, 'coordinates are clamped to the map');
+  assert.equal(g.dx, null, 'an elimination spot needs both coordinates');
+  assert.equal(g.date, '2026-12-14');
+
+  const games = [
+    { placement: 1, kills: 8, spot: 'Tilted', x: 0.5, y: 0.5, date: '2026-12-13', mode: 'Squads' },
+    { placement: 5, kills: 2, spot: 'tilted', x: 0.51, y: 0.5, date: '2026-12-12', mode: 'Squads' },
+    { placement: 40, kills: 0, spot: 'Docks', x: 0.2, y: 0.8, date: '2026-11-01', mode: 'Solo' },
+    { placement: 20, kills: 1, spot: '', date: '2026-12-14', mode: 'Solo' },
+  ].map((x) => L.cleanGame(x, now));
+  assert.deepEqual(['won', 'top3', 'top10', 'rest'].map((c) => c), [1, 3, 10, 11].map(L.placeClass));
+  const spots = plain(L.spotStats(games));
+  assert.deepEqual(spots[0], { spot: 'Tilted', games: 2, wins: 1, top10: 2, best: 1, avgPlace: 3, avgKills: 5 });
+  assert.ok(spots.some((s) => s.spot === 'Unnamed spot'));
+  const sum = plain(L.summarize(games));
+  assert.equal(sum.games, 4);
+  assert.equal(sum.wins, 1);
+  assert.equal(sum.avgPlace, 16.5);
+  assert.equal(sum.bestSpot.spot, 'Tilted', 'best spot prefers spots with 2+ games');
+  assert.equal(L.filterGames(games, { days: 7 }, now).length, 3);
+  assert.equal(L.filterGames(games, { result: 'top10', mode: 'Squads' }, now).length, 2);
+  assert.equal(L.filterGames(games, { spot: 'TILTED' }, now).length, 2);
+  assert.equal(L.nearestSpot(games, 0.505, 0.5), 'tilted');
+  assert.equal(L.nearestSpot(games, 0.9, 0.1), null);
+  assert.equal(L.summarize([]).avgPlace, null);
+});
+
+test('map: POI names are real place names only', () => {
+  const names = plain(L.poiNames({ data: { pois: [{ name: 'Tilted Towers' }, { name: 'Athena.Location.X' }, { name: 'tilted towers ' }, { name: '' }, { name: 'Brutal  Beachhead' }, { name: 'Tilted Towers' }] } }));
+  assert.deepEqual(names, ['Brutal Beachhead', 'Tilted Towers'], 'the same place in another case is one place');
+});
+
+test('stats: the API answer is reduced to what the leaderboard shows, and players rank by any column', () => {
+  const st = plain(L.normalizeStats({ status: 200, data: { account: { id: 'a', name: 'Player' }, battlePass: { level: 54, progress: 40 },
+    stats: { all: { overall: { wins: 12, kills: 300, kd: 1.5, matches: 210, winRate: 5.71, top10: 50, minutesPlayed: 1200 }, solo: { wins: 2 } } } } }));
+  assert.equal(st.name, 'Player');
+  assert.equal(st.level, 54);
+  assert.equal(st.overall.winRate, 5.71);
+  assert.equal(st.overall.minutes, 1200);
+  assert.equal(st.solo.wins, 2);
+  assert.equal(st.duo, null);
+  const rows = [{ name: 'b', stats: { overall: { wins: 3 } } }, { name: 'a', stats: null }, { name: 'c', stats: { overall: { wins: 9 } } }];
+  assert.deepEqual(plain(L.rankPlayers(rows, 'wins', 'desc')).map((r) => r.name), ['c', 'b', 'a'], 'no stats go last');
+  assert.deepEqual(plain(L.rankPlayers(rows, 'wins', 'asc')).map((r) => r.name), ['b', 'c', 'a']);
+  assert.deepEqual(plain(L.rankPlayers(rows, 'name', 'asc')).map((r) => r.name), ['a', 'b', 'c']);
+});
+
+test('tier lists: add, move, insert before, remove, reset, and survive a broken saved copy', () => {
+  const l = L.newTierList('  Weapons ', [{ name: 'Shotgun' }, { name: 'SMG' }, { name: 'shotgun' }, { name: '' }]);
+  assert.equal(l.name, 'Weapons');
+  assert.equal(l.pool.length, 2, 'duplicates (any case) and blanks are skipped');
+  const [shotgun, smg] = l.pool;
+  L.moveTierItem(l, smg, 0);
+  L.moveTierItem(l, shotgun, 0, smg);
+  assert.deepEqual(plain(l.tiers[0].items), [shotgun, smg]);
+  assert.equal(l.pool.length, 0);
+  L.moveTierItem(l, smg, 'pool');
+  assert.deepEqual(plain(l.pool), [smg]);
+  L.resetTierList(l);
+  assert.equal(l.pool.length, 2);
+  L.removeTierItem(l, shotgun);
+  assert.equal(l.items[shotgun], undefined);
+
+  const fixed = plain(L.cleanTierList({ id: 'x', name: 'N', tiers: [{ items: ['a', 'a', 'ghost'] }], pool: ['b'], items: { a: { name: 'A', image: 'http://insecure' }, b: { name: 'B' }, c: { name: 'C' }, 'bad id!': { name: 'D' } } }));
+  assert.deepEqual(fixed.tiers[0].items, ['a'], 'no duplicates, no unknown ids');
+  assert.deepEqual(fixed.pool, ['b', 'c'], 'items in no row go back to the pool');
+  assert.equal(fixed.items.a.image, '');
+  assert.equal(fixed.tiers.length, 6);
+  assert.equal(L.cleanTierList(null), null);
+});
+
+test('backups: only hub files are accepted, everything is cleaned, and the API key is never part of one', () => {
+  assert.throws(() => L.cleanBackup({ games: [] }), /not a Fortnite Hub backup/);
+  const b = plain(L.cleanBackup({
+    app: 'fortnite-hub',
+    games: [{ placement: 2, spot: 'Docks' }, { placement: 'x' }],
+    wish: { a: { id: 'a', name: 'A', image: 'javascript:alert(1)', color: '#ff0000' }, junk: 5 },
+    owned: [],
+    players: [{ name: ' Me ', platform: 'mars', me: true }, { name: '' }],
+    tiers: [{ tiers: [], items: {} }, 'nope'],
+    settings: { name: 'Sam', apiKey: 'secret' },
+  }, Date.parse('2026-12-14T00:00:00Z')));
+  assert.equal(b.games.length, 1);
+  assert.deepEqual(b.wish, { a: { id: 'a', name: 'A', type: '', color: '#ff0000', image: '' } });
+  assert.deepEqual(b.players, [{ name: 'Me', platform: 'epic', me: true }]);
+  assert.equal(b.tiers.length, 1);
+  assert.deepEqual(b.settings, { name: 'Sam' });
+});
+
+test('news: newest priority first, https pictures only', () => {
+  const n = plain(L.normalizeNews({ data: { motds: [{ id: '1', title: 'A', body: 'x', image: 'https://a/1.png', sortingPriority: 1 }, { id: '2', tabTitle: 'B', image: 'http://b', sortingPriority: 5 }] } }));
+  assert.deepEqual(n.map((x) => x.id), ['2', '1']);
+  assert.equal(n[0].title, 'B');
+  assert.equal(n[0].image, '');
+});
+
+test('serving: the hub page is public, and only it may reach fortnite-api.com', async () => {
+  assert.ok(publicFile('/fortnite/'));
+  assert.ok(publicFile('/fortnite/js/logic.js'));
+  assert.equal(publicFile('/fortnite/../server.js'), null);
+  // The hub's policy is the site's policy plus three hosts, nothing else.
+  assert.equal(HUB_CSP.replace(' https://fortnite-api.com https://*.fortnite-api.com https://cdn2.unrealengine.com', '').replace(' https://fortnite-api.com', ''), CSP);
+  assert.doesNotMatch(HUB_CSP, /unsafe-eval|script-src[^;]*https/);
+
+  const handle = createHandler({});
+  const call = (url) => new Promise((resolve) => {
+    const headers = {};
+    const res = { statusCode: 200, headersSent: false, setHeader: (k, v) => { headers[k.toLowerCase()] = v; }, end: () => resolve({ status: res.statusCode, headers }) };
+    handle({ url, method: 'GET', headers: {} }, res);
+  });
+  const hub = await call('/fortnite/');
+  assert.equal(hub.status, 200);
+  assert.equal(hub.headers['content-security-policy'], HUB_CSP);
+  assert.equal((await call('/')).headers['content-security-policy'], CSP, 'the rest of the site keeps the strict policy');
+  const redirect = await call('/fortnite');
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.location, HUB_PREFIX);
+});
+
+test('vercel.json: the strict policy covers everything except the hub, which gets the same headers plus its hosts', () => {
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const rule = (src) => v.headers.find((h) => h.source === src);
+  const cspOf = (r) => r.headers.find((h) => h.key === 'Content-Security-Policy').value;
+  const main = rule('/((?!fortnite/).*)');
+  const hub = rule('/fortnite/(.*)');
+  assert.ok(main && hub);
+  assert.equal(cspOf(main), CSP);
+  assert.equal(cspOf(hub), HUB_CSP);
+  assert.deepEqual(hub.headers.map((h) => h.key), main.headers.map((h) => h.key), 'the hub keeps every other security header');
+  assert.ok(v.redirects.some((r) => r.source === '/fortnite' && r.destination === '/fortnite/'));
+  const re = /^\/((?!fortnite\/).*)$/;
+  assert.ok(re.test('/') && re.test('/lab.html') && re.test('/fortnite') && !re.test('/fortnite/') && !re.test('/fortnite/js/app.js'));
+});
