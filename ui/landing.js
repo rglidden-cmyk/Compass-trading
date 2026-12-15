@@ -632,12 +632,13 @@ const ART = {
   own: () => `<g class="in"><path class="draw" d="M60 280 L100 262 L140 268 L180 236 L220 244 L250 214 L290 226 L330 230 L380 238" fill="none" stroke="#9FD7FF" stroke-width="2.5"/><path d="M250 60 V320" stroke="#FF9367" stroke-dasharray="4 5"/><text x="258" y="80" class="l11" fill="#FF9367" font-family="Geist Mono" font-size="11" letter-spacing="1.5">HOLDOUT</text><rect class="pulse" x="70" y="80" width="120" height="34" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)"/><text x="130" y="102" class="l12" text-anchor="middle" fill="#fff" font-family="Geist Mono" font-size="12">VERDICT ?</text></g>`,
 };
 const art = $('#accArt');
-// In a box under 400px wide the picture is framed tighter (its empty margin cropped, room kept at the foot for the
-// caption), and --k tells the CSS how much the box shrinks it: its small words (.l11/.l12/.l13) grow back to 11.5px
-// on screen. Drawn whole at 440 wide, a 360px phone showed them at 6px.
+// In a box under 400px wide, or one that would draw the whole picture at under 0.82 of its size, the picture is framed
+// tighter (its empty margin cropped, room kept at the foot for the caption), and --k tells the CSS how much the box
+// shrinks it: its small words (.l11/.l12/.l13) grow back to 11.5px on screen, up to 14 drawn units. Drawn whole at 440
+// wide, a 360px phone showed them at 6px; at 0.82 and below even 14 units come out under 11.5px (10px at 480 wide).
 const fitArt = () => {
   const s = art.querySelector('svg'), w = art.clientWidth, h = art.clientHeight; if (!s || !w || !h) return;
-  const vb = w < 400 ? [22, 40, 388, 330] : [0, 0, 440, 400];
+  const vb = w < 400 || Math.min(w / 440, h / 400) < 11.5 / 14 ? [22, 40, 388, 330] : [0, 0, 440, 400];
   s.setAttribute('viewBox', vb.join(' ')); s.style.setProperty('--k', Math.min(w / vb[2], h / vb[3]).toFixed(4));
 };
 const showArt = (k) => {

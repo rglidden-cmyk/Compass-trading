@@ -1117,9 +1117,10 @@ with sync_playwright() as p:
         lx.close()
 
     # "Who it is for": the six pictures keep their words at 11 px or more at every width, none cut off by the frame,
-    # "SIGNED VERDICT" inside its box and nothing under the "Illustration" caption. A box under 400 px wide frames its
-    # picture tighter, and from 760 px down the list and the picture share one column (beside it the picture was 257 to
-    # 315 px wide). Drawn whole in a 1.5:1 box, a 390 px phone showed these words at 6.8 px.
+    # "SIGNED VERDICT" inside its box and nothing under the "Illustration" caption. A box under 400 px wide, or one that
+    # would show the whole picture at under 0.82 of its size, frames it tighter, and from 760 px down the list and the
+    # picture share one column (beside it the picture was 257 to 315 px wide). Drawn whole in a 1.5:1 box, a 390 px
+    # phone showed these words at 6.8 px; between 400 and 530 px wide they were still 9.7 to 10.9 px.
     ART = """(() => { document.getAnimations().forEach((x) => { if (x.effect?.getComputedTiming().iterations === Infinity) x.cancel(); else x.finish(); });
       const a = document.querySelector('#accArt'), s = a.querySelector('svg'), r = a.getBoundingClientRect(), k = s.getCTM().a, out = [];
       for (const t of s.querySelectorAll('text')) { const px = parseFloat(getComputedStyle(t).fontSize) * k, q = t.getBoundingClientRect();
@@ -1130,7 +1131,7 @@ with sync_playwright() as p:
       const cap = a.querySelector('.cap').getBoundingClientRect();
       for (const e of s.querySelectorAll('text, rect, circle')) { const q = e.getBoundingClientRect(); if (q.width && q.right > cap.left && q.left < cap.right && q.bottom > cap.top && q.top < cap.bottom) out.push(`${e.textContent || e.tagName} under the caption`); }
       return out; })()"""
-    for w in (1440, 1024, 768, 700, 600, 390, 360):
+    for w in (1440, 1024, 768, 700, 600, 540, 480, 460, 390, 360):
         ax = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500, reduced_motion="reduce")
         ap = ax.new_page(); ap.on("pageerror", lambda e: errors.append(str(e)))
         ap.goto(BASE + "/", wait_until="networkidle"); wait(ap, "window.__landingReady === true")
@@ -1167,6 +1168,57 @@ with sync_playwright() as p:
     op.evaluate("(() => { const t = document.querySelector('#alloc .tablewrap'); t.scrollTop = t.scrollHeight; })()")
     wait(op, "!document.querySelector('#alloc .tablewrap').dataset.moreY && getComputedStyle(document.querySelector('#alloc .tablewrap')).maskImage === 'none'", 3000)
     ox.close()
+
+    # Pages hold still while they load, on any screen. Strategies and Evidence keep the room their content will take, so
+    # a tall screen never shows the footer mid-page before the content pushes it away (layout shift was 0.13 on
+    # Strategies and 0.07 on Evidence at 1280x1300). From 800 to 1019 px the status under Overview's and Backtest's
+    # titles has its own row from the first paint (it moved there once filled and pushed the page down 38 px). Every
+    # page preloads its monospaced font, so text set in it does not re-flow when the font arrives (it nudged Backtest's
+    # and Screening's forms 3 to 7 px).
+    for path, w, h in (("/lab.html", 1280, 1300), ("/lab.html", 1920, 1300), ("/evidence.html", 1280, 1300),
+                       ("/overview.html", 900, 1000), ("/overview.html", 1000, 1000), ("/backtest.html", 900, 1000)):
+        sx = b.new_context(viewport={"width": w, "height": h})
+        sx.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+        sp = sx.new_page(); sp.on("pageerror", lambda e: errors.append(str(e)))
+        sp.goto(BASE + path, wait_until="networkidle"); wait(sp, "window.__pageReady === true"); sp.wait_for_timeout(600)
+        shift = sp.evaluate("window.__cls")
+        assert shift < 0.005, f"layout shift {shift:.4f} on {path} at {w}x{h}"
+        sx.close()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("index.html", "overview.html", "lab.html", "backtest.html", "evidence.html", "screen.html", "report.html", "privacy.html", "terms.html", "404.html"):
+        head = open(os.path.join(root, name), encoding="utf-8").read().split("</head>")[0]
+        for font in ("geist-latin-var.woff2", "geist-mono-latin-var.woff2"):
+            assert f'<link rel="preload" href="/vendor/fonts/{font}" as="font" type="font/woff2" crossorigin />' in head, f"{name} should preload {font}"
+    # The landing page's top-five list is its finished height before the run fills it, at the widths where its summary
+    # takes three lines (320 px) or two just above where a phone's room was held (521 to 525 px): it grew 48 px and
+    # 16 px there. Its rows keep to one line.
+    for w in (320, 522):
+        tx = b.new_context(viewport={"width": w, "height": 800}, has_touch=w < 500, is_mobile=w < 500, reduced_motion="reduce")
+        tq = tx.new_page(); tq.on("pageerror", lambda e: errors.append(str(e)))
+        tq.goto(BASE + "/", wait_until="networkidle"); wait(tq, "window.__landingReady === true")
+        h0 = tq.evaluate("document.querySelector('#topList').offsetHeight")
+        tq.evaluate("document.querySelector('#runBatch').scrollIntoView({ block: 'center' })")
+        wait(tq, "!!document.querySelector('#topList li.sum')", 30000)
+        h1, rows = tq.evaluate("[document.querySelector('#topList').offsetHeight, [...document.querySelectorAll('#topList li:not(.sum)')].map((li) => li.offsetHeight)]")
+        assert h1 == h0, f"the top-five list grew from {h0}px to {h1}px when the run finished at {w}px"
+        assert max(rows) < 32, f"a top-five row broke over two lines at {w}px: {rows}"
+        tx.close()
+
+    # Evidence: the champion's health checks share one grid, so on a computer every explanation starts at the same place
+    # (beside the short "Yes" badge the first one started 123 px further left). On a phone each badge keeps to the right
+    # of its check's name and the explanation runs under both.
+    for w in (1440, 1024, 390):
+        hx = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500)
+        hp = hx.new_page(); hp.on("pageerror", lambda e: errors.append(str(e)))
+        hp.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(hp, "window.__pageReady === true")
+        rows = hp.evaluate("""[...document.querySelectorAll('#health .hchecks li')].map((li) => { const q = (s) => li.querySelector(s).getBoundingClientRect();
+          return { h: Math.round(q('h4').left), bl: Math.round(q('.badge').left), br: Math.round(q('.badge').right), p: Math.round(q('p').left), card: Math.round(li.getBoundingClientRect().right) }; })""")
+        assert len(rows) >= 3, f"the health checks did not render at {w}px: {rows}"
+        if w > 760:
+            assert len({r["p"] for r in rows}) == 1 and len({r["bl"] for r in rows}) == 1, f"the health checks should share columns at {w}px: {rows}"
+        else:
+            assert all(r["p"] == r["h"] and r["br"] == rows[0]["br"] and r["card"] - r["br"] < 4 for r in rows), f"the health checks on a phone at {w}px: {rows}"
+        hx.close()
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
