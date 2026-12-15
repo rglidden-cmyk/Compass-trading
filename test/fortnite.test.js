@@ -157,6 +157,39 @@ test('map: POI names are real place names only', () => {
   assert.deepEqual(names, ['Brutal Beachhead', 'Tilted Towers'], 'the same place in another case is one place');
 });
 
+test('map: places land where fortnite-api.com draws their labels, and a click is named after the nearest one', () => {
+  // From the real /v1/map answer (15 Dec 2026). On the 2048 px picture the "Burdies" label is centred at (1390, 1252).
+  const poi = (id, name, x, y) => ({ id: `Athena.Location.${id}`, name, location: { x, y, z: 0 } });
+  const MAP = { status: 200, data: { images: {}, pois: [
+    poi('POI.Generic.03', 'Burdies', 62337.30085488867, 35506.78195718359),
+    poi('POI.Generic.01', 'Wallside Watch', 76610.41814951075, -13642.399836142578),
+    poi('POI.Generic.10', 'Signal Summit', 1017.498329754395, -113174.22677380175),
+    poi('POI.Generic.13', 'Hungry Heights', -42477.9260735568, 23758.66782876058),
+    poi('POI.Generic.07', 'Flaming Fields', -97160.2854764707, 10339.103777251956),
+    poi('UnNamedPOI.Landmark.18', 'Butter Barn', -70735.99945785732, 22199.999952881957),
+    poi('UnNamedPOI.Landmark.24', 'Infinity Vault', 68943.99879497942, -24431.999008513358),
+    poi('UnNamedPOI.Landmark.99', 'Athena.Location.Unnamed', 0, 0),
+    { id: 'Athena.Location.POI.Generic.99', name: 'No location' },
+    null,
+  ] } };
+  const places = plain(L.mapPlaces(MAP));
+  assert.deepEqual(places.map((p) => p.name), ['Burdies', 'Wallside Watch', 'Signal Summit', 'Hungry Heights', 'Flaming Fields', 'Butter Barn', 'Infinity Vault']);
+  const burdies = places[0];
+  assert.ok(Math.abs(burdies.x * 2048 - 1390) < 2 && Math.abs(burdies.y * 2048 - 1252) < 2, `Burdies at ${burdies.x * 2048}, ${burdies.y * 2048}`);
+  assert.equal(burdies.major, true);
+  assert.equal(places[5].major, false);
+  assert.equal(L.nearestPlace(places, burdies.x + 0.03, burdies.y + 0.02), 'Burdies', 'within about 150 m of a named place');
+  const barn = places[5];
+  assert.equal(L.nearestPlace(places, barn.x + 0.02, barn.y), 'Butter Barn', 'a landmark when you are on it');
+  assert.equal(L.nearestPlace(places, barn.x - 0.04, barn.y), null, 'too far from anything: no guess');
+  assert.equal(L.nearestPlace(places, 0.02, 0.02), null);
+  assert.equal(L.nearestPlace(undefined, 0.5, 0.5), null);
+  // A new island (other place names) would need a new fit, so nothing is placed rather than placed wrongly.
+  const other = { data: { pois: [poi('POI.Generic.01', 'Tilted Towers', 0, 0), poi('POI.Generic.02', 'Pleasant Park', 1000, 1000), poi('POI.Generic.03', 'Burdies', 62337, 35506)] } };
+  assert.deepEqual(plain(L.mapPlaces(other)), []);
+  assert.deepEqual(plain(L.mapPlaces(null)), []);
+});
+
 test('stats: the API answer is reduced to what the leaderboard shows, and players rank by any column', () => {
   const st = plain(L.normalizeStats({ status: 200, data: { account: { id: 'a', name: 'Player' }, battlePass: { level: 54, progress: 40 },
     stats: { all: { overall: { wins: 12, kills: 300, kd: 1.5, matches: 210, winRate: 5.71, top10: 50, minutesPlayed: 1200 }, solo: { wins: 2 } } } } }));

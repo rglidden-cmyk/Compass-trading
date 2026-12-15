@@ -310,6 +310,47 @@
     return [...names.values()].sort((a, b) => a.localeCompare(b));
   }
 
+  /**
+   * Where /v1/map's places sit on fortnite-api.com's map picture. Measured on the 2048 px picture of 15 Dec 2026: its 14
+   * place labels are centred on the POI positions to within about 1 px, with
+   *   pictureX = 0.0066038 × location.x + 978.27   and   pictureY = 0.0066038 × location.y + 1016.88.
+   * A new island (a new chapter) needs a new fit, so the fit is only used while most of these places are still on the map.
+   */
+  const MAP_FIT = {
+    scale: 0.0066038 / 2048, x0: 978.27 / 2048, y0: 1016.88 / 2048,
+    places: ['Biters Bay', 'Bluebell Bluffs', 'Burdies', 'Flaming Fields', 'Hungry Heights', "Peely's Point", "Pitcher's Pit",
+      'Rifted Relics', 'Ripe Retreat', 'Ruins Reef', 'Signal Summit', 'Slurp Station', 'Wallside Watch', 'Weeping Waters'],
+  };
+
+  /** Named locations and landmarks as fractions of the map picture (0..1). Empty when the island no longer matches MAP_FIT. */
+  function mapPlaces(resp) {
+    const d = (resp && resp.data) || resp || {};
+    const pois = (Array.isArray(d.pois) ? d.pois : []).filter((p) => p && typeof p === 'object');
+    const major = (p) => /\.POI\./.test(str(p.id));
+    const known = new Set(MAP_FIT.places.map((n) => n.toLowerCase()));
+    const named = pois.filter(major);
+    if (!named.length || named.filter((p) => known.has(str(p.name).trim().toLowerCase())).length * 2 < named.length) return [];
+    const out = [];
+    for (const p of pois) {
+      const name = str(p.name).trim().replace(/\s+/g, ' ');
+      const loc = p.location && typeof p.location === 'object' ? p.location : {};
+      if (!name || name.length > 40 || /athena|_/i.test(name) || !Number.isFinite(loc.x) || !Number.isFinite(loc.y)) continue;
+      const x = MAP_FIT.x0 + MAP_FIT.scale * loc.x, y = MAP_FIT.y0 + MAP_FIT.scale * loc.y;
+      if (x >= 0 && x <= 1 && y >= 0 && y <= 1) out.push({ name, x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5, major: major(p) });
+    }
+    return out;
+  }
+
+  /** The place a click on the map is at: the closest one within about 150 m of a named location or 90 m of a landmark. */
+  function nearestPlace(places, x, y) {
+    let best = null, bestD = Infinity;
+    for (const p of places || []) {
+      const dist = Math.hypot(p.x - x, p.y - y);
+      if (dist <= (p.major ? 0.05 : 0.03) && dist < bestD) { best = p.name; bestD = dist; }
+    }
+    return best;
+  }
+
   /* ---------- Player stats (fortnite-api /v2/stats/br/v2) ---------- */
 
   function statBlock(s) {
@@ -630,7 +671,7 @@
     RARITY_COLORS, KINDS, MODES, PLACE_LABEL, TIERS,
     safeUrl, hex, brItem, normalizeShop, groupSections, filterOffers, sortOffers, isWished, isOwned, wishlistInShop,
     fmtDuration, msToReset, leavesIn, shopSeen,
-    placeClass, localDay, cleanGame, filterGames, spotStats, summarize, nearestSpot, poiNames,
+    placeClass, localDay, cleanGame, filterGames, spotStats, summarize, nearestSpot, poiNames, mapPlaces, nearestPlace,
     normalizeStats, rankPlayers,
     newTierList, addTierItem, moveTierItem, removeTierItem, resetTierList, cleanTierList,
     normalizeNews, cleanSaved, cleanBackup,

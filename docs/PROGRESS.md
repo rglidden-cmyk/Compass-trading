@@ -4,6 +4,27 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-15 (later): the drop map names your landing spot from fortnite-api.com's place positions
+
+- **What `/v1/map` holds.** Two pictures (blank and labelled, both 2048 px) and 42 places, each with an id, a name
+  and a world position (`location.x/y/z`). There are no chests and no player positions, so it cannot feed a chest
+  heatmap or drop pins.
+- **Fit.** Comparing the two pictures gives the 14 label boxes, which are the 14 `Athena.Location.POI.*` named
+  locations (landmarks are drawn as icons, without labels). A least-squares fit over the 8 axis orientations puts
+  every label within about 1 px of its place:
+  - `pictureX = 0.0066038 × location.x + 978.27` and `pictureY = 0.0066038 × location.y + 1016.88`, no axis swap or
+    flip. The picture covers about 3.1 km.
+  - The 28 landmarks land on their icons on the same picture.
+- **In the hub** (`logic.js` `MAP_FIT`, `mapPlaces`, `nearestPlace`; `drops.js` `guessSpot`).
+  - Clicking the map fills in the landing spot with your own name for a nearby earlier drop, else the closest place
+    within about 150 m of a named location or 90 m of a landmark.
+  - Moving the pin updates a name that was filled in for you; once you type in the field, your text stays.
+  - The fit belongs to this island. `mapPlaces` returns nothing when fewer than half of the named locations are the
+    ones it was measured on (a new chapter), so the hub stops guessing rather than naming wrongly.
+- **Verified.** `npm test` passes, 178 tests. Chromium with the real `/v1/map`: a click near Hungry Heights and a
+  move to Butter Barn are named, a click at sea is left blank, a typed name survives a move, and each of the 14
+  named locations clicked at its centre gets its own name (except where an earlier drop had been named by hand).
+
 ## 2026-12-15: Fortnite hub gets tournaments, game version, season, replay import, stats by account id
 
 - **Three services now, each with the person's own key** (Settings has one field per key; keys stay in

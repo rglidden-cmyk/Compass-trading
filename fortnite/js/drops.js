@@ -7,8 +7,8 @@
   let games = (store.get('games', []) || []).map((g) => L.cleanGame(g)).filter(Boolean);
   const show = Object.assign({ drops: true, deaths: true, paths: true, heat: false, labels: true }, store.get('dropsShow', {}));
   const filt = { mode: 'all', result: 'all', days: 0, spot: '' };
-  let mapInfo = { blank: '', pois: '', names: [] };
-  let draft = null, placing = null, editingId = null;
+  let mapInfo = { blank: '', pois: '', names: [], places: [] };
+  let draft = null, placing = null, editingId = null, autoSpot = false; // autoSpot: the spot name was filled in for you
   let s = 1, tx = 0, ty = 0;
   let root, vp, stage, mapImg, heat, svg, pins, legend, side, panel, hint, datalist;
 
@@ -242,7 +242,7 @@
       h('div', { class: 'row2' },
         field('gMode', 'Mode', h('select', { id: 'gMode' }, L.MODES.map((m) => h('option', { value: m, text: m })))),
         field('gDate', 'Date', h('input', { id: 'gDate', type: 'date' }))),
-      field('gSpot', 'Landing spot', h('input', { id: 'gSpot', list: 'spotNames', maxlength: 40, placeholder: 'e.g. a named location', autocomplete: 'off' })),
+      field('gSpot', 'Landing spot', h('input', { id: 'gSpot', list: 'spotNames', maxlength: 40, placeholder: 'e.g. a named location', autocomplete: 'off', oninput: () => { autoSpot = false; } })),
       field('gNotes', 'Notes', h('textarea', { id: 'gNotes', rows: 2, maxlength: 500, placeholder: 'Loadout, what went right or wrong…' })),
       h('div', { class: 'gp-death' },
         h('button', { type: 'button', class: 'btn ghost', id: 'gDeathBtn', onclick: () => { placing = placing === 'death' ? null : 'death'; updatePanelWhere(); } }),
@@ -275,7 +275,7 @@
   }
 
   function openPanel(d, isEdit) {
-    draft = d; placing = null; editingId = isEdit ? d.id : null;
+    draft = d; placing = null; editingId = isEdit ? d.id : null; autoSpot = false;
     fillDatalist();
     panel.hidden = false;
     root.classList.add('panel-open');
@@ -297,9 +297,13 @@
     panel.querySelector('#gPlace').focus({ preventScroll: true });
   }
 
+  /** Name a landing spot from where you clicked: your own nearby drop first, else the map's nearest place. */
+  const guessSpot = (x, y) => L.nearestSpot(games.filter((g) => g.id !== editingId), x, y) || L.nearestPlace(mapInfo.places, x, y) || '';
+
   function openNew(x, y) {
-    const spot = x != null ? L.nearestSpot(games, x, y) : null;
-    openPanel({ x, y, dx: null, dy: null, spot: spot || '', placement: '', kills: '' }, false);
+    const spot = x != null ? guessSpot(x, y) : '';
+    openPanel({ x, y, dx: null, dy: null, spot, placement: '', kills: '' }, false);
+    autoSpot = !!spot;
   }
 
   function openEdit(id) {
@@ -324,7 +328,7 @@
     else {
       draft.x = fx; draft.y = fy;
       const spotInput = panel.querySelector('#gSpot');
-      if (!spotInput.value) spotInput.value = L.nearestSpot(games.filter((g) => g.id !== editingId), fx, fy) || '';
+      if (!spotInput.value || autoSpot) { spotInput.value = guessSpot(fx, fy); autoSpot = !!spotInput.value; }
     }
     updatePanelWhere();
     drawPins();

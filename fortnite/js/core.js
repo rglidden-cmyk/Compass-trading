@@ -152,7 +152,7 @@
   const loadMap = () => load('map', 6 * 3600 * 1000, async () => {
     const r = await api('/v1/map?language=en');
     const d = r.data || {};
-    return { blank: L.safeUrl(d.images && d.images.blank), pois: L.safeUrl(d.images && d.images.pois), names: L.poiNames(d) };
+    return { blank: L.safeUrl(d.images && d.images.blank), pois: L.safeUrl(d.images && d.images.pois), names: L.poiNames(d), places: L.mapPlaces(d) };
   });
 
   /* ---------- Wishlist and locker (shared by the shop and item search) ---------- */
