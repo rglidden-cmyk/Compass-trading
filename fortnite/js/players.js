@@ -14,7 +14,10 @@
   let sort = store.get('statsSort', { key: 'wins', dir: 'desc' });
   let selected = null;
 
-  const keyOf = (p) => `${p.platform}:${p.name.toLowerCase()}:${tw}`;
+  // Once a lookup has told us the Epic account id, the player is looked up by id: renames don't break tracking.
+  const keyOf = (p, w = tw) => (p.id ? `id:${p.id}:${w}` : `${p.platform}:${p.name.toLowerCase()}:${w}`);
+  const isId = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/i.test(v);
+  const pics = new Map(); // key → { url, loading, error }
   const apiKey = () => (Hub.settings().apiKey || '').trim();
   const savePlayers = () => store.set('players', players);
 
@@ -24,13 +27,24 @@
     results.set(k, { ...(results.get(k) || {}), loading: true, error: null });
     paint();
     try {
+      const byId = !!p.id;
       const r = await Hub.load('stats:' + k, force ? 0 : 30 * 60 * 1000, async () => {
-        const q = `name=${encodeURIComponent(p.name)}&accountType=${p.platform}&timeWindow=${tw}`;
-        return L.normalizeStats(await Hub.api(`/v2/stats/br/v2?${q}`, { key: apiKey() }));
+        const path = byId ? `/v2/stats/br/v2/${encodeURIComponent(p.id)}?timeWindow=${tw}`
+          : `/v2/stats/br/v2?name=${encodeURIComponent(p.name)}&accountType=${p.platform}&timeWindow=${tw}`;
+        return L.normalizeStats(await Hub.api(path, { key: apiKey() }));
       });
-      results.set(k, { stats: r.value, stale: r.stale, loading: false, error: r.stale ? r.error.message : null });
-      // Keep the exact capitalisation Epic uses.
-      if (r.value.name && r.value.name !== p.name && r.value.name.toLowerCase() === p.name.toLowerCase()) { p.name = r.value.name; savePlayers(); }
+      const entry = { stats: r.value, stale: r.stale, loading: false, error: r.stale ? r.error.message : null };
+      results.set(k, entry);
+      let changed = false;
+      if (!p.id && isId(r.value.id)) { p.id = r.value.id.toLowerCase(); changed = true; }
+      // Keep the exact capitalisation Epic uses; follow an Epic rename once we track by id.
+      const n = r.value.name;
+      if (n && n !== p.name && (n.toLowerCase() === p.name.toLowerCase() || (byId && p.platform === 'epic'))) { p.name = n; changed = true; }
+      if (changed) {
+        const k2 = keyOf(p);
+        if (k2 !== k) { results.set(k2, entry); const hit = store.get('cache:stats:' + k, null); if (hit) store.set('cache:stats:' + k2, hit); }
+        savePlayers();
+      }
     } catch (e) {
       const msg = e.status === 403 ? 'Stats are private (turn on "Show on career leaderboard" in game settings).'
         : e.status === 404 ? 'No player with that name on this platform.'
@@ -110,7 +124,31 @@
         const o = st[k];
         return h('div', { class: 'mode-card' }, h('h3', { text: label }), h('dl', { class: 'kv' },
           ['wins', 'winRate', 'kd', 'kills', 'matches', 'top10'].flatMap((c) => [h('dt', { text: COLS.find((x) => x[0] === c)[1] }), h('dd', { text: cell(o, c) })])));
-      })));
+      })),
+      p.id ? statsPicture(p, st.name || p.name) : null);
+  }
+
+  /** fortnite-api.com can draw a stats card picture (image=all); fetched only when asked for. */
+  function statsPicture(p, name) {
+    const k = keyOf(p), pic = pics.get(k) || {};
+    const load = async () => {
+      pics.set(k, { loading: true });
+      paint();
+      try {
+        const resp = await Hub.api(`/v2/stats/br/v2/${encodeURIComponent(p.id)}?timeWindow=${tw}&image=all`, { key: apiKey(), timeout: 30000 });
+        const url = L.safeUrl(resp && resp.data && resp.data.image);
+        pics.set(k, url ? { url } : { error: 'No picture came back for this player.' });
+      } catch (e) { pics.set(k, { error: e.message }); }
+      paint();
+    };
+    if (pic.url) {
+      return h('a', { class: 'stats-pic-link', href: pic.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the full-size picture' },
+        h('img', { class: 'stats-pic', src: pic.url, alt: `Stats card for ${name} (${tw === 'season' ? 'this season' : 'lifetime'})`, loading: 'lazy', referrerpolicy: 'no-referrer',
+          onerror: () => { pics.set(k, { error: 'The stats picture did not load. Try again in a minute.' }); paint(); } }));
+    }
+    return h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn ghost', text: pic.loading ? 'Drawing the stats picture…' : 'Show stats picture', disabled: !!pic.loading || !apiKey(), onclick: load }),
+      pic.error ? h('span', { class: 'row-error', text: pic.error }) : null);
   }
 
   function paint() {
@@ -170,7 +208,7 @@
   function me() {
     const p = players.find((x) => x.me);
     if (!p) return null;
-    const hit = store.get(`cache:stats:${p.platform}:${p.name.toLowerCase()}:season`, null);
+    const hit = store.get('cache:stats:' + keyOf(p, 'season'), null);
     return { name: p.name, stats: hit ? hit.value : null };
   }
 

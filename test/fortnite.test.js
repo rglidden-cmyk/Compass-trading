@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { CSP, HUB_CSP, HUB_PREFIX, publicFile, createHandler } from '../server.js';
+import { CSP, HUB_CSP, HUB_IMG_HOSTS, HUB_API_HOSTS, HUB_PREFIX, publicFile, createHandler } from '../server.js';
 
 const ctx = {};
 vm.runInNewContext(readFileSync(new URL('../fortnite/js/logic.js', import.meta.url), 'utf8'), ctx);
@@ -134,6 +134,22 @@ test('drops: games are cleaned, grouped by landing spot and summarised', () => {
   assert.equal(L.nearestSpot(games, 0.505, 0.5), 'tilted');
   assert.equal(L.nearestSpot(games, 0.9, 0.1), null);
   assert.equal(L.summarize([]).avgPlace, null);
+  assert.equal(sum.avgDamage, null, 'no average damage until a game has some');
+});
+
+test('drops: damage is optional, and dates are the player\'s own day', () => {
+  const dmg = (v) => L.cleanGame({ placement: 2, damage: v }).damage;
+  assert.equal(dmg('1234.4'), 1234);
+  assert.equal(dmg(''), null);
+  assert.equal(dmg(undefined), null);
+  assert.equal(dmg(-5), null);
+  assert.equal(dmg('lots'), null);
+  assert.equal(dmg(250000), null);
+  const games = [{ placement: 1, damage: 1000 }, { placement: 2, damage: 2000 }, { placement: 3 }].map((g) => L.cleanGame(g));
+  assert.equal(L.summarize(games).avgDamage, 1500, 'games without damage are left out of the average');
+  // 9:30 pm on 14 December wherever the test runs: still the 14th, whatever UTC says.
+  assert.equal(L.localDay(new Date(2026, 11, 14, 21, 30).getTime()), '2026-12-14');
+  assert.equal(L.localDay(new Date(2026, 0, 2, 0, 5).getTime()), '2026-01-02');
 });
 
 test('map: POI names are real place names only', () => {
@@ -193,7 +209,9 @@ test('backups: only hub files are accepted, everything is cleaned, and the API k
   }, Date.parse('2026-12-14T00:00:00Z')));
   assert.equal(b.games.length, 1);
   assert.deepEqual(b.wish, { a: { id: 'a', name: 'A', type: '', color: '#ff0000', image: '' } });
-  assert.deepEqual(b.players, [{ name: 'Me', platform: 'epic', me: true }]);
+  assert.deepEqual(b.players, [{ name: 'Me', platform: 'epic', me: true, id: '' }]);
+  const ids = plain(L.cleanBackup({ app: 'fortnite-hub', players: [{ name: 'A', id: '419C636586AF49F2886A97A3CFEF22D3' }, { name: 'B', id: '../../etc' }] }).players);
+  assert.deepEqual(ids.map((x) => x.id), ['419c636586af49f2886a97a3cfef22d3', ''], 'only real Epic account ids are kept');
   assert.equal(b.tiers.length, 1);
   assert.deepEqual(b.settings, { name: 'Sam' });
 });
@@ -205,12 +223,164 @@ test('news: newest priority first, https pictures only', () => {
   assert.equal(n[0].image, '');
 });
 
-test('serving: the hub page is public, and only it may reach fortnite-api.com', async () => {
+// CitoAPI's answers, trimmed from real ones: /fortnite/tournaments/upcoming (data.epic) and /fortnite/tournaments/live (data[]).
+const H = 3600000;
+const T0 = Date.parse('2026-12-14T23:00:00.000Z');
+const iso = (t) => new Date(t).toISOString();
+const COLORS = { primary: '977EA5', secondary: null, backgroundLeft: '0664FO', backgroundRight: '8912FF' };
+const NA = ['NAE', 'NAC', 'NA', 'NAW'];
+const SCHEDULE = {
+  success: true,
+  data: {
+    epic: [
+      { tournamentId: 'epicgames_S44_TriosCashCup_NAE', eventId: 'epicgames_S44_TriosCashCup_NAE', eventWindowId: 'S44_TriosCashCup_Event2Round1_NAE', name: 'Trios Cash Cup Battle Royale', windowName: 'Round 2', round: 2, regions: NA,
+        squareImage: 'https://cdn2.unrealengine.com/sq.jpg', imageUrl: 'https://cdn2.unrealengine.com/i.jpg', displayColors: COLORS, startTime: iso(T0), endTime: iso(T0 + 3 * H), status: 'live' },
+      { eventId: 'epicgames_S44_RankedCup_EU', eventWindowId: 'S44_RankedCup_EU', name: 'Ranked Cup', round: 3, regions: ['EU'], imageUrl: 'javascript:alert(1)', displayColors: { backgroundRight: 'zz', primary: null },
+        startTime: iso(T0 + 30 * 60000), endTime: null, status: 'upcoming' },
+      { eventId: 'epicgames_S44_Old_NAE', eventWindowId: 'S44_Old_NAE', name: 'Old Cup', regions: ['NAE'], startTime: iso(T0 - 26 * H), endTime: iso(T0 - 23 * H), status: 'recent' },
+      { eventId: 'epicgames_S44_Late_OCE', eventWindowId: 'S44_Late_OCE', name: 'Late Cup', regions: ['OCE', '<b>'], startTime: iso(T0 + 9 * 24 * H), endTime: iso(T0 + 9 * 24 * H + 2 * H) },
+      { eventWindowId: 'S44_TriosCashCup_Event2Round1_NAE', name: 'Duplicate', startTime: iso(T0), endTime: iso(T0 + H) },
+      { name: 'No start time' },
+      null,
+    ],
+    scheduled: [],
+  },
+};
+const session = (matchNumber, placement, kills, points) => ({ sessionId: 's' + matchNumber, matchNumber, placement, kills, points, timeAlive: 900 });
+const LIVE = {
+  success: true,
+  last_updated: '2026-12-15T00:01:04.065Z',
+  count: 1,
+  data: [{
+    eventId: 'epicgames_S44_TriosCashCup_NAE', eventWindowId: 'S44_TriosCashCup_Event2Round1_NAE', name: 'Trios Cash Cup Battle Royale', regions: NA,
+    squareImage: 'https://cdn2.unrealengine.com/sq.jpg', displayColors: COLORS, startTime: iso(T0), endTime: iso(T0 + 3 * H), isLive: true, leaderboardCount: 100,
+    leaderboard: [
+      { rank: 2, displayName: 'Second', accountId: 'b'.repeat(32), teamMembers: [], score: 150, kills: 30, matchesPlayed: 2, sessions: [session(2, 4, 10, 40), session(1, 7, 20, 60)] },
+      { rank: 1, displayName: 'Twis Rapid 555', accountId: '419c636586af49f2886a97a3cfef22d3',
+        teamMembers: [{ accountId: '419c636586af49f2886a97a3cfef22d3', displayName: 'Twis Rapid 555' }, { accountId: '87a8e3b6537941d58bbee06b9ac19b6a', displayName: 'elite josh10' }, { accountId: 'c'.repeat(32), displayName: '' }],
+        score: 207, kills: 77, matchesPlayed: 3, sessions: [session(3, 1, 30, 90), session(1, 1, 25, 70), session(2, 3, 22, 47), 'junk'] },
+      { rank: 3, teamMembers: [] },
+      'junk',
+    ],
+  }],
+  delayed: { delay_seconds: 60 },
+};
+
+test('tournaments: CitoAPI windows are cleaned, deduplicated and sorted', () => {
+  const ws = plain(L.normalizeCups(SCHEDULE));
+  assert.deepEqual(ws.map((w) => w.name), ['Old Cup', 'Trios Cash Cup Battle Royale', 'Ranked Cup', 'Late Cup']);
+  const [, cash, ranked, late] = ws;
+  assert.equal(cash.id, 'S44_TriosCashCup_Event2Round1_NAE');
+  assert.equal(cash.round, 'Round 2');
+  assert.deepEqual(cash.regions, NA);
+  assert.deepEqual(cash.groups, ['NA'], 'every North American server counts as NA');
+  assert.equal(cash.image, 'https://cdn2.unrealengine.com/sq.jpg', 'the square picture first');
+  assert.equal(cash.color, '#8912ff');
+  assert.equal(cash.color2, '#977ea5', 'a malformed colour ("0664FO") falls back to the primary one');
+  assert.equal(cash.leaderboard, null, 'the schedule has no leaderboards');
+  assert.equal(ranked.round, 'Round 3', 'a round number becomes a name');
+  assert.equal(ranked.image, '', 'only https pictures');
+  assert.equal(ranked.color, '#7c6cf0');
+  assert.equal(ranked.end - ranked.start, 3 * H, 'no end time: assume three hours');
+  assert.deepEqual(late.regions, ['OCE'], 'region codes are checked');
+  assert.deepEqual(plain(L.normalizeCups({ success: true, data: { epic: null } })), []);
+  assert.deepEqual(plain(L.normalizeCups(null)), []);
+});
+
+test('tournaments: live leaderboards keep teams, points and every game', () => {
+  const live = plain(L.withSchedule(L.normalizeCups(LIVE), L.normalizeCups(SCHEDULE)));
+  assert.equal(live.length, 1);
+  const w = live[0];
+  assert.equal(w.round, 'Round 2', 'the round name comes from the schedule');
+  assert.equal(w.teams, 100);
+  assert.deepEqual(w.leaderboard.map((r) => r.rank), [1, 2], 'sorted by rank, rows without a player dropped');
+  const [first, second] = w.leaderboard;
+  assert.deepEqual(first.team, [{ id: '419c636586af49f2886a97a3cfef22d3', name: 'Twis Rapid 555' }, { id: '87a8e3b6537941d58bbee06b9ac19b6a', name: 'elite josh10' }]);
+  assert.equal(first.score, 207);
+  assert.equal(first.kills, 77);
+  assert.equal(first.matches, 3);
+  assert.equal(first.wins, 2);
+  assert.equal(first.best, 1);
+  assert.deepEqual(first.games.map((g) => g.n), [1, 2, 3], 'games in the order they were played');
+  assert.deepEqual(second.team, [{ id: 'b'.repeat(32), name: 'Second' }], 'a solo player without team members');
+  assert.equal(second.wins, 0);
+  assert.equal(second.best, 4);
+});
+
+test('tournaments: status, region filters and finding your players', () => {
+  const ws = L.normalizeCups(SCHEDULE);
+  const cash = ws.find((w) => w.name.startsWith('Trios'));
+  assert.equal(L.cupStatus(cash, T0 - 2 * H), 'upcoming');
+  assert.equal(L.cupStatus(cash, T0 - 30 * 60000), 'soon');
+  assert.equal(L.cupStatus(cash, T0 + H), 'live');
+  assert.equal(L.cupStatus(cash, T0 + 3 * H), 'done');
+
+  const names = (list) => plain(list).map((w) => w.name);
+  const now = T0 + 10 * 60000;
+  assert.deepEqual(names(L.upcomingCups(ws, 'NA', now, 7)), ['Trios Cash Cup Battle Royale'], 'finished cups are gone');
+  assert.deepEqual(names(L.upcomingCups(ws, 'EU', now, 7)), ['Ranked Cup']);
+  assert.deepEqual(names(L.upcomingCups(ws, 'all', now, 7)), ['Trios Cash Cup Battle Royale', 'Ranked Cup']);
+  assert.deepEqual(names(L.upcomingCups(ws, 'OCE', now, 0)), ['Late Cup'], 'no day limit');
+  assert.equal(L.anyLiveCup(ws, 'NA', now), true);
+  assert.equal(L.anyLiveCup(ws, 'EU', now), false, 'no live request when nothing runs in your region');
+  assert.equal(L.anyLiveCup(ws, 'all', T0 - H), false);
+
+  const live = L.normalizeCups(LIVE);
+  const found = plain(L.playersInCups(live, [{ name: 'ELITE JOSH10' }, { name: 'Renamed', id: 'b'.repeat(32) }, { name: 'Nobody' }]));
+  assert.deepEqual(found.map((f) => [f.row.rank, f.name]), [[1, 'elite josh10'], [2, 'Second']], 'by name (any case) or by account id');
+  assert.deepEqual(plain(L.playersInCups(live, [])), []);
+});
+
+test('tournaments: a first guess at your region from your time zone', () => {
+  const cases = { 'America/New_York': 'NA', 'America/Los_Angeles': 'NA', 'America/Sao_Paulo': 'BR', 'America/Argentina/Buenos_Aires': 'BR',
+    'Europe/London': 'EU', 'Africa/Lagos': 'EU', 'Asia/Dubai': 'ME', 'Asia/Riyadh': 'ME', 'Australia/Sydney': 'OCE', 'Pacific/Auckland': 'OCE',
+    'Asia/Tokyo': 'ASIA', 'Asia/Singapore': 'ASIA', UTC: 'all', '': 'all', undefined: 'all' };
+  for (const [tz, region] of Object.entries(cases)) assert.equal(L.regionForTimeZone(tz === 'undefined' ? undefined : tz), region, tz);
+  assert.deepEqual(plain(L.REGIONS).map(([code]) => code), ['NA', 'EU', 'BR', 'ME', 'OCE', 'ASIA']);
+});
+
+test('version and season: only the version number and dates are kept', () => {
+  const aes = { status: 200, data: { build: '++Fortnite+Release-44.00-CL-61084164', mainKey: '0x' + 'a'.repeat(64), dynamicKeys: [{ key: 'x' }], updated: '2026-12-05T20:00:00Z' } };
+  assert.deepEqual(plain(L.gameVersion(aes)), { version: '44.00', updated: '2026-12-05T20:00:00.000Z' });
+  assert.equal(L.gameVersion({ data: { build: 'something else' } }), null);
+  assert.equal(L.gameVersion(null), null);
+  assert.deepEqual(plain(L.normalizeSeason({ seasonDateBegin: '2026-11-29T08:00:00Z', seasonDateEnd: '2027-02-27T08:00:00Z', seasonNumber: 44, exTime: 1 })),
+    { number: 44, start: '2026-11-29T08:00:00.000Z', end: '2027-02-27T08:00:00.000Z' });
+  assert.equal(L.normalizeSeason({ seasonNumber: 44 }), null, 'no end date, nothing to count down to');
+  assert.equal(L.normalizeSeason({ data: { seasonDateEnd: '2027-02-27T08:00:00Z' } }).number, null);
+});
+
+test('replays: a parsed replay fills in placement, eliminations and damage, and the rest becomes a note', () => {
+  const resp = { success: true, data: { name: 'Me', replayId: 'r1', version: '44.00',
+    stats: { elims: 7, damage: 1234.6, accuracy: 0.314, placement: 3, assists: 2, damageTaken: 800, damageStructures: 5000, matsFarm: 1200, matsUsed: 900, totalPlayers: 98 } } };
+  const r = plain(L.replayStats(resp));
+  assert.deepEqual([r.name, r.placement, r.kills, r.damage, r.accuracy], ['Me', 3, 7, 1235, 31]);
+  assert.equal(L.replayNote(r), 'From replay: 31% accuracy · 2 assists · 800 damage taken · 900 mats used · 1,200 mats farmed · 98 players');
+  assert.equal(L.replayStats({ data: { stats: { accuracy: 31.4 } } }).accuracy, 31, 'accuracy as a percentage too');
+  assert.equal(L.replayStats({ data: { stats: { accuracy: 250 } } }).accuracy, 100);
+  assert.equal(L.replayStats({ data: { stats: { placement: 0 } } }).placement, null);
+  assert.equal(L.replayStats({ data: { stats: { placement: '150' } } }).placement, null);
+  assert.equal(L.replayStats({ data: { stats: { elims: '4', placement: '1' } } }).kills, 4, 'numbers sent as text');
+  const empty = plain(L.replayStats({}));
+  assert.deepEqual([empty.placement, empty.kills, empty.damage, empty.accuracy], [null, null, null, null]);
+  assert.equal(L.replayNote(empty), '');
+  assert.equal(L.replayNote(plain(L.replayStats({ data: { stats: { assists: 1 } } }))), 'From replay: 1 assist');
+});
+
+test('serving: the hub page is public, and only it may reach the Fortnite APIs', async () => {
   assert.ok(publicFile('/fortnite/'));
   assert.ok(publicFile('/fortnite/js/logic.js'));
   assert.equal(publicFile('/fortnite/../server.js'), null);
-  // The hub's policy is the site's policy plus three hosts, nothing else.
-  assert.equal(HUB_CSP.replace(' https://fortnite-api.com https://*.fortnite-api.com https://cdn2.unrealengine.com', '').replace(' https://fortnite-api.com', ''), CSP);
+  // The hub's policy is the site's policy plus picture hosts and API hosts, nothing else.
+  const dirs = (csp) => new Map(csp.split('; ').map((d) => { const [name, ...vals] = d.split(' '); return [name, vals]; }));
+  const site = dirs(CSP), hubDirs = dirs(HUB_CSP);
+  assert.deepEqual([...hubDirs.keys()], [...site.keys()]);
+  for (const [name, vals] of site) {
+    const extra = name === 'img-src' ? HUB_IMG_HOSTS : name === 'connect-src' ? HUB_API_HOSTS : [];
+    assert.deepEqual(hubDirs.get(name), [...vals, ...extra], name);
+  }
+  assert.deepEqual(HUB_API_HOSTS, ['https://fortnite-api.com', 'https://api.citoapi.com', 'https://prod.api-fortnite.com']);
+  for (const host of [...HUB_IMG_HOSTS, ...HUB_API_HOSTS]) assert.match(host, /^https:\/\/(\*\.)?[a-z0-9.-]+\.[a-z]+$/, host);
   assert.doesNotMatch(HUB_CSP, /unsafe-eval|script-src[^;]*https/);
 
   const handle = createHandler({});

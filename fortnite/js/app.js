@@ -1,12 +1,13 @@
 /* Fortnite Hub app: the tabs, the home page, news, settings and backups. Loaded last. */
 (function () {
   'use strict';
-  const { put, L, h, img, store, fmt, toast } = window.Hub;
+  const { put, L, h, img, store, fmt, toast, load } = window.Hub;
 
   /* ---------- Settings ---------- */
 
-  let settings = Object.assign({ name: '', apiKey: '' }, store.get('settings', {}));
+  let settings = Object.assign({ name: '', apiKey: '', citoKey: '', afKey: '' }, store.get('settings', {}));
   Hub.settings = () => settings;
+  Hub.openSettings = (focusId) => { buildSettings(); const el = focusId && document.getElementById(focusId); if (el) el.focus(); };
   Hub.saveSettings = (patch) => { settings = Object.assign({}, settings, patch); store.set('settings', settings); paintBrand(); Hub.emit('settings'); };
   const brandName = () => (settings.name ? `${settings.name}'s Hub` : 'My Fortnite Hub');
   function paintBrand() {
@@ -70,24 +71,42 @@
     }).catch((e) => put(el, h('p', { class: 'muted', text: `News is unavailable. ${e.message}` })));
   }
 
+  /** "Fortnite v44.00 · updated Dec 5 · Season ends in 23d 4h" (the season needs an api-fortnite.com key). */
+  const loadSeason = () => load('season', 12 * 3600 * 1000, async () => L.normalizeSeason(await Hub.apiFn('/api/v1/season', settings.afKey.trim())));
+  function homeMeta(el) {
+    let version = null, season = null;
+    const draw = () => {
+      const parts = [];
+      if (version) parts.push(`Fortnite v${version.version}${version.updated ? ` · updated ${Hub.fmtDate(version.updated).replace(/,? \d{4}$/, '')}` : ''}`);
+      if (season && Date.parse(season.end) > Date.now()) parts.push(`${season.number ? `Season ${season.number}` : 'This season'} ends in ${L.fmtDuration(Date.parse(season.end) - Date.now())}`);
+      el.textContent = parts.join(' · ');
+    };
+    Hub.loadVersion().then((r) => { version = r.value; draw(); }).catch(() => {});
+    if (settings.afKey.trim()) loadSeason().then((r) => { season = r.value; draw(); }).catch(() => {});
+  }
+
   const home = {
     title: 'Home',
     mount(el) { this.el = el; },
     show() {
       const shopBox = h('div', {}), newsBox = h('div', {}, h('p', { class: 'muted', text: 'Loading news…' }));
+      const metaBox = h('p', { class: 'muted small hero-meta' }), cupsBox = h('div', {});
       const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
       put(this.el,
         h('div', { class: 'hero' },
-          h('div', {}, h('h1', { text: brandName() }), h('p', { class: 'muted', text: today })),
+          h('div', {}, h('h1', { text: brandName() }), h('p', { class: 'muted', text: today }), metaBox),
           h('div', { class: 'reset-clock', 'aria-label': 'Time until the next item shop' }, h('span', { class: 'muted small', text: 'New shop in' }), h('b', { dataset: { countdown: 'reset' }, text: L.fmtDuration(L.msToReset(Date.now())) }))),
         h('div', { class: 'home-grid' },
           card("Today's shop", ['#shop', 'Open the shop →'], shopBox),
           card('Your drops', ['#drops', 'Drop map →'], ...homeDrops()),
           card('Your season', ['#stats', 'Leaderboard →'], ...homeMe()),
+          card('Tournaments', ['#cups', 'Tournaments →'], cupsBox),
           card('News', ['#news', 'All news →'], newsBox)));
       homeShop(shopBox);
       Hub.loadShop().then(() => { if (current === 'home') homeShop(shopBox); }).catch((e) => put(shopBox, h('p', { class: 'muted', text: `The shop is unavailable. ${e.message}` })));
       homeNews(newsBox);
+      homeMeta(metaBox);
+      Hub.views.cups.home(cupsBox);
     },
   };
 
@@ -119,7 +138,7 @@
     const a = h('a', { href: url, download: `fortnite-hub-backup-${new Date().toISOString().slice(0, 10)}.json` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast('Backup downloaded (your API key is not in it)');
+    toast('Backup downloaded (your API keys are not in it)');
   }
 
   async function importData(file) {
@@ -140,15 +159,24 @@
     const dlg = document.getElementById('settingsDialog');
     const body = dlg.querySelector('.dlg-body');
     const nameIn = h('input', { id: 'sName', maxlength: 24, value: settings.name, placeholder: 'Your name', autocomplete: 'nickname' });
-    const keyIn = h('input', { id: 'sKey', type: 'password', value: settings.apiKey, placeholder: 'Paste your fortnite-api.com key', autocomplete: 'off', spellcheck: 'false' });
+    const keyField = (id, label, value, placeholder, ...help) => {
+      const input = h('input', { id, type: 'password', value, placeholder, autocomplete: 'off', spellcheck: 'false' });
+      const field = h('label', { class: 'field', for: id }, h('span', { text: label }),
+        h('span', { class: 'key-row' }, input, h('button', { type: 'button', class: 'btn ghost', text: 'Show', 'aria-label': `Show ${label}`, onclick: (e) => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; e.target.textContent = show ? 'Hide' : 'Show'; } })),
+        h('span', { class: 'muted small' }, ...help));
+      return { input, field };
+    };
+    const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer', text });
+    const key1 = keyField('sKey', 'fortnite-api.com key (player stats)', settings.apiKey, 'Paste your fortnite-api.com key', 'Free at ', link('https://dash.fortnite-api.com/', 'dash.fortnite-api.com ↗'), '.');
+    const key2 = keyField('sCito', 'CitoAPI key (tournaments)', settings.citoKey, 'Paste your CitoAPI key (cito_…)', 'Free at ', link('https://citoapi.com/dashboard/', 'citoapi.com/dashboard ↗'), ' (500 requests a month on the free plan).');
+    const key3 = keyField('sAf', 'api-fortnite.com key (season countdown, replay files)', settings.afKey, 'Paste your api-fortnite.com key', 'Free at ', link('https://api-fortnite.com', 'api-fortnite.com ↗'), '. A different service from fortnite-api.com.');
     const fileIn = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: (e) => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ''; } });
     put(body,
       h('h2', { id: 'settingsTitle', text: 'Settings' }),
-      h('form', { class: 'settings-form', onsubmit: (e) => { e.preventDefault(); Hub.saveSettings({ name: nameIn.value.trim().slice(0, 24), apiKey: keyIn.value.trim() }); dlg.close(); toast('Settings saved'); } },
+      h('form', { class: 'settings-form', onsubmit: (e) => { e.preventDefault(); Hub.saveSettings({ name: nameIn.value.trim().slice(0, 24), apiKey: key1.input.value.trim(), citoKey: key2.input.value.trim(), afKey: key3.input.value.trim() }); dlg.close(); toast('Settings saved'); } },
         h('label', { class: 'field', for: 'sName' }, h('span', { text: 'Hub name' }), nameIn, h('span', { class: 'muted small', text: 'Shown as “Name’s Hub” at the top.' })),
-        h('label', { class: 'field', for: 'sKey' }, h('span', { text: 'fortnite-api.com API key (for player stats)' }),
-          h('span', { class: 'key-row' }, keyIn, h('button', { type: 'button', class: 'btn ghost', text: 'Show', onclick: (e) => { const show = keyIn.type === 'password'; keyIn.type = show ? 'text' : 'password'; e.target.textContent = show ? 'Hide' : 'Show'; } })),
-          h('span', { class: 'muted small' }, 'Free at ', h('a', { href: 'https://dash.fortnite-api.com/', target: '_blank', rel: 'noopener noreferrer', text: 'dash.fortnite-api.com ↗' }), '. Saved only in this browser and only sent to fortnite-api.com.')),
+        key1.field, key2.field, key3.field,
+        h('p', { class: 'muted small', text: 'Keys are saved only in this browser, each one is only sent to its own service, and they are never put in a backup.' }),
         h('div', { class: 'gp-actions' }, h('span', { class: 'grow' }), h('button', { type: 'button', class: 'btn ghost', 'data-close': true, text: 'Cancel' }), h('button', { type: 'submit', class: 'btn primary', text: 'Save' }))),
       h('hr'),
       h('h3', { text: 'Your data' }),
@@ -159,14 +187,14 @@
         h('button', { type: 'button', class: 'btn ghost', text: 'Refresh shop & news', onclick: () => { Hub.clearCache(); toast('Cached data cleared'); dlg.close(); route(true); } }),
         h('button', { type: 'button', class: 'btn danger', text: 'Delete everything', onclick: () => { if (window.confirm('Delete all your games, lists, players, tier lists and settings from this browser?')) { for (const k of store.keys()) store.remove(k); location.reload(); } } })),
       h('hr'),
-      h('p', { class: 'muted small', text: 'Unofficial, fan-made hub. Not affiliated with or endorsed by Epic Games. Fortnite is a trademark of Epic Games, Inc. Game data and pictures from fortnite-api.com.' }));
+      h('p', { class: 'muted small', text: 'Unofficial, fan-made hub. Not affiliated with or endorsed by Epic Games. Fortnite is a trademark of Epic Games, Inc. Game data and pictures from fortnite-api.com; tournaments from CitoAPI; seasons and replay parsing from api-fortnite.com.' }));
     Hub.openDialog(dlg);
     nameIn.focus();
   }
 
   /* ---------- Tabs ---------- */
 
-  const VIEWS = { home, shop: Hub.views.shop, drops: Hub.views.drops, stats: Hub.views.stats, items: Hub.views.items, tiers: Hub.views.tiers, news };
+  const VIEWS = { home, shop: Hub.views.shop, drops: Hub.views.drops, stats: Hub.views.stats, cups: Hub.views.cups, items: Hub.views.items, tiers: Hub.views.tiers, news };
   const mounted = new Set();
   let current = '';
 

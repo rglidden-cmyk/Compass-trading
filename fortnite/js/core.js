@@ -51,23 +51,49 @@
 
   class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
-  /** GET a fortnite-api.com path. Throws ApiError with the API's own message when there is one. */
-  async function api(path, opts = {}) {
+  /** Fetch JSON from one of the hub's data services. Each one words its errors differently:
+      fortnite-api.com { status, error }, CitoAPI { success: false, error: { code, message } }, api-fortnite.com { error }.
+      Throws ApiError with the service's own message; resolves to { body, headers }. */
+  async function request(url, opts = {}) {
+    const service = opts.service || 'the server';
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeout || 20000);
     let res;
     try {
-      res = await fetch(API + path, { headers: opts.key ? { Authorization: opts.key } : {}, signal: ctrl.signal, referrerPolicy: 'no-referrer' });
+      res = await fetch(url, { method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body, signal: ctrl.signal, referrerPolicy: 'no-referrer' });
     } catch (e) {
-      throw new ApiError(e && e.name === 'AbortError' ? 'fortnite-api.com took too long to answer.' : 'Could not reach fortnite-api.com. Check your connection and try again.', 0);
+      throw new ApiError(e && e.name === 'AbortError' ? `${service} took too long to answer.` : `Could not reach ${service}. Check your connection and try again.`, 0);
     } finally { clearTimeout(timer); }
     let body = null;
     try { body = await res.json(); } catch { /* not JSON */ }
-    if (!res.ok || (body && body.status && body.status >= 400)) {
-      const status = (body && body.status) || res.status;
-      throw new ApiError((body && typeof body.error === 'string' && body.error) || `fortnite-api.com answered ${status}.`, status);
+    const err = body && typeof body === 'object' ? body.error : null;
+    const bodyStatus = body && typeof body.status === 'number' ? body.status : err && typeof err.status === 'number' ? err.status : 0;
+    if (!res.ok || bodyStatus >= 400 || (body && body.success === false)) {
+      const status = bodyStatus >= 400 ? bodyStatus : res.status;
+      const msg = typeof err === 'string' ? err : err && typeof err.message === 'string' ? err.message : body && typeof body.message === 'string' ? body.message : '';
+      const e = new ApiError(msg || `${service} answered ${status}.`, status);
+      e.code = err && typeof err.code === 'string' ? err.code : '';
+      throw e;
     }
-    return body;
+    return { body, headers: res.headers };
+  }
+
+  /** GET a fortnite-api.com path (key only for player stats). */
+  async function api(path, opts = {}) {
+    return (await request(API + path, { headers: opts.key ? { Authorization: opts.key } : {}, service: 'fortnite-api.com', timeout: opts.timeout })).body;
+  }
+
+  /** GET a CitoAPI path, remembering how many requests are left this month (CitoAPI sends it with every answer). */
+  async function cito(path, key) {
+    const r = await request('https://api.citoapi.com/api/v1' + path, { headers: { 'x-api-key': key }, service: 'CitoAPI', timeout: 30000 });
+    const left = Number(r.headers.get('x-ratelimit-monthly-remaining')), limit = Number(r.headers.get('x-ratelimit-monthly-limit'));
+    if (r.headers.get('x-ratelimit-monthly-remaining') != null && Number.isFinite(left)) store.set('citoQuota', { left, limit: Number.isFinite(limit) ? limit : null, at: Date.now() });
+    return r.body;
+  }
+
+  /** Call api-fortnite.com (a different service from fortnite-api.com) with its own key. */
+  async function apiFn(path, key, opts = {}) {
+    return (await request('https://prod.api-fortnite.com' + path, { method: opts.method, body: opts.body, headers: { 'x-api-key': key }, service: 'api-fortnite.com', timeout: opts.timeout || 20000 })).body;
   }
 
   /** Fresh-enough cached value, else load and keep it. If loading fails, an older copy is better than nothing. */
@@ -119,6 +145,9 @@
   }
 
   const loadNews = () => load('news', 30 * 60 * 1000, async () => L.normalizeNews(await api('/v2/news/br?language=en')));
+
+  /** The game version (from the AES endpoint, which changes with each update). */
+  const loadVersion = () => load('version', 6 * 3600 * 1000, async () => L.gameVersion(await api('/v2/aes')));
 
   const loadMap = () => load('map', 6 * 3600 * 1000, async () => {
     const r = await api('/v1/map?language=en');
@@ -242,7 +271,7 @@
   }
 
   window.Hub = {
-    L, h, put, img, store, api, ApiError, cached, load, clearCache, loadShop, loadNews, loadMap,
+    L, h, put, img, store, api, cito, apiFn, request, ApiError, cached, load, clearCache, loadShop, loadNews, loadMap, loadVersion,
     lists, ids, has, toggle, saveButtons, on, emit, fmt, fmtDate, price, toast, openDialog, openItem,
     views: {},
   };

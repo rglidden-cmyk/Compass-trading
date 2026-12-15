@@ -4,6 +4,43 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-15: Fortnite hub gets tournaments, game version, season, replay import, stats by account id
+
+- **Three services now, each with the person's own key** (Settings has one field per key; keys stay in
+  `localStorage`, each is sent only to its own host, never into a backup).
+  - `fortnite-api.com`: as before, plus `/v2/aes` for the game version on Home (no key), player stats by account id
+    (`/v2/stats/br/v2/{id}`, learned from the first by-name lookup, so renames keep working) and an on-demand stats
+    picture (`image=all`).
+  - CitoAPI (`api.citoapi.com`, header `x-api-key`): new Tournaments view (`fortnite/js/tournaments.js`). Live cups
+    with their top 100 (`/fortnite/tournaments/live`) and the schedule (`/fortnite/tournaments/upcoming`).
+    - The free plan is 500 requests a month. The schedule is cached 12 h and live boards 10 min. Live boards are only
+      fetched while the schedule says a cup in the chosen region is running. Refresh costs 2 requests. The quota comes
+      from `X-RateLimit-Monthly-Remaining`.
+    - Real-data quirks handled in `logic.js`: live windows have no round name (taken from the schedule), Ranked Cups
+      have `score` 0 (the Points column is hidden), and Epic colours can be malformed (`"0664FO"`).
+    - The region is guessed from the time zone (`regionForTimeZone`), and every `NA*` server counts as NA.
+  - api-fortnite.com (`prod.api-fortnite.com`, header `x-api-key`, a different service): season countdown on Home
+    (`/api/v1/season`). The game form gets "Fill in from a replay…", which posts the `.replay` file as multipart
+    field `file` to `/api/v1/parsing/stats` (free plan, 1 credit). That fills placement, elims, damage and the date
+    and puts accuracy, assists and mats in the notes.
+    - Their full parse, timeline, zones and lobby need Pro. Player positions (`/replays/{matchId}/parse/tracks`) and
+      chest locations (`/api/v2/map/objects/chests`) need their custom plan, so a fortnite.gg-style chest heatmap or
+      tournament drop pins cannot be built on free keys. CitoAPI's match data has no positions (replay parse
+      "pending", 0 kill or timeline events).
+- **Games** keep an optional `damage`, and the summary shows average damage when any game has it. Dates default to
+  the player's own day (`localDay`), not UTC.
+- **CSP.** `HUB_IMG_HOSTS` and `HUB_API_HOSTS` in `server.js`.
+  - Images also allow `https://*.epicgames.com`, because news pictures come from `cdn-live.prm.ol.epicgames.com`.
+  - `connect-src` adds `api.citoapi.com` and `prod.api-fortnite.com`.
+  - `vercel.json` has the same policy, and the tests compare the policies directive by directive.
+- **Verified.**
+  - `npm test` passes, 177 tests.
+  - All three services were checked live from the container. All allow browser CORS, and CitoAPI exposes its quota
+    headers.
+  - Chromium drive with fixtures built from real answers (3 NA cups live, 300 scheduled windows): 0 axe violations;
+    no horizontal overflow at 390px.
+  - Not checked with real keys: the stats picture's host, and api-fortnite.com answers (none for season or replay).
+
 ## 2026-12-14 (evening): personal Fortnite hub at `/fortnite/` (separate from Compass)
 
 - **What it is.** A standalone fan hub in `fortnite/`, served at `/fortnite/`. It is unrelated to Compass and shares

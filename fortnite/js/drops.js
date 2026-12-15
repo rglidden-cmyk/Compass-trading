@@ -195,7 +195,7 @@
       sideBlock('Show', check('drops', 'Drops (where you landed)'), check('deaths', 'Where you were eliminated'), check('paths', 'Paths (landing → elimination)'), check('heat', 'Heatmap of your drops'), check('labels', 'Place names on the map')),
       sideBlock('Games', seg('result', [['all', 'All games'], ['won', 'Wins'], ['top10', 'Top 10']]),
         h('div', { class: 'row2' },
-          sel('mode', 'Mode', [['all', 'Every mode'], ...L.MODES.map((m) => [m, m])]),
+          sel('mode', 'Mode', [['all', 'All modes'], ...L.MODES.map((m) => [m, m])]),
           sel('days', 'Period', [['0', 'All time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']])),
         filt.spot ? h('button', { type: 'button', class: 'chip on', text: `Spot: ${filt.spot} ✕`, 'aria-label': `Stop filtering by ${filt.spot}`, onclick: () => { filt.spot = ''; renderAll(); } }) : null),
       sideBlock('Summary', h('dl', { class: 'kv' },
@@ -204,6 +204,7 @@
         h('dt', { text: 'Top 10' }), h('dd', { text: sum.games ? `${Math.round((sum.top10 / sum.games) * 100)}%` : '—' }),
         h('dt', { text: 'Avg. placement' }), h('dd', { text: sum.avgPlace == null ? '—' : '#' + sum.avgPlace }),
         h('dt', { text: 'Avg. eliminations' }), h('dd', { text: fmt(sum.avgKills) }),
+        sum.avgDamage != null ? [h('dt', { text: 'Avg. damage' }), h('dd', { text: fmt(sum.avgDamage) })] : null,
         h('dt', { text: 'Best spot' }), h('dd', { text: sum.bestSpot ? `${sum.bestSpot.spot} (avg #${sum.bestSpot.avgPlace})` : '—' }))),
       sideBlock('Landing spots', spots.length ? h('table', { class: 'spots' },
         h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Spot' }), h('th', { scope: 'col', text: 'Games' }), h('th', { scope: 'col', text: 'Wins' }), h('th', { scope: 'col', text: 'Avg #' }), h('th', { scope: 'col', text: 'Elims' }))),
@@ -214,7 +215,7 @@
       sideBlock('Recent games', recent.length ? h('ul', { class: 'recent' }, recent.map((g) => h('li', {},
         h('button', { type: 'button', class: 'recent-row', onclick: () => openEdit(g.id), title: 'Edit this game' },
           h('span', { class: `place-badge ${L.placeClass(g.placement)}`, text: '#' + g.placement }),
-          h('span', { class: 'grow' }, h('b', { text: g.spot || 'No spot named' }), h('span', { class: 'muted small', text: `${g.mode} · ${g.kills} elims · ${Hub.fmtDate(g.date + 'T12:00:00')}` })))))) :
+          h('span', { class: 'grow' }, h('b', { text: g.spot || 'No spot named' }), h('span', { class: 'muted small', text: `${g.mode} · ${g.kills} elim${g.kills === 1 ? '' : 's'}${g.damage != null ? ` · ${fmt(g.damage)} dmg` : ''} · ${Hub.fmtDate(g.date + 'T12:00:00')}` })))))) :
         h('p', { class: 'muted small', text: games.length ? 'No games match these filters.' : 'No games logged yet.' })));
   }
 
@@ -229,9 +230,15 @@
     panel = h('form', { class: 'game-panel', hidden: true, novalidate: true, 'aria-labelledby': 'gpTitle', onsubmit: (e) => { e.preventDefault(); saveDraft(); } },
       h('div', { class: 'gp-head' }, h('h2', { id: 'gpTitle', text: 'Log a game' }), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', text: '✕', onclick: closePanel })),
       h('p', { class: 'gp-where small', id: 'gpWhere' }),
-      h('div', { class: 'row2' },
-        field('gPlace', 'Placement (#)', h('input', { id: 'gPlace', type: 'number', min: 1, max: 100, inputmode: 'numeric', required: true })),
-        field('gKills', 'Eliminations', h('input', { id: 'gKills', type: 'number', min: 0, max: 99, inputmode: 'numeric' }))),
+      h('div', { class: 'replay-row' },
+        h('button', { type: 'button', class: 'btn ghost', id: 'gReplayBtn', text: 'Fill in from a replay…', 'aria-describedby': 'gReplayHelp', onclick: pickReplay }),
+        h('input', { type: 'file', id: 'gReplayFile', accept: '.replay', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) readReplay(f); } }),
+        h('p', { class: 'muted small', id: 'gReplayHelp' }, 'PC replays are in ', h('code', {}, '%LOCALAPPDATA%\\', h('wbr'), 'FortniteGame\\', h('wbr'), 'Saved\\', h('wbr'), 'Demos'), '.'),
+        h('p', { class: 'small replay-msg', id: 'gReplayMsg', role: 'status' })),
+      h('div', { class: 'row3' },
+        field('gPlace', 'Placement', h('input', { id: 'gPlace', type: 'number', min: 1, max: 100, inputmode: 'numeric', required: true })),
+        field('gKills', 'Elims', h('input', { id: 'gKills', type: 'number', min: 0, max: 99, inputmode: 'numeric' })),
+        field('gDamage', 'Damage', h('input', { id: 'gDamage', type: 'number', min: 0, max: 100000, inputmode: 'numeric', placeholder: 'optional' }))),
       h('div', { class: 'row2' },
         field('gMode', 'Mode', h('select', { id: 'gMode' }, L.MODES.map((m) => h('option', { value: m, text: m })))),
         field('gDate', 'Date', h('input', { id: 'gDate', type: 'date' }))),
@@ -275,12 +282,16 @@
     panel.querySelector('#gpTitle').textContent = isEdit ? 'Edit game' : 'Log a game';
     panel.querySelector('#gPlace').value = d.placement || '';
     panel.querySelector('#gKills').value = d.kills != null ? d.kills : '';
+    panel.querySelector('#gDamage').value = d.damage != null ? d.damage : '';
     panel.querySelector('#gMode').value = d.mode || store.get('lastMode', 'Squads');
-    panel.querySelector('#gDate').value = d.date || new Date().toISOString().slice(0, 10);
+    panel.querySelector('#gDate').value = d.date || L.localDay(Date.now());
     panel.querySelector('#gSpot').value = d.spot || '';
     panel.querySelector('#gNotes').value = d.notes || '';
     panel.querySelector('#gDelete').hidden = !isEdit;
     panel.querySelector('#gError').textContent = '';
+    replayRun++;
+    panel.querySelector('#gReplayBtn').disabled = false;
+    put(panel.querySelector('#gReplayMsg'));
     updatePanelWhere();
     drawPins();
     panel.querySelector('#gPlace').focus({ preventScroll: true });
@@ -319,6 +330,68 @@
     drawPins();
   }
 
+  /* ---------- Reading a replay file (api-fortnite.com, free plan: stats only) ---------- */
+
+  let replayRun = 0; // bumped whenever the form opens, so a slow answer never lands on another game
+  const afKey = () => (Hub.settings().afKey || '').trim();
+  const settingsLink = (text) => h('button', { type: 'button', class: 'linkish', text, onclick: () => Hub.openSettings('sAf') });
+
+  function replayMsg(kind, ...kids) {
+    const el = panel.querySelector('#gReplayMsg');
+    el.className = `small replay-msg ${kind}`;
+    put(el, ...kids);
+  }
+
+  function pickReplay() {
+    if (!afKey()) {
+      replayMsg('warn', 'Reading replays needs a free api-fortnite.com key. ', settingsLink('Add it in Settings'), '.');
+      return;
+    }
+    panel.querySelector('#gReplayFile').click();
+  }
+
+  function replayError(e) {
+    if (e.status === 401 || e.status === 403) return ['api-fortnite.com didn’t accept your key. ', settingsLink('Check it in Settings'), '.'];
+    if (e.status === 413) return ['That replay is too big for api-fortnite.com to read.'];
+    if (e.status === 429) return ['You’ve used up your api-fortnite.com requests for now. Try again later.'];
+    if (e.status === 0) return [e.message];
+    return [`api-fortnite.com couldn’t read that replay: ${e.message}`];
+  }
+
+  async function readReplay(file) {
+    if (!/\.replay$/i.test(file.name)) { replayMsg('error', 'Pick a .replay file (the ones Fortnite saves in its Demos folder).'); return; }
+    const run = ++replayRun;
+    const btn = panel.querySelector('#gReplayBtn');
+    btn.disabled = true;
+    replayMsg('busy', `Reading ${file.name}… this can take up to a minute.`);
+    try {
+      const body = new FormData();
+      body.append('file', file, file.name);
+      const r = L.replayStats(await Hub.apiFn('/api/v1/parsing/stats', afKey(), { method: 'POST', body, timeout: 120000 }));
+      if (run !== replayRun || !draft) return;
+      const set = (id, v) => { panel.querySelector('#' + id).value = v; };
+      const got = [];
+      if (r.placement != null) { set('gPlace', r.placement); got.push('#' + r.placement); }
+      if (r.kills != null) { set('gKills', Math.min(99, r.kills)); got.push(`${r.kills} elim${r.kills === 1 ? '' : 's'}`); }
+      if (r.damage != null) { set('gDamage', r.damage); got.push(`${fmt(r.damage)} damage`); }
+      const day = file.lastModified ? L.localDay(file.lastModified) : '';
+      if (!editingId && day && day <= L.localDay(Date.now())) set('gDate', day);
+      const note = L.replayNote(r);
+      if (note) {
+        const notes = panel.querySelector('#gNotes');
+        const kept = notes.value.split('\n').filter((line) => !line.startsWith('From replay:')).join('\n').trim();
+        notes.value = (kept ? kept + '\n' : '') + note;
+      }
+      const whose = r.name ? `${r.name}’s replay` : 'the replay';
+      if (!got.length) replayMsg('warn', `Read ${whose}, but it had no placement or eliminations in it.`);
+      else replayMsg('ok', `Filled in from ${whose}: ${got.join(', ')}.${r.placement == null ? ' It didn’t say where you placed, so add that yourself.' : ' Check it, then save.'}`);
+    } catch (e) {
+      if (run === replayRun) replayMsg('error', ...replayError(e));
+    } finally {
+      if (run === replayRun) btn.disabled = false;
+    }
+  }
+
   function saveDraft() {
     const val = (id) => panel.querySelector('#' + id).value;
     const placement = Number(val('gPlace'));
@@ -327,7 +400,7 @@
       panel.querySelector('#gPlace').focus();
       return;
     }
-    const g = L.cleanGame({ ...draft, id: editingId || undefined, placement, kills: val('gKills'), mode: val('gMode'), date: val('gDate'), spot: val('gSpot'), notes: val('gNotes') });
+    const g = L.cleanGame({ ...draft, id: editingId || undefined, placement, kills: val('gKills'), damage: val('gDamage'), mode: val('gMode'), date: val('gDate'), spot: val('gSpot'), notes: val('gNotes') });
     store.set('lastMode', g.mode);
     const i = games.findIndex((x) => x.id === g.id);
     if (i >= 0) games[i] = g; else games.push(g);

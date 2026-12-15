@@ -34,7 +34,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fortnite-api.com https://*.fortnite-api.com https://cdn2.unrealengine.com; font-src 'self'; connect-src 'self' https://fortnite-api.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fortnite-api.com https://*.fortnite-api.com https://cdn2.unrealengine.com https://*.epicgames.com; font-src 'self'; connect-src 'self' https://fortnite-api.com https://api.citoapi.com https://prod.api-fortnite.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",

@@ -214,6 +214,12 @@
   }
   const PLACE_LABEL = { won: 'won the game', top3: 'top 3', top10: 'top 10', rest: 'the rest' };
 
+  /** YYYY-MM-DD in the viewer's own time zone: a game played at 9 pm in New York was played that day, not the next. */
+  function localDay(t) {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   const clamp01 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null);
 
   /** A logged game, cleaned: coordinates are fractions of the map (0..1) so they survive any screen size. */
@@ -222,10 +228,12 @@
     const placement = Math.round(Number(g.placement));
     if (!(placement >= 1 && placement <= 100)) return null;
     const x = clamp01(g.x), y = clamp01(g.y), dx = clamp01(g.dx), dy = clamp01(g.dy);
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(str(g.date)) ? g.date : new Date(now || Date.now()).toISOString().slice(0, 10);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(str(g.date)) ? g.date : localDay(now || Date.now());
+    const dmg = g.damage == null || g.damage === '' ? NaN : Math.round(Number(g.damage));
     return {
       id: str(g.id) || 'g' + Math.random().toString(36).slice(2, 10),
       placement, kills: Math.max(0, Math.min(99, Math.round(Number(g.kills) || 0))),
+      damage: dmg >= 0 && dmg <= 100000 ? dmg : null,
       mode: MODES.includes(g.mode) ? g.mode : 'Other',
       spot: str(g.spot).trim().slice(0, 40), date, notes: str(g.notes).slice(0, 500),
       x: x === null || y === null ? null : x, y: x === null || y === null ? null : y,
@@ -235,7 +243,7 @@
 
   /** f: { mode, result ('all'|'won'|'top10'), days, spot } */
   function filterGames(games, f, now) {
-    const since = f.days ? new Date(now - f.days * 86400000).toISOString().slice(0, 10) : '';
+    const since = f.days ? localDay(now - f.days * 86400000) : '';
     const spot = str(f.spot).toLowerCase();
     return games.filter((g) => {
       if (f.mode && f.mode !== 'all' && g.mode !== f.mode) return false;
@@ -267,14 +275,16 @@
 
   function summarize(games) {
     const n = games.length;
-    if (!n) return { games: 0, wins: 0, top10: 0, avgPlace: null, avgKills: null, kills: 0, bestSpot: null };
+    if (!n) return { games: 0, wins: 0, top10: 0, avgPlace: null, avgKills: null, avgDamage: null, kills: 0, bestSpot: null };
     const kills = games.reduce((s, g) => s + g.kills, 0);
+    const dmg = games.filter((g) => g.damage != null);
     const spots = spotStats(games).filter((s) => s.spot !== 'Unnamed spot');
     const pool = spots.some((s) => s.games >= 2) ? spots.filter((s) => s.games >= 2) : spots;
     const bestSpot = pool.slice().sort((a, b) => a.avgPlace - b.avgPlace || b.games - a.games)[0] || null;
     return {
       games: n, wins: games.filter((g) => g.placement === 1).length, top10: games.filter((g) => g.placement <= 10).length,
-      avgPlace: round1(games.reduce((s, g) => s + g.placement, 0) / n), avgKills: round1(kills / n), kills, bestSpot,
+      avgPlace: round1(games.reduce((s, g) => s + g.placement, 0) / n), avgKills: round1(kills / n),
+      avgDamage: dmg.length ? Math.round(dmg.reduce((s, g) => s + g.damage, 0) / dmg.length) : null, kills, bestSpot,
     };
   }
 
@@ -413,6 +423,182 @@
     })).sort((a, b) => b.priority - a.priority);
   }
 
+  /* ---------- Tournaments (CitoAPI /fortnite/tournaments/live and /upcoming) ---------- */
+
+  /** Region groups for the filter. CitoAPI lists North America as NAE, NAC, NAW and NA. */
+  const REGIONS = [['NA', 'North America'], ['EU', 'Europe'], ['BR', 'Brazil'], ['ME', 'Middle East'], ['OCE', 'Oceania'], ['ASIA', 'Asia']];
+  const regionGroup = (r) => (/^NA/.test(r) ? 'NA' : r);
+
+  /** A first guess at someone's competitive region from the browser's time zone ('all' when unsure). */
+  function regionForTimeZone(tz) {
+    const z = str(tz);
+    if (/^(America\/(Sao_Paulo|Fortaleza|Recife|Bahia|Belem|Manaus|Cuiaba|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Campo_Grande|Noronha|Argentina\/|Buenos_Aires|Santiago|Montevideo|Asuncion|Lima|Bogota|Caracas|La_Paz|Guayaquil)|Brazil\/)/.test(z)) return 'BR';
+    if (/^(America\/|US\/|Canada\/|Pacific\/Honolulu$)/.test(z)) return 'NA';
+    if (/^(Asia\/(Dubai|Riyadh|Qatar|Bahrain|Kuwait|Muscat|Baghdad|Amman|Beirut|Jerusalem|Tel_Aviv|Damascus|Aden)|Africa\/Cairo$)/.test(z)) return 'ME';
+    if (/^(Australia\/|Pacific\/(Auckland|Fiji|Port_Moresby|Guam)$|NZ$)/.test(z)) return 'OCE';
+    if (/^Asia\//.test(z)) return 'ASIA';
+    if (/^(Europe\/|Africa\/|Atlantic\/)/.test(z)) return 'EU';
+    return 'all';
+  }
+
+  const timeOf = (v) => { const t = Date.parse(str(v)); return Number.isFinite(t) ? t : null; };
+
+  /** One team on a live leaderboard. */
+  function cupRow(r) {
+    if (!r || typeof r !== 'object') return null;
+    let team = (Array.isArray(r.teamMembers) ? r.teamMembers : [])
+      .map((m) => ({ id: str(m && m.accountId).slice(0, 64), name: str(m && m.displayName).trim().slice(0, 40) }))
+      .filter((m) => m.name);
+    if (!team.length && str(r.displayName).trim()) team = [{ id: str(r.accountId).slice(0, 64), name: str(r.displayName).trim().slice(0, 40) }];
+    if (!team.length) return null;
+    const games = (Array.isArray(r.sessions) ? r.sessions : []).filter((s) => s && typeof s === 'object')
+      .map((s) => ({ n: num(s.matchNumber), place: Math.round(num(s.placement)) || null, kills: num(s.kills), points: num(s.points) }))
+      .sort((a, b) => a.n - b.n);
+    const places = games.map((g) => g.place).filter(Boolean);
+    return {
+      rank: Math.round(num(r.rank)) || null, team, score: num(r.score), kills: num(r.kills),
+      matches: num(r.matchesPlayed, games.length), wins: places.filter((p) => p === 1).length,
+      best: places.length ? Math.min(...places) : null, games,
+    };
+  }
+
+  /** One tournament window: a round of a cup in one region (both lists share this shape). */
+  function cupWindow(e) {
+    if (!e || typeof e !== 'object') return null;
+    const start = timeOf(e.startTime);
+    if (start == null) return null;
+    const end = timeOf(e.endTime);
+    const regions = [...new Set((Array.isArray(e.regions) ? e.regions : []).filter((r) => typeof r === 'string' && /^[a-z]{2,6}$/i.test(r)).map((r) => r.toUpperCase()))];
+    const c = e.displayColors && typeof e.displayColors === 'object' ? e.displayColors : {};
+    const rows = Array.isArray(e.leaderboard) ? e.leaderboard.map(cupRow).filter(Boolean).sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9)) : null;
+    const eventId = str(e.eventId) || str(e.tournamentId);
+    return {
+      id: str(e.eventWindowId) || `${eventId}@${start}`, eventId,
+      name: str(e.name).trim().slice(0, 80) || 'Tournament',
+      round: str(e.windowName).trim().slice(0, 40) || (num(e.round) ? `Round ${num(e.round)}` : ''),
+      regions, groups: [...new Set(regions.map(regionGroup))],
+      start, end: end != null && end > start ? end : start + 3 * 3600000,
+      image: safeUrl(e.squareImage || e.imageUrl || e.tileImage),
+      // Epic's colours are sometimes malformed ("0664FO"), so each one is checked.
+      color: hex(str(c.backgroundRight)) || hex(str(c.primary)) || '#7c6cf0',
+      color2: hex(str(c.backgroundLeft)) || hex(str(c.primary)) || '#2b2f6b',
+      leaderboard: rows, teams: num(e.leaderboardCount, rows ? rows.length : 0),
+    };
+  }
+
+  /** CitoAPI's live or upcoming answer → tournament windows, soonest first, without duplicates. */
+  function normalizeCups(resp) {
+    const d = resp && typeof resp === 'object' && 'data' in resp ? resp.data : resp;
+    const list = Array.isArray(d) ? d : d && typeof d === 'object' ? [...(Array.isArray(d.epic) ? d.epic : []), ...(Array.isArray(d.scheduled) ? d.scheduled : [])] : [];
+    const seen = new Set();
+    return list.map(cupWindow).filter((w) => w && !seen.has(w.id) && seen.add(w.id))
+      .sort((a, b) => a.start - b.start || a.name.localeCompare(b.name));
+  }
+
+  /** Live windows come without their round name; the schedule has it. */
+  function withSchedule(live, schedule) {
+    const byId = new Map(schedule.map((w) => [w.id, w]));
+    return live.map((w) => {
+      const s = byId.get(w.id);
+      return s && !w.round ? Object.assign({}, w, { round: s.round }) : w;
+    });
+  }
+
+  /** 'live', 'soon' (within the hour), 'upcoming' or 'done', from the window's own times (cached lists go stale). */
+  function cupStatus(w, now) {
+    if (now >= w.end) return 'done';
+    if (now >= w.start) return 'live';
+    return w.start - now <= 3600000 ? 'soon' : 'upcoming';
+  }
+
+  const inRegion = (w, region) => !region || region === 'all' || w.groups.includes(region);
+
+  /** Windows in a region that haven't ended, soonest first (optionally only the next `days` days). */
+  function upcomingCups(windows, region, now, days) {
+    const until = days ? now + days * 86400000 : Infinity;
+    return windows.filter((w) => inRegion(w, region) && w.end > now && w.start < until).sort((a, b) => a.start - b.start || a.name.localeCompare(b.name));
+  }
+
+  /** Worth spending a request on the live leaderboards? Only while the schedule says a cup is running. */
+  function anyLiveCup(windows, region, now) {
+    return windows.some((w) => inRegion(w, region) && w.start <= now && now < w.end);
+  }
+
+  /** Your players found in live leaderboards: by Epic account id when known, otherwise by exact name. */
+  function playersInCups(windows, players) {
+    const ids = new Set(), names = new Map();
+    for (const p of players || []) {
+      if (p && p.id) ids.add(String(p.id));
+      if (p && p.name) names.set(String(p.name).toLowerCase(), p);
+    }
+    const found = [];
+    for (const w of windows) {
+      for (const row of w.leaderboard || []) {
+        const m = row.team.find((t) => (t.id && ids.has(t.id)) || names.has(t.name.toLowerCase()));
+        if (m) found.push({ window: w, row, name: m.name });
+      }
+    }
+    return found.sort((a, b) => (a.row.rank || 1e9) - (b.row.rank || 1e9));
+  }
+
+  /* ---------- Game version (fortnite-api /v2/aes) and season (api-fortnite.com /api/v1/season) ---------- */
+
+  /** Only the version and date are kept; the encryption keys in that answer are of no use here. */
+  function gameVersion(resp) {
+    const d = (resp && resp.data) || resp || {};
+    const m = /Release-(\d+\.\d+)/.exec(str(d.build));
+    if (!m) return null;
+    const t = timeOf(d.updated);
+    return { version: m[1], updated: t == null ? '' : new Date(t).toISOString() };
+  }
+
+  function normalizeSeason(resp) {
+    const d = resp && typeof resp === 'object' && resp.data && typeof resp.data === 'object' && !Array.isArray(resp.data) ? resp.data : resp || {};
+    const start = timeOf(d.seasonDateBegin), end = timeOf(d.seasonDateEnd);
+    if (end == null) return null;
+    return { number: Math.round(num(d.seasonNumber)) || null, start: start == null ? '' : new Date(start).toISOString(), end: new Date(end).toISOString() };
+  }
+
+  /* ---------- Replay files (api-fortnite.com /api/v1/parsing/stats) ---------- */
+
+  const numOrNull = (v) => {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+  };
+
+  /** What a parsed replay can fill in on the game form. Anything missing stays null. */
+  function replayStats(resp) {
+    const d = resp && typeof resp === 'object' && resp.data && typeof resp.data === 'object' ? resp.data : resp || {};
+    const s = d.stats && typeof d.stats === 'object' ? d.stats : d;
+    const placement = numOrNull(s.placement);
+    let accuracy = numOrNull(s.accuracy);
+    if (accuracy != null && accuracy <= 1) accuracy *= 100; // a fraction or a percentage, depending on the parser
+    const kills = numOrNull(s.elims != null ? s.elims : s.eliminations != null ? s.eliminations : s.kills);
+    const damage = numOrNull(s.damage != null ? s.damage : s.damageDealt);
+    return {
+      name: str(d.name).trim().slice(0, 40),
+      placement: placement != null && placement >= 1 && placement <= 100 ? Math.round(placement) : null,
+      kills: kills == null ? null : Math.max(0, Math.round(kills)),
+      damage: damage == null ? null : Math.max(0, Math.round(damage)),
+      accuracy: accuracy == null ? null : Math.round(Math.min(100, Math.max(0, accuracy))),
+      assists: numOrNull(s.assists), damageTaken: numOrNull(s.damageTaken),
+      built: numOrNull(s.matsUsed), farmed: numOrNull(s.matsFarm), players: numOrNull(s.totalPlayers),
+    };
+  }
+
+  /** A short note for the game, from the replay's extra numbers. */
+  function replayNote(r) {
+    const nf = (v) => Math.round(v).toLocaleString('en-US');
+    const parts = [];
+    if (r.accuracy != null) parts.push(`${r.accuracy}% accuracy`);
+    if (r.assists != null) parts.push(`${nf(r.assists)} assist${r.assists === 1 ? '' : 's'}`);
+    if (r.damageTaken != null) parts.push(`${nf(r.damageTaken)} damage taken`);
+    if (r.built != null) parts.push(`${nf(r.built)} mats used`);
+    if (r.farmed != null) parts.push(`${nf(r.farmed)} mats farmed`);
+    if (r.players != null) parts.push(`${nf(r.players)} players`);
+    return parts.length ? `From replay: ${parts.join(' · ')}` : '';
+  }
+
   /* ---------- Backups ---------- */
 
   /** A saved-item record (wishlist or locker): only the fields the hub shows. */
@@ -430,7 +616,7 @@
     };
     const players = (Array.isArray(obj.players) ? obj.players : [])
       .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-      .slice(0, 50).map((p) => ({ name: p.name.trim().slice(0, 40), platform: ['epic', 'psn', 'xbl'].includes(p.platform) ? p.platform : 'epic', me: !!p.me }));
+      .slice(0, 50).map((p) => ({ name: p.name.trim().slice(0, 40), platform: ['epic', 'psn', 'xbl'].includes(p.platform) ? p.platform : 'epic', me: !!p.me, id: /^[0-9a-f]{32}$/i.test(str(p.id)) ? p.id.toLowerCase() : '' }));
     const settings = obj.settings && typeof obj.settings === 'object' ? obj.settings : {};
     return {
       games: (Array.isArray(obj.games) ? obj.games : []).map((g) => cleanGame(g, now)).filter(Boolean),
@@ -444,10 +630,12 @@
     RARITY_COLORS, KINDS, MODES, PLACE_LABEL, TIERS,
     safeUrl, hex, brItem, normalizeShop, groupSections, filterOffers, sortOffers, isWished, isOwned, wishlistInShop,
     fmtDuration, msToReset, leavesIn, shopSeen,
-    placeClass, cleanGame, filterGames, spotStats, summarize, nearestSpot, poiNames,
+    placeClass, localDay, cleanGame, filterGames, spotStats, summarize, nearestSpot, poiNames,
     normalizeStats, rankPlayers,
     newTierList, addTierItem, moveTierItem, removeTierItem, resetTierList, cleanTierList,
     normalizeNews, cleanSaved, cleanBackup,
+    REGIONS, regionForTimeZone, normalizeCups, withSchedule, cupStatus, upcomingCups, anyLiveCup, playersInCups,
+    gameVersion, normalizeSeason, replayStats, replayNote,
   };
   root.FNLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

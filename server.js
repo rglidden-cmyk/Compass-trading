@@ -24,12 +24,15 @@ export const CSP = [
 ].join('; ');
 
 /**
- * The Fortnite hub (/fortnite/) is a separate, personal page that reads game data and pictures from fortnite-api.com in
- * the browser. It keeps every other rule above; only those two hosts (and Epic's picture CDN) are added for it.
+ * The Fortnite hub (/fortnite/) is a separate, personal page that reads game data in the browser: fortnite-api.com
+ * (shop, map, news, player stats), CitoAPI (tournaments) and api-fortnite.com (season, replay files), with pictures
+ * from fortnite-api.com and Epic's CDNs. It keeps every other rule above; only these hosts are added for it.
  */
+export const HUB_IMG_HOSTS = ['https://fortnite-api.com', 'https://*.fortnite-api.com', 'https://cdn2.unrealengine.com', 'https://*.epicgames.com'];
+export const HUB_API_HOSTS = ['https://fortnite-api.com', 'https://api.citoapi.com', 'https://prod.api-fortnite.com'];
 export const HUB_CSP = CSP
-  .replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://fortnite-api.com https://*.fortnite-api.com https://cdn2.unrealengine.com")
-  .replace("connect-src 'self'", "connect-src 'self' https://fortnite-api.com");
+  .replace("img-src 'self' data: blob:", `img-src 'self' data: blob: ${HUB_IMG_HOSTS.join(' ')}`)
+  .replace("connect-src 'self'", `connect-src 'self' ${HUB_API_HOSTS.join(' ')}`);
 export const HUB_PREFIX = '/fortnite/';
 
 export const SECURITY_HEADERS = {
