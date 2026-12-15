@@ -2,6 +2,48 @@
 
 Notable changes, newest first.
 
+## 2026-12-15
+
+### Pages hold still while they load, on big screens and in-between sizes
+
+Earlier fixes kept the pages still at the four sizes the nightly check uses. Checking other sizes found more pages that
+jump as they load:
+
+- **Strategies and Evidence on tall screens.** The footer appeared in the middle of the screen while the page loaded,
+  then jumped away as the content arrived. The layout-shift score was 0.13 on Strategies at 1280×1300; Google counts
+  anything over 0.1 as poor. The score was 0.07 on Evidence. Both pages now hold the room their content will take, and
+  the Strategies list shows faint rows while it loads. The score is now 0 on both.
+- **Overview and Backtest between 800 and 1020px wide.** The status line under the title appeared after the first
+  paint. It no longer fitted beside the introduction, so it dropped to a line of its own and pushed the page down 38px.
+  At those widths it now has its own line from the start.
+- **The monospaced font loads with the page.** Labels, buttons and numbers set in it now arrive with the first paint.
+  Before, they re-flowed when the font arrived, which nudged the Backtest and Screening forms by 3 to 7px.
+- **The landing page's "Screen 30 traders" list.** The list grew when its results arrived: by 48px on 320px phones and
+  by 16px at 521 to 525px wide. It now holds its finished height at every width, and its rows keep to one line on the
+  narrowest phones.
+
+### The champion's health checks line up
+
+On the Evidence page each health check reads: its name, a status badge, then an explanation. A short badge ("Yes") pulled
+its explanation 123px to the left of the others. All three explanations now start in the same column. On phones the
+layout is as before.
+
+### "Who it is for" pictures between 400 and 530px wide
+
+Last night's fix kept these pictures' words at 11px or more on phones and tablets. Between 400 and 530px wide, a large
+phone on its side or a narrow window, they were still 9.7 to 10.9px. The tighter framing now applies there too, so the
+words show at 11px or more at every width from 360px up.
+
+### Tests
+
+New browser tests check:
+- the layout shift on Strategies and Evidence on tall screens, and on Overview and Backtest at 900 and 1000px;
+- that every page preloads both fonts;
+- that the "Screen 30 traders" list keeps its height at 320 and 522px;
+- that the health checks share their columns on a computer and keep their phone layout.
+
+The "Who it is for" check now covers 540, 480 and 460px as well. Each new check fails on the old code.
+
 ## 2026-12-14
 
 ### The Strategies list is easier to scan

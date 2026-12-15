@@ -4,6 +4,61 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-15 (night): load shifts beyond the audit sizes, health-check columns, art framing 400–530px
+
+- **How these were found.** The four audit sizes were clean. Running the same audit at 1280, 1180, 900, 600, 480,
+  360 and 320 wide, and loading the app pages in 1300px-tall windows, found the shifts below.
+- **Strategies (`verify.css`).**
+  - At 861px or more, `#stratList:empty` holds `min(100vh - 96px, 2000px)`. That is the loaded height: the 24 rows take
+    2,186px and fill the `max-height: calc(100vh - 96px)` box on any screen up to about 2,280px tall.
+  - It draws faint rows with two repeating gradients.
+  - Before, the empty card plus the 500px detail skeleton left the footer in view on screens over about 950px tall.
+    Layout shift was 0.131 at 1280×1300, 0.089 at 1920×1300 and 0.066 at 2560×1300. It is now 0.
+- **Evidence (`verify.css`).**
+  - `#sections:has(> .skel:only-child) { min-height: 100vh }`. The loaded sections are 5,400 to 9,700px.
+  - Before: 0.074 at 1280×1300 and 0.070 at 1920×1300. Now: 0.
+- **Overview and Backtest page heads (`verify.css`).**
+  - `@media (max-width: 1019px) { .page-head > .status { flex-basis: 100% } }`.
+  - The intro div is 78ch (724px). The filled status (229–236px) only fits beside it from 1020px up. Below about
+    784px the empty status already wrapped, and its `min-height` held the row.
+  - In between, the status went from beside the intro (empty) to under it (filled): 38px down, 0.023–0.026 of shift
+    from 820 to 1019px. Now 0.
+- **Fonts (all 10 HTML pages).**
+  - Every page now preloads `geist-mono-latin-var.woff2` as well as Geist. 404 had neither.
+  - The `swap` from the fallback mono re-flowed form fields 3–7px (about 0.001 of shift on Backtest, Screening and
+    404). Now 0.
+- **Landing top-five (`verify.css`).**
+  - The finished list is 160px plus the summary row: 28, 44 or 60px for one, two or three lines.
+  - The summary ("1 of 30 pass the default screening rules · see the rules") is 404px in 12px Geist Mono, plus 20px
+    of padding.
+  - Reservations are now 188px, 204px at 540px or less, and 220px at 339px or less. The old 204px breakpoint was 520,
+    so 521–525px grew 16px.
+  - At 359px or less, the rows use `1fr auto 3ch` with a 10px gap, so "applicant-03 Promising 87" stays on one line
+    in a 230px list. It wrapped to 44px at 320, and with the three-line summary the list grew 48px.
+- **Health checks (`verify.css`).**
+  - `.hchecks` is the grid (`minmax(150px,190px) max-content minmax(0,1fr)`), and each `li` spans it with
+    `grid-template-columns: subgrid`. A per-row template comes first as a fallback.
+  - At 760px or less, each row's grid is back to `minmax(0,1fr) auto`. That keeps each badge flush right as before.
+- **Art (`ui/landing.js` `fitArt`).**
+  - The crop viewBox is now also used when the whole picture would be shown below 11.5/14 of its size.
+  - Below that scale, even the 14-unit cap is under 11.5px: 9.7px at 460, 10.0px at 480, 10.5px at 500 and 10.9px at
+    520. Now ≥ 11.1px from 360 to 1440.
+- **Tests (`test/ui_pages.py`).**
+  - A new block covers:
+    - layout shift below 0.005 on Strategies at 1280×1300 and 1920×1300, Evidence at 1280×1300, Overview at
+      900/1000 and Backtest at 900;
+    - both font preloads in every page's head;
+    - the top-five list keeping its height at 320 and 522.
+  - A new health-check block covers shared columns at 1440 and 1024, and the phone layout at 390.
+  - The art block adds 540, 480 and 460.
+  - Each new check was run against the previous code and fails there.
+- **Left.**
+  - Backtest's empty `#vSel` and `#fixed` are filled by script. They change by a few pixels but now shift nothing
+    measurable.
+  - The night chart's `.rn` shows at 10.4–10.6px on phones (`.ct1` and `.wpn` at 10.8–10.9px). The CSS asks for
+    11px. This is last night's area, left for another night.
+  - The paper record is still stuck at 2026-12-03 until the Alpaca secrets are set.
+
 ## 2026-12-14 (day): Strategies list rows, "Who it is for" words, serif "i" marks, scroll-box fades
 
 - **Strategies list (`ui/lab.js` `list()`, `verify.css`).**

@@ -505,13 +505,15 @@ pre.code .k { color: var(--cyan); } pre.code .s { color: #A5D6A7; } pre.code .c 
 .ev-block .grid { align-items: start; }
 /* Evidence: a short plain-language lead under a test's heading, and the forward health checks. */
 .ev-lede { max-width: 76ch; margin: 0 0 var(--s4); color: var(--text2); font-size: var(--fs-base); line-height: 1.6; }
-.hchecks { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.hchecks li { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, auto) minmax(0, 1fr); gap: 6px 16px; align-items: baseline; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+/* One grid for the whole list, each row a subgrid of it, so the status badges share a column and every explanation
+   starts at the same place (with a grid per row, a short badge pulled its row's text 123px to the left). */
+.hchecks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(150px, 190px) max-content minmax(0, 1fr); gap: 14px 16px; }
+.hchecks li { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, auto) minmax(0, 1fr); grid-template-columns: subgrid; gap: 6px 16px; align-items: baseline; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .hchecks li:last-child { border-bottom: 0; padding-bottom: 0; }
 .hchecks h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text); }
 .hchecks .badge { justify-self: start; }
 .hchecks p { margin: 0; color: var(--text2); font-size: var(--fs-md); line-height: 1.55; }
-@media (max-width: 760px) { .hchecks li { grid-template-columns: minmax(0, 1fr) auto; } .hchecks p { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .hchecks { grid-template-columns: minmax(0, 1fr); } .hchecks li { grid-template-columns: minmax(0, 1fr) auto; } .hchecks p { grid-column: 1 / -1; } }
 .detail-head { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
 .detail-head h2 { font-size: var(--fs-2xl); }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: var(--s4) 0; overflow-x: auto; }
@@ -887,13 +889,17 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .mx-vbar i { display: block; height: 100%; transform-origin: left; animation: grow 700ms var(--ease-out) both; }
 @keyframes grow { from { transform: scaleX(0); } }
 .mx-top { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 4px; font: 400 var(--fs-sm) var(--mono); min-height: 188px; }
-/* Room for the finished list (five rows and its summary line, which wraps on a phone), so the run never moves the page. */
-@media (max-width: 520px) { .mx-top { min-height: 204px; } }
+/* Room for the finished list (five rows and its summary line, which wraps on a phone), so the run never moves the page.
+   The summary needs about 425 to 430px to fit on one line, which the list has from about 526px up (at 521 to 525 it
+   wrapped below the 188px held for it); below 334px it takes three lines. Rows keep to one line down to 320px. */
+@media (max-width: 540px) { .mx-top { min-height: 204px; } }
+@media (max-width: 339px) { .mx-top { min-height: 220px; } }
 .mx-top li { display: grid; grid-template-columns: 1fr auto 40px; gap: 12px; padding: 6px 10px; border-radius: 4px; background: rgba(255,255,255,.03); color: var(--text2); animation: rise 400ms var(--ease-out) both; }
 .mx-top li:nth-child(2) { animation-delay: 60ms; } .mx-top li:nth-child(3) { animation-delay: 120ms; } .mx-top li:nth-child(4) { animation-delay: 180ms; } .mx-top li:nth-child(5) { animation-delay: 240ms; } .mx-top li:nth-child(6) { animation-delay: 300ms; }
 .mx-top li span:last-child { text-align: right; }
 .mx-top li.sum { grid-template-columns: 1fr; background: none; color: var(--muted); }
 .mx-top li.empty { grid-template-columns: 1fr; background: none; color: var(--faint); }
+@media (max-width: 359px) { .mx-top li:not(.sum, .empty) { grid-template-columns: 1fr auto 3ch; gap: 10px; } }
 .mx-seg { display: flex; flex-wrap: wrap; gap: 4px; }
 .mx-seg button { height: 28px; padding: 0 10px; border: 1px solid rgba(255,255,255,.16); border-radius: 3px; background: transparent; color: var(--muted); font: 500 var(--fs-xs) var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .mx-seg button:hover { color: #fff; border-color: rgba(159,215,255,.5); }
@@ -1748,6 +1754,10 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 /* Overview: hold the market panel's place before it fills, so the page below does not jump (layout shift was 0.27) */
 #quotes:empty { min-height: 133px; } #perf:empty { min-height: 122px; } #alloc:empty { min-height: 240px; } #assetDetail:empty { min-height: 314px; } #exposure:empty { min-height: 255px; } #glance:empty { min-height: 190px; }
 #mktNote:empty, #perfNote:empty, #asOf:empty { min-height: 1.45em; } #period:empty { min-height: 30px; min-width: 294px; }
+/* Overview and Backtest: the status beside the page title is filled in after the first paint. Below 1020px it no longer
+   fits beside the 78ch introduction, so it went from beside it (empty) to under it (filled) and pushed the page down
+   38px. In that range it now takes its own row from the start, where its empty height is already held. */
+@media (max-width: 1019px) { .page-head > .status { flex-basis: 100%; } }
 @media (max-width: 760px) { #perfNote:empty { min-height: 56px; } #mktNote { flex-basis: 100%; } }
 @media (max-width: 540px) { #mktNote:empty { min-height: 40px; } }
 @media (max-width: 760px) { #quotes:empty { min-height: 258px; } #perf:empty { min-height: 469px; } #alloc:empty { min-height: 436px; } #assetDetail:empty { min-height: 169px; } }
@@ -1778,6 +1788,12 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 #timeline .tl-key { display: none; }
 @container tl (width < 608px) { .tl-chart > .skel { height: 192px; } #timeline .tl-key { display: flex; } }
 @media (max-width: 860px) { #stratList:empty { min-height: 127px; } }
+/* On a computer the loaded list fills its card up to its own height (the 24 rows take 2,186px), so hold that height while
+   it loads, with faint rows. Before, the empty card left the footer in view on tall screens until the list pushed it away. */
+@media (min-width: 861px) {
+  #stratList:empty { height: min(calc(100vh - 96px), 2000px); background-image: linear-gradient(rgba(255,255,255,.06) 0 10px, transparent 10px), linear-gradient(rgba(255,255,255,.035) 0 8px, transparent 8px);
+    background-size: 52% 74px, 70% 74px; background-position: 16px 18px, 16px 38px; background-repeat: repeat-y; }
+}
 .metric.is-loading .m-meter { background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.05) 100%); background-size: 200% 100%; animation: m-load 1.4s ease-in-out infinite; }
 @keyframes m-load { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .metric.is-loading .m-meter { animation: none; } }
@@ -1931,6 +1947,9 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 /* Backtest: no layout shift while the page learns its data source. The status line and the version's fixed settings
    have their room kept, and the empty-state box is shown once its text is final instead of growing in place. */
 #btStatus:empty { min-height: 19px; }
+/* Evidence: the tests fill in after the first paint and always run several screens long. Hold a screen's height while
+   they load, so the footer is not shown in the middle of a tall screen and then pushed away. */
+#sections:has(> .skel:only-child) { min-height: 100vh; }
 #fixed:empty { min-height: 191px; }
 .bt-empty:not(.is-set) .bt-empty-in { visibility: hidden; }
 
