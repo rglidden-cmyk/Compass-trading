@@ -2283,3 +2283,13 @@ select { text-overflow: ellipsis; }
   .nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
   .hb.btnrow[aria-pressed="true"], .mx-hv-pause[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* ===== Backtest / Screening / Evidence / Report: plain-words glossaries and retry state ===== */
+.rd-gloss { border: 1px solid var(--line, #2a2f3a); border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: .85rem; }
+.rd-gloss summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.rd-gloss summary:focus-visible { outline: 2px solid var(--blue, #6cb4ee); outline-offset: 2px; }
+.rd-gloss dl { display: grid; grid-template-columns: minmax(8em, 12em) 1fr; gap: 6px 16px; margin: 8px 0 0; }
+.rd-gloss dt { font-weight: 600; }
+.rd-gloss dd { margin: 0; color: var(--muted, #9aa3b2); overflow-wrap: anywhere; }
+.field .small-note { display: block; margin-top: 4px; font-weight: 400; }
+@media (max-width: 40em) { .rd-gloss dl { grid-template-columns: 1fr; gap: 0; } .rd-gloss dd { margin-bottom: 8px; } }
