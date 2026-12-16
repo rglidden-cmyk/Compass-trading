@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-16 (later): four-agent polish pass
+
+- Four parallel agents, each in its own worktree: landing, Overview/Strategies, Backtest/Screening, algorithm review.
+  Changes are in `verify.css` (one labelled block per area), `backtest.html`, `ui/backtest.js`, `ui/verify-page.js`,
+  `risk.js` and `paper-book.js`. See the changelog for what users see.
+- **Withheld, owner's decision:** `clusterRules` in `quant31.js` never merges the last two clusters
+  (`while (cl.length > 2)`), so three funds at 0.95 correlation weigh 0.25/0.25/0.5. Fixing it changes champion
+  weights, so it is a `todo` test and challenger idea 1 in `docs/CHALLENGER_IDEAS.md`. Nothing was registered.
+- **Not done:** "No live prices" appears three times on Overview; the Strategies list's "Sharpe 0.52" has no label for
+  which test it comes from.
+
 ## 2026-12-16 (night): larger browser text, forced colours
 
 - **How this was found.** The four-size audit was clean (no console errors, no overflow, layout shift at most

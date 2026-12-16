@@ -2,6 +2,23 @@
 
 Notable changes, newest first.
 
+## 2026-12-16 (later)
+
+### Clearer Backtest and Screening, steadier Overview, a stronger landing hero
+
+- **Backtest no longer hangs if the calculation engine cannot start.** It now says so, says nothing was recorded, and
+  offers "Try again". Before, "Running…" stayed on screen forever.
+- **Plain-words guides.** Backtest has a collapsible "Reading these numbers in plain words" (Sharpe, CAGR, drawdown,
+  turnover, cost drag, in-sample vs out-of-sample); Screening has "What do these columns mean?". The cost field
+  explains basis points ("5 bps costs 5 cents on every $100 traded").
+- **Overview.** The asset detail card stays in view while you read the list, and the "needs N days" cards are readable (they were faint grey on a nearly invisible track).
+- **Strategies.** The Status card stays beside the long Methodology text on wide screens; list sub-lines are 12px.
+- **Landing.** The "50 ETFs / 17 versions / 1996–2026" strip is now three large serif figures, and the smallest
+  decorative labels (9 to 10px) are 11px with more contrast.
+- **Two calculation bugs fixed** (found by review, each with a test that failed first): the risk report returned NaN
+  when the benchmark was empty, and a missing price change could write NaN into a paper-record book. The champion's
+  results are unchanged.
+
 ## 2026-12-16
 
 ### The site works when the reader's browser text is set larger

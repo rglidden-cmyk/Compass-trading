@@ -2303,14 +2303,13 @@ select { text-overflow: ellipsis; }
 
 /* ======================================================================
    AREA: Overview, Strategies (Lab) and the shared page shell. Kept together so merges stay small.
-   1. Overview allocation shows every row beside the donut (no half-cut row in a scroll box) and the asset detail
-      stays in view while you read the list.
+   1. The Overview asset detail stays in view while you read the list. (The allocation keeps its short scroll box with
+      the fade cue: the page reserves its height while loading, and a test covers the cue.)
    2. "Needs N days" cards read as a waiting state, not as dead text: brighter label, a visible progress track, and
       12px supporting text instead of 11px.
    3. Lab: the status card stays beside the long methodology text; strategy list sub-lines are 12px.
    ====================================================================== */
 @media (min-width: 35.01em) {
-  .alloc-rows { max-height: none; }
   .g-main > #assetDetail { align-self: start; position: sticky; top: 68px; }
 }
 .metric .m-v.na { color: var(--text2); }
