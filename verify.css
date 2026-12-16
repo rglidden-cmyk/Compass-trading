@@ -2283,3 +2283,24 @@ select { text-overflow: ellipsis; }
   .nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
   .hb.btnrow[aria-pressed="true"], .mx-hv-pause[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* ======================================================================
+   AREA: Overview, Strategies (Lab) and the shared page shell. Kept together so merges stay small.
+   1. Overview allocation shows every row beside the donut (no half-cut row in a scroll box) and the asset detail
+      stays in view while you read the list.
+   2. "Needs N days" cards read as a waiting state, not as dead text: brighter label, a visible progress track, and
+      12px supporting text instead of 11px.
+   3. Lab: the status card stays beside the long methodology text; strategy list sub-lines are 12px.
+   ====================================================================== */
+@media (min-width: 35.01em) {
+  .alloc-rows { max-height: none; }
+  .g-main > #assetDetail { align-self: start; position: sticky; top: 68px; }
+}
+.metric .m-v.na { color: var(--text2); }
+.metric .m-meter { height: 4px; background: rgba(255,255,255,.14); }
+.metric .m-s { font-size: var(--fs-sm); }
+.strat-list .sub { font-size: var(--fs-sm); }
+@media (min-width: 53.76em) {
+  #panel-0.g-main > .card:nth-child(2) { align-self: start; position: sticky; top: 68px; }
+}
+@media (prefers-reduced-motion: reduce) { .g-main > #assetDetail { position: static; } }
