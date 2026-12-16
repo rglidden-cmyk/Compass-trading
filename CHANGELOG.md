@@ -2,6 +2,29 @@
 
 Notable changes, newest first.
 
+## 2026-12-16
+
+### The site works when the reader's browser text is set larger
+
+People who raise their browser's text size (or whose phone does) got a broken layout. Tested with the default text at
+24px and 32px (the normal size is 16px):
+
+- **Wide windows now switch layouts at the right time.** The page changed layout at fixed pixel widths, so large text
+  never triggered the narrow layout. At 24px text a 1280px window lost its "Check a trader" button and search, 623px
+  off the right edge. Every width breakpoint is now in `em`, so a window with large text gets the layout it would
+  have if it were narrower. At the normal text size nothing moves.
+- **Phones at large text no longer cut things off.** The Backtest form was 84px too wide, so its Run button was cut
+  off. The footers cut "Methodology" in half. Status badges on Evidence, Lab and Screening ("Insufficient
+  observations"), the Screening file name line and the landing page's values column ran past the edge. They now wrap
+  onto a second line, and the footer drops to one column when two do not fit. The Backtest form also no longer
+  overflows its card between 540 and 600px wide at the normal size.
+- **Windows High Contrast mode shows what is selected.** In forced-colours mode the browser removes background
+  tints, so the chosen period, the current strategy, the current page in the menu and the chosen tab all looked the
+  same as their neighbours, and every tab but the chosen one was underlined. The chosen option is now filled,
+  outlined or underlined in the system highlight colour.
+- Two new browser tests cover large text (no text runs past the screen edge on six pages at 24 and 32px) and forced
+  colours (the chosen option differs from the rest).
+
 ## 2026-12-15
 
 ### Pages hold still while they load, on big screens and in-between sizes
