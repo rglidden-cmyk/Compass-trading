@@ -4,6 +4,24 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-16 (night): larger browser text, forced colours
+
+- **How this was found.** The four-size audit was clean (no console errors, no overflow, layout shift at most
+  0.0008). Raising the browser's default text size (Chrome profile `default_font_size` 24 and 32, which also moves
+  em media queries; a CSS `font-size` override does not) broke the layout.
+- **Breakpoints (`verify.css`).** 123 width and height media queries converted from px to em (N/16, exact), so they
+  are identical at 16px text. `@container` queries are untouched.
+- **Larger-text block at the end of `verify.css`.** Form fields, key/value grids, segmented controls, badges and
+  chips can shrink and wrap. Rules that change a button's height or line height, the footer columns and the
+  landing zoo/top-five columns sit in `@media (max-width: 19.9em)`, so they never apply at 16px text (19.9em is
+  318px) and default-size boxes do not move. The old-vs-new default-size comparison now differs only where the old
+  layout overflowed: Backtest form 540 to 600px, a badge or code line that wrapped at 320px.
+- **Forced colours.** A `forced-colors: active` block restores the pressed, selected and current states using
+  `Highlight`, `HighlightText` and `Canvas`.
+- **Tests (`test/ui_pages.py`).** A large-text block (cut-off text detector over six pages at 24px, three at 32px,
+  header at 1280/24px, landing footer and lists) and a forced-colours block. Both fail on the old CSS.
+- **Left alone.** The landing night chart's small labels, the `.mx-tape` marquee and the stamp at 32px.
+
 ## 2026-12-15 (night): load shifts beyond the audit sizes, health-check columns, art framing 400–530px
 
 - **How these were found.** The four audit sizes were clean. Running the same audit at 1280, 1180, 900, 600, 480,

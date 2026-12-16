@@ -1220,6 +1220,77 @@ with sync_playwright() as p:
             assert all(r["p"] == r["h"] and r["br"] == rows[0]["br"] and r["card"] - r["br"] < 4 for r in rows), f"the health checks on a phone at {w}px: {rows}"
         hx.close()
 
+    # Larger text. A browser set to "large" or "very large" text (24 or 32px instead of 16) scales everything set in rem.
+    # The layout's breakpoints are in em, so they follow it: nothing may be pushed past the screen edge, where the page
+    # clips it. Each case runs in a real browser profile with that setting. Before, at 24px a 1280px window lost its
+    # "Check a backtest" button and the search box to the right of the screen, and on a 390px phone at 32px the whole
+    # Backtest form, its Run button, both footers' link columns and several badges ran off the edge.
+    import json, tempfile
+
+    def big_text(px):
+        d = tempfile.mkdtemp(prefix="big-text-"); os.makedirs(d + "/Default")
+        json.dump({"webkit": {"webprefs": {"default_font_size": px, "default_fixed_font_size": round(px * .8), "minimum_font_size": 0}}}, open(d + "/Default/Preferences", "w"))
+        return d
+
+    # text that ends past the screen edge or past the edge of a box that clips it, outside the places built to scroll
+    CUT = """(root) => { const out = [];
+      const scroller = (el) => { for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) { if (['auto', 'scroll'].includes(getComputedStyle(a).overflowX)) return true; } return false; };
+      const clip = (el, r) => { for (let a = el.parentElement; a; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if ((o === 'clip' || o === 'hidden') && r.right > a.getBoundingClientRect().right + 1) return a; } return null; };
+      for (const el of document.querySelectorAll(root.split(',').map((r) => r.trim() + ' *').join(','))) {
+        if (el.closest('svg, [hidden], script, style, pre, .visually-hidden, .mx-eras-stick, .mx-tape, .mx-mq-view')) continue;
+        const s = getComputedStyle(el); if (s.display === 'none' || s.visibility === 'hidden' || s.textOverflow === 'ellipsis') continue;
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        const g = document.createRange(); g.selectNodeContents(el); const r = g.getBoundingClientRect();
+        if (!r.width || !r.height || scroller(el)) continue;
+        if (r.right > innerWidth + 1 || clip(el, r)) out.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\\s+/)[0] : '') + ' "' + el.textContent.trim().slice(0, 24) + '"');
+      }
+      return [...new Set(out)].slice(0, 6); }"""
+
+    bx = p.chromium.launch_persistent_context(big_text(24), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": 1280, "height": 800})
+    bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
+    bp.goto(BASE + "/overview.html", wait_until="networkidle"); wait(bp, "window.__pageReady === true")
+    assert bp.evaluate("getComputedStyle(document.documentElement).fontSize") == "24px", "the test browser did not take the larger default text"
+    top = bp.evaluate("""[...document.querySelectorAll('#top .brand, #top .iconbtn, #top .status-chip, #top .cta-white')].filter((e) => e.offsetWidth).map((e) => [e.className || e.tagName, Math.round(e.getBoundingClientRect().right)])""")
+    assert top and all(r <= 1280 for _, r in top), f"the header runs past the right edge at 24px text on a 1280px window: {top}"
+    assert bp.evaluate("getComputedStyle(document.querySelector('#menuBtn')).display") != "none", "with 24px text a 1280px window has the menu layout, not the full header"
+    bx.close()
+    for px, w, pages in ((24, 390, ("/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html", "/report.html")), (32, 390, ("/backtest.html", "/lab.html", "/privacy.html"))):
+        bx = p.chromium.launch_persistent_context(big_text(px), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": w, "height": 844}, is_mobile=True, has_touch=True)
+        for pg in pages:
+            bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
+            bp.goto(BASE + pg, wait_until="networkidle"); wait(bp, "window.__pageReady === true || !!document.querySelector('#foot .footer-in')")
+            wait(bp, "!!document.querySelector('#foot .footer-in')", 10000)
+            cut = bp.evaluate(CUT, "main, #foot")
+            assert not cut, f"text runs off the screen on {pg} at {px}px default text on a {w}px phone: {cut}"
+            bp.close()
+        bx.close()
+    bx = p.chromium.launch_persistent_context(big_text(24), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
+    bp.goto(BASE + "/", wait_until="networkidle"); wait(bp, "window.__landingReady === true")
+    cut = bp.evaluate(CUT, ".mx-foot, #topList, #zoo")
+    assert not cut, f"text runs off the screen on the home page's footer, top five or zoo at 24px default text: {cut}"
+    bx.close()
+
+    # Forced colours (Windows High Contrast): the browser replaces every colour with the user's palette and drops
+    # shadows, so a current option shown only by a tint or a shadow looked like all the others. Each current option must
+    # now differ from its neighbours in something the palette keeps (fill, text colour, outline, underline).
+    fx = b.new_context(viewport={"width": 1280, "height": 900}, forced_colors="active", reduced_motion="reduce")
+    SIG = """(e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color, s.borderBottomColor, s.outlineStyle === 'none' ? '' : s.outlineWidth + s.outlineColor, s.textDecorationLine].join('|'); }"""
+    fp = fx.new_page(); fp.on("pageerror", lambda e: errors.append(str(e)))
+    fp.goto(BASE + "/overview.html", wait_until="networkidle"); wait(fp, "window.__pageReady === true")
+    on, off = fp.evaluate(SIG, fp.query_selector("#period button[aria-pressed=true]")), fp.evaluate(SIG, fp.query_selector("#period button[aria-pressed=false]"))
+    assert on != off, f"in forced colours the chosen period looks like the others: {on}"
+    cur, other = fp.evaluate(SIG, fp.query_selector("#top .nav a[aria-current=page]")), fp.evaluate(SIG, fp.query_selector("#top .nav a:not([aria-current])"))
+    assert cur != other, f"in forced colours the current page in the header looks like the others: {cur}"
+    fp.goto(BASE + "/lab.html", wait_until="networkidle"); wait(fp, "window.__pageReady === true")
+    wait(fp, "!!document.querySelector('.tabs button[aria-selected=true]') && !!document.querySelector('.strat-list button[aria-current=true]')")
+    on, off = fp.evaluate(SIG, fp.query_selector(".tabs button[aria-selected=true]")), fp.evaluate(SIG, fp.query_selector(".tabs button[aria-selected=false]"))
+    assert on != off, f"in forced colours the chosen tab looks like the others: {on}"
+    assert fp.evaluate("getComputedStyle(document.querySelector('.tabs button[aria-selected=false]')).borderBottomColor") == fp.evaluate("getComputedStyle(document.body).backgroundColor"), "in forced colours the tabs that are not chosen should not be underlined"
+    row, rest = fp.evaluate(SIG, fp.query_selector(".strat-list button[aria-current=true]")), fp.evaluate(SIG, fp.query_selector(".strat-list button:not([aria-current=true])"))
+    assert row != rest and row.split("|")[3], f"in forced colours the chosen strategy in the list is not outlined: {row} vs {rest}"
+    fx.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()
