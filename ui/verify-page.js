@@ -413,6 +413,15 @@ function batchHtml(res) {
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n" data-sort="total">Total return</th><th class="n" data-sort="sharpe">Sharpe</th><th class="n" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n" data-sort="sortino">Sortino</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="pf">Profit factor</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-tl" data-sort="acct">Account</th><th class="n c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}
   </tbody></table></div>
+  <details class="rd-gloss"><summary>What do these columns mean?</summary><dl>
+    <dt>Verdict</dt><dd>Compass's plain call on the strategy: passes, promising, unproven, under-performing or likely overfit.</dd>
+    <dt>Score</dt><dd>A 0 to 100 skill score. Higher means more of the result looks like skill rather than luck.</dd>
+    <dt>Your rules</dt><dd>Whether the strategy met the limits you set above. "Likely overfit +2" means the first flag plus two more.</dd>
+    <dt>Luck-adj. Sharpe</dt><dd>Sharpe (return for the risk taken) after shrinking it for how many versions were tried. Trying many versions makes a lucky one look good, so this number is the fairer one.</dd>
+    <dt>Max DD</dt><dd>Maximum drawdown: the biggest fall from a high point to a later low.</dd>
+    <dt>Profit factor</dt><dd>Total winnings divided by total losses. Above 1 means winners outweighed losers.</dd>
+    <dt>Challenge</dt><dd>How often resampled histories of this strategy would have passed a typical prop-firm challenge. A simulation, not a promise.</dd>
+  </dl></details>
   <div id="batchDetail"></div>`;
 }
 async function screenMany(items, source) {
