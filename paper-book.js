@@ -24,7 +24,7 @@ export function bookDay(prev, weights, { move = () => null, cashMove = null, yea
   if (prev) {
     const held = prev.weights || {};
     let gross = 0;
-    for (const [sym, w] of Object.entries(held)) { const m = move(sym); if (w && m != null) ret += w * m; gross += w; }
+    for (const [sym, w] of Object.entries(held)) { const m = move(sym); if (w && Number.isFinite(m)) ret += w * m; gross += w; }
     if (gross > 1) ret -= (gross - 1) * financing * years;
     else if (cashMove != null) ret += (1 - gross) * cashMove;
     let traded = 0;

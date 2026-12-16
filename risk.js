@@ -50,13 +50,14 @@ export function expectedShortfall(r, a = 0.95) {
 /** Benchmark-relative measures on aligned daily returns. */
 export function relative(r, b) {
   const n = Math.min(r.length, b.length);
-  const rr = r.slice(-n), bb = b.slice(-n);
+  const rr = n ? r.slice(-n) : [], bb = n ? b.slice(-n) : []; // slice(-0) would keep everything
   const active = rr.map((x, i) => x - bb[i]);
   const te = annVol(active);
   const up = rr.filter((_, i) => bb[i] > 0), upB = bb.filter((x) => x > 0);
   const dn = rr.filter((_, i) => bb[i] < 0), dnB = bb.filter((x) => x < 0);
   const vb = sd(bb) ** 2;
-  const cov = n > 1 ? rr.reduce((a, x, i) => a + (x - mean(rr)) * (bb[i] - mean(bb)), 0) / (n - 1) : 0;
+  const mr = mean(rr), mb = mean(bb);
+  const cov = n > 1 ? rr.reduce((a, x, i) => a + (x - mr) * (bb[i] - mb), 0) / (n - 1) : 0;
   const beta = vb > 0 ? cov / vb : null;
   return {
     trackingError: te,
