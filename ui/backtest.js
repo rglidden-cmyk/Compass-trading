@@ -30,7 +30,7 @@ $('#vSel').addEventListener('change', showFixed); showFixed();
 // ---------- worker ----------
 let worker = null, seq = 0; const waiting = new Map();
 function run(msg) {
-  if (!worker) { worker = new Worker(new URL('./backtest.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); e.data.ok ? w.resolve(e.data.out) : w.reject(new Error(e.data.error)); }; }
+  if (!worker) { worker = new Worker(new URL('./backtest.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); e.data.ok ? w.resolve(e.data.out) : w.reject(new Error(e.data.error)); }; worker.onerror = () => { const dead = [...waiting.values()]; waiting.clear(); worker = null; dead.forEach((w) => w.reject(new Error('The calculation engine could not start in this browser.'))); }; }
   return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); worker.postMessage({ id, ...msg }); });
 }
 
@@ -124,7 +124,7 @@ $('#cfg').addEventListener('submit', async (e) => {
     const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);
     const res = await run({ series, opt, bench, cash });
     await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 }, before);
-  } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p></div></div>`; }
+  } catch (err) { $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p><p class="small-note">Nothing was recorded. Check your connection, then try again; the numbers on this page are never filled in with made-up data.</p><button type="button" class="btn" id="btRetry">Try again</button></div></div>`; $('#btRetry')?.addEventListener('click', () => $('#cfg').requestSubmit()); $('#btRetry')?.focus(); }
   if ($('#out').classList.contains('rerun')) {
     $('#out').classList.remove('rerun'); $('#out').removeAttribute('aria-busy');
     if (!reduced()) [...$('#out').children].forEach((c) => c.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })); // back up from dimmed
@@ -195,6 +195,14 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
       <div class="metric"><div class="m-l">Turnover / year</div><div class="m-v">${num(totalTurn / years, 1)}×</div><div class="m-s">engine <b>${num(res.turnoverPerYear, 1)}×</b></div></div>
       <div class="metric"><div class="m-l">Cost drag / year</div><div class="m-v">${pct(costDrag, 2)}</div><div class="m-s">at <b>${num(costBps, 1)} bps</b></div></div>
     </div>
+    <details class="rd-gloss" id="btGloss"><summary>Reading these numbers in plain words</summary><dl>
+      <dt>Sharpe</dt><dd>Return for each unit of risk. Higher is better; above 1 is good, below 0.5 is weak.</dd>
+      <dt>CAGR</dt><dd>Average yearly growth, as if the gain arrived smoothly each year.</dd>
+      <dt>Worst drawdown</dt><dd>The biggest fall from a high point to a later low. It shows the worst stretch an investor sat through.</dd>
+      <dt>Turnover / year</dt><dd>How much of the book is traded in a year. 6x means the whole book changed hands about six times.</dd>
+      <dt>Cost drag / year</dt><dd>Yearly return lost to trading costs. 1 bps (basis point) is 0.01%.</dd>
+      <dt>In-sample / out-of-sample</dt><dd>The first 70% of dates, where settings were chosen, and the last 30%, which they never saw. Trust the out-of-sample column more.</dd>
+    </dl></details>
     <div class="card"><div class="card-h"><h2>Performance by segment</h2><div class="tools"><span class="split-steps"><span>In-sample</span><span>Out-of-sample</span><span class="muted">Cross-market: Evidence</span><span class="muted">Forward: paper record</span></span></div></div>
       <div class="card-b flush"><table class="cardtable" id="segTable"><thead><tr><th scope="col"></th><th class="n" scope="col">In-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Out-of-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Full period</th><th class="n" scope="col">${esc(bname)}</th></tr></thead><tbody>
       <tr><td class="muted">Dates</td><td class="n mono" colspan="2">${esc(dates[0])} → ${esc(dates[split])}</td><td class="n mono" colspan="2">${esc(dates[split])} → ${esc(dates.at(-1))}</td><td class="n mono" colspan="2">${S.full?.n ?? 0} days</td></tr>
