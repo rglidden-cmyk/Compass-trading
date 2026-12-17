@@ -2,6 +2,25 @@
 
 Notable changes, newest first.
 
+## 2026-12-17
+
+### Clearer Evidence, a less templated landing page, and one honest "no live prices"
+
+- **Evidence.** A collapsible "New to these terms?" guide explains Sharpe ratio, worst drawdown, volatility, holdout,
+  backcast, tries, luck-adjusted, p-value, bps and the paper record in plain words. The wide tables on a phone now
+  scroll sideways inside their card with an edge fade, and can be reached with the keyboard.
+- **Overview.** "No live prices" is said once in full in the Market panel; the header chip stays as the status light, and
+  the page header says "Paper record to <date>". Navigation, header and footer links have clearer focus rings and a
+  small press state (off under reduced motion).
+- **Strategies.** The Sharpe number in the list now says where it comes from: the cross-market check on 25
+  never-used funds, one run. It is not the holdout and not the paper record.
+- **Landing.** The three identical record cards now have a lead result (Holdout 1.28 is the big one); the benchmark
+  cards are a ruled strip instead of boxes; the closing link points to the repository, not its issue list; the
+  "( Set a heading )" label reads "( Check before you sail )"; the phone hint says "Swipe the strip".
+- **404 page** now carries the same strict content-security policy as the other pages.
+- **Tests and docs.** New browser tests cover the Backtest retry state, both plain-words guides, the bps note and the
+  hero strip. The README test count and one dead command in the playbook are corrected.
+
 ## 2026-12-16 (later)
 
 ### Clearer Backtest and Screening, steadier Overview, a stronger landing hero
