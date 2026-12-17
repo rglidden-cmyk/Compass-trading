@@ -16,7 +16,7 @@ function list(active) {
     return `<div class="group-label">${label}</div><ul class="strat-list">${items.map((s) => { const st = statusOf(s, { paper: rec.paper }); const cc = rec.crosscheck?.results?.[s.id];
       // Name, then what it does, then a foot with its status and its Sharpe: the name has the row to itself (beside the
       // badge it wrapped in 6 of 24 rows), and the Sharpe values line up at the right edge instead of starting a line.
-      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="sub">${esc(s.short)}</span><span class="foot"><span class="badge ${st.tone}">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span>${cc ? `<span class="shp" title="Cross-market Sharpe ratio">Sharpe ${num(cc.sharpe)}</span>` : ''}</span></button></li>`; }).join('')}</ul>`;
+      return `<li><button type="button" data-id="${s.id}" aria-current="${s.id === active}"><span class="nm">${esc(s.name)}</span><span class="sub">${esc(s.short)}</span><span class="foot"><span class="badge ${st.tone}">${esc(st.key === 'insufficient' ? 'Insufficient obs.' : st.label)}</span>${cc ? `<span class="shp" title="Sharpe ratio from the cross-market check on funds the strategy was never tuned on (see Evidence on this page). Not the holdout or the paper record.">Sharpe ${num(cc.sharpe)}</span>` : ''}</span></button></li>`; }).join('')}</ul>`;
   }).join('');
 }
 

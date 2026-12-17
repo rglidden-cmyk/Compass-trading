@@ -2330,3 +2330,11 @@ select { text-overflow: ellipsis; }
 .rd-gloss dd { margin: 0; color: var(--muted, #9aa3b2); overflow-wrap: anywhere; }
 .field .small-note { display: block; margin-top: 4px; font-weight: 400; }
 @media (max-width: 40em) { .rd-gloss dl { grid-template-columns: 1fr; gap: 0; } .rd-gloss dd { margin-bottom: 8px; } }
+
+/* AREA: Overview/Strategies/shell pass 2 */
+.legend .shp-key { color: var(--muted); font-size: var(--fs-xs); }
+.nav a:focus-visible, .brand:focus-visible, .cta-white:focus-visible, .iconbtn:focus-visible, button.status-chip:focus-visible, #stratList button:focus-visible { outline: 2px solid var(--peach, #f0b48a); outline-offset: 2px; }
+.nav a:active, .iconbtn:active, .cta-white:active { transform: translateY(1px); }
+.footer a:focus-visible { outline: 2px solid var(--peach, #f0b48a); outline-offset: 2px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .nav a:active, .iconbtn:active, .cta-white:active { transform: none; } }
+html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active { transform: none; }
