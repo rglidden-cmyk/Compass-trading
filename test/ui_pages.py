@@ -238,6 +238,27 @@ with sync_playwright() as p:
     heat = page.evaluate("(() => { const t = document.querySelector('table.heat'); return t.scrollWidth - t.parentElement.clientWidth; })()")
     assert heat <= 1, f"monthly returns table is {heat}px wider than its card at 1024px"
     page.set_viewport_size({"width": 1440, "height": 900})
+    # The glossary under the metrics and the bps explanation beside the cost field (plain words for the numbers).
+    gl = page.evaluate("""(() => { const d = document.querySelector('#out details.rd-gloss#btGloss'); return d && { open: d.open, summary: d.querySelector('summary').textContent,
+      terms: [...d.querySelectorAll('dt')].map((t) => t.textContent), text: d.textContent }; })()""")
+    assert gl and gl["summary"] == "Reading these numbers in plain words" and not gl["open"], f"backtest glossary missing or open by default: {gl}"
+    assert gl["terms"] == ["Sharpe", "CAGR", "Worst drawdown", "Turnover / year", "Cost drag / year", "In-sample / out-of-sample"], gl["terms"]
+    assert "1 bps (basis point) is 0.01%" in gl["text"], "the glossary should define a basis point"
+    page.click("#btGloss summary"); assert page.evaluate("document.querySelector('#btGloss').open") and page.is_visible("#btGloss dd"), "the glossary should open on click"
+    assert page.get_attribute("input[name=cost]", "aria-describedby") == "bpsNote" and "5 cents on every $100" in page.inner_text("#bpsNote"), "the cost field should explain bps"
+
+    # If the calculation worker cannot load, the run says so and offers Try again, which works once the file is back.
+    wp = b.new_page(viewport={"width": 1280, "height": 900}); wp.on("pageerror", lambda e: errors.append(str(e)))
+    wp.route("**/ui/backtest.worker.js", lambda r: r.abort())
+    wp.goto(BASE + "/backtest.html?v=champion", wait_until="networkidle"); wait(wp, "window.__pageReady === true")
+    wp.click("#emptyRun"); wp.wait_for_selector("#btRetry", timeout=30000)
+    wt = " ".join(wp.inner_text("#out").split())
+    assert "The backtest could not run" in wt and "calculation engine could not start" in wt, f"a blocked worker should be explained: {wt[:200]}"
+    assert wp.is_enabled("#runBtn") and wp.inner_text("#runBtn") != "Running…", "the run button should come back after a failed start"
+    wp.unroute("**/ui/backtest.worker.js")
+    wp.click("#btRetry"); wp.wait_for_selector("#cEq svg", timeout=60000)
+    assert not wp.query_selector("#btRetry"), "a successful retry should replace the error"
+    wp.close()
 
     # Screening report: a growth-and-drawdown chart drawn from the checked returns, with the holdout shaded and a hover readout.
     page.goto(BASE + "/screen.html", wait_until="networkidle")
@@ -247,6 +268,13 @@ with sync_playwright() as p:
     page.query_selector("#result1 .growth svg").scroll_into_view_if_needed(); page.wait_for_timeout(300)
     bb = page.query_selector("#result1 .growth svg").bounding_box(); page.mouse.move(bb["x"] + bb["width"] * 0.5, bb["y"] + bb["height"] * 0.3); page.wait_for_timeout(200)
     assert "Strategy" in page.inner_text("#result1 .g-read"), "hovering the growth chart should read out values"
+
+    # Landing hero proof strip: three figures taken from the published records, not typed in.
+    page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
+    wait(page, "document.querySelectorAll('#live b').length === 3", 5000)
+    live = page.evaluate("[...document.querySelectorAll('#live b')].map((e) => e.textContent)")
+    assert live[0].endswith(" ETFs") and live[1].endswith(" versions") and "\u2013" in live[2], f"hero proof strip: {live}"
+    assert page.text_content("#live span") == "Tested on" and len(page.query_selector_all("#live i[aria-hidden=true]")) == 2, "the proof strip is a label, three figures and two decorative dividers"
 
     # Phone: every page fits without horizontal scrolling; the menu opens.
     page.close()
@@ -828,6 +856,10 @@ with sync_playwright() as p:
     assert sorted(ids) == ["forty", "steady"], f"two date,strategy,benchmark files should screen as two strategies: {len(ids)} rows {ids[:4]}"
     ids, t = drop_many([csv("steady.csv", ex1), xlsx])
     assert ids == ["steady"] and "Left out 1 file" in t and "book.xlsx" in t, f"a workbook among the files should be named and left out: {ids} {t[:160]}"
+    gloss = sp.evaluate("""(() => { const d = document.querySelector('#result2 details.rd-gloss'); return d && { open: d.open, summary: d.querySelector('summary').textContent, terms: [...d.querySelectorAll('dt')].map((t) => t.textContent) }; })()""")
+    assert gloss and gloss["summary"] == "What do these columns mean?" and not gloss["open"], f"Screening's column guide is missing or open: {gloss}"
+    assert gloss["terms"] == ["Verdict", "Score", "Your rules", "Luck-adj. Sharpe", "Max DD", "Profit factor", "Challenge"], gloss["terms"]
+    sp.click("#result2 details.rd-gloss summary"); assert sp.is_visible("#result2 details.rd-gloss dd"), "the column guide should open on click"
     sp.close()
     # With the site's Reduce motion switch on, Screening's outcome cloud is drawn once and holds still (the page checked
     # only the system setting, so the cloud kept turning).
