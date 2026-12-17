@@ -1323,6 +1323,22 @@ with sync_playwright() as p:
     assert row != rest and row.split("|")[3], f"in forced colours the chosen strategy in the list is not outlined: {row} vs {rest}"
     fx.close()
 
+    # The search palette finds the plain-words guide (searching "sharpe" used to list only pages and results), and
+    # following the link opens the guide as well as scrolling to it.
+    pq = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"); pp = pq.new_page(); pp.on("pageerror", lambda e: errors.append(str(e)))
+    pp.goto(BASE + "/overview.html", wait_until="networkidle"); wait(pp, "window.__pageReady === true")
+    pp.keyboard.press("Control+k"); pp.wait_for_selector("#palQ:visible"); pp.fill("#palQ", "glossary"); pp.wait_for_timeout(200)
+    assert "Terms in plain words" in pp.evaluate("document.querySelector('#palList')?.innerText || ''"), "the search palette should offer the plain-words guide"
+    pp.keyboard.press("Enter"); pp.wait_for_url("**/evidence.html#evGloss"); wait(pp, "document.getElementById('evGloss')?.open === true")
+    pq.close()
+    # Overview on a phone holds still while it loads: the market note is one line and reserves one line, not two.
+    ps = b.new_context(viewport={"width": 390, "height": 844}); sp = ps.new_page(); sp.on("pageerror", lambda e: errors.append(str(e)))
+    sp.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+    sp.goto(BASE + "/overview.html", wait_until="networkidle"); sp.wait_for_timeout(1200)
+    cls = sp.evaluate("window.__cls")
+    assert cls < 0.005, f"Overview at 390px shifts while loading (layout shift {cls:.4f})"
+    ps.close()
+
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

@@ -290,7 +290,10 @@ if (rec.shortcuts?.variants?.length) {
     svg.outerHTML = scSvg(a);
   }, 150); });
 }
-if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+// A link to the plain-words guide (from the search palette) opens it as well as scrolling to it.
+function toHash() { const el = location.hash && document.getElementById(location.hash.slice(1)); if (!el) return; if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView(); }
+toHash();
+addEventListener('hashchange', toHash);
 window.__pageReady = true;
 
 // A table wider than its card scrolls sideways: make it reachable and announced for keyboard and screen-reader users.
