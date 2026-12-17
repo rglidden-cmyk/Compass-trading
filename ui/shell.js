@@ -135,6 +135,7 @@ async function commandList() {
     { group: 'Reports', label: 'Backcast 1996–2018', hint: 'Evidence', href: '/evidence.html#backcast', keys: 'drawdown crash 2000 2008 dot-com financial crisis sharpe' },
     { group: 'Reports', label: 'Cross-market check', hint: 'Evidence', href: '/evidence.html#crosscheck', keys: 'sharpe ratio by version universe etf funds never used' },
     { group: 'Reports', label: 'Strategy zoo', hint: 'Evidence', href: '/evidence.html#zoo', keys: 'textbook rules luck deflated sharpe trials' },
+    { group: 'Reports', label: 'Terms in plain words', hint: 'Evidence', href: '/evidence.html#evGloss', keys: 'glossary meaning explain what is sharpe drawdown volatility holdout backcast tries luck p-value bps paper record' },
     { group: 'Reports', label: 'Forward paper record', hint: 'Evidence', href: '/evidence.html#paper', keys: 'live daily paper trading hash chain' },
     ...syms.map((x) => ({ group: 'Instruments', label: x, hint: rec.universe?.symbols?.includes(x) ? 'Research universe: settings were chosen here' : 'Cross-market universe: never used for anything else', href: '/evidence.html#crosscheck' })),
     ...[['Methodology', 'docs/VERIFY_METHOD.md'], ['Quant methodology', 'docs/engineering/QUANT_METHODOLOGY.md'], ['Literature map', 'docs/research/LITERATURE.md'], ['Roadmap', 'docs/research/ROADMAP.md'], ['Setup and data keys', 'SETUP.md'], ['API reference', 'docs/api/openapi.yaml']].map(([l, p]) => ({ group: 'Documentation', label: l, hint: 'GitHub', href: gh + p })),

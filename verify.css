@@ -1776,7 +1776,7 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
    38px. In that range it now takes its own row from the start, where its empty height is already held. */
 @media (max-width: 63.6875em) { .page-head > .status { flex-basis: 100%; } }
 @media (max-width: 47.5em) { #perfNote:empty { min-height: 56px; } #mktNote { flex-basis: 100%; } }
-@media (max-width: 33.75em) { #mktNote:empty { min-height: 40px; } }
+/* the note is one line now ("Ten reference funds. Explained below."); it was two lines when it held the long no-prices sentence */
 @media (max-width: 47.5em) { #quotes:empty { min-height: 258px; } #perf:empty { min-height: 469px; } #alloc:empty { min-height: 436px; } #assetDetail:empty { min-height: 169px; } }
 /* Screen 30, while it runs: placeholder rows shaped like the result, and a bar that sweeps */
 .mx-top li.ph { min-height: 29px; }

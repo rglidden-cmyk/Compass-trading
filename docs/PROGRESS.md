@@ -4,6 +4,20 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-17 (night): palette entry, Overview shift regression
+
+- **Audit:** 10 pages x 4 sizes, scrolled in viewport steps: no console errors, no overflow, no text under 11px.
+  One regression: Overview at 390px shifted 0.0107 (`#quotes` and `#perfSec` moved up 18px). Cause: the earlier
+  change to `#mktNote`'s text made it one line while `@media (max-width: 33.75em)` still reserved two (40px).
+  Removed that reservation; shift is 0 at 390 and 360.
+- **Palette (`ui/shell.js`, `ui/evidence.js`):** "Terms in plain words" links to `/evidence.html#evGloss`; Evidence
+  opens a `<details>` target on load and on `hashchange`.
+- **Tests (`test/ui_pages.py`):** palette finds the guide and the link opens it (fails on the old code with a
+  navigation timeout); Overview 390px layout shift under 0.005.
+- **Known gap:** if market data is ever connected, `#mktNote` holds a two-line sentence on phones and will shift
+  by about 18px; the site has no live prices today.
+- **Left for later:** landing page 515 ms long task; the `clusterRules` decision (needs "yes, add challengers").
+
 ## 2026-12-17: second four-agent pass (Evidence, landing, Overview/Strategies, tests)
 
 - Areas: Evidence/Report/legal, landing pass 2, Overview/Strategies/shell, tests/performance/docs. Each agent had its own
@@ -979,9 +993,9 @@ agent environment because `axe-core` is not installed and package installs are b
 - Resumed the paused work, fixed its last failing test, committed and pushed (`427ff98`): evidence report v2
   (weekly/monthly, minimum backtest length, holdout needed, factor-adjusted alpha, share links, research-log
   records) and the full product-metrics set.
-- Phase 0: repository audit and capability matrix ([SYSTEM_AUDIT.md](SYSTEM_AUDIT.md)); architecture mapping
-  ([MASTER_ARCHITECTURE.md](MASTER_ARCHITECTURE.md)); plan ([IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md));
-  decisions ([TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md)); limitations ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
+- Phase 0: repository audit and capability matrix (`SYSTEM_AUDIT.md` (file no longer in the repo)); architecture mapping
+  (`MASTER_ARCHITECTURE.md` (file no longer in the repo)); plan (`IMPLEMENTATION_PLAN.md` (file no longer in the repo));
+  decisions (`TECHNICAL_DECISIONS.md` (file no longer in the repo)); limitations (`KNOWN_LIMITATIONS.md` (file no longer in the repo)).
 - Phase 1 foundations, all connected to real data flows:
   - `ingestion/providers.js`: provider registry (Alpaca, SEC EDGAR, FRED, Anthropic, demo) with coverage, auth,
     rate limits, licence; `guarded()` health tracking, error classification and circuit breaker, wired into every
@@ -996,8 +1010,8 @@ agent environment because `axe-core` is not installed and package installs are b
     and a **Founder metrics** tab (product dashboard from `/api/event`).
   - `audit.js`: Altman Z'' and Beneish M-score screens from SEC XBRL, shown in **FA** with inputs and a
     "not evidence of wrongdoing" note. New XBRL concepts added to `api/fundamentals.js`.
-- Docs for the YC master prompt (document 7): [STARTUP_MASTER_PLAN.md](STARTUP_MASTER_PLAN.md),
-  [INITIAL_MARKET_SELECTION.md](INITIAL_MARKET_SELECTION.md), competitor profiles for Finviz, Bloomberg, Koyfin.
+- Docs for the YC master prompt (document 7): `STARTUP_MASTER_PLAN.md` (file no longer in the repo),
+  `INITIAL_MARKET_SELECTION.md` (file no longer in the repo), competitor profiles for Finviz, Bloomberg, Koyfin.
 
 **Files changed:** `ingestion/*` (new), `api/system.js` (new), `audit.js` (new), `ui/system-view.js` (new),
 `api/_lib.js`, `api/ask.js`, `api/fundamentals.js`, `api/filings.js`, `api/macro.js`, `fetchcache.js`, `ui/data.js`,

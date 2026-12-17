@@ -2,6 +2,20 @@
 
 Notable changes, newest first.
 
+## 2026-12-17 (night)
+
+### Search finds the plain-words guide; Overview holds still on phones again
+
+- **Search.** Pressing Ctrl+K (or tapping the search icon) and typing "glossary", "meaning" or a term such as "drawdown"
+  now offers "Terms in plain words". It opens the Evidence page with the guide already open. Before, the guide was only
+  reachable by scrolling to it.
+- **Overview on a phone.** The market note under "Market overview" became one line after yesterday's wording change,
+  but the page still reserved two lines for it, so the cards below jumped up by 18px as the page loaded (layout shift
+  0.011). It now reserves one line, and the shift is 0.
+- **History notes.** Seven dead file links in the old progress log are now plain names marked as no longer in the
+  repository.
+- Two new browser tests cover the search entry and the Overview shift.
+
 ## 2026-12-17
 
 ### Clearer Evidence, a less templated landing page, and one honest "no live prices"
