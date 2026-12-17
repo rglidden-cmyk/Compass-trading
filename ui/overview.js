@@ -28,7 +28,7 @@ async function quotes() {
   const list = ['SPY', 'QQQ', 'IWM', 'TLT', 'GLD', 'EFA', 'EEM', 'IEF', 'DBC', 'UUP'];
   let snaps = {};
   if (ms.connected) { const q = await getJSON(`/api/market?fn=snapshots&symbols=${list.join(',')}`); if (q && !q.demo) for (const s of q.snapshots) snaps[s.symbol] = s; }
-  $('#mktNote').textContent = ms.connected ? `Latest available prices from ${ms.provider}. Daily change is against the previous close.` : 'This site has no live prices, so none are shown rather than invented ones.';
+  $('#mktNote').textContent = ms.connected ? `Latest available prices from ${ms.provider}. Daily change is against the previous close.` : 'Ten reference funds. Explained below.';
   if (!ms.connected) {
     // One honest panel instead of ten empty tiles: what would be here, and how to switch it on.
     $('#quotes').classList.add('off');
@@ -171,7 +171,7 @@ function glance() {
   $('#glance').innerHTML = `<table class="cardtable"><thead><tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col">Result</th><th scope="col">Reading</th></tr></thead><tbody>${rows.map(([t, d, r, b, era, h]) => `<tr><td><span class="era ${era}" style="margin-right:8px">${era === 'fwd' ? 'Fwd' : 'Hist'}</span><a href="/evidence.html${h}">${t}</a></td><td class="mono">${esc(d)}</td><td class="mono">${r}</td><td>${b}</td></tr>`).join('')}</tbody></table>`;
 }
 
-$('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> ${ms.connected ? `Market data ${esc(ms.provider)}` : 'No live prices'} · paper record ${esc(E.at(-1)?.date || '—')}`;
+$('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> ${ms.connected ? `Market data ${esc(ms.provider)} · paper record` : 'Paper record to'} ${esc(E.at(-1)?.date || '—')}`;
 quotes(); perf('MAX'); allocation(); glance();
 { const lag = paperLagNotice(rec.paper); if (lag) $('#perfNote').insertAdjacentHTML('afterend', `<div id="paperLag" style="margin-top:12px">${lag}</div>`); }
 // The cards below waited (hidden) for the record, so the note and any notice above them could not push them down.

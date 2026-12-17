@@ -4,6 +4,21 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-17: second four-agent pass (Evidence, landing, Overview/Strategies, tests)
+
+- Areas: Evidence/Report/legal, landing pass 2, Overview/Strategies/shell, tests/performance/docs. Each agent had its own
+  worktree and one labelled block at the end of `verify.css`; conflicts at merge were only those appended blocks.
+- **Sharpe in the Strategies list** = `rec.crosscheck` (25 never-used funds, one run), confirmed in `lab.js` and
+  `ui/catalog.js`; it is neither the holdout nor the paper record.
+- **"50 ETFs"** on the landing page = 25 in `research/universe.json` + 25 in the cross-market check, no overlap.
+- **Performance (390px, 4x CPU throttle):** 174 to 243 KB and 20 to 32 requests per page, first contentful paint
+  196 to 312 ms. The landing page has one 515 ms long task in its own script; not changed (touching it risks the
+  animation).
+- **Left for later:** `docs/PROGRESS.md` links 7 files that do not exist (SYSTEM_AUDIT.md, MASTER_ARCHITECTURE.md and
+  others). The search palette, menu and header at large text were not re-audited. `clusterRules` is still withheld
+  (see the 2026-12-16 entry); no challenger was registered.
+- **Worktrees need `node_modules`** (or `npm ci`) before `npm run test:ui` can run the accessibility suite.
+
 ## 2026-12-16 (later): four-agent polish pass
 
 - Four parallel agents, each in its own worktree: landing, Overview/Strategies, Backtest/Screening, algorithm review.

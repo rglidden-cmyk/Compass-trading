@@ -173,7 +173,7 @@ written down, so the work isn't lost.
 npm run league                                  # Quant v3 vs 10 rivals, 10 ETFs
 npm run league -- --challenger quantEnsemble31  # a new version as challenger
 npm run league -- SPY QQQ TLT GLD --cost 10     # custom symbols, doubled costs
-npm run bench                                   # every strategy on one symbol
+npm run zoo                                     # every built-in strategy, judged by Compass Verify
 npm run research                                # full dated report (after Phase 3 of the super prompt)
 npm run evidence -- returns.csv --trials 12     # evidence report on any returns file
 ```
