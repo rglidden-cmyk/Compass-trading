@@ -2339,3 +2339,25 @@ select { text-overflow: ellipsis; }
 .rd-gloss#evGloss dd { color: var(--text2); }
 #sections .tablewrap.scrolls { background: linear-gradient(90deg, var(--surface) 30%, transparent) left / 28px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, transparent) right / 28px 100% no-repeat local, linear-gradient(90deg, rgba(0,0,0,.45), transparent) left / 14px 100% no-repeat scroll, linear-gradient(270deg, rgba(0,0,0,.45), transparent) right / 14px 100% no-repeat scroll, var(--surface); }
 #sections .tablewrap:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ===== AREA: Landing pass 2 =====
+   Our-own-record stats: the first result leads at a larger scale, the benchmark figures become a ruled strip
+   instead of a second row of identical cards. Closing section gets a second way out. Touch wording for the strip. */
+.mx-eras-hint .hn { display: none; }
+@media (max-width: 47.5em) { .mx-eras-hint .hw { display: none; } .mx-eras-hint .hn { display: inline; } }
+@media (min-width: 56.25em) {
+  .mx-cases { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .mx-cases .mx-case:first-child { padding: 36px 34px; }
+  .mx-cases .mx-case:first-child .v { font-size: clamp(4.5rem, 8.2vw, 7.5rem); margin-top: 30px; }
+  .mx-cases .mx-case:not(:first-child) .v { font-size: clamp(2.75rem, 4.6vw, 4rem); }
+}
+.mx-bench { gap: 0; border-block: 1px solid rgba(255,255,255,.14); }
+.mx-bench .mx-case { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 30px 28px; }
+.mx-bench .mx-case + .mx-case { border-left: 1px solid rgba(255,255,255,.12); }
+.mx-bench .mx-case:first-child { padding-left: 0; }
+@media (max-width: 56.25em) {
+  .mx-bench .mx-case, .mx-bench .mx-case:first-child { padding: 26px 0; }
+  .mx-bench .mx-case + .mx-case { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); }
+}
+.mx-final .mx-cta .mx-btn.ghost { background: transparent; }
+/* ===== end AREA: Landing pass 2 ===== */
