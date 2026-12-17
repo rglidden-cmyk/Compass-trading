@@ -39,6 +39,17 @@
       </div>
       <div class="legend" aria-label="Legend"><span><span class="era hist">Historical</span> backtest, judged once</span><span><span class="era fwd">Forward</span> live paper record</span></div>
     </div>
+    <details class="rd-gloss" id="evGloss"><summary>New to these terms? Plain-words guide</summary><dl>
+      <dt>Sharpe ratio</dt><dd>Return earned for each unit of ups and downs taken. Higher is better, but one number never proves skill.</dd>
+      <dt>Worst drawdown</dt><dd>The biggest fall from a high point to a later low. A 10% drawdown means a $100 account dropped to $90 at its worst.</dd>
+      <dt>Volatility</dt><dd>How much the value swings up and down from day to day.</dd>
+      <dt>Holdout</dt><dd>A slice of dates set aside and looked at only once, after every setting was chosen, so it could not be tuned to.</dd>
+      <dt>Backcast</dt><dd>Running the finished rules over past years, once, to see how they would have done. It is a test, not a record of real trading.</dd>
+      <dt>Tries / luck-adjusted</dt><dd>Test enough ideas and one looks good by chance. The luck-adjusted figure shrinks a result to allow for how many ideas were tried.</dd>
+      <dt>p-value</dt><dd>How often a gap this size would appear by pure chance. A small number (under 0.05) means chance is an unlikely explanation.</dd>
+      <dt>bps (basis points)</dt><dd>One hundredth of one percent. 20 bps is 0.20%.</dd>
+      <dt>Paper record</dt><dd>Pretend trades booked one day at a time with no real money. It cannot be backfilled.</dd>
+    </dl></details>
     <div class="card"><div class="card-h"><h2>Where each test sits in time</h2><div class="tools"><span class="badge">No dataset is mixed with another</span></div></div><div class="card-b" id="timeline"><div class="tl-chart"><div class="skel"></div></div><ul class="tl-key"><li><i class="k-run"></i>Run once</li><li><i class="k-train"></i>Training 70%</li><li><i class="k-hold"></i>Holdout</li><li><i class="k-paper"></i>Paper record</li></ul><p class="small-note" style="margin:8px 0 0">Training starts at the backcast cut-off (1 Nov 2018); the 70/30 split point is approximate on this axis. Settings were chosen only in the training segment. The forward record began <span id="tlFwd">2026-12-03</span> and grows by one trading day at a time.</p></div></div>
     <nav class="ev-toc" id="evToc" aria-label="Tests on this page"><div class="ev-toc-in"><a href="#holdout" data-id="holdout"><i class="era-dot" aria-hidden="true"></i>Holdout</a><a href="#backcast" data-id="backcast"><i class="era-dot" aria-hidden="true"></i>Backcast</a><a href="#crosscheck" data-id="crosscheck"><i class="era-dot" aria-hidden="true"></i>Cross-market</a><a href="#zoo" data-id="zoo"><i class="era-dot" aria-hidden="true"></i>Strategy zoo</a><a href="#shortcuts" data-id="shortcuts"><i class="era-dot" aria-hidden="true"></i>Shortcuts</a><a href="#paper" data-id="paper"><i class="era-dot fwd" aria-hidden="true"></i>Paper record</a></div></nav>
     <div id="sections"><div class="skel" style="height:400px;margin-top:var(--s7)"></div></div>

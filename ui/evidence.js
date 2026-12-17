@@ -292,3 +292,7 @@ if (rec.shortcuts?.variants?.length) {
 }
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 window.__pageReady = true;
+
+// A table wider than its card scrolls sideways: make it reachable and announced for keyboard and screen-reader users.
+{ const fit = () => document.querySelectorAll('#sections .tablewrap').forEach((w) => { const wide = w.scrollWidth > w.clientWidth + 1; w.classList.toggle('scrolls', wide); if (wide) { w.tabIndex = 0; w.setAttribute('role', 'region'); w.setAttribute('aria-label', 'Table, scrolls sideways'); } else { w.removeAttribute('tabindex'); w.removeAttribute('role'); w.removeAttribute('aria-label'); } });
+  addEventListener('resize', fit); document.fonts?.ready.then(fit); setTimeout(fit, 600); setTimeout(fit, 2000); }

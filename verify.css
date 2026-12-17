@@ -2330,3 +2330,12 @@ select { text-overflow: ellipsis; }
 .rd-gloss dd { margin: 0; color: var(--muted, #9aa3b2); overflow-wrap: anywhere; }
 .field .small-note { display: block; margin-top: 4px; font-weight: 400; }
 @media (max-width: 40em) { .rd-gloss dl { grid-template-columns: 1fr; gap: 0; } .rd-gloss dd { margin-bottom: 8px; } }
+
+/* ======================================================================
+   AREA: Evidence/Report/legal
+   Plain-words guide on Evidence; wide tables get a keyboard focus ring and a fade on the edge that has more to scroll to.
+   ====================================================================== */
+.rd-gloss#evGloss { margin: 18px 0 0; background: var(--surface, transparent); }
+.rd-gloss#evGloss dd { color: var(--text2); }
+#sections .tablewrap.scrolls { background: linear-gradient(90deg, var(--surface) 30%, transparent) left / 28px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, transparent) right / 28px 100% no-repeat local, linear-gradient(90deg, rgba(0,0,0,.45), transparent) left / 14px 100% no-repeat scroll, linear-gradient(270deg, rgba(0,0,0,.45), transparent) right / 14px 100% no-repeat scroll, var(--surface); }
+#sections .tablewrap:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
