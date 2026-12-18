@@ -1338,6 +1338,20 @@ with sync_playwright() as p:
     cls = sp.evaluate("window.__cls")
     assert cls < 0.005, f"Overview at 390px shifts while loading (layout shift {cls:.4f})"
     ps.close()
+    # When the published records fail to load, Overview and the landing page say so instead of showing blanks.
+    for path, sel, want in (("/overview.html", "#perfNote", "could not be loaded"), ("/", "#cases", "could not be loaded")):
+        nc = b.new_context(viewport={"width": 1440, "height": 900}); npg = nc.new_page(); npg.on("pageerror", lambda e: errors.append(str(e)))
+        npg.route("**/research/**", lambda r: r.abort())
+        npg.goto(BASE + path, wait_until="load"); npg.wait_for_timeout(1500)
+        txt = npg.evaluate(f"document.querySelector('{sel}')?.innerText || ''")
+        assert want in txt, f"{path} with no records should say so in {sel}, got: {txt!r}"
+        nc.close()
+    # On paper the verdict words use dark colours (the pale on-screen tints were nearly invisible on white).
+    pc = b.new_context(viewport={"width": 1000, "height": 900}); pr = pc.new_page(); pr.on("pageerror", lambda e: errors.append(str(e)))
+    pr.goto(BASE + "/lab.html", wait_until="networkidle"); wait(pr, "window.__pageReady === true"); pr.emulate_media(media="print")
+    lum = pr.evaluate("""() => { const h = document.querySelector('h1 em, h1 i, h1 span'); if (!h) return 0; const c = getComputedStyle(h).color.match(/\\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3; }""")
+    assert lum < 140, f"the accent word in the page title is too pale for print (brightness {lum})"
+    pc.close()
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")

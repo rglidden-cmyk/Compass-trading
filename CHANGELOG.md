@@ -2,6 +2,17 @@
 
 Notable changes, newest first.
 
+## 2026-12-18
+
+### Printed pages are readable; missing records are said out loud
+
+- **Printing and PDFs.** The accent word in every page title and the verdict words on certificates ("Likely overfit",
+  badges, pills) used pale colours made for the dark page, which almost vanished on white paper. On paper they now
+  use darker colours.
+- **Overview.** If the paper record file does not load, the performance note now says so instead of leaving empty tiles
+  that looked like nothing had been booked yet.
+- **Landing page.** If the published records do not load, the results section says so rather than staying blank.
+
 ## 2026-12-17 (night)
 
 ### Search finds the plain-words guide; Overview holds still on phones again
