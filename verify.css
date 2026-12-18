@@ -1851,13 +1851,18 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
     --violet: #1c5d99; --violet-deep: #1c5d99; --violet-soft: #e7f0f9; --peach: #b0451a;
     --pos: #137a42; --neg: #b42323; --warn: #8a5a00; --neu: #6b6b73;
     --pos-soft: #e7f5ed; --neg-soft: #fbeaea; --warn-soft: #fbf2df;
-    --shadow: none; --shadow-pop: none;
+    --shadow: none; --shadow-pop: none; --ink: #1c1c20;
   }
   html, body { background: #fff !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; text-shadow: none !important; }
   .card, .metric, .result > *, table, figure { box-shadow: none !important; break-inside: avoid; }
   input, select, textarea { background: #fff !important; color: var(--text) !important; }
   a { color: var(--text); }
+  /* Pale tints read on the dark page but vanish on white paper (a printed certificate's "Likely overfit" was about
+     1.9:1): on paper the verdict words, badges and pills use the darker status colours. */
+  .badge.neg, .pill.bad, .pill.overfit, .pill.data, .pill.under, .t-bad .vlabel, .mx-chain .bad { color: var(--neg); }
+  .badge.info, .pill.ok, .pill.promising, .t-ok .vlabel { color: var(--violet); }
+  .i-tip { color: var(--muted); border-color: var(--line2); }
   .skip, .vtoast, #setPop, .pop, .mx-tape, .mx-word { display: none !important; }
   body.print-report #main > :not(#check), body.print-report #check > .grid, body.print-report .result .actions { display: none !important; }
   body.print-report #main { padding-top: 0; }
@@ -2369,3 +2374,6 @@ select { text-overflow: ellipsis; }
 .footer a:focus-visible { outline: 2px solid var(--peach, #f0b48a); outline-offset: 2px; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { .nav a:active, .iconbtn:active, .cta-white:active { transform: none; } }
 html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active { transform: none; }
+
+/* Shown on the landing page when the published records fail to load, so the result sections are not left blank. */
+.mx-miss { margin: 0; padding: 18px 0; color: var(--muted); font-size: 0.95rem; grid-column: 1 / -1; }

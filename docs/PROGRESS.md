@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-18: print colours, honest empty states
+
+Audit of 10 pages at 4 sizes was clean. Fixed pale text on printed pages and added "could not be loaded" notes on
+Overview and the landing page. Left for later: the landing page's long task, the search palette at large text.
+
 ## 2026-12-17 (night): palette entry, Overview shift regression
 
 - **Audit:** 10 pages x 4 sizes, scrolled in viewport steps: no console errors, no overflow, no text under 11px.

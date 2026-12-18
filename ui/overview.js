@@ -49,6 +49,8 @@ async function quotes() {
 
 // ---------- performance (forward paper record) ----------
 const P = rec.paper, E = P?.entries || [];
+// If the record file did not arrive, say so: empty tiles reading "Needs 1 day" would suggest nothing has been booked yet.
+const NO_RECORD = '<b>The paper record could not be loaded.</b> The empty numbers above mean the file did not arrive, not that nothing has been booked. Reload the page to try again.';
 const series = (id) => E.slice(1).map((e) => ({ d: e.date, r: e.books?.[id]?.ret ?? null })).filter((x) => x.r != null);
 const champ = series('champion'), bench = series('60-40');
 const MIN = { sharpe: 20, sortino: 20, vol: 20, ann: 60, calmar: 60, dd: 2, cum: 1 };
@@ -86,7 +88,7 @@ function perf(key) {
     cell('calmar', 'Calmar ratio', (v) => num(v), 'Yearly return compared with the worst fall.'),
     `<div class="metric"><div class="m-l">Current exposure <button type="button" class="i-tip" data-tip="Sum of absolute weights in the latest paper book. The rest is uninvested cash." aria-label="i: how current exposure is calculated. Sum of absolute weights; the rest is cash.">i</button></div><div class="m-v">${E.length ? pct(exposure(), 0) : '—'}</div><div class="m-s">cash <b>${E.length ? pct(1 - exposure(), 0) : '—'}</b> · max 100%</div></div>`,
   ].join('');
-  $('#perfNote').innerHTML = `Forward paper record since ${esc(P?.started || '—')}: ${champ.length} trading day${champ.length === 1 ? '' : 's'} booked. Metrics appear only once there are enough observations; "holdout" values are the one-shot out-of-sample test, for context.`;
+  $('#perfNote').innerHTML = !P ? NO_RECORD : `Forward paper record since ${esc(P?.started || '—')}: ${champ.length} trading day${champ.length === 1 ? '' : 's'} booked. Metrics appear only once there are enough observations; "holdout" values are the one-shot out-of-sample test, for context.`;
 }
 const periods = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 $('#period').innerHTML = periods.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === 'MAX'}">${k}</button>`).join('');
