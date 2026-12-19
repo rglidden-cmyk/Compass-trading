@@ -2,6 +2,15 @@
 
 Notable changes, newest first.
 
+## 2026-12-19
+
+### Strategies no longer mislabels versions when the record is missing
+
+- **Strategies.** If the paper record file does not load, every version used to read "Experimental", which wrongly
+  suggested none had been tracked. They now read "Status unavailable", with a note to reload.
+- Audit of 10 pages at 4 sizes was clean, and the search palette holds up at 150% to 200% text on phone and desktop.
+- A unit test and a browser test cover the new wording.
+
 ## 2026-12-18
 
 ### Printed pages are readable; missing records are said out loud

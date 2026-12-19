@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-19: Strategies status when the record is missing
+
+Audit clean at 4 sizes; the search palette is fine at large text. One honest-empty-state fix: Strategies says "Status
+unavailable" instead of "Experimental" when the paper record fails to load. A short night, nothing else was broken.
+
 ## 2026-12-18: print colours, honest empty states
 
 Audit of 10 pages at 4 sizes was clean. Fixed pale text on printed pages and added "could not be loaded" notes on

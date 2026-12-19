@@ -37,6 +37,8 @@ test('catalog: status labels never claim more than the record shows', () => {
   assert.equal(statusOf(byId.champion, { paper }).key, 'insufficient');
   assert.equal(statusOf(byId.kalman, { paper }).key, 'experimental');
   assert.equal(statusOf(byId['60-40'], { paper }).key, 'benchmark');
+  assert.equal(statusOf(byId.kalman, {}).key, 'unavailable', 'no record is not the same as experimental');
+  assert.equal(statusOf(byId['60-40'], {}).key, 'benchmark');
   const long = { books: { champion: {} }, entries: Array.from({ length: MIN_PAPER_DAYS + 1 }, () => ({ books: { champion: {} } })), verdicts: { champion: 'Verified' } };
   assert.equal(statusOf(byId.champion, { paper: long }).label, 'Verified');
   assert.ok(STRATEGIES.every((s) => s.description && s.short));
