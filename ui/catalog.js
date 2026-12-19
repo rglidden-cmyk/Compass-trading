@@ -197,6 +197,8 @@ export const PROMOTION = { version: 'promote-1', declared: '2026-12-07', reviewE
  */
 export function statusOf(s, { paper } = {}) {
   if (s.role === 'benchmark') return { key: 'benchmark', label: 'Benchmark', tone: 'neu', why: 'Reference portfolio; not evaluated.' };
+  // No paper record at all (the file did not load): say so rather than call every version "Experimental".
+  if (!paper) return { key: 'unavailable', label: 'Status unavailable', tone: 'neu', why: 'The paper record did not load, so no status can be shown. Reload the page to try again.' };
   const books = paper?.books || {}, entries = paper?.entries || [];
   if (!books[s.id]) return { key: 'experimental', label: 'Experimental', tone: 'warn', why: s.book === 'late' ? 'Pre-registered; its forward paper book has not started in the published record yet.' : 'Not in the published paper record.' };
   const days = entries.filter((e) => e.books?.[s.id]).length - 1;

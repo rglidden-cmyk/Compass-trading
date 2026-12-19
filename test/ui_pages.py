@@ -1346,6 +1346,14 @@ with sync_playwright() as p:
         txt = npg.evaluate(f"document.querySelector('{sel}')?.innerText || ''")
         assert want in txt, f"{path} with no records should say so in {sel}, got: {txt!r}"
         nc.close()
+    # With no paper record, Strategies says "Status unavailable" instead of calling every version "Experimental".
+    lc = b.new_context(viewport={"width": 1440, "height": 900}); lp = lc.new_page(); lp.on("pageerror", lambda e: errors.append(str(e)))
+    lp.route("**/research/**", lambda r: r.abort())
+    lp.goto(BASE + "/lab.html", wait_until="load"); lp.wait_for_timeout(1500)
+    lab_txt = lp.evaluate("document.querySelector('main').innerText")
+    assert "STATUS UNAVAILABLE" in lab_txt.upper(), "Strategies with no record should say status unavailable"
+    assert lab_txt.upper().count("EXPERIMENTAL") == 0, "no version should be labelled Experimental when the record did not load"
+    lc.close()
     # On paper the verdict words use dark colours (the pale on-screen tints were nearly invisible on white).
     pc = b.new_context(viewport={"width": 1000, "height": 900}); pr = pc.new_page(); pr.on("pageerror", lambda e: errors.append(str(e)))
     pr.goto(BASE + "/lab.html", wait_until="networkidle"); wait(pr, "window.__pageReady === true"); pr.emulate_media(media="print")
