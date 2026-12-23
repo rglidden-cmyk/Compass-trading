@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Docs
+
+- `docs/PROGRESS.md` lists what is waiting on the owner (Tiingo key, Alpaca keys, computer folder) and the landing-page
+  paint finding, so the next session does not repeat the measurement.
+
 ### Backtest runs are announced to screen readers
 
 - **Backtest.** The results appear below the form, away from the Run button, and nothing told a screen-reader user
