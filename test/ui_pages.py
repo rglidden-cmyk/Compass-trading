@@ -941,6 +941,7 @@ with sync_playwright() as p:
         assert pm == ["0s" if calm else "0.32s, 0.32s, 0.32s", True, "1M"], f"the period pill should {'jump' if calm else 'slide'} to 1M {tag}: {pm}"
         mq.goto(BASE + "/lab.html", wait_until="domcontentloaded"); mq.evaluate(SAMPLER, ["brg", ".crumbs .brg i", "transform"])
         wait(mq, "window.__pageReady === true"); wait(mq, "document.querySelector('.crumbs .brg i').style.transform === 'rotate(72deg)'", 5000)
+        mq.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")  # let the sampler see the last write
         brg = mq.evaluate("window.__seen.brg")
         assert brg[-1] == "rotate(72deg)" and (len(brg) == 1 if calm else len(brg) >= 4), f"the bearing should {'hold' if calm else 'swing'} to 072° {tag}: {brg[:3]}…{brg[-2:]} ({len(brg)} values)"
         # Strategies: the selection travels to the chosen strategy, its page rises into place, and the tab underline
@@ -1359,8 +1360,8 @@ with sync_playwright() as p:
     bp.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(bp, "window.__pageReady === true")
     assert bp.evaluate("document.getElementById('btLive')?.getAttribute('role')") == "status", "backtest needs a status region"
     bp.evaluate("document.getElementById('runBtn').click()")
-    wait(bp, "/Backtest finished/.test(document.getElementById('btLive')?.textContent || '')")
-    assert "results are below" in bp.evaluate("document.getElementById('btLive').textContent")
+    wait(bp, "/results are below/.test(document.getElementById('btLive')?.textContent || '')")
+    assert "finished" in bp.evaluate("document.getElementById('vtoast')?.textContent || ''").lower(), "the toast announces the finish"
     bc.close()
     # On paper the verdict words use dark colours (the pale on-screen tints were nearly invisible on white).
     pc = b.new_context(viewport={"width": 1000, "height": 900}); pr = pc.new_page(); pr.on("pageerror", lambda e: errors.append(str(e)))
