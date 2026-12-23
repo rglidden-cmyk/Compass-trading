@@ -2377,3 +2377,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 
 /* Shown on the landing page when the published records fail to load, so the result sections are not left blank. */
 .mx-miss { margin: 0; padding: 18px 0; color: var(--muted); font-size: 0.95rem; grid-column: 1 / -1; }
+
+/* People who ask their system for more contrast get firmer lines and lighter secondary text. Same palette, same layout. */
+@media (prefers-contrast: more) {
+  :root { --line: rgba(255,255,255,.32); --line2: rgba(255,255,255,.46); --grid: rgba(255,255,255,.16); --text2: #ececf0; --muted: #cfcfd6; --faint: #b4b4bc; }
+}
