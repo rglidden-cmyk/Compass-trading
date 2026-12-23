@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-23: challengers A-007 to A-009 pre-registered
+
+Owner said "yes, add challengers". Added engine options `clusterFix`, `bufferVol` and `ddBrake` (off by default),
+`scripts/challengers.mjs`, tests (including no look-ahead), and the three pre-registrations. Champion pin test passes.
+Next: run `npm run challengers -- --write` with a Tiingo key, then record the results and decisions in EXPERIMENTS.md.
+
 ## 2026-12-19: Strategies status when the record is missing
 
 Audit clean at 4 sizes; the search palette is fine at large text. One honest-empty-state fix: Strategies says "Status
