@@ -2,6 +2,17 @@
 
 Notable changes, newest first.
 
+## 2026-12-23
+
+### Three new challengers are registered, not yet run
+
+- **Algorithm.** With the owner's "yes, add challengers", three ideas are now pre-registered (A-007 to A-009 in the
+  experiments log): fixing the way the last two groups of funds are joined, a trade buffer that follows each fund's own
+  volatility, and a brake that cuts the book when it is well below its own high. Each is a new option that is off by
+  default, so the frozen champion and every book already in the record give exactly the same numbers as before.
+- **Not run yet.** The study needs a Tiingo data key, which this session did not have. Nothing is claimed about how
+  any of them performs. `npm run challengers` runs them once a key is in `.env`.
+
 ## 2026-12-19
 
 ### Strategies no longer mislabels versions when the record is missing
