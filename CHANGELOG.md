@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Backtest: finish no longer announced twice
+
+- The bearing test could read its samples one frame before the sampler saw the final write (72.01 against 72), so it
+  failed on a fast machine. It now waits two frames first.
+- The backtest's own toast already says a run finished, so the new status line now only says where the results are
+  ("The results are below the form.") instead of repeating it. Start and failure messages are unchanged.
+
 ### Docs
 
 - `docs/PROGRESS.md` lists what is waiting on the owner (Tiingo key, Alpaca keys, computer folder) and the landing-page

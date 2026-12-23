@@ -126,7 +126,8 @@ $('#cfg').addEventListener('submit', async (e) => {
     const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);
     const res = await run({ series, opt, bench, cash });
     await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 }, before);
-    $('#btLive').textContent = `Backtest finished: ${byId[id].name}${demo ? ', on simulated prices' : ''}. The results are below the form.`;
+    // The toast already says the run finished (and when it was simulated); this adds where to find the results, so it is not read twice.
+    $('#btLive').textContent = 'The results are below the form.';
   } catch (err) { $('#btLive').textContent = `The backtest could not run: ${err.message}`; $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p><p class="small-note">Nothing was recorded. Check your connection, then try again; the numbers on this page are never filled in with made-up data.</p><button type="button" class="btn" id="btRetry">Try again</button></div></div>`; $('#btRetry')?.addEventListener('click', () => $('#cfg').requestSubmit()); $('#btRetry')?.focus(); }
   if ($('#out').classList.contains('rerun')) {
     $('#out').classList.remove('rerun'); $('#out').removeAttribute('aria-busy');
