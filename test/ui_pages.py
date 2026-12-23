@@ -1354,6 +1354,14 @@ with sync_playwright() as p:
     assert "STATUS UNAVAILABLE" in lab_txt.upper(), "Strategies with no record should say status unavailable"
     assert lab_txt.upper().count("EXPERIMENTAL") == 0, "no version should be labelled Experimental when the record did not load"
     lc.close()
+    # A finished backtest is announced to screen readers (the results appear away from the button).
+    bc = b.new_context(viewport={"width": 1280, "height": 900}); bp = bc.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
+    bp.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(bp, "window.__pageReady === true")
+    assert bp.evaluate("document.getElementById('btLive')?.getAttribute('role')") == "status", "backtest needs a status region"
+    bp.evaluate("document.getElementById('runBtn').click()")
+    wait(bp, "/Backtest finished/.test(document.getElementById('btLive')?.textContent || '')")
+    assert "results are below" in bp.evaluate("document.getElementById('btLive').textContent")
+    bc.close()
     # On paper the verdict words use dark colours (the pale on-screen tints were nearly invisible on white).
     pc = b.new_context(viewport={"width": 1000, "height": 900}); pr = pc.new_page(); pr.on("pageerror", lambda e: errors.append(str(e)))
     pr.goto(BASE + "/lab.html", wait_until="networkidle"); wait(pr, "window.__pageReady === true"); pr.emulate_media(media="print")

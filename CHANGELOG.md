@@ -2,6 +2,15 @@
 
 Notable changes, newest first.
 
+## 2026-12-23 (afternoon)
+
+### Backtest runs are announced to screen readers
+
+- **Backtest.** The results appear below the form, away from the Run button, and nothing told a screen-reader user
+  that a run had started, finished or failed. A hidden status line now says "Running <version>", "Backtest finished:
+  <version>. The results are below the form." (naming simulated prices when that is what ran), or the reason it
+  could not run. Sighted users see no change. A browser test covers it.
+
 ## 2026-12-23
 
 ### Three new challengers are registered, not yet run
