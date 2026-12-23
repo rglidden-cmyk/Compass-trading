@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Pages say so when scripts are off
+
+- Overview, Strategies, Backtest, Evidence, Screening and the certificate page are drawn by script and showed only
+  their headings with scripts off (the certificate page said "Checking the signature…" forever). Each now shows a short
+  note that it needs JavaScript. Nothing changes when scripts are on. A browser test covers all six.
+
 ### Signed certificate: no false "copied"
 
 - Screening's "Get a signed certificate" said the badge Markdown was copied even when the browser refused the clipboard.

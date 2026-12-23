@@ -1355,6 +1355,11 @@ with sync_playwright() as p:
     assert "STATUS UNAVAILABLE" in lab_txt.upper(), "Strategies with no record should say status unavailable"
     assert lab_txt.upper().count("EXPERIMENTAL") == 0, "no version should be labelled Experimental when the record did not load"
     lc.close()
+    # With scripts off, the pages that are drawn by script say so instead of sitting empty.
+    for u in ["overview", "lab", "backtest", "evidence", "screen", "report"]:
+        nc = b.new_context(java_script_enabled=False); npg = nc.new_page(); npg.goto(BASE + f"/{u}.html", wait_until="load")
+        assert "needs JavaScript" in npg.inner_text("main"), f"{u}.html is silent without scripts"
+        nc.close()
     # A finished backtest is announced to screen readers (the results appear away from the button).
     bc = b.new_context(viewport={"width": 1280, "height": 900}); bp = bc.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
     bp.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(bp, "window.__pageReady === true")
