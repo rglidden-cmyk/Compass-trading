@@ -1355,6 +1355,12 @@ with sync_playwright() as p:
     assert "STATUS UNAVAILABLE" in lab_txt.upper(), "Strategies with no record should say status unavailable"
     assert lab_txt.upper().count("EXPERIMENTAL") == 0, "no version should be labelled Experimental when the record did not load"
     lc.close()
+    # A system-wide "more contrast" setting firms up the lines and the secondary text.
+    for mode, want in (("no-preference", False), ("more", True)):
+        hc = b.new_context(viewport={"width": 1280, "height": 800}, contrast=mode); hp = hc.new_page(); hp.goto(BASE + "/lab.html", wait_until="load")
+        line = hp.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--line').trim()")
+        assert ("0.32" in line or ".32" in line) == want, f"contrast {mode}: --line is {line}"
+        hc.close()
     # With scripts off, the pages that are drawn by script say so instead of sitting empty.
     for u in ["overview", "lab", "backtest", "evidence", "screen", "report"]:
         nc = b.new_context(java_script_enabled=False); npg = nc.new_page(); npg.goto(BASE + f"/{u}.html", wait_until="load")

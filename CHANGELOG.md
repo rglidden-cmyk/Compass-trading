@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Support for "more contrast"
+
+- When the system asks for more contrast (`prefers-contrast: more`), borders and gridlines are firmer and the grey
+  secondary text is lighter. Nothing changes otherwise. A browser test checks both settings.
+
 ### Pages say so when scripts are off
 
 - Overview, Strategies, Backtest, Evidence, Screening and the certificate page are drawn by script and showed only
