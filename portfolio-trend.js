@@ -11,7 +11,7 @@
 //   5. Rebalance monthly; skip changes smaller than the buffer; pay costs on every traded amount; idle cash earns 0
 //      (conservative: a real account would earn the T-bill rate).
 // Pure: no DOM, no network. Deterministic.
-import { quantModel31, clusterRules } from './quant31.js';
+import { quantModel31, clusterRules, clusterRulesFull } from './quant31.js';
 
 const YEAR = 252;
 const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -69,6 +69,13 @@ function corrMatrix(R, ids, from, to) {
  *                  the targets is partly netted out before it is traded (Gârleanu & Pedersen 2013). Whether to trade
  *                  is still decided on the whole gap with the usual buffer, and holdings whose target is zero are
  *                  still closed completely.
+ * Challenger options (all off by default; experiments A-007 to A-009, settings fixed in their pre-registrations):
+ *   clusterFix (false):  group the funds with complete average-linkage clustering (clusterRulesFull), so the last two
+ *                        clusters are merged too when they are correlated above 0.7. A-007.
+ *   bufferVol (false):   scale the trade buffer of each fund by its trailing 63-day volatility relative to the median
+ *                        fund, so quiet funds trade on smaller gaps and volatile ones on bigger. A-008.
+ *   ddBrake (false):     scale the whole target book by 1 at or above a 10% drawdown from its own 252-day high,
+ *                        down linearly to 0.5 at a 20% drawdown, and back up as the book recovers. A-009.
  */
 const MODEL_CACHE = new WeakMap();
 
@@ -132,11 +139,12 @@ export function trendPortfolio(series, opt = {}) {
   // the whole gap, a holding whose target is zero is still closed completely, and none ends above the per-fund cap.
   const rate = p.tradeRate > 0 && p.tradeRate < 1 ? p.tradeRate : 1;
   const trades = [];
+  let bufM = null; // per-fund buffer multipliers (option bufferVol), set at each decision from data up to that day
   const trade = (tgt, t) => {
     let did = null;
     for (const id of ids) {
       const full = tgt[id], nw = rate === 1 || full === 0 ? full : Math.min(p.maxAsset, w[id] + rate * (full - w[id]));
-      if (Math.abs(full - w[id]) >= p.buffer || (full === 0 && w[id] !== 0)) {
+      if (Math.abs(full - w[id]) >= p.buffer * (bufM?.[id] ?? 1) || (full === 0 && w[id] !== 0)) {
         const d = Math.abs(nw - w[id]);
         if (d) (did ??= {})[id] = nw - w[id];
         traded += d; eq -= eq * d * (p.costBps / 1e4); w[id] = nw;
@@ -176,7 +184,7 @@ export function trendPortfolio(series, opt = {}) {
           let wi;
           if (p.weighting === 'erc') wi = ercWeights(S); // equal risk contribution (option)
           else {
-            const cl = clusterRules(M.map((row) => row.map((x) => Math.max(0, x))), 0.7);
+            const cl = (p.clusterFix ? clusterRulesFull : clusterRules)(M.map((row) => row.map((x) => Math.max(0, x))), 0.7);
             wi = new Array(live.length).fill(0);
             for (const g of cl) for (const k of g) wi[k] = 1 / cl.length / g.length;
           }
@@ -192,6 +200,12 @@ export function trendPortfolio(series, opt = {}) {
           const mom = live.map((id) => { const a = close[id][t - YEAR], b = close[id][t - 21]; return a && b ? b / a - 1 : null; });
           const ok = live.map((id, k) => [id, mom[k]]).filter(([, m]) => m != null).sort((x, y) => x[1] - y[1]);
           ok.forEach(([id], k) => { tilt[id] = ok.length > 1 ? 1 + p.xsTilt * ((2 * k) / (ok.length - 1) - 1) : 1; });
+        }
+        if (p.bufferVol) {
+          const sd = {};
+          for (const id of live) { let m = 0, k = 0, q = 0; for (let j = t - 62; j <= t; j++) { const x = R[id][j]; if (x != null) { m += x; q += x * x; k++; } } if (k > 20) { m /= k; sd[id] = Math.sqrt(Math.max(0, q / k - m * m)); } }
+          const v = Object.values(sd).filter((x) => x > 0).sort((a, b) => a - b), med = v.length ? v[Math.floor(v.length / 2)] : 0;
+          bufM = med > 0 ? Object.fromEntries(Object.entries(sd).map(([id, x]) => [id, x > 0 ? x / med : 1])) : null;
         }
         const want = {};
         let gross = 0;
@@ -225,6 +239,12 @@ export function trendPortfolio(series, opt = {}) {
           const es = exAnteES(R, want, ids, t, YEAR, 0.975) * scale;
           const allowed = (p.volTarget / Math.sqrt(YEAR)) * 2.338; // ES of a normal at 97.5% = 2.338 σ
           if (es > allowed) scale *= allowed / es;
+        }
+        // Own-drawdown brake (option ddBrake, A-009): uses only the book's value up to today.
+        if (p.ddBrake) {
+          let peak = eq; for (let j = Math.max(0, t - 252); j < t; j++) if (curve[j] > peak) peak = curve[j];
+          const dd = 1 - eq / peak;
+          scale *= Math.max(0.5, Math.min(1, 1 - (0.5 * (dd - 0.1)) / 0.1));
         }
         // Core and satellite (option p.core = share of capital, playbook 3.6 option C): hold `share` as an
         // equal-weight buy-and-hold core across the live assets and run the trend book on the rest. The overlays

@@ -48,6 +48,25 @@ export function clusterRules(corr, threshold = 0.7) {
   return cl;
 }
 
+/**
+ * Complete average-linkage clustering (experiment A-007). Same as clusterRules, but it keeps merging until no pair of
+ * clusters is correlated above the threshold, including the last two. clusterRules stops at two clusters whatever
+ * their correlation; it is left exactly as it was because the frozen champion uses it.
+ */
+export function clusterRulesFull(corr, threshold = 0.7) {
+  let cl = corr.map((_, i) => [i]);
+  const link = (A, B) => { let s = 0; for (const i of A) for (const j of B) s += corr[i][j]; return s / (A.length * B.length); };
+  while (cl.length > 1) {
+    let best = -Infinity, bi = -1, bj = -1;
+    for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) {
+      const l = link(cl[i], cl[j]); if (l > best) { best = l; bi = i; bj = j; }
+    }
+    if (best < threshold) break;
+    cl[bi] = cl[bi].concat(cl[bj]); cl.splice(bj, 1);
+  }
+  return cl;
+}
+
 /** Pairwise correlation over indices where both series are non-null. */
 function corrPair(a, b, from, to) {
   let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;

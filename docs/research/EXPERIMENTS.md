@@ -728,3 +728,92 @@ So `equal-partial` is registered.
 - It joins the paper record on its next booking day. The record has been stuck at 2026-12-03 since the Alpaca keys
   were rejected, so no challenger has any forward days yet.
 - The champion is unchanged, and so are both parents. No other trade rate or weighting was run.
+
+## A-007 · Complete clustering for the fund weights
+
+**Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (the session that wrote this entry had no
+Tiingo key; the study is `npm run challengers`, one run covering A-007 to A-009). The owner said "yes, add
+challengers" on 2026-12-23.
+
+**Why.** `clusterRules` in `quant31.js` stops merging at two clusters (`while (cl.length > 2)`), so two groups are
+never joined even when they are as correlated as the rest. Three near-identical funds get weights 0.25, 0.25 and 0.5
+instead of a third each. `test/algo-review.test.js` marks this as a known, withheld fix because it would change the
+frozen champion's weights.
+
+**What changes.** A new function, `clusterRulesFull`, and a new engine option `clusterFix` (default off). The frozen
+`clusterRules` is untouched, and `test/champion-pin.test.js` shows every registered book gives the same output as
+before. The candidate is the champion with `clusterFix: true`. No other setting is run under this entry.
+
+**Data.** As A-001 to A-006: Tiingo daily closes, adjusted for splits and dividends, the 25 funds in
+`research/universe.json`, training era only (nothing after 2023-12-31), idle cash earns 0%, all or nothing.
+
+**Method.** The champion and the candidate on all 21 rebalance calendars (phases 0–20), as tested at 5 bps and under
+A-003's real execution at 20 bps. The report includes, before any return is read: on what share of calendar 0's
+invested days the candidate's fund weights differ from the champion's.
+
+**Expectations.**
+- E1. The weights differ on only a minority of days, since the two-cluster case is the exception.
+- E2. The mean Sharpe moves by less than 0.05 either way. This is mainly a correctness change.
+- E3. The mean worst drawdown moves by less than 2 points either way.
+
+**Decision, fixed now.** Register `cluster-fix` as a forward challenger only if all three hold:
+- D1 the mean Sharpe difference over the 21 calendars is not negative;
+- D2 the mean worst drawdown is no more than 5 points deeper (the promotion rule's guard);
+- D3 the weights differ on at least 1% of invested days (otherwise it is the same book).
+
+Otherwise it is dropped and the result is logged here. **Trials:** adds 1.
+
+## A-008 · Trade buffer scaled by each fund's own volatility
+
+**Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (see A-007).
+
+**Why.** The fixed 2-point buffer treats a quiet bond fund and a volatile equity fund alike. No-trade zones in
+Gârleanu & Pedersen (2013) widen with volatility and trading cost. A-004 showed that damping turnover noise is worth
+something on this data.
+
+**What changes.** A new engine option `bufferVol` (default off). At each decision, each fund's buffer is
+`buffer × (its trailing 63-day volatility ÷ the median fund's)`, using only data up to that day. A fund as volatile
+as the median keeps the 2-point buffer. The multiplier is fixed by that rule, not tuned; no other form is run.
+
+**Data and method.** As A-007: the champion and the candidate on 21 calendars, as tested at 5 bps and under real
+execution at 20 bps.
+
+**Expectations.**
+- E1. Turnover changes by less than 15% either way, because the median buffer stays at 2 points.
+- E2. The mean Sharpe moves by less than 0.03 either way.
+
+**Decision, fixed now.** Register `vol-buffer` only if both hold:
+- D1 turnover (21-calendar mean, as tested) is lower than the champion's;
+- D2 the mean Sharpe is not lower than the champion's.
+
+Otherwise it is dropped and the result is logged here. **Trials:** adds 1.
+
+## A-009 · Brake on the book's own drawdown
+
+**Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (see A-007).
+
+**Why.** The champion's strength is crash protection. A brake on the book's own drawdown is separate from the
+volatility and expected-shortfall overlays already in the engine, so this tests whether those leave drawdown risk on
+the table. The risk is whipsaw: selling after the fall and missing the rebound, and the report shows that cost.
+
+**What changes.** A new engine option `ddBrake` (default off). At each decision the target book is multiplied by 1 when
+the book is no more than 10% below its own 252-day high, falling in a straight line to 0.5 at a 20% drawdown, and back
+up as the book recovers. The two numbers (10% and 0.5) are fixed here and not tuned; no other setting is run. It
+uses only the book's own value up to that day.
+
+**Data and method.** As A-007. Calendar-window checks (2000–02, 2008) are not run under this entry: they overlap the
+backcast and could not confirm anything.
+
+**Expectations.**
+- E1. The mean worst drawdown is shallower by 1 to 4 points.
+- E2. The mean Sharpe falls by 0 to 0.03, since the brake gives up some rebound.
+
+**Decision, fixed now.** Register `dd-brake` only if both hold:
+- D1 the mean worst drawdown is shallower than the champion's;
+- D2 the mean Sharpe is no more than 0.03 below the champion's.
+
+Otherwise it is dropped and the result is logged here. **Trials:** adds 1.
+
+**All three.** If all are run, the trials count goes from 6 to 9. That raises the luck-correction bar for every book,
+including these. Training-era results can only register a challenger for the forward record; only unseen days under
+`promotion.js` decide anything.

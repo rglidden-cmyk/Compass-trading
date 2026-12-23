@@ -26,7 +26,8 @@
     "shortcuts": "node scripts/shortcuts.mjs",
     "turnover": "node scripts/turnover.mjs",
     "rule-weights": "node scripts/rule-weights.mjs",
-    "stack": "node scripts/stack.mjs"
+    "stack": "node scripts/stack.mjs",
+    "challengers": "node scripts/challengers.mjs"
   },
   "engines": {
     "node": ">=22"

@@ -1,10 +1,12 @@
-# Challenger ideas (proposal only)
+# Challenger ideas
 
-Nothing here is registered, run or claimed to work. The owner has not said "yes, add challengers", so these are
-proposals to be pre-registered in [EXPERIMENTS.md](research/EXPERIMENTS.md) (next number: A-007) only if that is
-given. No performance claim is made for any of them; the holdout, backcast and cross-market data stay closed
-([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)). Each would be explored on the training era only (to 2023-12-31),
-then judged on the forward paper record under `promotion.js`.
+**Update 2026-12-23:** the owner said "yes, add challengers". The three ideas below are now pre-registered as A-007,
+A-008 and A-009 in [EXPERIMENTS.md](research/EXPERIMENTS.md), with their engine options (off by default) and
+`npm run challengers`. They have not been run on real data yet, and no performance claim is made for any of them.
+
+The text below is the original proposal, kept as written. Nothing here is claimed to work. The holdout, backcast and
+cross-market data stay closed ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)). Each idea is explored on the training
+era only (to 2023-12-31), then judged on the forward paper record under `promotion.js`.
 
 Trials today: `research/trials.json` shows quantEnsemble 1, quantEnsemble31 0, trendPortfolio 5 (6 in all). Every idea
 below would add to that count, which raises the luck-correction bar for every book.
