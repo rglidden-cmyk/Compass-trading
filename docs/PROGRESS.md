@@ -4,6 +4,19 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-23 (hourly checkpoints): backtest announcements, and what is waiting on the owner
+
+- Backtest now announces run start, finish and failure through a hidden `role="status"` line (PR 54). Metadata,
+  `lang`, image `alt` and `rel` checks across all ten pages found nothing else to fix.
+- Landing page long task: profiled, and the cost is canvas paint in headless software rendering. A quarter-size
+  light mask made no measurable difference here, so it was reverted. Needs a real-device trace before more work.
+- **Waiting on the owner (nothing here can be done without them):**
+  1. A Tiingo key in `.env` (or the environment) to run `npm run challengers -- --write` for A-007 to A-009.
+     Without it the study stays unrun; the trials count stays at 6.
+  2. The paper record is stuck at 2026-12-03 because the Alpaca keys were rejected.
+  3. A usable computer folder (Remote Control, a plain folder) and one sentence naming the shared job, before any
+     "20 chats" setup can start.
+
 ## 2026-12-23: challengers A-007 to A-009 pre-registered
 
 Owner said "yes, add challengers". Added engine options `clusterFix`, `bufferVol` and `ddBrake` (off by default),
