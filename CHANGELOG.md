@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Small links are easier to hit with a mouse
+
+- The legal links, the card links, the mail and evidence links and the Compass name in the header and footer were 15 to 23 px
+  tall for a mouse (phones already had a bigger area). They now answer a click a few pixels outside their text, so every
+  one is at least 24 px tall as a target. Nothing moves. A browser test checks it.
+
 ### Collapsible panels look collapsible
 
 - The screening rules and the plain-words guides (Evidence, Backtest, Screening reports) are `<details>` panels, but their

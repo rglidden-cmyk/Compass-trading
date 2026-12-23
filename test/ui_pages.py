@@ -1368,6 +1368,14 @@ with sync_playwright() as p:
         shown = dp.evaluate("(s) => getComputedStyle(document.querySelector(s + ' > summary'), '::after').content", sel)
         assert shown not in ("none", "normal"), f"{u}: the disclosure panel has no chevron"
     dc.close()
+    # Mouse: the landing page's small links (the legal links, the screening link) answer a click just outside their text.
+    mc = b.new_context(viewport={"width": 1280, "height": 800}); mp = mc.new_page(); mp.goto(BASE + "/", wait_until="load")
+    for sel in (".mx-legal a", ".mx-link"):
+        box = mp.locator(sel).first; box.scroll_into_view_if_needed(); bb = box.bounding_box()
+        assert bb, sel
+        hit = mp.evaluate("([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest(s)); }", [bb["x"] + bb["width"] / 2, bb["y"] - 4, sel])
+        assert hit, f"{sel} should answer a click 4px above its text"
+    mc.close()
     # With scripts off, the pages that are drawn by script say so instead of sitting empty.
     for u in ["overview", "lab", "backtest", "evidence", "screen", "report"]:
         nc = b.new_context(java_script_enabled=False); npg = nc.new_page(); npg.goto(BASE + f"/{u}.html", wait_until="load")
