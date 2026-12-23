@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Signed certificate: no false "copied"
+
+- Screening's "Get a signed certificate" said the badge Markdown was copied even when the browser refused the clipboard.
+  It now says so when the copy failed and points to the certificate page's address. A browser test covers it.
+
 ### Backtest: finish no longer announced twice
 
 - The bearing test could read its samples one frame before the sampler saw the final write (72.01 against 72), so it

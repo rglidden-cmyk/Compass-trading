@@ -364,9 +364,10 @@ async function onReportAction(act) {
       if (!r.ok) return toast(body.error || 'The server could not sign this report.');
       if (!body.token) return toast('Badge signing is not set up on this server yet (VERIFY_SIGNING_SECRET).');
       const badge = `${location.origin}/api/verify?badge=${body.token}`, cert = `${location.origin}/report.html?t=${encodeURIComponent(body.token)}`;
-      await navigator.clipboard?.writeText(`[![Compass Verify](${badge})](${cert})`).catch(() => {});
+      // Say "copied" only when it was: the clipboard can refuse (no permission, an insecure page, a browser without it).
+      const copied = await navigator.clipboard?.writeText(`[![Compass Verify](${badge})](${cert})`).then(() => true, () => false) ?? false;
       window.open(cert, '_blank', 'noopener');
-      toast('Certificate opened in a new tab. Badge Markdown (linking to it) copied.');
+      toast(copied ? 'Certificate opened in a new tab. Badge Markdown (linking to it) copied.' : 'Certificate opened in a new tab. The badge Markdown could not be copied: copy the address of that page instead.');
     } catch { toast('Could not reach the server for a signed badge.'); }
   }
 }

@@ -123,6 +123,15 @@ with sync_playwright() as p:
         forged = base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=") + "." + sig
         cert.goto(BASE + "/report.html?t=" + urllib.parse.quote(forged), wait_until="networkidle"); cert.wait_for_selector(".cert")
         assert "NOT verified" in cert.inner_text(".cert-sig") and not cert.query_selector(".cert-seal"), "an edited certificate must not carry the seal"
+    # A refused clipboard must not be reported as "copied" (the server is stubbed to return a token).
+    cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    c2 = cx2.new_page(); c2.route("**/api/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"token":"a.b"}') if r.request.method == "POST" else r.continue_())
+    c2.add_init_script("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })")
+    c2.goto(BASE + "/screen.html", wait_until="networkidle"); wait(c2, "window.__verifyReady === true")
+    c2.click("text=Steady edge"); c2.wait_for_selector("#result1 [data-act=badge]", timeout=30000)
+    c2.click("#result1 [data-act=badge]"); wait(c2, "/Certificate opened/.test(document.getElementById('vtoast')?.textContent || '')")
+    assert "could not be copied" in c2.inner_text("#vtoast") and "Markdown (linking to it) copied" not in c2.inner_text("#vtoast"), c2.inner_text("#vtoast")
+    cx2.close()
     cx.close()
 
     # Mobile: no horizontal overflow, hero stacks.
