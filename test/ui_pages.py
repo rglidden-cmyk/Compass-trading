@@ -1361,6 +1361,13 @@ with sync_playwright() as p:
         line = hp.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--line').trim()")
         assert ("0.32" in line or ".32" in line) == want, f"contrast {mode}: --line is {line}"
         hc.close()
+    # The collapsible panels show a chevron (their block/flex summaries lose the browser's triangle).
+    dc = b.new_context(viewport={"width": 1280, "height": 800}); dp = dc.new_page()
+    for u, sel in (("/evidence.html", "#evGloss"), ("/screen.html", ".rules")):
+        dp.goto(BASE + u, wait_until="load")
+        shown = dp.evaluate("(s) => getComputedStyle(document.querySelector(s + ' > summary'), '::after').content", sel)
+        assert shown not in ("none", "normal"), f"{u}: the disclosure panel has no chevron"
+    dc.close()
     # With scripts off, the pages that are drawn by script say so instead of sitting empty.
     for u in ["overview", "lab", "backtest", "evidence", "screen", "report"]:
         nc = b.new_context(java_script_enabled=False); npg = nc.new_page(); npg.goto(BASE + f"/{u}.html", wait_until="load")

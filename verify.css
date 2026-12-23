@@ -2382,3 +2382,9 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media (prefers-contrast: more) {
   :root { --line: rgba(255,255,255,.32); --line2: rgba(255,255,255,.46); --grid: rgba(255,255,255,.16); --text2: #ececf0; --muted: #cfcfd6; --faint: #b4b4bc; }
 }
+
+/* The three disclosure panels (rules, plain-words guides) had no marker: their summary is block or flex, which drops the
+   browser's triangle, so they looked like static text. A small chevron shows they open, and turns when they do. */
+:is(.rules, .rd-gloss) > summary::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: -3px 0 0 10px; vertical-align: middle; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: .7; flex: none; }
+:is(.rules, .rd-gloss)[open] > summary::after { rotate: 225deg; margin-top: 3px; }
+@media (prefers-reduced-motion: no-preference) { html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160ms var(--ease-out, ease-out); } }

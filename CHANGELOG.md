@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-23 (afternoon)
 
+### Collapsible panels look collapsible
+
+- The screening rules and the plain-words guides (Evidence, Backtest, Screening reports) are `<details>` panels, but their
+  summaries are block or flex boxes, which drop the browser's triangle, so nothing said they open. A small chevron now
+  shows it and turns when the panel is open (it only animates when motion is allowed). A browser test checks it.
+
 ### Support for "more contrast"
 
 - When the system asks for more contrast (`prefers-contrast: more`), borders and gridlines are firmer and the grey
