@@ -36,11 +36,11 @@
       <div>
         <div class="crumbs">Overview</div>
         <h1>Command <em>center</em></h1>
-        <p>The state of the platform: markets, the champion's forward paper record, its current book, and every test it has faced. Paper trading only.</p>
+        <p>Does the algorithm work? What the tests say so far, how its live paper record is doing, and what it holds. Paper trading only.</p>
       </div>
       <div class="status" id="asOf"></div>
     </div>
-    <section aria-labelledby="mktT"><div class="section-h"><h2 id="mktT">Market overview</h2><p id="mktNote"></p></div><div class="quotes" id="quotes"></div></section>
+    <section aria-labelledby="stT" id="standing"><h2 id="stT" class="visually-hidden">Where it stands</h2><div class="stand" id="stand"></div></section>
     <section class="section" aria-labelledby="perfT" id="perfSec">
       <div class="section-h"><h2 id="perfT">Champion performance <span class="era fwd" style="margin-left:6px">Forward</span></h2><div class="seg" role="group" aria-label="Period" id="period"></div></div>
       <div class="metrics" id="perf"></div>
@@ -48,12 +48,15 @@
     </section>
     <section class="section grid g-main" aria-label="Portfolio">
       <div class="card"><div class="card-h"><h2>Current allocation</h2><div class="tools"><span class="small-note" id="allocAsOf"></span></div></div><div class="card-b"><div class="alloc" id="alloc"></div></div></div>
-      <div class="card" id="assetDetail" aria-live="polite"></div>
+      <div class="stack">
+        <div class="card" id="assetDetail" aria-live="polite"></div>
+        <div class="card"><div class="card-h"><h2>Exposure by asset class</h2><div class="tools"><div class="legend"><span><i style="background:var(--blue)"></i>Champion</span><span><i style="background:var(--neu)"></i>60/40</span></div></div></div><div class="card-b" id="exposure"></div></div>
+      </div>
     </section>
-    <section class="section grid g2" aria-label="Exposures and records">
-      <div class="card"><div class="card-h"><h2>Exposure by asset class</h2><div class="tools"><div class="legend"><span><i style="background:var(--blue)"></i>Champion</span><span><i style="background:var(--neu)"></i>60/40</span></div></div></div><div class="card-b" id="exposure"></div></div>
+    <section class="section" aria-label="Evidence">
       <div class="card"><div class="card-h"><h2>Evidence at a glance</h2><div class="tools"><a class="btn sm ghost" href="/evidence.html">All evidence</a></div></div><div class="card-b flush" id="glance"></div></div>
     </section>
+    <section class="section" aria-labelledby="mktT"><div class="section-h"><h2 id="mktT">Market overview</h2><p id="mktNote"></p></div><div class="quotes" id="quotes"></div></section>
   </main>
   <footer class="footer" id="foot"></footer>
 </body>

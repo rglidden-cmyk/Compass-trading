@@ -6,6 +6,7 @@ import { byId as CAT, statusOf } from './catalog.js';
 import { badge, paperLagNotice } from './render.js';
 import { marker, texts, rollAll } from './motion.js';
 import { healthCheck } from '../health.js';
+import { whereItStands } from './standing.js';
 
 mountShell('overview');
 // Lay the metric tiles out before the records arrive, so the grid already has its final shape and nothing below it jumps.
@@ -33,7 +34,7 @@ async function quotes() {
     // One honest panel instead of ten empty tiles: what would be here, and how to switch it on.
     $('#quotes').classList.add('off');
     $('#quotes').innerHTML = `<div class="q-off"><div class="q-off-dial" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path class="n" d="M24 8 27 24h-6Z"/><path class="s" d="M24 40 21 24h6Z"/></svg></div>
-      <div><h3>No live prices on this site</h3><p>Compass never invents prices. Run it on your own machine with a data key in <code>.env</code> (Alpaca or Tiingo) and these markets fill in. Everything below comes from the published records.</p>
+      <div><h3>No live prices on this site</h3><p>Compass never invents prices. Run it on your own machine with a data key in <code>.env</code> (Alpaca or Tiingo) and these markets fill in. Everything above comes from the published records.</p>
       <ul class="q-off-l">${list.map((x) => `<li title="${esc(NAMES[x] || '')}"><b>${x}</b><span class="visually-hidden"> ${esc(NAMES[x] || '')}</span></li>`).join('')}</ul></div></div>`;
     return;
   }
@@ -154,11 +155,18 @@ function allocation() {
     <p class="small-note" style="margin:10px 0 0">Champion paper book vs the 60/40 benchmark book. Sectors are the SPDR sector ETFs.</p>`;
 }
 
+// ---------- where it stands ----------
+function standing() {
+  const s = whereItStands(rec);
+  $('#stand').innerHTML = `<div class="st-lead"><p class="st-k">Does it work?</p><p class="st-t">${esc(s.title)}</p><p class="st-s">${esc(s.lead)}</p></div>
+    ${s.points.length ? `<ul class="st-l">${s.points.map((p) => `<li class="${p.tone}"><p class="st-k">${esc(p.label)}</p><h3>${esc(p.head)}</h3><p>${esc(p.text)}</p><a href="${p.href}">${esc(p.link)}</a></li>`).join('')}</ul>` : ''}`;
+}
+
 function glance() {
   const rows = [];
-  if (rec.portfolio) rows.push(['Holdout', rec.portfolio.date, `Sharpe ${num(rec.portfolio.holdout.portfolio.sharpe)} vs EW ${num(rec.portfolio.holdout['equal weight'].sharpe)}`, '<span class="badge info">Ahead, one period</span>', 'hist', '#holdout']);
-  if (rec.backcast) rows.push(['Backcast 1996–2018', rec.backcast.date, `DD −${pct(rec.backcast.results.portfolio.maxDD, 0)} vs −${pct(rec.backcast.results['60/40'].maxDD, 0)}`, '<span class="badge warn">No Sharpe edge</span>', 'hist', '#backcast']);
-  if (rec.crosscheck) rows.push(['Cross-market', rec.crosscheck.date, `Sharpe ${num(rec.crosscheck.results.champion.sharpe)} vs EW ${num(rec.crosscheck.equalWeight.sharpe)}`, '<span class="badge warn">Not proven</span>', 'hist', '#crosscheck']);
+  if (rec.portfolio) rows.push(['Holdout', rec.portfolio.date, `Sharpe ${num(rec.portfolio.holdout.portfolio.sharpe)} vs ${num(rec.portfolio.holdout['equal weight'].sharpe)} for equal weight`, '<span class="badge info">Ahead, one period</span>', 'hist', '#holdout']);
+  if (rec.backcast) rows.push(['Backcast 1996–2018', rec.backcast.date, `Worst fall ${pct(rec.backcast.results.portfolio.maxDD, 0)} vs ${pct(rec.backcast.results['60/40'].maxDD, 0)} for 60/40`, '<span class="badge warn">No Sharpe edge</span>', 'hist', '#backcast']);
+  if (rec.crosscheck) rows.push(['Cross-market', rec.crosscheck.date, `Sharpe ${num(rec.crosscheck.results.champion.sharpe)} vs ${num(rec.crosscheck.equalWeight.sharpe)} for equal weight`, '<span class="badge warn">Not proven</span>', 'hist', '#crosscheck']);
   if (rec.zoo) rows.push(['Strategy zoo', rec.zoo.date, `${rec.zoo.passed} of ${rec.zoo.tries} pass`, '<span class="badge neg">0 survive</span>', 'hist', '#zoo']);
   const sc = rec.shortcuts?.variants, scA = sc?.find((v) => v.id === 'as-tested'), scR = sc?.find((v) => v.id === 'realistic');
   if (scA && scR) rows.push(['Backtest shortcuts', rec.shortcuts.date, `Sharpe ${num(scA.sharpe.mean)} → ${num(scR.sharpe.mean)}`, '<span class="badge info">Little effect</span>', 'hist', '#shortcuts']);
@@ -174,7 +182,7 @@ function glance() {
 }
 
 $('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> ${ms.connected ? `Market data ${esc(ms.provider)} · paper record` : 'Paper record to'} ${esc(E.at(-1)?.date || '—')}`;
-quotes(); perf('MAX'); allocation(); glance();
+standing(); quotes(); perf('MAX'); allocation(); glance();
 { const lag = paperLagNotice(rec.paper); if (lag) $('#perfNote').insertAdjacentHTML('afterend', `<div id="paperLag" style="margin-top:12px">${lag}</div>`); }
 // The cards below waited (hidden) for the record, so the note and any notice above them could not push them down.
 $('#main').classList.remove('waiting');

@@ -1341,13 +1341,13 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .crumbs .brg i::before { content: ""; position: absolute; left: 50%; top: 1px; transform: translateX(-50%); border: 2.5px solid transparent; border-bottom: 5px solid var(--peach); border-top: 0; }
 .crumbs .brg i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; border-radius: 50%; background: #fff; }
 .page { overflow-x: clip; }
-/* Overview: the cards below the champion's numbers wait, hidden, for the record (its note and any "record is behind"
+/* Overview: the cards below "where it stands" wait, hidden, for the record (its note and any "record is behind"
    notice arrive with it and would otherwise push them down), then fade in. Shown after 4s whatever happens. */
-.page.waiting #perfSec ~ * { visibility: hidden; opacity: 0; animation: unwait 0s 4s forwards; }
+.page.waiting #standing ~ * { visibility: hidden; opacity: 0; animation: unwait 0s 4s forwards; }
 @keyframes unwait { to { visibility: visible; opacity: 1; } }
-#perfSec ~ * { transition: opacity 280ms var(--ease-out); }
-@media (prefers-reduced-motion: reduce) { #perfSec ~ * { transition: none; } }
-.calm #perfSec ~ * { transition: none; }
+#standing ~ * { transition: opacity 280ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { #standing ~ * { transition: none; } }
+.calm #standing ~ * { transition: none; }
 
 /* Overview: one honest panel when no price source is configured */
 .quotes.off { display: block; }
@@ -2180,7 +2180,7 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 
 /* Overview allocation: a short scroll box next to the donut on wide screens; on a phone every row shows, with no
    box scrolling inside the page and no row cut in half at its bottom edge. */
-.alloc-rows { max-height: 240px; }
+.alloc-rows { max-height: none; } /* the whole book in view: the column beside it is as tall */
 @media (max-width: 35em) {
   .alloc-rows { max-height: none; overflow-y: visible; }
   #alloc .cardtable td:first-child { white-space: nowrap; }
@@ -2558,3 +2558,28 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   #ccTable tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #main #ccTable :is(th, td).n { grid-column: span 2; }
 }
+
+/* Overview opens with the answer: the verdict so far in one line, then what held up, what did not and what is still open. */
+.stand { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); border: 1px solid var(--line); border-radius: var(--r3); background: linear-gradient(120deg, rgba(159, 215, 255, .09), transparent 42%), var(--surface); overflow: hidden; }
+.stand p, .stand h3 { margin: 0; }
+.st-lead { padding: var(--s5); display: flex; flex-direction: column; justify-content: center; }
+.stand .st-k { font: 600 var(--fs-xs) var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.stand .st-t { margin: var(--s2) 0 var(--s3); font: italic 400 clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem) / 1.12 var(--serif); color: var(--text); text-wrap: balance; }
+.st-s { color: var(--text2); font-size: var(--fs-md); line-height: 1.55; }
+.st-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-l li { padding: var(--s5); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s2); }
+.st-l li p:not(.st-k) { color: var(--text2); font-size: var(--fs-md); line-height: 1.55; }
+.st-l h3 { font-size: var(--fs-lg); }
+.st-l a { margin-top: auto; padding-top: var(--s2); align-self: start; font-size: var(--fs-md); }
+.st-l .st-k::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; rotate: 45deg; background: var(--blue); }
+.st-l .pos .st-k { color: var(--pos); } .st-l .pos .st-k::before { background: var(--pos); }
+.st-l .neg .st-k { color: var(--neg); } .st-l .neg .st-k::before { background: var(--neg); }
+@media (max-width: 68.75em) { .stand { grid-template-columns: minmax(0, 1fr); } .st-l { border-top: 1px solid var(--line); } .st-l li:first-child { border-left: 0; } }
+@media (max-width: 47.5em) { .st-l { grid-template-columns: minmax(0, 1fr); } .st-l li { border-left: 0; padding: var(--s4); } .st-l li + li { border-top: 1px solid var(--line); } .st-lead { padding: var(--s4); } }
+/* Its room is held until the records arrive (heights measured at each width), so nothing under it moves. */
+.stand:empty { min-height: 210px; }
+@media (min-width: 87.5em) { .stand:empty { min-height: 189px; } }
+@media (max-width: 68.75em) { .stand:empty { min-height: 344px; } }
+@media (max-width: 47.5em) { .stand:empty { min-height: 600px; } }
+@media (max-width: 26.25em) { .stand:empty { min-height: 661px; } }
+@media (min-width: 68.8125em) { #exposure .hb.pair { grid-template-columns: 7.5em minmax(0, 1fr) auto; } #exposure .hb.pair .v { min-width: 6em; text-align: right; } }

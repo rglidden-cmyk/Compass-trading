@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STRATEGIES, engineOptions, describeSettings, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
+import { whereItStands } from '../ui/standing.js';
 import { PROMOTION_RULE } from '../promotion.js';
 import { earlyBooks, lateBooks } from '../scripts/_books.mjs';
 import { descriptive } from '../verify.js';
@@ -43,6 +44,29 @@ test('catalog: the settings shown for a version are the ones its book runs on, a
     }
     for (const r of describeSettings(s)) assert.doesNotMatch(`${r.label} ${r.value}`, /undefined|NaN|[{}[\]]|EWMAC|[a-z][A-Z]/, `${s.id}: ${r.label}`);
   }
+});
+
+// Overview's opening lines follow the records: turn a result around and the words turn with it.
+test('where it stands: every sentence is backed by the records, and says so when they are missing', () => {
+  const day = (i) => ({ date: `d${i}`, books: { champion: { ret: 0 } } });
+  const mk = ({ dd = 0.16, diff = 0.01, p = 0.48, days = 0, verdict, verdicts = ['Likely overfit', 'Likely overfit'] } = {}) => ({
+    backcast: { span: '1996-01-26 → 2018-10-31', results: { portfolio: { sharpe: 0.6, cagr: 0.037, maxDD: dd }, '60/40': { sharpe: 0.6 - diff, cagr: 0.075, maxDD: 0.46 } }, leadVs6040: { diff, p } },
+    crosscheck: { funds: 25, results: Object.fromEntries(verdicts.map((v, i) => [`v${i}`, { verdict: v }])) },
+    paper: { started: '2026-12-03', books: { champion: {} }, entries: Array.from({ length: days + 1 }, (_, i) => day(i)), verdicts: verdict ? { champion: verdict } : {} },
+  });
+  const say = (r) => { const s = whereItStands(r); return [s.title, s.lead, ...s.points.map((x) => `${x.label}: ${x.head}. ${x.text}`)].join('\n'); };
+  const now = say(mk());
+  assert.match(now, /^Not proven yet\./); assert.match(now, /all 2 versions "Likely overfit"/);
+  assert.match(now, /Held up: Smaller falls.*16%.*46%/); assert.match(now, /Did not: No clear edge.*luck could explain/); assert.match(now, /Still open.*0 of the 60 trading days/);
+  assert.match(say(mk({ dd: 0.5 })), /Did not: No smaller falls/);
+  assert.match(say(mk({ diff: 0.3, p: 0.01 })), /Held up: More return for its risk/);
+  assert.match(say(mk({ diff: -0.3, p: 0.01 })), /Did not: No clear edge/);
+  assert.match(say(mk({ verdicts: ['Likely overfit', 'Promising'] })), /called 1 of 2 versions/);
+  // A verdict needs the days as well: one that turns up early is not repeated.
+  assert.match(say(mk({ days: 10, verdict: 'Verified' })), /^Not proven yet\./);
+  assert.match(say(mk({ days: 60, verdict: 'Verified' })), /^Verified on its live record\./);
+  assert.match(say(mk({ days: 60, verdict: 'Likely overfit' })), /^It has not held up\.[^]*Judged/);
+  assert.deepEqual(whereItStands({}).points, []); assert.match(say({}), /could not be loaded/);
 });
 
 test('catalog: strategy descriptions are plain words, with no formulas (the site shows none)', () => {
