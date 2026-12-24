@@ -1417,6 +1417,16 @@ with sync_playwright() as p:
         for w in want:
             assert any(n.startswith(w) for n in names), f"{u}: no table is named {w!r}: {names}"
     nc.close()
+    # Every graphic big enough to notice is either named (role img + label) or hidden from assistive tech: no silent "image".
+    gc2 = b.new_context(viewport={"width": 1280, "height": 900}); gp = gc2.new_page()
+    for u in ["/", "/overview.html", "/lab.html", "/evidence.html"]:
+        gp.goto(BASE + u, wait_until="load"); gp.wait_for_timeout(1800)
+        bare = gp.evaluate("""() => [...document.querySelectorAll('main svg, main canvas')].filter((s) => {
+          const r = s.getBoundingClientRect(); if (r.width < 24 || r.height < 24 || s.closest('[aria-hidden="true"]')) return false;
+          const named = s.getAttribute('aria-label') || s.getAttribute('aria-labelledby') || s.querySelector('title');
+          return !(named && ['img', 'group', 'figure'].includes(s.getAttribute('role')) || named && s.tagName === 'svg'); }).map((s) => s.tagName + ' ' + (s.closest('.card, section')?.querySelector('h2, h3')?.textContent || '').trim().slice(0, 30))""")
+        assert not bare, f"{u}: unnamed, unhidden graphics: {bare}"
+    gc2.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
     for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
