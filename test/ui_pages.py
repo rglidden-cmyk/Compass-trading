@@ -1547,6 +1547,18 @@ with sync_playwright() as p:
           return !(named && ['img', 'group', 'figure'].includes(s.getAttribute('role')) || named && s.tagName === 'svg'); }).map((s) => s.tagName + ' ' + (s.closest('.card, section')?.querySelector('h2, h3')?.textContent || '').trim().slice(0, 30))""")
         assert not bare, f"{u}: unnamed, unhidden graphics: {bare}"
     gc2.close()
+    # Strategies says what a version does in plain words first, and marks the steps it changes.
+    for w in (1280, 390, 320):
+        sc = b.new_context(viewport={"width": w, "height": 900}); sg = sc.new_page(); sg.on("pageerror", lambda e: errors.append(str(e)))
+        for sid, changed in (("champion", 0), ("equal-partial", 2)):
+            sg.goto(BASE + "/lab.html#" + sid, wait_until="networkidle"); sg.reload(wait_until="networkidle"); wait(sg, "window.__pageReady === true")
+            assert sg.locator("#panel-0 .legs li").count() == 4 and sg.locator("#panel-0 .legs li.chg .badge").count() == changed, f"{sid}: steps"
+            assert sg.evaluate("document.querySelector('.legs').getBoundingClientRect().top < document.querySelector('#panel-0 .prose').getBoundingClientRect().top"), "plain words come before the exact rules"
+            assert sg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{sid} scrolls sideways at {w}px"
+            if w != 320: sg.locator("#panel-0").screenshot(path=f"{OUT}/steps_{sid}_{w}.png")
+        sg.evaluate("location.hash = '#spy'"); wait(sg, "document.querySelector('#detail h2').textContent === 'SPY'")
+        assert sg.locator(".legs").count() == 0, "a benchmark follows no steps"
+        sc.close()
     # Evidence opens with a short answer for each test, taken from the same records as the sections, and linked to them.
     for w in (1280, 768, 390, 320):
         ac = b.new_context(viewport={"width": w, "height": 900}); ap = ac.new_page(); ap.on("pageerror", lambda e: errors.append(str(e)))

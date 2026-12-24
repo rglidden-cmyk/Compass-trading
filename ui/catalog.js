@@ -181,6 +181,45 @@ export const STRATEGIES = [
   },
 ];
 
+// The algorithm for someone who has never read about one: four steps, and which of them each version changes. A test checks
+// that every setting a version changes belongs to a step it says something about.
+export const STEPS = [
+  ['Read the trends', 'Every trading day, ten simple rules look at each of 25 funds: has its price been rising, over days, months and a year? Rules that have worked lately get more say.'],
+  ['Share out the money', 'Funds that are rising get money. Jumpy funds get less, and funds that move together share one slice. No fund gets more than a quarter.'],
+  ['Keep the swings steady', 'The whole account is moved toward cash when markets get rough. It aims for swings of about 10% a year, and never borrows.'],
+  ['Trade rarely', 'About once a month it moves to the new amounts, and skips changes too small to matter. It never bets on a price falling.'],
+];
+const HALF = 'Each month it moves only half of the way to the new amounts, so it trades less and changes its mind more slowly.';
+const EQUAL = 'The same ten rules, but each has the same say, however well it has worked lately.';
+const STEP_CHANGES = {
+  'tbill-cash': { 3: 'The same, but the money left in cash earns the interest on short-term US government debt. For the champion it earns nothing.' },
+  'no-overlay': { 3: 'Switched off. The account is not moved toward cash when markets get rough. It still never borrows.' },
+  carry: { 2: 'The same, but a fund that pays out less than short-term US government debt gets half as much.' },
+  'yang-zhang': { 2: 'The same, but how jumpy a fund is gets measured from each day\'s opening, highest and lowest prices too, not only the last one.' },
+  weekly: { 4: 'It moves to the new amounts every week instead of about once a month. It still skips changes too small to matter.' },
+  kalman: { 1: 'An eleventh rule joins the ten. It tries to separate a fund\'s steady direction from day-to-day noise.' },
+  'linear-trend': { 1: 'An eleventh rule joins the ten. It fits a straight line to the past year of prices and asks how clearly it slopes.' },
+  'xs-tilt': { 2: 'The same, then leaned toward the funds that rose most over the past year and away from the weakest.' },
+  'vol-12': { 3: 'The same, but it aims for slightly bigger swings: about 12% a year instead of 10%.' },
+  'slow-only': { 1: 'Only seven of the ten rules are used. The three fastest are dropped, so it reacts more slowly.' },
+  barbell: { 1: 'Only six of the ten rules are used: the fastest and the slowest. The ones in between are dropped.' },
+  erc: { 2: 'Rising funds still get the money, but the shares are set so that each fund adds the same amount of risk.' },
+  regime: { 2: 'The same, then each fund\'s share is raised or cut by its state: rising, falling, slipping or recovering. States that have paid better in the past get more.' },
+  'es-overlay': { 3: 'The same, plus a second check: when the worst days of the past year were unusually bad, it moves further toward cash.' },
+  advanced: { 1: 'An eleventh rule joins the ten. It tries to separate a fund\'s steady direction from day-to-day noise.', 2: 'Rising funds still get the money, but the shares are set so that each fund adds the same amount of risk.', 3: 'The same, plus a second check: when the worst days of the past year were unusually bad, it moves further toward cash.' },
+  'core-satellite': { 2: 'Half of the money is spread evenly over all the funds and stays there. The other half follows the trends.', 3: 'Only the trend half is moved toward cash. That cash earns the interest on short-term US government debt.' },
+  tranched: { 4: 'The money is split into four parts that trade on different days of the month, so one unlucky day matters less.' },
+  'partial-trade': { 4: HALF },
+  'equal-rules': { 1: EQUAL },
+  'equal-partial': { 1: EQUAL, 4: HALF },
+  aggressive: { 3: 'It aims for swings of about 50% a year. To get there it can borrow as much again as the account holds, paying interest, and put up to 60% in one fund.' },
+};
+/** The four steps for a version: [{ title, text, changed }]. Null for a benchmark, which follows no rules. */
+export function stepsOf(s) {
+  if (s.role === 'benchmark') return null;
+  return STEPS.map(([title, text], i) => ({ title, text: STEP_CHANGES[s.id]?.[i + 1] || text, changed: !!STEP_CHANGES[s.id]?.[i + 1] }));
+}
+
 // Every setting in plain words. Each reader takes a version's full settings (the champion's with its own on top) and says
 // what they come to; `differs` in describeSettings compares those words, so a setting nobody described fails the tests
 // (test/ui-modules.test.js) instead of reaching the page as a code name.

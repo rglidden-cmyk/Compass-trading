@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### What each strategy does, in plain words
+
+- **New:** every strategy page now starts with the algorithm in four plain steps: read the trends, share out the money, keep
+  the swings steady, trade rarely. The steps a version changes are marked and say what is different. The exact rules follow.
+- The "Methodology" tab is now called "How it works".
+- **Fixed:** the Python client dropped dates with no return without saying so, which can hide losses. It now flags them the way
+  the site does.
+
 ### Evidence starts with the answers
 
 - **New:** "What the tests found" at the top of Evidence. Each of the six tests has a plain question, a short answer and a
