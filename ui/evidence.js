@@ -111,7 +111,7 @@ function zooSvg(avail) {
 }
 const zooAvail = () => { const cb = $('#zoo .card-b'); return Math.max(260, cb ? cb.clientWidth - 32 : ($('#sections')?.clientWidth || 900) - 56); };
 function zoo() {
-  const z = rec.zoo; if (!z) return '';
+  const z = rec.zoo; if (!z?.rows?.length) return '';
   const svg = zooSvg(zooAvail());
   return sec('zoo', 'hist', `Strategy zoo: ${z.tries} textbook rules, ${z.passed} pass`, `${esc(z.data)} · ${z.costBps} bps costs · run ${esc(z.date)} with <code>${esc(z.command)}</code>`,
     `<div class="grid g-main"><div class="card"><div class="card-h"><h3>Sharpe as reported → after correcting for ${z.tries} tries</h3><div class="tools"><div class="legend"><span><i style="background:var(--neu);border-radius:50%"></i>Reported</span><span><i style="background:var(--blue);border-radius:50%"></i>Luck-adjusted</span></div></div></div><div class="card-b">${svg}</div></div>
@@ -257,7 +257,7 @@ if (cc) {
   show('champion');
 }
 // zoo interactions
-if (rec.zoo) {
+if (rec.zoo?.rows?.length) {
   const z = rec.zoo;
   let zShown = null;
   const show = (i) => {

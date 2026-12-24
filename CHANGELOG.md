@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Empty research files no longer crash the landing page or Evidence
+
+- If a research file loaded as valid but empty JSON (for example after a bad deploy), the landing page and the Evidence page
+  threw while drawing the strategy-zoo section. Both now skip that section when it has no rows. A browser test loads all
+  six data pages with every research file emptied and fails on any script error.
+
 ### Docs
 
 - The README said 163 unit tests and the company overview said 160 unit tests and 19 browser suites. The real numbers are

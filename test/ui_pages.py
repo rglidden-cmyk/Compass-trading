@@ -1376,6 +1376,14 @@ with sync_playwright() as p:
         hit = mp.evaluate("([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest(s)); }", [bb["x"] + bb["width"] / 2, bb["y"] - 4, sel])
         assert hit, f"{sel} should answer a click 4px above its text"
     mc.close()
+    # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
+    for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
+        ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
+        ep.on("pageerror", lambda e: crashes.append(str(e)))
+        ep.route("**/research/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+        ep.goto(BASE + u, wait_until="load"); ep.wait_for_timeout(1500)
+        assert not crashes, f"{u} throws on an empty research file: {crashes[:1]}"
+        ec.close()
     # With scripts off, the pages that are drawn by script say so instead of sitting empty.
     for u in ["overview", "lab", "backtest", "evidence", "screen", "report"]:
         nc = b.new_context(java_script_enabled=False); npg = nc.new_page(); npg.goto(BASE + f"/{u}.html", wait_until="load")
