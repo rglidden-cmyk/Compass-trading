@@ -138,7 +138,7 @@
           <div class="mx-how-head">
             <p class="mx-label"><b data-b="72"><i aria-hidden="true"></i>072° E</b> Four layers</p>
             <h2 id="howTitle" class="mx-h2" data-surface-on-view>How It Works</h2>
-            <p class="mx-how-sub">From your file to a verdict, one layer at a time. Pick a sample and scroll: each layer fills in with what the real engine found. Point at a layer to lift it out.</p>
+            <p class="mx-how-sub">From your file to a verdict, one layer at a time. Pick a sample and scroll: each layer fills in with what the real engine found. <span class="hw">Point at a layer to lift it out.</span></p>
             <div class="mx-how-pick" role="group" aria-label="Sample strategy to run through the layers" id="howPick"><span class="sim">Simulated</span><button type="button" data-s="overfit" aria-pressed="true">Best of 40</button><button type="button" data-s="honest" aria-pressed="false">Steady</button><button type="button" data-s="peek" aria-pressed="false">Peeks</button><button type="button" data-s="martingale" aria-pressed="false">Martingale</button></div>
           </div>
           <div class="mx-how-body">
@@ -202,7 +202,7 @@
         <h2 id="featTitle" class="mx-h2" data-surface-on-view>Catch what backtests <em>hide.</em></h2>
         <p class="mx-sub">Every card below runs the real Compass engine in your browser, on <span class="sim">simulated</span> sample strategies. Try them.</p>
       </div>
-      <div class="mx-feats">
+      <div class="mx-feats" id="deck">
         <article class="mx-f wide t3d rv"><h3>Screen 30 traders, live</h3>
           <div class="mx-f-viz"><button type="button" class="mx-btn" id="runBatch">Run 30 now <span aria-hidden="true">›</span></button><span class="mx-num" id="speed">–</span><div class="mx-vbar" id="vbar" aria-hidden="true"></div><p class="mx-vkey" id="vkey"><span data-k="verified"><i aria-hidden="true"></i><b>–</b> Verified</span><span data-k="promising"><i aria-hidden="true"></i><b>–</b> Promising</span><span data-k="unproven"><i aria-hidden="true"></i><b>–</b> Unproven</span><span data-k="under"><i aria-hidden="true"></i><b>–</b> Underperforming</span><span data-k="overfit"><i aria-hidden="true"></i><b>–</b> Likely overfit</span><span data-k="data"><i aria-hidden="true"></i><b>–</b> Data problem</span></p></div>
           <ol class="mx-top" id="topList" aria-live="polite"><li class="empty">Press run: the top five appear here.</li></ol>
@@ -230,6 +230,7 @@
           <div class="mx-row"><button type="button" class="mx-btn ghost sm" id="chainAdd">Add a day</button><button type="button" class="mx-btn ghost sm" id="chainTamper">Edit day 2</button></div>
           <p>Each day is hashed together with the one before. Change any past day and the chain shows it.</p></article>
       </div>
+      <div class="mx-mq-nav mx-deck-nav" id="deckNav"><button type="button" class="mx-round" id="deckPrev" aria-label="Previous card" disabled><span aria-hidden="true">‹</span></button><button type="button" class="mx-round" id="deckNext" aria-label="Next card"><span aria-hidden="true">›</span></button><span class="mx-deck-n" id="deckN">1 of 7</span></div>
     </section>
 
     <!-- 8. Who it is for -->

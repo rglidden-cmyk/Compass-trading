@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### A shorter home page on phones
+
+- **New:** the seven "Catch what backtests hide" cards are one row to swipe on a phone, with arrows and a count. They used
+  to be a stack almost five screens tall.
+- On phones the first of those cards lists the top three applicants instead of five.
+- The gaps between sections are smaller on phones. In all, the page is about 17% shorter at 390px.
+- **Fixed:** the text of the three benchmark figures touched the edge of its panel on phones and tablets.
+- "Point at a layer" no longer appears on touch screens, where there is nothing to point with.
+
 ### How many tries can a result survive?
 
 - **New:** Screening reports and Backtest results show how many versions you could have tried before luck explains the

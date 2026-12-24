@@ -1288,6 +1288,30 @@ with sync_playwright() as p:
         assert all(t[0] >= 12 and t[1] == "italic" and t[2] >= 24 for t in tips), f"the i marks on {path}: {tips[:3]}"
     ix.close()
 
+    # On a phone the landing page's engine cards are one row to swipe: the arrows and the count follow, every card's content
+    # loads though most start off to the side, the next card shows at the edge, and the page itself never scrolls sideways.
+    dkc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce"); dk = dkc.new_page(); dk.on("pageerror", lambda e: errors.append(str(e)))
+    dk.goto(BASE + "/", wait_until="networkidle"); wait(dk, "window.__landingReady === true")
+    dk.evaluate("document.getElementById('deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    wait(dk, "document.getElementById('repJson').textContent.length > 20", 30000)
+    box = dk.evaluate("(() => { const d = document.getElementById('deck'), c = [...d.children].map((x) => x.getBoundingClientRect()); return [d.offsetHeight, c[0].right, c[1].left, document.documentElement.scrollWidth - innerWidth, new Set(c.map((x) => Math.round(x.top))).size]; })()")
+    assert box[0] < 760 and box[1] < 390 and box[2] < 390 and box[3] <= 0 and box[4] == 1, f"the engine cards should be one row with the next card in sight: {box}"
+    assert dk.inner_text("#deckN") == "1 of 7" and dk.is_disabled("#deckPrev")
+    wait(dk, "!!document.querySelector('#topList li.sum')", 30000)
+    for w in (430, 390, 375, 360, 320):
+        dk.set_viewport_size({"width": w, "height": 844}); dk.wait_for_timeout(150)
+        out = dk.evaluate("[...document.querySelectorAll('#deck .mx-f')].flatMap((c) => { const edge = (e) => { const x = e.parentElement.closest('.mx-f-viz, .mx-chal, .mx-luck, .mx-zero, .mx-f'); return x.getBoundingClientRect().right - (x.matches('.mx-zero') ? 0 : 6); }; return [...c.querySelectorAll('span, b, p, li, button, .mx-cb *')].filter((e) => e.offsetWidth && e.getBoundingClientRect().right > edge(e) && !e.closest('pre')).map((e) => e.textContent.trim().slice(0, 30)); })")
+        assert out == [], f"at {w}px these run out of their card: {out[:4]}"
+    dk.set_viewport_size({"width": 390, "height": 844}); dk.wait_for_timeout(150)
+    for k in range(2, 8):
+        dk.click("#deckNext"); wait(dk, f"document.getElementById('deckN').textContent === '{k} of 7'", 5000)
+    assert dk.is_disabled("#deckNext") and not dk.is_disabled("#deckPrev")
+    last = dk.evaluate("(() => { const r = document.getElementById('deck').lastElementChild.getBoundingClientRect(); return [r.left, r.right]; })()")
+    assert last[0] >= 0 and last[1] <= 390, f"the last card should be fully in view: {last}"
+    dk.set_viewport_size({"width": 1024, "height": 768}); dk.wait_for_timeout(200)
+    assert not dk.is_visible("#deckNav") and dk.evaluate("new Set([...document.getElementById('deck').children].map((x) => Math.round(x.getBoundingClientRect().top))).size") > 1, "wide screens keep the grid"
+    dkc.close()
+
     # Overview opens with the answer, before any table of numbers, and shows the whole book: no row is hidden in a box that
     # scrolls. The two columns end close together, so no card leaves a hole beside it.
     ox = b.new_context(viewport={"width": 1440, "height": 900}); op = ox.new_page(); op.on("pageerror", lambda e: errors.append(str(e)))
@@ -1321,7 +1345,7 @@ with sync_playwright() as p:
     # The landing page's top-five list is its finished height before the run fills it, at the widths where its summary
     # takes three lines (320 px) or two just above where a phone's room was held (521 to 525 px): it grew 48 px and
     # 16 px there. Its rows keep to one line.
-    for w in (320, 522):
+    for w in (320, 360, 375, 522):
         tx = b.new_context(viewport={"width": w, "height": 800}, has_touch=w < 500, is_mobile=w < 500, reduced_motion="reduce")
         tq = tx.new_page(); tq.on("pageerror", lambda e: errors.append(str(e)))
         tq.goto(BASE + "/", wait_until="networkidle"); wait(tq, "window.__landingReady === true")

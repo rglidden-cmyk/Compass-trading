@@ -2616,3 +2616,41 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .tries-key i { width: 14px; height: 8px; border-radius: 2px; } .tries-key b { width: 12px; height: 12px; box-shadow: none; }
 @media print { .tries-track :is(i, b), .tries-key :is(i, b) { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 @media (forced-colors: active) { .tries-track :is(i, b), .tries-key :is(i, b) { forced-color-adjust: none; } }
+
+/* The landing page on a phone: less empty water between sections, and the engine cards in one row to swipe. */
+.mx-deck-nav { display: none; }
+.mx-deck-n { font: 400 var(--fs-sm) var(--mono); color: var(--muted); margin-left: 6px; }
+.mx-round:disabled { opacity: .35; cursor: default; }
+@media (max-width: 47.5em) {
+  .mx-sec { padding-top: 84px; }
+  .mx-how-in { padding-top: 96px; }
+  .mx-eras { margin-top: 56px; }
+  .mx-feats, .mx-cases, .mx-bench { margin-top: 32px; }
+  .mx-final { padding-top: 96px; padding-bottom: 96px; }
+}
+@media screen and (max-width: 45em) {
+  .mx-feats { display: flex; align-items: stretch; gap: 12px; margin-inline: -24px; padding: 4px 24px 16px; scroll-padding-inline: 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .mx-feats::-webkit-scrollbar { display: none; }
+  .mx-feats::before { display: none; }
+  .mx-feats > .mx-f { flex: 0 0 min(88%, 460px); scroll-snap-align: start; padding: 20px; }
+  /* The first card holds the most: two columns of verdicts and the top three keep it near the height of the others. */
+  .mx-feats .mx-f-viz { padding: 16px; gap: 14px; }
+  .mx-feats .mx-num { font-size: 2.25rem; }
+  .mx-feats .mx-vkey { display: grid; grid-template-columns: repeat(2, auto); justify-content: space-between; gap: 6px 8px; font: 400 var(--fs-xs)/18px var(--sans); }
+  .mx-feats .mx-vkey span { gap: 4px; }
+  .mx-feats .mx-zero span { letter-spacing: 0; }
+  .mx-feats .mx-top { min-height: 150px; }
+  .mx-feats .mx-top li:nth-child(n + 4):not(.sum) { display: none; }
+  .mx-feats .mx-chain { padding-inline: 12px; font-size: 11px; }
+  .mx-feats .mx-cb small { min-height: 2lh; text-align: center; } /* the odds can take two lines: held from the start, so filling in moves nothing */
+  .mx-deck-nav { display: flex; align-items: center; margin-top: 8px; }
+}
+@media (hover: none) { .mx-how-sub .hw { display: none; } }
+@media (max-width: 56.25em) { .mx-bench .mx-case, .mx-bench .mx-case:first-child { padding-inline: 16px; } }
+@media screen and (max-width: 23.4em) { .mx-feats .mx-top { min-height: 156px; font-size: var(--fs-xs); } .mx-feats .mx-top li:not(.sum, .empty) { grid-template-columns: 1fr auto 2ch; gap: 8px; padding-inline: 8px; min-height: 30px; } }
+@media screen and (max-width: 24em) { .mx-feats .mx-vkey { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 22em) {
+  .mx-feats .mx-zero { grid-template-columns: minmax(0, 1fr); }
+  .mx-feats .mx-zero li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+  .mx-feats .mx-zero li + li { border-left: 0; border-top: 1px dashed rgba(255,255,255,.1); }
+}

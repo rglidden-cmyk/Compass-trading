@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (18:25 checkpoint): the home page on a phone
+
+- **Looked at:** advice on swipe rows, from search summaries (blogs, no authority such as NN/g): show the edge of the next
+  card and snap to one card at a time. Swipe rows hide content, so the evidence cards stay stacked and in full view.
+- **Why was the page 24 phone screens long?** Desktop gaps and a desktop grid of cards, stacked. 20,057px is now about
+  16,700px at 390px.
+- **Lesson:** content that loads when a card comes into view must watch the row. A card off to the side never comes into
+  view, and the report card would have stayed empty.
+- **Left:** the page is still long. The chart (1,139px) and "How it works" (1,500px) are the next to shorten.
+
 ## 2026-12-24 (17:25 checkpoint): how many tries a result survives
 
 - **Looked at:** writing on the Deflated Sharpe and open-source overfitting checkers, from search summaries. All need the
