@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Data tables are named for screen readers
+
+- Overview, Strategies and Evidence tables were announced as just "table". Each one now takes the title of its own card or
+  section as its accessible name (for example "Current allocation", "Evidence at a glance", "Forward paper record"),
+  unless the page already named it. A browser test checks Overview and Evidence.
+
 ### Progress notes
 
 - `docs/PROGRESS.md` records tonight's shipped fixes and the audits that found nothing, so later runs do not repeat them.

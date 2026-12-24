@@ -315,10 +315,24 @@ function tips() {
   addEventListener('resize', place, { passive: true });
 }
 
+/** A data table with no name is announced as just "table". Name each one from the title of its own card or
+ *  section (the first heading, before the table: the one a sighted reader sees as its title), unless the page already named it. */
+export function nameTables(root = document) {
+  for (const tb of root.querySelectorAll('table:not([aria-label]):not([aria-labelledby])')) {
+    if (tb.querySelector('caption')) continue;
+    const box = tb.closest('.card, section, figure, details');
+    if (!box) continue;
+    let name = '';
+    const h = box.querySelector('h1, h2, h3, h4'); if (h && (h.compareDocumentPosition(tb) & Node.DOCUMENT_POSITION_FOLLOWING)) name = h.textContent.replace(/\s+/g, ' ').trim();
+    if (name) tb.setAttribute('aria-label', name.slice(0, 90));
+  }
+}
+
 /** Scrollable regions must be reachable by keyboard: give any container that actually scrolls a tab stop and a name. */
 function keyboardScrollers() {
   let t = 0;
   const fix = () => {
+    nameTables();
     for (const el of document.querySelectorAll('.tablewrap, .card-b, #watch, #stratList, #timeline, .eq-formula')) {
       const scrolls = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
       if (scrolls && !el.hasAttribute('tabindex') && !el.querySelector('a, button, input, select, [tabindex]')) {

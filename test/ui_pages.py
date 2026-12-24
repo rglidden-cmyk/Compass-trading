@@ -1409,6 +1409,14 @@ with sync_playwright() as p:
     hit = sp.evaluate("""() => { const e = document.querySelector('#pick1'); const r = e.getBoundingClientRect(); const a = getComputedStyle(e, '::after'); return { h: r.height, ah: parseFloat(a.height), top: parseFloat(a.top) }; }""")
     assert hit["ah"] + 0 >= 40 or hit["h"] >= 40, f"choose-a-file button has a tiny tap area: {hit}"
     sc.close()
+    # Data tables carry a name (their card's title) so a screen reader announces more than "table".
+    nc = b.new_context(viewport={"width": 1280, "height": 900}); np_ = nc.new_page()
+    for u, want in [("/overview.html", ["Current allocation", "Evidence at a glance"]), ("/evidence.html", ["Cross-market check", "Shortcuts", "Forward paper record"])]:
+        np_.goto(BASE + u, wait_until="load"); np_.wait_for_timeout(1800)
+        names = np_.evaluate("() => [...document.querySelectorAll('table')].map((t) => t.getAttribute('aria-label') || '')")
+        for w in want:
+            assert any(n.startswith(w) for n in names), f"{u}: no table is named {w!r}: {names}"
+    nc.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
     for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
