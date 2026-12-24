@@ -417,6 +417,9 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s5); }
 .cols h3, .conditions h3, .challenge h3, .costs h3 { font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: var(--s2); }
 .cols table, .conditions table, .challenge table, .costs table, .result > table { border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+/* Labels wrap before a table outgrows its column: two columns are tight on a laptop too, not only on a phone. */
+.result :is(.cols, .pairs) td:first-child { white-space: normal; }
+.result :is(.cols, .pairs) td { height: auto; min-height: 32px; padding-block: 7px; line-height: 1.35; }
 @media (max-width: 53.75em) { .cols { grid-template-columns: minmax(0, 1fr); } .verdict { flex-direction: column; align-items: flex-start; } }
 .reasons { margin: 0; padding-left: 1.1em; font-size: var(--fs-md); }
 .reasons li { margin-bottom: 4px; }
@@ -471,6 +474,14 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .actions .abtn .lite { font-weight: 400; opacity: .8; }
 .actions .abtn:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 .trackcard { border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s4); margin-top: var(--s3); background: var(--raised); }
+.trackgone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); border: 1px dashed var(--line2); border-radius: var(--r3); padding: var(--s3) var(--s4); margin-top: var(--s3); color: var(--text2); }
+/* What a changed setting did to the result: the old figure, then the new one. */
+.rep-delta { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r3); background: var(--bg2); font-size: var(--fs-md); }
+.rep-delta p { margin: 0; }
+.rep-delta dl { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: var(--s2) 0 0; }
+.rep-delta dt { color: var(--muted); font-size: var(--fs-sm, 12px); }
+.rep-delta dd { margin: 0; font-family: var(--mono); }
+.rep-delta .was, .rep-was { color: var(--muted); }
 .trackcard svg { width: 100%; height: 120px; display: block; margin-top: var(--s2); }
 .own-spark { width: 100%; height: 90px; }
 .own-spark polyline { fill: none; stroke: var(--blue); stroke-width: 2; vector-effect: non-scaling-stroke; }

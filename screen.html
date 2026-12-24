@@ -87,7 +87,7 @@
           <figcaption id="cloudCap" class="card-f">One backtest is one draw from many possible outcomes. Each dot is a resampled history of the same returns (return × volatility × drawdown); the highlighted dot is the backtest as reported. Updates when you check a strategy.</figcaption>
         </figure>
       </div>
-      <div id="result1" class="result" aria-live="polite"></div>
+      <div id="result1" class="result"></div>
     </section>
 
     <section class="section" aria-labelledby="catchTitle">
@@ -154,7 +154,7 @@
             <input type="file" id="file2" accept=".csv,.txt,text/csv" multiple hidden />
           </div>
           <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button> <span class="sim-stamp">SIMULATED</span></div>
-          <div id="result2" class="result" aria-live="polite"></div>
+          <div id="result2" class="result"></div>
         </div>
       </div>
     </section>
@@ -170,6 +170,7 @@
     </section>
   </main>
   <footer class="footer" id="foot"></footer>
+  <p id="vSay" class="visually-hidden" role="status"></p>
   <div id="vtoast" class="vtoast" role="status" hidden></div>
 </body>
 </html>
