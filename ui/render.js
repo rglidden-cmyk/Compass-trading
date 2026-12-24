@@ -20,11 +20,18 @@ export function badge(st) {
   return `<span class="badge ${st.tone}" data-tip="${esc(st.why)}" tabindex="0">${esc(st.label)}</span>`;
 }
 
+/**
+ * Table markup with its parts named for screen readers. On a narrow card a `.fit` table is laid out on two lines a row
+ * (verify.css), and a table that is no longer displayed as one loses its rows and headings unless each part says what it is.
+ */
+const PART = { table: 'table', thead: 'rowgroup', tbody: 'rowgroup', tfoot: 'rowgroup', tr: 'row', td: 'cell', th: 'columnheader' };
+export const tableRoles = (html) => html.replace(/<(table|thead|tbody|tfoot|tr|td|th)(?=[\s>])/g, (m, t) => `${m} role="${PART[t]}"`);
+
 /** rows: [label, {sharpe,cagr,vol,maxDD}, highlight?] */
 export function perfTable(rows, { first = 'Portfolio', vol = true } = {}) {
-  return `<table class="cardtable"><thead><tr><th scope="col">${esc(first)}</th><th class="n" scope="col">Sharpe</th><th class="n" scope="col">Return / yr</th>${vol ? '<th class="n" scope="col">Volatility</th>' : ''}<th class="n" scope="col">Worst drawdown</th></tr></thead><tbody>
+  return tableRoles(`<div class="fit-b"><table class="cardtable fit" aria-label="${esc(first)}: results"><thead><tr><th scope="col">${esc(first)}</th><th class="n" scope="col">Sharpe</th><th class="n" scope="col">Return / yr</th>${vol ? '<th class="n" scope="col">Volatility</th>' : ''}<th class="n" scope="col">Worst drawdown</th></tr></thead><tbody>
   ${rows.filter((r) => r[1]).map(([n, m, me]) => `<tr${me ? ' class="me"' : ''}><td>${esc(n)}</td><td class="n">${num(m.sharpe)}</td><td class="n">${pct(m.cagr)}</td>${vol ? `<td class="n">${pct(m.vol)}</td>` : ''}<td class="n">−${pct(m.maxDD)}</td></tr>`).join('')}
-  </tbody></table>`;
+  </tbody></table></div>`);
 }
 
 /**

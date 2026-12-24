@@ -352,6 +352,21 @@ with sync_playwright() as p:
         wide = m.evaluate("[...document.querySelectorAll('table')].filter((t) => t.getClientRects().length).map((t) => t.scrollWidth - (t.closest('.tablewrap') || t.parentElement).clientWidth).filter((d) => d > 1)")
         assert not wide, f"a table on {pg} is wider than its card at 1024px: {wide}"
 
+    # In a narrow card a results table keeps every column in view, no word or figure is broken across lines, and screen
+    # readers still get rows and headings. Strategies shows the same tables on its Evidence tab.
+    for w in (320, 344, 360, 390, 430, 600, 700, 768, 820, 1024):
+        m.set_viewport_size({"width": w, "height": 844})
+        for pg in ("/evidence.html", "/lab.html"):
+            m.goto(BASE + pg, wait_until="networkidle"); wait(m, "window.__pageReady === true")
+            if pg == "/lab.html": m.evaluate("document.getElementById('tab-2').click()")
+            bad = m.evaluate("""() => [...document.querySelectorAll('table.fit')].flatMap((t) => { const box = t.closest('.fit-b').getBoundingClientRect(), out = [];
+              for (const c of t.querySelectorAll('th, td')) { const r = document.createRange(); r.selectNodeContents(c); const b = r.getBoundingClientRect();
+                if (b.width && (b.left < box.left - 1 || b.right > box.right + 1)) out.push(['out of view', c.textContent]); if (c.scrollWidth > c.clientWidth + 1) out.push(['too long for its column', c.textContent]);
+                if (!c.getAttribute('role') || !c.parentElement.getAttribute('role')) out.push(['no role', c.textContent]);
+                if (/^[−+]?[\\d.]+%?$|^\\d{4}-\\d\\d-\\d\\d$/.test(c.textContent.trim()) && r.getClientRects().length > 1) out.push(['broken over lines', c.textContent]); }
+              return t.getAttribute('aria-label') ? out : [...out, ['no name', t.id]]; })""")
+            assert not bad and m.evaluate("document.querySelectorAll('table.fit').length") >= 2, f"tables on {pg} at {w}px: {bad[:4]}"
+
     # The luck card draws the whole curve from the same function as the slider; the dot follows the slider.
     m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
     assert m.query_selector("#luckCurve path.ln"), "luck curve should be drawn"
