@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (13:25 checkpoint): what each version changes
+
+- **Looked at:** comparison-table research (Baymard, NN/G), from search summaries. Baymard advises removing identical rows,
+  or at least highlighting the differences. The Settings tab now shows only the differences first.
+- **Why did the page show code names?** Settings had no description anywhere, so each page made up its own. They now live
+  once, in `describeSettings` (`ui/catalog.js`). A test fails if a setting has no words, or if the catalog differs from
+  `scripts/_books.mjs`.
+- **What that test found:** the catalog left the T-bill cash out of "Core and satellite", and Backtest ran it without.
+  Backtest had checked for one version's name instead of reading the setting.
+- **Checked:** `scripts/paper.mjs` and `scripts/crosscheck.mjs` read the cash setting from the book, so no published number
+  is affected.
+
 ## 2026-12-24 (12:25 checkpoint): Backtest and its settings
 
 - **Looked at:** user reports about other backtest tools, from search summaries. NinjaTrader and Wealth-Lab users describe

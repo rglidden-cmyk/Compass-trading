@@ -129,7 +129,7 @@ export const STRATEGIES = [
     cite: 'Playbook 3.6, option C',
     description: 'Holds half the capital as an equal-weight buy-and-hold core across the live funds and runs the champion on the other half. The backcast showed the champion\'s crash protection but a much lower return than buy-and-hold, because it often sits partly in cash in calm uptrends. The core collects those long-run premia, and the trend half still cuts risk in long falls. Idle cash in the trend half earns T-bills (BIL), as it would in a real account. The 50% share was fixed in advance, not fitted.',
     signal: 'Same as the champion, on half the capital.', construction: '50% equal weight across live funds plus 50% champion book; idle cash in BIL.', risk: 'Overlays size the trend half only.',
-    data: 'Same as the champion.', settings: { core: 0.5 }, book: 'late',
+    data: 'Same as the champion.', settings: { core: 0.5, cash: 'BIL' }, book: 'late',
   },
   {
     id: 'tranched', name: 'Tranched', role: 'challenger', short: 'The champion, trading on four calendars',
@@ -180,6 +180,48 @@ export const STRATEGIES = [
     description: 'Buy and hold the S&P 500 ETF.', signal: 'None.', construction: '100% SPY.', risk: 'None.', data: 'SPY daily closes.', settings: { SPY: 1 }, book: 'early',
   },
 ];
+
+// Every setting in plain words. Each reader takes a version's full settings (the champion's with its own on top) and says
+// what they come to; `differs` in describeSettings compares those words, so a setting nobody described fails the tests
+// (test/ui-modules.test.js) instead of reaching the page as a code name.
+const p0 = (x) => `${Math.round(x * 100)}%`;
+const RULE_COUNT = 10;
+const RULE_NAMES = { 'EWMAC 8/': '8/32-day crossover', 'EWMAC 16/64': '16/64-day crossover', 'EWMAC 32/128': '32/128-day crossover', 'Breakout 20': '20-day breakout', 'Breakout 80': '80-day breakout', 'Momentum 126': '126-day momentum', Reversal: '5-day reversal' };
+const ruleSet = (m) => {
+  const out = m.exclude || [], extra = [m.kalman && 'a Kalman-filter trend', m.lintrend && 'a straight-line trend'].filter(Boolean);
+  if (out.length) return `${RULE_COUNT - out.length} of the ${RULE_COUNT}, without: ${out.map((r) => RULE_NAMES[r] || r).join(', ')}`;
+  return extra.length ? `The ${RULE_COUNT}, plus ${extra.join(' and ')}` : `${RULE_COUNT} trend rules`;
+};
+const SETTINGS = [
+  ['Signals', 'Trend rules used', (s) => ruleSet(s.model)],
+  ['Signals', "Each rule's share", (s) => (s.model.weights === 'equal' ? 'The same for every rule' : 'Refit every 21 trading days on the past year')],
+  ['Signals', 'Funds that pay less than T-bills', (s) => (s.carry ? `Position cut to ${p0(s.carryShrink)}` : 'Treated like any other')],
+  ['Portfolio', 'Shares across funds', (s) => (s.weighting === 'erc' ? 'Every fund adds the same risk' : 'Equal share for each group of similar funds')],
+  ['Portfolio', 'Lean toward the strongest funds', (s) => (s.xsTilt ? `Up to ${p0(s.xsTilt)} more for the strongest, ${p0(s.xsTilt)} less for the weakest` : 'None')],
+  ['Portfolio', 'Buy-and-hold part', (s) => (s.core ? `${p0(s.core)} of the money, spread equally` : 'None')],
+  ['Portfolio', 'Idle cash earns', (s) => (s.cash ? `The T-bill return (${s.cash})` : 'Nothing')],
+  ['Risk', 'Target volatility, whole portfolio', (s) => `${p0(s.volTarget)} a year`],
+  ['Risk', 'Target volatility, each fund', (s) => `${p0(s.assetVolTarget)} a year`],
+  ['Risk', 'Volatility measured from', (s) => (s.model.volEstimator === 'yz' ? 'Open, high, low and closing prices' : 'Closing prices')],
+  ['Risk', 'Most in one fund', (s) => `${p0(s.maxAsset)} of the money`],
+  ['Risk', 'Most invested in total', (s) => (s.maxGross > 1 ? `${p0(s.maxGross)}, paying 5% a year on what is borrowed` : `${p0(s.maxGross)}, never borrows`)],
+  ['Risk', 'Whole portfolio rescaled to its target', (s) => (s.riskOverlay === false ? 'No' : 'Yes')],
+  ['Risk', 'Extra cut when bad days get worse', (s) => (s.esOverlay ? 'Yes' : 'No')],
+  ['Risk', 'Size follows the market state', (s) => (s.regime ? 'Yes, from 0 to 1.5 times' : 'No')],
+  ['Trading', 'Trades every', (s) => `${s.rebalance} trading days`],
+  ['Trading', 'Days it trades on', (s) => (s.tranches > 1 ? `${s.tranches} sets of days, a part of the money on each` : 'One set of days')],
+  ['Trading', 'Part of each change it trades', (s) => (s.tradeRate ? p0(s.tradeRate) : 'All of it')],
+  ['Trading', 'Changes it skips', (s) => `Smaller than ${p0(s.buffer)} of the money`],
+  ['Trading', 'Cost charged per trade', (s) => `${s.costBps} bps (${s.costBps} cents on $100)`],
+];
+
+/** A version's settings in plain words beside the champion's: [{ group, label, champion, value, differs }]. Null for a
+ *  benchmark, which holds fixed weights and uses none of them. */
+export function describeSettings(s) {
+  if (s.role === 'benchmark') return null;
+  const base = { model: {}, ...STRATEGIES[0].settings }, mine = s.id === CHAMPION_ID ? base : { ...base, ...s.settings, model: { ...s.settings.model } };
+  return SETTINGS.map(([group, label, say]) => { const champion = say(base), value = say(mine); return { group, label, champion, value, differs: value !== champion }; });
+}
 
 export const byId = Object.fromEntries(STRATEGIES.map((s) => [s.id, s]));
 export const ROLE_LABEL = { champion: 'Champion', challenger: 'Challenger', ablation: 'Ablation', benchmark: 'Benchmark' };

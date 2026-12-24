@@ -194,7 +194,32 @@ with sync_playwright() as p:
     page.goto(BASE + "/lab.html#carry", wait_until="networkidle"); wait(page, "window.__pageReady === true")
     page.click("#detail [data-tab='1']")
     assert not page.is_hidden("#panel-1") and page.is_hidden("#panel-0")
-    assert "changed" in page.inner_text("#panel-1").lower() and "carry" in page.inner_text("#detail .detail-head h2").lower()
+    assert "carry" in page.inner_text("#detail .detail-head h2").lower()
+    # Every version says in words what it changes, beside what the champion does, and fits a phone.
+    sp = b.new_page()
+    for w in (1280, 768, 390, 320):
+        sp.set_viewport_size({"width": w, "height": 844}); sp.goto(BASE + "/lab.html#carry", wait_until="networkidle"); wait(sp, "window.__pageReady === true")
+        for vid in sp.evaluate("() => [...document.querySelectorAll('#stratList [data-id]')].map((b) => b.dataset.id)"):
+            sp.evaluate("(id) => document.querySelector(`#stratList [data-id='${id}']`).click()", vid)
+            sp.evaluate("() => document.getElementById('tab-1').click()")
+            sp.evaluate("() => document.querySelectorAll('#panel-1 details').forEach((d) => { d.open = true; })")
+            o = sp.evaluate("""() => { const p = document.getElementById('panel-1'), t = [...p.querySelectorAll('table')]; return {
+              text: p.innerText, named: t.every((x) => x.getAttribute('aria-label')), chg: p.querySelectorAll('.chg').length, same: p.querySelectorAll('.sd-same tbody tr:not(.sd-g)').length,
+              wide: t.some((x) => x.scrollWidth > x.closest('.tablewrap').clientWidth + 1), side: document.documentElement.scrollWidth - innerWidth }; }""")
+            assert o["named"] and not o["wide"] and o["side"] <= 0, f"settings of {vid} at {w}px: {o}"
+            assert "{" not in o["text"] and "volTarget" not in o["text"], f"{vid} shows code: {o['text'][:200]}"
+            assert vid in ("champion", "60-40", "spy") or (o["chg"] >= 1 and o["chg"] + o["same"] == 20), f"{vid}: {o['chg']} changed, {o['same']} the same"
+    sp.close()
+    # Backtest runs a version the way it is defined: idle cash earns T-bills for every version that says so, not just one.
+    bp = b.new_page()
+    bp.add_init_script("window.__sent = []; const pm = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...r) { window.__sent.push(m); return pm.call(this, m, ...r); };")
+    for vid, cash in (("core-satellite", True), ("tbill-cash", True), ("champion", False)):
+        bp.goto(BASE + f"/backtest.html?v={vid}", wait_until="networkidle"); wait(bp, "window.__pageReady === true")
+        assert ("T-bill" in bp.inner_text("#fixed")) == cash, f"{vid}: {bp.inner_text('#fixed')}"
+        bp.click("#runBtn"); bp.wait_for_selector("#out .metric", timeout=60000)
+        sent = bp.evaluate("() => window.__sent.filter((m) => m.series).map((m) => [!!(m.cash && m.cash.length), 'BIL' in m.series])")
+        assert sent == [[cash, False]], f"{vid}: cash fund sent to the engine: {sent}"
+    bp.close()
     assert "Verified" not in page.inner_text("#stratList")
 
     # Evidence: clicking a bar shows that version's details; the zoo has 15 rows.

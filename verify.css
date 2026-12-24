@@ -591,8 +591,19 @@ pre.code .k { color: var(--cyan); } pre.code .s { color: #A5D6A7; } pre.code .c 
 .tabs button { height: 34px; padding: 0 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: 500 var(--fs-md) var(--sans); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--blue); }
-.setting-diff { font: 400 var(--fs-sm) var(--mono); }
-.setting-diff .chg { color: var(--warn); }
+.setting-diff { font: 400 var(--fs-md) var(--sans); }
+.setting-diff td, .setting-diff tbody th { white-space: normal; height: auto; padding-block: 10px; line-height: 1.45; vertical-align: top; overflow-wrap: break-word; }
+.setting-diff tbody th { text-align: left; font: inherit; line-height: 1.45; letter-spacing: 0; text-transform: none; color: var(--muted); width: 34%; }
+.setting-diff .sd-was { color: var(--text2); width: 30%; }
+.setting-diff .chg { color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--blue); }
+#fixed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#fixed dd { font-family: var(--sans); }
+#fixed .own { color: var(--text); font-weight: 600; box-shadow: inset -2px 0 0 var(--blue); padding-right: 8px; }
+.setting-diff tbody:last-child tr:last-child > * { border-bottom: 0; }
+.setting-diff .sd-g th { padding-block: 14px 6px; color: var(--text); font-weight: 600; }
+.sd-h { margin: 0 0 var(--s3); }
+.sd-same { margin-top: var(--s4); }
+.sd-same .tablewrap { margin-top: var(--s3); }
 .group-label { padding: 10px var(--s4) 6px; font: 600 var(--fs-xs) var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); background: var(--bg2); border-bottom: 1px solid var(--grid); }
 
 .out { display: flex; gap: var(--s5); flex-wrap: wrap; font-size: var(--fs-md); }
@@ -2062,7 +2073,7 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 /* Evidence: the tests fill in after the first paint and always run several screens long. Hold a screen's height while
    they load, so the footer is not shown in the middle of a tall screen and then pushed away. */
 #sections:has(> .skel:only-child) { min-height: 100vh; }
-#fixed:empty { min-height: 191px; }
+#fixed:empty { min-height: 222px; }
 .bt-empty:not(.is-set) .bt-empty-in { visibility: hidden; }
 
 /* Certificate: a document worth sharing. A faint double frame in chart ink, the compass seal in the verdict's colour,

@@ -1,7 +1,7 @@
 // Strategy laboratory: one research page per version, from the catalog and the published records.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, records } from './fmt.js';
-import { STRATEGIES, byId, statusOf, ROLE_LABEL, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
+import { STRATEGIES, byId, statusOf, ROLE_LABEL, describeSettings, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
 import { badge, perfTable, hbars } from './render.js';
 import { marker, travel, swap, riseIn } from './motion.js';
 
@@ -20,13 +20,19 @@ function list(active) {
   }).join('');
 }
 
+// The settings, in plain words (catalog.js): what this version does differently first, beside what the champion does, and
+// the settings it shares one click away. A benchmark has no settings, only what it holds.
 function settingsDiff(s) {
-  if (s.role === 'benchmark') return `<dl class="kv">${Object.entries(s.settings).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${pct(v, 0)}</dd>`).join('')}</dl>`;
-  const base = champ.settings, mine = s.id === 'champion' ? {} : s.settings;
-  const rows = Object.entries(base).map(([k, v]) => [k, k in mine ? mine[k] : v, k in mine]);
-  for (const [k, v] of Object.entries(mine)) if (!(k in base)) rows.push([k, v, true]);
-  const show = (v) => (typeof v === 'object' ? JSON.stringify(v) : String(v));
-  return `<table class="cardtable setting-diff"><thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">vs champion</th></tr></thead><tbody>${rows.map(([k, v, chg]) => `<tr><td>${esc(k)}</td><td class="${chg ? 'chg' : ''}" style="white-space:normal">${esc(show(v))}</td><td>${chg ? '<span class="badge warn">changed</span>' : '<span class="muted">same</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const head = (cols) => `<thead><tr>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>`;
+  const rows = describeSettings(s);
+  if (!rows) return `<div class="tablewrap"><table class="cardtable setting-diff" aria-label="What ${esc(s.name)} holds">${head(['Fund', 'Share of the money'])}<tbody>${Object.entries(s.settings).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${pct(v, 0)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small-note">A benchmark holds fixed shares and follows no rules, so it has no settings to compare with the champion's. Their results are side by side on the <a href="/evidence.html">Evidence</a> page.</p>`;
+  const plain = (list, label) => `<div class="tablewrap"><table class="cardtable setting-diff" aria-label="${esc(label)}">${head(['Setting', 'Value'])}${[...new Set(list.map((r) => r.group))].map((g) => `<tbody><tr class="sd-g"><th scope="rowgroup" colspan="2">${esc(g)}</th></tr>${list.filter((r) => r.group === g).map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join('')}</tbody>`).join('')}</table></div>`;
+  if (s.id === 'champion') return plain(rows, "The champion's settings");
+  const diff = rows.filter((r) => r.differs), same = rows.filter((r) => !r.differs);
+  return `<h3 class="sd-h">${diff.length === 1 ? 'One setting differs' : `${diff.length} settings differ`} from the champion</h3>
+    <div class="tablewrap"><table class="cardtable setting-diff" aria-label="How ${esc(s.name)} differs from the champion">${head(['Setting', 'Champion', s.name])}<tbody>${diff.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td class="sd-was">${esc(r.champion)}</td><td class="chg">${esc(r.value)}</td></tr>`).join('')}</tbody></table></div>
+    <details class="rd-gloss sd-same"><summary>The other ${same.length} settings are the same</summary>${plain(same, 'Settings shared with the champion')}</details>`;
 }
 
 function evidence(s) {
@@ -59,7 +65,7 @@ function page(s, st) {
   $('#detail').innerHTML = `
     <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
     <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
-    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? '<button type="button" class="btn sm ghost" data-tab="1">Compare with champion</button>' : ''}</div>
+    <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? `<button type="button" class="btn sm ghost" data-tab="1">${s.role === 'benchmark' ? 'What it holds' : 'Compare with champion'}</button>` : ''}</div>
     <div class="tabs" role="tablist" aria-label="Sections">${['Methodology', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
     <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="grid g-main">
       <div class="card"><div class="card-b prose">
@@ -71,7 +77,7 @@ function page(s, st) {
       </div></div>
       <div class="card" style="align-self:start"><div class="card-h"><h3>Status</h3><div class="tools">${badge(st)}</div></div><div class="card-b"><p class="muted" style="margin:0">${esc(st.why)}</p></div></div>
     </div>
-    <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden><div class="tablewrap">${settingsDiff(s)}</div><p class="small-note" style="margin-top:8px">Definitions mirror <code>scripts/_books.mjs</code>, used by both the paper record and the cross-market check. Changing a definition after a book starts would change what it means, so new ideas get new books.</p></div>
+    <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden>${settingsDiff(s)}<p class="small-note" style="margin-top:12px">The paper record and the cross-market check run on these same settings. They never change once a version has started: a new idea gets a new version.</p></div>
     <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden><div class="stack">${evidence(s)}</div></div>
     <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden><div class="tablewrap"><table class="cardtable"><thead><tr><th scope="col">Date</th><th scope="col">Event</th></tr></thead><tbody>${(s.history || [[CHAMPION_FROZEN, s.book === 'early' ? 'Registered with the paper record on its first day.' : 'Pre-registered as a later challenger.'], ...(rec.crosscheck?.results?.[s.id] ? [[rec.crosscheck.date, 'Cross-market check (one run).']] : [])]).map(([d, e]) => `<tr><td class="mono">${esc(d)}</td><td style="white-space:normal">${esc(e)}</td></tr>`).join('')}</tbody></table></div></div>`;
   const tabs = $$('#detail [role=tab]'), bar = $('#detail [role=tablist]');

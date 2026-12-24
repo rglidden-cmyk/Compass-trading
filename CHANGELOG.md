@@ -4,6 +4,18 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Strategies: settings in plain words
+
+- **Fixed:** the Settings tab showed code names and raw values, and never showed what the champion does. It now lists what
+  a version changes, in words, beside the champion's own setting. The settings they share are one click away.
+- **Fixed:** Backtest ran "Core and satellite" with idle cash earning nothing. The version is defined with idle cash in
+  T-bills, and now runs that way. The paper record and the published tests always did it correctly.
+- **Fixed:** the settings listed for "Core and satellite" left out the T-bills.
+- On Backtest, "Fixed by the version" uses the same words and marks what the version changes; before, most versions looked
+  the same as the champion there.
+- If prices for the T-bill fund are missing, Backtest says so instead of running with cash at 0%.
+- Benchmarks say what they hold, instead of offering a comparison that was not there.
+
 ### Backtest: results that say when they are out of date
 
 - **Fixed:** changing a setting after a run left the old results on screen as if they were current. A note now lists what
