@@ -737,6 +737,30 @@ if ('IntersectionObserver' in window && !calm()) {
 } else $$('.rv, .mx-final').forEach((el) => el.classList.add('in'));
 tilt('.t3d, .mx-case, .mx-steps li');
 
+// On a phone the engine cards are one row to swipe (verify.css, .mx-feats), not seven screens to scroll past. The arrows and
+// the count do the same without a swipe.
+{
+  const deck = $('#deck'), cards = $$('#deck > .mx-f'), prev = $('#deckPrev'), next = $('#deckNext'), n = $('#deckN');
+  const lead = () => parseFloat(getComputedStyle(deck).scrollPaddingLeft) || 0;
+  const at = () => { // the card at the front, or the last one once the row can't go further
+    if (deck.scrollLeft >= deck.scrollWidth - deck.clientWidth - 4) return cards.length - 1;
+    const off = (c) => Math.abs(c.getBoundingClientRect().left - deck.getBoundingClientRect().left - lead());
+    return cards.reduce((b, c, k) => (off(c) < off(cards[b]) ? k : b), 0);
+  };
+  const show = () => {
+    if (deck.scrollWidth <= deck.clientWidth + 1) return;
+    const k = at(); n.textContent = `${k + 1} of ${cards.length}`; prev.disabled = k === 0; next.disabled = k === cards.length - 1;
+  };
+  const go = (d) => {
+    const c = cards[Math.max(0, Math.min(cards.length - 1, at() + d))];
+    deck.scrollBy({ left: c.getBoundingClientRect().left - deck.getBoundingClientRect().left - lead(), behavior: calm() ? 'instant' : 'smooth' });
+  };
+  prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1));
+  let raf = 0;
+  deck.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; show(); }); }, { passive: true });
+  window.addEventListener('resize', show); show();
+}
+
 // ---------- 7. live engine cards (simulated samples, real engine in a Web Worker) ----------
 let worker = null, wid = 0; const pend = new Map();
 const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.out) : p.rej(new Error(e.data.error)); }; } return new Promise((res, rej) => { const id = ++wid; pend.set(id, { res, rej }); worker.postMessage({ id, job: j }); }); };
@@ -893,7 +917,7 @@ $$('.mx-f').forEach((card) => {
   ['pointerdown', 'keydown', 'input'].forEach((t) => card.addEventListener(t, speak, { passive: true }));
 });
 // Defer the heavier engine cards until they come into view.
-if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#chalBars')); const bo = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { bo.disconnect(); if (!$('#topList li.sum') && !$('#runBatch').disabled) $('#runBatch').click(); } }, { threshold: 0.4 }); bo.observe($('#runBatch').closest('article')); } else { chal(); showReport('honest'); }
+if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); chal(); showReport('honest'); } }, { rootMargin: '300px' }); io.observe($('#deck')); /* the row, not a card: on a phone most cards start off to the side */ const bo = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { bo.disconnect(); if (!$('#topList li.sum') && !$('#runBatch').disabled) $('#runBatch').click(); } }, { threshold: 0.4 }); bo.observe($('#runBatch').closest('article')); } else { chal(); showReport('honest'); }
 
 // ---------- 9 + 11. results from the published records; numbers count up when they scroll into view ----------
 const rec = await records();
