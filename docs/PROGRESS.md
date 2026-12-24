@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (15:25 checkpoint): Overview answers the question
+
+- **Looked at:** dashboard guidance (Zoho, Glide), from search summaries. Someone new should get the overall status from the
+  top of the page in about five seconds.
+- **Why did Overview fail that?** It opened with an empty prices panel and eight tiles waiting for data. The conclusion was
+  only on Evidence, spread over several sections.
+- **Shipped:** `whereItStands` in `ui/standing.js`. It picks each sentence from the records; the unit test reverses the
+  records and checks that the words change. Edit the words there, never in the page.
+
 ## 2026-12-24 (14:25 checkpoint): Evidence tables on phones
 
 - **Looked at:** guidance on responsive tables (Smashing, Lullabot, Accessibility Developer Guide), from search summaries.

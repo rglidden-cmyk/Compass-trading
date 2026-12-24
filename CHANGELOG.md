@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Overview: the answer first
+
+- **New:** Overview opens by answering "Does it work?": the verdict so far, what held up, what did not and what is still
+  open, each with a link to its evidence. The words are chosen by the published records and change with them.
+- The "No live prices" panel moved from the top of the page to the bottom.
+- **Fixed:** the current allocation showed six of its fourteen rows and hid the rest in a scrolling box. All are in view.
+- **Fixed:** a large empty area beside "Evidence at a glance". That table now has the full width, with one line per test.
+- "EW" and "DD" in that table are now written out.
+
 ### Evidence: every column in view on a phone
 
 - **Fixed:** on phones, all five results tables on Evidence ran off the edge. The worst drawdown, the luck-adjusted Sharpe

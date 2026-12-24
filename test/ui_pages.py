@@ -1288,13 +1288,14 @@ with sync_playwright() as p:
         assert all(t[0] >= 12 and t[1] == "italic" and t[2] >= 24 for t in tips), f"the i marks on {path}: {tips[:3]}"
     ix.close()
 
-    # Overview's allocation scrolls inside its card: its foot fades while rows are hidden below and is clear at the end.
+    # Overview opens with the answer, before any table of numbers, and shows the whole book: no row is hidden in a box that
+    # scrolls. The two columns end close together, so no card leaves a hole beside it.
     ox = b.new_context(viewport={"width": 1440, "height": 900}); op = ox.new_page(); op.on("pageerror", lambda e: errors.append(str(e)))
     op.goto(BASE + "/overview.html", wait_until="networkidle"); wait(op, "window.__pageReady === true")
-    wait(op, "document.querySelector('#alloc .tablewrap')?.dataset.moreY === 'b'")
-    assert "gradient" in op.evaluate("getComputedStyle(document.querySelector('#alloc .tablewrap')).maskImage"), "the allocation should fade at its foot"
-    op.evaluate("(() => { const t = document.querySelector('#alloc .tablewrap'); t.scrollTop = t.scrollHeight; })()")
-    wait(op, "!document.querySelector('#alloc .tablewrap').dataset.moreY && getComputedStyle(document.querySelector('#alloc .tablewrap')).maskImage === 'none'", 3000)
+    st = op.evaluate("(() => { const s = document.getElementById('stand'), r = s.getBoundingClientRect(); return [r.bottom <= innerHeight, s.innerText, r.bottom <= document.getElementById('perf').getBoundingClientRect().top, [...s.querySelectorAll('a')].map((a) => a.getAttribute('href'))]; })()")
+    assert st[0] and st[2] and "Not proven yet." in st[1] and len(st[3]) == 3, f"Overview should open with where the algorithm stands: {st}"
+    al = op.evaluate("(() => { const t = document.querySelector('#alloc .tablewrap'), c = [...document.querySelectorAll('section[aria-label=Portfolio] > *')].map((x) => x.lastElementChild.getBoundingClientRect().bottom); return [t.scrollHeight - t.clientHeight, Math.abs(c[0] - c[1])]; })()")
+    assert al[0] <= 1 and al[1] < 90, f"the allocation should be in full view, beside a column as tall: {al}"
     ox.close()
 
     # Pages hold still while they load, on any screen. Strategies and Evidence keep the room their content will take, so
@@ -1435,7 +1436,7 @@ with sync_playwright() as p:
     assert cls < 0.005, f"Overview at 390px shifts while loading (layout shift {cls:.4f})"
     ps.close()
     # When the published records fail to load, Overview and the landing page say so instead of showing blanks.
-    for path, sel, want in (("/overview.html", "#perfNote", "could not be loaded"), ("/", "#cases", "could not be loaded")):
+    for path, sel, want in (("/overview.html", "#perfNote", "could not be loaded"), ("/overview.html", "#stand", "could not be loaded"), ("/", "#cases", "could not be loaded")):
         nc = b.new_context(viewport={"width": 1440, "height": 900}); npg = nc.new_page(); npg.on("pageerror", lambda e: errors.append(str(e)))
         npg.route("**/research/**", lambda r: r.abort())
         npg.goto(BASE + path, wait_until="load"); npg.wait_for_timeout(1500)
