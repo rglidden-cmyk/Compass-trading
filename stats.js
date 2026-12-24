@@ -150,6 +150,31 @@ export function challengeSizes(r, opt = {}, sizes = [0.5, 1, 1.5, 2]) {
 }
 
 /**
+ * How deep could the worst fall have been? Replays the same returns in a different order (stationary block bootstrap,
+ * so streaks stay together), at the same length, and records each replay's worst drawdown. The reported drawdown is
+ * one draw from this range. Assumes the future resembles this record: it cannot contain a shock the record lacks.
+ */
+export function drawdownRange(r, { B = 500, block = 21, seed = 31 } = {}) {
+  const n = r.length;
+  if (n < 250) return null;
+  const rand = rng(seed), worst = [];
+  let eq = 1, peak = 1, actual = 0;
+  for (const x of r) { eq *= 1 + x; peak = Math.max(peak, eq); actual = Math.max(actual, 1 - eq / peak); }
+  if (!(actual > 0)) return null;
+  for (let b = 0; b < B; b++) {
+    let e = 1, pk = 1, m = 0, i = Math.floor(rand() * n);
+    for (let t = 0; t < n; t++) {
+      e *= 1 + r[i]; if (e > pk) pk = e; else if (1 - e / pk > m) m = 1 - e / pk;
+      i = rand() < 1 / block ? Math.floor(rand() * n) : (i + 1) % n;
+    }
+    worst.push(m);
+  }
+  worst.sort((a, b) => a - b);
+  const q = (p) => worst[Math.min(B - 1, Math.floor(p * B))];
+  return { actual, low: q(0.05), median: q(0.5), high: q(0.95), deeper: worst.filter((m) => m > actual).length / B, replays: B };
+}
+
+/**
  * Haircut Sharpe ratio (Harvey & Liu 2015, "Backtesting", JPM), Bonferroni version: turn the annual Sharpe into a
  * t-statistic over `years`, raise its p-value for `trials` tests, and turn the adjusted p back into a Sharpe.
  * Returns { sharpe, haircut } where haircut is the share of the Sharpe removed (0–1).

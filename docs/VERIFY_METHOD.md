@@ -67,6 +67,15 @@ records to 45 of 207 for weak ones.
 
 It needs at least 100 active periods. It is descriptive: it changes no verdict and no score.
 
+## How deep the worst fall could have been
+
+The reported drawdown is one draw. The report replays the same returns 500 times in a different order (stationary block
+bootstrap, blocks of 21 periods on average, so streaks stay together; fixed seed) and shows the middle worst drawdown and
+the range that holds 9 in 10 replays, beside the reported one. It needs at least 250 returns and is not run for batches.
+
+It assumes the future resembles the record, so a shock that is not in the record cannot appear. It changes no verdict and
+no score. The shallow-drawdown check below is separate: it shuffles single periods and can raise a flag.
+
 ## Shallow-drawdown check
 
 The same returns are shuffled 200 times (fixed seed) and the worst drawdown of each shuffle is measured. If the real path's worst drawdown is smaller than in 99% of shuffles, a warning (`drawdown-shallow`) is raised: real records rarely look that smooth, and it can mean smoothed prices, hidden losses or a path chosen after the fact. Needs at least 250 returns.

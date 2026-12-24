@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Screening reports: readable on phones, tidier on desktops, and the falls that could have been
+
+- **Growth chart:** drawn at the width it is shown. On a phone its labels used to shrink to about 4px; they are now 11px
+  everywhere, and the chart is redrawn when a phone is turned. The axis uses round values (0%, +100%, +200%).
+- **How deep the worst fall could have been:** a new section replays the same returns 500 times in another order and shows
+  the reported worst drawdown against the middle and usual range. It says when the record had a kinder order than most.
+  Descriptive only: no verdict or score changes. Also in the summary download and the API (`stats.drawdowns`).
+- **Tables:** the short ones sit two by two on wide screens, so labels and numbers are no longer a screen apart. All of
+  them now have the same frame, and their notes no longer touch them.
+- **Form:** on phones, the help button for "Account size" stays beside its label.
+
 ### Screening reports: what is left without the best days
 
 - Every report with at least 100 active periods now has a "Without its best days" section: total return and Sharpe after
