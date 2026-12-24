@@ -269,6 +269,21 @@ with sync_playwright() as p:
     bb = page.query_selector("#result1 .growth svg").bounding_box(); page.mouse.move(bb["x"] + bb["width"] * 0.5, bb["y"] + bb["height"] * 0.3); page.wait_for_timeout(200)
     assert "Strategy" in page.inner_text("#result1 .g-read"), "hovering the growth chart should read out values"
 
+    # The chart is drawn at the width it is shown, so its labels never shrink; its axis uses round values; the short tables
+    # pair up on wide screens; and the report says how deep the worst fall could have been.
+    ax = page.evaluate("[...document.querySelectorAll('#result1 .growth .g-ax')].map((t) => t.textContent)")
+    assert "0%" in ax and "+100%" in ax, f"the growth axis should use round values: {ax}"
+    pair = page.evaluate("[...document.querySelectorAll('#result1 .pairs > *')].slice(0, 2).map((e) => Math.round(e.getBoundingClientRect().top))")
+    assert len(pair) == 2 and pair[0] == pair[1], f"the short report tables should sit side by side on a wide screen: {pair}"
+    ddr = page.inner_text("#result1 .ddr")
+    assert "As reported" in ddr and "Middle replay" in ddr and "500 replays" in ddr, ddr
+    size0 = page.viewport_size; page.set_viewport_size({"width": 390, "height": 844}); page.wait_for_timeout(500)
+    fit = page.evaluate("(() => { const s = document.querySelector('#result1 .growth svg'); return [s.viewBox.baseVal.width / s.clientWidth, parseFloat(getComputedStyle(s.querySelector('.g-ax')).fontSize), document.documentElement.scrollWidth - innerWidth]; })()")
+    assert abs(fit[0] - 1) < 0.02 and fit[1] >= 11 and fit[2] <= 0, f"on a phone the growth chart should be redrawn at its own width: {fit}"
+    icon = page.evaluate("(() => { const f = document.querySelector('#mAccount').closest('.fld'), y = (s) => { const r = f.querySelector(s).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(y('label') - y('.i-tip')); })()")
+    assert icon < 6, f"the Account size help button should stay on its label's line: {icon}"
+    page.set_viewport_size(size0); page.wait_for_timeout(300)
+
     # Landing hero proof strip: three figures taken from the published records, not typed in.
     page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
     wait(page, "document.querySelectorAll('#live b').length === 3", 5000)

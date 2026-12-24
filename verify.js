@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes, normInv } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, normInv } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -333,6 +333,7 @@ export function verify(input, meta = {}) {
       // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
       conditions: marketConditions(dates, r, parsed.benchmark?.r ?? null, ppy),
       concentration: concentration(r, ppy),
+      drawdowns: meta.batch ? null : drawdownRange(r),
       challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
       challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),

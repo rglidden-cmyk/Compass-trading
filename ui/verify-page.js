@@ -166,6 +166,18 @@ function concentrationHtml(c) {
     <tbody>${c.rows.map((x) => `<tr><td>${x.drop ? `Best ${x.drop}` : 'None (as given)'}</td><td class="n">${sign(x.totalReturn)}</td><td class="n">${num(x.sharpe)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">${note} Every record looks worse without its best days, so this does not change the score.</p></div>`;
 }
+/** The reported worst fall against the range the same returns could have produced in another order. */
+function drawdownHtml(d) {
+  const top = Math.max(d.high, d.actual) * 1.12, at = (x) => `${((x / top) * 100).toFixed(1)}%`, p = (x) => pct(x);
+  const share = Math.round(d.deeper * 100);
+  const note = d.deeper > 0.5 ? `${share}% of the replays fell further than the record did: it had a kinder order than most. Plan for the deeper figure.`
+    : `${share < 1 ? 'Under 1' : share}% of the replays fell further than the record did.`;
+  return `<div class="costs ddr"><h3>How deep the worst fall could have been</h3>
+    <div class="ddr-box"><div class="ddr-track" role="img" aria-label="Worst fall as reported ${p(d.actual)}. In replays, usually between ${p(d.low)} and ${p(d.high)}, with a middle value of ${p(d.median)}.">
+      <i class="ddr-band" style="left:${at(d.low)};width:${(((d.high - d.low) / top) * 100).toFixed(1)}%"></i><i class="ddr-mid" style="left:${at(d.median)}"></i><i class="ddr-now" style="left:${at(d.actual)}"></i></div>
+    <dl><div><dt><i class="k-now"></i>As reported</dt><dd>${p(d.actual)}</dd></div><div><dt><i class="k-mid"></i>Middle replay</dt><dd>${p(d.median)}</dd></div><div><dt><i class="k-band"></i>9 in 10 replays</dt><dd>${p(d.low)} to ${p(d.high)}</dd></div></dl></div>
+    <p class="muted small-note">${note} ${d.replays} replays of these returns in a different order, keeping streaks together. A shock that is not in the record cannot show up here.</p></div>`;
+}
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
   const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
@@ -221,10 +233,13 @@ function reportHtml(rep) {
     <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
   </div>
+  <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.concentration ? concentrationHtml(s.concentration) : ''}
-  ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
+  ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  </div>
+  ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
   <div class="actions">
     <button type="button" data-act="json">Download JSON</button>
     <button type="button" data-act="md">Download summary (.md)</button>
@@ -269,41 +284,52 @@ function markdown(rep) {
     `${m.from} → ${m.to}, ${m.returns} ${m.frequency} returns, ${m.trials} versions tried, holdout from ${m.holdoutStart}${m.holdoutDeclared ? '' : ' (not declared)'}.`, '',
     '## Why', ...rep.reasons.map((x) => `- ${x}`), '', '## Flags', ...(rep.flags.length ? rep.flags.map((f) => `- ${f.level}: ${f.text}`) : ['- none']), '',
     '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`,
-    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []), '',
+    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []),
+    ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
     '## To make it more convincing', ...rep.improve.map((x) => `- ${x}`), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
 /**
  * Growth of 1 and the drawdown below it, drawn from the returns that were checked (nothing added). The period after
  * the holdout start is shaded, so it shows whether the curve kept going once tuning stopped. Hover for values.
  */
-function growthHtml(dates, r, b, holdout) {
+const GL = 58, GR = 12; // room for the axis labels, left and right
+/** Round axis values (…, 0%, +50%, +100%, …) covering lo to hi, about `want` of them. */
+function niceTicks(lo, hi, want) {
+  const raw = (hi - lo) / want, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw), out = [];
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9; k++) out.push(k * step);
+  return { out, step };
+}
+/** Drawn at the width it is shown (no scaling), so its labels are the same readable size on a phone and a desktop. */
+function growthHtml(dates, r, b, holdout, width = 900) {
   if (!r?.length || r.length < 5) return '';
   const grow = (xs) => { let v = 1; return [1, ...xs.map((x) => (v *= 1 + (Number.isFinite(x) ? x : 0)))]; };
   const g = grow(r), gb = b?.length === r.length ? grow(b) : null;
   let peak = 1; const dd = g.map((v) => { peak = Math.max(peak, v); return v / peak - 1; });
   const d = [dates[0], ...dates];
-  const W = 900, H = 230, HD = 80, L = 52, R = 12, n = g.length;
+  const W = Math.max(240, Math.round(width)), H = Math.round(Math.min(340, Math.max(210, W * 0.27))), HD = W < 520 ? 84 : 110, L = GL, R = GR, n = g.length;
   const all = [...g, ...(gb || [])]; let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.08 || 0.05; lo -= pad; hi += pad;
   const minDD = Math.min(-0.01, ...dd);
-  const X = (i) => L + (i / (n - 1)) * (W - L - R), Y = (v) => 10 + (1 - (v - lo) / (hi - lo)) * (H - 30), YD = (v) => H + 8 + (v / minDD) * (HD - 16);
+  const X = (i) => L + (i / (n - 1)) * (W - L - R), Y = (v) => 10 + (1 - (v - lo) / (hi - lo)) * (H - 30), YD = (v) => H + (v / minDD) * (HD - 30);
   const line = (vals) => vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   const hIdx = holdout ? d.findIndex((x) => x >= holdout) : -1;
-  const ticks = [lo + pad, (lo + hi) / 2, hi - pad];
+  const { out: ticks, step: tStep } = niceTicks(lo - 1, hi - 1, W < 520 ? 3 : 5);
+  const tick = (v) => { const x = v * 100; return `${x > 1e-9 ? '+' : ''}${Math.abs(x) < 1e-9 ? 0 : x.toLocaleString('en-US', { maximumFractionDigits: tStep < 0.01 ? 2 : tStep < 0.1 ? 1 : 0 })}%`; };
   const yrs = []; for (let i = 1; i < n; i++) if (String(d[i]).slice(0, 4) !== String(d[i - 1]).slice(0, 4)) yrs.push(i);
-  const step = Math.max(1, Math.ceil(yrs.length / 8));
+  const step = Math.max(1, Math.ceil(yrs.length / Math.max(2, Math.floor((W - L - R) / 72))));
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
     <figcaption><b>Growth and drawdowns</b><span>From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}</span></figcaption>
     <svg viewBox="0 0 ${W} ${H + HD}" data-anim role="img" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; holdout from ${esc(holdout)}` : ''}.">
-      ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 8}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">Holdout</text>` : ''}
-      ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${fx(t)}</text>`).join('')}
+      ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">Holdout</text>` : ''}
+      ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
       ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${X(i).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
       ${gb ? `<path d="${line(gb)}" class="g-bench ch-line"/>` : ''}
       <path d="${line(g)}" class="g-line ch-line"/>
       <path d="M${X(0)} ${YD(0)}${dd.map((v, i) => `L${X(i).toFixed(1)} ${YD(v).toFixed(1)}`).join('')}L${X(n - 1)} ${YD(0)}Z" class="g-dd ch-area"/>
       <text x="${L - 6}" y="${(YD(minDD) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${(minDD * 100).toFixed(0)}%</text>
-      <line class="g-x" x1="0" x2="0" y1="4" y2="${H + HD - 14}" visibility="hidden"/>
+      <line class="g-x" x1="0" x2="0" y1="4" y2="${H + HD - 20}" visibility="hidden"/>
       <circle class="g-dot" r="4" visibility="hidden"/>
     </svg>
     <p class="g-read" aria-hidden="true"><span>${growthHint()}</span></p>
@@ -321,14 +347,29 @@ function wireGrowth(host, dates, r, b) {
   const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
   const show = (clientX) => {
     const rc = svg.getBoundingClientRect(), px = ((clientX - rc.left) / rc.width) * vb.width;
-    const i = Math.max(0, Math.min(n - 1, Math.round(((px - 52) / (vb.width - 64)) * (n - 1))));
-    const xx = 52 + (i / (n - 1)) * (vb.width - 64);
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - GL) / (vb.width - GL - GR)) * (n - 1))));
+    const xx = GL + (i / (n - 1)) * (vb.width - GL - GR);
     x.setAttribute('x1', xx); x.setAttribute('x2', xx); x.setAttribute('visibility', 'visible');
     // put the dot on the line, at the point the path itself drew
     const seg = path.getAttribute('d').split(/[ML]/).filter(Boolean)[i]; if (seg) { const [cx, cy] = seg.trim().split(' '); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('visibility', 'visible'); }
     read.innerHTML = `<b>${esc(String(d[i]).slice(0, 10))}</b><span>Strategy <b>${pct1(g[i] - 1)}</b></span>${gb ? `<span>Benchmark <b>${pct1(gb[i] - 1)}</b></span>` : ''}<span>Below peak <b>${pct1(dd[i])}</b></span>`;
   };
   scrub(svg, show, () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = `<span>${growthHint()}</span>`; });
+}
+/** Puts the growth chart under the verdict, and draws it again when the report's width changes (a turned phone). */
+let growthResize = null;
+function drawGrowth(out, dates, r, b, holdout) {
+  const inner = () => out.clientWidth - 34; // the figure's padding and border
+  let w = inner();
+  out.querySelector('.verdict')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w)); wireGrowth(out, dates, r, b);
+  if (growthResize) window.removeEventListener('resize', growthResize);
+  let timer;
+  growthResize = () => { clearTimeout(timer); timer = setTimeout(() => {
+    const fig = out.querySelector('.growth'), now = inner();
+    if (!fig || now <= 0 || Math.abs(now - w) < 2) return;
+    w = now; fig.outerHTML = growthHtml(dates, r, b, holdout, w); wireGrowth(out, dates, r, b);
+  }, 150); };
+  window.addEventListener('resize', growthResize);
 }
 async function check(input, meta, source) {
   const out = $('#result1');
@@ -340,7 +381,7 @@ async function check(input, meta, source) {
     try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
     last = { input, meta, report: rep, returns };
     out.innerHTML = reportHtml(rep);
-    if (rep.ok && returns && dates?.length === returns.length) { out.querySelector('.verdict')?.insertAdjacentHTML('afterend', growthHtml(dates, returns, bench, rep.meta?.holdoutStart)); wireGrowth(out, dates, returns, bench); }
+    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     reveal(out);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
     out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });

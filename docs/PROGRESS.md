@@ -10,8 +10,10 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   (Bailey et al., pypbo, the R `pbo` package), from search summaries rather than full reads.
 - **Compass already has:** a holdout, costs, trial-count deflation, PBO, market conditions and drawdown reshuffling.
 - **Missing, now added:** whether the profit survives without its few best days.
-- **Still missing:** a cost-stress grid when turnover is unknown, and a full drawdown distribution (likely worst drawdown
-  under reshuffling, beside the one that happened). The second is a good next step.
+- **Added the same night:** the range of worst drawdowns the same returns could have produced in another order.
+- **Still missing:** a cost-stress grid when turnover is unknown.
+- **Lesson:** the automated audit (errors, overflow, layout shift) was clean while the report's chart labels were about
+  4px on phones. An SVG that scales with its box shrinks its text too: draw charts at the width they are shown.
 
 ## 2026-12-24 (hourly checkpoints): empty data, print, touch, clearer errors
 

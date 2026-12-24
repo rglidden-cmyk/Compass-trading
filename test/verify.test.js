@@ -215,3 +215,21 @@ test('concentration: a steady record matches the even baseline; one carried by a
   assert.equal(concentration(series(99, 9, 0.001, 0.01)), null, 'too short to say');
   assert.equal(concentration([...series(200, 9, 0.001, 0.01), -1]), null, 'a total loss has no gain to split');
 });
+
+test('drawdownRange: ordered percentiles, repeatable, and a lucky order is seen as lucky', async () => {
+  const { drawdownRange } = await import('../stats.js');
+  const r = series(1500, 21, 0.0004, 0.01), d = drawdownRange(r);
+  assert.deepEqual(d, drawdownRange(r), 'same returns, same answer');
+  assert.ok(0 < d.low && d.low < d.median && d.median < d.high && d.high < 1);
+  let eq = 1, pk = 1, dd = 0; for (const x of r) { eq *= 1 + x; pk = Math.max(pk, eq); dd = Math.max(dd, 1 - eq / pk); }
+  assert.ok(Math.abs(d.actual - dd) < 1e-12);
+  // The same returns, dealt so that every loss is followed by a gain: a much shallower fall than chance gives.
+  const s = r.slice().sort((a, b) => a - b), kind = [];
+  for (let i = 0, j = s.length - 1; i <= j; i++, j--) { kind.push(s[j]); if (i < j) kind.push(s[i]); }
+  const k = drawdownRange(kind, { block: 1 });
+  assert.ok(k.deeper > 0.9 && k.actual < k.low, JSON.stringify(k));
+  assert.equal(drawdownRange(r.slice(0, 249)), null);
+  assert.equal(drawdownRange(new Array(300).fill(0.001)), null, 'no fall, nothing to compare');
+  const rep = verify({ dates: dates(1500), returns: r }, { name: 'x' });
+  assert.deepEqual(rep.stats.drawdowns, d);
+});
