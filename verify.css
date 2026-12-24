@@ -1547,6 +1547,23 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-events: none; opacity: .05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .8 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 @media print { .cx, body.mx::after { display: none; } }
+/* The landing page is a dark, full-bleed poster: printed, its light words vanished on white paper (and the page left
+   ten near-empty sheets). On paper it becomes plain ink on white: no backdrops, no glow, no sticky or full-height boxes. */
+@media print {
+  body.mx, body.mx main, body.mx .footer { background: #fff !important; color: #0a0a0b !important; }
+  body.mx main *, body.mx .footer * { background-image: none !important; background-color: transparent !important; color: #0a0a0b !important; box-shadow: none !important; text-shadow: none !important; transition: none !important; }
+  body.mx main *::before, body.mx main *::after { background-image: none !important; box-shadow: none !important; }
+  body.mx main a { text-decoration: underline; }
+  .rv, .reveal { opacity: 1 !important; translate: none !important; scale: none !important; transform: none !important; transition: none !important; }
+  .mx-tile-sec { height: auto !important; } .mx-tile-stick { position: static !important; height: auto !important; padding-top: 24px !important; }
+  .mx-sec { padding-top: 40px !important; break-inside: auto; }
+  .mx-foot { background: #fff !important; }
+  .mx-hero { min-height: 0 !important; margin-top: 0 !important; }
+  .mx-hero::before, .mx-hero::after { display: none !important; }
+  body.mx main canvas { display: none !important; }
+  body.mx main section, body.mx main [class*="mx-"] { min-height: 0 !important; height: auto; }
+  body.mx .footer { display: block !important; border-top: 1px solid #c4c4c9; }
+}
 /* Buttons press like a print block instead of glowing */
 .cta-white:hover, .btn.primary:hover, .mx-btn:hover, .mx-btn.ghost:hover { box-shadow: 3px 3px 0 var(--peach); }
 .cta-white:active, .btn.primary:active, .mx-btn:active { box-shadow: 0 0 0 var(--peach); transform: translate(2px, 2px); }

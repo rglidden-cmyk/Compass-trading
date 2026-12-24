@@ -1376,6 +1376,23 @@ with sync_playwright() as p:
         hit = mp.evaluate("([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest(s)); }", [bb["x"] + bb["width"] / 2, bb["y"] - 4, sel])
         assert hit, f"{sel} should answer a click 4px above its text"
     mc.close()
+    # Printed, the dark landing page must become ink on white: hidden-until-scrolled blocks shown, no black footer,
+    # and no text left in a pale colour that would vanish on paper.
+    pc = b.new_context(viewport={"width": 794, "height": 1123}); pp = pc.new_page()
+    pp.goto(BASE + "/", wait_until="load"); pp.wait_for_timeout(1200); pp.emulate_media(media="print")
+    pr = pp.evaluate("""() => {
+      const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+      let pale = 0, hidden = 0;
+      for (const e of document.querySelectorAll('main *')) {
+        const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+        if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2) && lum(getComputedStyle(e).color) > 0.5) pale++;
+        if (e.classList.contains('rv') && getComputedStyle(e).opacity !== '1') hidden++;
+      }
+      return { pale, hidden, foot: getComputedStyle(document.querySelector('.mx-foot')).backgroundColor, body: getComputedStyle(document.body).backgroundColor };
+    }""")
+    assert pr["pale"] == 0 and pr["hidden"] == 0, f"landing prints with pale text or hidden blocks: {pr}"
+    assert pr["foot"] in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)") and pr["body"] == "rgb(255, 255, 255)", f"landing prints on a dark ground: {pr}"
+    pc.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
     for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
