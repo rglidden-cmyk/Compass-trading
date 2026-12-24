@@ -192,6 +192,30 @@ with sync_playwright() as p:
     cx2.close()
     cx.close()
 
+    # Numbers can be pasted instead of dropped: the box says how it read them before anything is checked, percents can be
+    # declared, and the report repeats what was changed. Works by keyboard paste anywhere on the page too.
+    px = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); q = px.new_page(); q.on("pageerror", lambda e: errors.append(str(e)))
+    q.goto(BASE + "/screen.html", wait_until="networkidle"); wait(q, "window.__verifyReady === true")
+    assert not q.is_visible("#pasteBox"); q.click("#paste1")
+    assert q.evaluate("document.activeElement.id") == "pasteText" and q.is_disabled("#pasteGo") and q.get_attribute("#paste1", "aria-expanded") == "true"
+    cells = [f"{(i % 252) % 21 + 1:02d}.{(i % 252) // 21 + 1:02d}.{2019 + i // 252};" + f"{0.06 + 0.8 * ((i * 7919 % 101) / 50 - 1):.3f}".replace(".", ",") for i in range(600)]
+    q.fill("#pasteText", "\n".join(reversed(cells))); wait(q, "!document.getElementById('pasteGo').disabled")
+    said = q.inner_text("#pasteRead")
+    assert "600 daily returns, read as decimals" in said and "day first" in said and "decimal commas" in said and "newest row" in said and "1 Jan 2019" in said, said
+    q.check("#pastePct"); wait(q, "/read as percents/.test(document.getElementById('pasteRead').textContent)")
+    assert q.is_visible("#pastePct") and q.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the percent box stays, and nothing scrolls sideways"
+    q.click("#pasteGo"); q.wait_for_selector("#result1 .growth", timeout=20000)
+    rep = q.inner_text("#result1")
+    assert "Pasted returns" in rep and "How your data was read" in rep and "decimal commas" in rep, rep[:600]
+    q.fill("#mTrials", "9"); q.press("#mTrials", "Tab"); wait(q, "document.querySelector('#result1 .verdict').textContent.includes('9 versions tried') && !!document.querySelector('#result1 .rep-read')", 20000)
+    q.fill("#pasteText", "0.1\n0.2\n0.3"); wait(q, "/Only one column/.test(document.getElementById('pasteRead').textContent)")
+    assert q.is_disabled("#pasteGo"), "numbers without dates can't be checked"
+    q.click("#pasteClear"); q.click("#paste1"); assert not q.is_visible("#pasteBox")
+    paste = "(t, on) => document.querySelector(on).dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: (() => { const d = new DataTransfer(); d.setData('text/plain', t); return d; })() }))"
+    q.evaluate(f"([t, on]) => ({paste})(t, on)", ["a\nb", "#mTrials"]); assert not q.is_visible("#pasteBox"), "pasting into a field stays in the field"
+    q.evaluate(f"([t, on]) => ({paste})(t, on)", ["\n".join(cells), "body"]); wait(q, "!document.getElementById('pasteBox').hidden && !document.getElementById('pasteGo').disabled")
+    px.close()
+
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})
     m.goto(BASE + "/", wait_until="networkidle")

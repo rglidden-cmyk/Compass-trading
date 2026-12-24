@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (16:25 checkpoint): pasting, and dates written day first
+
+- **Looked at:** Sharpe calculators (EcoFinLearn, Quantzee, Tradelyser, IQ Calculators), from search summaries. They take a
+  pasted column. Screening took files only, which is hardest on a phone.
+- **Why only files?** The parser needed ISO or US dates, decimal points and a header row, which copied cells often lack.
+- **Shipped:** `ui/tidy.js`, used for pasted cells and for files. It rewrites how values are written, lists each change, and
+  asks when the meaning can't be settled (no dates, or several columns without names). It never makes up dates.
+- **Left:** `/api/verify`, the command line and the batch file with a `strategy_id` column still need ISO or US dates and
+  decimal points. They now refuse a day above 12 in the month's place.
+
 ## 2026-12-24 (15:25 checkpoint): Overview answers the question
 
 - **Looked at:** dashboard guidance (Zoho, Glide), from search summaries. Someone new should get the overall status from the

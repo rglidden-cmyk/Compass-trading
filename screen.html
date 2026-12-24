@@ -48,10 +48,17 @@
           <div class="card-b">
             <div class="drop" id="drop1">
               <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
-              <p><strong>Drop a returns CSV or a trade log</strong> or <button type="button" class="link" id="pick1">choose a file</button></p>
+              <p><strong>Drop a returns CSV or a trade log</strong> or <button type="button" class="link" id="pick1">choose a file</button> or <button type="button" class="link" id="paste1" aria-expanded="false" aria-controls="pasteBox">paste your numbers</button></p>
               <p class="muted">Dates and returns (decimals, % or an equity curve), or one row per closed trade with a close time and a profit.</p>
               <div class="formats" aria-label="Recognised formats"><span class="badge">Returns CSV</span><span class="badge">Equity curve</span><span class="badge">MT4</span><span class="badge">MT5</span><span class="badge">NinjaTrader</span><span class="badge">Broker export</span></div>
               <input type="file" id="file1" accept=".csv,.txt,text/csv" hidden />
+            </div>
+            <div class="paste" id="pasteBox" hidden>
+              <label for="pasteText">Paste a date column and a returns column</label>
+              <textarea id="pasteText" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="pasteRead" placeholder="2024-01-02   0.4%&#10;2024-01-03   -0.2%&#10;2024-01-04   0.1%"></textarea>
+              <p class="paste-read" id="pasteRead" role="status"></p>
+              <label class="chk" hidden><input type="checkbox" id="pastePct" /> These are percents (0.5 means 0.5%)</label>
+              <div class="paste-go"><button type="button" class="btn primary" id="pasteGo" disabled>Check these numbers</button><button type="button" class="btn ghost" id="pasteClear">Clear</button></div>
             </div>
             <div class="samples" role="group" aria-label="Samples">
               <span class="muted">Or try a sample <span class="sim-stamp">SIMULATED</span></span>

@@ -21,7 +21,7 @@ function normDate(s) {
   m = t.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // US month/day/year
-  if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  if (m) return +m[1] <= 12 ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null; // 31/12/2024 is day first: refuse it, never "month 31"
   m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   return null;
@@ -93,6 +93,8 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
     const f = splitCsv(l, delim);
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
     const pnl = num(f[pi]);
+    // A trade whose date can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).
+    if (!d && Number.isFinite(pnl) && /^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '')) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
     if (!d || !Number.isFinite(pnl)) continue; // balance rows, totals, cancelled orders
     const extra = costs.reduce((a, i) => a + (Number.isFinite(num(f[i])) ? num(f[i]) : 0), 0);
     byDay.set(d, (byDay.get(d) || 0) + pnl + extra); trades++;
