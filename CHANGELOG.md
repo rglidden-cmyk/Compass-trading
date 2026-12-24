@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Decorative clock icon hidden from screen readers
+
+- Evidence's "0 trading days booked so far" state drew a clock icon that a screen reader announced as an unnamed image.
+  It is now hidden from assistive technology. A browser test checks that no large graphic on the landing page, Overview,
+  Strategies or Evidence is both unnamed and exposed.
+
 ### Data tables are named for screen readers
 
 - Overview, Strategies and Evidence tables were announced as just "table". Each one now takes the title of its own card or
