@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### A spreadsheet with a column for each strategy
+
+- **Fixed:** "Screen many strategies" ranks every column of such a file. It used to rank the first and count the others as
+  versions of it, without saying so.
+- **New:** the page says which columns it found, and one click reads them as versions of one strategy instead. Versions
+  are tested for overfitting together.
+- Dates with a blank cell are left out for that strategy, so strategies can start on different days.
+
 ### Many strategies in one file, written your way
 
 - **Fixed:** a file with a `strategy_id` column can now use day-first dates, decimal commas, percent signs, semicolons or

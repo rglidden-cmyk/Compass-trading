@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (20:25 checkpoint): a column for each strategy
+
+- **Looked at:** QuantStats, pyfolio and qf-lib, from search summaries. They take one series, or compare two. None found
+  takes a whole sheet of strategies.
+- **Why did columns vanish?** Extra columns meant "versions tried", which is right for one strategy's file and wrong for a
+  book of strategies. The text can't tell which, so the page picks from the names, says so, and offers the other.
+- **Left:** in a file for one strategy, a blank cell is still read as a 0% day (`Number('')` in `parseReturnsCsv`). Changing it
+  could change verdicts on files checked before, so it needs its own run and a note in the report.
+
 ## 2026-12-24 (19:25 checkpoint): many strategies in one file
 
 - **Looked at:** advice on CSV importers (mostly vendor blogs, from search summaries). Show what was detected, never drop

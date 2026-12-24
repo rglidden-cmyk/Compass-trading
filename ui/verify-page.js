@@ -5,7 +5,7 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
-import { tidy, tidyMany } from './tidy.js';
+import { tidy, tidyColumns, tidyMany } from './tidy.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
@@ -570,26 +570,48 @@ async function screenMany(items) {
   const t0 = performance.now();
   try {
     const res = await verifyItems(items, set);
-    if (mine !== batchSeq) return;
+    if (mine !== batchSeq) return false;
     lastBatch = res; sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
     say(`${res.passed} of ${res.total} strategies pass your rules.`);
+    return true;
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
 const BATCH_MAX = 200;
-async function filesToItems(files) {
-  const items = [], skipped = [], reads = new Map(), names = new Set();
+let dropped = null; // the files on screen, kept so that a file's columns can be read the other way
+/** `as` says, by file, whether its columns are 'many' strategies or versions of 'one'; without it the names decide. */
+function filesToItems({ files, as }) {
+  const items = [], reads = new Map(), names = new Set(), choices = [];
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
   const add = (id, csv) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv }); };
-  for (const f of files) {
-    const { text, error } = await readText(f);
-    if (error) { skipped.push(error); continue; }
-    const many = tidyMany(text), one = many ? null : tidy(text);
-    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(f.name.replace(/\.(csv|txt)$/i, ''), one.csv ?? text);
-    for (const n of (many || one).notes || []) reads.set(n, [...(reads.get(n) || []), f.name]);
-  }
-  return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), skipped, reads };
+  files.forEach(({ name, text }, i) => {
+    const cols = tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
+    if (cols) choices.push({ i, name, names: cols.names, how });
+    const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidy(text);
+    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(name.replace(/\.(csv|txt)$/i, ''), one.csv ?? text);
+    for (const n of (many || one).notes || []) reads.set(n, [...(reads.get(n) || []), name]);
+  });
+  return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), reads, choices };
+}
+/** Screen the dropped files, then say above the ranking what was left out, how the rest was read and what was assumed. */
+async function screenDropped() {
+  const { skipped, files } = dropped, { items, over, reads, choices } = filesToItems(dropped), out = $('#result2');
+  if (!await screenMany(items)) return;
+  const flag = (s) => `<div class="flag" style="margin:0 0 12px">${s}</div>`;
+  out.insertAdjacentHTML('afterbegin',
+    // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
+    (skipped.length ? flag(`Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that ${skipped.length === 1 ? 'is' : 'are'} not text: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}`) : '')
+    + (over ? flag(`Compass checks ${BATCH_MAX} strategies at a time. The first ${BATCH_MAX} are below; ${over} more ${over === 1 ? 'was' : 'were'} left out. Drop the rest as a separate file.`) : '')
+    + choices.map(choiceHtml).join('') + readsHtml(reads, files.length));
+}
+/** A table with several return columns can mean two things, and the overfitting test only runs on versions. */
+function choiceHtml({ i, name, names, how }) {
+  const list = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+  const b = (v, s) => `<button type="button" data-cols="${i}:${v}" aria-pressed="${how === v}">${s}</button>`;
+  return `<div class="colask"><p><strong>${esc(name)}</strong> has ${names.length} return columns: ${esc(list)}.</p>
+    <div class="seg" role="group" aria-label="What the columns of ${esc(name)} are">${b('many', 'Different strategies')}${b('one', 'Versions of one strategy')}</div>
+    <p class="muted">${how === 'many' ? 'Each column is ranked on its own. If you tried them all as versions of one idea, choose the other, so they are tested for overfitting together.' : `Only “${esc(names[0])}” is ranked. The others are used to test whether the best version was picked by luck.`}</p></div>`;
 }
 /** What the reader did to the files, above the ranking: a wrong date order would change every row below it. */
 function readsHtml(reads, files) {
@@ -784,12 +806,17 @@ function init() {
   });
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
-    const { items, over, skipped, reads } = await filesToItems(files), out = $('#result2');
-    if (!items.length) return unreadable(out, skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
-    await screenMany(items);
-    out.insertAdjacentHTML('afterbegin', (over ? `<div class="flag" style="margin:0 0 12px">Compass checks ${BATCH_MAX} strategies at a time. The first ${BATCH_MAX} are below; ${over} more ${over === 1 ? 'was' : 'were'} left out. Drop the rest as a separate file.</div>` : '') + readsHtml(reads, files.length));
-    // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
-    if (skipped.length) out.insertAdjacentHTML('afterbegin', `<div class="flag" style="margin:0 0 12px">Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that ${skipped.length === 1 ? 'is' : 'are'} not text: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}</div>`);
+    const read = await Promise.all(files.map(async (f) => ({ name: f.name, ...await readText(f) })));
+    const skipped = read.filter((x) => x.error).map((x) => x.error), texts = read.filter((x) => !x.error);
+    if (!texts.length) return unreadable($('#result2'), skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
+    dropped = { files: texts, skipped, as: new Map() };
+    await screenDropped();
+  });
+  $('#result2').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cols]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    const [i, how] = b.dataset.cols.split(':'); dropped.as.set(Number(i), how);
+    await screenDropped();
+    $(`#result2 [data-cols="${i}:${how}"]`)?.focus();
   });
   $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch()));
   // The table always answers to the rules shown above it.
