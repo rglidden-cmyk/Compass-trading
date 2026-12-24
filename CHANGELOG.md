@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Evidence starts with the answers
+
+- **New:** "What the tests found" at the top of Evidence. Each of the six tests has a plain question, a short answer and a
+  one-word result, and links to its details. Before, you had to read the whole page and add it up yourself.
+- The answers are worked out from the same published records as the sections below, so the two can't disagree.
+
 ### Blank cells no longer pass for flat days
 
 - **Fixed:** a blank cell was read as a 0% day, so blanking the worst days made a strategy look better with no warning. In
