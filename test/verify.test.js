@@ -249,3 +249,27 @@ test('unknown turnover is not zero turnover: no flat cost table, and costRoom gi
   const rep = verify({ dates: dates(1000), returns: r }, { name: 'x' });
   assert.equal(rep.costs, null); assert.ok(rep.stats.costRoom.speeds.length === 4);
 });
+
+test('triesRoom: the counts are exactly where the Deflated Sharpe crosses 95% and 50%', async () => {
+  const { triesRoom, deflatedSharpe } = await import('../stats.js');
+  for (const [seed, mu] of [[3, 0.0006], [4, 0.0009], [5, 0.0012]]) {
+    const r = series(900, seed, mu, 0.01), t = triesRoom(r); if (!t) continue;
+    const at = (n) => deflatedSharpe(r, n).dsr;
+    assert.ok(t.convincing <= t.coinFlip);
+    if (t.convincing) assert.ok(at(t.convincing) >= 0.95); else assert.ok(at(1) < 0.95);
+    if (t.convincing < t.cap) assert.ok(at(t.convincing + 1) < 0.95);
+    if (t.coinFlip < t.cap) assert.ok(at(t.coinFlip) >= 0.5 && at(t.coinFlip + 1) < 0.5);
+  }
+  assert.equal(triesRoom(series(900, 3, 0.0006, 0.01).map((x) => -Math.abs(x))), null, 'a loss needs no luck to explain');
+  assert.equal(triesRoom(series(900, 3, 0.02, 0.01)).convincing, 1e6);
+});
+
+test('triesHtml: says what the counts mean, and where the reader stands', async () => {
+  const { triesHtml } = await import('../ui/robust.js');
+  const t = { alone: 0.99, convincing: 12, coinFlip: 240, cap: 1e6 }, text = (...a) => triesHtml(...a).replace(/<[^>]+>/g, '');
+  assert.match(text(t, { tried: 5 }), /up to 12 versions tried\. From 241 versions, luck alone.*You entered 5: luck is unlikely/s);
+  assert.match(text(t, { tried: 50 }), /You entered 50: it could be luck/); assert.match(text(t, { tried: 5000 }), /You entered 5,000: luck does as well/);
+  assert.match(text({ ...t, convincing: 0 }), /could be luck even as the only version/); assert.doesNotMatch(text(t), /You entered/);
+  assert.match(text({ ...t, convincing: 1e6, coinFlip: 1e6 }), /even after 1,000,000 tries/); assert.doesNotMatch(text({ ...t, convincing: 1e6, coinFlip: 1e6 }), /luck alone|Luck does/);
+  assert.match(text({ ...t, convincing: 1 }), /only if this was the one version you tried/);
+});

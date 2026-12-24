@@ -4,8 +4,8 @@ import { mountShell, addCommands } from './shell.js';
 import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst, reduced } from './fmt.js';
 import { STRATEGIES, byId, engineOptions, describeSettings } from './catalog.js';
 import { concentration } from '../verify.js';
-import { drawdownRange } from '../stats.js';
-import { concentrationHtml, drawdownHtml } from './robust.js';
+import { drawdownRange, triesRoom } from '../stats.js';
+import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { texts, rollAll, flashChanged, morphLine, riseIn } from './motion.js';
 
 mountShell('backtest');
@@ -299,9 +299,9 @@ function movedHtml(changed, was, now) {
 }
 /** The same two robustness checks a Screening report runs, on this run's daily returns. */
 function robust(r) {
-  const c = concentration(r), d = drawdownRange(r);
+  const c = concentration(r), d = drawdownRange(r), t = triesRoom(r);
   if (!c && !d) return '';
-  return `<div class="card" id="btRobust"><div class="card-h"><h2>How fragile is this result?</h2></div><div class="card-b"><div class="pairs">${c ? concentrationHtml(c) : ''}${d ? drawdownHtml(d) : ''}</div></div></div>`;
+  return `<div class="card" id="btRobust"><div class="card-h"><h2>How fragile is this result?</h2></div><div class="card-b"><div class="pairs">${c ? concentrationHtml(c) : ''}${d ? drawdownHtml(d) : ''}${t ? triesHtml(t, { of: 'the whole run above' }) : ''}</div></div></div>`;
 }
 function heatmap(months, years, annual) {
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

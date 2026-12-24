@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### How many tries can a result survive?
+
+- **New:** Screening reports and Backtest results show how many versions you could have tried before luck explains the
+  result. One scale marks where luck is unlikely, where it is possible and where it does as well, with your own count on it.
+- It appears only when there is a gain to explain and the data has no critical problem.
+
 ### Screening: paste your numbers
 
 - **New:** copy a date column and a returns column from a spreadsheet and paste them on Screening. No file is needed. The

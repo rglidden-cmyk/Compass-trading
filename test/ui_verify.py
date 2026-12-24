@@ -192,6 +192,18 @@ with sync_playwright() as p:
     cx2.close()
     cx.close()
 
+    # The report says how many tries the result can survive, and puts the number entered on that scale. Broken data gets no such claim.
+    tp = b.new_page(viewport={"width": 390, "height": 844}); tp.on("pageerror", lambda e: errors.append(str(e)))
+    tp.goto(BASE + "/screen.html", wait_until="networkidle"); wait(tp, "window.__verifyReady === true")
+    tp.click(".samples [data-sample=honest]"); tp.wait_for_selector("#result1 .tries", timeout=20000)
+    assert "You entered 3: luck is unlikely" in tp.inner_text("#result1 .tries"), tp.inner_text("#result1 .tries")
+    dot = "document.querySelector('#result1 .tries-track b').getBoundingClientRect().left"; x0 = tp.evaluate(dot)
+    tp.fill("#mTrials", "900"); tp.press("#mTrials", "Tab"); wait(tp, "/You entered 900: it could be luck/.test(document.querySelector('#result1 .tries')?.textContent || '')")
+    assert tp.evaluate(dot) > x0 + 60 and tp.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the marker should move along the scale"
+    tp.click(".samples [data-sample=peek]"); wait(tp, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Data problem'")
+    assert tp.locator("#result1 .tries").count() == 0, "returns that can't be trusted should not be called unlikely to be luck"
+    tp.close()
+
     # Numbers can be pasted instead of dropped: the box says how it read them before anything is checked, percents can be
     # declared, and the report repeats what was changed. Works by keyboard paste anywhere on the page too.
     px = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); q = px.new_page(); q.on("pageerror", lambda e: errors.append(str(e)))

@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, normInv } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -346,6 +346,7 @@ export function verify(input, meta = {}) {
       conditions: marketConditions(dates, r, parsed.benchmark?.r ?? null, ppy),
       concentration: concentration(r, ppy),
       costRoom: costRoom(r, ppy, cleanMeta.turnoverPerYear),
+      tries: meta.batch ? null : triesRoom(r.slice(r.length - rep.meta.oosReturns)), // the unseen part, like dsr
       drawdowns: meta.batch ? null : drawdownRange(r),
       challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
       challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
