@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Screening: results follow the rules on screen, and tracked records are safe
+
+- **Fixed:** changing your pass rules after screening many strategies left the old pass and fail marks in the table. It
+  now answers at once, says how many passed before, and keeps your sort, filter and open report. An empty rule is off.
+- **Fixed:** "Remove" in Track forward deleted a chained record with no way back. It can now be undone until you leave
+  the page.
+- **Fixed:** tracking the same report twice made a second record, or replaced the first. The one record is now kept.
+- **Fixed:** on laptop-sized windows, the values in "Key numbers" were hidden under the next column.
+- **New:** when you change a setting, the report shows what it did: each figure that moved, before and after.
+- Screen readers hear one line about a new result instead of the whole report or table.
+
 ### Screening: every year shown, honest costs, and settings that take effect
 
 - **Fixed:** a file checked after trying a sample was judged by the sample's name, versions tried and turnover. The form

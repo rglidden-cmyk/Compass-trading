@@ -74,6 +74,11 @@ with sync_playwright() as p:
     page.fill("#mTrials", "30"); page.fill("#mTurnover", "12"); page.press("#mTurnover", "Tab")
     wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('30 versions tried') && /turnover 12/i.test(document.querySelector('#result1').textContent)", 20000)
     assert "mine ·" in page.inner_text("#result1 .verdict"), "the file keeps its name when a setting changes"
+    # The report says what the change did, before and after, and tells a screen reader in one line.
+    page.fill("#mTrials", "60"); page.press("#mTrials", "Tab")
+    wait(page, "/Versions tried: 30 . 60/.test(document.querySelector('#result1 .rep-delta')?.textContent || '')", 20000)
+    wait(page, "/Versions tried: 30 . 60/.test(document.querySelector('#vSay').textContent)", 5000)
+    assert "luck-adjusted sharpe" in page.inner_text("#result1 .rep-delta").lower(), page.inner_text("#result1 .rep-delta")
     page.fill("#mTrials", "1"); page.fill("#mTurnover", "")
 
     # Overfit sample → not verified, PBO shown.
@@ -95,6 +100,22 @@ with sync_playwright() as p:
     page.click("#result1 [data-act=register]")
     page.wait_for_selector("#trackList [data-track]")
     assert "intact" in page.inner_text("#trackList"), page.inner_text("#trackList")[:200]
+    # At every width, each report table stays inside its own column (values used to slide under the next one).
+    for w in (1440, 1280, 1100, 1024, 900, 768):
+        page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(150)
+        out = page.evaluate("""() => [...document.querySelectorAll('#result1 .cols > div, #result1 .pairs > div')].flatMap((d) => [...d.querySelectorAll('table')].filter((t) => t.getBoundingClientRect().right > d.getBoundingClientRect().right + 1).map((t) => d.textContent.trim().slice(0, 30)))""")
+        assert out == [], f"at {w}px a report table runs past its column: {out}"
+    page.set_viewport_size({"width": 1440, "height": 900})
+    # Tracking the same report again keeps the one record; removing a record can be undone, live returns included.
+    page.set_input_files("#trackList [data-append]", files=[{"name": "live.csv", "mimeType": "text/csv", "buffer": ("date,ret\n" + "\n".join(f"2099-01-{d:02d},0.001" for d in range(1, 26))).encode()}])
+    wait(page, "document.querySelector('#trackList').innerText.includes('25 live periods')", 5000)
+    saved = page.evaluate("localStorage.getItem('compass-verify-tracks-v1')")
+    page.click("#result1 [data-act=register]")
+    assert page.evaluate("localStorage.getItem('compass-verify-tracks-v1')") == saved, "tracking the same report twice must not touch its record"
+    page.click("#trackList [data-tdelete]")
+    assert page.locator("#trackList [data-track]").count() == 0 and page.evaluate("document.activeElement.matches('[data-tundo]')"), "Remove should offer Undo and move focus to it"
+    page.keyboard.press("Enter")
+    assert page.evaluate("localStorage.getItem('compass-verify-tracks-v1')") == saved and page.locator("#trackList .trackgone").count() == 0, "Undo should bring back the exact record"
 
     # Batch: 30 sample applicants ranked within the time budget.
     t0 = time.time()
@@ -115,6 +136,21 @@ with sync_playwright() as p:
     page.focus("#result2 tbody tr:first-child"); page.keyboard.press("Enter")  # keyboard path (rows are focusable)
     page.wait_for_selector("#batchDetail [data-verdict]")
     page.screenshot(path=f"{OUT}/verify_batch.png", full_page=False)
+    # The table answers to the rules shown above it, and keeps its sort and the open report.
+    marks = "[...document.querySelectorAll('#result2 .batch tr[data-id]')].map((r) => r.dataset.id + (r.querySelector('.pass') ? '+' : '-'))"
+    before = page.evaluate(marks); n0 = sum(x.endswith("+") for x in before)
+    page.fill("#thresholds [name=minScore]", "100"); page.press("#thresholds [name=minScore]", "Tab")
+    after = page.evaluate(marks)
+    assert n0 > 0 and not any(x.endswith("+") for x in after), f"stricter rules should be applied at once: {after}"
+    assert [x[:-1] for x in after] == [x[:-1] for x in before], "changing a rule should not reorder a sorted table"
+    assert f"(was {n0})" in page.inner_text("#bSum") and page.query_selector("#batchDetail [data-verdict]"), page.inner_text("#bSum")
+    page.fill("#thresholds [name=minScore]", "60"); page.press("#thresholds [name=minScore]", "Tab")
+    assert page.evaluate(marks) == before, "the same rules should give the same marks"
+    page.fill("#thresholds [name=maxDrawdown]", ""); page.press("#thresholds [name=maxDrawdown]", "Tab")
+    assert "Drawdown above" not in page.inner_text("#result2 .batch tbody"), "an empty rule is switched off"
+    page.fill("#thresholds [name=maxDrawdown]", "35"); page.fill("#thresholds [name=trials]", "200"); page.press("#thresholds [name=trials]", "Tab")
+    wait(page, "/pass your rules/.test(document.querySelector('#bSum').textContent)", 30000)
+    assert page.locator("#result2 .batch tr[data-id]").count() == 30
 
     # Only analytics POSTs leave the page: never the returns.
     assert all(u.endswith("/api/event") for u in posts), posts

@@ -3,7 +3,7 @@
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
-import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
+import { publicSummary, splitBatchCsv, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
@@ -279,8 +279,8 @@ function reportHtml(rep) {
  */
 function reveal(box) {
   if (!box || reduced() || typeof box.animate !== 'function') return;
-  const live = box.closest('[aria-live]');
-  if (live) { clearTimeout(live.__busy); live.setAttribute('aria-busy', 'true'); live.__busy = setTimeout(() => live.removeAttribute('aria-busy'), 1800); }
+  const host = box.closest('.result') || box; // busy until the figures settle
+  clearTimeout(host.__busy); host.setAttribute('aria-busy', 'true'); host.__busy = setTimeout(() => host.removeAttribute('aria-busy'), 1800);
   riseIn(box, { ms: 420, stagger: 70, rise: 10 });
   const arc = box.querySelector('.gauge .g-arc');
   arc?.animate([{ strokeDasharray: `0 ${arc.dataset.c}` }, { strokeDasharray: arc.getAttribute('stroke-dasharray') }], { duration: 1100, delay: 140, easing: EASE_OUT, fill: 'backwards' });
@@ -394,21 +394,43 @@ function drawGrowth(out, dates, r, b, holdout) {
   }, 150); };
   window.addEventListener('resize', growthResize);
 }
+/** One short line for screen readers: the whole report is too much to read out each time it changes. */
+function say(msg) { const el = $('#vSay'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 60); }
+const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped tuning on', turnoverPerYear: 'Turnover', accountSize: 'Account size', live: 'Live returns', challenge: 'Challenge rules' };
+/** What a changed setting did to the result, against the report shown just before it. Returns { what, moves: [[label, before, after]] }. */
+function whatMoved(was, now, wasMeta, meta) {
+  const changed = Object.keys(SETTING).filter((k) => JSON.stringify(wasMeta[k] || null) !== JSON.stringify(meta[k] || null));
+  if (!changed.length || !was?.ok || !now.ok) return null;
+  const show = (v, k0) => (k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : String(v));
+  const what = changed.map((k) => { const a = show(wasMeta[k], k), b = show(meta[k], k); return a == null || b == null ? `${SETTING[k]} changed` : `${SETTING[k]}: ${a} → ${b}`; }).join(', ');
+  const dd = (r) => (r.stats.challenge ? pct(r.stats.challenge.pass, 0) : '—');
+  const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', String(was.score.score), String(now.score.score)], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
+    ['Deflated Sharpe', pct(was.stats.dsr, 0), pct(now.stats.dsr, 0)], ['Out-of-sample Sharpe', num(was.stats.oosSharpe), num(now.stats.oosSharpe)], ['Challenge passed', dd(was), dd(now)]].filter(([, a, b]) => a !== b);
+  return { what, moves };
+}
+const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
+let checkSeq = 0;
 async function check(input, meta, source, { stay = false } = {}) {
-  const out = $('#result1');
+  const out = $('#result1'), mine = ++checkSeq;
   if (!stay) out.innerHTML = '<p class="muted">Checking…</p>';
   try {
     const rep = await run({ type: 'verify', input, meta });
+    if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
+    const moved = stay && last ? whatMoved(last.report, rep, last.meta, meta) : null;
     let returns = null, bench = null;
     let dates = null;
     try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
     last = { input, meta, source, report: rep, returns };
     out.innerHTML = reportHtml(rep);
+    say(!rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
+    if (moved) /* after the chart, so that it lands between the verdict and the chart */ out.querySelector('.verdict').insertAdjacentHTML('afterend', movedHtml(moved));
     reveal(out);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
     if (!stay) out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
+    if (mine !== checkSeq) return;
+    say('This file could not be checked.');
     out.innerHTML = `<div class="flag">Could not check this file: ${esc(e.message)}</div>`;
   }
 }
@@ -427,8 +449,10 @@ async function onReportAction(act) {
   if (act === 'register') {
     if (!last.returns) return toast('Registering needs the original returns.');
     const rec = register(rep, last.returns, { name: rep.meta.name, today: today() });
-    const all = loadTracks(); all[rec.id] = rec; saveTracks(all); renderTracks();
-    toast('Registered. Add live returns in "Track forward".');
+    // The same report is tracked once: a second copy would split its live record in two, or replace it.
+    const all = loadTracks(), had = Object.values(all).find((x) => x.report?.id === rep.id);
+    if (had) toast(`Already tracked since ${had.registeredAt}. Its record is unchanged.`);
+    else { all[rec.id] = rec; saveTracks(all); gone.delete(rec.id); renderTracks(); toast('Registered. Add live returns in "Track forward".'); }
     $('#track').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
   }
   if (act === 'badge') {
@@ -450,10 +474,11 @@ async function onReportAction(act) {
 let lastBatch = null, sortKey = null;
 function readThresholds() {
   const f = new FormData($('#thresholds'));
-  const n = (k, d) => { const v = Number(f.get(k)); return Number.isFinite(v) ? v : d; };
+  // A rule left empty is switched off: no minimum, or no maximum.
+  const n = (k, off) => { const s = f.get(k), v = Number(s); return s !== '' && Number.isFinite(v) ? v : off; };
   return {
-    thresholds: { minYears: n('minYears', 2), minScore: n('minScore', 60), minDsr: n('minDsr', 80) / 100, maxDrawdown: n('maxDrawdown', 35) / 100, maxPbo: n('maxPbo', 40) / 100 },
-    trials: Math.max(1, Math.floor(n('trials', 10))),
+    thresholds: { minYears: n('minYears', 0), minScore: n('minScore', 0), minDsr: n('minDsr', 0) / 100, maxDrawdown: n('maxDrawdown', 100) / 100, maxPbo: n('maxPbo', 100) / 100 },
+    trials: Math.max(1, Math.floor(n('trials', 1))),
     accountSize: (() => { const v = Number(f.get('accountSize')); return Number.isFinite(v) && v > 0 ? v : undefined; })(),
   };
 }
@@ -483,7 +508,7 @@ function batchTbody(res) {
   }).join('');
 }
 function batchHtml(res) {
-  return `<p><strong>${res.passed}</strong> of ${res.total} strategies pass your rules. <span class="muted">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
+  return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
   <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" /><span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span><span style="margin-left:auto"></span><button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n" data-sort="total">Total return</th><th class="n" data-sort="sharpe">Sharpe</th><th class="n" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n" data-sort="sortino">Sortino</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="pf">Profit factor</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-tl" data-sort="acct">Account</th><th class="n c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}
@@ -499,17 +524,55 @@ function batchHtml(res) {
   </dl></details>
   <div id="batchDetail"></div>`;
 }
-async function screenMany(items, source) {
-  const out = $('#result2');
-  const { thresholds, trials, accountSize } = readThresholds();
+const summaryHtml = (res, was = null) => `<strong>${res.passed}</strong> of ${res.total} strategies pass your rules${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.`;
+let batchJob = null, batchSeq = 0; // the strategies on screen, so that changed rules can judge them again
+/** Judge the batch on screen again, in place: the sort, the filter and the open report stay as they are. */
+function showAgain(rows) {
+  const was = lastBatch.passed, open = $('#result2 tr.sel')?.dataset.id;
+  lastBatch = { ...lastBatch, rows, passed: rows.filter((r) => r.screen.pass).length };
+  redrawBatch(false);
+  if (open) {
+    [...$$('#result2 tr[data-id]')].find((tr) => tr.dataset.id === open)?.classList.add('sel');
+    if ($('#batchDetail').childElementCount) openRow(open, false);
+  }
+  $('#bSum').innerHTML = summaryHtml(lastBatch, was);
+  say(`${lastBatch.passed} of ${lastBatch.total} strategies pass your rules, was ${was}.`);
+}
+function openRow(id, animate = true) {
+  const row = lastBatch.rows.find((r) => r.id === id); if (!row) return;
+  $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`;
+  if (animate) reveal($('#batchDetail'));
+}
+const verifyItems = (items, { thresholds, trials, accountSize }) => run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, accountSize, ...(it.meta || {}) } })), thresholds });
+async function onRules() {
+  if (!batchJob || !$('#thresholds').checkValidity()) return;
+  const now = readThresholds(), sameData = now.trials === batchJob.set.trials && now.accountSize === batchJob.set.accountSize;
+  // Still working on the first screen, or a setting that changes the figures themselves: check every strategy again.
+  if (!lastBatch || !sameData) {
+    if (!lastBatch) return screenMany(batchJob.items);
+    const mine = ++batchSeq; batchJob.set = now;
+    $('#bSum').textContent = `Checking ${batchJob.items.length} strategies again…`;
+    try { const res = await verifyItems(batchJob.items, now); if (mine === batchSeq) showAgain(res.rows); }
+    catch (e) { if (mine === batchSeq) $('#bSum').innerHTML = `<span class="fail">Could not check these again: ${esc(e.message)}</span>`; }
+    return;
+  }
+  if (JSON.stringify(now.thresholds) === JSON.stringify(batchJob.set.thresholds)) return;
+  batchJob.set = now;
+  showAgain(lastBatch.rows.map((r) => ({ ...r, screen: screen(r.report, now.thresholds) })));
+}
+async function screenMany(items) {
+  const out = $('#result2'), set = readThresholds(), mine = ++batchSeq;
+  batchJob = { items, set }; lastBatch = null;
   out.innerHTML = `<p class="muted">Screening ${items.length} strategies…</p>`;
   const t0 = performance.now();
   try {
-    lastBatch = await run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, accountSize, ...(it.meta || {}) } })), thresholds });
-    sortKey = null;
+    const res = await verifyItems(items, set);
+    if (mine !== batchSeq) return;
+    lastBatch = res; sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
-  } catch (e) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; }
+    say(`${res.passed} of ${res.total} strategies pass your rules.`);
+  } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
 async function filesToItems(files) {
   const items = [], skipped = [];
@@ -536,11 +599,14 @@ function bandSvg(b) {
   const line = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].cum).toFixed(1)}`).join('L')}`;
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live cumulative return against the backtest's 90% expected band" data-anim><path class="ch-area" d="${area}" fill="var(--ok)" opacity=".15"/><path class="ch-line" d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)" stroke-dasharray="4 4"/></svg>`;
 }
+// Removed records stay here until the page is left: a chained record cannot be typed in again, so removing one can be undone.
+const gone = new Map();
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
-  if (!all.length) { el.innerHTML = '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>'; return; }
+  const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live period${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
+  if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>'; return; }
   const STATUS = { inside: ['Inside the expected band', 'pass'], above: ['Above the expected band', 'pass'], below: ['Below the expected band: investigate', 'fail'], 'too-early': ['Too early to judge (under 20 periods)', ''] };
-  el.innerHTML = all.map((rec) => {
+  el.innerHTML = undo + all.map((rec) => {
     const b = band(rec); const [st, cls] = STATUS[b.status];
     return `<div class="trackcard" data-track="${esc(rec.id)}">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">registered ${esc(rec.registeredAt)} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · chain ${b.chainOk ? '<span class="pass">intact ✓</span>' : '<span class="fail">BROKEN ✗</span>'}</span></div>
@@ -554,10 +620,16 @@ function renderTracks() {
   }).join('');
 }
 async function onTrackAction(e) {
+  if (e.target.closest('[data-tundo]')) {
+    const id = e.target.closest('[data-gone]').dataset.gone, rec = gone.get(id), all = loadTracks();
+    all[id] = rec; gone.delete(id); saveTracks(all); renderTracks();
+    document.querySelector(`[data-track="${CSS.escape(id)}"] [data-texport]`)?.focus();
+    return toast(`${rec.name} is back, with its whole record.`);
+  }
   const card = e.target.closest('[data-track]'); if (!card) return;
   const all = loadTracks(); const rec = all[card.dataset.track]; if (!rec) return;
   if (e.target.matches('[data-texport]')) download(`${rec.id}.json`, JSON.stringify(rec, null, 2), 'application/json');
-  if (e.target.matches('[data-tdelete]')) { delete all[rec.id]; saveTracks(all); renderTracks(); }
+  if (e.target.matches('[data-tdelete]')) { delete all[rec.id]; gone.set(rec.id, rec); $('#vtoast').hidden = true; saveTracks(all); renderTracks(); document.querySelector(`[data-gone="${CSS.escape(rec.id)}"] [data-tundo]`)?.focus(); }
 }
 async function onTrackFile(e) {
   if (!e.target.matches('[data-append]')) return;
@@ -641,11 +713,13 @@ function init() {
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
     const { items, skipped } = await filesToItems(files), out = $('#result2');
     if (!items.length) return unreadable(out, skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
-    await screenMany(items, 'file');
+    await screenMany(items);
     // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
     if (skipped.length) out.insertAdjacentHTML('afterbegin', `<div class="flag" style="margin:0 0 12px">Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that ${skipped.length === 1 ? 'is' : 'are'} not text: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}</div>`);
   });
-  $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch(), 'sample'));
+  $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch()));
+  // The table always answers to the rules shown above it.
+  $('#thresholds').addEventListener('change', onRules);
   $('#result2').addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');
     if (th && lastBatch) {
@@ -662,7 +736,7 @@ function init() {
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const tr = e.target.closest('tr[data-id]');
-    if (tr && lastBatch) { $$('#result2 tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); const row = lastBatch.rows.find((r) => r.id === tr.dataset.id); $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`; reveal($('#batchDetail')); }
+    if (tr && lastBatch) { $$('#result2 tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); openRow(tr.dataset.id); }
   });
   $('#result2').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id], th[data-sort]')) e.target.click(); });
   $('#result2').addEventListener('input', (e) => { if (e.target.id === 'bFilter' && lastBatch) { batchFilter = e.target.value; redrawBatch(true); } });

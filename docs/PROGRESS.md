@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (11:25 checkpoint): stale rules, lost records
+
+- **Looked at:** how scenario tools (Visier, Pega, Infor, Smartsheet) show a changed assumption, from search summaries.
+  They keep the old figure beside the new one, so the report now does.
+- **Method:** act, change something, act again. It found four defects on Screening that single actions had missed.
+- **Why was the wide table missed?** Reports were rendered at 390 and 1440px, and it only broke in between. The test now
+  measures the report at six widths from 768 to 1440px.
+- **Lesson:** the pages share one stylesheet. A new class called `moved` also styled the Strategies list, which already used
+  that name. Search for a class name before adding it.
+- **Known limit:** Undo in Track forward lasts until the page is left. "Export record" is still the lasting copy.
+
 ## 2026-12-24 (10:25 checkpoint): years, costs, and a form that listens
 
 - **Looked at:** what tear sheets from QuantConnect, wraquant and pyfolio show. Yearly returns are standard; none of the
