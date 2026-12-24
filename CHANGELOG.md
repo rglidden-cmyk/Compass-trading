@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Finger-sized sliders and file buttons on phones
+
+- The landing page's three demo sliders were 23px tall and the Screening "choose a file" buttons 20px. On touch screens the
+  sliders are now 44px tall and the buttons carry a larger invisible tap area. A phone-size browser test checks both.
+
 ### Privacy, Terms and empty-certificate pages print legibly
 
 - Bold labels on the at-a-glance grids of Privacy and Terms, and the heading and steps of the empty certificate page, were

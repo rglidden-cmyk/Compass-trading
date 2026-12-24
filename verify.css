@@ -2128,6 +2128,10 @@ main .small-note, main .notice > p, .doc p { max-width: 72ch; }
   }
   :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a, a.brand) { position: relative; }
   :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a, a.brand)::after { content: ""; position: absolute; inset: -12px -6px; }
+  /* The landing page's demo sliders were 23px tall: a finger could miss the thumb. */
+  .mx-range input[type="range"], .mx-scrub input[type="range"] { min-height: 44px; }
+  button.link { position: relative; }
+  button.link::after { content: ""; position: absolute; inset: -12px -6px; }
   .meta .chk { min-height: 40px; }
   .meta .chk input { width: 20px; height: 20px; }
   /* Overview's tests, stacked into a list: a test's whole entry answers a tap, except its badge, which opens its reason. */
