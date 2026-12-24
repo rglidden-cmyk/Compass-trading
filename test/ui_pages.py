@@ -1029,6 +1029,34 @@ with sync_playwright() as p:
     assert fin == {"rolling": 0, "anim": "done", "label": "Run on simulated prices", "agree": [True, True, True]}, f"after a re-run settles, the tiles should agree with the table: {fin}"
     mc.close()
 
+    # Backtest answers to its settings: a change after a run is flagged beside the old results, the next run says what it
+    # changed, the address carries the settings (a value the form would refuse is ignored), and in a narrow card every
+    # period of the segment table is in view (on a phone the out-of-sample figures were off the right edge).
+    sc = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"); sp = sc.new_page()
+    sp.on("pageerror", lambda e: errors.append(str(e)))
+    done = "!!document.querySelector('#out .metrics') && !document.getElementById('runBtn').disabled"
+    sp.goto(BASE + "/backtest.html?bench=SPY&cost=-4&exec=nonsense&slip=2.5", wait_until="networkidle"); wait(sp, "window.__pageReady === true")
+    got = sp.evaluate("(() => { const e = document.getElementById('cfg').elements; return [e.bench.value, e.cost.value, e.exec.value, e.slip.value]; })()")
+    assert got == ["SPY", "5", "tested", "2.5"], f"a link should set valid settings and ignore the rest: {got}"
+    sp.click("#runBtn"); wait(sp, done, 60000)
+    assert sp.url.endswith("/backtest.html?bench=SPY&slip=2.5") and not sp.is_visible("#btStale") and not sp.query_selector("#btMoved .rep-delta"), sp.url
+    sp.fill("#cfg [name=slip]", "40")
+    assert sp.is_visible("#btStale") and "Extra slippage (bps): 2.5 → 40" in sp.inner_text("#btStale"), "changed settings should be flagged beside the old results"
+    sp.fill("#cfg [name=slip]", "2.5"); assert not sp.is_visible("#btStale"), "putting the setting back clears the flag"
+    sp.fill("#cfg [name=slip]", "40"); sp.click("#btAgain"); wait(sp, done + " && !!document.querySelector('#btMoved .rep-delta')", 60000)
+    moved = sp.inner_text("#btMoved")
+    assert "2.5 → 40" in moved and "Cost drag / year" in moved and not sp.is_visible("#btStale") and "slip=40" in sp.url, moved
+    for w in (1440, 1100, 960, 900, 768, 680, 520, 390, 320):
+        sp.set_viewport_size({"width": w, "height": 900}); sp.wait_for_timeout(200)
+        out = sp.evaluate("""() => { const c = document.querySelector('#segCard .card-b').getBoundingClientRect(), cells = [...document.querySelectorAll('#segTable :is(th, td)')].filter((x) => x.textContent.trim());
+          const over = cells.filter((x) => x.getBoundingClientRect().right > c.right + 1 || x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent);
+          return [over, document.documentElement.scrollWidth - innerWidth]; }""")
+        assert out[0] == [] and out[1] <= 0, f"segment table at {w}px: {out}"
+        tiles = sp.evaluate("""() => { const m = [...document.querySelectorAll('#out .metric')], rows = {}; for (const x of m) { const t = Math.round(x.getBoundingClientRect().top); rows[t] = (rows[t] || 0) + 1; }
+          return [Object.values(rows), m.filter((x) => [...x.children].some((c) => c.scrollWidth > x.clientWidth)).map((x) => x.textContent)]; }""")
+        assert len(set(tiles[0])) == 1 and tiles[1] == [], f"headline tiles at {w}px should fill every row and fit: {tiles}"
+    sc.close()
+
     # The passage chart is drawn 1000 units wide and shown from 1000 px down to about 340 px. At every width its names
     # show at 12 px or more and its numbers, title block and the rose's N at 11 px (the faint soundings are
     # decoration), no label overlaps another or a waypoint marker, and "Illustration · not to scale" shows under the

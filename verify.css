@@ -475,6 +475,31 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .actions .abtn:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 .trackcard { border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s4); margin-top: var(--s3); background: var(--raised); }
 .trackgone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); border: 1px dashed var(--line2); border-radius: var(--r3); padding: var(--s3) var(--s4); margin-top: var(--s3); color: var(--text2); }
+/* Backtest: the note that the form and the results no longer agree. */
+.bt-stale { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); position: sticky; top: 76px; z-index: 5; background: var(--raised2); }
+.bt-stale[hidden] { display: none; }
+.bt-stale p { flex: 1 1 260px; margin: 0; }
+@media (max-width: 37.5em) { .bt-stale { position: static; } } /* a phone has no room to spare for it while reading */
+/* Six headline figures: six, three or two to a row, never one left over. */
+.metrics.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 85em) { .metrics.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 37.5em) { .metrics.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#btMoved:empty { display: none; }
+/* Performance by segment has seven columns. In a narrow card the benchmark goes under the strategy in each period, so
+   all three periods are in view (on a phone the out-of-sample figures were off the right edge). */
+#segCard .card-b { container-type: inline-size; }
+@container (min-width: 330px) { #segTable .seg-dates span { white-space: nowrap; } } /* a date is one word */
+@container (max-width: 660px) {
+  #segTable, #segTable :is(thead, tbody) { display: block; }
+  #segTable tr { display: grid; grid-template-columns: minmax(76px, 1fr) repeat(3, minmax(0, 1.1fr)); align-items: center; padding: 7px var(--s3); border-bottom: 1px solid var(--grid); }
+  #segTable tbody tr:last-child { border-bottom: 0; }
+  #segTable :is(th, td) { position: static; height: auto; padding: 1px 0 1px 6px; border: 0; background: none; box-shadow: none; white-space: normal; line-height: 1.35; }
+  #segTable tr > :nth-child(1) { grid-area: 1 / 1 / 3; padding-left: 0; }
+  #segTable tr > :nth-child(2) { grid-area: 1 / 2; } #segTable tr > :nth-child(3) { grid-area: 2 / 2; }
+  #segTable tr > :nth-child(4) { grid-area: 1 / 3; } #segTable tr > :nth-child(5) { grid-area: 2 / 3; }
+  #segTable tr > :nth-child(6) { grid-area: 1 / 4; } #segTable tr > :nth-child(7) { grid-area: 2 / 4; }
+  #segTable .seg-dates > :nth-child(3) { grid-area: 1 / 3; } #segTable .seg-dates > :nth-child(4) { grid-area: 1 / 4; }
+}
 /* What a changed setting did to the result: the old figure, then the new one. */
 .rep-delta { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r3); background: var(--bg2); font-size: var(--fs-md); }
 .rep-delta p { margin: 0; }

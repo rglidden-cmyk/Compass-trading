@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Backtest: results that say when they are out of date
+
+- **Fixed:** changing a setting after a run left the old results on screen as if they were current. A note now lists what
+  changed, with a "Run again" button.
+- **Fixed:** on phones and narrow windows, the out-of-sample columns of "Performance by segment" were off the right edge.
+  Each benchmark now sits under its strategy figure, so all three periods are in view.
+- The six headline figures fill whole rows at every width, instead of leaving one alone on the last row.
+- **New:** a second run shows what the change did to each headline figure, before and after.
+- **New:** the page's address holds your settings, so a reload or a shared link brings them back. "Copy link" is in the
+  Reproducibility card. Opening a link never starts a run.
+
 ### Screening: results follow the rules on screen, and tracked records are safe
 
 - **Fixed:** changing your pass rules after screening many strategies left the old pass and fail marks in the table. It
