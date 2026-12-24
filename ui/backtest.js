@@ -30,6 +30,35 @@ function showFixed() {
 }
 $('#vSel').addEventListener('change', showFixed); showFixed();
 
+// ---------- settings: kept in the address, and compared with the run on screen ----------
+const SETTINGS = { v: 'Version', capital: 'Starting capital', bench: 'Benchmark', cost: 'Cost per trade (bps)', slip: 'Extra slippage (bps)', exec: 'Execution' };
+const field = (k) => $('#cfg').elements[k];
+const settings = () => Object.fromEntries(Object.keys(SETTINGS).map((k) => [k, field(k).value]));
+const DEFAULTS = { ...settings(), v: 'champion' };
+const shown = (k, value) => (field(k).tagName === 'SELECT' ? [...field(k).options].find((o) => o.value === value)?.textContent ?? value : value === '' ? '0' : value);
+const differences = (a, b) => Object.keys(SETTINGS).filter((k) => a[k] !== b[k]).map((k) => `${SETTINGS[k]}: ${shown(k, a[k])} → ${shown(k, b[k])}`);
+// A link can carry settings. A value the form would not accept is ignored, never guessed at. Running stays a click.
+for (const k of Object.keys(SETTINGS)) {
+  if (k === 'v' || !params.has(k)) continue;
+  const el = field(k); el.value = params.get(k);
+  if (el.value === '' || !el.checkValidity()) el.value = DEFAULTS[k];
+}
+/** The address of these settings: only what differs from the defaults, so an ordinary run keeps a short link. */
+function linkTo(s) {
+  const q = new URLSearchParams(Object.entries(s).filter(([k, v]) => v !== DEFAULTS[k])).toString();
+  return `${location.pathname}${q ? `?${q}` : ''}`;
+}
+let onScreen = null; // the settings of the results on the page
+/** Results answer to the settings they were run with. When the form says something else, say so beside them. */
+function markStale() {
+  const el = $('#btStale'); if (!el || !onScreen) return;
+  const d = differences(onScreen, settings());
+  el.hidden = !d.length;
+  if (d.length) el.querySelector('p').innerHTML = `<b>Settings changed since this run.</b> ${esc(d.join(', '))}. The results below still use the old ones.`;
+}
+$('#cfg').addEventListener('input', markStale);
+$('#cfg').addEventListener('change', () => { markStale(); if ($('#btStale')?.hidden === false) $('#btLive').textContent = 'Settings changed. The results still use the old ones until you run again.'; });
+
 // ---------- worker ----------
 let worker = null, seq = 0; const waiting = new Map();
 function run(msg) {
@@ -122,10 +151,11 @@ async function fetchAll(symbols, simulated) {
 
 $('#cfg').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if ($('#runBtn').disabled) return; // one run at a time, however it was started
   const simulated = !ms.connected; // no market data here: run on SIMULATED prices, and say so everywhere
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench'), real = f.get('exec') === 'real';
   const symbols = rec.universe?.symbols || [];
-  const before = snapshot();
+  const before = snapshot(), set = settings(), changed = before && onScreen ? differences(onScreen, set) : [];
   $('#runBtn').disabled = true; $('#runBtn').setAttribute('aria-busy', 'true'); $('#runBtn').textContent = 'Running…';
   // A second run keeps the last results on screen, dimmed, until the new ones replace them (no blank page between).
   if (before) { $('#out').classList.add('rerun'); $('#out').setAttribute('aria-busy', 'true'); }
@@ -140,7 +170,8 @@ $('#cfg').addEventListener('submit', async (e) => {
     // Real execution (experiment A-003): holdings drift with prices between trades, and each decision trades a day later.
     const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);
     const res = await run({ series, opt, bench, cash });
-    await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0 }, before);
+    await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0, set, changed }, before);
+    onScreen = set; history.replaceState(null, '', linkTo(set)); markStale();
     // The toast already says the run finished (and when it was simulated); this adds where to find the results, so it is not read twice.
     $('#btLive').textContent = 'The results are below the form.';
   } catch (err) { $('#btLive').textContent = `The backtest could not run: ${err.message}`; $('#out').innerHTML = `<div class="card"><div class="unavail"><strong>The backtest could not run</strong><p>${esc(err.message)}</p><p class="small-note">Nothing was recorded. Check your connection, then try again; the numbers on this page are never filled in with made-up data.</p><button type="button" class="btn" id="btRetry">Try again</button></div></div>`; $('#btRetry')?.addEventListener('click', () => $('#cfg').requestSubmit()); $('#btRetry')?.focus(); }
@@ -148,6 +179,7 @@ $('#cfg').addEventListener('submit', async (e) => {
     $('#out').classList.remove('rerun'); $('#out').removeAttribute('aria-busy');
     if (!reduced()) [...$('#out').children].forEach((c) => c.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })); // back up from dimmed
   }
+  if (!$('#out .metrics')) onScreen = null;
   $('#runBtn').disabled = false; $('#runBtn').removeAttribute('aria-busy'); $('#runBtn').textContent = RUN_LABEL;
   if ($('#out').getBoundingClientRect().top < 0 || $('#out').getBoundingClientRect().top > innerHeight * 0.6) $('#out').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 });
@@ -177,7 +209,7 @@ function settle(before) {
   out.querySelectorAll('.ch-line, .ch-area').forEach((p) => morphLine(p, before.lines.get(lineKey(p)), { tail: p.dataset.tail || '' }));
 }
 
-async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }, before = null) {
+async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took, set, changed }, before = null) {
   charts.length = 0; drawn = [];
   const s = res.start, dates = res.dates.slice(s).map((d) => String(d).slice(0, 10)), curve = res.curve.slice(s).map((v) => v / res.curve[s]);
   const bmap = new Map(res.bench.dates.map((d, i) => [String(d).slice(0, 10), res.bench.curve[i]])); let b0 = null;
@@ -200,13 +232,15 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   const name = byId[id].name, bname = bench === 'SPY' ? 'SPY' : bench === 'ew' ? 'Equal weight' : '60/40';
   const cfg = { version: id, engine: 'portfolio-trend.js trendPortfolio()', options: opt, benchmark: bname, universe: symbols.join(' '), firstDate: dates[0], lastDate: dates.at(-1), bars: dates.length, provider: demo ? (provider?.startsWith('SIMULATED') ? provider : 'SIMULATED (server sample)') : provider || ms.provider, split: '70/30 by date', startingCapital: capital };
   let hash = '—'; try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(cfg))); hash = [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16); } catch { /* insecure context: no hash */ }
-  const row = (label, k, fmt) => `<tr><td>${label}</td>${['is', 'oos', 'full'].map((p) => `<td class="n">${S[p] ? fmt(S[p][k]) : '—'}</td><td class="n muted">${Bs[p] ? fmt(Bs[p][k]) : '—'}</td>`).join('')}</tr>`;
+  const row = (label, k, fmt) => `<tr role="row"><td role="cell">${label}</td>${['is', 'oos', 'full'].map((p) => `<td class="n" role="cell">${S[p] ? fmt(S[p][k]) : '—'}</td><td class="n muted" role="cell">${Bs[p] ? fmt(Bs[p][k]) : '—'}</td>`).join('')}</tr>`;
   const money = (x) => (x == null ? '—' : x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }));
   $('#out').innerHTML = `
+    <div class="notice bt-stale" id="btStale" hidden><p></p><button type="button" class="btn sm primary" id="btAgain">Run again</button></div>
     ${demo ? '<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> This site has no market data, so these prices were generated in your browser. Every number below describes simulated data, not markets. Run Compass locally with a data key for real prices.</p></div>' : ''}
     ${opt.drift ? '<div class="notice"><p><b>Real execution.</b> Holdings move with their prices between trades, and each decision is traded at the next day\'s close. For the champion on all 21 rebalance calendars this cost about 0.02 in Sharpe (experiment A-003 on the <a href="/evidence.html#shortcuts">Evidence</a> page).</p></div>' : ''}
     <div class="notice"><p><b>Exploration, not evidence.</b> This run is not recorded and does not count as a try. The published, one-shot results are on the <a href="/evidence.html">Evidence</a> page; changing costs or versions here cannot change them.</p></div>
-    <div class="metrics">
+    <div id="btMoved"></div>
+    <div class="metrics six">
       <div class="metric"><div class="m-l">Final value</div><div class="m-v">${money(capital * curve.at(-1))}</div><div class="m-s">from <b>${money(capital)}</b></div></div>
       <div class="metric"><div class="m-l">Out-of-sample Sharpe</div><div class="m-v">${num(S.oos?.sharpe)}</div><div class="m-s">${esc(bname)} <b>${num(Bs.oos?.sharpe)}</b></div></div>
       <div class="metric"><div class="m-l">Out-of-sample CAGR</div><div class="m-v">${spct(S.oos?.cagr)}</div><div class="m-s">${esc(bname)} <b>${spct(Bs.oos?.cagr)}</b></div></div>
@@ -222,9 +256,9 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
       <dt>Cost drag / year</dt><dd>Yearly return lost to trading costs. 1 bps (basis point) is 0.01%.</dd>
       <dt>In-sample / out-of-sample</dt><dd>The first 70% of dates, where settings were chosen, and the last 30%, which they never saw. Trust the out-of-sample column more.</dd>
     </dl></details>
-    <div class="card"><div class="card-h"><h2>Performance by segment</h2><div class="tools"><span class="split-steps"><span>In-sample</span><span>Out-of-sample</span><span class="muted">Cross-market: Evidence</span><span class="muted">Forward: paper record</span></span></div></div>
-      <div class="card-b flush"><table class="cardtable" id="segTable"><thead><tr><th scope="col"></th><th class="n" scope="col">In-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Out-of-sample</th><th class="n" scope="col">${esc(bname)}</th><th class="n" scope="col">Full period</th><th class="n" scope="col">${esc(bname)}</th></tr></thead><tbody>
-      <tr><td class="muted">Dates</td><td class="n mono" colspan="2">${esc(dates[0])} → ${esc(dates[split])}</td><td class="n mono" colspan="2">${esc(dates[split])} → ${esc(dates.at(-1))}</td><td class="n mono" colspan="2">${S.full?.n ?? 0} days</td></tr>
+    <div class="card" id="segCard"><div class="card-h"><h2>Performance by segment</h2><div class="tools"><span class="split-steps"><span>In-sample</span><span>Out-of-sample</span><span class="muted">Cross-market: Evidence</span><span class="muted">Forward: paper record</span></span></div></div>
+      <div class="card-b flush"><table class="cardtable" id="segTable" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"></th><th class="n" scope="col" role="columnheader">In-sample</th><th class="n" scope="col" role="columnheader">${esc(bname)}</th><th class="n" scope="col" role="columnheader">Out-of-sample</th><th class="n" scope="col" role="columnheader">${esc(bname)}</th><th class="n" scope="col" role="columnheader">Full period</th><th class="n" scope="col" role="columnheader">${esc(bname)}</th></tr></thead><tbody role="rowgroup">
+      <tr class="seg-dates" role="row"><td class="muted" role="cell">Dates</td><td class="n mono" colspan="2" role="cell"><span>${esc(dates[0])}</span> → <span>${esc(dates[split])}</span></td><td class="n mono" colspan="2" role="cell"><span>${esc(dates[split])}</span> → <span>${esc(dates.at(-1))}</span></td><td class="n mono" colspan="2" role="cell">${S.full?.n ?? 0} days</td></tr>
       ${row('Total return', 'total', (v) => spct(v))}${row('CAGR', 'cagr', (v) => spct(v))}${row('Volatility', 'vol', (v) => pct(v))}${row('Sharpe', 'sharpe', (v) => num(v))}${row('Sortino', 'sortino', (v) => num(v))}${row('Max drawdown', 'maxDD', (v) => `−${pct(v)}`)}${row('Calmar', 'calmar', (v) => num(v))}
       </tbody></table></div></div>
     <div class="card"><div class="card-h"><h2>Equity curve (log scale)</h2><div class="tools"><span class="small-note">${touchFirst() ? 'Tap or slide along any chart' : 'Hover any chart'}: all charts follow</span></div></div><div class="card-b" id="cEq"></div></div>
@@ -234,7 +268,7 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
     <div class="card"><div class="card-h"><h2>Monthly returns</h2></div><div class="card-b flush"><div class="tablewrap" style="border:0;border-radius:0">${heatmap(months, yearsList, annual)}</div></div></div>
     <div class="card"><div class="card-h"><h2>Rebalance history</h2><div class="tools"><span class="small-note">${reb.length} rebalances · total turnover ${num(totalTurn, 1)}×</span><button type="button" class="btn sm" id="dlReb">Export CSV</button></div></div>
       <div class="tablewrap tall" style="border:0;border-radius:0"><table class="cardtable"><thead><tr><th scope="col">Date</th><th class="n" scope="col">Changes</th><th class="n" scope="col">Turnover</th><th class="n" scope="col">Gross after</th><th scope="col">Largest changes</th></tr></thead><tbody>${reb.slice().reverse().slice(0, 300).map((x) => `<tr><td class="mono">${x.d}</td><td class="n">${x.n}</td><td class="n">${pct(x.turn, 1)}</td><td class="n">${pct(x.gross, 0)}</td><td class="mono" style="font-size:.75rem">${x.top.map(([k, d]) => `<span class="${d > 0 ? 'pos' : 'neg'}">${k} ${d > 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)}%</span>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div></div>
-    <div class="card"><div class="card-h"><h2>Reproducibility</h2><div class="tools"><span class="badge">config ${esc(hash)}</span><button type="button" class="btn sm" id="dlCfg">Download config</button></div></div><div class="card-b">
+    <div class="card"><div class="card-h"><h2>Reproducibility</h2><div class="tools"><span class="badge">config ${esc(hash)}</span><button type="button" class="btn sm" id="btLink">Copy link</button><button type="button" class="btn sm" id="dlCfg">Download config</button></div></div><div class="card-b">
       <pre class="code" tabindex="0">${esc(JSON.stringify(cfg, null, 2))}</pre>
       <p class="small-note" style="margin:8px 0 0">Same engine as <code>npm run portfolio</code> and the paper record. The published holdout used data up to its own run date; a backtest run later includes newer days, so its numbers can differ. Ran in ${num(took / 1000, 1)} s in your browser.</p></div></div>`;
   tsChart($('#cEq'), { still: !!before, dates, series: [{ values: curve.map((v) => v * capital), color: 'var(--blue)', label: name, width: 2 }, { values: bcurve.map((v) => (v == null ? null : v * capital)), color: 'var(--neu)', label: bname, dash: true }], split, log: true, fmtY: (v) => money(v), h: 260, label: `Equity of ${name} against ${bname}` });
@@ -244,11 +278,22 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   tsChart($('#cRv'), { still: !!before, dates, series: [{ values: [null, ...rolling(r, 63, volOf)], color: 'var(--warn)', label: 'Vol 63d' }, { values: dates.map(() => opt.volTarget), color: 'var(--muted)', label: 'Target', dash: true }], split, fmtY: (v) => pct(v, 0), label: 'Rolling volatility' });
   $('#dlCfg').addEventListener('click', () => download(`compass-backtest-${id}-${hash}.json`, JSON.stringify(cfg, null, 2), 'application/json'));
   $('#dlReb').addEventListener('click', () => download(`compass-rebalances-${id}.csv`, ['date,changes,turnover,gross_after', ...reb.map((x) => `${x.d},${x.n},${x.turn.toFixed(4)},${x.gross.toFixed(4)}`)].join('\n'), 'text/csv'));
+  $('#btAgain').addEventListener('click', () => $('#cfg').requestSubmit());
+  $('#btLink').addEventListener('click', async () => {
+    const url = location.origin + linkTo(set), ok = await navigator.clipboard?.writeText(url).then(() => true, () => false) ?? false;
+    toast(ok ? 'Link to these settings copied.' : 'The link could not be copied. The address of this page holds the same settings.');
+  });
+  if (before && changed.length) $('#btMoved').innerHTML = movedHtml(changed, before.v, texts($('#out'), '.metric .m-v', metricKey));
   // The first run's results rise into place; a re-run moves from the last results to the new ones instead.
   if (before) settle(before); else riseIn($('#out'), { stagger: 45 });
   toast(`${name}: backtest finished${demo ? ' on SIMULATED data' : ''}.`);
 }
 
+/** What the changed settings did to the headline figures: the last run's value, then this one's. */
+function movedHtml(changed, was, now) {
+  const moves = [...now].filter(([k, v]) => was.has(k) && was.get(k) !== v);
+  return `<div class="rep-delta"><p><strong>${esc(changed.join(', '))}</strong>${moves.length ? '' : ' <span class="muted">The headline figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd><span class="was">${esc(was.get(k))}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(v)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
+}
 /** The same two robustness checks a Screening report runs, on this run's daily returns. */
 function robust(r) {
   const c = concentration(r), d = drawdownRange(r);
@@ -260,7 +305,6 @@ function heatmap(months, years, annual) {
   const cell = (v) => { if (v == null) return '<td></td>'; const x = v - 1, a = Math.min(1, Math.abs(x) / 0.05); return `<td class="n" style="background:${x >= 0 ? `rgba(32,201,151,${(0.08 + a * 0.45).toFixed(2)})` : `rgba(240,100,100,${(0.08 + a * 0.45).toFixed(2)})`};color:var(--text)">${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}</td>`; };
   return `<table class="cardtable heat"><thead><tr><th scope="col">Year</th>${M.map((m) => `<th class="n" scope="col">${m}</th>`).join('')}<th class="n" scope="col">Year %</th></tr></thead><tbody>${years.slice().reverse().map((y) => `<tr><td class="mono">${y}</td>${M.map((_, i) => cell(months.get(`${y}-${String(i + 1).padStart(2, '0')}`))).join('')}<td class="n"><b class="${annual.find((a) => a[0] === y)[1] >= 0 ? 'pos' : 'neg'}">${spct(annual.find((a) => a[0] === y)[1], 1)}</b></td></tr>`).join('')}</tbody></table>`;
 }
-if (params.get('run') || params.get('v')) { /* a deep link selects the version; running stays a click so data isn't fetched unasked */ }
 window.__pageReady = true;
 
 document.getElementById('emptyRun')?.addEventListener('click', () => document.getElementById('cfg').requestSubmit());

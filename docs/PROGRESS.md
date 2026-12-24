@@ -4,6 +4,14 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (12:25 checkpoint): Backtest and its settings
+
+- **Looked at:** user reports about other backtest tools, from search summaries. NinjaTrader and Wealth-Lab users describe
+  settings that no longer match the results on screen. Compass had the same fault; it now flags it.
+- **Audited every page at 13 widths from 430 to 1440px** for tables and boxes that lose content. Only Backtest's segment
+  table needed a fix. Nothing was found on Overview or Screening. Evidence has one table that scrolls inside its card at
+  430px.
+
 ## 2026-12-24 (11:25 checkpoint): stale rules, lost records
 
 - **Looked at:** how scenario tools (Visier, Pega, Infor, Smartsheet) show a changed assumption, from search summaries.
