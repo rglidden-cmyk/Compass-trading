@@ -7,6 +7,7 @@ import { publicSummary, splitBatchCsv, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv } from '../validate.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
+import { concentrationHtml, drawdownHtml } from './robust.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -158,26 +159,6 @@ function conditionsHtml(c) {
     <tr><td>Turbulent periods</td><td class="n">Sharpe ${num(v.turbulent.sharpe)}</td><td></td></tr>` : ''}</table>
     ${note ? `<p class="muted small-note">${note}</p>` : ''}${!m ? '<p class="muted small-note">Add a benchmark column to see up- and down-market months.</p>' : ''}</div>`;
 }
-function concentrationHtml(c) {
-  const days = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'period' : 'periods'}`, sign = (x) => `${x > 0 ? '+' : ''}${pct(x)}`;
-  const note = c.toErase == null ? 'There is no overall gain here to take apart.'
-    : `Losing its best ${days(c.toErase)} of ${c.active.toLocaleString('en-US')} would erase the whole gain. Evenly spread returns with the same average and volatility would take about ${c.even.toLocaleString('en-US')}. ${c.concentrated ? '<strong>The profit leans on a few big wins:</strong> check what happened on those dates, and whether you would really have been in the trade.' : 'The profit is not unusually dependent on a few big wins.'}`;
-  return `<div class="costs conc"><h3>Without its best days</h3><table><thead><tr><th>Best periods removed</th><th class="n">Total return</th><th class="n">Sharpe</th></tr></thead>
-    <tbody>${c.rows.map((x) => `<tr><td>${x.drop ? `Best ${x.drop}` : 'None (as given)'}</td><td class="n">${sign(x.totalReturn)}</td><td class="n">${num(x.sharpe)}</td></tr>`).join('')}</tbody></table>
-    <p class="muted small-note">${note} Every record looks worse without its best days, so this does not change the score.</p></div>`;
-}
-/** The reported worst fall against the range the same returns could have produced in another order. */
-function drawdownHtml(d) {
-  const top = Math.max(d.high, d.actual) * 1.12, at = (x) => `${((x / top) * 100).toFixed(1)}%`, p = (x) => pct(x);
-  const share = Math.round(d.deeper * 100);
-  const note = d.deeper > 0.5 ? `${share}% of the replays fell further than the record did: it had a kinder order than most. Plan for the deeper figure.`
-    : `${share < 1 ? 'Under 1' : share}% of the replays fell further than the record did.`;
-  return `<div class="costs ddr"><h3>How deep the worst fall could have been</h3>
-    <div class="ddr-box"><div class="ddr-track" role="img" aria-label="Worst fall as reported ${p(d.actual)}. In replays, usually between ${p(d.low)} and ${p(d.high)}, with a middle value of ${p(d.median)}.">
-      <i class="ddr-band" style="left:${at(d.low)};width:${(((d.high - d.low) / top) * 100).toFixed(1)}%"></i><i class="ddr-mid" style="left:${at(d.median)}"></i><i class="ddr-now" style="left:${at(d.actual)}"></i></div>
-    <dl><div><dt><i class="k-now"></i>As reported</dt><dd>${p(d.actual)}</dd></div><div><dt><i class="k-mid"></i>Middle replay</dt><dd>${p(d.median)}</dd></div><div><dt><i class="k-band"></i>9 in 10 replays</dt><dd>${p(d.low)} to ${p(d.high)}</dd></div></dl></div>
-    <p class="muted small-note">${note} ${d.replays} replays of these returns in a different order, keeping streaks together. A shock that is not in the record cannot show up here.</p></div>`;
-}
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
   const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
@@ -194,7 +175,7 @@ function bestSize(sizes) {
 function gauge(score, tone) {
   const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;
   const color = `var(--${tone === 'good' ? 'good' : tone === 'ok' ? 'ok' : tone === 'bad' ? 'bad' : 'neutral'})`;
-  return `<svg class="gauge" viewBox="0 0 112 112" role="img" aria-label="Skill score ${score} out of 100"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle class="g-arc" cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" data-c="${c.toFixed(1)}" transform="rotate(-90 56 56)"/><text class="g-num" x="56" y="62" text-anchor="middle" font-size="26" font-weight="600" aria-hidden="true">${score}</text><text x="56" y="80" text-anchor="middle" font-size="10" fill="var(--muted)">skill score</text></svg>`;
+  return `<svg class="gauge" viewBox="0 0 112 112" role="img" aria-label="Skill score ${score} out of 100"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle class="g-arc" cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" data-c="${c.toFixed(1)}" transform="rotate(-90 56 56)"/><text class="g-num" x="56" y="62" text-anchor="middle" font-size="26" font-weight="600" aria-hidden="true">${score}</text><text x="56" y="80" text-anchor="middle" class="g-cap">skill score</text></svg>`;
 }
 function reportHtml(rep) {
   if (!rep.ok) {
@@ -235,7 +216,7 @@ function reportHtml(rep) {
   </div>
   <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
-  ${s.concentration ? concentrationHtml(s.concentration) : ''}
+  ${s.concentration ? concentrationHtml(s.concentration, 'Every record looks worse without its best days, so this does not change the score.') : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table></div>` : ''}
   </div>

@@ -1070,10 +1070,22 @@ with sync_playwright() as p:
                                    ("/evidence.html", 768, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
                                    ("/evidence.html", 640, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
                                    ("/evidence.html", 1440, ["#zoo .card-b", "#shortcuts .card-b"], 700),
-                                   ("/overview.html", 1440, ["#alloc"], None), ("/backtest.html", 1440, ["#out"], None), ("/backtest.html", 390, ["#out"], None)]:
+                                   ("/overview.html", 1440, ["#alloc"], None), ("/backtest.html", 1440, ["#out"], None), ("/backtest.html", 1440, ["#out"], 700), ("/backtest.html", 390, ["#out"], None),
+                                   ("/screen.html", 390, ["#result1"], None), ("/screen.html", 1440, ["#result1"], 700)]:
         sx = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500)
         sg = sx.new_page(); sg.on("pageerror", lambda e: errors.append(str(e)))
-        sg.goto(BASE + path, wait_until="networkidle"); wait(sg, "window.__pageReady === true || window.__landingReady === true")
+        sg.goto(BASE + path, wait_until="networkidle"); wait(sg, "window.__pageReady === true || window.__landingReady === true || window.__verifyReady === true")
+        if path == "/backtest.html":  # the charts exist only after a run (this used to measure the empty page)
+            sg.click("#runBtn"); sg.wait_for_selector("#cEq svg", timeout=60000); sg.wait_for_timeout(900)
+            assert sg.evaluate("document.querySelectorAll('#out svg text').length") > 20, "a run should draw labelled charts"
+            rb = sg.inner_text("#btRobust")
+            assert "Best 10" in rb and "Middle replay" in rb and "score" not in rb, f"a run should show how fragile it is: {rb[:200]}"
+            cut = sg.evaluate("[...document.querySelectorAll('#btRobust table, #btRobust .ddr-box')].filter((e) => e.getBoundingClientRect().right > document.querySelector('#btRobust').getBoundingClientRect().right - 8).length")
+            assert cut == 0, f"the fragility tables should fit inside their card at {w}px"
+            clip = sg.evaluate("[...document.querySelectorAll('#out .card-b svg text')].filter((t) => { const r = t.getBoundingClientRect(), s = t.ownerSVGElement.getBoundingClientRect(); return r.left < s.left - 1 || r.right > s.right + 1; }).map((t) => t.textContent)")
+            assert not clip, f"chart labels cut off at the edge at {w}px: {clip}"
+            assert sg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"Backtest results scroll sideways at {w}px"
+        if path == "/screen.html": sg.click(".samples [data-sample=overfit]"); sg.wait_for_selector("#result1 .growth svg", timeout=30000); sg.wait_for_timeout(1200)
         if resize: sg.set_viewport_size({"width": resize, "height": 900}); sg.wait_for_timeout(450)
         for r in roots: sg.evaluate(f"document.querySelector('{r}')?.scrollIntoView({{ block: 'center', behavior: 'instant' }})"); sg.wait_for_timeout(150)
         small = sg.evaluate(SMALL, roots)

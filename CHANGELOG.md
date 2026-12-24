@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Backtest: how fragile is this result?
+
+- Every run now ends with the two checks a Screening report has: what is left without the best 1, 5 and 10 days, and how
+  deep the worst fall could have been if the same days had come in another order.
+- **Chart labels:** Backtest charts were drawn wider than the space they had, which shrank their labels to 10px; they are
+  now drawn at their real width and drawn again when the window changes (a turned phone used to leave them tiny). Large
+  dollar amounts no longer lose their "$", and the in-sample and out-of-sample marks no longer run off a phone's chart.
+- The score ring's "skill score" caption is larger (it showed at under 9px), as are the landing chart's depth figures.
+- **Tests:** the check for small chart text measured Backtest before any run, so it saw no charts. It now runs a backtest
+  and a Screening report first, at phone and desktop widths and after narrowing the window.
+
 ### Screening reports: readable on phones, tidier on desktops, and the falls that could have been
 
 - **Growth chart:** drawn at the width it is shown. On a phone its labels used to shrink to about 4px; they are now 11px
