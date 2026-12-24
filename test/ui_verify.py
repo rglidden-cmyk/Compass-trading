@@ -151,6 +151,18 @@ with sync_playwright() as p:
     wait(page, "(document.querySelector('#result2 > .flag')?.textContent || '').includes('3 more were left out')", 60000)
     assert page.locator("#result2 tr[data-id]").count() == 200
 
+    # A column for each strategy: all are ranked, and one click reads them as versions of one strategy, and back.
+    lines = ["date,trend,carry,value"] + [f"{datetime.date(2022, 1, 3) + datetime.timedelta(days=d)},{0.0005 + 0.01 * math.sin(d * 7):.5f},{0.0003 + 0.01 * math.sin(d * 5):.5f},{0.01 * math.cos(d * 3):.5f}" for d in range(300)]
+    page.set_input_files("#file2", files=[csvf("book.csv", "\n".join(lines).encode())])
+    shown = "[...document.querySelectorAll('#result2 tr[data-id]')].map((r) => r.dataset.id).sort().join()"
+    wait(page, f"{shown} === 'carry,trend,value'", 30000)
+    assert "3 return columns: trend, carry, value" in page.inner_text(".colask"), page.inner_text(".colask")
+    page.locator("#result2").screenshot(path=f"{OUT}/batch_columns.png")
+    page.click("[data-cols='0:one']")
+    wait(page, f"{shown} === 'book' && document.activeElement.dataset.cols === '0:one'", 30000)
+    assert "picked by luck" in page.inner_text(".colask")
+    page.click("[data-cols='0:many']"); wait(page, f"{shown} === 'carry,trend,value'", 30000)
+
     # Batch: 30 sample applicants ranked within the time budget.
     t0 = time.time()
     page.click("#sampleBatch")

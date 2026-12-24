@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { isTradeLog } from '../validate.js';
+import { columnRole, isTradeLog } from '../validate.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -31,14 +31,16 @@ function dateReader(cells) {
   };
   return { read, dayFirst, unsure, numeric: parts.length > 0 };
 }
+const BLANK = /^(|-|n\/?a|#n\/a|nan|null|none)$/i;
 /** Read a column of numbers: "1.234,5", "$1,234.50", "(0.4)", "−0.5 %". Returns plain numbers as text. */
 function numberReader(cells) {
   const bare = cells.map((c) => c.replace(/[$€£%\s\u00a0\u202f]/g, '').replace(/[−–]/g, '-').replace(/^\((.*)\)$/, '-$1'));
-  const pct = cells.filter((c) => /%$/.test(c)).length > cells.length / 2;
+  const filled = cells.filter((c) => !BLANK.test(c.trim())).length; // a strategy that starts late leaves its first cells blank
+  const pct = cells.filter((c) => /%$/.test(c)).length > filled / 2;
   // A comma is a decimal comma when some cell can't be read with it as a thousands mark (0,5 or 1.234,5).
   const decimal = bare.some((c) => /^-?[\d.]*,\d+$/.test(c) && !/^-?[1-9]\d{0,2}(,\d{3})+$/.test(c)) || (pct && bare.some((c) => c.includes(',')) && !bare.some((c) => c.includes('.')));
   const plain = bare.map((c) => (decimal ? c.replace(/\./g, '').replace(',', '.') : c.replace(/,(?=\d{3}(\D|$))/g, '')));
-  return { plain, pct, decimal, isNumber: plain.filter((c) => c !== '' && Number.isFinite(Number(c))).length >= plain.length / 2 };
+  return { plain, pct, decimal, isNumber: filled > 0 && plain.filter((c) => c !== '' && Number.isFinite(Number(c))).length >= filled / 2 };
 }
 
 /** The text as rows of cells. */
@@ -109,4 +111,33 @@ export function tidy(text, { percent = false } = {}) {
   }
   const { head, body } = clean(rows[0], rows.slice(1), percent, notes);
   return { csv: toCsv(head, body, notes), notes };
+}
+
+const VERSION = /^((v|ver|version|variant|var|param|params|run|trial|config|setting|set)[\s_-]*\d*|-?[\d.]+)$/i;
+/**
+ * A table with several return columns: { items: [{ id, csv }], names, versions, notes }, or null when it has fewer than two.
+ * Each column becomes a strategy of its own, with the benchmark and factor columns beside it. `versions` says that the names
+ * look like versions of one strategy instead (date,strategy,v1,v2); the page lets the person choose, since the text can't tell.
+ */
+export function tidyColumns(text) {
+  if (isTradeLog(text)) return null;
+  const [first = [], ...rows] = table(text);
+  if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
+  const notes = [], { head, body } = clean(first, rows, false, notes);
+  let bench = -1; const shared = [], own = [];
+  for (let j = 1; j < head.length; j++) {
+    if (!numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
+    const role = columnRole(head[j]);
+    if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
+  }
+  if (own.length < 2) return null;
+  let short = 0;
+  const items = own.map((j) => {
+    const kept = body.filter((r) => !BLANK.test((r[j] ?? '').trim())), pick = (r) => [r[0], r[j], ...shared.map((k) => r[k] ?? '')];
+    if (kept.length < body.length) short++;
+    return { id: first[j] || `Column ${j + 1}`, csv: toCsv(pick(head), kept.map(pick), notes) };
+  });
+  if (short) notes.push(`Dates with a blank cell were left out for ${short} ${short === 1 ? 'strategy' : 'strategies'}.`);
+  const names = items.map((x) => x.id);
+  return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set(notes)] };
 }

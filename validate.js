@@ -11,6 +11,8 @@ export const MAX_ROWS = 20000;
 const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)\b/i;
 /** Fama-French / Carhart factor columns (e.g. pasted from Ken French's data library), matched by name. */
 const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$/i;
+/** What a column holds, going by its name: 'benchmark', 'factor' or 'strategy'. */
+export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.test(name) ? 'benchmark' : 'strategy');
 const factorKey = (name) => name.toLowerCase().replace(/\s*(%|\(%\))$/, '').replace(/[-_ ]/g, '').replace('mktrf', 'mkt_rf').replace('umd', 'mom').replace('wml', 'mom');
 const GAMMA = 0.5772156649;
 

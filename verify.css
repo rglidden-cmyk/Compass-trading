@@ -2662,3 +2662,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 #result2 > .rep-read { margin: 0 0 var(--s3); }
 /* A message holds only text, so it never blocks the button underneath it. */
 .vtoast { pointer-events: none; }
+
+/* Screening many: what a file's return columns are, with a one-click way to read them the other way. */
+.colask { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line2); border-radius: var(--r2); }
+.colask p { margin: 0 0 10px; max-width: 72ch; overflow-wrap: anywhere; }
+.colask p:last-child { margin: 10px 0 0; font-size: var(--fs-md); }

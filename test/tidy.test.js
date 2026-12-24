@@ -1,7 +1,7 @@
 // Pasted cells and files: whatever way the numbers are written, the same returns must come out, and every change is told.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tidy, tidyMany } from '../ui/tidy.js';
+import { tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
 import { parseReturnsCsv } from '../validate.js';
 
 const D = ['2024-01-30', '2024-01-31', '2024-02-01', '2024-02-02'], R = [0.005, -0.012, 0.0125, 0.001];
@@ -78,4 +78,16 @@ test('tidyMany: one table of many strategies reads the same however it is writte
   // One strategy's days alone could be read either way; the whole table settles it.
   const early = tidyMany('date,strategy_id,return\n03/04/2024,a,0.1\n04/04/2024,a,0.2\n29/04/2024,b,0.1\n30/04/2024,b,0.1');
   assert.deepEqual(parseReturnsCsv(early.items[0].csv).dates, ['2024-04-03', '2024-04-04']);
+});
+
+test('tidyColumns: a column for each strategy becomes a strategy each, with the benchmark beside it', () => {
+  const m = tidyColumns(`Datum;trend;carry;SPY\n${row(([y, m, d], r) => `${d}.${m}.${y};${String(r).replace('.', ',')};${String(-r).replace('.', ',')};0,001`)}`);
+  assert.deepEqual([m.names, m.versions], [['trend', 'carry'], false]); assert.match(m.notes.join(' '), /day first.*decimal commas/);
+  m.items.forEach((x, k) => { const p = parseReturnsCsv(x.csv); assert.deepEqual(p.dates, D); assert.equal(p.benchmark.name, 'SPY'); assert.equal(p.variants.length, 0); p.strategy.r.forEach((v, i) => assert.ok(Math.abs(v - (k ? -R[i] : R[i])) < 1e-12)); });
+  // A strategy that starts late, or has no figure for a day, loses those dates; a blank is never read as a 0% day.
+  const late = tidyColumns('date,a,b\n2024-01-01,0.1,\n2024-01-02,0.1,n/a\n2024-01-03,0.1,0.2\n2024-01-04,0.1,0.3');
+  assert.deepEqual(parseReturnsCsv(late.items[1].csv).dates, ['2024-01-03', '2024-01-04']); assert.match(late.notes.join(), /blank cell were left out for 1 strategy/);
+  // Names that look like versions are taken as versions first; one strategy, trade logs and strategy_id files are not this shape.
+  for (const h of ['strategy,v1,v2', 'fast,v2,v3', 'strategy,benchmark,other', '10,20,30']) assert.equal(tidyColumns(`date,${h}\n2024-01-02,0.1,0.2,0.1\n2024-01-03,0.1,0.2,0.1`).versions, true, h);
+  for (const h of ['date,mine,SPY\n2024-01-02,0.1,0.2\n2024-01-03,0.1,0.2', 'date,strategy_id,return\n2024-01-02,a,0.2\n2024-01-03,a,0.2', 'Close Time,Profit,Swap\n2024-01-30,10,1\n2024-01-31,-5,1', '2024-01-02,0.1,0.2\n2024-01-03,0.1,0.2']) assert.equal(tidyColumns(h), null, h);
 });
