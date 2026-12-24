@@ -4,7 +4,8 @@
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, splitBatchCsv, screen, DEFAULT_THRESHOLDS } from '../verify.js';
-import { parseReturnsCsv } from '../validate.js';
+import { parseReturnsCsv, periodicity } from '../validate.js';
+import { tidy } from './tidy.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml } from './robust.js';
@@ -243,7 +244,7 @@ function reportHtml(rep) {
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
       <tr><td>Excess return a year (95% range)</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
-      <tr><td>Deflated Sharpe (after ${s.trials} tries)</td><td class="n">${pct(s.dsr, 0)}</td></tr>
+      <tr><td>Deflated Sharpe (after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'})</td><td class="n">${pct(s.dsr, 0)}</td></tr>
       <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       ${s.minTrackYears != null ? `<tr><td>Track record needed to be 95% sure the edge is above zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? `${num(s.minTrackYears, 1)} yrs` : 'never (no edge)'}</td></tr>` : ''}
@@ -425,6 +426,7 @@ async function check(input, meta, source, { stay = false } = {}) {
     say(!rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ out.querySelector('.verdict').insertAdjacentHTML('afterend', movedHtml(moved));
+    if (input.notes?.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${input.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     reveal(out);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
     if (!stay) out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
@@ -457,7 +459,7 @@ async function onReportAction(act) {
   }
   if (act === 'badge') {
     try {
-      const r = await fetch('/api/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...last.input, ...last.meta }) });
+      const r = await fetch('/api/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ csv: last.input.csv, ...last.meta }) });
       const body = await r.json();
       if (!r.ok) return toast(body.error || 'The server could not sign this report.');
       if (!body.token) return toast('Badge signing is not set up on this server yet (VERIFY_SIGNING_SECRET).');
@@ -581,7 +583,7 @@ async function filesToItems(files) {
     if (error) { skipped.push(error); continue; }
     const split = splitBatchCsv(text);
     if (split.length) items.push(...split.map((x) => ({ id: x.id, csv: x.csv })));
-    else items.push({ id: f.name.replace(/\.(csv|txt)$/i, ''), csv: text });
+    else items.push({ id: f.name.replace(/\.(csv|txt)$/i, ''), csv: tidy(text).csv ?? text });
   }
   return { items: items.slice(0, 200), skipped };
 }
@@ -636,7 +638,7 @@ async function onTrackFile(e) {
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
   const { text, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
-  let p; try { p = parseReturnsCsv(text); } catch (err) { return toast(err.message); }
+  let p; try { p = parseReturnsCsv(tidy(text).csv ?? text); } catch (err) { return toast(err.message); }
   const { record, added, skipped } = append(rec, p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })));
   if (!checkChain(record)) return toast('The chain did not verify; nothing was saved.');
   all[rec.id] = record; saveTracks(all); renderTracks();
@@ -690,16 +692,61 @@ function wireDrop(zone, input, picker, onFiles) {
   zone.addEventListener('dragleave', () => zone.classList.remove('over'));
   zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
+// Pasting: the same check without a file. The box says how the cells were read before anything is checked, so a wrong
+// date order or a percent taken for a decimal is caught by the person who knows the numbers.
+function readBack(csv) {
+  const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const kind = { percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.kind];
+  const lead = p.fromTrades ? `${p.fromTrades.trades} trades, turned into ${p.strategy.r.length} daily returns` : `${p.strategy.r.length} ${per ? `${per.name} ` : ''}returns, ${kind}`;
+  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}` };
+}
+function wirePaste() {
+  const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct');
+  let ready = null, timer;
+  const open = (on) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) area.focus(); };
+  const read = () => {
+    clearTimeout(timer); ready = null; out.className = 'paste-read';
+    const auto = area.value.trim() ? tidy(area.value) : null;
+    let kind = null, msg = 'What was found appears here before you check it.';
+    if (auto?.error) { msg = `${auto.error.what} ${auto.error.how}`; out.classList.add('bad'); } else if (auto) {
+      try {
+        kind = readBack(auto.csv).kind;
+        const t = pc.checked && kind === 'returns' ? tidy(area.value, { percent: true }) : auto, b = readBack(t.csv);
+        ready = t; msg = [`Found ${b.text}`, ...t.notes].join(' '); out.classList.add('good');
+      } catch (e) { msg = e.message; out.classList.add('bad'); }
+    }
+    pc.closest('label').hidden = kind !== 'returns'; go.disabled = !ready;
+    if (out.textContent !== msg) out.textContent = msg;
+  };
+  const put = (text) => { area.value = text; pc.checked = false; open(true); read(); box.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); open(box.hidden); });
+  area.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(read, 250); });
+  pc.addEventListener('change', read);
+  $('#pasteClear').addEventListener('click', () => { area.value = ''; pc.checked = false; read(); area.focus(); });
+  go.addEventListener('click', () => {
+    read(); if (!ready) return;
+    dropSample(); const m = readMetaForm();
+    check({ csv: ready.csv, notes: ready.notes }, { ...m, name: m.name || 'Pasted returns' }, 'file');
+  });
+  // Ctrl+V anywhere on the page, outside a field, does the same with a table that has been copied.
+  document.addEventListener('paste', (e) => {
+    if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    const text = e.clipboardData?.getData('text/plain') || '';
+    if (/\S[\r\n]+\s*\S/.test(text)) { e.preventDefault(); put(text); }
+  });
+  read();
+}
 function init() {
   mountShell('screen');
   wireCloud();
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
-    const { text: csv, error } = await readText(files[0]);
+    const { text, error: bad } = await readText(files[0]), { csv, notes, error } = bad ? { error: bad } : tidy(text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
     const meta = { ...readMetaForm(), name: readMetaForm().name || files[0].name.replace(/\.(csv|txt)$/i, '') };
-    check({ csv }, meta, 'file');
+    check({ csv, notes }, meta, 'file');
   });
+  wirePaste();
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
     const s = sampleCsv(b.dataset.sample); fillFromSample(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });

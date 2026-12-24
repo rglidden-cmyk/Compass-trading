@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Screening: paste your numbers
+
+- **New:** copy a date column and a returns column from a spreadsheet and paste them on Screening. No file is needed. The
+  box says what it found (how many returns, which dates, percents or decimals) before you check anything, and Ctrl+V works
+  anywhere on the page.
+- **New:** pasted cells and files can use day-first dates, month names, decimal commas, % signs, brackets for losses,
+  newest row first, and no column names. The report lists how the data was read.
+- **Fixed:** a day-first date such as 31/12/2024 was read as "month 31", and in a trade log 31.12.2024 was dropped without a
+  word. Screening now reads both, and the engine refuses a date it can't read.
+- **Fixed:** cells such as "0.5%" under a column name without a % sign were read as 50%.
+
 ### Overview: the answer first
 
 - **New:** Overview opens by answering "Does it work?": the verdict so far, what held up, what did not and what is still

@@ -160,7 +160,7 @@ Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit,
 
 | | |
 | --- | --- |
-| **Browser** | Drop a returns CSV, or a **trade log** from MetaTrader, NinjaTrader or a broker. Commission and swap are included and you enter the account size. Practice files are in [`examples/`](examples/). |
+| **Browser** | Paste two columns from a spreadsheet, or drop a returns CSV or a **trade log** from MetaTrader, NinjaTrader or a broker. Commission and swap are included and you enter the account size. Practice files are in [`examples/`](examples/). |
 | **Screen many** | Up to 200 strategies or trade logs at once, your own pass rules, ranked results, CSV export. |
 | **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`. |
 | **API** | `POST /api/verify`, single or batch, with API keys and signed badges. See [openapi.yaml](docs/api/openapi.yaml). |

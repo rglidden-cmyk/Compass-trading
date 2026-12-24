@@ -2583,3 +2583,18 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media (max-width: 47.5em) { .stand:empty { min-height: 600px; } }
 @media (max-width: 26.25em) { .stand:empty { min-height: 661px; } }
 @media (min-width: 68.8125em) { #exposure .hb.pair { grid-template-columns: 7.5em minmax(0, 1fr) auto; } #exposure .hb.pair .v { min-width: 6em; text-align: right; } }
+
+/* Screening: paste the numbers instead of choosing a file. */
+.paste { margin-top: var(--s3); padding: var(--s4); display: grid; gap: var(--s3); border: 1px solid var(--line2); border-radius: var(--r3); background: var(--bg2); }
+.paste[hidden], .paste [hidden] { display: none; }
+.paste > label { font-size: var(--fs-md); color: var(--text2); }
+.paste .chk { display: flex; align-items: center; gap: var(--s2); }
+.paste textarea { width: 100%; min-height: 9.5em; resize: vertical; font-family: var(--mono); line-height: 1.5; }
+.paste textarea::placeholder { color: var(--muted); }
+.paste-read { margin: 0; padding-left: var(--s3); border-left: 2px solid var(--line2); color: var(--muted); font-size: var(--fs-md); line-height: 1.5; }
+.paste-read.good { border-color: var(--pos); color: var(--text); }
+.paste-read.bad { border-color: var(--warn); color: var(--text); }
+.paste-go { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.rep-read { margin-top: var(--s3); padding-left: var(--s4); border-left: 2px solid var(--line2); font-size: var(--fs-md); color: var(--text2); }
+.rep-read b { color: var(--text); font-weight: 500; }
+.rep-read ul { margin: var(--s1) 0 0; padding-left: 1.2em; }
