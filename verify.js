@@ -325,7 +325,7 @@ export function verify(input, meta = {}) {
   if (!rep.meta.holdoutDeclared) improve.push('Declare the date you stopped tuning (holdout start).');
   if (cleanMeta.trials <= 1) improve.push('State honestly how many versions were tried; one is rarely true.');
   if (!rep.sufficiency.enough && Number.isFinite(rep.sufficiency.minBacktestYears)) improve.push(`Provide at least ${rep.sufficiency.minBacktestYears.toFixed(1)} years of data for this Sharpe and number of tries (have ${rep.sufficiency.haveYears.toFixed(1)}).`);
-  if (rep.sufficiency.moreMonthsNeeded > 0) improve.push(`About ${rep.sufficiency.moreMonthsNeeded} more months of out-of-sample data would make the lead statistically clear if it continues.`);
+  if (rep.sufficiency.moreMonthsNeeded > 0) improve.push(`About ${rep.sufficiency.moreMonthsNeeded} more month${rep.sufficiency.moreMonthsNeeded === 1 ? '' : 's'} of out-of-sample data would make the lead statistically clear if it continues.`);
   if (!cleanMeta.live) improve.push('Forward-track it: register the strategy and add live paper results; a track record that grows after registration is the strongest evidence.');
   if (!parsed.benchmark) improve.push('Add a benchmark column (e.g. SPY daily returns) so excess return is measured fairly.');
   if (parsed.fromTrades?.assumedAccount) improve.push(`This trade log was turned into returns assuming a ${parsed.fromTrades.accountSize.toLocaleString('en-US')} starting balance. Enter the real account size: every return, drawdown and challenge result depends on it.`);
@@ -379,6 +379,18 @@ export function screen(report, t = DEFAULT_THRESHOLDS) {
 }
 
 /**
+ * Which column names the strategies in a table holding many of them, or -1. A column called "strategy" that holds numbers
+ * is one strategy's returns (date,strategy,benchmark), not the names of many: split by it and every day would become a
+ * "strategy" of its own. A column called strategy_id is taken at its word, so accounts numbered 101, 102 work.
+ */
+export function strategyColumn(head, rows) {
+  const j = head.findIndex((h) => /^(strategy[_ ]?id|strategy|id|name|trader)$/i.test(h.trim()));
+  if (j < 0 || /^strategy[_ ]?id$/i.test(head[j].trim())) return j;
+  const ids = rows.slice(0, 200).map((r) => (r[j] || '').trim()).filter(Boolean);
+  return ids.filter((v) => Number.isFinite(Number(v.replace(/%$/, '')))).length > ids.length / 2 ? -1 : j;
+}
+
+/**
  * Split one long CSV with a strategy_id column (date,strategy_id,return[,benchmark]) into per-strategy CSVs.
  * Returns [{ id, csv }]. Other CSV shapes should be verified one file at a time.
  */
@@ -386,12 +398,8 @@ export function splitBatchCsv(text) {
   const lines = String(text).replace(/\r/g, '').split('\n').filter((l) => l.trim());
   if (lines.length < 2) return [];
   const head = lines[0].split(',').map((h) => h.trim());
-  const idCol = head.findIndex((h) => /^(strategy[_ ]?id|strategy|id|name|trader)$/i.test(h));
+  const idCol = strategyColumn(head, lines.slice(1, 201).map((l) => l.split(',')));
   if (idCol < 0) return [];
-  // A column called "strategy" that holds numbers is one strategy's returns (date,strategy,benchmark), not the names of
-  // many: split by it and every day would become a "strategy" of its own.
-  const ids = lines.slice(1, 201).map((l) => (l.split(',')[idCol] || '').trim()).filter(Boolean);
-  if (ids.filter((v) => Number.isFinite(Number(v.replace(/%$/, '')))).length > ids.length / 2) return [];
   const rest = head.filter((_, i) => i !== idCol).join(',');
   const groups = new Map();
   for (const line of lines.slice(1)) {

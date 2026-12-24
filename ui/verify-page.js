@@ -3,9 +3,9 @@
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
-import { publicSummary, splitBatchCsv, screen, DEFAULT_THRESHOLDS } from '../verify.js';
+import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
-import { tidy } from './tidy.js';
+import { tidy, tidyMany } from './tidy.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
@@ -577,16 +577,25 @@ async function screenMany(items) {
     say(`${res.passed} of ${res.total} strategies pass your rules.`);
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
+const BATCH_MAX = 200;
 async function filesToItems(files) {
-  const items = [], skipped = [];
+  const items = [], skipped = [], reads = new Map(), names = new Set();
+  // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
+  const add = (id, csv) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv }); };
   for (const f of files) {
     const { text, error } = await readText(f);
     if (error) { skipped.push(error); continue; }
-    const split = splitBatchCsv(text);
-    if (split.length) items.push(...split.map((x) => ({ id: x.id, csv: x.csv })));
-    else items.push({ id: f.name.replace(/\.(csv|txt)$/i, ''), csv: tidy(text).csv ?? text });
+    const many = tidyMany(text), one = many ? null : tidy(text);
+    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(f.name.replace(/\.(csv|txt)$/i, ''), one.csv ?? text);
+    for (const n of (many || one).notes || []) reads.set(n, [...(reads.get(n) || []), f.name]);
   }
-  return { items: items.slice(0, 200), skipped };
+  return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), skipped, reads };
+}
+/** What the reader did to the files, above the ranking: a wrong date order would change every row below it. */
+function readsHtml(reads, files) {
+  if (!reads.size) return '';
+  const where = (n) => (files === 1 ? '' : n.length === files ? ' (all files)' : n.length > 3 ? ` (${n.length} files)` : ` (${n.map(esc).join(', ')})`);
+  return `<div class="rep-read"><b>How your ${files === 1 ? 'file was' : 'files were'} read</b><ul>${[...reads].map(([n, f]) => `<li>${esc(n)}${where(f)}</li>`).join('')}</ul></div>`;
 }
 
 // ---------- tracking (browser storage; records can be exported) ----------
@@ -631,6 +640,10 @@ async function onTrackAction(e) {
   }
   const card = e.target.closest('[data-track]'); if (!card) return;
   const all = loadTracks(); const rec = all[card.dataset.track]; if (!rec) return;
+  if (e.target.closest('[data-tadd], [data-tcancel]')) {
+    if (e.target.closest('[data-tadd]')) addLive(rec.id, toAdd.get(rec.id) || []); else { toAdd.delete(rec.id); card.querySelector('.trackask').remove(); }
+    return document.querySelector(`[data-track="${CSS.escape(rec.id)}"] [data-append]`)?.focus();
+  }
   if (e.target.matches('[data-texport]')) download(`${rec.id}.json`, JSON.stringify(rec, null, 2), 'application/json');
   if (e.target.matches('[data-tdelete]')) { delete all[rec.id]; gone.set(rec.id, rec); $('#vtoast').hidden = true; saveTracks(all); renderTracks(); document.querySelector(`[data-gone="${CSS.escape(rec.id)}"] [data-tundo]`)?.focus(); }
 }
@@ -639,10 +652,22 @@ async function onTrackFile(e) {
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
   const { text, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
-  let p; try { p = parseReturnsCsv(tidy(text).csv ?? text); } catch (err) { return toast(err.message); }
-  const { record, added, skipped } = append(rec, p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })));
+  const t = tidy(text); if (t.error) return toast(`${t.error.what} ${t.error.how}`);
+  let p; try { p = parseReturnsCsv(t.csv); } catch (err) { return toast(err.message); }
+  const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] }));
+  if (!t.notes.length) return addLive(rec.id, rows);
+  // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
+  const day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  toAdd.set(rec.id, rows); e.target.value = ''; card.querySelector('.trackask')?.remove();
+  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(p.dates[0])} to ${day(p.dates.at(-1))}. Is that right?</b><ul>${t.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><p>Added results can't be changed later.</p><div class="actions"><button type="button" class="primary" data-tadd>Add to the record</button><button type="button" data-tcancel>Cancel</button></div></div>`);
+  card.querySelector('.trackask').focus();
+}
+const toAdd = new Map(); // live returns read from a file, until they are agreed to
+function addLive(id, rows) {
+  const all = loadTracks(), rec = all[id]; if (!rec) return;
+  const { record, added, skipped } = append(rec, rows);
   if (!checkChain(record)) return toast('The chain did not verify; nothing was saved.');
-  all[rec.id] = record; saveTracks(all); renderTracks();
+  all[id] = record; toAdd.delete(id); saveTracks(all); renderTracks();
   toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
 }
 
@@ -759,9 +784,10 @@ function init() {
   });
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
-    const { items, skipped } = await filesToItems(files), out = $('#result2');
+    const { items, over, skipped, reads } = await filesToItems(files), out = $('#result2');
     if (!items.length) return unreadable(out, skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
     await screenMany(items);
+    out.insertAdjacentHTML('afterbegin', (over ? `<div class="flag" style="margin:0 0 12px">Compass checks ${BATCH_MAX} strategies at a time. The first ${BATCH_MAX} are below; ${over} more ${over === 1 ? 'was' : 'were'} left out. Drop the rest as a separate file.</div>` : '') + readsHtml(reads, files.length));
     // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
     if (skipped.length) out.insertAdjacentHTML('afterbegin', `<div class="flag" style="margin:0 0 12px">Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that ${skipped.length === 1 ? 'is' : 'are'} not text: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}</div>`);
   });

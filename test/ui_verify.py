@@ -1,6 +1,6 @@
 """Compass Verify page: hero cloud, single checks on the three samples, register + track, batch screen of 30,
 sorting and detail, mobile layout, CSP intact (no bypass), and no upload of the user's data."""
-import base64, json, os, sys, time, urllib.parse
+import base64, datetime, json, math, os, sys, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
@@ -116,6 +116,40 @@ with sync_playwright() as p:
     assert page.locator("#trackList [data-track]").count() == 0 and page.evaluate("document.activeElement.matches('[data-tundo]')"), "Remove should offer Undo and move focus to it"
     page.keyboard.press("Enter")
     assert page.evaluate("localStorage.getItem('compass-verify-tracks-v1')") == saved and page.locator("#trackList .trackgone").count() == 0, "Undo should bring back the exact record"
+
+    # Live results written day first are shown back before they are chained: Cancel adds nothing, a yes adds them all.
+    live = {"name": "live.csv", "mimeType": "text/csv", "buffer": ("Datum;Rendite\n" + "\n".join(f"{d:02d}.03.2099;0,001" for d in range(1, 11))).encode()}
+    page.set_input_files("#trackList [data-append]", files=[live])
+    page.wait_for_selector(".trackask")
+    ask = page.inner_text(".trackask")
+    assert "10 periods, 1 Mar 2099 to 10 Mar 2099" in ask and "day first" in ask and "decimal commas" in ask, ask
+    page.click("[data-tcancel]")
+    assert page.evaluate("getComputedStyle(document.querySelector('#vtoast')).pointerEvents") == "none", "a message must not block the button under it"
+    assert page.locator(".trackask").count() == 0 and page.evaluate("localStorage.getItem('compass-verify-tracks-v1')") == saved, "Cancel must add nothing"
+    page.set_input_files("#trackList [data-append]", files=[live])
+    page.click("[data-tadd]")
+    n = page.evaluate("Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0].rows.map((r) => r.date)")
+    assert n[-10:] == [f"2099-03-{d:02d}" for d in range(1, 11)], n[-10:]
+
+    # Many strategies written the European way, one name in two files, and a file with more than the limit.
+    def many(ids, n=300):
+        rows = ["Datum;strategy_id;Rendite"]
+        for k, i in enumerate(ids):
+            for d in range(n):
+                day = datetime.date(2022, 1, 3) + datetime.timedelta(days=d)
+                rows.append(f"{day:%d.%m.%Y};{i};{str(round(0.0005 + 0.01 * math.sin(d * 7 + k), 5)).replace('.', ',')}")
+        return "\n".join(rows).encode()
+    csvf = lambda name, buf: {"name": name, "mimeType": "text/csv", "buffer": buf}
+    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("desk2.csv", many(["alpha"]))])
+    page.wait_for_selector("#result2 > .rep-read", timeout=30000)
+    ids = page.evaluate("[...document.querySelectorAll('#result2 tr[data-id]')].map((r) => r.dataset.id).sort()")
+    assert ids == ["alpha", "alpha (2)", "beta"], ids
+    assert "Data problem" not in page.inner_text("#result2 tbody"), page.inner_text("#result2 tbody")
+    assert "day first. (all files)" in page.inner_text("#result2 > .rep-read"), page.inner_text("#result2 > .rep-read")
+    page.locator("#result2").screenshot(path=f"{OUT}/batch_read.png")
+    page.set_input_files("#file2", files=[csvf("big.csv", many([f"s{k}" for k in range(203)], 40))])
+    wait(page, "(document.querySelector('#result2 > .flag')?.textContent || '').includes('3 more were left out')", 60000)
+    assert page.locator("#result2 tr[data-id]").count() == 200
 
     # Batch: 30 sample applicants ranked within the time budget.
     t0 = time.time()

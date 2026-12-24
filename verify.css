@@ -2654,3 +2654,11 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .mx-feats .mx-zero li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
   .mx-feats .mx-zero li + li { border-left: 0; border-top: 1px dashed rgba(255,255,255,.1); }
 }
+
+/* Track forward: the question asked before live results are chained. */
+.trackask { margin-top: 16px; }
+.trackask:focus { outline: none; }
+.trackask p { margin: 8px 0; color: var(--muted); }
+#result2 > .rep-read { margin: 0 0 var(--s3); }
+/* A message holds only text, so it never blocks the button underneath it. */
+.vtoast { pointer-events: none; }

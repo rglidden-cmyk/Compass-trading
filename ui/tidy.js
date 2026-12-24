@@ -2,6 +2,7 @@
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
 import { isTradeLog } from '../validate.js';
+import { splitBatchCsv, strategyColumn } from '../verify.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const iso = (y, m, d) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null);
@@ -40,12 +41,55 @@ function numberReader(cells) {
   return { plain, pct, decimal, isNumber: plain.filter((c) => c !== '' && Number.isFinite(Number(c))).length >= plain.length / 2 };
 }
 
+/** The text as rows of cells. */
+function table(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+  if (!lines.length) return [];
+  const has = (d) => lines[0].includes(d), delim = has('\t') ? '\t' : has(';') ? ';' : has(',') && !/^\d{1,2}[./]\d{1,2}[./]\d{4}\s+-?\d+,\d+\s*%?$/.test(lines[0]) ? ',' : ' ';
+  return lines.map((l) => split(l, delim));
+}
+/** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
+function clean(head, rows, percent, notes) {
+  head = [...head];
+  const d = dateReader(rows.map((r) => r[0])), dates = rows.map((r) => d.read(r[0]));
+  if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
+  else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
+  else if (dates.some((x, i) => x && !/^\d/.test(rows[i][0]))) notes.push('Dates written with month names were read.');
+  const body = rows.map((r, i) => [dates[i] || r[0], ...r.slice(1)]);
+  for (let j = 1; j < head.length; j++) {
+    const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber) continue;
+    const named = /%|pct|percent/i.test(head[j]);
+    if (c.decimal) notes.push(`“${head[j]}” uses decimal commas.`);
+    if (c.pct && !named) notes.push(`“${head[j]}” was read as percents.`);
+    if ((c.pct || percent) && !named) head[j] += ' %';
+    body.forEach((r, i) => { r[j] = c.plain[i]; });
+  }
+  return { head, body };
+}
+/** One strategy's rows as CSV, oldest first. */
+function toCsv(head, body, notes) {
+  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : null);
+  if (body.length > 1 && body.every((r, i) => day(r) && (!i || day(r) < day(body[i - 1])))) { body.reverse(); notes.push('The newest row came first, so the order was turned around.'); }
+  return [head, ...body].map((r) => r.map((c) => c.replace(/[,\n]/g, ' ')).join(',')).join('\n');
+}
+/**
+ * Many strategies in one table, named by a strategy_id column: { items: [{ id, csv }], notes }, or null when the text holds
+ * one strategy. The table is cleaned before it is split, so every strategy's dates are read the same way.
+ */
+export function tidyMany(text) {
+  if (isTradeLog(text)) { const t = tidy(text), items = splitBatchCsv(t.csv); return items.length ? { items, notes: t.notes } : null; }
+  const [first = [], ...rows] = table(text), k = rows.length ? strategyColumn(first, rows) : -1;
+  if (k < 0) return null;
+  const rest = (r) => r.filter((_, j) => j !== k), notes = [], groups = new Map();
+  const { head, body } = clean(rest(first), rows.map(rest), false, notes);
+  body.forEach((r, i) => { const id = (rows[i][k] || '').trim(); if (id) groups.has(id) ? groups.get(id).push(r) : groups.set(id, [r]); });
+  return { items: [...groups].map(([id, b]) => ({ id, csv: toCsv(head, b, notes) })), notes: [...new Set(notes)] };
+}
+
 /** { csv, notes } when the text can be read, or { error: { what, how } }. `percent` says that 0.5 means 0.5%. */
 export function tidy(text, { percent = false } = {}) {
-  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
-  if (!lines.length) return { error: { what: 'There is nothing to read yet.', how: 'Copy a date column and a returns column, then paste them.' } };
-  const has = (d) => lines[0].includes(d), delim = has('\t') ? '\t' : has(';') ? ';' : has(',') && !/^\d{1,2}[./]\d{1,2}[./]\d{4}\s+-?\d+,\d+\s*%?$/.test(lines[0]) ? ',' : ' ';
-  let rows = lines.map((l) => split(l, delim));
+  let rows = table(text);
+  if (!rows.length) return { error: { what: 'There is nothing to read yet.', how: 'Copy a date column and a returns column, then paste them.' } };
   const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
@@ -63,20 +107,6 @@ export function tidy(text, { percent = false } = {}) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
-  const head = [...rows[0]]; let body = rows.slice(1);
-  const d = dateReader(body.map((r) => r[0])), dates = body.map((r) => d.read(r[0]));
-  if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
-  else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
-  else if (dates.some((x, i) => x && !/^\d/.test(body[i][0]))) notes.push('Dates written with month names were read.');
-  body = body.map((r, i) => [dates[i] || r[0], ...r.slice(1)]);
-  for (let j = 1; j < head.length; j++) {
-    const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber) continue;
-    const named = /%|pct|percent/i.test(head[j]);
-    if (c.decimal) notes.push(`“${head[j]}” uses decimal commas.`);
-    if (c.pct && !named) notes.push(`“${head[j]}” was read as percents.`);
-    if ((c.pct || percent) && !named) head[j] += ' %';
-    body.forEach((r, i) => { r[j] = c.plain[i]; });
-  }
-  if (body.length > 1 && dates.every(Boolean) && dates.every((x, i) => !i || x < dates[i - 1])) { body.reverse(); notes.push('The newest row came first, so the order was turned around.'); }
-  return { csv: [head, ...body].map((r) => r.map((c) => c.replace(/[,\n]/g, ' ')).join(',')).join('\n'), notes };
+  const { head, body } = clean(rows[0], rows.slice(1), percent, notes);
+  return { csv: toCsv(head, body, notes), notes };
 }

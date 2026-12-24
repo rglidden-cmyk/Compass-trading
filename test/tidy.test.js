@@ -1,7 +1,7 @@
 // Pasted cells and files: whatever way the numbers are written, the same returns must come out, and every change is told.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tidy } from '../ui/tidy.js';
+import { tidy, tidyMany } from '../ui/tidy.js';
 import { parseReturnsCsv } from '../validate.js';
 
 const D = ['2024-01-30', '2024-01-31', '2024-02-01', '2024-02-02'], R = [0.005, -0.012, 0.0125, 0.001];
@@ -58,4 +58,24 @@ test('tidy: files that were already read well are left exactly as they were read
     const t = tidy(sampleCsv(k).csv); assert.deepEqual(t.notes, [], k);
     assert.deepEqual(parseReturnsCsv(t.csv), parseReturnsCsv(sampleCsv(k).csv), k);
   }
+});
+
+test('tidyMany: one table of many strategies reads the same however it is written', () => {
+  const long = (sep, f) => [['alpha', 1], ['beta', -1]].flatMap(([id, s]) => D.map((d, i) => f(d.split('-'), R[i] * s, id))).join('\n');
+  const check = (text, note, ids = ['alpha', 'beta']) => {
+    const m = tidyMany(text); assert.deepEqual(m.items.map((x) => x.id), ids, text);
+    m.items.forEach((x, k) => { const p = parseReturnsCsv(x.csv); assert.deepEqual(p.dates, D); p.strategy.r.forEach((v, i) => assert.ok(Math.abs(v - R[i] * (k ? -1 : 1)) < 1e-12, x.csv)); });
+    assert.match(m.notes.join(' '), note);
+  };
+  check(`date,strategy_id,return\n${long(',', ([y, m, d], r, id) => `${y}-${m}-${d},${id},${r}`)}`, /^$/);
+  check(`strategy_id,date,return\n${long(',', ([y, m, d], r, id) => `${id},${d}/${m}/${y},${r}`)}`, /day first/);
+  check(`Datum;Strategy ID;Rendite\n${long(';', ([y, m, d], r, id) => `${d}.${m}.${y};${id};${String(r).replace('.', ',')}`)}`, /day first.*decimal commas/);
+  check(`date\ttrader\treturn\n${long('\t', ([y, m, d], r, id) => `${y}-${m}-${d}\t${id}\t${(r * 100).toFixed(2)}%`)}`, /read as percents/);
+  check(`date,strategy_id,return\n${long(',', ([y, m, d], r, id) => `${y}-${m}-${d},${id},${r}`).split('\n').reverse().join('\n').replace(/alpha/g, 'x').replace(/beta/g, 'alpha').replace(/x/g, 'beta').replace(/,(-?)([\d.]+)$/gm, (_, s, n) => `,${s ? '' : '-'}${n}`)}`, /newest row came first/);
+  // Accounts numbered in a strategy_id column keep their names exactly; "strategy" holding numbers is still one strategy.
+  check(`date,strategy_id,return\n${long(',', ([y, m, d], r, id) => `${y}-${m}-${d},${id === 'alpha' ? '0101' : '0102'},${r}`)}`, /^$/, ['0101', '0102']);
+  assert.equal(tidyMany('date,strategy,benchmark\n2024-01-02,0.1,0.2\n2024-01-03,0.1,0.2'), null);
+  // One strategy's days alone could be read either way; the whole table settles it.
+  const early = tidyMany('date,strategy_id,return\n03/04/2024,a,0.1\n04/04/2024,a,0.2\n29/04/2024,b,0.1\n30/04/2024,b,0.1');
+  assert.deepEqual(parseReturnsCsv(early.items[0].csv).dates, ['2024-04-03', '2024-04-04']);
 });
