@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Screening reports: what is left without the best days
+
+- Every report with at least 100 active periods now has a "Without its best days" section: total return and Sharpe after
+  removing the best 1, 5 and 10 periods, and how many it takes to erase the whole gain.
+- That count is compared with evenly spread returns of the same average and volatility, because every record looks worse
+  without its best days. The report says so plainly when the profit leans on a few big wins.
+- It is descriptive: no verdict or score changes. It is also in the summary download and the API (`stats.concentration`).
+
 ### Decorative clock icon hidden from screen readers
 
 - Evidence's "0 trading days booked so far" state drew a clock icon that a screen reader announced as an unnamed image.

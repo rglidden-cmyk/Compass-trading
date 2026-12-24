@@ -40,7 +40,7 @@ with sync_playwright() as p:
     v = page.inner_text("#result1 [data-verdict]").strip()
     assert v in ("Verified", "Promising"), v
     txt = page.inner_text("#result1")
-    for s in ("Why", "What would make it more convincing", "Key numbers", "How the score is made", "Trading costs", "simulated"):
+    for s in ("Why", "What would make it more convincing", "Key numbers", "How the score is made", "Without its best days", "Trading costs", "simulated"):
         assert s.lower() in txt.lower(), f"missing {s}"
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
     # "Print / save PDF" prints only the report, on white paper with dark text.

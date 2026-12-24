@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (08:25 checkpoint): what other checkers do, and the best-days test
+
+- **Looked at:** robustness-test write-ups (CME Group, MQL5 and LuxAlgo articles) and the open overfitting tools
+  (Bailey et al., pypbo, the R `pbo` package), from search summaries rather than full reads.
+- **Compass already has:** a holdout, costs, trial-count deflation, PBO, market conditions and drawdown reshuffling.
+- **Missing, now added:** whether the profit survives without its few best days.
+- **Still missing:** a cost-stress grid when turnover is unknown, and a full drawdown distribution (likely worst drawdown
+  under reshuffling, beside the one that happened). The second is a good next step.
+
 ## 2026-12-24 (hourly checkpoints): empty data, print, touch, clearer errors
 
 - Shipped (PRs 63 to 67): empty research JSON no longer crashes the landing page or Evidence; the landing page, Privacy,

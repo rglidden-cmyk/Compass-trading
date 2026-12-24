@@ -193,3 +193,25 @@ test('market conditions: a pure market copy captures ~100% both ways; a hedge ma
   assert.equal(noBench.months, undefined);
   assert.equal(noBench.volatility.source, 'strategy');
 });
+
+test('concentration: a steady record matches the even baseline; one carried by a few big days is called out', async () => {
+  const { concentration } = await import('../verify.js');
+  const steady = concentration(series(1500, 5, 0.0006, 0.01));
+  assert.equal(steady.concentrated, false);
+  assert.ok(steady.toErase > 0.8 * steady.even, `${steady.toErase} vs ${steady.even}`);
+  assert.deepEqual(steady.rows.map((x) => x.drop), [0, 1, 5, 10]);
+  for (let i = 1; i < 4; i++) assert.ok(steady.rows[i].totalReturn < steady.rows[i - 1].totalReturn);
+
+  // Flat noise plus four +15% days: removing five days leaves nothing.
+  const lucky = series(1500, 5, 0, 0.004); const m = lucky.reduce((a, x) => a + x, 0) / lucky.length;
+  const spiky = lucky.map((x, i) => (i % 375 === 100 ? 0.15 : x - m));
+  const c = concentration(spiky);
+  assert.equal(c.concentrated, true);
+  assert.ok(c.toErase <= 5 && c.rows[2].totalReturn < 0.02, JSON.stringify(c));
+  assert.ok(Math.abs(c.rows[0].totalReturn - (spiky.reduce((a, x) => a * (1 + x), 1) - 1)) < 1e-12);
+
+  const loser = concentration(series(500, 9, -0.002, 0.01));
+  assert.equal(loser.toErase, null); assert.equal(loser.concentrated, false);
+  assert.equal(concentration(series(99, 9, 0.001, 0.01)), null, 'too short to say');
+  assert.equal(concentration([...series(200, 9, 0.001, 0.01), -1]), null, 'a total loss has no gain to split');
+});

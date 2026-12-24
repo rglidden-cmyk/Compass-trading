@@ -53,6 +53,20 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - Heuristic flags can misfire (for example, genuine market-neutral strategies with high hit rates).
 - Statistics on short histories are weak whatever the verdict; the minimum-length check says how weak.
 
+## Without its best days
+
+A record can pass on averages while a handful of days made all the money. The report drops the best 1, 5 and 10 active
+periods (counting them as flat) and shows the total return and Sharpe that remain. It also counts how many of the best
+periods it takes to erase the whole gain.
+
+Every record looks worse this way, so the count is compared with a baseline: normal returns with the same number of
+active periods, average and volatility. Below 60% of that baseline, the report says the profit leans on a few big wins.
+The 60% line is a judgement, not a published standard. On simulated five-year records with normal returns, 1 of 798
+profitable ones was flagged; with fat-tailed returns (about 4 degrees of freedom) it ranged from 2 of 300 for strong
+records to 45 of 207 for weak ones.
+
+It needs at least 100 active periods. It is descriptive: it changes no verdict and no score.
+
 ## Shallow-drawdown check
 
 The same returns are shuffled 200 times (fixed seed) and the worst drawdown of each shuffle is measured. If the real path's worst drawdown is smaller than in 99% of shuffles, a warning (`drawdown-shallow`) is raised: real records rarely look that smooth, and it can mean smoothed prices, hidden losses or a path chosen after the fact. Needs at least 250 returns.
