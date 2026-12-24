@@ -127,19 +127,22 @@ export function parseReturnsCsv(text, opt = {}) {
   const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
-  const rows = lines.slice(1).map((l) => l.split(delim));
-  const dates = rows.map((r) => normDate(r[0]));
+  let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
-  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, raw: rows.map((r) => Number(String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').replace('%', ''))) }));
-  const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.raw.length * 0.9);
+  // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
+  // (a comma at the end of each line) is not a version tried.
+  const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim();
+  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
+    .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled);
+  const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {
     // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:
     // say which column and where, so the fix is obvious.
     const best = cols.map((c) => ({ c, ok: c.raw.filter(Number.isFinite).length })).sort((x, y) => y.ok - x.ok)[0];
     if (best && best.ok >= best.c.raw.length * 0.5) {
-      const at = best.c.raw.findIndex((v) => !Number.isFinite(v)), j = cols.indexOf(best.c) + 1, cell = String(rows[at][j] ?? '').trim().slice(0, 20);
-      throw new Error(`Column "${best.c.name}" has ${best.c.raw.length - best.ok} of ${best.c.raw.length} values that are not numbers (first: row ${at + 2}, "${cell}"). Fix or remove those rows.`);
+      const at = best.c.raw.findIndex((v, i) => !best.c.blank[i] && !Number.isFinite(v));
+      throw new Error(`Column "${best.c.name}" has ${best.c.filled - best.ok} of ${best.c.raw.length} values that are not numbers (first: row ${at + 2}, "${cell(rows[at], best.c.j).slice(0, 20)}"). Fix or remove those rows.`);
     }
     throw new Error('No numeric column found after the date column.');
   }
@@ -147,6 +150,23 @@ export function parseReturnsCsv(text, opt = {}) {
   const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
   const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
   if (!others.length) throw new Error('Only a benchmark column was found; add your strategy returns.');
+  // Dates without a figure for the strategy or its benchmark are left out. Blanks before the first or after the last figure
+  // only say when it ran; the ones in between are counted, because they can hide losses. In a balance the change carries over.
+  const need = [others[0], ...(bench ? [bench] : [])], full = rows.map((_, i) => need.every((c) => !c.blank[i]));
+  const from = full.indexOf(true), to = full.lastIndexOf(true);
+  if (from < 0) throw new Error('No date has a figure for both the strategy and the benchmark.');
+  const balances = need.every((c) => columnKind(c.name, c.raw) === 'equity');
+  const blanks = balances ? 0 : full.slice(from, to).filter((x) => !x).length;
+  if (full.includes(false)) {
+    const keep = (x) => x.filter((_, i) => full[i]);
+    for (const c of numeric) { c.raw = keep(c.raw); c.blank = keep(c.blank); }
+    rows = keep(rows); dates = keep(dates);
+  }
+  // A version or factor with no figure for a day the strategy has: flat that day.
+  for (const c of numeric) if (!need.includes(c) && c.blank.includes(true)) {
+    const equity = columnKind(c.name, c.raw) === 'equity'; let last = c.raw[c.blank.indexOf(false)] ?? 0;
+    c.raw = c.raw.map((x, i) => (c.blank[i] ? (equity ? last : 0) : (last = x)));
+  }
   const conv = (c) => { const kind = columnKind(c.name, c.raw); return { name: c.name, kind, r: toReturns(kind, c.raw) }; };
   const strat = conv(others[0]);
   const variants = others.slice(1).map(conv);
@@ -161,7 +181,7 @@ export function parseReturnsCsv(text, opt = {}) {
   const tail = (x) => x.slice(x.length - n);
   return {
     dates: tail(dates), strategy: { ...strat, r: tail(strat.r) }, benchmark: b && { ...b, r: tail(b.r) },
-    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim,
+    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim, blanks,
   };
 }
 

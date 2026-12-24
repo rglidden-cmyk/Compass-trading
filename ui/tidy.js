@@ -131,13 +131,9 @@ export function tidyColumns(text) {
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }
   if (own.length < 2) return null;
-  let short = 0;
-  const items = own.map((j) => {
-    const kept = body.filter((r) => !BLANK.test((r[j] ?? '').trim())), pick = (r) => [r[0], r[j], ...shared.map((k) => r[k] ?? '')];
-    if (kept.length < body.length) short++;
-    return { id: first[j] || `Column ${j + 1}`, csv: toCsv(pick(head), kept.map(pick), notes) };
-  });
-  if (short) notes.push(`Dates with a blank cell were left out for ${short} ${short === 1 ? 'strategy' : 'strategies'}.`);
+  // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.
+  const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
+  const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));
   const names = items.map((x) => x.id);
   return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set(notes)] };
 }

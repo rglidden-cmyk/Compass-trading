@@ -677,6 +677,7 @@ async function onTrackFile(e) {
   const t = tidy(text); if (t.error) return toast(`${t.error.what} ${t.error.how}`);
   let p; try { p = parseReturnsCsv(t.csv); } catch (err) { return toast(err.message); }
   const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] }));
+  if (p.blanks) t.notes.push(blankNote(p));
   if (!t.notes.length) return addLive(rec.id, rows);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
   const day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -742,11 +743,12 @@ function wireDrop(zone, input, picker, onFiles) {
 }
 // Pasting: the same check without a file. The box says how the cells were read before anything is checked, so a wrong
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
+const blankNote = (p) => (p.blanks ? `${p.blanks} date${p.blanks === 1 ? ' has' : 's have'} no figure and will be left out.` : '');
 function readBack(csv) {
   const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const kind = { percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.kind];
   const lead = p.fromTrades ? `${p.fromTrades.trades} trades, turned into ${p.strategy.r.length} daily returns` : `${p.strategy.r.length} ${per ? `${per.name} ` : ''}returns, ${kind}`;
-  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}` };
+  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}` };
 }
 function wirePaste() {
   const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct');

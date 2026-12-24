@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (21:25 checkpoint): blank cells
+
+- **Looked at:** how others treat missing returns, from search summaries. One blog says QuantStats fills them with 0; not
+  checked against its code. The advice found: keep "no position" and "no data" apart, and say which was used.
+- **Why could hiding losses raise a score?** `Number('')` is 0, so a blank was a flat day and nothing downstream could see
+  it. Blanking the 40 worst of 1,250 noise days gave Promising 91 instead of Unproven 59. The parser now counts blanks and
+  `dataFlags` judges them.
+- **Same root:** an empty last column was all zeros, so it counted as a version tried (92 became 100), and `null` in the
+  API's lists was 0%.
+- **Limits:** deleting whole rows is only caught by the 10-day gap check. The 1% line is a judgement, not a measured one.
+- **Left:** the Python client's command line and batch still drop blank rows without saying so (`dropna`).
+
 ## 2026-12-24 (20:25 checkpoint): a column for each strategy
 
 - **Looked at:** QuantStats, pyfolio and qf-lib, from search summaries. They take one series, or compare two. None found

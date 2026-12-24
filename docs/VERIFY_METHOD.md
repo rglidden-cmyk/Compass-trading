@@ -22,9 +22,12 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 3. **Data and look-ahead flags** (`dataFlags`):
    - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
      active periods are gains; gains matching the instrument's same-day direction over 75% of the time, including
-     when short (only checked when prices are given).
+     when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
+     benchmark.
    - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
-     more than 10 days.
+     more than 10 days; any blank cell, up to 1% of dates.
+   - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
+     counted, and in a balance column the change carries over to the next figure. An empty column is ignored.
 4. **Skill score** (0–100):
    `40·DSR + 20·clip(OOS Sharpe/1, 0, 1) + 15·(share of complete years beating the benchmark; 7.5 if under 3)
    + 15·(1 − PBO; 7.5 without variants) + 10·clip(years/min backtest years, 0, 1) − 15 per critical flag
