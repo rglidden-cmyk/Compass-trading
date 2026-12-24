@@ -4,13 +4,24 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Blank cells no longer pass for flat days
+
+- **Fixed:** a blank cell was read as a 0% day, so blanking the worst days made a strategy look better with no warning. In
+  our test, noise went from "Unproven" to "Promising". Those dates are now left out and flagged, and more than 1% of them
+  is a "Data problem". Write 0 for a day with no change.
+- **Fixed:** a comma at the end of each line, common in spreadsheet exports, counted as another version tried and could
+  raise the score. Empty columns are now ignored.
+- **Fixed:** one blank in an account balance made the whole file a "Data problem". The change now carries over.
+- The API refuses `null` in a list of returns instead of reading it as 0%.
+- Files with blank cells or empty columns can get a different verdict and report number than before.
+
 ### A spreadsheet with a column for each strategy
 
 - **Fixed:** "Screen many strategies" ranks every column of such a file. It used to rank the first and count the others as
   versions of it, without saying so.
 - **New:** the page says which columns it found, and one click reads them as versions of one strategy instead. Versions
   are tested for overfitting together.
-- Dates with a blank cell are left out for that strategy, so strategies can start on different days.
+- Strategies in one file can start on different days.
 
 ### Many strategies in one file, written your way
 

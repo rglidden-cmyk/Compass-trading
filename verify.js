@@ -189,7 +189,12 @@ export function dataFlags(dates, r, opts = {}) {
     for (let i = 1; i < dates.length; i++) if ((Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 864e5 > 10) gaps++;
     if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap(s) of more than 10 calendar days between rows; missing periods can hide losses.` });
   }
-  // 6. Look-ahead against the traded instrument's own prices: a daily strategy's sign should not match the same
+  // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
+  if (opts.blanks > 0) {
+    const n = opts.blanks, many = n > 0.01 * (r.length + n), one = n === 1;
+    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} date${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
+  }
+  // 7. Look-ahead against the traded instrument's own prices: a daily strategy's sign should not match the same
   //    day's price move far more often than chance allows.
   if (opts.prices && opts.prices.length === r.length) {
     let agree = 0, n = 0;
@@ -270,12 +275,13 @@ export function verify(input, meta = {}) {
     try { parsed = parseReturnsCsv(input.csv, { accountSize: Number.isFinite(acct) && acct > 0 && acct < 1e12 ? acct : undefined }); } catch (e) { return failure([e.message || 'Could not read the CSV.'], meta); }
   } else {
     const dates = (input.dates || []).map(String);
-    const r = (input.returns || []).map(Number);
+    const num = (x) => (x == null || x === '' ? NaN : Number(x)); // no figure is not a 0% day
+    const r = (input.returns || []).map(num);
     if (!dates.length || dates.length !== r.length) return failure(['dates and returns must be arrays of the same, non-zero length.'], meta);
     parsed = {
       dates,
       strategy: { name: meta.name || 'strategy', r, kind: 'returns' },
-      benchmark: input.benchmark ? { name: 'benchmark', r: input.benchmark.map(Number) } : null,
+      benchmark: input.benchmark ? { name: 'benchmark', r: input.benchmark.map(num) } : null,
       variants: (input.variants || []).map((v, i) => ({ name: v.name || `variant ${i + 1}`, r: v.returns.map(Number) })),
       factors: [],
     };
@@ -287,7 +293,7 @@ export function verify(input, meta = {}) {
   const id = reportId(dates, r, cleanMeta);
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;

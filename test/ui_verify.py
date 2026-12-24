@@ -163,6 +163,13 @@ with sync_playwright() as p:
     assert "picked by luck" in page.inner_text(".colask")
     page.click("[data-cols='0:many']"); wait(page, f"{shown} === 'carry,trend,value'", 30000)
 
+    # Blank cells inside a record are a data problem, said in the report and in the ranking.
+    holes = [l if i % 20 or not i else l.split(",")[0] + "," for i, l in enumerate(",".join(x.split(",")[:2]) for x in lines)]
+    page.set_input_files("#file1", files=[csvf("holes.csv", "\n".join(holes).encode())])
+    wait(page, "/14 dates have no figure/.test(document.querySelector('#result1').innerText)", 30000)
+    assert "Data problem" in page.inner_text("#result1") or "DATA PROBLEM" in page.inner_text("#result1")
+    page.locator("#result1").screenshot(path=f"{OUT}/blank_cells.png")
+
     # Batch: 30 sample applicants ranked within the time budget.
     t0 = time.time()
     page.click("#sampleBatch")

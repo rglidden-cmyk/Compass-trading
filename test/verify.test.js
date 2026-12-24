@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a } from '../verify.js';
 import { pbo } from '../stats.js';
+import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
 // Business-day dates from 2012, n rows.
@@ -272,4 +273,26 @@ test('triesHtml: says what the counts mean, and where the reader stands', async 
   assert.match(text({ ...t, convincing: 0 }), /could be luck even as the only version/); assert.doesNotMatch(text(t), /You entered/);
   assert.match(text({ ...t, convincing: 1e6, coinFlip: 1e6 }), /even after 1,000,000 tries/); assert.doesNotMatch(text({ ...t, convincing: 1e6, coinFlip: 1e6 }), /luck alone|Luck does/);
   assert.match(text({ ...t, convincing: 1 }), /only if this was the one version you tried/);
+});
+
+test('blank cells: never a 0% day, flagged inside the record, and an empty column is not a version tried', () => {
+  const rng = lcg(5), days = [], r = [];
+  for (let t = Date.UTC(2020, 0, 1); days.length < 1250; t += 864e5) if (new Date(t).getUTCDay() % 6) { days.push(new Date(t).toISOString().slice(0, 10)); r.push(0.0001 + 0.01 * gauss(rng)); }
+  const csv = (blank = new Set(), end = '') => [`date,ret${end}`, ...days.map((d, i) => `${d},${blank.has(i) ? '' : r[i].toFixed(6)}${end}`)].join('\n');
+  const worst = (k) => new Set(r.map((x, i) => [x, i]).slice(1, -1).sort((a, b) => a[0] - b[0]).slice(0, k).map((x) => x[1]));
+  const base = verify({ csv: csv() }, { trials: 1 }), flag = (v) => v.flags.find((f) => f.id === 'blanks');
+  // Blanking the worst days used to turn noise into "Promising".
+  const hidden = verify({ csv: csv(worst(40)) }, { trials: 1 });
+  assert.equal(hidden.verdict.key, 'data'); assert.match(hidden.reasons[0], /^40 dates have no figure/); assert.ok(hidden.score.score <= 25);
+  assert.equal(flag(verify({ csv: csv(worst(3)) }, { trials: 1 })).level, 'warning');
+  // Blanks before the first or after the last figure only say when it ran.
+  const late = parseReturnsCsv(csv(new Set([0, 1, 2, 1249]))); assert.deepEqual([late.blanks, late.dates[0], late.dates.length], [0, days[3], 1246]);
+  // A comma at the end of each line changes nothing.
+  for (const end of [',', ',,']) { const v = verify({ csv: csv(new Set(), end) }, { trials: 1 }); assert.deepEqual([v.score, v.meta.trials, v.id], [base.score, 1, base.id]); }
+  // A balance carries over a blank; a blank benchmark counts; a blank version is flat; a list with a hole is refused.
+  const eq = parseReturnsCsv('date,equity\n2024-01-01,100\n2024-01-02,\n2024-01-03,121\n2024-01-04,121');
+  assert.deepEqual([eq.blanks, eq.strategy.kind, eq.dates, eq.strategy.r.map((x) => +x.toFixed(4))], [0, 'equity', ['2024-01-03', '2024-01-04'], [0.21, 0]]);
+  const b = parseReturnsCsv('date,s,spy,v1\n2024-01-01,0.01,0.01,0.02\n2024-01-02,0.01,,0.02\n2024-01-03,0.01,0.01,\n2024-01-04,0.01,0.01,0.02');
+  assert.deepEqual([b.blanks, b.benchmark.r, b.variants[0].r], [1, [0.01, 0.01, 0.01], [0.02, 0, 0.02]]);
+  assert.equal(verify({ dates: days, returns: r.map((x, i) => (i === 9 ? null : x)) }, { trials: 1 }).ok, false);
 });
