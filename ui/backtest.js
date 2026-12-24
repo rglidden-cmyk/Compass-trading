@@ -2,7 +2,7 @@
 // a worker. In-sample and out-of-sample are always reported separately; every run shows how to reproduce it.
 import { mountShell, addCommands } from './shell.js';
 import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst, reduced } from './fmt.js';
-import { STRATEGIES, byId, engineOptions } from './catalog.js';
+import { STRATEGIES, byId, engineOptions, describeSettings } from './catalog.js';
 import { concentration } from '../verify.js';
 import { drawdownRange } from '../stats.js';
 import { concentrationHtml, drawdownHtml } from './robust.js';
@@ -24,9 +24,11 @@ $('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></s
 addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); $('#cfg').requestSubmit(); } })));
 
 const optsFor = (id, costBps) => ({ ...engineOptions(id, { aggressiveVolTarget: rec.portfolio?.aggressiveVolTarget }), costBps });
+// The main settings of the chosen version, and any other it changes, in the same words as the Strategies page.
+const FIXED = ['Target volatility, whole portfolio', 'Most in one fund', 'Most invested in total', 'Trades every', 'Changes it skips', 'Idle cash earns'];
 function showFixed() {
-  const id = $('#vSel').value, o = optsFor(id, 5), d = { volTarget: 0.12, assetVolTarget: 0.2, maxAsset: 0.25, maxGross: 1, rebalance: 21, buffer: 0.02, window: 756, financing: 0.05, riskOverlay: 'both', ...o };
-  $('#fixed').innerHTML = [['Risk target', pct(d.volTarget, 0)], ['Per-asset cap', pct(d.maxAsset, 0)], ['Max gross', `${d.maxGross}×`], ['Rebalance', `every ${d.rebalance} days`], ['No-trade buffer', pct(d.buffer, 0)], ['Risk overlay', d.riskOverlay ? 'on' : 'off'], ['Cash', id === 'tbill-cash' ? 'T-bills (BIL)' : '0%'], ['Universe', `${rec.universe?.symbols?.length ?? 25} ETFs`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  const rows = describeSettings(byId[$('#vSel').value]).filter((r) => FIXED.includes(r.label) || r.differs);
+  $('#fixed').innerHTML = [...rows.map((r) => [r.label, r.value, r.differs]), ['Universe', `${rec.universe?.symbols?.length ?? 25} ETFs`]].map(([k, v, own]) => `<dt>${esc(k)}</dt><dd${own ? ' class="own"' : ''}>${esc(v)}</dd>`).join('');
 }
 $('#vSel').addEventListener('change', showFixed); showFixed();
 
@@ -154,7 +156,7 @@ $('#cfg').addEventListener('submit', async (e) => {
   if ($('#runBtn').disabled) return; // one run at a time, however it was started
   const simulated = !ms.connected; // no market data here: run on SIMULATED prices, and say so everywhere
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench'), real = f.get('exec') === 'real';
-  const symbols = rec.universe?.symbols || [];
+  const symbols = rec.universe?.symbols || [], cashFund = byId[id].settings.cash; // versions whose idle cash earns T-bills
   const before = snapshot(), set = settings(), changed = before && onScreen ? differences(onScreen, set) : [];
   $('#runBtn').disabled = true; $('#runBtn').setAttribute('aria-busy', 'true'); $('#runBtn').textContent = 'Running…';
   // A second run keeps the last results on screen, dimmed, until the new ones replace them (no blank page between).
@@ -164,8 +166,9 @@ $('#cfg').addEventListener('submit', async (e) => {
   // Screen readers are told when a run starts, ends or fails: the results appear in a part of the page they are not looking at.
   $('#btLive').textContent = `Running ${byId[id].name}${simulated ? ' on simulated prices' : ''}.`;
   try {
-    const { series, demo, provider } = await fetchAll(id === 'tbill-cash' ? [...symbols, 'BIL'] : symbols, simulated);
-    const cash = id === 'tbill-cash' ? series.BIL : null; delete series.BIL;
+    const { series, demo, provider } = await fetchAll(cashFund ? [...symbols, cashFund] : symbols, simulated);
+    const cash = cashFund ? series[cashFund] : null; if (cashFund) delete series[cashFund];
+    if (cashFund && !cash?.length) throw new Error(`No prices for ${cashFund}, the T-bill fund this version holds its idle cash in.`);
     if (Object.keys(series).length < 5) throw new Error('Too few instruments returned data.');
     // Real execution (experiment A-003): holdings drift with prices between trades, and each decision trades a day later.
     const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);

@@ -2,7 +2,7 @@
 // report statistics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRATEGIES, engineOptions, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
+import { STRATEGIES, engineOptions, describeSettings, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
 import { PROMOTION_RULE } from '../promotion.js';
 import { earlyBooks, lateBooks } from '../scripts/_books.mjs';
 import { descriptive } from '../verify.js';
@@ -16,6 +16,33 @@ test('catalog: engine options match the books used by the paper record and the c
     assert.ok(byId[id], `catalog has ${id}`);
   }
   assert.deepEqual(engineOptions('champion'), champ);
+});
+
+// A version's settings on the site: exactly what its book sets beyond the champion, each of them said in words.
+test('catalog: the settings shown for a version are the ones its book runs on, and every one is described', () => {
+  const champ = { volTarget: 0.1, xsTilt: 0 };
+  const books = { ...earlyBooks(champ, { aggressiveVolTarget: 0.5 }), ...lateBooks(champ, { withCarry: true }) };
+  for (const s of STRATEGIES) {
+    const def = books[s.id];
+    if (s.role === 'benchmark') { assert.deepEqual(s.settings, def.weights, s.id); assert.equal(describeSettings(s), null); continue; }
+    if (s.id === 'champion') { assert.ok(describeSettings(s).every((r) => !r.differs)); continue; }
+    const own = Object.fromEntries(Object.entries(def.opt).filter(([k, v]) => champ[k] !== v));
+    if (def.cash) own.cash = def.cash;
+    if (def.needsCarry) Object.assign(own, { carry: true, carryShrink: 0.5 });
+    assert.deepEqual(s.settings, own, `${s.id}: the catalog's settings`);
+    // Taking any one setting away must change the words, or the page would keep quiet about it.
+    const words = (settings) => describeSettings({ ...s, settings }).map((r) => r.value).join('|');
+    for (const k of Object.keys(s.settings)) {
+      if (k === 'carryShrink') continue; // says how much, for `carry`
+      const { [k]: gone, ...rest } = s.settings;
+      assert.notEqual(words(rest), words(s.settings), `${s.id}: ${k} is not described`);
+    }
+    for (const k of Object.keys(s.settings.model || {})) {
+      const { [k]: gone, ...rest } = s.settings.model;
+      assert.notEqual(words({ ...s.settings, model: rest }), words(s.settings), `${s.id}: model.${k} is not described`);
+    }
+    for (const r of describeSettings(s)) assert.doesNotMatch(`${r.label} ${r.value}`, /undefined|NaN|[{}[\]]|EWMAC|[a-z][A-Z]/, `${s.id}: ${r.label}`);
+  }
 });
 
 test('catalog: strategy descriptions are plain words, with no formulas (the site shows none)', () => {
