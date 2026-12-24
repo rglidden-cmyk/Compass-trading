@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (19:25 checkpoint): many strategies in one file
+
+- **Looked at:** advice on CSV importers (mostly vendor blogs, from search summaries). Show what was detected, never drop
+  rows quietly, and say what was left out.
+- **Why did every strategy fail on one date style?** The file was split into strategies first and never cleaned. Now
+  `tidyMany` in `ui/tidy.js` cleans the whole table, then splits it, so one strategy's late dates settle the order for all.
+- **Why ask in Track forward?** A chained row can't be corrected, so a wrong month would stay in the record.
+- **Test fix:** `ui_a11y` audits from the top of the page. It used to audit wherever the last click had scrolled to, and one
+  more line of text left a row of buttons halfway under the top bar, which axe counts as too small.
+- **Left:** the command line and the direct API input still need ISO or US dates and decimal points. A sheet with one
+  column per strategy and no `strategy_id` is still read as one strategy and its other versions.
+
 ## 2026-12-24 (18:25 checkpoint): the home page on a phone
 
 - **Looked at:** advice on swipe rows, from search summaries (blogs, no authority such as NN/g): show the edge of the next

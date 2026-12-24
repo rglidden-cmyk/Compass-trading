@@ -4,6 +4,19 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Many strategies in one file, written your way
+
+- **Fixed:** a file with a `strategy_id` column can now use day-first dates, decimal commas, percent signs, semicolons or
+  tabs. Day-first dates used to mark every strategy "Data problem", and semicolon or tab files were not split at all.
+- **New:** "Screen many strategies" lists how your files were read, above the ranking.
+- **New:** Track forward shows how it read your live results and asks before adding them, whenever the file had to be
+  interpreted. Added results can't be changed later.
+- **Fixed:** more than 200 strategies were cut to 200 without a word. The page now says how many were left out.
+- **Fixed:** the same strategy name in two files opened the wrong report. The second is now called "alpha (2)".
+- **Fixed:** accounts numbered in a `strategy_id` column (101, 102) are read as separate strategies.
+- "About 1 more months" now reads "About 1 more month".
+- **Fixed:** the short messages at the bottom of the screen no longer block a click on the button underneath them.
+
 ### A shorter home page on phones
 
 - **New:** the seven "Catch what backtests hide" cards are one row to swipe on a phone, with arrows and a count. They used

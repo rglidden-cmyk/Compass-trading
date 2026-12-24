@@ -16,6 +16,9 @@ def audit(page, where):
     # Audit the page as it settles, not a frame of an entrance: a region that is still arriving (Screening's verdict
     # fading in, a backtest re-running) says so with aria-busy, and colours measured mid-fade are not the page's.
     wait(page, "!document.querySelector('[aria-busy=\"true\"]')")
+    # Always from the top. axe measures the whole page wherever it is scrolled to, but a button that happens to be halfway
+    # under the fixed top bar counts as too small, and one more line of text anywhere moves which button that is.
+    page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })")
     page.wait_for_timeout(300)
     if not page.evaluate("!!window.axe"):
         page.add_script_tag(content=AXE)
