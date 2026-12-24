@@ -3,6 +3,9 @@
 import { mountShell, addCommands } from './shell.js';
 import { $, $$, esc, num, pct, spct, records, marketStatus, getJSON, download, toast, scrub, touchFirst, reduced } from './fmt.js';
 import { STRATEGIES, byId, engineOptions } from './catalog.js';
+import { concentration } from '../verify.js';
+import { drawdownRange } from '../stats.js';
+import { concentrationHtml, drawdownHtml } from './robust.js';
 import { texts, rollAll, flashChanged, morphLine, riseIn } from './motion.js';
 
 mountShell('backtest');
@@ -49,23 +52,35 @@ const volOf = (x) => { const m = x.reduce((a, b) => a + b, 0) / x.length; return
 
 // ---------- synchronized time-series charts ----------
 const charts = [];
-function tsChart(host, { dates, series, split = null, fmtY = (v) => num(v), log = false, zero = null, area = null, h = 200, label, still = false }) {
-  const W = Math.max(320, Math.round(host.clientWidth || 900)), L = 56, R = W - 10, T = 10, B = h - 22;
+/** Width inside the host's padding: a chart is drawn at the size it is shown, so its labels are never squeezed. */
+const innerWidthOf = (host) => { const c = getComputedStyle(host); return Math.round(host.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)); };
+let drawn = []; // [host, options, width] of each chart on the page, to draw again when its width changes (a turned phone)
+function tsChart(host, opt) { drawn.push([host, opt, innerWidthOf(host)]); drawTs(host, opt); }
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
+  if (!drawn.some(([h, , w]) => h.isConnected && innerWidthOf(h) > 0 && Math.abs(innerWidthOf(h) - w) > 1)) return;
+  charts.length = 0;
+  drawn = drawn.map(([h, o]) => { drawTs(h, { ...o, still: true }); return [h, o, innerWidthOf(h)]; });
+}, 150); });
+function drawTs(host, { dates, series, split = null, fmtY = (v) => num(v), log = false, zero = null, area = null, h = 200, label, still = false }) {
+  const W = Math.max(240, innerWidthOf(host) || 900), R = W - 10, T = 10, B = h - 22;
   const vals = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
   let lo = Math.min(...vals, zero ?? Infinity), hi = Math.max(...vals, zero ?? -Infinity);
   const f = (v) => (log ? Math.log(v) : v); lo = f(lo); hi = f(hi); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const ticks = [0, 0.5, 1].map((k) => lo + k * (hi - lo)), tickText = (t) => fmtY(log ? Math.exp(t) : t);
+  const L = Math.max(56, Math.ceil(Math.max(...ticks.map((t) => String(tickText(t)).length)) * 6.7) + 8); // room for the longest label
   const n = dates.length, X = (i) => L + (i / Math.max(1, n - 1)) * (R - L), Y = (v) => B - ((f(v) - lo) / (hi - lo)) * (B - T);
-  const ticks = [0, 0.5, 1].map((k) => lo + k * (hi - lo));
   const yrs = []; let ly = null; dates.forEach((d, i) => { const y = d.slice(0, 4); if (y !== ly) { if (ly) yrs.push([i, y]); ly = y; } });
+  const tight = split != null && R - X(split) < 104; // a phone: the full words would run off the chart
   const pathOf = (vals2) => { let p = '', on = false; vals2.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { on = false; return; } p += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return p; };
   host.innerHTML = `<div style="position:relative"><div class="chart-legend xl"></div><svg viewBox="0 0 ${W} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}" data-anim${still ? '="done"' : ''}>
     ${split != null ? `<rect x="${X(split)}" y="${T}" width="${R - X(split)}" height="${B - T}" fill="rgba(159,215,255,.06)"/><line x1="${X(split)}" x2="${X(split)}" y1="${T}" y2="${B}" stroke="var(--blue)" stroke-dasharray="4 3"/>` : ''}
-    ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="11" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(fmtY(log ? Math.exp(t) : t))}</text>`).join('')}
+    ${ticks.map((t) => `<line x1="${L}" x2="${R}" y1="${B - ((t - lo) / (hi - lo)) * (B - T)}" y2="${B - ((t - lo) / (hi - lo)) * (B - T)}" stroke="var(--grid)"/><text x="${L - 6}" y="${B - ((t - lo) / (hi - lo)) * (B - T) + 3}" font-size="11" text-anchor="end" fill="var(--muted)" font-family="var(--mono)">${esc(tickText(t))}</text>`).join('')}
     ${zero != null ? `<line x1="${L}" x2="${R}" y1="${Y(zero)}" y2="${Y(zero)}" stroke="var(--line2)"/>` : ''}
-    ${yrs.filter((_, i) => yrs.length < 12 || i % 2 === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="11" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
+    ${yrs.filter((_, i) => i % Math.max(1, Math.ceil(yrs.length / ((R - L) / 48))) === 0).map(([i, y]) => `<text x="${X(i)}" y="${h - 6}" font-size="11" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)">${y}</text>`).join('')}
     ${area ? (() => { const tail = ` L${X(n - 1)} ${Y(0)} L${X(0)} ${Y(0)} Z`; return `<path class="ch-area" d="${pathOf(area.values)}${tail}" data-tail="${tail}" fill="${area.fill}"/>`; })() : ''}
     ${series.map((s) => `<path class="ch-line" d="${pathOf(s.values)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.5}" ${s.dash ? 'stroke-dasharray="4 3"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
-    ${split != null ? `<text x="${X(split) + 6}" y="${T + 13}" font-size="11" fill="var(--blue)" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">OUT-OF-SAMPLE</text><text x="${X(split) - 6}" y="${T + 13}" font-size="11" fill="var(--muted)" text-anchor="end" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">IN-SAMPLE</text>` : ''}
+    ${split != null ? `<text x="${X(split) + 6}" y="${T + 13}" font-size="11" fill="var(--blue)" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">${tight ? 'OUT' : 'OUT-OF-SAMPLE'}</text><text x="${X(split) - 6}" y="${T + 13}" font-size="11" fill="var(--muted)" text-anchor="end" font-family="var(--mono)" paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round">${tight ? 'IN' : 'IN-SAMPLE'}</text>` : ''}
     <line class="xh" x1="0" x2="0" y1="${T}" y2="${B}" stroke="rgba(241,244,248,.4)" stroke-dasharray="3 3" visibility="hidden"/>
   </svg></div>`;
   const svg = host.querySelector('svg'), xh = host.querySelector('.xh'), lg = host.querySelector('.xl');
@@ -163,7 +178,7 @@ function settle(before) {
 }
 
 async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took }, before = null) {
-  charts.length = 0;
+  charts.length = 0; drawn = [];
   const s = res.start, dates = res.dates.slice(s).map((d) => String(d).slice(0, 10)), curve = res.curve.slice(s).map((v) => v / res.curve[s]);
   const bmap = new Map(res.bench.dates.map((d, i) => [String(d).slice(0, 10), res.bench.curve[i]])); let b0 = null;
   const bcurve = dates.map((d) => { const v = bmap.get(d); if (v != null && b0 == null) b0 = v; return v != null && b0 != null ? v / b0 : null; });
@@ -215,6 +230,7 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
     <div class="card"><div class="card-h"><h2>Equity curve (log scale)</h2><div class="tools"><span class="small-note">${touchFirst() ? 'Tap or slide along any chart' : 'Hover any chart'}: all charts follow</span></div></div><div class="card-b" id="cEq"></div></div>
     <div class="grid g2"><div class="card"><div class="card-h"><h3>Drawdown</h3></div><div class="card-b" id="cDd"></div></div><div class="card"><div class="card-h"><h3>Exposure (gross)</h3></div><div class="card-b" id="cExp"></div></div></div>
     <div class="grid g2"><div class="card"><div class="card-h"><h3>Rolling Sharpe (126 days)</h3></div><div class="card-b" id="cRs"></div></div><div class="card"><div class="card-h"><h3>Rolling volatility (63 days)</h3></div><div class="card-b" id="cRv"></div></div></div>
+    ${robust(r)}
     <div class="card"><div class="card-h"><h2>Monthly returns</h2></div><div class="card-b flush"><div class="tablewrap" style="border:0;border-radius:0">${heatmap(months, yearsList, annual)}</div></div></div>
     <div class="card"><div class="card-h"><h2>Rebalance history</h2><div class="tools"><span class="small-note">${reb.length} rebalances · total turnover ${num(totalTurn, 1)}×</span><button type="button" class="btn sm" id="dlReb">Export CSV</button></div></div>
       <div class="tablewrap tall" style="border:0;border-radius:0"><table class="cardtable"><thead><tr><th scope="col">Date</th><th class="n" scope="col">Changes</th><th class="n" scope="col">Turnover</th><th class="n" scope="col">Gross after</th><th scope="col">Largest changes</th></tr></thead><tbody>${reb.slice().reverse().slice(0, 300).map((x) => `<tr><td class="mono">${x.d}</td><td class="n">${x.n}</td><td class="n">${pct(x.turn, 1)}</td><td class="n">${pct(x.gross, 0)}</td><td class="mono" style="font-size:.75rem">${x.top.map(([k, d]) => `<span class="${d > 0 ? 'pos' : 'neg'}">${k} ${d > 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)}%</span>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div></div>
@@ -233,6 +249,12 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   toast(`${name}: backtest finished${demo ? ' on SIMULATED data' : ''}.`);
 }
 
+/** The same two robustness checks a Screening report runs, on this run's daily returns. */
+function robust(r) {
+  const c = concentration(r), d = drawdownRange(r);
+  if (!c && !d) return '';
+  return `<div class="card" id="btRobust"><div class="card-h"><h2>How fragile is this result?</h2></div><div class="card-b"><div class="pairs">${c ? concentrationHtml(c) : ''}${d ? drawdownHtml(d) : ''}</div></div></div>`;
+}
 function heatmap(months, years, annual) {
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const cell = (v) => { if (v == null) return '<td></td>'; const x = v - 1, a = Math.min(1, Math.abs(x) / 0.05); return `<td class="n" style="background:${x >= 0 ? `rgba(32,201,151,${(0.08 + a * 0.45).toFixed(2)})` : `rgba(240,100,100,${(0.08 + a * 0.45).toFixed(2)})`};color:var(--text)">${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}</td>`; };

@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (09:25 checkpoint): why tiny chart labels were missed
+
+- **Why were labels too small?** Charts were scaled to fit. **Why?** Backtest measured its card with the padding included.
+- **Why did no test catch it?** The text-size test loaded Backtest but never ran one, so it measured an empty page.
+- **Root fix:** the test now drives each page to its real state first. When adding a check, make sure the thing it checks is
+  on the page.
+- **Looked at:** write-ups on responsive SVG charts. The common advice is to redraw at the container's width, not scale.
+- **Measured at 390, 1024 and 1440px on seven pages:** no chart text under 10.5px is left, except the faint decorative
+  compass letters behind the landing headline on phones (9.4px, hidden from screen readers).
+
 ## 2026-12-24 (08:25 checkpoint): what other checkers do, and the best-days test
 
 - **Looked at:** robustness-test write-ups (CME Group, MQL5 and LuxAlgo articles) and the open overfitting tools
