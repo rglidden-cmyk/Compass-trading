@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### The landing page now prints
+
+- Printed or saved as PDF, the dark landing page came out as pale words on white paper, with its not-yet-scrolled blocks
+  still invisible and ten near-empty sheets. In print it is now plain ink on white, every block shown, no black footer,
+  and the animated canvases left out (12 readable pages instead of 15 mostly blank ones). A browser test checks it.
+
 ### Empty research files no longer crash the landing page or Evidence
 
 - If a research file loaded as valid but empty JSON (for example after a bad deploy), the landing page and the Evidence page
