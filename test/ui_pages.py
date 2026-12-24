@@ -1393,6 +1393,13 @@ with sync_playwright() as p:
     assert pr["pale"] == 0 and pr["hidden"] == 0, f"landing prints with pale text or hidden blocks: {pr}"
     assert pr["foot"] in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)") and pr["body"] == "rgb(255, 255, 255)", f"landing prints on a dark ground: {pr}"
     pc.close()
+    # Printed policy, report-empty and backtest-empty pages must not carry white-on-white labels.
+    for u, sel in [("/privacy.html", ".glance b"), ("/terms.html", ".glance b"), ("/report.html", ".cert-empty h1"), ("/report.html", ".ce-steps b")]:
+        qc = b.new_context(viewport={"width": 794, "height": 1123}); qp = qc.new_page()
+        qp.goto(BASE + u, wait_until="load"); qp.wait_for_timeout(800); qp.emulate_media(media="print"); qp.wait_for_timeout(300)
+        col = qp.evaluate("(s) => getComputedStyle(document.querySelector(s)).color", sel)
+        assert col != "rgb(255, 255, 255)", f"{u} {sel} prints white on white"
+        qc.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
     for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
