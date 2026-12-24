@@ -2,7 +2,7 @@
 // report statistics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRATEGIES, engineOptions, describeSettings, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
+import { STRATEGIES, engineOptions, describeSettings, stepsOf, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
 import { whereItStands } from '../ui/standing.js';
 import { PROMOTION_RULE } from '../promotion.js';
 import { earlyBooks, lateBooks } from '../scripts/_books.mjs';
@@ -43,6 +43,19 @@ test('catalog: the settings shown for a version are the ones its book runs on, a
       assert.notEqual(words({ ...s.settings, model: rest }), words(s.settings), `${s.id}: model.${k} is not described`);
     }
     for (const r of describeSettings(s)) assert.doesNotMatch(`${r.label} ${r.value}`, /undefined|NaN|[{}[\]]|EWMAC|[a-z][A-Z]/, `${s.id}: ${r.label}`);
+  }
+});
+
+// The plain-words steps can't leave out a change: each setting that differs belongs to a step, and that step must say so.
+test('catalog: the four plain steps mark every step a version changes, and no other', () => {
+  const step = { 'Trend rules used': 1, "Each rule's share": 1, 'Funds that pay less than T-bills': 2, 'Shares across funds': 2, 'Lean toward the strongest funds': 2, 'Buy-and-hold part': 2, 'Idle cash earns': 3, 'Target volatility, whole portfolio': 3, 'Volatility measured from': 2,
+    'Most in one fund': 3, 'Most invested in total': 3, 'Whole portfolio rescaled to its target': 3, 'Extra cut when bad days get worse': 3, 'Size follows the market state': 2, 'Trades every': 4, 'Days it trades on': 4, 'Part of each change it trades': 4 };
+  for (const s of STRATEGIES) {
+    const steps = stepsOf(s);
+    if (s.role === 'benchmark') { assert.equal(steps, null); continue; }
+    const want = [...new Set(describeSettings(s).filter((r) => r.differs).map((r) => step[r.label]))].sort();
+    assert.deepEqual(steps.flatMap((x, i) => (x.changed ? [i + 1] : [])), want, s.id);
+    for (const x of steps) assert.doesNotMatch(x.text, /volatility|EWMA|Sharpe|covariance|basis points|undefined/i, `${s.id}: ${x.text}`);
   }
 });
 

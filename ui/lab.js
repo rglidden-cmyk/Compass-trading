@@ -1,7 +1,7 @@
 // Strategy laboratory: one research page per version, from the catalog and the published records.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, records } from './fmt.js';
-import { STRATEGIES, byId, statusOf, ROLE_LABEL, describeSettings, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
+import { STRATEGIES, byId, statusOf, ROLE_LABEL, describeSettings, stepsOf, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
 import { badge, perfTable, hbars } from './render.js';
 import { marker, travel, swap, riseIn } from './motion.js';
 
@@ -35,6 +35,14 @@ function settingsDiff(s) {
     <details class="rd-gloss sd-same"><summary>The other ${same.length} settings are the same</summary>${plain(same, 'Settings shared with the champion')}</details>`;
 }
 
+// What it does, before the exact rules: four plain steps, with the ones this version changes marked.
+function steps(s) {
+  const list = stepsOf(s); if (!list) return '';
+  const n = list.filter((x) => x.changed).length, own = s.id === 'champion';
+  return `<div class="card legs"><div class="card-h"><h3>In plain words</h3><div class="tools"><span class="small-note">${own ? 'What it does, in four steps' : `${n} of 4 steps ${n === 1 ? 'differs' : 'differ'} from the champion`}</span></div></div>
+    <ol>${list.map((x) => `<li${x.changed ? ' class="chg"' : ''}><div><h4>${esc(x.title)}${x.changed ? ' <span class="badge info">Changed</span>' : ''}</h4><p>${esc(x.text)}</p></div></li>`).join('')}</ol></div>`;
+}
+
 function evidence(s) {
   const out = [], cc = rec.crosscheck?.results?.[s.id], ew = rec.crosscheck?.equalWeight;
   if (s.id === 'champion' && rec.portfolio) out.push(`<div class="card"><div class="card-h"><h3>Holdout (out-of-sample)</h3><div class="tools"><span class="era hist">Historical</span></div></div><div class="card-b flush">${perfTable([['Champion', rec.portfolio.holdout.portfolio, true], ['Equal weight', rec.portfolio.holdout['equal weight']], ['60/40', rec.portfolio.holdout['60/40']], ['SPY', rec.portfolio.holdout.SPY]], { first: 'Last 30% of dates' })}</div></div>`);
@@ -66,15 +74,15 @@ function page(s, st) {
     <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
     <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
     <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? `<button type="button" class="btn sm ghost" data-tab="1">${s.role === 'benchmark' ? 'What it holds' : 'Compare with champion'}</button>` : ''}</div>
-    <div class="tabs" role="tablist" aria-label="Sections">${['Methodology', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
+    <div class="tabs" role="tablist" aria-label="Sections">${['How it works', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
     <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="grid g-main">
-      <div class="card"><div class="card-b prose">
+      <div class="stack">${steps(s)}<div class="card">${s.role === 'benchmark' ? '' : '<div class="card-h"><h3>The exact rules</h3></div>'}<div class="card-b prose">
         <p>${esc(s.description)}</p>
         <h3>Signal generation</h3><p>${esc(s.signal)}</p>
         <h3>Portfolio construction</h3><p>${esc(s.construction)}</p>
         <h3>Risk controls</h3><p>${esc(s.risk)}</p>
         <h3>Data requirements</h3><p>${esc(s.data)}</p>
-      </div></div>
+      </div></div></div>
       <div class="card" style="align-self:start"><div class="card-h"><h3>Status</h3><div class="tools">${badge(st)}</div></div><div class="card-b"><p class="muted" style="margin:0">${esc(st.why)}</p></div></div>
     </div>
     <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden>${settingsDiff(s)}<p class="small-note" style="margin-top:12px">The paper record and the cross-market check run on these same settings. They never change once a version has started: a new idea gets a new version.</p></div>

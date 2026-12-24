@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (23:25 checkpoint): strategies in plain words
+
+- **Looked at:** beginner guides to trend following (brokers, Nasdaq), from search summaries. They explain it as steps: find the
+  trend, get in, get out. Nothing useful was found on how funds word it for beginners.
+- **Why was Strategies hard to read?** It opened with "Four EWMA crossovers (8/32, 16/64...)", and challengers said "Same as
+  the champion" three times. The plain version was only in `docs/ALGORITHM.md`.
+- **Shipped:** `stepsOf` in `ui/catalog.js`. A test ties each changed setting to a step, so a new version can't be added without
+  saying in plain words what it changes.
+- **Python client:** the blank-return rule from 21:25 now applies there too. Blank benchmark dates are still read as 0% there.
+
 ## 2026-12-24 (22:25 checkpoint): Evidence starts with the answers
 
 - **Looked at:** Nielsen Norman Group on long pages, from search summaries. On phones many people stop before the end, so

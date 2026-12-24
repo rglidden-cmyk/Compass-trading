@@ -48,3 +48,16 @@ def test_batch_ranks_and_screens():
     t = verify_batch(df, trials=2, benchmark=bench)
     assert list(t["strategy"])[0] == "good"
     assert set(t.columns) >= {"verdict", "score", "pass", "failed"}
+
+
+def test_missing_returns_are_flagged_not_dropped_in_silence():
+    r = pd.Series(0.0001 + 0.01 * np.random.default_rng(9).standard_normal(len(idx)), index=idx)
+    hidden = r.copy(); hidden[r.iloc[1:-1].nsmallest(60).index] = np.nan
+    rep = verify(hidden)
+    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
+    few = r.copy(); few.iloc[100:103] = np.nan
+    assert [f["level"] for f in verify(few)["flags"] if f["id"] == "blanks"] == ["warning"]
+    late = r.copy(); late.iloc[:200] = np.nan
+    assert not [f for f in verify(late)["flags"] if f["id"] == "blanks"]
+    assert list(verify_batch(pd.DataFrame({"hidden": hidden, "whole": r}))["strategy"])[-1] == "hidden"
+    assert verify(hidden, api_url="http://127.0.0.1:9")["verdict"]["key"] == "data" # refused before anything is sent

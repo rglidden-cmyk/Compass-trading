@@ -13,7 +13,7 @@ def main(argv=None):
     df = pd.read_csv(a.csv, index_col=0, parse_dates=True)
     bench = next((c for c in df.columns if str(c).lower() in ("benchmark", "bench", "spy", "market")), None)
     strat = next(c for c in df.columns if c != bench)
-    rep = verify(df[strat].dropna(), trials=a.trials, holdout_start=a.holdout, benchmark=df[bench] if bench else None, name=a.name or str(strat))
+    rep = verify(df[strat], trials=a.trials, holdout_start=a.holdout, benchmark=df[bench] if bench else None, name=a.name or str(strat))
     if a.json: print(json.dumps(rep, default=float, indent=2)); return 0
     print(f"{rep['verdict']['label']}  ·  skill score {rep.get('score', {}).get('score', 0)}/100")
     for r in rep.get("reasons", []): print(f"  - {r}")

@@ -117,7 +117,7 @@ def pbo(M: np.ndarray, S: int = 16, max_combos: int = 1000, seed: int = 7) -> fl
 
 
 # ---------- flags, score, verdict (same rules as verify.js) ----------
-def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252) -> list[dict]:
+def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
     extreme = int((np.abs(r) > (0.5 if daily else 1.0)).sum())
@@ -136,6 +136,7 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252) -> list[d
     if daily and len(dates) > 1:
         gaps = int((pd.Series(dates).diff().dt.days > 10).sum())
         if gaps: flags.append({"id": "gaps", "level": "warning", "text": f"{gaps} gap(s) of more than 10 calendar days."})
+    if blanks: flags.append({"id": "blanks", "level": "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", "text": _blank_text(blanks)})
     return flags
 
 
@@ -153,6 +154,10 @@ def skill_score(dsr, oos_sharpe, robust_share, pbo_value, have_years, min_years,
     return {"score": round(clip(sum(parts.values()) - penalty, 0, cap)), "parts": parts, "penalty": penalty}
 
 
+def _blank_text(n: int) -> str:
+    return f"{n} date(s) have no return and were left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest."
+
+
 def _to_series(returns, dates=None) -> pd.Series:
     s = returns if isinstance(returns, pd.Series) else pd.Series(np.asarray(returns, float), index=pd.to_datetime(dates) if dates is not None else None)
     if not isinstance(s.index, pd.DatetimeIndex):
@@ -165,6 +170,11 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     """Verify one strategy. returns: pandas Series of periodic returns (decimals) indexed by date."""
     api_url = api_url or os.environ.get("COMPASS_VERIFY_URL")
     s = _to_series(returns, dates)
+    # Missing returns before the first or after the last one only say when it ran. The ones in between can hide losses.
+    if s.notna().any(): s = s.loc[s.first_valid_index():s.last_valid_index()]
+    blanks = int(s.isna().sum()); s = s.dropna()
+    if api_url and blanks: # the API takes only complete returns, so it could not know
+        return {"ok": False, "verdict": {"key": "data", "label": "Data problem"}, "reasons": [_blank_text(blanks)]}
     if api_url:
         body = {"dates": [d.strftime("%Y-%m-%d") for d in s.index], "returns": s.tolist(), "trials": trials, "name": name,
                 "holdoutStart": holdout_start, "turnoverPerYear": turnover_per_year, "live": live}
@@ -195,7 +205,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     complete = counts[counts >= 0.9 * ppy].index
     robust = float((years[complete] > byears[complete]).mean()) if len(complete) >= 3 else None
     pbo_v = pbo(np.column_stack([r] + [variants[c].reindex(s.index).fillna(0).to_numpy() for c in variants])) if variants is not None and variants.shape[1] else None
-    flags = data_flags(r, s.index, ppy)
+    flags = data_flags(r, s.index, ppy, blanks)
     have = n / ppy; need = min_backtest_years(oos_sh, trials)
     score = skill_score(dsr, oos_sh, robust, pbo_v, have, need, flags)
     critical = [f for f in flags if f["level"] == "critical"]
@@ -237,7 +247,7 @@ def verify_batch(df: pd.DataFrame, trials: int = 10, thresholds: dict = DEFAULT_
     order = {"verified": 0, "promising": 1, "unproven": 2, "under": 3, "overfit": 4, "data": 5}
     rows = []
     for col in df.columns:
-        rep = verify(df[col].dropna(), trials=trials, benchmark=benchmark, name=str(col))
+        rep = verify(df[col], trials=trials, benchmark=benchmark, name=str(col))
         sc = screen(rep, thresholds)
         st = rep.get("stats", {})
         rows.append({"strategy": col, "verdict": rep["verdict"]["label"], "score": rep.get("score", {}).get("score", 0), "oos_sharpe": st.get("oosSharpe"),
