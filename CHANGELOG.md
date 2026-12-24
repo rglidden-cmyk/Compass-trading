@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Progress notes
+
+- `docs/PROGRESS.md` records tonight's shipped fixes and the audits that found nothing, so later runs do not repeat them.
+
 ### A returns file with stray text now says which column and row
 
 - A strategy column that was mostly numbers but had a few entries like "n/a" or "Infinity" was rejected with "No numeric
