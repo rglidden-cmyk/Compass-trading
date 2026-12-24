@@ -2,6 +2,13 @@
 
 Notable changes, newest first.
 
+## 2026-12-24
+
+### Docs
+
+- The README said 163 unit tests and the company overview said 160 unit tests and 19 browser suites. The real numbers are
+  166 and three; both now say so.
+
 ## 2026-12-23 (afternoon)
 
 ### Small links are easier to hit with a mouse
