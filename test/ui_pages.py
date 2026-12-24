@@ -1400,6 +1400,15 @@ with sync_playwright() as p:
         col = qp.evaluate("(s) => getComputedStyle(document.querySelector(s)).color", sel)
         assert col != "rgb(255, 255, 255)", f"{u} {sel} prints white on white"
         qc.close()
+    # On a touch screen the landing page's demo sliders and the Screening "choose a file" buttons are finger-sized.
+    sc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); sp = sc.new_page()
+    sp.goto(BASE + "/", wait_until="load"); sp.wait_for_timeout(800)
+    hs = sp.evaluate("() => ['#cTarget', '#cLoss', '#luckN'].map((s) => document.querySelector(s).offsetHeight)")
+    assert all(h >= 44 for h in hs), f"landing sliders are too short to tap: {hs}"
+    sp.goto(BASE + "/screen.html", wait_until="load"); sp.wait_for_timeout(800)
+    hit = sp.evaluate("""() => { const e = document.querySelector('#pick1'); const r = e.getBoundingClientRect(); const a = getComputedStyle(e, '::after'); return { h: r.height, ah: parseFloat(a.height), top: parseFloat(a.top) }; }""")
+    assert hit["ah"] + 0 >= 40 or hit["h"] >= 40, f"choose-a-file button has a tiny tap area: {hit}"
+    sc.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
     for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
