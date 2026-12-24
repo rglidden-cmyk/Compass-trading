@@ -233,3 +233,19 @@ test('drawdownRange: ordered percentiles, repeatable, and a lucky order is seen 
   const rep = verify({ dates: dates(1500), returns: r }, { name: 'x' });
   assert.deepEqual(rep.stats.drawdowns, d);
 });
+
+test('unknown turnover is not zero turnover: no flat cost table, and costRoom gives the break-even cost instead', async () => {
+  const { costSensitivity, costRoom } = await import('../verify.js');
+  const r = series(1000, 33, 0.0005, 0.01), m = r.reduce((a, x) => a + x, 0) / r.length;
+  assert.equal(costSensitivity(r, 252, null), null);
+  assert.equal(costSensitivity(r, 252, 0).length, 4, 'a stated turnover of zero is still an answer');
+  const c = costRoom(r, 252, 10);
+  assert.ok(Math.abs(c.annualReturn - m * 252) < 1e-12);
+  // Charging exactly the break-even cost leaves nothing.
+  assert.ok(Math.abs(costSensitivity(r, 252, 10, [c.bps])[0].annualReturn) < 1e-9);
+  assert.equal(costRoom(r, 252).bps, null);
+  assert.ok(c.speeds.every((x, i) => i === 0 || x.bps < c.speeds[i - 1].bps), 'faster trading leaves less room');
+  assert.equal(costRoom(r.map((x) => -Math.abs(x)), 252), null, 'no return, no room');
+  const rep = verify({ dates: dates(1000), returns: r }, { name: 'x' });
+  assert.equal(rep.costs, null); assert.ok(rep.stats.costRoom.speeds.length === 4);
+});

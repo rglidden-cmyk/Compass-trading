@@ -54,6 +54,28 @@ with sync_playwright() as p:
     page.evaluate("document.body.classList.remove('print-report')")
     page.emulate_media(media="screen")
 
+    # The years behind "Consistency across years" are shown, one column each.
+    assert page.locator("#result1 .yrs li").count() >= 5 and "complete years" in page.inner_text("#result1 .yrs"), "the report should show each year"
+    crossed = """() => [...document.querySelectorAll('#result1 .yrs li')].filter((li) => { const b = li.querySelector('.y-plot b').getBoundingClientRect(), l = li.querySelector('.y-bm')?.getBoundingClientRect(), box = li.closest('ol').getBoundingClientRect();
+      return b.top < box.top || b.bottom > li.querySelector('.y-yr').getBoundingClientRect().top + 1 || (l && l.bottom > b.top + 2 && l.top < b.bottom - 2); }).map((li) => li.textContent.trim().slice(0, 60))"""
+    assert page.evaluate(crossed) == [], f"a year's figure is crossed by the benchmark line or leaves its box: {page.evaluate(crossed)}"
+
+    # A file checked after a sample is judged by its own settings, not the sample's; and changing a setting checks it again.
+    csv = "date,ret\n" + "\n".join(f"{2019 + i // 252}-{(i % 252) // 21 + 1:02d}-{(i % 252) % 21 + 1:02d},{0.0006 + 0.008 * ((i * 7919 % 101) / 50 - 1):.5f}" for i in range(900))
+    page.click(".samples [data-sample=overfit]"); page.wait_for_selector("#result1 .growth", timeout=20000)
+    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('40 versions tried')", 20000)
+    assert page.evaluate(crossed) == [], f"a year's figure is crossed by the benchmark line or leaves its box: {page.evaluate(crossed)}"
+    page.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": csv.encode()}])
+    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('mine ·')", 20000)
+    mine = page.inner_text("#result1")
+    assert "1 version tried" in mine, "the sample's versions tried should not carry over to a real file"
+    low = mine.lower()
+    assert "how much trading cost it could take" in low and "trading costs · turnover" not in low, "unknown turnover should show the break-even cost, not a flat table"
+    page.fill("#mTrials", "30"); page.fill("#mTurnover", "12"); page.press("#mTurnover", "Tab")
+    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('30 versions tried') && /turnover 12/i.test(document.querySelector('#result1').textContent)", 20000)
+    assert "mine ·" in page.inner_text("#result1 .verdict"), "the file keeps its name when a setting changes"
+    page.fill("#mTrials", "1"); page.fill("#mTurnover", "")
+
     # Overfit sample → not verified, PBO shown.
     page.click(".samples [data-sample=overfit]")
     wait(page, "document.querySelector('#result1 [data-verdict]') && document.querySelector('#result1').innerText.includes('Best of 40')", 30000)

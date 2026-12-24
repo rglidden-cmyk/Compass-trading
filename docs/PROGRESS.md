@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (10:25 checkpoint): years, costs, and a form that listens
+
+- **Looked at:** what tear sheets from QuantConnect, wraquant and pyfolio show. Yearly returns are standard; none of the
+  pages found gave a break-even trading cost.
+- **Shipped:** the years behind the consistency score, and the break-even cost when the turnover is unknown (listed as
+  missing at 08:25).
+- **Bugs found by testing the new section with a real upload after a sample:** a sample's settings carried over to the next
+  file, and an unknown turnover was treated as zero (`null >= 0` is true), giving a cost table where costs did nothing.
+- **Lesson:** test Screening with sequences (sample, then file, then an edit), not one action on a fresh page.
+
 ## 2026-12-24 (09:25 checkpoint): why tiny chart labels were missed
 
 - **Why were labels too small?** Charts were scaled to fit. **Why?** Backtest measured its card with the padding included.

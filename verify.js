@@ -213,12 +213,24 @@ export function dataFlags(dates, r, opts = {}) {
  * turnoverPerYear: account traded per year (e.g. 5 = five times the account). bps: cost per side.
  */
 export function costSensitivity(r, ppy, turnoverPerYear, bpsList = [0, 5, 10, 20]) {
-  if (!(turnoverPerYear >= 0)) return null;
+  if (turnoverPerYear == null || !(turnoverPerYear >= 0)) return null; // unknown is not zero (null >= 0 is true)
   return bpsList.map((bps) => {
     const drag = (turnoverPerYear * bps) / 1e4 / ppy;
     const adj = r.map((x) => x - drag);
     return { bps, sharpe: sharpe(adj, ppy), annualReturn: mean(adj) * ppy };
   });
+}
+
+/**
+ * How much trading cost could the return take before it is gone? Works without knowing the turnover: for a few trading
+ * speeds (account traded per year) it gives the cost per side, in bps, that would erase the average yearly return.
+ * With the turnover given, `bps` is the figure for this strategy. null when there is no return to erase.
+ */
+export function costRoom(r, ppy, turnoverPerYear = null, speeds = [2, 12, 52, 252]) {
+  const annual = mean(r) * ppy;
+  if (!(annual > 0)) return null;
+  const at = (turnover) => (annual / turnover) * 1e4;
+  return { annualReturn: annual, bps: turnoverPerYear > 0 ? at(turnoverPerYear) : null, speeds: speeds.map((turnover) => ({ turnover, bps: at(turnover) })) };
 }
 
 /**
@@ -333,6 +345,7 @@ export function verify(input, meta = {}) {
       // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
       conditions: marketConditions(dates, r, parsed.benchmark?.r ?? null, ppy),
       concentration: concentration(r, ppy),
+      costRoom: costRoom(r, ppy, cleanMeta.turnoverPerYear),
       drawdowns: meta.batch ? null : drawdownRange(r),
       challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
       challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,

@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Screening: every year shown, honest costs, and settings that take effect
+
+- **Fixed:** a file checked after trying a sample was judged by the sample's name, versions tried and turnover. The form
+  now goes back to what it held before, keeping anything you changed yourself.
+- **Fixed:** without a turnover, the report showed a trading-cost table in which costs changed nothing. It now shows how
+  much cost per side would erase the return, for accounts traded twice a year up to every day.
+- **New:** changing a setting (versions tried, dates, turnover, challenge rules) checks the same returns again straight
+  away. Before, you had to choose the file a second time.
+- **New:** "Year by year" shows each calendar year against the benchmark, under the consistency score it explains.
+- With a turnover given, the cost table also says what cost would erase the whole return.
+
 ### Backtest: how fragile is this result?
 
 - Every run now ends with the two checks a Screening report has: what is left without the best 1, 5 and 10 days, and how
