@@ -129,7 +129,16 @@ export function parseReturnsCsv(text, opt = {}) {
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, raw: rows.map((r) => Number(String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').replace('%', ''))) }));
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.raw.length * 0.9);
-  if (!numeric.length) throw new Error('No numeric column found after the date column.');
+  if (!numeric.length) {
+    // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:
+    // say which column and where, so the fix is obvious.
+    const best = cols.map((c) => ({ c, ok: c.raw.filter(Number.isFinite).length })).sort((x, y) => y.ok - x.ok)[0];
+    if (best && best.ok >= best.c.raw.length * 0.5) {
+      const at = best.c.raw.findIndex((v) => !Number.isFinite(v)), j = cols.indexOf(best.c) + 1, cell = String(rows[at][j] ?? '').trim().slice(0, 20);
+      throw new Error(`Column "${best.c.name}" has ${best.c.raw.length - best.ok} of ${best.c.raw.length} values that are not numbers (first: row ${at + 2}, "${cell}"). Fix or remove those rows.`);
+    }
+    throw new Error('No numeric column found after the date column.');
+  }
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
   const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));

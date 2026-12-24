@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### A returns file with stray text now says which column and row
+
+- A strategy column that was mostly numbers but had a few entries like "n/a" or "Infinity" was rejected with "No numeric
+  column found", which sent people looking for a missing column. It now names the column, how many values are not numbers,
+  and the first bad row and cell. A unit test covers it; a file with nothing numeric keeps the old message.
+
 ### Finger-sized sliders and file buttons on phones
 
 - The landing page's three demo sliders were 23px tall and the Screening "choose a file" buttons 20px. On touch screens the

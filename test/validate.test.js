@@ -258,3 +258,10 @@ test('trade logs: detected, costs included, weekdays filled, returns compounded 
   const loss = 'Close Time,Profit\n2024-03-14,100\n2024-03-15,-900';
   assert.throws(() => tradesToReturnsCsv(loss, { accountSize: 500 }), /wiped out/);
 });
+
+test('parseReturnsCsv names a mostly-numeric column that has stray text, and the first bad row', () => {
+  const rows = Array.from({ length: 30 }, (_, i) => `2020-01-${String(i + 1).padStart(2, '0')},${i % 3 === 0 && i > 0 ? 'n/a' : 0.001 * ((i % 5) - 2)}`);
+  assert.throws(() => parseReturnsCsv(['date,ret', ...rows].join('\n')), /Column "ret" has 9 of 30 values that are not numbers \(first: row 5, "n\/a"\)/);
+  // Nothing numeric at all keeps the plain message.
+  assert.throws(() => parseReturnsCsv('date,ret\n2020-01-01,abc\n2020-01-02,def'), /No numeric column found/);
+});
