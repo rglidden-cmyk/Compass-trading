@@ -206,6 +206,25 @@ export function deflatedSharpe(r, trials = 1, srVar = null) {
 }
 
 /**
+ * How many versions could have been tried before luck explains the result? The number of tries is the one input only the
+ * owner knows, so this turns the question around: `convincing` is the largest count whose Deflated Sharpe is still at
+ * least 95%, `coinFlip` the largest still at 50% (0 = not even as the only try; `cap` = that many or more). null when
+ * the returns show no gain to explain.
+ */
+export function triesRoom(r, cap = 1e6) {
+  const at = (n) => deflatedSharpe(r, n).dsr, alone = at(1);
+  if (!(alone > 0.5)) return null;
+  const largest = (level) => {
+    if (alone < level) return 0;
+    if (at(cap) >= level) return cap;
+    let lo = 1, hi = cap; // the Deflated Sharpe only falls as the tries go up
+    while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (at(mid) >= level) lo = mid; else hi = mid; }
+    return lo;
+  };
+  return { alone, convincing: largest(0.95), coinFlip: largest(0.5), cap };
+}
+
+/**
  * Evidence classification (Part 20). Transparent rules, applied in order, on the out-of-sample segment:
  * - Insufficient Evidence: under 1 year out of sample.
  * - Underperforming: out-of-sample excess return below 0, or worse drawdown AND worse Sharpe than the benchmark.

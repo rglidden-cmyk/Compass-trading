@@ -8,7 +8,7 @@ import { parseReturnsCsv, periodicity } from '../validate.js';
 import { tidy } from './tidy.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
-import { concentrationHtml, drawdownHtml } from './robust.js';
+import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -235,6 +235,7 @@ function reportHtml(rep) {
     </div>
   </div>
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
+  ${s.tries && rep.verdict.key !== 'data' ? triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' }) : ''}
   <div class="cols">
     ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>

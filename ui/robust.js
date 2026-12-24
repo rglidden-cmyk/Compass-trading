@@ -24,3 +24,25 @@ export function drawdownHtml(d) {
     <dl><div><dt><i class="k-now"></i>As reported</dt><dd>${p(d.actual)}</dd></div><div><dt><i class="k-mid"></i>Middle replay</dt><dd>${p(d.median)}</dd></div><div><dt><i class="k-band"></i>9 in 10 replays</dt><dd>${p(d.low)} to ${p(d.high)}</dd></div></dl></div>
     <p class="muted small-note">${note} ${d.replays} replays of these returns in a different order, keeping streaks together. A shock that is not in the record cannot show up here.</p></div>`;
 }
+/**
+ * How many versions could have been tried before luck explains the result (triesRoom in stats.js): one scale from a single
+ * try upwards, split where luck becomes a real possibility and where luck alone would do as well. `tried` places the
+ * reader's own count on it; `of` says which returns were used.
+ */
+export function triesHtml(t, { tried = null, of = 'these returns' } = {}) {
+  const f = (n) => Math.round(n).toLocaleString('en-US'), v = (n) => `${f(n)} version${n === 1 ? '' : 's'}`;
+  const top = Math.min(t.cap, Math.max(1000, 10 ** Math.ceil(Math.log10(Math.max(t.coinFlip, tried || 1) * 1.5))));
+  const at = (n) => Math.min(100, Math.max(0, (Math.log10(Math.max(1, n)) / Math.log10(top)) * 100)), css = (n) => `${at(n).toFixed(1)}%`;
+  const a = t.convincing ? at(t.convincing + 1) : 0, b = at(t.coinFlip + 1), ticks = []; for (let n = 1; n <= top; n *= 10) ticks.push(n);
+  const endless = t.coinFlip >= t.cap;
+  const lead = t.convincing >= t.cap ? `Unlikely to be luck even after ${f(t.cap)} tries.` : t.convincing > 1 ? `Unlikely to be luck for up to <b>${v(t.convincing)}</b> tried.` : t.convincing ? 'Unlikely to be luck only if this was the <b>one version</b> you tried.' : 'It could be luck even as the only version ever tried.';
+  const luck = endless ? '' : ` From <b>${v(t.coinFlip + 1)}</b>, luck alone would do as well.`;
+  const zone = tried == null ? '' : tried <= t.convincing ? 'luck is unlikely' : tried <= t.coinFlip ? 'it could be luck' : 'luck does as well';
+  const mine = tried == null ? '' : `You entered ${f(tried)}: ${zone}. `;
+  return `<div class="costs tries"><h3>How many tries this can survive</h3><div class="tries-box">
+    <p class="tries-lead">${lead}${luck}</p>
+    <div class="tries-track" role="img" aria-label="Scale from 1 to ${f(top)} versions tried. ${`${lead}${luck}`.replace(/<[^>]+>/g, '')}${mine ? ` ${mine.trim()}` : ''}"><i class="z-ok" style="width:${a.toFixed(1)}%"></i><i class="z-mid" style="left:${a.toFixed(1)}%;width:${(b - a).toFixed(1)}%"></i><i class="z-luck" style="left:${b.toFixed(1)}%"></i>${tried == null ? '' : `<b style="left:${css(tried)}"></b>`}</div>
+    <div class="tries-ticks" aria-hidden="true">${ticks.map((n) => `<span style="left:${css(n)}">${n >= 1e6 ? '1m' : n >= 1000 ? `${n / 1000}k` : n}</span>`).join('')}</div>
+    <ul class="tries-key">${a > 0 ? '<li><i class="z-ok"></i>Unlikely to be luck</li>' : ''}${b > a ? '<li><i class="z-mid"></i>Could be luck</li>' : ''}${endless ? '' : '<li><i class="z-luck"></i>Luck does as well</li>'}${tried == null ? '' : '<li><b></b>What you entered</li>'}</ul></div>
+    <p class="muted small-note">${mine}Count every setting, rule and market you tested, including the ones you dropped. Versions that are nearly the same count for less. This is about luck only, not about beating a benchmark. Worked out from ${of}.</p></div>`;
+}

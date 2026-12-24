@@ -426,7 +426,7 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .tradenote { grid-column: 1 / -1; font-size: var(--fs-md); padding: 8px var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); margin: 0; }
 .parts td:nth-child(2) { width: 40%; }
 .conditions, .challenge, .costs { margin-top: var(--s5); }
-:is(.result, .costs) table + .small-note, .ddr-box + .small-note { margin-top: var(--s2); }
+:is(.result, .costs) table + .small-note, :is(.ddr-box, .tries-box) + .small-note { margin-top: var(--s2); }
 /* Year by year: one column per calendar year, drawn from a shared zero line; the thin line is the benchmark. */
 .yrs { margin-top: var(--s4); }
 .yrs ol { display: flex; margin: 0; padding: 20px 6px 8px; list-style: none; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); overflow-x: auto; }
@@ -2598,3 +2598,21 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .rep-read { margin-top: var(--s3); padding-left: var(--s4); border-left: 2px solid var(--line2); font-size: var(--fs-md); color: var(--text2); }
 .rep-read b { color: var(--text); font-weight: 500; }
 .rep-read ul { margin: var(--s1) 0 0; padding-left: 1.2em; }
+
+/* How many tries a result can survive: one scale, three stretches, and the reader's own count on it. */
+.tries-box { border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); padding: var(--s4); }
+.tries-lead { margin: 0 0 var(--s4); font: italic 400 clamp(1.125rem, 1rem + .6vw, 1.5rem) / 1.35 var(--serif); color: var(--text2); text-wrap: balance; }
+.tries-lead b { font-weight: 400; color: var(--text); }
+.tries-track { position: relative; height: 14px; margin-inline: 8px; }
+.tries-track i { position: absolute; top: 3px; height: 8px; }
+.tries :is(.z-ok) { background: var(--pos); } .tries .z-mid { background: var(--warn); } .tries .z-luck { background: var(--neg); }
+.tries-track .z-ok { left: 0; border-radius: 4px 0 0 4px; } .tries-track .z-luck { right: 0; border-radius: 0 4px 4px 0; }
+.tries-track b, .tries-key b { width: 14px; height: 14px; border-radius: 50%; background: var(--violet, #9FD7FF); box-shadow: 0 0 0 3px var(--surface); }
+.tries-track b { position: absolute; top: 0; margin-left: -7px; }
+.tries-ticks { position: relative; height: 18px; margin: 6px 8px 0; font: 400 var(--fs-xs) var(--mono); color: var(--muted); }
+.tries-ticks span { position: absolute; transform: translateX(-50%); }
+.tries-key { list-style: none; margin: var(--s3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); font-size: var(--fs-md); color: var(--text2); }
+.tries-key li { display: inline-flex; align-items: center; gap: var(--s2); }
+.tries-key i { width: 14px; height: 8px; border-radius: 2px; } .tries-key b { width: 12px; height: 12px; box-shadow: none; }
+@media print { .tries-track :is(i, b), .tries-key :is(i, b) { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+@media (forced-colors: active) { .tries-track :is(i, b), .tries-key :is(i, b) { forced-color-adjust: none; } }

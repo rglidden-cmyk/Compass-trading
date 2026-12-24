@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (17:25 checkpoint): how many tries a result survives
+
+- **Looked at:** writing on the Deflated Sharpe and open-source overfitting checkers, from search summaries. All need the
+  number of tries, and none found shows the count at which a result stops holding.
+- **Why is that a problem?** The number of tries decides the verdict, only the owner knows it, and the form starts at 1.
+- **Shipped:** `triesRoom` in `stats.js` turns the question around, using the same Deflated Sharpe as the verdict. It is on
+  Screening and Backtest. The verdict and score did not change.
+- **Wording:** "unlikely to be luck", not "convincing". A strategy can pass this and still trail its benchmark.
+
 ## 2026-12-24 (16:25 checkpoint): pasting, and dates written day first
 
 - **Looked at:** Sharpe calculators (EcoFinLearn, Quantzee, Tradelyser, IQ Calculators), from search summaries. They take a
