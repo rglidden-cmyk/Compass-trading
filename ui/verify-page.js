@@ -158,6 +158,14 @@ function conditionsHtml(c) {
     <tr><td>Turbulent periods</td><td class="n">Sharpe ${num(v.turbulent.sharpe)}</td><td></td></tr>` : ''}</table>
     ${note ? `<p class="muted small-note">${note}</p>` : ''}${!m ? '<p class="muted small-note">Add a benchmark column to see up- and down-market months.</p>' : ''}</div>`;
 }
+function concentrationHtml(c) {
+  const days = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'period' : 'periods'}`, sign = (x) => `${x > 0 ? '+' : ''}${pct(x)}`;
+  const note = c.toErase == null ? 'There is no overall gain here to take apart.'
+    : `Losing its best ${days(c.toErase)} of ${c.active.toLocaleString('en-US')} would erase the whole gain. Evenly spread returns with the same average and volatility would take about ${c.even.toLocaleString('en-US')}. ${c.concentrated ? '<strong>The profit leans on a few big wins:</strong> check what happened on those dates, and whether you would really have been in the trade.' : 'The profit is not unusually dependent on a few big wins.'}`;
+  return `<div class="costs conc"><h3>Without its best days</h3><table><thead><tr><th>Best periods removed</th><th class="n">Total return</th><th class="n">Sharpe</th></tr></thead>
+    <tbody>${c.rows.map((x) => `<tr><td>${x.drop ? `Best ${x.drop}` : 'None (as given)'}</td><td class="n">${sign(x.totalReturn)}</td><td class="n">${num(x.sharpe)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small-note">${note} Every record looks worse without its best days, so this does not change the score.</p></div>`;
+}
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
   const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
@@ -214,6 +222,7 @@ function reportHtml(rep) {
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
   </div>
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
+  ${s.concentration ? concentrationHtml(s.concentration) : ''}
   ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table></div>` : ''}
   <div class="actions">
@@ -259,7 +268,8 @@ function markdown(rep) {
   return [`# Compass Verify: ${m.name}`, '', `**${rep.verdict.label}**, skill score **${rep.score.score}/100** (report \`${rep.id}\`, ${rep.engine})`, '',
     `${m.from} → ${m.to}, ${m.returns} ${m.frequency} returns, ${m.trials} versions tried, holdout from ${m.holdoutStart}${m.holdoutDeclared ? '' : ' (not declared)'}.`, '',
     '## Why', ...rep.reasons.map((x) => `- ${x}`), '', '## Flags', ...(rep.flags.length ? rep.flags.map((f) => `- ${f.level}: ${f.text}`) : ['- none']), '',
-    '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`, '',
+    '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`,
+    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []), '',
     '## To make it more convincing', ...rep.improve.map((x) => `- ${x}`), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
 /**

@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, normInv } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -89,6 +89,36 @@ export function marketConditions(dates, r, b, ppy = 252) {
     out.volatility = { source: src === b ? 'benchmark' : 'strategy', calm: { n: calm.length, sharpe: sh(calm) }, turbulent: { n: wild.length, sharpe: sh(wild) } };
   }
   return out;
+}
+
+/**
+ * Does the profit rest on a handful of days? Drops the best 1, 5 and 10 active periods (counts them as flat) and
+ * reports what is left, plus how many of the best periods it takes to erase the whole gain.
+ * Every record looks worse without its best days, so each count is compared with `even`: the count for evenly spread
+ * (normal) returns with the same number of active periods, average and volatility. Well below that means the profit
+ * leans on rare big wins. Descriptive only: no verdict or score depends on it.
+ */
+export function concentration(r, ppy = 252) {
+  const active = r.filter((x) => x !== 0);
+  if (active.length < 100 || r.some((x) => x <= -1)) return null;
+  const count = (xs) => { // best periods needed to erase the compounded gain; null when there is no gain
+    const logs = xs.map((x) => Math.log1p(x)).sort((a, b) => b - a);
+    let left = logs.reduce((a, x) => a + x, 0), k = 0;
+    if (left <= 0) return null;
+    while (left > 0 && k < logs.length) left -= logs[k++];
+    return k;
+  };
+  const order = r.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const total = (xs) => xs.reduce((a, x) => a * (1 + x), 1) - 1;
+  const rows = [0, 1, 5, 10].map((drop) => {
+    const cut = new Set(order.slice(0, drop).map((o) => o[1]));
+    const xs = r.map((x, i) => (cut.has(i) ? 0 : x)), s = sd(xs);
+    return { drop, totalReturn: total(xs), sharpe: s > 0 ? (mean(xs) / s) * Math.sqrt(ppy) : null };
+  });
+  const m = mean(active), s = sd(active), n = active.length;
+  const toErase = count(r);
+  const even = toErase == null ? null : count(active.map((_, i) => Math.max(-0.99, m + s * normInv((i + 0.5) / n))));
+  return { active: n, rows, toErase, even, concentrated: toErase != null && even != null && toErase < 0.6 * even };
 }
 
 /** Challenge rules from user input, clamped to sane ranges (fractions, not percent). */
@@ -302,6 +332,7 @@ export function verify(input, meta = {}) {
       minTrackYears: rep.sufficiency.minTrackYears,
       // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
       conditions: marketConditions(dates, r, parsed.benchmark?.r ?? null, ppy),
+      concentration: concentration(r, ppy),
       challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
       challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),
