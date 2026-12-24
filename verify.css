@@ -2445,7 +2445,7 @@ select { text-overflow: ellipsis; }
    AREA: Evidence/Report/legal
    Plain-words guide on Evidence; wide tables get a keyboard focus ring and a fade on the edge that has more to scroll to.
    ====================================================================== */
-.rd-gloss#evGloss { margin: 18px 0 0; background: var(--surface, transparent); }
+.rd-gloss#evGloss { margin: 18px 0 var(--s4); background: var(--surface, transparent); }
 .rd-gloss#evGloss dd { color: var(--text2); }
 #sections .tablewrap.scrolls { background: linear-gradient(90deg, var(--surface) 30%, transparent) left / 28px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, transparent) right / 28px 100% no-repeat local, linear-gradient(90deg, rgba(0,0,0,.45), transparent) left / 14px 100% no-repeat scroll, linear-gradient(270deg, rgba(0,0,0,.45), transparent) right / 14px 100% no-repeat scroll, var(--surface); }
 #sections .tablewrap:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -2499,4 +2499,62 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media (pointer: fine) {
   :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a, a.brand) { position: relative; }
   :is(.mx-link, .mx-legal a, .mx-mail a, .ev-go a, a.brand)::after { content: ""; position: absolute; inset: -5px -4px; }
+}
+
+/* Results tables in a narrow card: the name takes a line of its own and its figures sit under it, so every column stays in
+   view. They used to run off the edge, and the ones out of sight were the worst drawdown and the verdict.
+   The parts carry table roles (tableRoles in ui/render.js), so a screen reader still reads rows and headings.
+   --fit gives each figure the room its heading and its widest value need. */
+.fit-b { container-type: inline-size; }
+.fit { --fit: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); }
+#ccTable { --fit: minmax(0, .8fr) minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, .65fr); }
+#scTable { --fit: minmax(0, .9fr) minmax(0, .85fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1.1fr); }
+#paperTable { --fit: minmax(0, 1.25fr) minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, .8fr); }
+@container (max-width: 460px) {
+  .fit:not(.wide), .fit:not(.wide) :is(thead, tbody, tfoot) { display: block; }
+  .fit:not(.wide) tr { display: grid; grid-template-columns: var(--fit); gap: 3px 4px; align-items: center; padding: 9px var(--s3); border-bottom: 1px solid var(--grid); }
+  .fit:not(.wide) tbody:last-child tr:last-child, .fit:not(.wide) tfoot tr:last-child { border-bottom: 0; }
+  .fit:not(.wide) tr.me { background: rgba(159, 215, 255, .07); box-shadow: 2px 0 0 var(--blue) inset; }
+  #main .fit:not(.wide) :is(th, td) { position: static; height: auto; min-width: 0 !important; padding: 0; border: 0; background: none; box-shadow: none; white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.35; }
+  #main .fit:not(.wide) :is(.n, .mono) { font-size: var(--fs-sm); letter-spacing: 0; }
+  #main .fit:not(.wide) thead th { font: 500 var(--fs-xs) / 1.25 var(--sans); letter-spacing: 0; text-transform: none; align-self: start; }
+  #main .fit:not(.wide) tr > :first-child { grid-column: 1 / -1; }
+}
+@container (max-width: 700px) {
+  .fit-6, .fit-6 :is(thead, tbody, tfoot) { display: block; }
+  .fit-6 tr { display: grid; grid-template-columns: var(--fit); gap: 3px 4px; align-items: center; padding: 9px var(--s3); border-bottom: 1px solid var(--grid); }
+  .fit-6 tbody:last-child tr:last-child, .fit-6 tfoot tr:last-child { border-bottom: 0; }
+  .fit-6 tr.me { background: rgba(159, 215, 255, .07); box-shadow: 2px 0 0 var(--blue) inset; }
+  #main .fit-6 :is(th, td) { position: static; height: auto; min-width: 0 !important; padding: 0; border: 0; background: none; box-shadow: none; white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.35; }
+  #main .fit-6 :is(.n, .mono) { font-size: var(--fs-sm); letter-spacing: 0; }
+  #main .fit-6 thead th { font: 500 var(--fs-xs) / 1.25 var(--sans); letter-spacing: 0; text-transform: none; align-self: start; }
+  #main .fit-6 tr > :first-child { grid-column: 1 / -1; }
+  /* The verdict shares the first line with the name. */
+  #main #ccTable tr > :first-child { grid-area: 1 / 1 / 2 / span 3; }
+  #main #ccTable tr > :last-child { grid-area: 1 / 4 / 2 / -1; justify-self: end; text-align: right; }
+}
+@container (max-width: 860px) {
+  #paperTable, #paperTable :is(thead, tbody, tfoot) { display: block; }
+  #paperTable tr { display: grid; grid-template-columns: var(--fit); gap: 3px 4px; align-items: center; padding: 9px var(--s3); border-bottom: 1px solid var(--grid); }
+  #paperTable tbody:last-child tr:last-child, #paperTable tfoot tr:last-child { border-bottom: 0; }
+  #paperTable tr.me { background: rgba(159, 215, 255, .07); box-shadow: 2px 0 0 var(--blue) inset; }
+  #main #paperTable :is(th, td) { position: static; height: auto; min-width: 0 !important; padding: 0; border: 0; background: none; box-shadow: none; white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.35; }
+  #main #paperTable :is(.n, .mono) { font-size: var(--fs-sm); letter-spacing: 0; }
+  #main #paperTable thead th { font: 500 var(--fs-xs) / 1.25 var(--sans); letter-spacing: 0; text-transform: none; align-self: start; }
+  #main #paperTable tr > :first-child { grid-column: 1 / -1; }
+  #main #paperTable tr > :first-child { grid-area: 1 / 1 / 2 / span 2; }
+  #main #paperTable tr > :last-child { grid-area: 1 / 3 / 2 / -1; justify-self: end; text-align: right; }
+  #main #paperTable tr > :nth-child(2) { grid-column: 1 / -1; }
+  /* The link answers a tap anywhere beside the name, as in the wide table. */
+  #main #paperTable td:first-child { position: relative; align-self: stretch; display: flex; align-items: center; }
+  #main #paperTable td:first-child > a::after { inset: -9px 0 -3px; }
+}
+/* Where six figures do not fit on one line (sooner under the longer headings of the shortcuts table), three to a line. */
+@container (max-width: 460px) {
+  #scTable tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #main #scTable :is(th, td).n { grid-column: span 2; }
+}
+@container (max-width: 330px) {
+  #ccTable tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #main #ccTable :is(th, td).n { grid-column: span 2; }
 }

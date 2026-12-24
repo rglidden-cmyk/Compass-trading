@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (14:25 checkpoint): Evidence tables on phones
+
+- **Looked at:** guidance on responsive tables (Smashing, Lullabot, Accessibility Developer Guide), from search summaries.
+  Sideways scrolling is acceptable for data tables, but it hides columns, and changing a table's layout needs ARIA roles.
+- **Why change tables that could scroll?** The hidden columns were the unfavourable ones. On a phone the page showed each
+  Sharpe ratio and hid "Likely overfit".
+- **Correction:** the 12:25 entry says one Evidence table scrolls at 430px. At 390px it was all five.
+- **Reuse:** give a table the class `fit` inside a `.fit-b` box, pass its markup through `tableRoles` (`ui/render.js`), and
+  set its column widths with `--fit`. The test covers ten widths from 320 to 1024px.
+
 ## 2026-12-24 (13:25 checkpoint): what each version changes
 
 - **Looked at:** comparison-table research (Baymard, NN/G), from search summaries. Baymard advises removing identical rows,

@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Evidence: every column in view on a phone
+
+- **Fixed:** on phones, all five results tables on Evidence ran off the edge. The worst drawdown, the luck-adjusted Sharpe
+  and the "Likely overfit" verdict were the parts out of sight. Each version's name now has a line of its own with its
+  figures under it, and the verdict beside it. The same tables on the Strategies page change with it.
+- **Fixed:** the paper record's table was also cut off on tablets.
+- Screen readers still read these tables' rows and headings in the narrow layout, and the holdout and backcast tables now
+  have names.
+- In the paper record's table, "Observations" now reads "Days booked".
+- The plain-words guide no longer touches the timeline card below it.
+
 ### Strategies: settings in plain words
 
 - **Fixed:** the Settings tab showed code names and raw values, and never showed what the champion does. It now lists what
