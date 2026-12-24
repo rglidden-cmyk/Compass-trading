@@ -40,6 +40,14 @@
       </div>
       <div class="legend" aria-label="Legend"><span><span class="era hist">Historical</span> backtest, judged once</span><span><span class="era fwd">Forward</span> live paper record</span></div>
     </div>
+    <div class="card" id="evAns"><div class="card-h"><h2>What the tests found</h2><div class="tools"><span class="small-note">Short answers first</span></div></div><ol>
+      <li data-test="holdout"><h3><a href="#holdout"><span class="sr">Holdout: </span>Did it work on dates it had never seen?</a></h3><p>&nbsp;</p><span class="badge">…</span></li>
+      <li data-test="backcast"><h3><a href="#backcast"><span class="sr">Backcast: </span>Would it have coped with 2000 and 2008?</a></h3><p>&nbsp;</p><span class="badge">…</span></li>
+      <li data-test="crosscheck"><h3><a href="#crosscheck"><span class="sr">Cross-market: </span>Does it work on other funds?</a></h3><p>&nbsp;</p><span class="badge">…</span></li>
+      <li data-test="zoo"><h3><a href="#zoo"><span class="sr">Strategy zoo: </span>Do textbook rules do any better?</a></h3><p>&nbsp;</p><span class="badge">…</span></li>
+      <li data-test="shortcuts"><h3><a href="#shortcuts"><span class="sr">Shortcuts: </span>Does the backtest flatter itself?</a></h3><p>&nbsp;</p><span class="badge">…</span></li>
+      <li data-test="paper"><h3><a href="#paper"><span class="sr">Paper record: </span>Is it working now, day by day?</a></h3><p>&nbsp;</p><span class="badge">…</span></li>
+    </ol></div>
     <details class="rd-gloss" id="evGloss"><summary>New to these terms? Plain-words guide</summary><dl>
       <dt>Sharpe ratio</dt><dd>Return earned for each unit of ups and downs taken. Higher is better, but one number never proves skill.</dd>
       <dt>Worst drawdown</dt><dd>The biggest fall from a high point to a later low. A 10% drawdown means a $100 account dropped to $90 at its worst.</dd>

@@ -1547,6 +1547,22 @@ with sync_playwright() as p:
           return !(named && ['img', 'group', 'figure'].includes(s.getAttribute('role')) || named && s.tagName === 'svg'); }).map((s) => s.tagName + ' ' + (s.closest('.card, section')?.querySelector('h2, h3')?.textContent || '').trim().slice(0, 30))""")
         assert not bare, f"{u}: unnamed, unhidden graphics: {bare}"
     gc2.close()
+    # Evidence opens with a short answer for each test, taken from the same records as the sections, and linked to them.
+    for w in (1280, 768, 390, 320):
+        ac = b.new_context(viewport={"width": w, "height": 900}); ap = ac.new_page(); ap.on("pageerror", lambda e: errors.append(str(e)))
+        ap.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(ap, "window.__pageReady === true")
+        got = ap.evaluate("""[...document.querySelectorAll('#evAns li')].map((li) => { const p = li.querySelector('p'), s = getComputedStyle(p); return { id: li.dataset.test, text: p.textContent, tag: li.querySelector('.badge').textContent, lines: Math.round(p.scrollHeight / parseFloat(s.lineHeight)), wide: li.scrollWidth > li.clientWidth + 1, section: !!document.getElementById(li.dataset.test) }; })""")
+        assert [g["id"] for g in got] == ["holdout", "backcast", "crosscheck", "zoo", "shortcuts", "paper"] and all(g["section"] for g in got), got
+        assert all(len(g["text"]) > 20 and g["tag"] != "…" and "could not" not in g["text"] and "—" not in g["text"] and not g["wide"] for g in got), got
+        assert all(g["lines"] <= (3 if w <= 360 else 2) for g in got), f"an answer needs more lines than are held for it at {w}px: {got}"
+        if w in (1280, 390): ap.locator("#evAns").screenshot(path=f"{OUT}/evidence_answers_{w}.png")
+        if w == 390:
+            ap.click("#evAns li[data-test='zoo'] a"); wait(ap, "location.hash === '#zoo'")
+        ac.close()
+    ac = b.new_context(viewport={"width": 390, "height": 900}); ap = ac.new_page(); ap.route("**/research/zoo.json", lambda r: r.abort())
+    ap.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(ap, "window.__pageReady === true")
+    assert ap.inner_text("#evAns li[data-test='zoo'] p") == "This result could not be loaded." and ap.get_attribute("#evAns li[data-test='zoo'] a", "href") is None, "a missing record is said, with no dead link"
+    ac.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
     for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []

@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (22:25 checkpoint): Evidence starts with the answers
+
+- **Looked at:** Nielsen Norman Group on long pages, from search summaries. On phones many people stop before the end, so
+  give an overview with links first.
+- **Why was Evidence hard to use?** It is about 15 phone screens, and each result sat inside its own section. No place said
+  what they add up to. Now `answers()` in `ui/evidence.js` writes one line and one word per test from the same records.
+- **Layout:** lines are held in `#evAns` for the text, so nothing moves when it loads. A longer answer needs a check at 320px.
+- **Left:** the page is still long. Its two biggest phone sections are Cross-market and Paper record, about 2,900px each.
+
 ## 2026-12-24 (21:25 checkpoint): blank cells
 
 - **Looked at:** how others treat missing returns, from search summaries. One blog says QuantStats fills them with 0; not
