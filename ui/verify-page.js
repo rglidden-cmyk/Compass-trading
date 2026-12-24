@@ -143,6 +143,23 @@ function fillMetaForm(m) {
   form.name.value = m.name || ''; form.trials.value = m.trials || 1; form.holdoutStart.value = m.holdoutStart || '';
   form.turnoverPerYear.value = m.turnoverPerYear ?? ''; form.live.checked = !!m.live;
 }
+// A sample fills the form with its own settings. What the form held before is kept, so that checking a real file next
+// does not judge it by the sample's name, versions tried and turnover. Fields the reader has changed since stay.
+let sampleForm = null; // { field: { sample, own } }
+const formValues = () => Object.fromEntries([...$('#metaForm').elements].filter((e) => e.name).map((e) => [e.name, e.type === 'checkbox' ? e.checked : e.value]));
+function fillFromSample(meta) {
+  dropSample();
+  const own = formValues(); fillMetaForm(meta); const now = formValues();
+  sampleForm = Object.fromEntries(Object.keys(own).filter((k) => own[k] !== now[k]).map((k) => [k, { sample: now[k], own: own[k] }]));
+}
+function dropSample() {
+  const form = $('#metaForm');
+  for (const [k, v] of Object.entries(sampleForm || {})) {
+    const el = form.elements[k];
+    if (el.type === 'checkbox') { if (el.checked === v.sample) el.checked = v.own; } else if (el.value === v.sample) el.value = v.own;
+  }
+  sampleForm = null;
+}
 function conditionsHtml(c) {
   const p = (x) => (x == null ? '–' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`), m = c.months, v = c.volatility;
   let note = '';
@@ -158,6 +175,29 @@ function conditionsHtml(c) {
     ${v ? `<tr><td>Calm periods (${v.source} volatility below median)</td><td class="n">Sharpe ${num(v.calm.sharpe)}</td><td></td></tr>
     <tr><td>Turbulent periods</td><td class="n">Sharpe ${num(v.turbulent.sharpe)}</td><td></td></tr>` : ''}</table>
     ${note ? `<p class="muted small-note">${note}</p>` : ''}${!m ? '<p class="muted small-note">Add a benchmark column to see up- and down-market months.</p>' : ''}</div>`;
+}
+/** Each calendar year against the benchmark, as columns: what "Consistency across years" in the score is made of. */
+function yearsHtml(years, benchmark) {
+  if (!(years?.length >= 2)) return '';
+  const vals = years.flatMap((y) => [y.ret, y.bench]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), H = 84, span = hi - lo || 1;
+  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(0)}%`, vs = benchmark ? 'the benchmark' : 'zero';
+  const done = years.filter((y) => y.complete), won = done.filter((y) => y.ret > y.bench).length, part = years.length - done.length;
+  return `<div class="yrs"><h3>Year by year</h3><ol style="--h:${H}px">${years.map((y) => {
+    const up = y.ret >= 0, h = Math.max(1, Math.abs(px(y.ret))), end = up ? zero - h : zero + h, bm = zero - px(y.bench);
+    // The figure sits past the bar's end; when the benchmark line would cross it there, it moves past the line too.
+    const near = benchmark && (up ? bm > end - 21 && bm < end : bm < end + 21 && bm > end), at = near ? bm : end;
+    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${y.ret > y.bench ? 'ahead' : 'behind'}.</span>
+      <span class="y-plot" aria-hidden="true"><i class="y-bar" style="top:${(up ? zero - h : zero).toFixed(1)}px;height:${h.toFixed(1)}px"></i><i class="y-zero" style="top:${zero.toFixed(1)}px"></i>${benchmark ? `<i class="y-bm" style="top:${bm.toFixed(1)}px"></i>` : ''}<b style="top:${(up ? at - 18 : at + 3).toFixed(1)}px">${s(y.ret)}</b></span>
+      <span class="y-yr" aria-hidden="true">${esc(y.year)}${y.complete ? '' : '*'}</span></li>`; }).join('')}</ol>
+    <p class="muted small-note">${done.length ? `Ahead of ${vs} in <strong>${won} of ${done.length}</strong> complete years. ` : ''}Blue years were ahead, grey years were not.${benchmark ? ' The line across each year is the benchmark.' : ''}${part ? ' * Part of a year: not counted.' : ''}</p></div>`;
+}
+/** Shown when the turnover is unknown: the cost per side that would erase the return, at a few trading speeds. */
+function costRoomHtml(c) {
+  const name = { 2: 'Twice a year', 12: 'Once a month', 52: 'Once a week', 252: 'Every day' };
+  const bps = (x) => (x >= 1000 ? 'over 1,000 bps' : `${x >= 10 ? Math.round(x) : x.toFixed(1)} bps`);
+  return `<div class="costs room"><h3>How much trading cost it could take</h3><table><thead><tr><th>Whole account traded</th><th class="n">Cost per side that erases the return</th></tr></thead>
+    <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
@@ -212,13 +252,14 @@ function reportHtml(rep) {
       ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}
     </tbody></table></div>
     <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
-      ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table></div>
+      ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>
+      ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
   <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.concentration ? concentrationHtml(s.concentration, 'Every record looks worse without its best days, so this does not change the score.') : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
-  ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom ? costRoomHtml(s.costRoom) : ''}
   </div>
   ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
   <div class="actions">
@@ -265,6 +306,7 @@ function markdown(rep) {
     `${m.from} → ${m.to}, ${m.returns} ${m.frequency} returns, ${m.trials} versions tried, holdout from ${m.holdoutStart}${m.holdoutDeclared ? '' : ' (not declared)'}.`, '',
     '## Why', ...rep.reasons.map((x) => `- ${x}`), '', '## Flags', ...(rep.flags.length ? rep.flags.map((f) => `- ${f.level}: ${f.text}`) : ['- none']), '',
     '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`,
+    ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
     ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []),
     ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
     '## To make it more convincing', ...rep.improve.map((x) => `- ${x}`), '', `_${rep.disclaimer}_`, ''].join('\n');
@@ -352,20 +394,20 @@ function drawGrowth(out, dates, r, b, holdout) {
   }, 150); };
   window.addEventListener('resize', growthResize);
 }
-async function check(input, meta, source) {
+async function check(input, meta, source, { stay = false } = {}) {
   const out = $('#result1');
-  out.innerHTML = '<p class="muted">Checking…</p>';
+  if (!stay) out.innerHTML = '<p class="muted">Checking…</p>';
   try {
     const rep = await run({ type: 'verify', input, meta });
     let returns = null, bench = null;
     let dates = null;
     try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
-    last = { input, meta, report: rep, returns };
+    last = { input, meta, source, report: rep, returns };
     out.innerHTML = reportHtml(rep);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     reveal(out);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
-    out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    if (!stay) out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
     out.innerHTML = `<div class="flag">Could not check this file: ${esc(e.message)}</div>`;
   }
@@ -582,13 +624,19 @@ function init() {
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
     const { text: csv, error } = await readText(files[0]);
     if (error) { last = null; return unreadable($('#result1'), error); }
+    dropSample();
     const meta = { ...readMetaForm(), name: readMetaForm().name || files[0].name.replace(/\.(csv|txt)$/i, '') };
     check({ csv }, meta, 'file');
   });
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
-    const s = sampleCsv(b.dataset.sample); fillMetaForm(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
+    const s = sampleCsv(b.dataset.sample); fillFromSample(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
+  // Changing a setting checks the same returns again, in place: no need to choose the file a second time.
+  $('#metaForm').addEventListener('change', () => {
+    if (!last || !$('#metaForm').checkValidity()) return;
+    const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
+  });
   $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
     const { items, skipped } = await filesToItems(files), out = $('#result2');

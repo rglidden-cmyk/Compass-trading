@@ -76,6 +76,12 @@ the range that holds 9 in 10 replays, beside the reported one. It needs at least
 It assumes the future resembles the record, so a shock that is not in the record cannot appear. It changes no verdict and
 no score. The shallow-drawdown check below is separate: it shuffles single periods and can raise a flag.
 
+## How much trading cost it could take
+
+Break-even cost per side = average yearly return ÷ turnover per year. With the turnover given, the report adds this figure
+to its cost table. Without it, the report shows the figure for four trading speeds (2×, 12×, 52× and 252× the account a
+year). It changes no verdict and no score.
+
 ## Shallow-drawdown check
 
 The same returns are shuffled 200 times (fixed seed) and the worst drawdown of each shuffle is measured. If the real path's worst drawdown is smaller than in 99% of shuffles, a warning (`drawdown-shallow`) is raised: real records rarely look that smooth, and it can mean smoothed prices, hidden losses or a path chosen after the fact. Needs at least 250 returns.
