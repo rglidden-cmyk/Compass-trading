@@ -1874,6 +1874,8 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; text-shadow: none !important; }
   .card, .metric, .result > *, table, figure { box-shadow: none !important; break-inside: avoid; }
   input, select, textarea { background: #fff !important; color: var(--text) !important; }
+  /* Headings and bold labels that are written as plain white for the dark page would print invisibly. */
+  .glance b, .ce-steps b, .cert-empty h1, .bt-empty-in strong, .nf-h { color: var(--text) !important; }
   a { color: var(--text); }
   /* Pale tints read on the dark page but vanish on white paper (a printed certificate's "Likely overfit" was about
      1.9:1): on paper the verdict words, badges and pills use the darker status colours. */

@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-24
 
+### Privacy, Terms and empty-certificate pages print legibly
+
+- Bold labels on the at-a-glance grids of Privacy and Terms, and the heading and steps of the empty certificate page, were
+  written as plain white for the dark page and printed invisibly. In print they now use the dark text colour. A browser
+  test checks each one.
+
 ### The landing page now prints
 
 - Printed or saved as PDF, the dark landing page came out as pale words on white paper, with its not-yet-scrolled blocks
