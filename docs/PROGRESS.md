@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-24 (hourly checkpoints): empty data, print, touch, clearer errors
+
+- Shipped (PRs 63 to 67): empty research JSON no longer crashes the landing page or Evidence; the landing page, Privacy,
+  Terms and the empty certificate page print legibly; the landing demo sliders and Screening file buttons are
+  finger-sized on touch screens; a returns file with stray text now names the column and row.
+- Audited with nothing left to fix, so later runs need not repeat them: reflow at 320px and 280px (no sideways scroll),
+  200% text size at 390px, console errors and failed requests on every page, palette focus return on Escape, odd
+  uploads to Screening (empty, header only, one column, text, all non-numeric, duplicate dates, Infinity), extreme
+  Backtest inputs, print layout of Overview, Strategies, Backtest and Evidence, head metadata and sitemap coverage.
+- Still open, and still needing the owner: the three items listed under 2026-12-23 below.
+
 ## 2026-12-23 (hourly checkpoints): backtest announcements, and what is waiting on the owner
 
 - Backtest now announces run start, finish and failure through a hidden `role="status"` line (PR 54). Metadata,
