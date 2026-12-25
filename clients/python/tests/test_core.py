@@ -1,4 +1,5 @@
-import numpy as np, pandas as pd
+import json, pathlib, shutil, subprocess
+import numpy as np, pandas as pd, pytest
 from compass_verify import verify, verify_batch, pbo, skill_score, deflated_sharpe
 
 idx = pd.bdate_range("2012-01-02", periods=2520)
@@ -61,3 +62,42 @@ def test_missing_returns_are_flagged_not_dropped_in_silence():
     assert not [f for f in verify(late)["flags"] if f["id"] == "blanks"]
     assert list(verify_batch(pd.DataFrame({"hidden": hidden, "whole": r}))["strategy"])[-1] == "hidden"
     assert verify(hidden, api_url="http://127.0.0.1:9")["verdict"]["key"] == "data" # refused before anything is sent
+
+
+def test_blank_benchmark_dates_are_not_read_as_flat():
+    r = pd.Series(0.0004 + 0.01 * np.random.default_rng(11).standard_normal(len(idx)), index=idx)
+    holes = bench.copy(); holes.iloc[100:160] = np.nan
+    rep = verify(r, benchmark=holes)
+    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
+
+
+def test_duplicated_dates_are_refused():
+    r = pd.Series(0.01 * np.random.default_rng(12).standard_normal(100), index=idx[:100])
+    for bad in (pd.concat([r, r.iloc[:1]]), r.iloc[::-1]):
+        rep = verify(bad)
+        assert not rep["ok"] and rep["reasons"][0].startswith("Dates must increase")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
+    cases = []
+    for k in range(12):
+        g = np.random.default_rng(100 + k)
+        freq, ppy, n = [("B", 252, 900), ("W-FRI", 52, 300), ("MS", 12, 120)][k % 3]
+        d = pd.date_range("2012-01-02", periods=n, freq=freq)
+        r = [0, 1, 2, 6][k % 4] * 0.15 / ppy + 0.15 / ppy ** 0.5 * g.standard_normal(n)
+        b = 0.05 / ppy + 0.15 / ppy ** 0.5 * g.standard_normal(n) * (100 if k == 7 else 1)
+        keep = np.ones(n, bool)
+        if k % 5 == 3: keep[g.choice(np.arange(1, n - 1), n // 20, replace=False)] = False
+        cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(b[keep], index=d[keep]), [1, 5, 40][k % 3]))
+    engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
+    js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
+          "console.log(JSON.stringify(JSON.parse(t).map((c)=>verify(c,{trials:c.trials})))))") % json.dumps(engine.as_uri())
+    body = [{"dates": [str(x.date()) for x in r.index], "returns": r.tolist(), "benchmark": b.tolist(), "trials": t} for r, b, t in cases]
+    out = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(body), capture_output=True, text=True, check=True).stdout)
+    for (r, b, t), theirs in zip(cases, out):
+        mine = verify(r, trials=t, benchmark=b)
+        assert mine["verdict"]["key"] == theirs["verdict"]["key"]
+        assert mine["score"]["score"] == theirs["score"]["score"]
+        assert [(f["id"], f["level"]) for f in mine["flags"]] == [(f["id"], f["level"]) for f in theirs["flags"]]
+        assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]

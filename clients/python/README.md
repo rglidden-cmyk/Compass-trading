@@ -13,8 +13,8 @@ Command line: `python -m compass_verify returns.csv --trials 12 --holdout 2024-0
 Batch: `verify_batch(df_with_one_column_per_strategy, trials=10)` returns a ranked pandas table with pass/fail reasons.
 
 Local mode uses the same formulas as the Compass engine (Sharpe, PSR, Deflated Sharpe, PBO, data flags, skill
-score, verdict order). Two simplifications: the excess-return interval uses a normal approximation instead of the
-block bootstrap, and White's Reality Check is not included. Set `COMPASS_VERIFY_URL` (and `COMPASS_VERIFY_KEY`) to
+score, verdict order, next steps) and the same seeded block bootstrap. Not included: White's Reality Check and the cost,
+challenge and drawdown tables. Dates must run oldest first, and a blank strategy or benchmark value is never read as 0%. Set `COMPASS_VERIFY_URL` (and `COMPASS_VERIFY_KEY`) to
 get the full report and a signed badge token from a Compass server instead.
 
 Compass verifies the returns it is given; it cannot see code. Past results do not predict future results.
