@@ -1904,7 +1904,8 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .tl-chart > .skel { height: 158px; }
 #timeline .tl-key { display: none; }
 @container tl (width < 608px) { .tl-chart > .skel { height: 192px; } #timeline .tl-key { display: flex; } }
-@media (max-width: 53.75em) { #stratList:empty { min-height: 127px; } }
+@media (max-width: 53.75em) { #stratList:empty { min-height: 130px; } }
+@media (max-width: 21.5em) { #stratList:empty { min-height: 145px; } }
 /* On a computer the loaded list fills its card up to its own height (the 24 rows take 2,186px), so hold that height while
    it loads, with faint rows. Before, the empty card left the footer in view on tall screens until the list pushed it away. */
 @media (min-width: 53.8125em) {
@@ -2577,12 +2578,33 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .st-l .neg .st-k { color: var(--neg); } .st-l .neg .st-k::before { background: var(--neg); }
 @media (max-width: 68.75em) { .stand { grid-template-columns: minmax(0, 1fr); } .st-l { border-top: 1px solid var(--line); } .st-l li:first-child { border-left: 0; } }
 @media (max-width: 47.5em) { .st-l { grid-template-columns: minmax(0, 1fr); } .st-l li { border-left: 0; padding: var(--s4); } .st-l li + li { border-top: 1px solid var(--line); } .st-lead { padding: var(--s4); } }
+/* Strategies: each version's page opens with whether it works; then the plain steps, beside the written rules. */
+.vstand { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r3); background: linear-gradient(120deg, rgba(159, 215, 255, .09), transparent 42%), var(--surface); }
+.vstand h3 { margin: 0; font: 600 var(--fs-xs) var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.vstand p { margin: 4px 0 0; max-width: 78ch; color: var(--text2); font-size: var(--fs-md); line-height: 1.55; }
+.vstand .vd-t { font: italic 400 1.625rem/1.2 var(--serif); color: var(--text); }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--s4); align-items: start; }
+.how[hidden] { display: none; }
+.how .card > .ev-fold { width: calc(100% - 24px); margin-inline: 12px; }
+/* Overview on a phone: the button under the figures and under the funds held (the fold itself is with Evidence's). */
+#perfSec > .ev-fold { margin-bottom: 0; }
+
 /* Its room is held until the records arrive (heights measured at each width), so nothing under it moves. */
 .stand:empty { min-height: 210px; }
-@media (min-width: 87.5em) { .stand:empty { min-height: 189px; } }
-@media (max-width: 68.75em) { .stand:empty { min-height: 344px; } }
-@media (max-width: 47.5em) { .stand:empty { min-height: 600px; } }
-@media (max-width: 26.25em) { .stand:empty { min-height: 661px; } }
+@media (min-width: 90.625em) { .stand:empty { min-height: 189px; } }
+@media (max-width: 70em) { .stand:empty { min-height: 230px; } }
+@media (max-width: 68.75em) { .stand:empty { min-height: 345px; } }
+@media (max-width: 64em) { .stand:empty { min-height: 363px; } }
+@media (max-width: 50em) { .stand:empty { min-height: 380px; } }
+@media (max-width: 47.5em) { .stand:empty { min-height: 584px; } }
+@media (max-width: 43.75em) { .stand:empty { min-height: 603px; } }
+@media (max-width: 33.75em) { .stand:empty { min-height: 621px; } }
+@media (max-width: 30em) { .stand:empty { min-height: 640px; } }
+@media (max-width: 28.75em) { .stand:empty { min-height: 661px; } }
+@media (max-width: 25em) { .stand:empty { min-height: 681px; } }
+@media (max-width: 23.5em) { .stand:empty { min-height: 701px; } }
+@media (max-width: 21.5em) { .stand:empty { min-height: 721px; } }
+@media (max-width: 20.25em) { .stand:empty { min-height: 741px; } }
 @media (min-width: 68.8125em) { #exposure .hb.pair { grid-template-columns: 7.5em minmax(0, 1fr) auto; } #exposure .hb.pair .v { min-width: 6em; text-align: right; } }
 
 /* Screening: paste the numbers instead of choosing a file. */
@@ -2741,7 +2763,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .ev-fold { display: none; }
 @media screen and (max-width: 47.5em) {
   .ev-fold { display: flex; width: 100%; height: auto; min-height: 40px; margin: 10px 0; padding-block: 8px; justify-content: center; white-space: normal; text-align: center; }
-  #sections [data-f]:not(.shown) { display: none !important; }
+  #main [data-f]:not(.shown) { display: none !important; }
   #sections .ev-paper > :nth-child(2) { order: -1; }
   #paper .unavail { padding: var(--s4); }
   #paper .unavail svg { display: none; }
@@ -2785,4 +2807,34 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .bt-empty-in .bt-pub :is(th, td) { padding-left: 0; }
   .bt-empty-in .bt-pub .n { text-align: left; white-space: normal; }
   .bt-empty-in .bt-pub [colspan="2"] { text-align: left; }
+}
+
+/* ---------- Screening: the answer first, long tables folded on phones, ways out of a dead end ---------- */
+.why { margin-top: var(--s4); }
+.paste textarea { tab-size: 4; -moz-tab-size: 4; }
+.trackpaste textarea { min-height: 6.5em; }
+.rfold { display: none; }
+.rep-help { margin-top: var(--s4); display: grid; gap: var(--s3); font-size: var(--fs-md); color: var(--text2); }
+.rep-help p { margin: 0; }
+.rep-help b { color: var(--text); }
+.rep-help pre { margin: 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); font: 13px/1.6 var(--mono); overflow-x: auto; }
+.rep-help .actions { margin-top: 0; }
+.rep-jump { position: fixed; z-index: 80; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: max-content; max-width: calc(100vw - 24px); min-height: 44px; padding: 10px 18px; border: 1px solid var(--blue); border-radius: 999px; background: var(--raised2); color: var(--text); box-shadow: var(--shadow-pop); font: 500 var(--fs-md)/1.35 var(--sans); cursor: pointer; }
+.rep-jump[hidden] { display: none; }
+@media screen and (max-width: 47.5em) {
+  .rfold { display: flex; width: 100%; min-height: 48px; margin-top: var(--s3); padding: 10px 14px; align-items: center; justify-content: space-between; gap: var(--s3); border: 1px solid var(--line2); border-radius: var(--r2); background: var(--raised); color: var(--text); font: 500 var(--fs-md)/1.35 var(--sans); text-align: left; cursor: pointer; }
+  .rfold::after { content: "+"; font: 400 20px/1 var(--mono); color: var(--blue); }
+  .rfold.shown::after { content: "−"; }
+  .rfold:not(.shown) + :is(.cols, .pairs, .challenge) { display: none; }
+}
+@media screen and (max-width: 53.75em) {
+  /* The verdict: ring beside the word, everything else at the card's full width, so less of the screen is spent. */
+  .verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s4); row-gap: 0; align-items: center; }
+  .verdict > div:not(.vlabel) { display: contents; }
+  .verdict > div > * { grid-column: 1 / -1; }
+  .verdict > div > .vlabel { grid-column: 2; grid-row: 1; }
+  .verdict > .gauge { grid-column: 1; grid-row: 1; }
+}
+@media print {
+  .rep-jump, .rep-help .actions, .g-read { display: none !important; }
 }

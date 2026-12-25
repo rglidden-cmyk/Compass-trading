@@ -4,6 +4,20 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Answers first, and a fairer checker
+
+- **Screening:** "Why" and "What to do next" now come right after the verdict; on a phone they were about 1,370px further down.
+  The phone report went from 4,519 to about 2,020px, with the longer parts one tap away. Checking a file again shows how the
+  score changed, and a file that can't be read gets an example of the right format.
+- **Track forward:** you can paste returns, even a single day, and see the values before they join the record.
+- **Overview:** it opens by saying what Compass does.
+- **Strategies:** each version opens with "Does it work?", answered from its own test results. On a phone the status used to be at
+  the bottom. Both pages are shorter there, and use the same words as Evidence.
+- **Checker, fixed:** random noise with its worst 5% of days deleted usually read "Verified". Simulated records like that are now
+  called a data problem at least 97% of the time. From 3% it warns; fewer missing days than that are still not noticed.
+- **Checker, fixed:** good monthly records are much less often mistaken for look-ahead. In simulated honest 7-year records with a
+  Sharpe ratio of 2.5, that fell from 19% to 2%. The Python client gives the same answers.
+
 ### Backtest's Run button stays put, and safer studies
 
 - **Fixed:** opening Backtest from a link to a changed version moved the Run button by up to 62px while the page loaded. The

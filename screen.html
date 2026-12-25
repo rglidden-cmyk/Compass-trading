@@ -55,7 +55,7 @@
             </div>
             <div class="paste" id="pasteBox" hidden>
               <label for="pasteText">Paste a date column and a returns column</label>
-              <textarea id="pasteText" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="pasteRead" placeholder="2024-01-02   0.4%&#10;2024-01-03   -0.2%&#10;2024-01-04   0.1%"></textarea>
+              <textarea id="pasteText" rows="7" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="pasteRead" placeholder="2024-01-02   0.4%&#10;2024-01-03   -0.2%&#10;2024-01-04   0.1%"></textarea>
               <p class="paste-read" id="pasteRead" role="status"></p>
               <label class="chk" hidden><input type="checkbox" id="pastePct" /> These are percents (0.5 means 0.5%)</label>
               <div class="paste-go"><button type="button" class="btn primary" id="pasteGo" disabled>Check these numbers</button><button type="button" class="btn ghost" id="pasteClear">Clear</button></div>
@@ -178,6 +178,7 @@
   </main>
   <footer class="footer" id="foot"></footer>
   <p id="vSay" class="visually-hidden" role="status"></p>
+  <button type="button" id="repJump" class="rep-jump" hidden></button>
   <div id="vtoast" class="vtoast" role="status" hidden></div>
 </body>
 </html>

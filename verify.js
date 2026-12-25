@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv, normCdf } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -143,7 +143,7 @@ export function missingPeriods(dates, name) {
     let expected = 0;
     for (let t = day[0]; t <= day.at(-1); t++) if (weekday(t) >= 1 && weekday(t) <= 5) expected++;
     missing = expected - day.filter((t) => weekday(t) >= 1 && weekday(t) <= 5).length;
-    return { missing, share: missing / (expected || 1) };
+    return { missing, share: missing / (expected || 1), unusual: unusualAbsences(day) / (expected || 1) };
   }
   const month = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
   for (let i = 1; i < dates.length; i++) {
@@ -152,6 +152,57 @@ export function missingPeriods(dates, name) {
     if (name === 'monthly' && gap > 45) missing += month(dates[i]) - month(dates[i - 1]) - 1;
   }
   return { missing, share: missing / (dates.length + missing || 1) };
+}
+
+/**
+ * Absent weekdays that a holiday calendar does not explain. A closure of three or more weekdays in a row is a holiday
+ * week. A single day or a pair is a yearly holiday when the same date (a day either side if it fell on a weekend) or the
+ * same weekday of the month (second Monday, last Monday) is absent in at least 60% of the other years the record covers.
+ * day: dates as whole days since 1970, oldest first.
+ */
+function unusualAbsences(day) {
+  const first = day[0], last = day.at(-1), have = new Set(day), gone = new Set(), short = [];
+  let run = [];
+  const close = () => { if (run.length < 3) short.push(...run); run = []; };
+  for (let t = first; t <= last; t++) {
+    const w = (((t + 4) % 7) + 7) % 7;
+    if (w === 0 || w === 6) continue;
+    if (have.has(t)) close(); else { gone.add(t); run.push(t); }
+  }
+  close();
+  const parts = (t) => { const d = new Date(t * 864e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), w: d.getUTCDay() }; };
+  const on = (y, m, d) => Date.UTC(y, m, d) / 864e5;
+  const y0 = parts(first).y, y1 = parts(last).y;
+  return short.filter((t) => {
+    const { y, m, d, w } = parts(t), nth = Math.ceil(d / 7), isLast = parts(t + 7).m !== m;
+    let seen = 0, hit = 0;
+    for (let other = y0; other <= y1; other++) {
+      const same = on(other, m, d);
+      if (other === y || same < first - 1 || same > last + 1) continue;
+      seen++;
+      const sw = parts(same).w, start = on(other, m, 1), end = on(other, m + 1, 0);
+      const nthDay = start + ((w - parts(start).w + 7) % 7) + (nth - 1) * 7, lastDay = end - ((parts(end).w - w + 7) % 7);
+      if (gone.has(same) || (sw === 6 && gone.has(same - 1)) || (sw === 0 && gone.has(same + 1)) || gone.has(nthDay) || (isLast && gone.has(lastDay))) hit++;
+    }
+    return !(seen && hit >= 0.6 * seen);
+  }).length;
+}
+
+/**
+ * Do the losses stop short? Deleting a record's worst days leaves a hard floor: the worst loss left is barely worse than
+ * an ordinary bad day, while the best gains still stretch out as usual. `down` and `up` are how far the worst and best
+ * periods reach from the middle one, as a multiple of the 1-in-20 bad and good periods (about 1.9 each for normal
+ * returns). A stop-loss that fills at one exact level repeats that figure many times and is not counted.
+ */
+export function lossFloor(r) {
+  const s = r.filter((x) => x !== 0).sort((a, b) => a - b), n = s.length;
+  if (n < 400) return false;
+  const q = (p) => { const h = (n - 1) * p, i = Math.floor(h); return s[i] + (h - i) * ((s[i + 1] ?? s[i]) - s[i]); };
+  const mid = q(0.5), bad = mid - q(0.05), good = q(0.95) - mid;
+  if (!(bad > 0 && good > 0)) return false;
+  if (s.filter((x) => x - s[0] < 1e-9).length >= Math.max(3, 0.01 * n)) return false;
+  const down = (mid - s[0]) / bad, up = (s[n - 1] - mid) / good;
+  return down < 1.5 && up > 1.15 * down;
 }
 
 /**
@@ -174,6 +225,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `Full-period Sharpe of ${s.toFixed(1)} is far above what real daily-bar strategies achieve; look for look-ahead, survivorship or a backtest bug.` });
   else if (s > 2.5) flags.push({ id: 'sharpe-high', level: 'warning', text: `Full-period Sharpe of ${s.toFixed(1)} is unusually high; verify there is no look-ahead before trusting it.` });
   // 3. Too-good hit rate: almost never losing is a classic sign of peeking at the answer.
+  // A good month-by-month record can win over 80% of months honestly, so there the share also has to be higher than its
+  // own average and swings explain (peeking turns losses into gains, which lifts the share above that), or above 90%.
   const active = r.filter((x) => x !== 0);
   if (active.length >= 50) {
     const win = active.filter((x) => x > 0).length / active.length;
@@ -185,7 +238,7 @@ export function dataFlags(dates, r, opts = {}) {
     const ratio = g.length && l.length ? -mean(l) / mean(g) : 0, worst = l.length ? -Math.min(...l) : 0;
     if (win > 0.6 && skew < -1 && ratio > 2.5) {
       flags.push({ id: 'pennies', level: 'warning', text: `${Math.round(win * 100)}% of periods are gains, but the average loss is ${ratio.toFixed(1)}× the average gain and returns are strongly skewed to the downside (skew ${skew.toFixed(1)}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost ${(worst * 100).toFixed(1)}%. Sharpe understates this risk; size it by the worst loss, not by volatility.` });
-    } else if (win > 0.8) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
+    } else if (win > 0.8 && (per?.name !== 'monthly' || win > 0.9 || !(asd > 0) || win - normCdf(am / asd) > 0.05)) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
     else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of active periods are gains, which is unusually high.` });
   }
   // 4. Smoothed returns: strong positive autocorrelation suggests stale marks or smoothing, which flatters Sharpe.
@@ -222,6 +275,11 @@ export function dataFlags(dates, r, opts = {}) {
   if (lost > 0) {
     const share = lost / (dates.length + lost);
     if (daily && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
+    // Between 3% and 5% it could still be honest (a stop-loss, on a market whose holidays move), so that only warns.
+    else if (daily && absent.unusual > 0.03 && lossFloor(r)) {
+      const sure = absent.unusual > 0.05;
+      flags.push({ id: 'missing-rows', level: sure ? 'critical' : 'warning', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short${sure ? ' in a way real results rarely do. Losing days may have been removed.' : '. A stop-loss and moving holidays can explain that; so can losing days left out.'} Include every trading day, with 0 for a day with no change.` });
+    }
     else if (!daily) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${per.name.replace('ly', '')}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${per.name.replace('ly', '')}, with 0 when nothing changed.` });
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
