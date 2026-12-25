@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (README): the check process as it is now
+
+- "How a check works" in `README.md` now covers costs, the two questions under the verdict, short files, and saving and
+  restoring a tracked record. Stale page and test counts were replaced by wording that doesn't need updating.
+- **Left:** the screenshots and the demo GIF were not retaken.
+
 ## 2026-12-25 (20:25 checkpoint): broker files
 
 - **Why were broker files refused or misread?** The reader knew two platforms' layouts and guessed at the rest from the first

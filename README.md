@@ -57,8 +57,8 @@ since 3 December 2026, will settle it.
 
 <p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a night chart of depth contours and soundings" width="100%"></p>
 
-**The public site is one page** ([index.html](index.html)): a question, a place to drop a file, the verdict, four examples, what is
-checked, and a few plain answers. Screening many strategies and forward tracking are on the same page, one press away.
+**The public site is one page** ([index.html](index.html)) in three parts: the tool with four simulated examples, what it
+checks, and one list of questions. Screening many strategies and forward tracking open from that list.
 
 The research pages below came before it. On the public site their addresses lead home (`redirects` in
 [vercel.json](vercel.json)); run Compass on your own machine to use them, at `/classic.html`, `/lab.html` and so on.
@@ -76,7 +76,7 @@ The research pages below came before it. On the public site their addresses lead
 <tr><td><img src="docs/img/lab.png" alt="Strategy laboratory: the champion's research page"></td><td><img src="docs/img/backtest.png" alt="Backtest workspace: in-sample and out-of-sample, equity curve"></td></tr>
 </table>
 
-<sub>The formulas live in this README and the docs, not on the website. The Backtest screenshot use the server's sample bars, stamped SIMULATED on screen, because the
+<sub>The formulas live in this README and the docs, not on the website. The Backtest screenshot uses the server's sample bars, stamped SIMULATED on screen, because the
 screenshot machine has no market-data keys. With keys in <code>.env</code> the same pages use real Alpaca data. No page
 ever shows invented prices as real: without data they show an unavailable state.</sub>
 
@@ -107,12 +107,25 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A["Returns CSV<br/>or trade log"] --> B["Data & look-ahead<br/>flags"]
+    A["Returns<br/>or trade log"] --> R["Read the layout<br/>costs · account size"]
+    R --> B["Data & look-ahead<br/>flags"]
     B --> C["Luck tests<br/>DSR · PBO · SPA · haircut"]
     C --> D["Costs · market conditions<br/>prop-challenge replay"]
     D --> E{"Verdict<br/>+ 0–100 score"}
-    E --> F["Signed, shareable<br/>certificate"]
+    E -->|"versions tried?<br/>account size?"| R
+    E --> F["Copy · print · certificate<br/>track forward"]
 ```
+
+1. **Drop a file or paste numbers.** Compass works out the layout. In a trade log, costs come off the profit once; if the
+   file doesn't settle whether they are already off, they are taken off.
+2. **Read the verdict** and the reasons for it. A file that is only too short gets "Not enough results yet" and how far there
+   is to go: the minimum is 60 daily, 52 weekly or 36 monthly returns.
+3. **Answer what the file can't say.** The report asks how many versions you tried and, for a trade log without a starting
+   balance, how big the account was. Until you answer, it assumes 1 version and 100,000. One press checks again and shows
+   what changed.
+4. **Take it with you.** Copy the result as four plain lines, print it or save a PDF, or get a signed certificate.
+5. **Track it forward.** Add new results as they happen; Compass says whether the strategy is keeping up with its backtest.
+   The record lives only in your browser, so use "Save a copy"; "Restore a saved record" brings it back.
 
 <p align="center"><img src="docs/img/verdict.png" alt="A report: the best of 40 tries is flagged as likely overfit, its Sharpe cut from 0.75 to 0.11" width="760"></p>
 
@@ -151,10 +164,10 @@ Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit,
 
 | | |
 | --- | --- |
-| **Browser** | Paste two columns from a spreadsheet, or drop a returns file or a **trade log** from TradingView, MetaTrader, NinjaTrader or a broker, as CSV, Excel or a saved report. Commission and swap are included and you enter the account size. Practice files are in [`examples/`](examples/). |
+| **Browser** | Paste two columns from a spreadsheet, or drop a returns file or a **trade log** from TradingView, MetaTrader, NinjaTrader, Interactive Brokers, Tradovate or another broker, as CSV, Excel or a saved report. Practice files are in [`examples/`](examples/). |
 | **Screen many** | Up to 200 strategies or trade logs at once, your own pass rules, ranked results, CSV export. |
 | **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`. |
-| **API** | `POST /api/verify`, single or batch, with API keys and signed badges. See [openapi.yaml](docs/api/openapi.yaml). |
+| **API** | `POST /api/verify`, single or batch, with API keys and signed badges. Send returns or a plain CSV: it does not read the Interactive Brokers and Tradovate layouts. See [openapi.yaml](docs/api/openapi.yaml). |
 | **Python** | `from compass_verify import verify` in [`clients/python`](clients/python). |
 | **Command line** | `npm run evidence -- returns.csv --trials 20` |
 
@@ -395,7 +408,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Area | State |
 | --- | --- |
-| Platform (website, API, Python) | Working beta: six pages; 170 unit tests and three browser suites (all pages, the checker, accessibility) on every push |
+| Platform (website, API, Python) | Working beta: a one-page public site, plus research pages you run locally; unit tests, browser suites (including accessibility) and Python client tests on every pull request |
 | Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running; promotion rule fixed |
 | Customers | Discovery stage, no paying customers yet |
 | Deployment | Public on Vercel; every merge to `main` deploys |
@@ -405,7 +418,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Path | Contents |
 | --- | --- |
-| `*.html`, `verify.css`, `ui/` | The six pages, design system, chart engine, shell and page scripts |
+| `*.html`, `verify.css`, `ui/` | The public page, the local research pages, design system, chart engine, shell and page scripts |
 | `report.html` | Signed certificate page |
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |
