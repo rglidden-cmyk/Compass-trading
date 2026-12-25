@@ -1690,6 +1690,16 @@ with sync_playwright() as p:
     assert e.is_visible("input[name=cost]"), "a link that carries settings should show them"
     ec.close()
 
+    # Backtest: the version's settings come last in the form, so a version with a longer list never moves the Run button,
+    # even when the page is painted before its script arrives.
+    import time as _time
+    vc = b.new_context(viewport={"width": 1440, "height": 900})
+    vc.add_init_script("""window.__ry = new Set(); const f = () => { const r = document.querySelector('#runBtn'); if (r?.offsetHeight) window.__ry.add(Math.round(r.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); }; f();""")
+    vp = vc.new_page(); vp.on("pageerror", lambda e: errors.append(str(e)))
+    vp.route("**/ui/backtest.js", lambda r: (_time.sleep(0.4), r.continue_()))
+    vp.goto(BASE + "/backtest.html?v=tranched", wait_until="networkidle"); wait(vp, "window.__pageReady === true && document.querySelector('#fixed').childElementCount > 0")
+    ys = sorted(vp.evaluate("[...window.__ry]")); assert ys[-1] - ys[0] <= 1, f"the Run button moved while the page loaded: {ys}"
+    vc.close()
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

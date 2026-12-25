@@ -4,6 +4,21 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (03:25 checkpoint): a button that moved, and the try count
+
+- **Looked at:** web.dev on layout shift, from search summaries. It says to reserve room with CSS. That fails here, because the
+  room needed depends on the version in the link, which CSS can't know.
+- **Why did the button move?** First guess: its list waited for the records. Drawing it earlier helped only when scripts were
+  fast. The real cause was the order: a list of changing length sat above the button. It now sits below.
+- **Studies:** `scripts/challengers.mjs` never writes over a result, counts its tries once and refuses stuck prices. Notes in
+  `EXPERIMENTS.md` say which rows decide A-007 to A-009. They were added before any real-data run, and no rule changed.
+- **Try count, needs a decision:** `research/trials.json` says 6, but A-004, A-005 and A-006 each count as one try and are not
+  in it. No published verdict uses that total (the paper record and the cross-market test count their own books), but a new
+  holdout run would, and its luck correction would be too gentle. Settle this before the next one. `research/` is not edited by hand.
+- **Ideas for more return** are in `docs/CHALLENGER_IDEAS.md`. The only gain found without more market risk is paying idle cash
+  the T-bill rate, which is already the `tbill-cash` book.
+- A second swarm is working on the checker, Screening, and Overview and Strategies; those follow separately.
+
 ## 2026-12-25 (02:25 checkpoint, part 2): the pages
 
 - **Why was Backtest confusing?** Without a data key it showed good-looking results from random prices under real version names,

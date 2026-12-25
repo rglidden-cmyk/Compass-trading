@@ -148,6 +148,7 @@ After every 252 booked days, `npm run paper -- --promote` applies the promotion 
 | `npm run turnover -- --write` | Tiingo key | `research/turnover.json`: summary numbers, no prices (A-004, run once) |
 | `npm run rule-weights -- --write` | Tiingo key | `research/rule-weights.json`: summary numbers, no prices (A-005, run once) |
 | `npm run stack -- --write` | Tiingo key | `research/stack.json`: summary numbers, no prices (A-006, run once) |
+| `npm run challengers -- --write` | Tiingo key | `research/challengers.json`: summary numbers, no prices (A-007 to A-009, run once; never written over), and 3 tries in `research/trials.json` |
 | `npm run paper` | Alpaca keys | `research/paper.json` (normally only the Action runs it) |
 | `npm run paper -- --check` / `--report` / `--promote` | Nothing | Nothing |
 | `npm run paper -- --retrain` | Alpaca keys | A new book and its tries (quarterly, by the Action) |

@@ -15,10 +15,21 @@ const params = new URLSearchParams(location.search);
 const openMore = (open) => { $('#btMore').classList.toggle('open', open); $('#btMoreBtn').setAttribute('aria-expanded', String(open)); };
 $('#btMoreBtn').addEventListener('click', () => openMore($('#btMoreBtn').getAttribute('aria-expanded') !== 'true'));
 if (['capital', 'bench', 'cost', 'slip', 'exec'].some((k) => params.has(k))) openMore(true);
-const [rec, ms] = await Promise.all([records(), marketStatus()]);
+// The version and its settings come from the catalog, not from the records, so they are drawn before the wait. Their list
+// is the last thing in the form: it is longer for some versions, and above the Run button it pushed the button down.
 const runnable = STRATEGIES.filter((s) => s.role !== 'benchmark');
 $('#vSel').innerHTML = runnable.map((s) => `<option value="${s.id}"${s.id === 'carry' ? ' disabled' : ''}>${esc(s.name)}${s.id === 'carry' ? ' (needs Tiingo dividends)' : ''}</option>`).join('');
 $('#vSel').value = byId[params.get('v')] && params.get('v') !== 'carry' ? params.get('v') : 'champion';
+// The main settings of the chosen version, and any other it changes, in the same words as the Strategies page.
+const FIXED = ['Target volatility, whole portfolio', 'Most in one fund', 'Most invested in total', 'Trades every', 'Changes it skips', 'Idle cash earns'];
+let funds = 25; // the research universe; its own record has the last word once it loads
+function showFixed() {
+  const rows = describeSettings(byId[$('#vSel').value]).filter((r) => FIXED.includes(r.label) || r.differs);
+  $('#fixed').innerHTML = [...rows.map((r) => [r.label, r.value, r.differs]), ['Universe', `${funds} ETFs`]].map(([k, v, own]) => `<dt>${esc(k)}</dt><dd${own ? ' class="own"' : ''}>${esc(v)}</dd>`).join('');
+}
+showFixed();
+const [rec, ms] = await Promise.all([records(), marketStatus()]);
+funds = rec.universe?.symbols?.length ?? funds;
 // Without market data the empty state (in backtest.html) leads with what was published on real prices for the version
 // picked, so a simulated run is never the only thing to look at. With data, it just asks for a run.
 if (ms.connected) {
@@ -48,12 +59,6 @@ $('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></s
 addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); showPublished(); $('#cfg').requestSubmit(); } })));
 
 const optsFor = (id, costBps) => ({ ...engineOptions(id, { aggressiveVolTarget: rec.portfolio?.aggressiveVolTarget }), costBps });
-// The main settings of the chosen version, and any other it changes, in the same words as the Strategies page.
-const FIXED = ['Target volatility, whole portfolio', 'Most in one fund', 'Most invested in total', 'Trades every', 'Changes it skips', 'Idle cash earns'];
-function showFixed() {
-  const rows = describeSettings(byId[$('#vSel').value]).filter((r) => FIXED.includes(r.label) || r.differs);
-  $('#fixed').innerHTML = [...rows.map((r) => [r.label, r.value, r.differs]), ['Universe', `${rec.universe?.symbols?.length ?? 25} ETFs`]].map(([k, v, own]) => `<dt>${esc(k)}</dt><dd${own ? ' class="own"' : ''}>${esc(v)}</dd>`).join('');
-}
 $('#vSel').addEventListener('change', () => { showFixed(); showPublished(); }); showFixed(); showPublished();
 
 // ---------- settings: kept in the address, and compared with the run on screen ----------
