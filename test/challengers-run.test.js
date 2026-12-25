@@ -2,14 +2,24 @@
 // write nothing unless every fund's training-era history loaded. Simulated prices throughout (test/helpers/sandbox.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { sandbox } from './helpers/sandbox.mjs';
 
 const OUT = 'research/challengers.json';
 const TRIALS = 'research/trials.json';
-const run = (s, opts) => s.run('scripts/challengers.mjs', ['--write'], opts);
+const run = (s, opts, script = 'scripts/challengers.mjs') => s.run(script, ['--write'], opts);
+/** The sandbox as it was before a study ran: its result and its tries are taken out again (the real ones are published). */
+function before(t, out, ids) {
+  const s = sandbox(t), tr = JSON.parse(s.read(TRIALS)), log = tr.log.filter((x) => !ids.some((id) => x.variant.startsWith(id)));
+  tr.families.trendPortfolio -= tr.log.length - log.length; tr.log = log;
+  rmSync(join(s.dir, out), { force: true }); writeFileSync(join(s.dir, TRIALS), JSON.stringify(tr, null, 2));
+  return s;
+}
+const FIRST = ['A-007', 'A-008', 'A-009'];
 
 test('without a key, or with a rejected or partial download, it fails clearly and writes nothing', (t) => {
-  const s = sandbox(t), before = s.read(OUT), tries = s.read(TRIALS);
+  const s = before(t, OUT, FIRST), was = s.read(OUT), tries = s.read(TRIALS);
   for (const [opts, says] of [
     [{ env: { TIINGO_API_KEY: '' } }, /Add a free TIINGO_API_KEY/],
     [{ fake: { status: 401 } }, /Tiingo rejected the key/],
@@ -24,13 +34,13 @@ test('without a key, or with a rejected or partial download, it fails clearly an
     const r = run(s, opts);
     assert.equal(r.code, 2, r.out);
     assert.match(r.out, says);
-    assert.equal(s.read(OUT), before, 'nothing written');
+    assert.equal(s.read(OUT), was, 'nothing written');
     assert.equal(s.read(TRIALS), tries, 'no try counted');
   }
 });
 
 test('a complete download runs all three studies, reports the A-007 diagnostic before any return, and saves them', (t) => {
-  const s = sandbox(t), was = JSON.parse(s.read(TRIALS));
+  const s = before(t, OUT, FIRST), was = JSON.parse(s.read(TRIALS));
   // A price repeated on a few days is ordinary for a quiet fund, so nine in a row is still accepted.
   const r = run(s, { fake: { frozen: { TLT: ['2019-03-04', 9] } } });
   assert.equal(r.code, 0, r.out);
@@ -51,4 +61,23 @@ test('a complete download runs all three studies, reports the A-007 diagnostic b
   assert.match(again.out, /research\/challengers\.json already holds a result/);
   assert.doesNotMatch(again.out, /Sharpe/, 'refused before anything is run');
   assert.deepEqual([s.read(OUT), s.read(TRIALS)], first);
+});
+
+test('`npm run quantum` (A-010 to A-012): refuses partial data, and never writes over its published result', (t) => {
+  const Q = 'research/quantum.json', script = 'scripts/quantum.mjs', s = before(t, Q, ['A-010', 'A-011', 'A-012']), tries = s.read(TRIALS);
+  for (const [opts, says] of [[{ env: { TIINGO_API_KEY: '' } }, /Add a free TIINGO_API_KEY/], [{ fake: { missing: ['XLY'] } }, /Only 24 of 25 funds loaded/], [{ fake: { short: { TLT: '2022-06-30' } } }, /TLT/], [{ fake: { frozen: { TLT: ['2019-03-04', 10] } } }, /Stale prices \(TLT/]]) {
+    const r = run(s, opts, script);
+    assert.equal(r.code, 2, r.out); assert.match(r.out, says);
+    assert.equal(s.read(Q), null); assert.equal(s.read(TRIALS), tries);
+  }
+  const done = sandbox(t), saved = done.read(Q), r = run(done, {}, script);
+  assert.equal(r.code, 2, r.out); assert.match(r.out, /already holds a result/); assert.equal(done.read(Q), saved);
+});
+
+test('the published A-007 to A-012 results agree with the books that were registered', async (t) => {
+  const s = sandbox(t), { lateBooks } = await import('../scripts/_books.mjs'), books = lateBooks({ volTarget: 0.1, xsTilt: 0 });
+  const c = JSON.parse(s.read(OUT)).decisions, q = JSON.parse(s.read('research/quantum.json')).decisions, tr = JSON.parse(s.read(TRIALS));
+  for (const [exp, id] of [['A-007', 'cluster-fix'], ['A-008', 'vol-buffer'], ['A-009', 'dd-brake']]) assert.equal(!!books[id], c[exp].register, id);
+  for (const d of Object.values(q)) assert.equal(!!books[d.id], d.register, d.id);
+  for (const exp of ['A-007', 'A-008', 'A-009', 'A-010', 'A-011', 'A-012']) assert.equal(tr.log.filter((x) => x.variant.startsWith(exp)).length, 1, `${exp} is counted once`);
 });

@@ -1,0 +1,447 @@
+{
+  "experiment": "A-007, A-008, A-009",
+  "date": "2026-12-25",
+  "command": "npm run challengers -- --write",
+  "data": "Tiingo daily closes adjusted for splits and dividends, research universe, training era only (to 2023-12-31)",
+  "funds": 25,
+  "calendars": 21,
+  "span": "1996-02-27 → 2023-12-29",
+  "champion": {
+    "volTarget": 0.1,
+    "xsTilt": 0
+  },
+  "clusterDiffersShare": 0,
+  "variants": [
+    {
+      "id": "champion",
+      "vs": null,
+      "sharpe": {
+        "cal0": 0.5507,
+        "mean": 0.5306,
+        "min": 0.4324,
+        "max": 0.6016
+      },
+      "cagr": {
+        "cal0": 0.0341,
+        "mean": 0.0342,
+        "min": 0.0286,
+        "max": 0.039
+      },
+      "vol": {
+        "cal0": 0.0648,
+        "mean": 0.0678,
+        "min": 0.0648,
+        "max": 0.0712
+      },
+      "maxDD": {
+        "cal0": 0.1562,
+        "mean": 0.1765,
+        "min": 0.1354,
+        "max": 0.2271
+      },
+      "turnover": {
+        "cal0": 3.7199,
+        "mean": 3.7087,
+        "min": 3.6005,
+        "max": 3.8426
+      },
+      "vsChampion": null,
+      "ddVsChampion": null,
+      "betterOn": null
+    },
+    {
+      "id": "cluster-fix",
+      "vs": "champion",
+      "sharpe": {
+        "cal0": 0.5507,
+        "mean": 0.5306,
+        "min": 0.4324,
+        "max": 0.6016
+      },
+      "cagr": {
+        "cal0": 0.0341,
+        "mean": 0.0342,
+        "min": 0.0286,
+        "max": 0.039
+      },
+      "vol": {
+        "cal0": 0.0648,
+        "mean": 0.0678,
+        "min": 0.0648,
+        "max": 0.0712
+      },
+      "maxDD": {
+        "cal0": 0.1562,
+        "mean": 0.1765,
+        "min": 0.1354,
+        "max": 0.2271
+      },
+      "turnover": {
+        "cal0": 3.7199,
+        "mean": 3.7087,
+        "min": 3.6005,
+        "max": 3.8426
+      },
+      "vsChampion": {
+        "cal0": 0,
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      },
+      "ddVsChampion": {
+        "cal0": 0,
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      },
+      "betterOn": 0
+    },
+    {
+      "id": "vol-buffer",
+      "vs": "champion",
+      "sharpe": {
+        "cal0": 0.584,
+        "mean": 0.5638,
+        "min": 0.4877,
+        "max": 0.6263
+      },
+      "cagr": {
+        "cal0": 0.0365,
+        "mean": 0.0367,
+        "min": 0.0314,
+        "max": 0.0409
+      },
+      "vol": {
+        "cal0": 0.0651,
+        "mean": 0.068,
+        "min": 0.0651,
+        "max": 0.0706
+      },
+      "maxDD": {
+        "cal0": 0.1575,
+        "mean": 0.173,
+        "min": 0.1364,
+        "max": 0.2161
+      },
+      "turnover": {
+        "cal0": 3.7915,
+        "mean": 3.7773,
+        "min": 3.6648,
+        "max": 3.8847
+      },
+      "vsChampion": {
+        "cal0": 0.0333,
+        "mean": 0.0331,
+        "min": -0.0006,
+        "max": 0.0615
+      },
+      "ddVsChampion": {
+        "cal0": 0.0013,
+        "mean": -0.0035,
+        "min": -0.026,
+        "max": 0.003
+      },
+      "betterOn": 20
+    },
+    {
+      "id": "dd-brake",
+      "vs": "champion",
+      "sharpe": {
+        "cal0": 0.5489,
+        "mean": 0.5299,
+        "min": 0.4402,
+        "max": 0.5952
+      },
+      "cagr": {
+        "cal0": 0.034,
+        "mean": 0.034,
+        "min": 0.0287,
+        "max": 0.0385
+      },
+      "vol": {
+        "cal0": 0.0647,
+        "mean": 0.0674,
+        "min": 0.0647,
+        "max": 0.0698
+      },
+      "maxDD": {
+        "cal0": 0.1583,
+        "mean": 0.1738,
+        "min": 0.1361,
+        "max": 0.215
+      },
+      "turnover": {
+        "cal0": 3.71,
+        "mean": 3.6825,
+        "min": 3.6,
+        "max": 3.7754
+      },
+      "vsChampion": {
+        "cal0": -0.0018,
+        "mean": -0.0007,
+        "min": -0.0165,
+        "max": 0.0105
+      },
+      "ddVsChampion": {
+        "cal0": 0.0021,
+        "mean": -0.0027,
+        "min": -0.0184,
+        "max": 0.0021
+      },
+      "betterOn": 6
+    },
+    {
+      "id": "champion-real-20",
+      "vs": null,
+      "sharpe": {
+        "cal0": 0.4608,
+        "mean": 0.4337,
+        "min": 0.3371,
+        "max": 0.497
+      },
+      "cagr": {
+        "cal0": 0.0283,
+        "mean": 0.0274,
+        "min": 0.0209,
+        "max": 0.032
+      },
+      "vol": {
+        "cal0": 0.0651,
+        "mean": 0.0678,
+        "min": 0.0651,
+        "max": 0.0707
+      },
+      "maxDD": {
+        "cal0": 0.1715,
+        "mean": 0.1835,
+        "min": 0.1498,
+        "max": 0.2346
+      },
+      "turnover": {
+        "cal0": 3.6814,
+        "mean": 3.6726,
+        "min": 3.5703,
+        "max": 3.8015
+      },
+      "vsChampion": null,
+      "ddVsChampion": null,
+      "betterOn": null
+    },
+    {
+      "id": "cluster-fix-real-20",
+      "vs": "champion-real-20",
+      "sharpe": {
+        "cal0": 0.4608,
+        "mean": 0.4337,
+        "min": 0.3371,
+        "max": 0.497
+      },
+      "cagr": {
+        "cal0": 0.0283,
+        "mean": 0.0274,
+        "min": 0.0209,
+        "max": 0.032
+      },
+      "vol": {
+        "cal0": 0.0651,
+        "mean": 0.0678,
+        "min": 0.0651,
+        "max": 0.0707
+      },
+      "maxDD": {
+        "cal0": 0.1715,
+        "mean": 0.1835,
+        "min": 0.1498,
+        "max": 0.2346
+      },
+      "turnover": {
+        "cal0": 3.6814,
+        "mean": 3.6726,
+        "min": 3.5703,
+        "max": 3.8015
+      },
+      "vsChampion": {
+        "cal0": 0,
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      },
+      "ddVsChampion": {
+        "cal0": 0,
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      },
+      "betterOn": 0
+    },
+    {
+      "id": "vol-buffer-real-20",
+      "vs": "champion-real-20",
+      "sharpe": {
+        "cal0": 0.4896,
+        "mean": 0.4686,
+        "min": 0.3775,
+        "max": 0.529
+      },
+      "cagr": {
+        "cal0": 0.0304,
+        "mean": 0.03,
+        "min": 0.024,
+        "max": 0.0337
+      },
+      "vol": {
+        "cal0": 0.0657,
+        "mean": 0.0682,
+        "min": 0.0657,
+        "max": 0.0708
+      },
+      "maxDD": {
+        "cal0": 0.174,
+        "mean": 0.1812,
+        "min": 0.148,
+        "max": 0.2299
+      },
+      "turnover": {
+        "cal0": 3.7657,
+        "mean": 3.7468,
+        "min": 3.6402,
+        "max": 3.8631
+      },
+      "vsChampion": {
+        "cal0": 0.0287,
+        "mean": 0.0348,
+        "min": 0.0192,
+        "max": 0.0536
+      },
+      "ddVsChampion": {
+        "cal0": 0.0024,
+        "mean": -0.0023,
+        "min": -0.0116,
+        "max": 0.0034
+      },
+      "betterOn": 21
+    },
+    {
+      "id": "dd-brake-real-20",
+      "vs": "champion-real-20",
+      "sharpe": {
+        "cal0": 0.4583,
+        "mean": 0.4335,
+        "min": 0.3475,
+        "max": 0.4954
+      },
+      "cagr": {
+        "cal0": 0.0281,
+        "mean": 0.0273,
+        "min": 0.0214,
+        "max": 0.0319
+      },
+      "vol": {
+        "cal0": 0.065,
+        "mean": 0.0673,
+        "min": 0.065,
+        "max": 0.0693
+      },
+      "maxDD": {
+        "cal0": 0.1727,
+        "mean": 0.1815,
+        "min": 0.15,
+        "max": 0.224
+      },
+      "turnover": {
+        "cal0": 3.6682,
+        "mean": 3.6392,
+        "min": 3.5665,
+        "max": 3.7226
+      },
+      "vsChampion": {
+        "cal0": -0.0025,
+        "mean": -0.0003,
+        "min": -0.0096,
+        "max": 0.0121
+      },
+      "ddVsChampion": {
+        "cal0": 0.0011,
+        "mean": -0.002,
+        "min": -0.0165,
+        "max": 0.0035
+      },
+      "betterOn": 8
+    }
+  ],
+  "decisions": {
+    "A-007": {
+      "rules": [
+        {
+          "text": "D1 mean Sharpe difference is not negative",
+          "met": true
+        },
+        {
+          "text": "D2 mean worst drawdown no more than 5 points deeper",
+          "met": true
+        },
+        {
+          "text": "D3 the fixed clustering changes the fund weights on at least 1% of invested days (otherwise it is the same book)",
+          "met": false
+        }
+      ],
+      "register": false
+    },
+    "A-008": {
+      "rules": [
+        {
+          "text": "D1 turnover is lower",
+          "met": false
+        },
+        {
+          "text": "D2 mean Sharpe is not lower than the champion's",
+          "met": true
+        }
+      ],
+      "register": false
+    },
+    "A-009": {
+      "rules": [
+        {
+          "text": "D1 mean worst drawdown is shallower",
+          "met": true
+        },
+        {
+          "text": "D2 mean Sharpe is no more than 0.03 below the champion's",
+          "met": true
+        }
+      ],
+      "register": true
+    }
+  },
+  "expectations": [
+    {
+      "text": "A-007 E1 the weights differ on only a minority of days",
+      "met": true
+    },
+    {
+      "text": "A-007 E2 the mean Sharpe moves by less than 0.05 either way",
+      "met": true
+    },
+    {
+      "text": "A-007 E3 the mean worst drawdown moves by less than 2 points either way",
+      "met": true
+    },
+    {
+      "text": "A-008 E1 turnover changes by less than 15% either way",
+      "met": true
+    },
+    {
+      "text": "A-008 E2 the mean Sharpe moves by less than 0.03 either way",
+      "met": false
+    },
+    {
+      "text": "A-009 E1 the mean worst drawdown is shallower by 1 to 4 points",
+      "met": false
+    },
+    {
+      "text": "A-009 E2 the mean Sharpe falls by 0 to 0.03",
+      "met": true
+    }
+  ]
+}

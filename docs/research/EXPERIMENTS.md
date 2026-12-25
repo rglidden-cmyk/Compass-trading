@@ -731,9 +731,8 @@ So `equal-partial` is registered.
 
 ## A-007 · Complete clustering for the fund weights
 
-**Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (the session that wrote this entry had no
-Tiingo key; the study is `npm run challengers`, one run covering A-007 to A-009). The owner said "yes, add
-challengers" on 2026-12-23.
+**Registered:** 2026-12-23, before any real-data run. **Status:** run once on 2026-12-25 (`npm run challengers -- --write`, one run
+covering A-007 to A-009); **dropped**. The owner said "yes, add challengers" on 2026-12-23.
 
 **Why.** `clusterRules` in `quant31.js` stops merging at two clusters (`while (cl.length > 2)`), so two groups are
 never joined even when they are as correlated as the rest. Three near-identical funds get weights 0.25, 0.25 and 0.5
@@ -769,7 +768,7 @@ diagnostic and in D3, "fund weights" means the book's daily holdings on calendar
 
 ## A-008 · Trade buffer scaled by each fund's own volatility
 
-**Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (see A-007).
+**Registered:** 2026-12-23, before any real-data run. **Status:** run once on 2026-12-25; **dropped**.
 
 **Why.** The fixed 2-point buffer treats a quiet bond fund and a volatile equity fund alike. No-trade zones in
 Gârleanu & Pedersen (2013) widen with volatility and trading cost. A-004 showed that damping turnover noise is worth
@@ -797,7 +796,7 @@ real-execution 20 bps rows are reported and decide nothing.
 
 ## A-009 · Brake on the book's own drawdown
 
-**Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (see A-007).
+**Registered:** 2026-12-23, before any real-data run. **Status:** run once on 2026-12-25; `dd-brake` registered.
 
 **Why.** The champion's strength is crash protection. A brake on the book's own drawdown is separate from the
 volatility and expected-shortfall overlays already in the engine, so this tests whether those leave drawdown risk on
@@ -827,3 +826,130 @@ real-execution 20 bps rows are reported and decide nothing.
 **All three.** If all are run, the trials count goes from 6 to 9. That raises the luck-correction bar for every book,
 including these. Training-era results can only register a challenger for the forward record; only unseen days under
 `promotion.js` decide anything.
+
+**Result of A-007 to A-009** (run once, 2026-12-25). Real data for all 25 funds, 1996-02-27 to 2023-12-29, every
+variant on all 21 calendars. The champion row reproduced A-006's (Sharpe 0.5507 and 0.5306). Numbers are 21-calendar
+means; the saved record is `research/challengers.json`.
+
+| Variant | Sharpe | vs champion | Its range | Better on | Annual return | Worst drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `champion` | 0.531 | | | | 3.4% | 17.6% | 3.71× |
+| `cluster-fix` | 0.531 | 0.000 | none | 0 of 21 | 3.4% | 17.6% | 3.71× |
+| `vol-buffer` | 0.564 | +0.033 | −0.001 to +0.062 | 20 of 21 | 3.7% | 17.3% | 3.78× |
+| `dd-brake` | 0.530 | −0.001 | −0.017 to +0.011 | 6 of 21 | 3.4% | 17.4% | 3.68× |
+
+- **A-007: dropped.** D3 failed: the fixed clustering changed the holdings on 0% of days. With these 25 funds the last
+  two clusters are never correlated above 0.7, so the known flaw has never affected the champion. E1 to E3 met.
+- **A-008: dropped.** D2 held (Sharpe was higher), but D1 failed: turnover rose by 2% instead of falling. The rule was
+  fixed as "register only if turnover falls", because lower turnover was the reason to try it. The Sharpe gain is
+  real in this table and tempting, and that is exactly when a rule fixed in advance has to be kept. Testing it for its
+  Sharpe would be a new pre-registration and a new try. E2 was narrowly missed too: the move was 0.033, not under
+  0.03. E1 met.
+- **A-009: registered** as `dd-brake`. D1 held (0.3 points shallower) and D2 held (0.001 lower Sharpe). E1 was not
+  met: 1 to 4 points were expected. The brake does almost nothing, probably (not tested) because the overlay has usually cut the book before
+  a 10% fall. It joins the forward record because its rule says so, not because it looks useful.
+
+---
+
+## What "quantum trading" research offers a 25-fund trend book (2026-12-25)
+
+The owner asked for the research on quantum trading to be studied and used. arXiv could not be opened from the session
+that did this, so sources marked *(summary)* were read as search summaries and abstracts, not in full.
+
+| Line of work | What it reports | What it means here |
+| --- | --- | --- |
+| Quantum annealing and QAOA for portfolio choice: *Quantum Portfolio Optimization: An Extensive Benchmark* (arXiv 2509.17876, 2025) *(summary)* | On 250 to 270 real-stock problems, ordinary heuristics clearly beat QAOA and quantum annealing on quality and feasibility | No reason to use quantum hardware. The *formulation* can be tested on a normal computer: A-011 |
+| Hybrid annealing on real portfolios (arXiv 2504.08843; 2605.17623) *(summary)* | Works end to end; the authors do not claim an advantage, or credit the classical steps | Same |
+| Tensor networks: Mugel et al. (2022, Physical Review Research; arXiv 2007.00017) *(summary)* | Large trading-path problems (52 assets, 8 years) solved on ordinary computers | Helps with problems too big to solve. 25 funds is not one |
+| HSBC and IBM (September 2025) *(summary)* | Up to 34% better prediction of whether a bond quote is filled | Not a trading profit, and it disappeared when the quantum step was simulated without hardware noise; [criticised by Scott Aaronson](https://scottaaronson.blog/?p=9170) |
+| Quantum machine learning for prices (arXiv 2601.03802, 2512.06630, 2304.12501) *(summary)* | Small, self-reported gains on a few stocks | Needs far more data than 25 funds; the risk is overfitting |
+| Random matrix theory, from nuclear physics: Laloux, Cizeau, Bouchaud & Potters (1999, Physical Review Letters) *(summary)* | Most of a correlation matrix's small eigenvalues are noise, and can be cleaned | Useful and cheap: A-010 |
+| Eigenrisk, or agnostic risk, parity: Benichou et al. (2017, Journal of Investment Strategies; arXiv 1610.08818); Valeyre (arXiv 2201.06635) *(summary)* | Trend signals times the inverse square root of the cleaned correlation matrix did best of the portfolios compared | The strongest candidate, because it was built for trend books: A-010 |
+
+**In short:** nobody has shown a quantum computer making a better trading decision than a normal one. A quantum
+computer solves a given optimisation problem; it does not know which problem is worth solving. Two ideas from this
+literature can be tested here on ordinary hardware, and one older idea of our own is run with them.
+
+## A-010, A-011, A-012 · Eigenrisk parity, quantum-style fund selection, and an overlay that only cuts
+
+**Registered:** 2026-12-25, before any real-data run (commit `d078c02`). **Status:** run once on 2026-12-25; all three
+**dropped**.
+
+**Why.** See the table above for A-010 and A-011. A-012 was named in ROADMAP.md after A-002: without the overlay the
+training-era drawdown was smaller at a similar Sharpe, and the likely cause was the overlay scaling up in calm years.
+Cederburg, O'Doherty, Wang & Yan (2020, Journal of Financial Economics) *(summary)* found that scaling by volatility
+does not systematically raise returns per unit of risk out of sample.
+
+**What changes.** Each candidate is `equal-partial` (A-006, the best training-era version) plus one option, off by
+default. Every registered book keeps its output (`test/champion-pin.test.js`).
+- **A-010 `eigen-parity`**, `weighting: 'eigen'`. Positions in risk units are C^(−1/2) × signals, where a signal is
+  the fund's blended forecast ÷ 10, and C is the yearly three-year correlation matrix with eigenvalues below the pure-noise
+  edge (1 + √(n/T))² replaced by their average. Long only, and a fund not in an up-trend of its own is never held.
+- **A-011 `qubo-select`**, `select: 'qubo'`. When more than half of the live funds are in up-trends, hold only half
+  of the live funds: the set that minimises xᵀCx ÷ its average − signalᵀx ÷ its average, x ∈ {0,1}. This is the quadratic binary
+  problem given to quantum annealers. It is solved by steepest descent from every start; a test checks it finds the
+  exact optimum in at least 95% of small problems.
+- **A-012 `cut-only`**, `riskOverlay: 'down'`. The overlay can cut the book, never scale it up.
+
+None of these has a number that was tuned. No other setting is run under this entry.
+
+**Data.** As A-001 to A-009: Tiingo, 25 funds, nothing after 2023-12-31, idle cash earns 0%, all or nothing.
+
+**Method.** The champion, `equal-partial` and the three candidates on all 21 calendars at 5 bps, and the last four
+under A-003's real execution at 20 bps. A paired block bootstrap (as in `promotion.js`) of each candidate's Sharpe against
+`equal-partial`, on returns averaged over the calendars, with Holm's correction over the three, is reported and
+decides nothing.
+
+**Expectations.**
+- E1. `eigen-parity`: Sharpe within −0.03 to +0.08 of `equal-partial`, with more turnover.
+- E2. `qubo-select`: Sharpe lower by 0 to 0.06. Holding fewer funds gives up diversification, and choosing better among
+  25 funds is not what limits this book.
+- E3. `cut-only`: Sharpe within 0.03 either way; drawdown shallower by 2 points or more; lower return.
+- E4. No candidate's Holm-corrected p-value is under 0.05.
+- E5. Plumbing: `champion` and `equal-partial` reproduce A-006 (Sharpe within 0.005, drawdown within 0.05 points).
+  If not, the run is void.
+
+**Decision, fixed now, for each candidate.** Register it as a forward challenger only if all three hold (21-calendar
+means):
+- D1 its Sharpe is at least 0.02 above `equal-partial`'s. A bare "higher" is not enough for a seventh look at these years;
+- D2 its worst drawdown is no more than 2 points deeper than the champion's;
+- D3 under real execution at 20 bps its Sharpe is not below `equal-partial`'s.
+
+Otherwise it is dropped and logged here. Whatever the result, the champion does not change.
+
+**Counting.** Three tries: the count goes from 9 to 12.
+
+**Command.** `npm run quantum -- --write`, which saves `research/quantum.json`.
+
+**Result** (run once, 2026-12-25 at 21:01 UTC). An earlier start the same evening stopped before computing anything:
+Tiingo's hourly limit let only 24 of 25 funds load. Real data for all 25 funds, 1996-02-27 to 2023-12-29, 21 calendars.
+Numbers are 21-calendar means; the saved record is `research/quantum.json`.
+
+| Variant | Sharpe | vs `equal-partial` | Better on | Annual return | Volatility | Worst drawdown | Turnover | Holm p |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `champion` | 0.531 | | | 3.4% | 6.8% | 17.6% | 3.71× | |
+| `equal-partial` | 0.633 | | | 3.6% | 5.8% | 15.4% | 1.98× | |
+| `eigen-parity` | 0.631 | −0.002 | 10 of 21 | 4.2% | 6.9% | 19.2% | 3.15× | 1.00 |
+| `qubo-select` | 0.602 | −0.032 | 2 of 21 | 3.2% | 5.4% | 14.4% | 2.37× | 1.00 |
+| `cut-only` | 0.649 | +0.015 | 20 of 21 | 2.4% | 3.7% | 9.8% | 1.11× | 0.96 |
+| *Real execution, 20 bps:* `equal-partial` | 0.569 | | | 3.2% | 5.9% | 15.9% | 1.93× | |
+| `eigen-parity` | 0.550 | −0.019 | 2 of 21 | 3.6% | 6.9% | 20.0% | 3.09× | |
+| `qubo-select` | 0.523 | −0.046 | 1 of 21 | 2.8% | 5.5% | 15.3% | 2.33× | |
+| `cut-only` | 0.580 | +0.011 | 17 of 21 | 2.2% | 3.9% | 10.6% | 1.08× | |
+
+All five expectations were met.
+
+**Decision, as fixed.**
+- **A-010 `eigen-parity`: dropped** (D1 and D3 failed). It earned more only by taking more risk: the same Sharpe, a
+  deeper fall and 59% more trading.
+- **A-011 `qubo-select`: dropped** (D1 and D3 failed). Solving the "quantum" problem well made the book worse,
+  because holding fewer funds gave up diversification. The test solves the same problem a quantum annealer would be
+  given, so faster hardware would not change this.
+- **A-012 `cut-only`: dropped** (D1 failed: +0.015, where 0.02 was needed). It cut the worst fall from 15.4% to 9.8%,
+  but the annual return from 3.6% to 2.4%. That is mostly less risk, not more skill. Idle cash earns 0% in this
+  accounting, which counts against a book that holds more of it. A version with T-bill cash on both sides would be a new
+  pre-registration and a new try; it was not run.
+
+**What it means.** Better mathematics for choosing or weighting the same 25 funds did not help. `equal-partial` is
+still the best version on the training years, and only the forward record can show whether it is better than the
+champion. The champion is unchanged, no book was added from this entry, and the count of tries is now 12.

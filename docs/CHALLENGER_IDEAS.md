@@ -2,7 +2,8 @@
 
 **Update 2026-12-23:** the owner said "yes, add challengers". The three ideas below are now pre-registered as A-007,
 A-008 and A-009 in [EXPERIMENTS.md](research/EXPERIMENTS.md), with their engine options (off by default) and
-`npm run challengers`. They have not been run on real data yet, and no performance claim is made for any of them.
+`npm run challengers`. **Run once on 2026-12-25:** A-007 and A-008 were dropped, and A-009 joined the forward record as
+`dd-brake`. The tries count is now 12, with A-010 to A-012.
 
 The text below is the original proposal, kept as written. Nothing here is claimed to work. The holdout, backcast and
 cross-market data stay closed ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)). Each idea is explored on the training

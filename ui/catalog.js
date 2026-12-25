@@ -164,6 +164,14 @@ export const STRATEGIES = [
     data: 'Same as the champion.', settings: { tradeRate: 0.5, model: { weights: 'equal' } }, book: 'late',
   },
   {
+    id: 'dd-brake', name: 'Loss brake', role: 'challenger', short: 'Steps back after its own losses',
+    cite: 'Drawdown control; experiment A-009',
+    description: 'Identical to the champion, except for a brake on its own losses. When the whole book is more than 10% below its best value of the past year, every holding is cut, down to half size at a 20% fall, and restored as the book recovers. On 28 years of training-era data, averaged over all 21 rebalance calendars, it changed very little: the worst drop was 17.4% against 17.6%, with the same Sharpe ratio of 0.53. It met the rule fixed before the run, so it is tracked on unseen days, but nothing so far suggests it is better.',
+    signal: 'Same as the champion.', construction: 'Same as the champion, then every target is multiplied by the brake.',
+    risk: 'Same limits as the champion, plus the brake: full size down to a 10% fall from the past year\'s high, half size at 20% and beyond, in a straight line between. It is checked at each rebalance.',
+    data: 'Same as the champion.', settings: { ddBrake: true }, book: 'late',
+  },
+  {
     id: 'aggressive', name: 'Aggressive', role: 'challenger', short: 'Up to 2× gross, financing charged',
     cite: 'Leverage sensitivity',
     description: 'A 50% volatility target with up to 2× gross exposure and 60% per asset, with financing charged on borrowed money. Shows what leverage does to the same signals.',
@@ -212,6 +220,7 @@ const STEP_CHANGES = {
   'partial-trade': { 4: HALF },
   'equal-rules': { 1: EQUAL },
   'equal-partial': { 1: EQUAL, 4: HALF },
+  'dd-brake': { 3: 'The same, plus a brake: once the account is more than 10% below its best value of the past year, everything it holds is cut, down to half at a 20% fall.' },
   aggressive: { 3: 'It aims for swings of about 50% a year. To get there it can borrow as much again as the account holds, paying interest, and put up to 60% in one fund.' },
 };
 /** The four steps for a version: [{ title, text, changed }]. Null for a benchmark, which follows no rules. */
@@ -246,6 +255,7 @@ const SETTINGS = [
   ['Risk', 'Most invested in total', (s) => (s.maxGross > 1 ? `${p0(s.maxGross)}, paying 5% a year on what is borrowed` : `${p0(s.maxGross)}, never borrows`)],
   ['Risk', 'Whole portfolio rescaled to its target', (s) => (s.riskOverlay === false ? 'No' : 'Yes')],
   ['Risk', 'Extra cut when bad days get worse', (s) => (s.esOverlay ? 'Yes' : 'No')],
+  ['Risk', 'Cut after its own losses', (s) => (s.ddBrake ? 'Yes, from a 10% fall, down to half size at 20%' : 'No')],
   ['Risk', 'Size follows the market state', (s) => (s.regime ? 'Yes, from 0 to 1.5 times' : 'No')],
   ['Trading', 'Trades every', (s) => `${s.rebalance} trading days`],
   ['Trading', 'Days it trades on', (s) => (s.tranches > 1 ? `${s.tranches} sets of days, a part of the money on each` : 'One set of days')],
@@ -304,7 +314,7 @@ export function engineOptions(id, { aggressiveVolTarget = 0.3 } = {}) {
     barbell: { ...champ, model: { exclude: ['EWMAC 16/64', 'EWMAC 32/128', 'Breakout 80', 'Momentum 126'] } }, erc: { ...champ, weighting: 'erc' }, regime: { ...champ, regime: true },
     'es-overlay': { ...champ, esOverlay: true }, 'core-satellite': { ...champ, core: 0.5 }, advanced: { ...champ, weighting: 'erc', esOverlay: true, model: { kalman: true } },
     aggressive: { ...champ, volTarget: aggressiveVolTarget, maxGross: 2, maxAsset: 0.6 }, tranched: { ...champ, tranches: 4 }, 'partial-trade': { ...champ, tradeRate: 0.5 },
-    'equal-rules': { ...champ, model: { weights: 'equal' } }, 'equal-partial': { ...champ, tradeRate: 0.5, model: { weights: 'equal' } },
+    'equal-rules': { ...champ, model: { weights: 'equal' } }, 'equal-partial': { ...champ, tradeRate: 0.5, model: { weights: 'equal' } }, 'dd-brake': { ...champ, ddBrake: true },
   };
   return map[id] ? JSON.parse(JSON.stringify(map[id])) : null;
 }
