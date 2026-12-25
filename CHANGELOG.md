@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A lighter page and a share image that matches it
+
+- **Faster first view:** the home page waits for 17 KB of styles instead of 49 KB (compressed). `home.css` is made from
+  `verify.css` with only the rules the public pages use; a browser test checks that every element still looks the same.
+- **Share image:** a link to Compass now shows the page's own question and an example verdict. It still had the old headline.
+
 ### One page
 
 - **The site is now a single page.** One question, one place to drop a file, the verdict, four examples to try, what is checked,

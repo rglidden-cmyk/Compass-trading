@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (05:25 checkpoint): lighter styles, a share image that matches
+
+- **Why was a minimal page heavy?** It loaded all of `verify.css` (271 KB), which mostly styles the older pages. **Why not cut
+  that file?** Those pages still run and are tested. So `scripts/home-css.mjs` makes `home.css` from it. **After any change to
+  `verify.css`, or a new class in the public pages, run `npm run home-css`**; `test/home-css.test.js` fails when it is stale.
+- `test/ui_home_css.py` compares computed styles with either file. It caught a lost rule: classes put together in scripts
+  (`t-${tone}`) are not whole words, so names that start like one are kept.
+- **Looked at:** share-image guides, from search summaries: 1200x630, words away from the edges, and the same look as the page.
+- **Next:** `ui/shell.js`, `ui/catalog.js`, `ui/cursor.js` and `ui/spring.js` (about 72 KB before compression) also load on the
+  home page mostly for the older pages' frame.
+
 ## 2026-12-25 (one page): the owner asked for only what a YC startup needs, on one tab
 
 - **The public site is `index.html`, and only that.** Improve this page. Do not add tabs, menus or sections to it without a reason

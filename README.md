@@ -409,6 +409,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |
 | `quant.js`, `quant31.js`, `portfolio-trend.js` | The algorithm |
+| `home.css` | Styles of the public pages, made from `verify.css` by `npm run home-css` (do not edit) |
 | `trades.js` | What a trade log shows beyond daily returns: cost room, the few that matter, losing streaks |
 | `promotion.js` | The rule for when a challenger may replace the champion |
 | `strategies.js`, `league.js` | Backtester, textbook strategies, Quant League |
