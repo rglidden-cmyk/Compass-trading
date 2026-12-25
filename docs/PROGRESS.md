@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (nightly): reports that come to you, warnings in plain words
+
+- **Audited:** the page at four sizes, eight kinds of bad file, the screening report and forward tracking. No console errors
+  and no sideways scrolling.
+- **Why did a hidden report go unnoticed?** The tests checked that it opened, not that it could be seen. The new test
+  checks where it is on the screen.
+- **Warning texts live in two places:** `dataFlags` in `verify.js` and `data_flags` in `clients/python/compass_verify/core.py`.
+  The Python test now compares the words too.
+- **Still open:** prices in a column named "return" are read as returns. The report says "Data problem", but not that they
+  look like prices.
+
 ## 2026-12-25 (08:25 checkpoint): a shortlist for prop firms
 
 - **Why was the screening table hard to use?** It showed 11 columns at once in a page 720 px wide, so about half were cut off,

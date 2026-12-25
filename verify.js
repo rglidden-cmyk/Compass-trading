@@ -220,11 +220,11 @@ export function dataFlags(dates, r, opts = {}) {
   const daily = per?.name === 'daily';
   // 1. Impossible or extreme single-period returns.
   const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length;
-  if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} period(s) with a return above ${daily ? 50 : 100}%: check units (percent vs decimal) or data errors.` });
+  if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period. Either the file has errors, or it is in percent where decimals are expected.` });
   // 2. Suspiciously high Sharpe for the frequency: usually look-ahead, stale prices or a bug.
   const s = sharpe(r, ppy);
-  if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `Full-period Sharpe of ${s.toFixed(1)} is far above what real daily-bar strategies achieve; look for look-ahead, survivorship or a backtest bug.` });
-  else if (s > 2.5) flags.push({ id: 'sharpe-high', level: 'warning', text: `Full-period Sharpe of ${s.toFixed(1)} is unusually high; verify there is no look-ahead before trusting it.` });
+  if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.` });
+  else if (s > 2.5) flags.push({ id: 'sharpe-high', level: 'warning', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is unusually high. Before trusting it, make sure no price was used before it was known.` });
   // 3. Too-good hit rate: almost never losing is a classic sign of peeking at the answer.
   // A good month-by-month record can win over 80% of months honestly, so there the share also has to be higher than its
   // own average and swings explain (peeking turns losses into gains, which lifts the share above that), or above 90%.
@@ -238,9 +238,9 @@ export function dataFlags(dates, r, opts = {}) {
     const skew = asd > 0 ? active.reduce((a, x) => a + ((x - am) / asd) ** 3, 0) / active.length : 0;
     const ratio = g.length && l.length ? -mean(l) / mean(g) : 0, worst = l.length ? -Math.min(...l) : 0;
     if (win > 0.6 && skew < -1 && ratio > 2.5) {
-      flags.push({ id: 'pennies', level: 'warning', text: `${Math.round(win * 100)}% of periods are gains, but the average loss is ${ratio.toFixed(1)}× the average gain and returns are strongly skewed to the downside (skew ${skew.toFixed(1)}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost ${(worst * 100).toFixed(1)}%. Sharpe understates this risk; size it by the worst loss, not by volatility.` });
-    } else if (win > 0.8 && (per?.name !== 'monthly' || win > 0.9 || !(asd > 0) || win - normCdf(am / asd) > 0.05)) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
-    else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of active periods are gains, which is unusually high.` });
+      flags.push({ id: 'pennies', level: 'warning', text: `${Math.round(win * 100)}% of periods are gains, but the average loss is ${ratio.toFixed(1)} times the average gain. Small steady wins until one large loss is the pattern of martingale, grid and option-selling systems. The worst single period lost ${(worst * 100).toFixed(1)}%. The Sharpe hides this risk, so plan for the worst loss, not the usual swings.` });
+    } else if (win > 0.8 && (per?.name !== 'monthly' || win > 0.9 || !(asd > 0) || win - normCdf(am / asd) > 0.05)) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of the periods that moved are gains. Real strategies rarely pass 65%. It probably uses prices before they were known, or the prices are wrong.` });
+    else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of the periods that moved are gains, which is unusually high.` });
   }
   // 4. Smoothed returns: strong positive autocorrelation suggests stale marks or smoothing, which flatters Sharpe.
   if (r.length >= 60) {
@@ -248,7 +248,7 @@ export function dataFlags(dates, r, opts = {}) {
     for (let i = 1; i < r.length; i++) num += (r[i] - m) * (r[i - 1] - m);
     for (const x of r) den += (x - m) ** 2;
     const ac = den > 0 ? num / den : 0;
-    if (ac > 0.4) flags.push({ id: 'autocorr', level: 'warning', text: `Returns are strongly autocorrelated (${ac.toFixed(2)}), typical of stale or smoothed prices; the Sharpe ratio is probably overstated.` });
+    if (ac > 0.4) flags.push({ id: 'autocorr', level: 'warning', text: `Each return is unusually like the one before it (${ac.toFixed(2)}, where 0 is normal and 1 is identical). That usually means old or smoothed prices, so the Sharpe is probably too high.` });
   }
   // 4b. Drawdown too shallow for its own returns: shuffle the same returns 200 times (seeded) and compare the worst
   // drawdown. Real paths land in the middle of that range; a path calmer than 99% of its own shuffles suggests
@@ -262,13 +262,13 @@ export function dataFlags(dates, r, opts = {}) {
       for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const tmp = x[i]; x[i] = x[j]; x[j] = tmp; }
       if (dd(x) <= obs) below++;
     }
-    if (obs > 0 && below / B < 0.01) flags.push({ id: 'drawdown-shallow', level: 'warning', text: `The worst drawdown (${(obs * 100).toFixed(1)}%) is smaller than in 99% of random reorderings of the same returns. Real records rarely look this smooth: check for smoothed prices, hidden losses, or a path chosen after the fact.` });
+    if (obs > 0 && below / B < 0.01) flags.push({ id: 'drawdown-shallow', level: 'warning', text: `The biggest fall (${(obs * 100).toFixed(1)}%) is smaller than in 99% of random reorderings of the same returns. Real results are rarely this smooth. Check for smoothed prices, hidden losses, or a result picked afterwards.` });
   }
   // 5. Calendar gaps: missing stretches of data hide drawdowns.
   if (daily) {
     let gaps = 0;
     for (let i = 1; i < dates.length; i++) if ((Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 864e5 > 10) gaps++;
-    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap(s) of more than 10 calendar days between rows; missing periods can hide losses.` });
+    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap${gaps === 1 ? '' : 's'} of more than 10 days between rows. Missing periods can hide losses.` });
   }
   // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
@@ -285,7 +285,7 @@ export function dataFlags(dates, r, opts = {}) {
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
   const limit = daily ? 0.5 : 1, wild = (opts.benchmark || []).filter((x) => Math.abs(x) > limit).length;
-  if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `${wild} benchmark period(s) moved more than ${limit * 100}%: the benchmark looks like it is in percent, not decimals, or has data errors.` });
+  if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `The benchmark moved more than ${limit * 100}% in ${wild} single period${wild === 1 ? '' : 's'}. Either it has errors, or it is in percent where decimals are expected.` });
   // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
   if (opts.blanks > 0) {
     const n = opts.blanks, many = n > 0.01 * (r.length + n), one = n === 1;
@@ -304,7 +304,7 @@ export function dataFlags(dates, r, opts = {}) {
       const share = agree / n;
       // For a long-or-flat strategy, agreement is 100% by construction; the check only applies if it also shorts.
       const shorts = r.some((x, i) => x !== 0 && opts.prices[i] !== 0 && Math.sign(x) !== Math.sign(opts.prices[i]));
-      if (shorts && share > 0.75) flags.push({ id: 'same-day', level: 'critical', text: `The strategy's gains and losses match the instrument's same-day direction ${Math.round(share * 100)}% of the time, including when short: it appears to know each day's move in advance (look-ahead).` });
+      if (shorts && share > 0.75) flags.push({ id: 'same-day', level: 'critical', text: `The strategy is on the right side of the same day's move ${Math.round(share * 100)}% of the time, short trades included. It appears to know each day's move in advance.` });
     }
   }
   return flags;

@@ -778,6 +778,10 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 @media (min-width: 35.0625em) and (max-width: 53.75em) {
 .footer-in { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+.batch-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: var(--s5) 0 var(--s3); }
+.batch-head h3 { margin: 0; overflow-wrap: anywhere; scroll-margin-top: 88px; }
+.batch-head h3:focus { outline: none; }
+.one .batch-head h3 { scroll-margin-top: 24px; }
 table.batch.no-trades .c-tl { display: none; }
 table.batch.lite .c-x { display: none; }
 .btn[data-bact="cols"][aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }

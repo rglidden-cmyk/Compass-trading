@@ -2026,6 +2026,10 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 .chart-legend.xl { position: static; max-width: none; min-height: 18px; margin: 0 0 6px; padding-left: 56px; row-gap: 2px; }
 @media (max-width: 35em) { .chart-legend.xl { padding-left: 4px; min-height: 34px; align-content: flex-start; } }
 /* Batch results: hide trade-log columns when no file was a trade log; the strategy name stays put while the table scrolls. */
+.batch-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: var(--s5) 0 var(--s3); }
+.batch-head h3 { margin: 0; overflow-wrap: anywhere; scroll-margin-top: 88px; }
+.batch-head h3:focus { outline: none; }
+.one .batch-head h3 { scroll-margin-top: 24px; }
 table.batch.no-trades .c-tl { display: none; }
 /* The shortlist: name, verdict, score, your rules and return. A phone drops the verdict and return, which the rule and the report give. */
 table.batch.lite .c-x { display: none; }

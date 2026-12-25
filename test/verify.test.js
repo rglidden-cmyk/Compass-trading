@@ -141,6 +141,17 @@ test('pennies flag: frequent small wins with rare large losses is called tail ri
   assert.ok(!ids.includes('win-rate'));
 });
 
+test('warnings are written for a reader without statistics', () => {
+  const u = lcg(8), g = () => gauss(u), days = [];
+  for (let t = Date.UTC(2018, 0, 1); days.length < 600; t += 864e5) if (new Date(t).getUTCDay() % 6) days.push(new Date(t).toISOString().slice(0, 10));
+  const make = (f) => days.map((_, i) => f(i)); let last = 0;
+  const cases = [make(() => 0.5 * g()), make(() => 0.004 + 0.001 * g()), make(() => 0.002 + 0.01 * g()), make((i) => (i % 12 ? 0.002 : -0.02 - 0.001 * g())), make(() => (last = 0.8 * last + 0.004 * g()))];
+  const flags = [...cases.flatMap((r) => dataFlags(days, r)), ...dataFlags(days, cases[2], { benchmark: make((i) => (i === 5 ? 2 : 0)) }), ...dataFlags(days.map((d, i) => (i < 300 ? d : d.replace(/^20(..)/, (m, y) => `20${Number(y) + 1}`))), cases[2])];
+  const seen = new Set(flags.map((f) => f.id));
+  for (const id of ['extreme', 'sharpe-too-high', 'win-rate', 'pennies', 'autocorr', 'benchmark-units', 'gaps']) assert.ok(seen.has(id), `${id} should be covered: ${[...seen]}`);
+  for (const f of flags) assert.doesNotMatch(f.text, /skew|autocorrelat|look-ahead|survivorship|\(s\)|volatility|undefined|NaN/i);
+});
+
 test('challenge simulator: a strong steady edge passes more, a wild one breaches more; rules are clamped', async () => {
   const { challengeSim } = await import('../stats.js');
   const { sanitizeChallenge } = await import('../verify.js');

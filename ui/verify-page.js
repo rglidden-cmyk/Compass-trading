@@ -342,7 +342,7 @@ function markdown(rep) {
     '## Why', ...rep.reasons.map((x) => `- ${x}`), '', '## Flags', ...(rep.flags.length ? rep.flags.map((f) => `- ${f.level}: ${f.text}`) : ['- none']), '',
     '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`,
     ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
-    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []),
+    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active}${s.concentration.even == null ? '' : ` (evenly spread returns: about ${s.concentration.even})`}`] : []),
     ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
     ...(s.trades ? [...tradesMarkdown(s.trades), ''] : []),
     '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${x.text}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');
@@ -509,7 +509,7 @@ async function onReportAction(act) {
     // The same report is tracked once: a second copy would split its live record in two, or replace it.
     const all = loadTracks(), had = Object.values(all).find((x) => x.report?.id === rep.id);
     if (had) toast(`Already tracked since ${had.registeredAt}. Its record is unchanged.`);
-    else { all[rec.id] = rec; saveTracks(all); gone.delete(rec.id); renderTracks(); toast('Registered. Add live returns in "Track forward".'); }
+    else { all[rec.id] = rec; saveTracks(all); gone.delete(rec.id); renderTracks(); toast('Now tracking. Add new returns here as they happen.'); }
     if ($('#track').matches('details')) $('#track').open = true;
     $('#track').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
   }
@@ -604,8 +604,22 @@ function showAgain(rows) {
 }
 function openRow(id, animate = true) {
   const row = lastBatch.rows.find((r) => r.id === id); if (!row) return;
-  $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`;
-  if (animate) reveal($('#batchDetail'));
+  $('#batchDetail').innerHTML = `<div class="batch-head"><h3 tabindex="-1">${esc(row.id)}</h3><span><button type="button" class="btn sm" data-bact="full">Open the full check</button> <button type="button" class="btn sm" data-bact="list">Back to the list</button></span></div>${reportHtml(row.report)}`;
+  // Saving, tracking and the form's fields belong to the full check: here their buttons would do nothing.
+  $$('#batchDetail [data-rfold="save"]').forEach((b) => { b.nextElementSibling?.remove(); b.remove(); });
+  $$('#batchDetail .actions, #batchDetail [data-act]').forEach((x) => x.remove());
+  if (!animate) return;
+  // The report opens below the whole table, off screen on most displays: bring it into view and say which one it is.
+  const h = $('#batchDetail h3'); h.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); h.focus({ preventScroll: true });
+  reveal($('#batchDetail'));
+}
+/** Checks one strategy of the batch on its own, with the versions and account size it was screened with. */
+function openFull(id) {
+  const it = batchJob?.items.find((x) => x.id === id); if (!it) return;
+  const { trials, accountSize } = batchJob.set, account = accountSize || it.meta?.accountSize;
+  // Filled in as a sample's settings are, so the next file of your own gets your own settings back.
+  fillFromSample({ name: batchJob.sample ? `${id} (simulated)` : id, trials: it.meta?.trials || trials });
+  check({ csv: it.csv, ...(account ? { account } : {}) }, readMetaForm(), batchJob.sample ? 'sample' : 'file');
 }
 const verifyItems = (items, { thresholds, trials, accountSize }) => run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, ...(it.meta || {}), ...(accountSize ? { accountSize } : {}) } })), thresholds });
 async function onRules() {
@@ -613,7 +627,7 @@ async function onRules() {
   const now = readThresholds(), sameData = now.trials === batchJob.set.trials && now.accountSize === batchJob.set.accountSize;
   // Still working on the first screen, or a setting that changes the figures themselves: check every strategy again.
   if (!lastBatch || !sameData) {
-    if (!lastBatch) return screenMany(batchJob.items);
+    if (!lastBatch) return screenMany(batchJob.items, batchJob.sample);
     const mine = ++batchSeq; batchJob.set = now;
     $('#bSum').textContent = `Checking ${batchJob.items.length} strategies again…`;
     try { const res = await verifyItems(batchJob.items, now); if (mine === batchSeq) showAgain(res.rows); }
@@ -624,9 +638,9 @@ async function onRules() {
   batchJob.set = now;
   showAgain(lastBatch.rows.map((r) => ({ ...r, screen: screen(r.report, now.thresholds) })));
 }
-async function screenMany(items) {
+async function screenMany(items, sample = false) {
   const out = $('#result2'), set = readThresholds(), mine = ++batchSeq;
-  batchJob = { items, set }; lastBatch = null;
+  batchJob = { items, set, sample }; lastBatch = null;
   out.innerHTML = `<p class="muted">Screening ${items.length} strategies…</p>`;
   const t0 = performance.now();
   try {
@@ -697,6 +711,7 @@ function bandSvg(b) {
 }
 // Removed records stay here until the page is left: a chained record cannot be typed in again, so removing one can be undone.
 const gone = new Map();
+const longDay = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
   const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live period${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
@@ -705,12 +720,12 @@ function renderTracks() {
   el.innerHTML = undo + all.map((rec) => {
     const b = band(rec); const [st, cls] = STATUS[b.status];
     const status = b.n ? `<p class="${cls}" style="margin:6px 0">${st} · ${b.n} live period${b.n === 1 ? '' : 's'} (${num(b.months, 1)} months) · live Sharpe ${num(b.liveSharpe)} vs expected ${num(b.expectedSharpe)}</p>
-      ${bandSvg(b)}` : `<p style="margin:6px 0">Nothing added yet. Add new returns as they happen; judging starts at 20 periods. The backtest implies a Sharpe of ${num(b.expectedSharpe)}.</p>`;
+      ${bandSvg(b)}` : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with its backtest, which had a Sharpe of ${num(b.expectedSharpe)}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">registered ${esc(rec.registeredAt)} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · chain ${b.chainOk ? '<span class="pass">intact ✓</span>' : '<span class="fail">BROKEN ✗</span>'}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
       ${status}
       <div class="actions">
-        <label class="abtn primary">Add live returns <span class="lite">(date, return CSV)</span><input type="file" accept=".csv,.txt,.xlsx,.htm,.html" data-append class="sr" /></label>
+        <label class="abtn primary">Add new returns<input type="file" accept=".csv,.txt,.xlsx,.htm,.html" data-append class="sr" /></label>
         <button type="button" data-tpaste aria-expanded="false">Paste returns</button>
         <button type="button" data-texport>Export record</button>
         <button type="button" data-tdelete>Remove</button>
@@ -789,7 +804,7 @@ const toAdd = new Map(); // live returns read from a file, until they are agreed
 function addLive(id, rows) {
   const all = loadTracks(), rec = all[id]; if (!rec) return;
   const { record, added, skipped } = append(rec, rows);
-  if (!checkChain(record)) return toast('The chain did not verify; nothing was saved.');
+  if (!checkChain(record)) return toast('This record was changed outside Compass, so nothing was added.');
   all[id] = record; toAdd.delete(id); saveTracks(all); renderTracks();
   toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
 }
@@ -940,7 +955,7 @@ function init() {
     await screenDropped();
     $(`#result2 [data-cols="${i}:${how}"]`)?.focus();
   });
-  $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch()));
+  $('#sampleBatch').addEventListener('click', () => screenMany(sampleBatch(), true));
   // The table always answers to the rules shown above it.
   $('#thresholds').addEventListener('change', onRules);
   $('#result2').addEventListener('click', (e) => {
@@ -954,6 +969,8 @@ function init() {
     }
     const b = e.target.closest('[data-bact]');
     if (b?.dataset.bact === 'cols') { const lite = $('#result2 .batch').classList.toggle('lite'); b.setAttribute('aria-pressed', String(!lite)); return; }
+    if (b?.dataset.bact === 'full') return openFull($('#result2 tr.sel')?.dataset.id);
+    if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
       const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
       const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });

@@ -4,6 +4,19 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Nightly: reports that come to you, warnings in plain words
+
+- **Fixed, screening:** choosing a strategy opened its report below the whole table, usually off screen, so it looked as if
+  nothing had happened. The page now goes to the report, and "Back to the list" returns to the same row.
+- **Fixed, screening:** buttons such as "Enter the date" and "Track it" did nothing in those reports. They are replaced by
+  "Open the full check", which checks that strategy on its own with the same settings, chart, downloads and tracking.
+- **Fixed, crash:** when one huge gain made up a result, its report failed to open at all. One of our own 30 sample
+  applicants was affected.
+- **Warnings without jargon:** "autocorrelated", "skew", "look-ahead" and "period(s)" are gone. Each warning says what was
+  found, why it matters and what to look for. The Python client uses the same words, and its test now compares them.
+- **Clearer forward tracking:** the card says since when a strategy is tracked and when Compass will judge it.
+- **Clearer error:** a file that is not a list of returns is told what it needs, not "Need a header row".
+
 ### A shortlist for prop firms
 
 - **Screening opens on the decision:** name, verdict, score, your rules and return, all in view without sideways scrolling.
