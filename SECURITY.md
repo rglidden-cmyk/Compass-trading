@@ -2,7 +2,7 @@
 
 ## Keys and secrets
 
-- API keys (Alpaca, Groq) live only in `.env` on your own computer, which git ignores, or in GitHub Actions
+- API keys (Alpaca, Tiingo) live only in `.env` on your own computer, which git ignores, or in GitHub Actions
   repository secrets. They are never committed, logged or printed.
 - `npm run sync` never touches `.env`.
 

@@ -43,19 +43,20 @@ Compass is tested on its own algorithm first. Every test below ran **once**, on 
 | Test | Data the algorithm never saw | Compass | Benchmarks | What it shows |
 | --- | --- | --- | --- | --- |
 | **Holdout** | Last 30% of dates (late 2024 → Dec 2026), 25 ETFs | Sharpe **1.28**, worst drop **8%** | Equal weight 1.17 / 11% · 60/40 0.90 / 11% · SPY 0.81 / 19% | Ahead, but one short period |
-| **Backcast** | 1996 → 2018, incl. 2000–02 and 2008 | Sharpe 0.60, worst drop **16%** | Equal weight 0.64 / 40% · 60/40 0.59 / 47% · SPY 0.53 / 55% | Strong crash protection, no risk-adjusted edge |
+| **Backcast** | 1996 → 2018, incl. 2000–02 and 2008 | Sharpe 0.60, worst drop **16%** | Equal weight 0.64 / 40% · 60/40 0.59 / 46% · SPY 0.53 / 55% | Strong crash protection, no risk-adjusted edge |
 | **Cross-market** | 25 different funds (17 countries, silver, oil, FX, bonds), 1999 → 2026 | Sharpe 0.52, worst drop **30%** | Equal weight 0.47 / 52% | Slightly ahead; not proven after 17 tries |
 | **Strategy zoo** | 15 textbook rules, 1990s → 2026 | 0 of 15 pass | — | Famous rules don't survive the luck correction |
 
 **The honest summary:** the algorithm reliably cuts crash losses by roughly half to two-thirds. Whether it beats a
-simple diversified portfolio on risk-adjusted terms isn't proven yet. The forward paper record, booked daily on GitHub
-since 3 December 2026, will settle it.
+simple diversified portfolio on risk-adjusted terms isn't proven yet. The forward paper record,
+started on 3 December 2026, is meant to settle it. It is paused: no day has been booked since the first, because the
+market-data keys need replacing ([SETUP.md](SETUP.md#github-actions)).
 
 <p align="center"><img src="docs/img/crosscheck.svg" alt="Cross-market check: Sharpe ratio of 17 versions" width="680"></p>
 
 ## The platform
 
-<p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a night chart of depth contours and soundings" width="100%"></p>
+<p align="center"><img src="docs/img/landing.png" alt="The public page: 'Is your backtest skill or luck?', a box to drop a file, and four simulated examples" width="100%"></p>
 
 **The public site is one page** ([index.html](index.html)) in three parts: the tool with four simulated examples, what it
 checks, and one list of questions. Screening many strategies and forward tracking open from that list.
@@ -76,9 +77,9 @@ The research pages below came before it. On the public site their addresses lead
 <tr><td><img src="docs/img/lab.png" alt="Strategy laboratory: the champion's research page"></td><td><img src="docs/img/backtest.png" alt="Backtest workspace: in-sample and out-of-sample, equity curve"></td></tr>
 </table>
 
-<sub>The formulas live in this README and the docs, not on the website. The Backtest screenshot uses the server's sample bars, stamped SIMULATED on screen, because the
-screenshot machine has no market-data keys. With keys in <code>.env</code> the same pages use real Alpaca data. No page
-ever shows invented prices as real: without data they show an unavailable state.</sub>
+<sub>The Backtest screenshot uses the server's sample bars, stamped SIMULATED on screen, because the screenshot machine has
+no market-data keys. With keys in <code>.env</code> the same pages use real Alpaca data. No page ever shows invented
+prices as real: without data they show an unavailable state.</sub>
 
 ### How it's built
 
@@ -140,9 +141,11 @@ npm install
 npm start          # then open http://localhost:3000
 ```
 
-Add free Alpaca market-data keys to `.env` ([SETUP.md](SETUP.md)) to see real prices on Overview and
-Backtest; without them those pages say so and show nothing invented. Already have it? `npm run sync` gets the newest version. It backs up local changes, never touches `.env`, and keeps
-your research records.
+Checking a backtest needs no keys. For real prices on Overview and Backtest, add free Alpaca market-data keys to `.env`
+([SETUP.md](SETUP.md)).
+
+Already have it? `npm run sync` gets the newest version. It backs up local changes, never touches `.env`, and keeps your
+research records.
 
 ## What it checks
 
@@ -158,7 +161,6 @@ your research records.
 
 Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit, Data problem, Underperforming), a
 0–100 score with a published formula, and the reasons for both. Method: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
-
 
 ## Ways to use it
 
@@ -409,7 +411,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 | Area | State |
 | --- | --- |
 | Platform (website, API, Python) | Working beta: a one-page public site, plus research pages you run locally; unit tests, browser suites (including accessibility) and Python client tests on every pull request |
-| Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record running; promotion rule fixed |
+| Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record started but paused until its market-data keys are replaced; promotion rule fixed |
 | Customers | Discovery stage, no paying customers yet |
 | Deployment | Public on Vercel; every merge to `main` deploys |
 

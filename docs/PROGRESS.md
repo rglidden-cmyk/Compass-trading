@@ -8,7 +8,10 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 - "How a check works" in `README.md` now covers costs, the two questions under the verdict, short files, and saving and
   restoring a tracked record. Stale page and test counts were replaced by wording that doesn't need updating.
-- **Left:** the screenshots and the demo GIF were not retaken.
+- The landing, verdict and screening pictures and the demo GIF now show the one-page site.
+- **Fixed:** 60/40's worst backcast fall is 46.499%, so 46%, not 47%.
+- **The paper record is not being booked.** Only 3 December is in `research/paper.json`; Alpaca answers 401 to every run. The
+  README said "booked daily". The owner has to replace both Actions secrets.
 
 ## 2026-12-25 (20:25 checkpoint): broker files
 
