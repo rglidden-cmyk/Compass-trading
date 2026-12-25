@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Tracking trades forward, on the right balance
+
+- **Fixed:** trades added to a tracked strategy were always read on a balance of 100,000, whatever the account held. A
+  strategy tracked from a trade log now carries its own balance forward, and says what it goes from and to before you add.
+- **Fixed:** weekdays without a trade between two additions were left out, which made the live record look better than it was.
+  They now count as 0%.
+- **Fixed:** a single new trade, or several closed on the same day, can now be added.
+- **Added:** a record without a balance asks for it when you give it trades.
+
 ### Trade logs: how big was the account?
 
 - **Added:** when a trade log gives no starting balance, the report asks for it under the verdict. One press checks again and

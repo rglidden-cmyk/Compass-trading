@@ -2,9 +2,9 @@
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
 import { sampleCsv, sampleBatch } from './verify-samples.js';
-import { register, append, band, checkChain } from '../track.js';
+import { register, append, band, checkChain, tradesToLive } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
-import { parseReturnsCsv, periodicity } from '../validate.js';
+import { isTradeLog, parseReturnsCsv, periodicity, tradesToReturnsCsv } from '../validate.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
@@ -754,7 +754,7 @@ function renderTracks() {
         <button type="button" data-tdelete>Remove</button>
       </div>
       <div class="paste trackpaste" hidden>
-        <label for="tp-${esc(rec.id)}">Paste a date and a return on each line, for ${esc(rec.name)}</label>
+        <label for="tp-${esc(rec.id)}">Paste ${rec.balance ? 'your new closed trades, or ' : ''}a date and a return on each line, for ${esc(rec.name)}</label>
         <textarea id="tp-${esc(rec.id)}" rows="4" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${today()}   0.4%"></textarea>
         <p class="paste-read bad" role="status" hidden></p>
         <div class="paste-go"><button type="button" class="btn sm primary" data-tread>Read these returns</button></div>
@@ -777,14 +777,14 @@ async function onTrackAction(e) {
     return;
   }
   if (e.target.closest('[data-tread]')) {
-    const said = card.querySelector('.trackpaste .paste-read'), got = readLive(card.querySelector('textarea').value);
+    const said = card.querySelector('.trackpaste .paste-read'), got = readLive(card.querySelector('textarea').value, rec);
     said.hidden = !got.error; said.textContent = got.error || '';
     // Two columns with no names are what the box asks for: nothing to report about that.
     if (got.error) card.querySelector('.trackask')?.remove(); else askLive(card, rec, { ...got, notes: got.notes.filter((n) => !/^There was no row of column names|^“strategy” was read as percents/.test(n)) });
     return;
   }
   if (e.target.closest('[data-tadd], [data-tcancel]')) {
-    if (e.target.closest('[data-tadd]')) addLive(rec.id, toAdd.get(rec.id) || []); else { toAdd.delete(rec.id); card.querySelector('.trackask').remove(); }
+    if (e.target.closest('[data-tadd]')) addLive(rec.id, toAdd.get(rec.id)?.rows || [], toAdd.get(rec.id)?.balance); else { toAdd.delete(rec.id); card.querySelector('.trackask').remove(); }
     return document.querySelector(`[data-track="${CSS.escape(rec.id)}"] [data-append]`)?.focus();
   }
   if (e.target.matches('[data-texport]')) download(`${rec.id}.json`, JSON.stringify(rec, null, 2), 'application/json');
@@ -794,16 +794,17 @@ async function onTrackFile(e) {
   if (!e.target.matches('[data-append]')) return;
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
-  const { text, notes = [], error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
-  const got = readLive(text); if (got.error) return toast(got.error);
+  const { text, notes = [], account, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
+  const got = readLive(text, rec, account); if (got.error) return toast(got.error);
   got.notes.unshift(...notes);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
-  if (!got.notes.length) return addLive(rec.id, got.rows);
+  if (!got.notes.length && !got.need) return addLive(rec.id, got.rows);
   e.target.value = ''; askLive(card, rec, got);
 }
 /** Live returns from a file's or a box's text: { rows, notes } or { error }. One new day on its own is enough. */
-function readLive(text) {
+function readLive(text, rec, account) {
   const t = tidy(text); if (t.error) return { error: `${t.error.what} ${t.error.how}` };
+  if (isTradeLog(t.csv)) return liveTrades(t, rec, account);
   // The checker wants two rows or more. A single day is read beside a copy of itself, and only the real one is kept.
   const lines = t.csv.split('\n').filter((l) => l.trim()), one = lines.length === 2 && /^"?\d{4}-\d\d-\d\d"?,/.test(lines[1]);
   if (one) lines.push(lines[1].replace(/\d{4}-\d\d-\d\d/, (d) => new Date(Date.parse(`${d}T00:00Z`) + 864e5).toISOString().slice(0, 10)));
@@ -813,21 +814,48 @@ function readLive(text) {
   if (p.blanks) t.notes.push(blankNote(p));
   return { rows, notes: t.notes };
 }
+/** Closed trades for a tracked strategy, on the balance its record has reached. A record without one asks for it (need). */
+function liveTrades(t, rec, account) {
+  const lines = t.csv.split('\n').filter((l) => l.trim()), one = lines.length === 2; if (one) lines.push(lines[1]); // the reader wants two trades or more
+  let list; try { list = tradesToReturnsCsv(lines.join('\n'), { accountSize: 1e15 }).list.slice(0, one ? 1 : undefined); } catch (err) { return { error: err.message }; }
+  if (!rec.balance) return { list, notes: t.notes, need: true, account, rows: [] };
+  return onBalance(rec, list, rec.balance, t.notes);
+}
+function onBalance(rec, list, balance, notes) {
+  const x = tradesToLive(rec, list, balance), money = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }), n = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
+  if (x.wiped) return { error: `These trades lose more than the ${money(balance)} in the account, on ${longDay(x.wiped)}. Check that they belong to this strategy.` };
+  if (!x.rows.length) return { error: 'There is no trade here from after the last recorded day.' };
+  return { rows: x.rows, balance: x.to, notes: [...notes, `Read as closed trades: the balance goes from ${money(x.from)} to ${money(x.to)}.`,
+    ...(x.quiet ? [`${n(x.quiet, 'weekday')} without a trade before the first one here ${x.quiet === 1 ? 'counts' : 'count'} as 0%. If trades are missing, cancel and add them all in one file.`] : []),
+    ...(x.old ? [`${n(x.old, 'trade')} from before then ${x.old === 1 ? 'is' : 'are'} left out.`] : [])] };
+}
 /** Shows what was read, and what would be skipped, before anything joins the chain. */
-function askLive(card, rec, { rows, notes }) {
+function askLive(card, rec, { rows, notes, balance, need, list, account }) {
+  if (need) {
+    card.querySelector('.trackask')?.remove();
+    card.insertAdjacentHTML('beforeend', `<form class="trackask rep-read" novalidate><label for="tb-${esc(rec.id)}"><b>What was the balance before the first new trade?</b></label><p>These are trades in money. This record has no balance yet, and needs one to turn them into returns.</p><input id="tb-${esc(rec.id)}" type="number" min="1" step="any" inputmode="decimal" value="${account || ''}" /><p class="paste-read bad" role="status" hidden></p><div class="actions"><button type="submit" class="primary">Use this balance</button><button type="button" data-tcancel>Cancel</button></div></form>`);
+    const form = card.querySelector('.trackask'), box = form.querySelector('input'); box.focus();
+    form.addEventListener('submit', (e) => {
+      e.preventDefault(); const v = Number(box.value), got = v > 0 && v < 1e12 ? onBalance(rec, list, v, notes) : { error: 'Enter a balance above zero.' }, said = form.querySelector('.paste-read');
+      said.hidden = !got.error; said.textContent = got.error || ''; if (got.error) box.focus(); else askLive(card, rec, got);
+    });
+    return;
+  }
   const day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const { added, skipped } = append(rec, rows), dates = rows.map((r) => r.date).sort();
-  const shown = rows.slice(0, 3).map((r) => `${day(r.date)}: ${r.r > 0 ? '+' : ''}${pct(r.r, 2)}`).join(', ');
-  const all = [`${shown}${rows.length > 3 ? ` and ${rows.length - 3} more` : ''}.`, ...notes, ...(skipped ? [`${skipped} dated on or before the last recorded day will be skipped.`] : [])];
-  toAdd.set(rec.id, rows); card.querySelector('.trackask')?.remove();
+  const named = balance ? rows.filter((r) => r.r) : rows; // of trades, the days that had one
+  const shown = named.slice(0, 3).map((r) => `${day(r.date)}: ${r.r > 0 ? '+' : ''}${pct(r.r, 2)}`).join(', ');
+  const all = [...(shown ? [`${shown}${named.length > 3 ? ` and ${named.length - 3} more` : ''}.`] : []), ...notes, ...(skipped ? [`${skipped} dated on or before the last recorded day will be skipped.`] : [])];
+  toAdd.set(rec.id, { rows, balance }); card.querySelector('.trackask')?.remove();
   card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(dates[0])}${rows.length === 1 ? '' : ` to ${day(dates.at(-1))}`}. ${added ? 'Is that right?' : 'Nothing new to add.'}</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${added ? "<p>Added results can't be changed later.</p>" : ''}<div class="actions">${added ? '<button type="button" class="primary" data-tadd>Add to the record</button>' : ''}<button type="button" data-tcancel>Cancel</button></div></div>`);
   card.querySelector('.trackask').focus();
 }
 const toAdd = new Map(); // live returns read from a file, until they are agreed to
-function addLive(id, rows) {
+function addLive(id, rows, balance) {
   const all = loadTracks(), rec = all[id]; if (!rec) return;
   const { record, added, skipped } = append(rec, rows);
   if (!checkChain(record)) return toast('This record was changed outside Compass, so nothing was added.');
+  if (added && balance) record.balance = balance; // where the next trades start from
   all[id] = record; toAdd.delete(id); saveTracks(all); renderTracks();
   toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
 }

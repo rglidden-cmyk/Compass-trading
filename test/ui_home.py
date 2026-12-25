@@ -183,6 +183,29 @@ with sync_playwright() as p:
     g.click("[data-sample=honest]"); wait(g, "/Verified/.test(document.querySelector('#result1 [data-verdict]')?.textContent) && !document.querySelector('.ask-size')", 30000)
     assert not errors, errors; b.close()
 
+# Trades added to a tracked trade log continue on its own balance; a record in percent asks for one first.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for kind in ("trades", "percent"):
+        cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+        body = "close time,profit\n" + "\n".join(f"{d} 15:00,{x * 60:.2f}" for d, x in pairs) if kind == "trades" else "date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in pairs)
+        g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
+        if kind == "trades": g.click("[data-act=size][data-n='10000']"); wait(g, "document.querySelector('[data-act=size][data-n=\"10000\"]')?.getAttribute('aria-pressed') === 'true'", 30000)
+        g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
+        held = "Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0]"; start = g.evaluate(held + ".balance ?? null")
+        g.set_input_files("#trackList [data-append]", {"name": "new.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"})
+        g.wait_for_timeout(400); assert g.locator(".trackask").count(), (kind, g.inner_text("#vtoast"), errors)
+        if kind == "percent":
+            assert start is None and "What was the balance" in g.inner_text(".trackask"); g.locator(".trackask").screenshot(path=os.path.join(OUT, "balance.png"))
+            g.click(".trackask [type=submit]"); assert "above zero" in g.inner_text(".trackask"); g.fill(".trackask input", "5000"); g.keyboard.press("Enter"); start = 5000
+            wait(g, "!!document.querySelector('.trackask [data-tadd]')")
+        said = g.inner_text(".trackask"); assert "the balance goes from" in said and "count as 0%" in said and f"5 Jan 2099: +{100 / start * 100:.2f}%" in said and "0.00%" not in said, said
+        g.locator(".trackask").screenshot(path=os.path.join(OUT, f"live-{kind}.png")); g.click("[data-tadd]")
+        rec = g.evaluate(held); assert abs(rec["rows"][-1]["r"] - 100 / start) < 1e-9 and abs(rec["balance"] - start - 100) < .011, (rec["rows"][-1], rec["balance"], start)
+        assert g.evaluate(SIDE) and not errors, errors; cx.close()
+    b.close()
+
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
