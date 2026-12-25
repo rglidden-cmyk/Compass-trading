@@ -26,6 +26,7 @@ for (let h = 0; h < H; h++) for (let l = 0; l < L; l++) for (let g = 0; g < G; g
 }
 const step = (v, n) => Math.max(0, Math.min(n - 1, Math.round(v * (n - 1))));
 const ease = (t) => 1 - (1 - t) ** 3;
+const SOFT = [1, 0.7, 0.5]; // a device that cannot keep up gets a softer picture, not a jerky one
 
 export function mountFan(el, say) {
   const cv = el?.querySelector('canvas'), [btn, hold] = el?.querySelectorAll('button') ?? [], text = el?.querySelector('.fan-say'), c = cv?.getContext('2d');
@@ -35,7 +36,7 @@ export function mountFan(el, say) {
   const sky = seeded(11), stars = Array.from({ length: 130 }, () => [sky(), sky() ** 1.4, 0.4 + sky() * 1.1, sky() * 6.3]), rings = [];
   let to = flat(walks()), from = new Float32Array(to.length), y = to.slice();
   let paused = false, time = 0, seenAt = 0, lamp = 1, sail = 0, aimLamp = null, w = 0, h = 0, t0 = performance.now(), grown = false, morph = null, raf = 0, seen = true, drawn = 1;
-  let yaw = 0.42, pitch = 0.4, aimYaw = yaw, aimPitch = pitch, look = 0, ringAt = 0, ringX = 0, ringY = 0;
+  let yaw = 0.42, pitch = 0.4, aimYaw = yaw, aimPitch = pitch, look = 0, ringAt = 0, ringX = 0, ringY = 0, slow = 0, late = 0;
 
   function draw(grow) {
     if (!w || !h) return; // not laid out yet: the size observer draws it as soon as it is
@@ -60,7 +61,7 @@ export function mountFan(el, say) {
     const fit = Math.min(1, (w - 34 - ox) / Math.max(1, px[tip] - ox), (h - 12 - top) / (hi - lo)), up = Math.min(0, h - 12 - (oy + (hi - oy) * fit)), down = Math.max(0, top - (oy + (lo - oy) * fit + up));
     for (let k = 0; k < px.length; k++) { px[k] = ox + (px[k] - ox) * fit; py[k] = oy + (py[k] - oy) * fit + up + down; }
     if (w > 860 || w > h * 1.5) { // the picture is wide and low: spread the water from edge to edge, or from behind the words
-      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30 - (w > 860 ? w * 0.5 - 90 : 0)) / (right - left));
+      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30 - (w > 860 ? w * 0.5 - 50 : 0)) / (right - left));
       for (let k = 0; k < px.length; k++) px[k] = w - 30 + (px[k] - right) * k0;
     }
     cv.dataset.tip = `${Math.round(px[tip])},${Math.round(py[tip])}`;
@@ -71,16 +72,24 @@ export function mountFan(el, say) {
       if (part > 0 && whole < STEPS) c.lineTo(px[o + whole] + (px[o + whole + 1] - px[o + whole]) * part, py[o + whole] + (py[o + whole + 1] - py[o + whole]) * part);
     };
     c.lineJoin = 'round'; c.lineCap = 'round'; c.lineWidth = 1;
+    // Neighbours of one colour are painted as one piece, a hair too wide so that no seam shows: far fewer pieces than one each.
+    const patch = (o, n, a, b, tint) => {
+      c.fillStyle = SEA[tint]; c.beginPath(); c.moveTo(px[o + a], py[o + a] - 0.5);
+      for (let j = a + 1; j <= b; j++) c.lineTo(px[o + j] + (j === b ? 0.8 : 0), py[o + j] - 0.5);
+      for (let j = b; j >= a; j--) c.lineTo(px[n + j] + (j === b ? 0.8 : 0), py[n + j] + 0.5);
+      c.fill();
+    };
     // Back to front, each strip of water by its height, how it faces the light, and how near the lantern is.
     const at = Math.min(last, lamp * STEPS);
     for (let i = 0; i < TRIES - 1; i++) {
-      const o = i * N, n = o + N, q = i / (TRIES - 1), near = Math.max(0, 1 - (TRIES - 2 - i) / 15);
+      const o = i * N, n = o + N, q = i / (TRIES - 1), near = Math.max(0, 1 - (TRIES - 2 - i) / 15); let was = -1, start = 0;
       for (let j = 0; j < whole; j++) {
         const a1 = shape[o + j], b1 = shape[n + j], a2 = shape[o + j + 1], b2 = shape[n + j + 1], t = 0.4 + (a1 + b2) * 0.4;
         const light = 0.42 + (a2 + b2 - a1 - b1) * 1.5 + (a1 + a2 - b1 - b2) * 0.5 + q * 0.16, far = Math.abs(j + 0.5 - at) / 11, glow = near * near * Math.max(0, 1 - far) ** 1.6;
-        c.fillStyle = c.strokeStyle = SEA[(step(t, H) * L + step(light, L)) * G + step(glow, G)];
-        c.beginPath(); c.moveTo(px[o + j], py[o + j]); c.lineTo(px[o + j + 1], py[o + j + 1]); c.lineTo(px[n + j + 1], py[n + j + 1]); c.lineTo(px[n + j], py[n + j]); c.closePath(); c.fill(); c.stroke();
+        const tint = (step(t, H) * L + step(light, L)) * G + step(glow, G);
+        if (tint !== was) { if (was >= 0) patch(o, n, start, j, was); was = tint; start = j; }
       }
+      if (was >= 0) patch(o, n, start, whole, was);
       c.strokeStyle = `rgba(${Math.round(90 + 90 * q)},${Math.round(170 + 60 * q)},255,${(0.1 + 0.32 * q).toFixed(3)})`; trace(i); c.stroke();
     }
     // Under the winner, the light falls away into the dark.
@@ -102,7 +111,8 @@ export function mountFan(el, say) {
     raf = 0;
     if (still()) return rest(); // also when the setting changes while it moves
     if (now - seenAt < 30) return loop(); // 30 a second is enough for water
-    const dt = Math.min(0.1, (now - seenAt) / 1000); seenAt = now;
+    const gap = now - seenAt, dt = Math.min(0.1, gap / 1000); seenAt = now;
+    if (gap < 1000 && slow < 2) { late = gap > 55 ? late + 1 : Math.max(0, late - 0.5); if (late > 8) { late = 0; slow++; size(); } }
     const grow = grown ? 1 : Math.min(1, Math.max(0, (now - t0) / 2200));
     if (morph) { const m = Math.min(1, (now - morph) / 1700), n = y.length; // a wave runs through and leaves the new strategies behind it
       for (let i = 0; i < n; i++) { const k = Math.max(0, Math.min(1, m * 1.9 - (i % N) / STEPS * 0.9)); y[i] = from[i] + (to[i] - from[i]) * ease(k) + 0.42 * Math.sin(Math.PI * k) * Math.min(1, (i % N) / 6); }
@@ -116,12 +126,13 @@ export function mountFan(el, say) {
     draw(ease(grow));
     if (!paused || !grown || morph || Math.abs(aimYaw - yaw) + Math.abs(aimPitch + look - pitch) > 0.0008) loop();
   }
-  const sharp = () => Math.min(w > 860 ? 1.5 : 2, devicePixelRatio || 1); // the big picture needs fewer dots to look as sharp
+  const sharp = () => Math.min(w > 860 ? 1.5 : 2, devicePixelRatio || 1) * SOFT[slow]; // the big picture needs fewer dots to look as sharp
   const loop = () => { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(frame); };
   const rest = () => { grown = true; lamp = 1; morph = null; rings.length = 0; y.set(to); yaw = aimYaw; pitch = aimPitch; draw(1); };
   const go = () => (still() ? rest() : loop());
 
-  new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (!r.width) return; w = r.width; h = r.height; const dpr = sharp(); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); still() ? rest() : draw(grown ? 1 : 0); loop(); }).observe(cv);
+  const size = () => { const d = sharp(); cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.dataset.sharp = SOFT[slow]; };
+  new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (!r.width) return; w = r.width; h = r.height; size(); still() ? rest() : draw(grown ? 1 : 0); loop(); }).observe(cv);
   new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) go(); }).observe(cv);
   document.addEventListener('visibilitychange', go);
   if (!still()) { yaw = 0.95; pitch = 0.16; } // it turns into place while the lines grow

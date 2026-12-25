@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (a sea slower devices can keep up with, hourly run)
+
+- Measured in a browser slowed 4 to 6 times, with other tests running beside it: 5 to 6 pictures a second on a phone screen and 3 on a laptop. Why: every patch of water was filled and outlined on its own, over 4,000 pieces a picture. Neighbours of one colour are now painted as one piece, and the picture softens when it falls behind: 17 to 20 and 16 pictures a second. Not yet tried on a real phone.
+- Waiting on the owner: a clear yes to put pull request 119 live. The permission system refused the merge.
+
 ## 2026-12-25 (the sea is the whole scene)
 
 - The owner asked for more wow. The picture stood beside the headline like an illustration; it now spans the screen and answers the visitor (touch, pointer, scroll). No new section, text or library. On large screens it is drawn at 1.5 dots a pixel so it keeps up its 30 pictures a second.

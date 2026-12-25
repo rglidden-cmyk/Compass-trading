@@ -377,6 +377,11 @@ with sync_playwright() as p:
             spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
             was = int(g.get_attribute(".fan canvas", "data-ripples") or 0); g.mouse.click(*spot); assert int(g.get_attribute(".fan canvas", "data-ripples") or 0) > was, "the water ripples where it is touched"
         assert not errors, errors; cx.close()
+    # A device that manages 11 pictures a second gets a softer sea rather than a jerky one, and it keeps moving.
+    g = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    g.add_init_script("window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 90)")
+    g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_selector(".fan canvas[data-sharp='0.5']", timeout=15000)
+    one = g.evaluate(look); g.wait_for_timeout(600); assert g.evaluate(look) != one, "a softer sea still moves"
     b.close()
 
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}

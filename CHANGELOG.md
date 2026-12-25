@@ -8,6 +8,7 @@ Notable changes, newest first.
 
 - **The sea fills the first screen, under a night sky.** It ripples where you touch it or move the pointer, and the view tilts down as you scroll.
 - **Draw 40 more** sends a wave through the water that leaves the new strategies behind it.
+- **Slower phones and laptops** get a sea that is three to five times smoother than the first version of this change: it is cheaper to draw, and softens itself when a device cannot keep up.
 - Pause stops all of it, and nothing moves for people who ask for less motion.
 
 ### The answer shows the moment it was found out
