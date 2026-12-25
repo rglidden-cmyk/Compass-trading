@@ -248,6 +248,7 @@ with sync_playwright() as p:
     for s in ("SIMULATED", "In-sample", "Out-of-sample", "Monthly returns", "Rebalance history", "Reproducibility"):
         assert s.lower() in t.lower(), f"backtest missing {s}"
     page.screenshot(path=f"{OUT}/page_backtest_run.png", full_page=False)
+    assert "${" not in t and "how Champion did" in t, "a simulated run should say it is not how the version did"
     # Real execution (holdings drift, trades a day later): says so, and the rebalance history still lists trades, not
     # every day the weights moved with prices.
     n_reb = lambda: int(page.inner_text("#dlReb >> xpath=..").split(" rebalances")[0].strip().split()[-1])
@@ -359,6 +360,7 @@ with sync_playwright() as p:
         for pg in ("/evidence.html", "/lab.html"):
             m.goto(BASE + pg, wait_until="networkidle"); wait(m, "window.__pageReady === true")
             if pg == "/lab.html": m.evaluate("document.getElementById('tab-2').click()")
+            else: m.evaluate("document.querySelectorAll('.ev-fold[aria-expanded=false]').forEach((b) => b.getClientRects().length && b.click())")  # every row
             bad = m.evaluate("""() => [...document.querySelectorAll('table.fit')].flatMap((t) => { const box = t.closest('.fit-b').getBoundingClientRect(), out = [];
               for (const c of t.querySelectorAll('th, td')) { const r = document.createRange(); r.selectNodeContents(c); const b = r.getBoundingClientRect();
                 if (b.width && (b.left < box.left - 1 || b.right > box.right + 1)) out.push(['out of view', c.textContent]); if (c.scrollWidth > c.clientWidth + 1) out.push(['too long for its column', c.textContent]);
@@ -792,6 +794,7 @@ with sync_playwright() as p:
     g.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); g.wait_for_timeout(900)
     end = g.evaluate(MASK)
     assert end["l"] and not end["r"], f"at the end, the section bar should fade only on the left: {end}"
+    g.locator("#paper [data-fold=books]").tap()
     reach("#paper table.cardtable td:first-child > a", 11, cell=True)
     g.evaluate("document.querySelector('#crosscheck .hb.btnrow').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(200)
     g.locator("#crosscheck .hb.btnrow").first.tap(); g.wait_for_timeout(300)
@@ -1364,6 +1367,7 @@ with sync_playwright() as p:
         hx = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500)
         hp = hx.new_page(); hp.on("pageerror", lambda e: errors.append(str(e)))
         hp.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(hp, "window.__pageReady === true")
+        if w < 500: hp.locator("#paper [data-fold=checks]").tap()  # the explanations are one tap away on a phone
         rows = hp.evaluate("""[...document.querySelectorAll('#health .hchecks li')].map((li) => { const q = (s) => li.querySelector(s).getBoundingClientRect();
           return { h: Math.round(q('h4').left), bl: Math.round(q('.badge').left), br: Math.round(q('.badge').right), p: Math.round(q('p').left), card: Math.round(li.getBoundingClientRect().right) }; })""")
         assert len(rows) >= 3, f"the health checks did not render at {w}px: {rows}"
@@ -1613,6 +1617,41 @@ with sync_playwright() as p:
     lum = pr.evaluate("""() => { const h = document.querySelector('h1 em, h1 i, h1 span'); if (!h) return 0; const c = getComputedStyle(h).color.match(/\\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3; }""")
     assert lum < 140, f"the accent word in the page title is too pale for print (brightness {lum})"
     pc.close()
+
+    # Evidence on a phone: the two longest tests show the answer and a few rows; one tap shows the rest; a link to a
+    # part of them still lands on it; paper and wider screens show everything.
+    ec = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+    e = ec.new_page(); e.on("pageerror", lambda x: errors.append(str(x)))
+    e.goto(BASE + "/evidence.html#health", wait_until="networkidle"); wait(e, "window.__pageReady === true")
+    assert e.is_visible("#health h3"), "a link to the health checks should still land on them"
+    SHOWN = "(sel) => [...document.querySelectorAll(sel)].filter((x) => x.getClientRects().length).length"
+    H = "(id) => document.getElementById(id).offsetHeight"
+    for sid, most in (("crosscheck", 1300), ("paper", 1900)):
+        assert e.evaluate(H, sid) < most, f"#{sid} on a phone is {e.evaluate(H, sid)}px tall"
+    rows = (("#ccTable tbody tr", 1, 17), ("#crosscheck .hb.btnrow", 4, 17), ("#paperTable tbody tr", 2, 9))
+    for sel, few, every in rows: assert e.evaluate(SHOWN, sel) == few, f"{sel} shows {e.evaluate(SHOWN, sel)} rows on a phone before a tap"
+    assert not e.is_visible("#ccDetail") and not e.is_visible("#health .hchecks p[data-f]")
+    e.locator("#crosscheck .hb.btnrow[data-id=champion]").tap(); assert e.is_visible("#ccDetail"), "a tapped bar should show its details"
+    for f in ("rows", "funds"): e.locator(f"#crosscheck [data-fold={f}]").first.tap()
+    for f in ("how", "checks", "books", "rule"): e.locator(f"#paper [data-fold={f}]").tap()
+    for sel, few, every in rows: assert e.evaluate(SHOWN, sel) == every, f"a tap should show all of {sel}"
+    assert e.evaluate(SHOWN, "#sections [data-f]:not(#ccDetail)") == e.evaluate("document.querySelectorAll('#sections [data-f]:not(#ccDetail)').length"), "every hidden part should be one tap away"
+    e.locator("#ccTable th[data-sort=name]").tap(); e.wait_for_timeout(300)
+    assert e.evaluate(SHOWN, "#ccTable tbody tr") == 17, "sorting should keep the opened rows"
+    assert e.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+    e.reload(wait_until="networkidle"); wait(e, "window.__pageReady === true"); e.emulate_media(media="print")
+    for sel, few, every in rows: assert e.evaluate(SHOWN, sel) == every, f"printing should show all of {sel}"
+    # Backtest without market data: the published results on real prices come first, and follow the version picked.
+    e.emulate_media(media="screen"); e.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(e, "window.__pageReady === true")
+    pub = e.inner_text("#btPub")
+    for s in ("Champion", "Holdout", "1.28", "Backcast", "Cross-market", "Likely overfit"): assert s.lower() in pub.lower(), f"published results lack {s}: {pub}"
+    assert not e.is_visible("select[name=exec]") and e.is_visible("#vSel") and e.is_visible("#runBtn"), "on a phone the form starts with the version and Run"
+    e.select_option("#vSel", "erc"); pub = e.inner_text("#btPub")
+    assert "Equal risk contribution" in pub and "not in this test" in pub.lower() and "1.28" not in pub, f"the figures should follow the version: {pub}"
+    e.locator("#btMoreBtn").tap(); assert e.is_visible("select[name=exec]"), "the other settings should open on a tap"
+    e.goto(BASE + "/backtest.html?cost=20", wait_until="networkidle"); wait(e, "window.__pageReady === true")
+    assert e.is_visible("input[name=cost]"), "a link that carries settings should show them"
+    ec.close()
 
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
