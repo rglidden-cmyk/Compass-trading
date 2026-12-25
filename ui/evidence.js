@@ -166,6 +166,31 @@ function shortcuts() {
     <div class="notice" style="margin-top:12px"><p><b>Reading.</b> The shortcuts flatter the champion very little: with real holdings and next-day trading together its average Sharpe is ${num(real.sharpe.mean)} against ${num(a.sharpe.mean)}, a gap far smaller than calendar luck. Trading costs matter more: at 20 basis points a trade instead of 5, the Sharpe falls to ${num(c20.sharpe.mean)}. Earning T-bill interest on idle cash, which every test leaves out, about cancels the shortcuts that flatter. Training-era data only, with no holdout years. The predictions and what would follow from each result were published before it ran, and nothing was changed or chosen because of it.</p></div>`);
 }
 
+// ---------- new ideas tried on the training years (experiments A-007 to A-012) ----------
+const IDEAS = {
+  'cluster-fix': ['Fixed grouping', 'Repair a flaw in how similar funds are grouped.', 'It never came up with these funds, so nothing changed.'],
+  'vol-buffer': ['Buffer by jumpiness', 'Skip bigger changes in jumpy funds, smaller ones in quiet funds.', 'A better Sharpe, but it was meant to trade less and traded more. The rule fixed beforehand said drop it.'],
+  'dd-brake': ['Loss brake', 'Cut the whole book after a 10% fall of its own.', 'Almost no difference, but it met its rule, so unseen days will judge it.'],
+  'eigen-parity': ['Eigenrisk parity', 'From physics: clean the noise out of how funds move together, then spread risk evenly over the independent movements left.', 'The same Sharpe with a deeper worst drop and more trading.'],
+  'qubo-select': ['Quantum-style selection', 'Hold only half the funds, picked by the yes-or-no puzzle that quantum computers are given. Solved here on an ordinary computer.', 'Worse on almost every calendar: fewer funds means less spreading of risk.'],
+  'cut-only': ['Cut-only overlay', 'Let the risk control shrink the book, never enlarge it.', 'Much smaller drops, but a lower return and too small a gain in Sharpe to pass.'],
+};
+const p1 = (x) => pct(Math.round(x * 1000 + 1e-6) / 1000); // rounded half up, as the experiment log rounds
+function ideas() {
+  const rows = [[rec.challengers, 'champion'], [rec.quantum, 'equal-partial']].flatMap(([r, base]) => {
+    const b = r?.variants?.find((v) => v.id === base); if (!b) return [];
+    return r.variants.filter((v) => v.vs === base && IDEAS[v.id]).map((v) => ({ v, b, n: r.calendars, kept: Object.entries(r.decisions).some(([, x]) => x.id === v.id && x.register) || (r === rec.challengers && v.id === 'dd-brake' && r.decisions['A-009']?.register) }));
+  });
+  if (!rows.length) return '';
+  const kept = rows.filter((r) => r.kept).length, r0 = rec.quantum || rec.challengers;
+  return sec('ideas', 'hist', `New ideas: ${rows.length} tried, ${kept} kept for the forward record`, `Experiments A-007 to A-012 · training years ${esc(r0.span)} · average of ${esc(r0.calendars)} rebalance calendars · run ${esc(r0.date)}`,
+    `<p class="ev-lede">Each idea, and the rule for keeping it, was written down before it ran, and each ran once. Two come from quantum and physics research on portfolios. They need no quantum computer: with ${esc(r0.funds)} funds an ordinary one solves the same puzzle.</p>
+    ${tableRoles(`<div class="tablewrap fit-b"><table class="cardtable fit wide fit-6" id="ideasTable"><thead><tr><th scope="col">Idea</th><th class="n" scope="col">Sharpe</th><th class="n" scope="col">Better on</th><th class="n" scope="col">Return / yr</th><th class="n" scope="col">Worst drawdown</th><th scope="col">Outcome</th></tr></thead><tbody>
+    ${rows.map(({ v, b, n, kept: k }) => `<tr><td style="white-space:normal;min-width:200px"><b>${esc(IDEAS[v.id][0])}</b><br><span class="muted">${esc(IDEAS[v.id][1])} ${esc(IDEAS[v.id][2])}</span></td><td class="n">${num(v.sharpe.mean)} vs ${num(b.sharpe.mean)}</td><td class="n">${esc(v.betterOn)} of ${esc(n)}</td><td class="n">${p1(v.cagr.mean)} vs ${p1(b.cagr.mean)}</td><td class="n">−${pct(v.maxDD.mean, 2)} vs −${pct(b.maxDD.mean, 2)}</td><td><span class="badge${k ? ' pos' : ''}">${k ? 'Kept for testing' : 'Dropped'}</span></td></tr>`).join('')}
+    </tbody></table></div>`)}
+    <div class="notice" style="margin-top:12px"><p><b>Reading.</b> No idea here is shown to be better. The second number in each pair is what the idea was compared with: the champion for the first three, and for the last three the best version found on these years so far (${esc(CAT['equal-partial'].name)}). "Kept" only means it is followed on days nobody has seen. Dropped ideas still count as tries, which raises the bar for every version.</p></div>`);
+}
+
 // ---------- forward health checks (health.js, rule health-1) ----------
 function healthCard(p) {
   const h = healthCheck(p);
@@ -214,7 +239,7 @@ function showAnswers() {
 }
 
 timeline();
-$('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), shortcuts(), paper()].join('');
+$('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), shortcuts(), ideas(), paper()].join('');
 showAnswers();
 // Now that the cards exist, redraw the zoo and shortcuts charts at their cards' real widths (up to the 760 they are
 // drawn for), before the first paint, so neither is shown smaller than drawn with its words shrunk below 11px.

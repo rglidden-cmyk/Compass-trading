@@ -8,6 +8,7 @@ import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
+import { mountFan } from './fan.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
@@ -225,6 +226,7 @@ function gauge(score, tone) {
 // On the one-page site a report opens on the answer: the verdict, why, what to do and the chart. Every other part waits
 // behind a button that says what is in it (part), and is always there in print. The older pages show it all.
 const ONE = document.body.classList.contains('one');
+if (ONE) mountFan($('.fan'), (t) => { $('#vSay').textContent = t; });
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
 /**
@@ -244,14 +246,17 @@ const SIZES = [1000, 10000, 50000, 100000];
 const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
     <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
     <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount">Another size</button></div></div>`;
-function reportHtml(rep, { ask = false, size = '' } = {}) {
+function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
   }
   const s = rep.stats, m = rep.meta;
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
   const details = `${m.returns} ${esc(m.frequency)} returns · ${m.trials} version${m.trials === 1 ? '' : 's'} tried · holdout from ${esc(m.holdoutStart)}${m.holdoutDeclared ? '' : ' (not declared)'}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
-  const track = '<button type="button" data-act="register" class="primary">Track this strategy forward</button>';
+  // After an example the next thing to do is your own file. A strategy that failed is not offered for tracking first.
+  const own = ONE && sample, failed = rep.verdict.tone === 'bad', lead = ONE && (own || failed);
+  const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
+  const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
   const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
   const parts = [['Luck check (Deflated Sharpe)', rep.score.parts.dsr, 40], ['Out-of-sample Sharpe', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfit (1 − PBO)', rep.score.parts.pbo, 15], ['Enough data for this claim', rep.score.parts.length, 10]];
   return `
@@ -260,7 +265,7 @@ function reportHtml(rep, { ask = false, size = '' } = {}) {
     <div>
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
-      ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : s.haircut && s.reportedSharpe > 0 && !ask ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
+      ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span>${ONE ? '' : `<span class="muted">(${haircut})</span>`}</p>` : s.haircut && s.reportedSharpe > 0 && !ask ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
@@ -269,7 +274,7 @@ function reportHtml(rep, { ask = false, size = '' } = {}) {
   <div class="cols why">
     ${ONE ? '' : tradenote}
     ${why.length ? `<div><h3>Why</h3><ul class="reasons">${why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    ${stepsHtml(rep, ask, !!size)}
+    ${stepsHtml(rep, ask, !!size, own)}
   </div>
   ${s.trades ? tradesHtml(s.trades, ONE ? foldButton('trades', 'Costs, wins and losing streaks') : '') : ''}
   ${s.tries && rep.verdict.key !== 'data' ? part('tries', triesLabel(s.tries), triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' })) : ''}
@@ -298,7 +303,7 @@ function reportHtml(rep, { ask = false, size = '' } = {}) {
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>
   ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes)}` : ''}
-  ${ONE ? part('checked', 'What was checked', `${tradenote}<p class="muted small-note">${details}</p>`) : ''}
+  ${ONE ? part('checked', 'What was checked', `${tradenote}<p class="muted small-note">${details}${haircut ? ` · Sharpe corrected for luck: ${haircut}` : ''}</p>`) : ''}
   ${part('save', 'Save or share', `<div class="actions">
     <button type="button" data-act="json">Download JSON</button>
     <button type="button" data-act="md">Download summary (.md)</button>
@@ -306,7 +311,7 @@ function reportHtml(rep, { ask = false, size = '' } = {}) {
     ${ONE ? '' : track}
     <button type="button" data-act="badge">Get a signed certificate</button>
   </div>`)}
-  ${ONE ? `<div class="actions">${track}<button type="button" data-act="copy">Copy the result</button></div>` : ''}
+  ${ONE ? `<div class="actions">${own ? '<button type="button" data-act="own" class="primary">Check your own file</button>' : ''}${track}<button type="button" data-act="copy">Copy the result</button></div>` : ''}
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
 }
 // On a phone the long tables sit behind one button each, so the answer and what to do about it come first. Only the
@@ -320,9 +325,9 @@ function toggleFold(b) {
 }
 /** What to do next, in order (verify.js decides it from the verdict). A step about a field of the form leads to it. */
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
-function stepsHtml(rep, ask, size) {
+function stepsHtml(rep, ask, size, sample) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account')).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
   return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
@@ -380,14 +385,14 @@ function growthHtml(dates, r, b, holdout, width = 900) {
   const line = (vals) => vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   const hIdx = holdout ? d.findIndex((x) => x >= holdout) : -1;
   const { out: ticks, step: tStep } = niceTicks(lo - 1, hi - 1, W < 520 ? 3 : 5);
-  const tick = (v) => { const x = v * 100; return `${x > 1e-9 ? '+' : ''}${Math.abs(x) < 1e-9 ? 0 : x.toLocaleString('en-US', { maximumFractionDigits: tStep < 0.01 ? 2 : tStep < 0.1 ? 1 : 0 })}%`; };
+  const tick = (v) => { const x = v * 100; return `${x > 1e-9 ? '+' : ''}${Math.abs(x) < 1e-9 ? 0 : Math.abs(x) >= 10000 ? x.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 }) : x.toLocaleString('en-US', { maximumFractionDigits: tStep < 0.01 ? 2 : tStep < 0.1 ? 1 : 0 })}%`; };
   const yrs = []; for (let i = 1; i < n; i++) if (String(d[i]).slice(0, 4) !== String(d[i - 1]).slice(0, 4)) yrs.push(i);
   const step = Math.max(1, Math.ceil(yrs.length / Math.max(2, Math.floor((W - L - R) / 72))));
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
-    <figcaption><b>Growth and drawdowns</b><span>From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}</span></figcaption>
+    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? ' Shaded: after tuning stopped.' : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`}</span></figcaption>
     <svg viewBox="0 0 ${W} ${H + HD}" data-anim role="img" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; holdout from ${esc(holdout)}` : ''}.">
-      ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">Holdout</text>` : ''}
+      ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">${ONE ? 'Unseen' : 'Holdout'}</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
       ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${X(i).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
@@ -517,7 +522,7 @@ async function check(input, meta, source, { stay = false } = {}) {
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
-    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
+    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
@@ -1067,6 +1072,7 @@ async function init() {
   });
   $('#result1').addEventListener('click', (e) => { const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
     const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act === 'own') { $('#drop1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); return $('#pick1').click(); }
     if (a.dataset.act === 'percents') {
       const { csv, names } = asPercents(last.input.csv, last.report.meta.frequency === 'daily');
       const said = `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'was' : 'were'} read as percents, as you asked.`;

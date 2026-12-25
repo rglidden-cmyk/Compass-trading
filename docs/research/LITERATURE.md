@@ -62,6 +62,11 @@ training data only, and every option tried is counted in `research/trials.json`.
 | Hou, Xue & Zhang (2020), *Replicating Anomalies*, RFS | Most of 452 anomalies fail to replicate with careful methods | **Used**: same |
 
 ## Ideas not used, and why
+- **Quantum computing for portfolios** (annealing, QAOA, tensor networks, quantum machine learning): no published result
+  read here shows a better trading decision than ordinary computers make. The survey, and which sources were read only as
+  summaries, is in [EXPERIMENTS.md](EXPERIMENTS.md). The two ideas that could be tested here, eigenrisk parity (Benichou et al.
+  2017, with the eigenvalue cleaning of Laloux et al. 1999) and binary fund selection, were tried once and dropped
+  (A-010, A-011).
 - **Short-horizon (days to weeks) trend:** recent studies report it has weakened as markets changed, while medium-term
   horizons hold up better (arXiv 2510.23150, 2025). Compass keeps its medium and slow speeds.
 - **Machine-learning return forecasts** (Gu, Kelly & Xiu 2020, RFS): promising on thousands of stocks, but there is too little

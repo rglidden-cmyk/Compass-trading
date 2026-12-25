@@ -37,6 +37,7 @@ export function lateBooks(champ, { withCarry = false } = {}) {
   'partial-trade': { label: 'Challenger: trades half of the gap to its targets at each rebalance, to cut turnover (Gârleanu & Pedersen 2013; experiment A-004)', kind: 'trend', opt: { ...champ, tradeRate: 0.5 } },
   'equal-rules': { label: 'Challenger: the same share for each of the ten rules in every fund, instead of weights fitted each month (DeMiguel, Garlappi & Uppal 2009; experiment A-005)', kind: 'trend', opt: { ...champ, model: { weights: 'equal' } } },
   'equal-partial': { label: 'Challenger: equal rule weights and half-way trading together, the two turnover fixes combined (experiments A-004, A-005 and A-006)', kind: 'trend', opt: { ...champ, tradeRate: 0.5, model: { weights: 'equal' } } },
+  'dd-brake': { label: 'Challenger: + a brake on the book\'s own losses, down to half size between a 10% and a 20% fall (experiment A-009)', kind: 'trend', opt: { ...champ, ddBrake: true } },
   };
   if (withCarry) books.carry = { label: 'Challenger: carry filter, halve longs in income funds with negative carry (Koijen et al. 2018)', kind: 'trend', needsCarry: true, opt: { ...champ } };
   return books;

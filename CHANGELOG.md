@@ -4,6 +4,34 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A live picture of luck
+
+- **New:** the front-page picture is now a glowing 3D surface made of 40 random strategies. The lines grow in, the surface turns with the pointer, and "Draw 40 more" makes it flow into a new shape. With reduced motion or the calm setting it stays still.
+- **Changed:** a larger headline, and the picture runs to the edge of the screen.
+
+### Draw your own luck
+
+- **New:** "Draw 40 more" under the front-page picture makes 40 new random strategies. One looks brilliant every time, which is the point of Compass.
+- **Better:** buttons, drop boxes and labels look the same everywhere on the page.
+- **Fixed:** the picture's animation ignored the calm setting.
+
+### A front page with one picture and one button
+
+- **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED.
+- **Better:** "Choose a file" and "Paste numbers" are real buttons instead of links inside a sentence.
+- **Better:** a wider page with larger example charts, headings beside their lists, and colour kept for the verdicts.
+
+### Chart labels that fit
+
+- **Fixed:** very large percents beside the growth chart were cut off on phones. They are shortened, as in "+50M%".
+
+### A plainer report
+
+- **Changed:** the report looks like the page around it: no boxes, ordinary headings, and fewer technical words up front.
+  The size of the luck correction and its source are under "What was checked".
+- **Changed:** after an example, the main button is "Check your own file". An example no longer asks for its own details, and
+  one that failed is not offered for tracking. For your own file, tracking is no longer the main button when it failed.
+
 ### Broker files read as they are
 
 - **Added:** an Interactive Brokers activity statement (CSV) can be dropped whole. Only closing orders are counted, and their
@@ -211,6 +239,14 @@ Notable changes, newest first.
 - **Changed:** a daily file that lists only the days a strategy was invested is now a data problem. Add the other days as 0.
 - **Python client:** local reports now give the same verdict, score, flags and next steps as the site, and a blank benchmark
   value is no longer read as 0%.
+
+### Quantum and physics ideas, tested on the algorithm
+
+- **Tested:** six ideas on 28 training years, each with its rule fixed beforehand. Two come from quantum and physics
+  research: eigenrisk parity and quantum-style fund selection. Neither beat the best version so far, and both were dropped.
+- **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
+  booking day. It made almost no difference on the training years. The champion is unchanged.
+- **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
 ### Algorithm studies and the paper record
 

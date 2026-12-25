@@ -37,6 +37,7 @@
   <link rel="modulepreload" fetchpriority="low" href="/ui/tidy.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/report-file.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/plain.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/fan.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/fmt.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/robust.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/trades-view.js" />
@@ -50,11 +51,16 @@
   <main id="main">
     <noscript><p><strong>This page needs JavaScript.</strong> The check runs in your browser, so turn scripts on for this site and reload.</p></noscript>
     <section id="check" class="one-hero" aria-labelledby="oneTitle">
-      <h1 id="oneTitle">Is your backtest skill or luck?</h1>
-      <p class="one-sub">Drop in your results. Compass tells you in seconds whether to trust them, and why.</p>
+      <div class="one-top">
+        <div>
+          <h1 id="oneTitle">Is your backtest skill or luck?</h1>
+          <p class="one-sub">Drop in your results. Compass tells you in seconds whether to trust them, and why.</p>
+        </div>
+        <figure class="fan"><canvas aria-hidden="true"></canvas><figcaption><span class="fan-say">40 random strategies. One got lucky.</span> <span class="sim-stamp">SIMULATED</span> <button type="button" class="link" hidden>Draw 40 more</button></figcaption></figure>
+      </div>
       <div class="drop" id="drop1">
-              <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
-              <p><strong>Drop your backtest or trade log</strong> or <button type="button" class="link" id="pick1">choose a file</button> or <button type="button" class="link" id="paste1" aria-expanded="false" aria-controls="pasteBox">paste your numbers</button></p>
+              <p><strong>Drop your backtest or trade log here</strong></p>
+              <p class="drop-do"><button type="button" class="btn primary" id="pick1">Choose a file</button> <button type="button" class="btn ghost" id="paste1" aria-expanded="false" aria-controls="pasteBox">Paste numbers</button></p>
               <p class="muted">TradingView, MetaTrader, Excel or CSV. Your file never leaves your browser.</p>
               <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,text/csv" hidden />
             </div>
