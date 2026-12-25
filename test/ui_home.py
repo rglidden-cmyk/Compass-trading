@@ -231,6 +231,26 @@ with sync_playwright() as p:
         cx.close()
     b.close()
 
+# A tracked record can be saved, lost with the browser's storage, and brought back; an altered copy is refused.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); g.click("[data-sample=honest]"); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
+    g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
+    g.clock.set_fixed_time("2099-12-31T12:00:00Z"); g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": b"date,return\n2099-01-05,0.004\n2099-01-06,-0.002"})
+    held = "localStorage.getItem('compass-verify-tracks-v1')"; wait(g, "/After 2 days/.test(document.querySelector('#trackList').innerText)"); kept = g.evaluate(held)
+    with g.expect_download() as d: g.click("[data-texport]")
+    assert d.value.suggested_filename == "compass-record-steady-edge-simulated.json", d.value.suggested_filename
+    copy = open(d.value.path(), "rb").read(); put = lambda to, body: g.set_input_files(to, {"name": "r.json", "mimeType": "application/json", "buffer": body})
+    for to in ("#trackList [data-trestore]", "#file1"):  # its own button, or simply where returns go
+        g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true"); assert g.evaluate(held) is None
+        g.evaluate("document.querySelector('#track').open = true"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-empty.png"))
+        put(to, copy.replace(b"-0.002", b"0.002")); wait(g, "/changed or damaged/.test(document.querySelector('#vtoast').textContent)"); assert g.evaluate(held) is None
+        put(to, copy); wait(g, "/is back, with 2 live results/.test(document.querySelector('#vtoast').textContent)")
+        assert __import__("json").loads(g.evaluate(held)) == __import__("json").loads(kept) and g.evaluate("document.activeElement.matches('.trackcard')") and g.evaluate(SIDE)
+    put("#file1", copy); wait(g, "/are the same/.test(document.querySelector('#vtoast').textContent)"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-back.png"))
+    assert not errors, errors; b.close()
+
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])

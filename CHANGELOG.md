@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Don't lose a track record
+
+- **Added:** a saved record can be brought back, on this computer or another: choose "Restore a saved record", or drop the
+  file where returns go. Before, a record could be exported but nothing could open the file again.
+- A copy that was changed or damaged is refused. If this browser already holds the record, the one with more results is kept,
+  and two copies with different results are never mixed.
+- **Changed:** "Export record" is now "Save a copy", and the page says that a browser can clear what it keeps.
+
 ### Is it keeping up with its backtest?
 
 - **Changed:** a tracked strategy now says how it is doing in plain words: keeping up, falling short, ahead, or too early to

@@ -2,7 +2,7 @@
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
 import { sampleCsv, sampleBatch } from './verify-samples.js';
-import { register, append, band, checkChain, tradesToLive } from '../track.js';
+import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, tradesToReturnsCsv } from '../validate.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
@@ -758,7 +758,9 @@ const longDay = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
   const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live period${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
-  if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>'; return; }
+  // The browser may clear its storage, and another computer never had it: a saved copy can be brought back.
+  const keep = `<div class="track-keep"><p>${all.length ? 'Records stay in this browser, which can clear them. Save a copy now and then.' : 'Saved a record before?'}</p><div class="actions"><label class="abtn">Restore a saved record<input type="file" accept=".json,application/json" data-trestore class="sr" /></label></div></div>`;
+  if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>' + keep; return; }
   el.innerHTML = undo + all.map((rec) => {
     const b = band(rec), said = b.n ? trackSays(b, rec) : null;
     const status = said ? `<div class="tsaid ${b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
@@ -770,7 +772,7 @@ function renderTracks() {
       <div class="actions">
         <label class="abtn primary">Add new returns<input type="file" accept=".csv,.txt,.xlsx,.htm,.html" data-append class="sr" /></label>
         <button type="button" data-tpaste aria-expanded="false">Paste returns</button>
-        <button type="button" data-texport>Export record</button>
+        <button type="button" data-texport>Save a copy</button>
         <button type="button" data-tdelete>Remove</button>
       </div>
       <div class="paste trackpaste" hidden>
@@ -779,7 +781,7 @@ function renderTracks() {
         <p class="paste-read bad" role="status" hidden></p>
         <div class="paste-go"><button type="button" class="btn sm primary" data-tread>Read these returns</button></div>
       </div></div>`;
-  }).join('');
+  }).join('') + keep;
 }
 async function onTrackAction(e) {
   if (e.target.closest('[data-tundo]')) {
@@ -807,10 +809,21 @@ async function onTrackAction(e) {
     if (e.target.closest('[data-tadd]')) addLive(rec.id, toAdd.get(rec.id)?.rows || [], toAdd.get(rec.id)?.balance); else { toAdd.delete(rec.id); card.querySelector('.trackask').remove(); }
     return document.querySelector(`[data-track="${CSS.escape(rec.id)}"] [data-append]`)?.focus();
   }
-  if (e.target.matches('[data-texport]')) download(`${rec.id}.json`, JSON.stringify(rec, null, 2), 'application/json');
+  if (e.target.matches('[data-texport]')) download(`compass-record-${(rec.name || '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'strategy'}.json`, JSON.stringify(rec, null, 2), 'application/json');
   if (e.target.matches('[data-tdelete]')) { delete all[rec.id]; gone.set(rec.id, rec); $('#vtoast').hidden = true; saveTracks(all); renderTracks(); document.querySelector(`[data-gone="${CSS.escape(rec.id)}"] [data-tundo]`)?.focus(); }
 }
+/** Puts a saved copy back, unless what is here already is as good or better. */
+function restore(text) {
+  const { record, error } = readRecord(text); if (error) return toast(error);
+  const all = loadTracks(), { record: kept, state } = mergeRecord(all[record.id], record), n = `${record.rows.length} live result${record.rows.length === 1 ? '' : 's'}`;
+  if (state === 'new' || state === 'longer') { all[record.id] = kept; gone.delete(record.id); saveTracks(all); }
+  renderTracks();
+  const box = $('#track'); if (box.matches('details')) box.open = true;
+  const card = document.querySelector(`[data-track="${CSS.escape(record.id)}"]`); card.tabIndex = -1; card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); card.focus({ preventScroll: true });
+  toast({ new: `${record.name} is back, with ${n}.`, longer: `${record.name} now has the saved copy’s ${n}.`, same: 'This copy and the record here are the same.', older: 'The record here has newer results, so it was kept.', split: 'The record here has different results, so it was kept. To use the copy, remove this one first.' }[state]);
+}
 async function onTrackFile(e) {
+  if (e.target.matches('[data-trestore]')) { const f = e.target.files?.[0]; e.target.value = ''; if (f) restore(f.size > 20e6 ? '' : await f.text()); return; }
   if (!e.target.matches('[data-append]')) return;
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
@@ -991,6 +1004,7 @@ async function init() {
   if (one) mountPlain(); else (await import('./shell.js')).mountShell('screen');
   wireCloud();
   const checkFiles = async (files) => {
+    if (/\.json$/i.test(files[0].name) && files[0].size < 20e6) { const t = await files[0].text(); if (/"v":\s*"track-/.test(t.slice(0, 200))) return restore(t); } // a saved record, dropped where returns go
     const got = await readText(files[0]), { csv, notes, account, error } = got.error ? got : tidy(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
@@ -1003,7 +1017,8 @@ async function init() {
   addEventListener('drop', (e) => {
     const f = [...(e.dataTransfer?.files || [])]; if (e.defaultPrevented || !f.length) return;
     e.preventDefault(); if (document.querySelector('dialog[open]')) return;
-    checkFiles(f); document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    if (!/\.json$/i.test(f[0].name)) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    checkFiles(f);
   });
   wirePaste();
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
