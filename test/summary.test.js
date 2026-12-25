@@ -1,0 +1,31 @@
+// What people take away from a report: true to it, in plain words, and never more certain than it is.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { markdown, shareText } from '../ui/summary.js';
+import { sampleCsv } from '../ui/verify-samples.js';
+import { verify } from '../verify.js';
+
+const report = (k, meta = {}) => { const s = sampleCsv(k); return verify({ csv: s.csv }, { ...s.meta, ...meta }); };
+
+test('the copied result gives the verdict, its first reason, what it rests on and where it came from', () => {
+  for (const k of ['honest', 'overfit', 'peek', 'martingale']) {
+    const rep = report(k), lines = shareText(rep, { simulated: true, url: 'https://example.test' }).split('\n');
+    assert.equal(lines.length, 4, k);
+    assert.ok(lines[0].includes('(simulated example): ' + rep.verdict.label), lines[0]);
+    assert.equal((lines[0].match(/simulated/g) || []).length, 1, 'said once');
+    assert.equal(lines[0].includes('skill score'), rep.verdict.key !== 'data', 'a score that describes an error is not passed on');
+    assert.equal(lines[1], rep.reasons[0]);
+    assert.match(lines[2], rep.meta.trials > 1 ? /as the best of \d+ versions/ : /as the only version tried/);
+    assert.equal(lines[3], 'Checked with Compass: https://example.test');
+  }
+  assert.ok(shareText(report('honest')).startsWith('Steady edge (simulated example): '), 'a simulated name keeps its mark');
+  assert.ok(!shareText(report('honest', { name: 'Mine' })).includes('simulated'));
+});
+
+test('the saved summary is in words, with nothing left empty', () => {
+  const one = markdown(report('martingale')), many = markdown(report('overfit'));
+  assert.match(one, /, 1 version tried\./); assert.match(many, /, 40 versions tried\./);
+  assert.match(one, /No date given for when tuning stopped/); assert.match(markdown(report('honest')), /Tuning stopped on 2020-10-07/);
+  assert.match(many, /overfitted \(PBO\): \d+%/);
+  for (const t of [one, many]) assert.doesNotMatch(t, /n\/a|undefined|null|NaN|warning:|critical:|holdout/, t);
+});
