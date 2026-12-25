@@ -46,8 +46,9 @@ with sync_playwright() as p:
     assert "fail" in page.get_attribute("#hvChecks li:nth-child(3)", "class"), "luck check should fail for the best of 40"
     assert "1.28" in page.inner_text("#cases"), page.inner_text("#cases")
     page.click(".mx-show"); page.wait_for_timeout(500); assert page.is_visible("#a1")
-    page.click(".mx-fq:nth-child(2) .mx-show"); page.wait_for_timeout(500)
-    assert page.is_visible("#a2") and page.is_hidden("#a1"), "FAQ: one answer open at a time"
+    page.click(".mx-fq:nth-child(2) .mx-show")
+    # One answer open at a time. The first one hides once it has faded out, which takes longer on a busy machine.
+    page.locator("#a1").wait_for(state="hidden", timeout=5000); assert page.is_visible("#a2"), "FAQ: the second answer should stay open"
     # The night chart plots its course as the page scrolls through its pinned section.
     page.evaluate("document.querySelector('#tileSec').scrollIntoView()"); page.wait_for_timeout(900)
     t1 = page.evaluate("document.querySelector('#chShip').getAttribute('transform')")
