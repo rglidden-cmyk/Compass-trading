@@ -396,6 +396,8 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .meta .fld > :is(input, select) { flex: 1 0 100%; }
 .meta .chk input { min-height: 0; accent-color: var(--blue); }
 .rules { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: var(--r2); padding: 8px var(--s3); background: var(--bg2); }
+.how-export { margin-top: var(--s2); }
+.how-export .reasons { margin: 4px 0 6px; }
 .rules summary { cursor: pointer; color: var(--text2); font-size: var(--fs-md); display: block; padding: 6px 0; min-height: 28px; }
 .result:empty { display: none; }
 .result { margin-top: var(--s4); }

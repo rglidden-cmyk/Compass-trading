@@ -89,10 +89,12 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => /^(date|time)$/i.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
   const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
+  const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
   const num = (v) => Number(String(v ?? '').replace(/[$€£\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(/^\((.*)\)$/, '-$1'));
   const byDay = new Map(); let trades = 0;
   for (const l of lines.slice(1)) {
     const f = splitCsv(l, delim);
+    if (/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? '')) continue;
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
     const pnl = num(f[pi]);
     // A trade whose date can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).

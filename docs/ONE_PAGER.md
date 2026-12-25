@@ -11,7 +11,7 @@ backtest overfitting has shown how to correct for this for over a decade, but fe
 
 ## What Compass does
 
-Drop in a strategy's daily returns or a raw trade log (MetaTrader, NinjaTrader or a broker export). In a few seconds,
+Drop in a strategy's daily returns or a raw trade log (TradingView, MetaTrader, NinjaTrader or a broker export). In a few seconds,
 in the browser, with nothing uploaded, Compass:
 
 - **Corrects for luck:** counts every version tried and reports the Sharpe ratio that survives (for example, 0.75 as

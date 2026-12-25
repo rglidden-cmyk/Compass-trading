@@ -1,7 +1,9 @@
 // Pasted cells and files: whatever way the numbers are written, the same returns must come out, and every change is told.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
+import { deflateRawSync } from 'node:zlib';
+import { fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
+import { htmlRows, workbookSheets } from '../ui/report-file.js';
 import { parseReturnsCsv } from '../validate.js';
 
 const D = ['2024-01-30', '2024-01-31', '2024-02-01', '2024-02-02'], R = [0.005, -0.012, 0.0125, 0.001];
@@ -90,4 +92,83 @@ test('tidyColumns: a column for each strategy becomes a strategy each, with the 
   // Names that look like versions are taken as versions first; one strategy, trade logs and strategy_id files are not this shape.
   for (const h of ['strategy,v1,v2', 'fast,v2,v3', 'strategy,benchmark,other', '10,20,30']) assert.equal(tidyColumns(`date,${h}\n2024-01-02,0.1,0.2,0.1\n2024-01-03,0.1,0.2,0.1`).versions, true, h);
   for (const h of ['date,mine,SPY\n2024-01-02,0.1,0.2\n2024-01-03,0.1,0.2', 'date,strategy_id,return\n2024-01-02,a,0.2\n2024-01-03,a,0.2', 'Close Time,Profit,Swap\n2024-01-30,10,1\n2024-01-31,-5,1', '2024-01-02,0.1,0.2\n2024-01-03,0.1,0.2']) assert.equal(tidyColumns(h), null, h);
+});
+
+// ---------- the files platforms save (SIMULATED trades) ----------
+const total = (csv) => csv.split('\n').slice(1).reduce((a, l) => a + Number(l.split(',')[1]), 0);
+const near = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} vs ${b}`);
+const TV = { now: 'Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %', old: 'Trade #,Type,Date/Time,Signal,Price USD,Contracts,Profit USD,Profit %,Cum. Profit USD,Cum. Profit %', newest: 'Trade number,Type,Date and time,Signal,Price USDT,Size (qty),Net PnL USDT,Net PnL %,Cumulative PnL USDT,Cumulative PnL %' };
+const PL = [500, -120.5, 300, 80, -40];
+/** Newest trade first, an entry and an exit row each, both with the trade's profit. */
+const tvRows = (head, { open = false, when = (k, h) => `2024-0${k}-05 ${h}:00` } = {}) => {
+  let cum = 0; const out = PL.map((p, i) => { cum += p; const tail = [p, 1, cum.toFixed(2), (cum / 100).toFixed(2)]; return [[i + 1, 'Exit long', when(i + 1, 15), 'Close', 100, 1, ...tail], [i + 1, 'Entry long', when(i + 1, 10), 'Buy', 99, 1, ...tail]]; });
+  if (open) out.push([[6, 'Exit long', '2024-06-05 15:00', 'Open', 100, 1, 9999, 1, 9999, 99], [6, 'Entry long', '2024-06-05 10:00', 'Buy', 100, 1, 9999, 1, 9999, 99]]);
+  return [head.split(','), ...out.reverse().flat().map((r) => r.map(String))];
+};
+const text = (rows, d = ',') => rows.map((r) => r.join(d)).join('\n');
+
+test('TradingView: each trade counts once, on its exit date, whichever names the export uses', () => {
+  for (const head of Object.values(TV)) for (const d of [',', '\t']) {
+    const t = tidy(text(tvRows(head), d)); assert.ok(!t.error, JSON.stringify(t.error));
+    assert.equal(t.csv.split('\n').length - 1, 5); near(total(t.csv), 719.5); assert.match(t.notes.join(' '), /TradingView.*5 closed trades/);
+    assert.equal(t.account, 10000, 'the starting balance follows from the cumulative columns');
+    assert.equal(parseReturnsCsv(t.csv, { accountSize: t.account }).fromTrades.trades, 5);
+    assert.equal(tidyColumns(text(tvRows(head), d)), null, 'its columns are not strategies'); assert.equal(tidyMany(text(tvRows(head), d)), null);
+  }
+  const o = tidy(text(tvRows(TV.now, { open: true }))); near(total(o.csv), 719.5); assert.match(o.notes.join(' '), /1 trade was still open and left out/);
+  // Cumulative columns that don't agree on a balance give none, rather than a wrong one.
+  const odd = tvRows(TV.now); odd.slice(1).forEach((r, i) => { r[9] = String(3 + (i % 5) * 7); }); assert.equal(tidy(text(odd)).account, null);
+  const bad = tvRows(TV.now); bad[1][2] = 'someday'; assert.match(tidy(text(bad)).error.what, /Trade 5 .*someday/);
+});
+
+const DEALS = [['Strategy Tester Report'], ['Orders'], ['Open Time', 'Order', 'Symbol', 'Type', 'Volume', 'Price', 'Time', 'State'], ['2024.01.02 10:00:00', '2', 'EURUSD', 'buy', '1', '1.1', '2024.01.02 10:00:00', 'filled'], ['Deals'],
+  ['Time', 'Deal', 'Symbol', 'Type', 'Direction', 'Volume', 'Price', 'Order', 'Commission', 'Swap', 'Profit', 'Balance', 'Comment'],
+  ['2024.01.01 00:00:00', '1', '', 'balance', '', '', '', '', '0.00', '0.00', '10 000.00', '10 000.00', ''],
+  ['2024.01.02 10:00:00', '2', 'EURUSD', 'buy', 'in', '1', '1.1', '2', '-3.50', '0.00', '0.00', '9 996.50', ''],
+  ['2024.01.03 10:00:00', '3', 'EURUSD', 'sell', 'out', '1', '1.2', '3', '-3.50', '-1.00', '1 200.00', '11 192.00', 'tp'],
+  ['2024.01.04 09:00:00', '4', '', 'balance', '', '', '', '', '0.00', '0.00', '5 000.00', '16 192.00', 'Deposit'],
+  ['2024.01.04 10:00:00', '5', 'EURUSD', 'sell', 'in', '1', '1.2', '4', '-3.50', '0.00', '0.00', '16 188.50', ''],
+  ['2024.01.08 10:00:00', '6', 'EURUSD', 'buy', 'out', '1', '1.3', '5', '-3.50', '0.00', '-200.00', '15 985.00', 'sl'],
+  ['', '', '', '', '', '', '', '', '-14.00', '-1.00', '1 000.00', '15 985.00', '']];
+const html = (rows) => `<!DOCTYPE html><html><head><style>td{color:red}</style></head><body><table>${rows.map((r) => `<tr align="right">${r.length === 1 ? `<th colspan="13"><b>${r[0]}</b></th>` : r.map((c) => `<td>${c.replace('&', '&amp;')}</td>`).join('')}</tr>`).join('\n')}</table></body></html>`;
+
+test('MetaTrader: deposits are not profits, and opening costs are counted; the result ties out to the balance', () => {
+  for (const rows of [htmlRows(html(DEALS)), DEALS]) {
+    const t = fromTables([rows]); near(total(t.text), 15985 - 15000); assert.equal(t.account, 10000);
+    assert.equal(t.text.split('\n').length - 1, 2); assert.match(t.notes.join(' '), /2 closing deals.*1 later payment in or out/);
+  }
+  // A plain trade log with a deposit among its rows.
+  const log = 'Open Time,Type,Close Time,Profit\n2024.01.01,balance,2024.01.01,10000\n2024.01.02,buy,2024.01.02,50\n2024.01.03,sell,2024.01.03,-20';
+  assert.equal(parseReturnsCsv(log).fromTrades.trades, 2);
+});
+
+test('web pages: entities, spans and hidden cells are read, scripts are not', () => {
+  assert.deepEqual(htmlRows('<script>"<tr><td>x</td></tr>"</script><table><TR><TD colspan=2>P&amp;L&nbsp;&#8364;</TD><td class="hidden">no</td><td>1<br>2</td></TR></table>'), [['P&L €', '', '1 2']]);
+  assert.equal(fromTables([htmlRows('<table><tr><td>Profit</td></tr></table>')]), null);
+});
+
+/** A small workbook, zipped here so that the test needs no file or library. */
+function book(sheets, { store = false } = {}) {
+  const parts = { 'xl/workbook.xml': '<workbook><workbookPr/></workbook>', 'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd\\ hh:mm"/><numFmt numFmtId="165" formatCode="[Red]0.0&quot; d&quot;"/></numFmts><cellStyleXfs><xf numFmtId="9"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="10"/><xf numFmtId="165"/></cellXfs></styleSheet>', 'xl/sharedStrings.xml': '<sst><si><t>date</t></si><si><r><t>P&amp;L</t></r><r><t xml:space="preserve"> USD</t></r></si></sst>' };
+  sheets.forEach((s, i) => { parts[`xl/worksheets/sheet${i + 1}.xml`] = `<worksheet><cols><col min="1"/></cols><sheetData>${s}</sheetData></worksheet>`; });
+  const body = [], dir = []; let at = 0;
+  for (const [name, xml] of Object.entries(parts)) {
+    const raw = Buffer.from(xml), data = store ? raw : deflateRawSync(raw), n = Buffer.from(name), l = Buffer.alloc(30), c = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50); l.writeUInt16LE(store ? 0 : 8, 8); l.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50); c.writeUInt16LE(store ? 0 : 8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    body.push(l, n, data); dir.push(c, n); at += 30 + n.length + data.length;
+  }
+  const d = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50); e.writeUInt16LE(Object.keys(parts).length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...body, d, e]));
+}
+test('workbooks: dates, percents and shared text come out as they look in the sheet', async () => {
+  const serial = (d) => (Date.parse(d) - Date.UTC(1899, 11, 30)) / 864e5;
+  const s = `<row r="1"><c r="A1" t="inlineStr"><is><t>My report</t></is></c></row><row r="3"><c r="A3" t="s"><v>0</v></c><c r="C3" t="s"><v>1</v></c></row>${D.map((d, i) => `<row r="${i + 4}"><c r="A${i + 4}" s="1"><v>${serial(d) + 0.5}</v></c><c r="B${i + 4}" s="3"/><c r="C${i + 4}" s="2"><v>${R[i]}</v></c></row>`).join('')}`;
+  for (const store of [false, true]) {
+    const sheets = await workbookSheets(book(['<row r="1"><c r="A1"><v>7</v></c></row>', s], { store }));
+    assert.deepEqual(sheets[1][1], ['date', '', 'P&L USD']); assert.deepEqual(sheets[1][2], ['2024-01-30 12:00', '', '0.5%']);
+    const t = fromTables(sheets), p = parseReturnsCsv(tidy(t.text).csv);
+    assert.deepEqual(p.dates, D); p.strategy.r.forEach((x, i) => near(x, R[i], 1e-12));
+  }
+  assert.equal(await workbookSheets(new Uint8Array([0x50, 0x4B, 3, 4, ...Array(60).fill(0)])), null, 'a damaged one');
 });
