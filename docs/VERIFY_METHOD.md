@@ -23,11 +23,15 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
      active periods are gains; gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
-     benchmark.
+     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
+     the file (more than 1% of weeks or months, or more than 10% of Monday-to-Friday days in daily data).
    - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
-     more than 10 days; any blank cell, up to 1% of dates.
+     more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.
+   - Rows deleted outright are counted from the calendar. Weekly and monthly data have no holidays, so every gap counts.
+     Daily data has holidays, so only a large share counts: **deleting fewer than about 6% of single days (on a US calendar) is not
+     detected.** Weeks that run Sunday to Thursday, and balance columns, are not checked.
 4. **Skill score** (0–100):
    `40·DSR + 20·clip(OOS Sharpe/1, 0, 1) + 15·(share of complete years beating the benchmark; 7.5 if under 3)
    + 15·(1 − PBO; 7.5 without variants) + 10·clip(years/min backtest years, 0, 1) − 15 per critical flag
@@ -55,6 +59,18 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
   statistics; forward tracking is the defence.
 - Heuristic flags can misfire (for example, genuine market-neutral strategies with high hit rates).
 - Statistics on short histories are weak whatever the verdict; the minimum-length check says how weak.
+
+## What the simulations showed (seeded, 2026-12-25)
+- **Honest strategies called "Likely overfit":** the fall-after-the-holdout rule does this to 7–17% of simulated
+  records with a true Sharpe of 0.5 to 2 (normal daily returns, 3 and 7 years, 300 each), because a Sharpe measured
+  over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
+- **Honest monthly strategies called "Data problem":** the win-rate limits were set for daily data. With a true Sharpe
+  of 2 over 7 years of months, 8% are flagged as look-ahead; at 2.5, 24%; at 1.5, about 1%.
+- **Deleted days:** noise with its worst 5% of days deleted still reads "Verified" in about 6 cases of 10.
+
+## The Python client
+`clients/python` applies the same flags, score, verdict order and next steps, with the same seeded bootstrap. It does not
+compute White's Reality Check or the cost, challenge and drawdown tables, and does not read trade logs.
 
 ## Without its best days
 

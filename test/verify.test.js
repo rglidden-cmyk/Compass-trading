@@ -316,3 +316,41 @@ test('next steps: the first one answers the verdict, and only sound results are 
   const rep = verify({ dates: D, returns: bench }, { trials: 40 });
   assert.deepEqual(rep.improve, rep.steps.map((x) => x.text), 'the API keeps its list of sentences');
 });
+
+// Rows that were deleted leave no blank cell to count, so the calendar has to show them.
+const g0 = (seed) => { let a = seed >>> 0; const u = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; return () => Math.sqrt(-2 * Math.log(u() || 1e-12)) * Math.cos(2 * Math.PI * u()); };
+const calendar = (n, step) => { const out = []; for (let i = 0, t = Date.UTC(2015, 0, 5); out.length < n; i++) { const d = step === 'month' ? new Date(Date.UTC(2015, i, 1)) : new Date(t + i * step * 864e5); if (step !== 1 || (d.getUTCDay() % 6)) out.push(d.toISOString().slice(0, 10)); } return out; };
+const without = (dates, r, share) => { const cut = new Set(r.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]).slice(0, Math.round(share * r.length)).map((a) => a[1])); return { dates: dates.filter((_, i) => !cut.has(i)), returns: r.filter((_, i) => !cut.has(i)) }; };
+const rowFlag = (rep) => rep.flags.find((f) => f.id === 'missing-rows')?.level;
+
+test('noise with its worst periods deleted is a data problem, not an edge', () => {
+  for (const [step, n, ppy, share] of [[1, 1260, 252, 0.12], [7, 364, 52, 0.05], ['month', 120, 12, 0.05]]) {
+    const z = g0(5), r = Array.from({ length: n }, () => (0.15 / Math.sqrt(ppy)) * z());
+    const rep = verify(without(calendar(n, step), r, share));
+    assert.equal(rep.verdict.key, 'data', `${step}`);
+    assert.equal(rowFlag(rep), 'critical');
+    assert.ok(rep.steps.some((s) => s.id === 'rows'));
+  }
+});
+
+test('holidays and whole records are not read as deleted rows', () => {
+  const z = g0(8), r = Array.from({ length: 1260 }, () => 0.01 * z());
+  const D = calendar(1350, 1).filter((_, i) => i % 13 !== 0).slice(0, 1260); // 20 holidays a year, more than major markets have
+  assert.equal(rowFlag(verify({ dates: D, returns: r })), undefined);
+  assert.equal(rowFlag(verify({ dates: calendar(200, 7), returns: r.slice(0, 200) })), undefined);
+  assert.equal(rowFlag(verify({ dates: calendar(120, 'month'), returns: r.slice(0, 120) })), undefined);
+  const week = []; for (let t = Date.UTC(2015, 0, 4); week.length < 500; t += 864e5) if (new Date(t).getUTCDay() < 5) week.push(new Date(t).toISOString().slice(0, 10));
+  assert.equal(rowFlag(verify({ dates: week, returns: r.slice(0, 500) })), undefined, 'a Sunday to Thursday week');
+  // A balance with rows missing loses nothing: the change carries over to the next one.
+  let eq = 1000;
+  const csv = ['date,equity', ...calendar(120, 'month').map((d, i) => [d, (eq *= 1 + r[i])]).filter((_, i) => i % 10 !== 3).map((x) => x.join(','))].join('\n');
+  assert.equal(rowFlag(verify({ csv })), undefined);
+});
+
+test('a benchmark written in percent is called out instead of beating every strategy', () => {
+  const z = g0(3), D = calendar(1260, 1), r = D.map(() => 0.0006 + 0.008 * z()), b = D.map(() => 0.04 + 0.9 * z());
+  const rep = verify({ dates: D, returns: r, benchmark: b });
+  assert.equal(rep.verdict.key, 'data');
+  assert.ok(rep.flags.some((f) => f.id === 'benchmark-units' && f.level === 'critical'));
+  assert.ok(rep.steps.some((s) => s.id === 'units'));
+});
