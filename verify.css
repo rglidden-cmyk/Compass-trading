@@ -2975,6 +2975,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one #main > section:not(.one-hero) > h2 { grid-row: 1 / span 20; }
   .one #main > section:not(.one-hero) > .one-list { margin-top: 0; }
   .one #main > section:not(.one-hero) > h2 + .rules { margin-top: -10px; }
+  /* A table of many traders takes the page's full width: its column plus the heading's. */
+  .one #result2:not(:empty) { width: calc(150% + var(--s6)); margin-left: calc(-50% - var(--s6)); }
 }
 @media (max-width: 53.7em) {
   .one-top { grid-template-columns: minmax(0, 1fr); gap: var(--s5); margin-bottom: var(--s5); }

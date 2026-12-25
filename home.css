@@ -1235,6 +1235,7 @@ body:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cu
 .one #main > section:not(.one-hero) > h2 { grid-row: 1 / span 20; }
 .one #main > section:not(.one-hero) > .one-list { margin-top: 0; }
 .one #main > section:not(.one-hero) > h2 + .rules { margin-top: -10px; }
+.one #result2:not(:empty) { width: calc(150% + var(--s6)); margin-left: calc(-50% - var(--s6)); }
 }
 @media (max-width: 53.7em) {
 .one-top { grid-template-columns: minmax(0, 1fr); gap: var(--s5); margin-bottom: var(--s5); }
