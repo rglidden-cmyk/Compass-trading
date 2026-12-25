@@ -3,9 +3,11 @@
 //   status   every request answers with this HTTP status
 //   missing  symbols that answer HTTP 500
 //   short    { SYM: 'YYYY-MM-DD' }: that symbol's prices stop there
+//   frozen   { SYM: ['YYYY-MM-DD', n] }: from that day, the same close on n trading days in a row
+//   gap      { SYM: ['YYYY-MM-DD', n] }: from that day, n trading days with no price at all
 import { trending } from './synthetic.js';
 
-const { status, missing = [], short = {} } = JSON.parse(process.env.FAKE || '{}');
+const { status, missing = [], short = {}, frozen = {}, gap = {} } = JSON.parse(process.env.FAKE || '{}');
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, _ms, ...a) => realSetTimeout(fn, 0, ...a); // no rate-limit pauses
 
@@ -18,7 +20,11 @@ function weekdays(from, to) {
 function bars(symbol, from, to) {
   const days = weekdays(from, to), seed = [...symbol].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973;
   const px = trending(days.length, { seed, period: 300 + (seed % 200), amp: 0.3 });
-  return days.map((t, i) => ({ ...px[i], t })).filter((b) => b.t.slice(0, 10) <= (short[symbol] ?? '9999'));
+  const out = days.map((t, i) => ({ ...px[i], t }));
+  const at = (day) => out.findIndex((b) => b.t.slice(0, 10) >= day);
+  if (frozen[symbol]) { const [day, n] = frozen[symbol], k = at(day); for (let i = k + 1; i < k + n; i++) out[i] = { ...out[k], t: out[i].t }; }
+  if (gap[symbol]) { const [day, n] = gap[symbol]; out.splice(at(day), n); }
+  return out.filter((b) => b.t.slice(0, 10) <= (short[symbol] ?? '9999'));
 }
 
 globalThis.fetch = async (url) => {
