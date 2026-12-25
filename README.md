@@ -88,6 +88,7 @@ third-party scripts). That rules out CDN libraries, so the pieces are built in:
 | Piece | File | Notes |
 | --- | --- | --- |
 | Design system | `verify.css` | Tokens (colour, type, spacing, radii, motion) and components: navigation, cards, metrics, tables, badges, tooltips, toasts, skeletons, palette, equation cards |
+| Home page frame | `ui/plain.js` | Top and bottom lines, settings, explanations and scrollable tables; shared by every page |
 | App shell | `ui/shell.js` | Navigation, data-status chips, settings, footer, command palette, keyboard access to scrollable regions |
 | Strategy catalog | `ui/catalog.js` | Mirrors `scripts/_books.mjs`; a unit test fails if they ever disagree |
 | Backtests | `ui/backtest.worker.js` | Runs `portfolio-trend.js`, the same engine as the research scripts and the paper record |

@@ -7,7 +7,7 @@ import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
-import { mountShell } from './shell.js';
+import { mountPlain } from './plain.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, tradesMarkdown, spendRoom } from './trades-view.js';
@@ -911,16 +911,24 @@ function wirePaste() {
   });
   read();
 }
-function init() {
+async function init() {
   const one = document.body.classList.contains('one'); // the one-page site; screen.html is the older, separate page
-  mountShell(one ? '' : 'screen');
+  if (one) mountPlain(); else (await import('./shell.js')).mountShell('screen');
   wireCloud();
-  wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
+  const checkFiles = async (files) => {
     const got = await readText(files[0]), { csv, notes, account, error } = got.error ? got : tidy(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
     const meta = { ...readMetaForm(), name: readMetaForm().name || bareName(files[0].name) };
     check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account }, meta, 'file');
+  };
+  wireDrop($('#drop1'), $('#file1'), $('#pick1'), checkFiles);
+  // A file that misses the box is checked all the same: left alone, the browser would open it in place of the page.
+  addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+  addEventListener('drop', (e) => {
+    const f = [...(e.dataTransfer?.files || [])]; if (e.defaultPrevented || !f.length) return;
+    e.preventDefault(); if (document.querySelector('dialog[open]')) return;
+    checkFiles(f); document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   });
   wirePaste();
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
@@ -1002,6 +1010,7 @@ function init() {
   };
   window.addEventListener('hashchange', reach); reach();
   window.__verifyReady = true;
+  dispatchEvent(new Event('compass-ready')); // ui/early.js: does what was pressed or dropped while this was loading
 }
 init();
 

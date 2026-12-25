@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Ready sooner, and nothing you do early is lost
+
+- **Fixed:** a button pressed while the page was still loading did nothing, and a file dropped then opened in place of the
+  page. Both are now remembered and done as soon as the page is ready.
+- **Added:** a file can be dropped anywhere on the page. One that missed the box used to open in place of the page.
+- **Faster:** on a slow phone connection the page can be used after about 1.7 seconds instead of 2.0. It no longer loads
+  code that only the older pages need, and asks for the rest all at once. The first view appears as quickly as before.
+
 ### Percents put right in one press
 
 - **Added:** a file where 0.5 means 0.5% but nothing says so used to end at "Data problem", and you had to edit it. The

@@ -10,6 +10,8 @@
 // 3. With reduced motion or Reduce motion, skips the fade on both sides. When the browser drops a fade anyway (a key
 //    pressed before the new page's first frame, for one) it rejects a promise no script was given; the page is
 //    unaffected, so that rejection is kept out of the console.
+// 4. On the home page, keeps the last button pressed or file dropped while the page's module is still loading, and does
+//    it once the module says it is ready. Before, a press did nothing and a dropped file opened in place of the page.
 (() => {
   const root = document.documentElement;
   try {
@@ -24,4 +26,22 @@
     const r = e.reason;
     if ((r?.name === 'InvalidStateError' || r?.name === 'AbortError') && String(r.message).startsWith('Transition was')) e.preventDefault();
   });
+
+  const waiting = () => !window.__verifyReady && document.body?.classList.contains('one');
+  let kept = null;
+  addEventListener('click', (e) => {
+    const b = waiting() && e.target.closest?.('main button'); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); kept = () => b.click();
+  }, true);
+  addEventListener('dragover', (e) => { if (waiting()) e.preventDefault(); });
+  addEventListener('drop', (e) => {
+    if (!waiting()) return;
+    e.preventDefault();
+    const files = [...(e.dataTransfer?.files || [])], at = e.target.closest?.('.drop') || document.getElementById('drop1');
+    if (files.length) kept = () => {
+      const data = new DataTransfer(); files.forEach((f) => data.items.add(f));
+      at.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    };
+  });
+  addEventListener('compass-ready', () => { const go = kept; kept = null; go?.(); }, { once: true });
 })();

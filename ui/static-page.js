@@ -1,4 +1,4 @@
 // Shared shell for the static pages (privacy, terms).
-import { mountShell } from './shell.js';
+import { mountPlain } from './plain.js';
 
-mountShell('');
+mountPlain();

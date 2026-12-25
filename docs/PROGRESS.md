@@ -4,6 +4,20 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (10:25 checkpoint): ready sooner, early presses kept
+
+- **Why was the page dead for a second after it appeared?** The browser found the script in three layers, one after another,
+  and some of it was for the older pages. `ui/plain.js` now holds what the home page needs from the frame, and `index.html`
+  lists every module with `modulepreload`. `test/preload.test.js` fails if the list and the imports ever differ.
+- **Measured** locally with a phone-sized page, 1.6 Mbit/s, 150 ms delay and a processor slowed 4 times, five runs each,
+  middle value: usable at 1965 ms before, 1673 ms after; first paint 932 ms before, 916 ms after. The live site was not
+  measured: this environment can't reach it.
+- **Tried and dropped:** the same list at normal priority. The first paint slipped to 1.6 s, because scripts competed with
+  the styles. They now ask at low priority, after the styles.
+- **Why not faster still?** What is left is download size. So the wait was made harmless: `ui/early.js` keeps the last press
+  or dropped file and does it when the page is ready.
+- **Looked at:** web.dev and MDN on `modulepreload`: list every module, since browsers need not follow imports, and measure.
+
 ## 2026-12-25 (09:25 checkpoint): percents put right in one press
 
 - **Why did a readable file end in "Data problem"?** The page knew the unit was wrong and could name the fix, but left the
@@ -60,7 +74,7 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   (`t-${tone}`) are not whole words, so names that start like one are kept.
 - **Looked at:** share-image guides, from search summaries: 1200x630, words away from the edges, and the same look as the page.
 - **Next:** `ui/shell.js`, `ui/catalog.js`, `ui/cursor.js` and `ui/spring.js` (about 72 KB before compression) also load on the
-  home page mostly for the older pages' frame.
+  home page mostly for the older pages' frame. Done in the 10:25 checkpoint.
 
 ## 2026-12-25 (one page): the owner asked for only what a YC startup needs, on one tab
 

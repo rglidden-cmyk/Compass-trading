@@ -136,6 +136,29 @@ with sync_playwright() as p:
     wait(g, "document.activeElement.matches('#result1 .verdict')"); assert not errors, errors
     b.close()
 
+# While the script is still loading, a press or a dropped file is kept and done as soon as it can be; it used to be lost.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for act in ("press", "drop", "miss"):  # miss: the page is ready, and the file lands outside the box
+        cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors, held = [], []; g.on("pageerror", lambda e: errors.append(str(e)))
+        if act != "miss": g.route("**/ui/verify-page.js", lambda r: held.append(r))
+        g.goto(BASE + "/", wait_until="commit"); g.wait_for_selector("[data-sample=overfit]")
+        if act == "miss": wait(g, "window.__verifyReady === true")
+        else: assert g.evaluate("!window.__verifyReady")
+        if act == "press": g.click("[data-sample=overfit]")
+        else:
+            rows = "date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in pairs)
+            stopped = g.evaluate("""(t) => { const d = new DataTransfer(); d.items.add(new File([t], 'early.csv', { type: 'text/csv' }));
+              const e = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d }); document.querySelector('h1').dispatchEvent(e); return e.defaultPrevented; }""", rows)
+            assert stopped, "the browser must not open the file in place of the page"
+        assert act == "miss" or held and not g.evaluate("!!document.querySelector('#result1 [data-verdict]')")
+        for r in held: r.continue_()
+        wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+        if act == "press": assert g.inner_text("#result1 [data-verdict]") == "Likely overfit"
+        else: assert g.evaluate("[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]") == right, "a file dropped early gives the usual report"
+        assert not errors, errors; cx.close()
+    b.close()
+
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}
 for page in ("classic", "overview", "lab", "backtest", "evidence", "screen"): assert to_home.get(f"/{page}.html") == "/", f"{page} should lead home"
 print("ui_home ok")
