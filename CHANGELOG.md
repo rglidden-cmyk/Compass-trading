@@ -12,6 +12,12 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### Draw your own luck
+
+- **New:** "Draw 40 more" under the front-page picture makes 40 new random strategies. One looks brilliant every time, which is the point of Compass.
+- **Better:** buttons, drop boxes and labels look the same everywhere on the page.
+- **Fixed:** the picture's animation ignored the calm setting.
+
 ### A front page with one picture and one button
 
 - **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED and drawn by `scripts/home-fan.mjs`.
