@@ -117,6 +117,12 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         r = 0.01 * g.standard_normal(len(d))
         keep = r > np.quantile(r, [0, 0.02, 0.05, 0.08][k])
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.01 * g.standard_normal(len(d))[keep], index=d[keep]), 1))
+    for k in range(8): # months that are nearly all gains, around the 80% and 90% limits
+        g = np.random.default_rng(400 + k)
+        d = pd.date_range("2012-01-01", periods=72, freq="MS")
+        r = g.standard_normal(72)
+        r = np.where(g.random(72) < [0, 0.6][k % 2], np.abs(r), r + [0.9, 1.2, 0.3, 0.7][k // 2]) * 0.01
+        cases.append((pd.Series(r, index=d), pd.Series(0.01 * g.standard_normal(72), index=d), 1))
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
           "console.log(JSON.stringify(JSON.parse(t).map((c)=>verify(c,{trials:c.trials})))))") % json.dumps(engine.as_uri())

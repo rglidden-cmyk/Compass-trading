@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv, normCdf } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -225,6 +225,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `Full-period Sharpe of ${s.toFixed(1)} is far above what real daily-bar strategies achieve; look for look-ahead, survivorship or a backtest bug.` });
   else if (s > 2.5) flags.push({ id: 'sharpe-high', level: 'warning', text: `Full-period Sharpe of ${s.toFixed(1)} is unusually high; verify there is no look-ahead before trusting it.` });
   // 3. Too-good hit rate: almost never losing is a classic sign of peeking at the answer.
+  // A good month-by-month record can win over 80% of months honestly, so there the share also has to be higher than its
+  // own average and swings explain (peeking turns losses into gains, which lifts the share above that), or above 90%.
   const active = r.filter((x) => x !== 0);
   if (active.length >= 50) {
     const win = active.filter((x) => x > 0).length / active.length;
@@ -236,7 +238,7 @@ export function dataFlags(dates, r, opts = {}) {
     const ratio = g.length && l.length ? -mean(l) / mean(g) : 0, worst = l.length ? -Math.min(...l) : 0;
     if (win > 0.6 && skew < -1 && ratio > 2.5) {
       flags.push({ id: 'pennies', level: 'warning', text: `${Math.round(win * 100)}% of periods are gains, but the average loss is ${ratio.toFixed(1)}× the average gain and returns are strongly skewed to the downside (skew ${skew.toFixed(1)}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost ${(worst * 100).toFixed(1)}%. Sharpe understates this risk; size it by the worst loss, not by volatility.` });
-    } else if (win > 0.8) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
+    } else if (win > 0.8 && (per?.name !== 'monthly' || win > 0.9 || !(asd > 0) || win - normCdf(am / asd) > 0.05)) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.` });
     else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of active periods are gains, which is unusually high.` });
   }
   // 4. Smoothed returns: strong positive autocorrelation suggests stale marks or smoothing, which flatters Sharpe.

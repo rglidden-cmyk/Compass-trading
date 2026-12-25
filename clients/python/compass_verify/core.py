@@ -259,7 +259,8 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
         ratio = -l.mean() / g.mean() if len(g) and len(l) else 0.0
         if win > 0.6 and skew < -1 and ratio > 2.5:
             add("pennies", "warning", f"{_js_round(win * 100)}% of periods are gains, but the average loss is {ratio:.1f}× the average gain and returns are strongly skewed to the downside (skew {skew:.1f}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost {-l.min():.1%}. Sharpe understates this risk; size it by the worst loss, not by volatility.")
-        elif win > 0.8: add("win-rate", "critical", f"{_js_round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.")
+        # Monthly records can honestly win over 80% of months: there it must also beat what their average and swings explain.
+        elif win > 0.8 and (ppy != 12 or win > 0.9 or not asd > 0 or win - _norm_cdf(active.mean() / asd) > 0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.")
         elif win > 0.68: add("win-rate-high", "warning", f"{_js_round(win * 100)}% of active periods are gains, which is unusually high.")
     if len(r) >= 60:
         m = r.mean(); den = ((r - m) ** 2).sum(); ac = float(((r[1:] - m) * (r[:-1] - m)).sum() / den) if den > 0 else 0.0

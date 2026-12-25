@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextSteps, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
-import { pbo } from '../stats.js';
+import { pbo, normInv } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -317,10 +317,24 @@ test('next steps: the first one answers the verdict, and only sound results are 
   assert.deepEqual(rep.improve, rep.steps.map((x) => x.text), 'the API keeps its list of sentences');
 });
 
+test('a good monthly record may win most months; one that wins more than its returns explain may not', () => {
+  const months = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2015, i, 1)).toISOString().slice(0, 10));
+  const win = (r) => dataFlags(months, r).find((f) => f.id === 'win-rate')?.level;
+  const z = g0(2), raw = months.map(() => z()), m = raw.reduce((a, x) => a + x, 0) / 60, s = Math.sqrt(raw.reduce((a, x) => a + (x - m) ** 2, 0) / 59);
+  // 85% of months up, with an average that explains it (evenly spread around it).
+  const honest = months.map((_, i) => 0.01 * (1.05 + Math.sqrt(2) * erfInv(2 * ((i * 37) % 60 + 0.5) / 60 - 1)));
+  assert.equal(win(honest), undefined);
+  // Peeking: most losses turned into gains, so the average stays too small for the share of gains.
+  const peeked = raw.map((x, i) => (i % 4 ? Math.abs((x - m) / s) : (x - m) / s) * 0.02);
+  assert.equal(win(peeked), 'critical');
+  assert.equal(win(months.map((_, i) => (i % 15 ? 0.01 : -0.005))), 'critical', 'over 90% is flagged whatever the average');
+});
+
 // Rows that were deleted leave no blank cell to count, so the calendar has to show them.
 const g0 = (seed) => { let a = seed >>> 0; const u = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; return () => Math.sqrt(-2 * Math.log(u() || 1e-12)) * Math.cos(2 * Math.PI * u()); };
 const calendar = (n, step) => { const out = []; for (let i = 0, t = Date.UTC(2015, 0, 5); out.length < n; i++) { const d = step === 'month' ? new Date(Date.UTC(2015, i, 1)) : new Date(t + i * step * 864e5); if (step !== 1 || (d.getUTCDay() % 6)) out.push(d.toISOString().slice(0, 10)); } return out; };
 const without = (dates, r, share) => { const cut = new Set(r.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]).slice(0, Math.round(share * r.length)).map((a) => a[1])); return { dates: dates.filter((_, i) => !cut.has(i)), returns: r.filter((_, i) => !cut.has(i)) }; };
+const erfInv = (x) => normInv((x + 1) / 2) / Math.SQRT2;
 const rowFlag = (rep) => rep.flags.find((f) => f.id === 'missing-rows')?.level;
 
 test('noise with its worst periods deleted is a data problem, not an edge', () => {

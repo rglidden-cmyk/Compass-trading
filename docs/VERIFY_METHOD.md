@@ -21,7 +21,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    (1,000 sampled splits, seeded).
 3. **Data and look-ahead flags** (`dataFlags`):
    - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
-     active periods are gains; gains matching the instrument's same-day direction over 75% of the time, including
+     active periods are gains (in monthly data only if the share is also over 90%, or more than 5 points above what
+     the record's own average and swings would give); gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
      benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
      the file (more than 1% of weeks or months; in daily data, see below).
@@ -71,8 +72,14 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - **Honest strategies called "Likely overfit":** the fall-after-the-holdout rule does this to 7–17% of simulated
   records with a true Sharpe of 0.5 to 2 (normal daily returns, 3 and 7 years, 300 each), because a Sharpe measured
   over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
-- **Honest monthly strategies called "Data problem":** the win-rate limits were set for daily data. With a true Sharpe
-  of 2 over 7 years of months, 8% are flagged as look-ahead; at 2.5, 24%; at 1.5, about 1%.
+- **Honest monthly strategies called "Data problem":** under the plain 80% limit, simulated records of 3 to 10 years
+  with a true Sharpe of 2.5 were flagged as look-ahead 15% of the time (11% at Sharpe 2 with fat tails). Asking the
+  share to also exceed what the record's average and swings explain brings that to 2% and 6%. Simulated records that
+  peek at the month's direction 50–100% of the time are caught about as often as before (within 2 points).
+- **Falls after the holdout:** ratio rules, "beyond chance" rules and fixed floors were compared over their whole range.
+  Each one that flags fewer honest records also catches fewer lucky picks. Requiring the earlier Sharpe to be clearly
+  above zero for its length does better on average (7.6% honest and 51% caught, against 8.9% and 47%), but only by
+  moving catches from 3-year records to 7-year ones, so the rule is unchanged.
 - **Deleted days:** noise with its worst days deleted, checked with a declared holdout (5 and 7 years, 60 to 80 each):
   with 5% deleted it read "Verified" 86–92% of the time under the 10% rule alone, and 0% with the rule above. From about
   3% deleted it is caught; **deleting fewer than about 3% of days is not detected**, and it can still read "Verified"
