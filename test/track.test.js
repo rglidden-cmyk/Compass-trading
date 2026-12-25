@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify } from '../verify.js';
-import { register, append, checkChain, band, tradesToLive } from '../track.js';
+import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -69,4 +69,23 @@ test('tracked trades: quiet days count, days before registration are not recorde
   assert.equal(tradesToLive(rec, [{ d: '2024-01-09', pnl: 5 }]).rows.length, 0, 'nothing after registration, nothing to add');
   assert.equal(tradesToLive(rec, [{ d: '2024-01-15', pnl: -1500 }]).wiped, '2024-01-15');
   assert.equal(append(rec, [{ date: '2024-01-11', r: 0.5 }]).record.balance, 1500, 'returns in percent move the balance too');
+});
+
+test('a saved copy comes back whole; a changed, damaged or foreign file does not', () => {
+  const rep = verify({ dates: back, returns: backR }, { name: 's', trials: 2 });
+  const rec = append(register(rep, backR, { name: 's', today: back.at(-1) }), live.slice(0, 30)).record, text = JSON.stringify(rec, null, 2);
+  assert.deepEqual(readRecord(text).record, JSON.parse(text));
+  const bad = (f) => { const x = JSON.parse(text); f(x); return readRecord(JSON.stringify(x)); };
+  for (const f of [(x) => { x.rows[3].r += 0.01; }, (x) => x.rows.pop(), (x) => { x.registeredAt = '2010-01-01'; }, (x) => { x.expected.sd = '1'; }, (x) => { x.rows[2].date = 'soon'; }, (x) => { x.id = 'tr-1'; }, (x) => { x.rows[1] = null; }]) assert.match(bad(f).error, /changed or damaged/);
+  for (const t of ['', '[]', 'null', '{"v":"track-1"}', 'date,return']) assert.match(readRecord(t).error, /not a saved/);
+  const odd = bad((x) => { x.report.label = '<b>'.repeat(99); x.report.score = '<img>'; x.extra = 1; x.report.more = { a: 1 }; }).record;
+  assert.ok(odd.report.score === null && odd.report.label.length === 60 && !('extra' in odd) && !('more' in odd.report));
+});
+
+test('restoring keeps the longer copy and never joins two that part ways', () => {
+  const rep = verify({ dates: back, returns: backR }, { trials: 2 }), rec = register(rep, backR, { today: back.at(-1) });
+  const five = append(rec, live.slice(0, 5)).record, nine = append(rec, live.slice(0, 9)).record, other = append(rec, live.slice(0, 7).map((x) => ({ ...x, r: x.r + 0.001 }))).record;
+  const state = (a, b) => { const m = mergeRecord(a, b); return [m.state, m.record]; };
+  assert.deepEqual(state(undefined, five), ['new', five]); assert.deepEqual(state(five, nine), ['longer', nine]); assert.deepEqual(state(nine, five), ['older', nine]);
+  assert.deepEqual(state(five, five), ['same', five]); assert.deepEqual(state(five, other), ['split', five]); assert.deepEqual(state(rec, five), ['longer', five]);
 });

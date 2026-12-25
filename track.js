@@ -89,6 +89,33 @@ export function checkChain(record) {
 }
 
 /**
+ * A record from a saved copy's text: { record }, or { error } in plain words. Only the fields Compass uses are kept, each
+ * checked for its type, and the chain must hold. This catches damage and casual edits; it does not prove who made the file.
+ */
+export function readRecord(text) {
+  let x; try { x = JSON.parse(text); } catch { x = null; }
+  if (!x || typeof x !== 'object' || x.v !== TRACK_VERSION || !Array.isArray(x.rows)) return { error: 'This is not a saved Compass record.' };
+  const day = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && Number.isFinite(Date.parse(d)), fin = Number.isFinite, str = (v, n = 200) => String(v ?? '').slice(0, n);
+  const e = x.expected || {}, rep = x.report || {}, changed = { error: 'This record was changed or damaged after it was saved, so it was not restored.' };
+  if (!day(x.registeredAt) || !day(x.lastDate) || !fin(e.mean) || !fin(e.sd) || !(x.periodsPerYear > 0) || x.genesis !== fnv1a(`${TRACK_VERSION}|${rep.id}|${x.registeredAt}`) || x.id !== `tr-${x.genesis}`) return changed;
+  let last = x.registeredAt > x.lastDate ? x.registeredAt : x.lastDate;
+  for (const r of x.rows) { if (!r || !day(r.date) || !fin(r.r) || r.date <= last) return changed; last = r.date; }
+  if (!checkChain(x)) return changed;
+  const report = Object.fromEntries(Object.entries(rep).filter(([, v]) => v === null || ['string', 'number', 'boolean'].includes(typeof v) || (Array.isArray(v) && v.every((i) => typeof i === 'string'))));
+  return { record: { v: x.v, id: x.id, name: str(x.name), registeredAt: x.registeredAt, lastDate: x.lastDate, report: { ...report, label: str(rep.label, 60), score: fin(rep.score) ? rep.score : null },
+    periodsPerYear: Number(x.periodsPerYear), expected: { mean: e.mean, sd: e.sd, from: str(e.from) }, genesis: x.genesis, head: x.head, rows: x.rows.map((r) => ({ date: r.date, r: r.r, h: r.h })), ...(x.balance > 0 && fin(x.balance) ? { balance: x.balance } : {}) } };
+}
+
+/** Which of two copies of one record to keep: { record, state: 'new' | 'same' | 'longer' | 'older' | 'split' }. The longer wins; two that part ways are never joined. */
+export function mergeRecord(mine, saved) {
+  if (!mine) return { record: saved, state: 'new' };
+  const n = Math.min(mine.rows.length, saved.rows.length);
+  if (n && mine.rows[n - 1].h !== saved.rows[n - 1].h) return { record: mine, state: 'split' };
+  const d = saved.rows.length - mine.rows.length;
+  return d > 0 ? { record: saved, state: 'longer' } : { record: mine, state: d ? 'older' : 'same' };
+}
+
+/**
  * Live results vs the backtest's expectation. Cumulative log-ish sum of returns vs a normal band:
  * expected mean × n ± z × sd × √n (z = 1.645 for 90%). status: 'inside' | 'above' | 'below' | 'too-early'.
  */

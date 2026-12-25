@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (16:25 checkpoint): bringing a tracked record back
+
+- **Why could months of tracking vanish?** Records live in this browser's storage only. A copy could be saved, but nothing
+  could read it. `readRecord()` and `mergeRecord()` in `track.js` now can, and `restore()` puts it back.
+- **What is checked:** the version, the id and starting hash, every date and number, and the chain of results. Only known
+  fields are kept. The hash is not a signature: someone who works out a new chain can still make a file up, and the expected
+  figures and the balance are not part of the chain.
+- **Not done:** asking the browser to keep storage for good (`navigator.storage.persist`). It can show a permission prompt,
+  and the sources disagree on what it protects.
+- **Looked at:** browser storage rules, from search summaries. WebKit announced a seven-day limit on storage written by
+  scripts; reports differ on how it treats localStorage. Not tested here.
+
 ## 2026-12-25 (15:25 checkpoint): what a tracked strategy says
 
 - **Why did the tracking chart answer nothing?** It drew a shape with no scale, date or label, under a sentence of statistics
