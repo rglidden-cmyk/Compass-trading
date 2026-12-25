@@ -763,6 +763,10 @@ invested days the candidate's fund weights differ from the champion's.
 
 Otherwise it is dropped and the result is logged here. **Trials:** adds 1.
 
+**Clarification, 2026-12-25, added before any real-data run; no rule changes.** A-007's decisions use the "as tested" rows (5 bps, 21-calendar means), as `npm run challengers` computes them. The
+real-execution 20 bps rows are reported and decide nothing. In the
+diagnostic and in D3, "fund weights" means the book's daily holdings on calendar 0, after the trade buffer.
+
 ## A-008 · Trade buffer scaled by each fund's own volatility
 
 **Registered:** 2026-12-23, before any real-data run. **Status:** not run yet (see A-007).
@@ -787,6 +791,9 @@ execution at 20 bps.
 - D2 the mean Sharpe is not lower than the champion's.
 
 Otherwise it is dropped and the result is logged here. **Trials:** adds 1.
+
+**Clarification, 2026-12-25, added before any real-data run; no rule changes.** A-008's decisions use the "as tested" rows (5 bps, 21-calendar means), as `npm run challengers` computes them. The
+real-execution 20 bps rows are reported and decide nothing.
 
 ## A-009 · Brake on the book's own drawdown
 
@@ -813,6 +820,9 @@ backcast and could not confirm anything.
 - D2 the mean Sharpe is no more than 0.03 below the champion's.
 
 Otherwise it is dropped and the result is logged here. **Trials:** adds 1.
+
+**Clarification, 2026-12-25, added before any real-data run; no rule changes.** A-009's decisions use the "as tested" rows (5 bps, 21-calendar means), as `npm run challengers` computes them. The
+real-execution 20 bps rows are reported and decide nothing.
 
 **All three.** If all are run, the trials count goes from 6 to 9. That raises the luck-correction bar for every book,
 including these. Training-era results can only register a challenger for the forward record; only unseen days under
