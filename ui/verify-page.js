@@ -506,7 +506,7 @@ function offerJump(moved) {
 let checkSeq = 0;
 async function check(input, meta, source, { stay = false } = {}) {
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
-  const out = $('#result1'), mine = ++checkSeq;
+  const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
     const rep = await run({ type: 'verify', input, meta });
@@ -1054,7 +1054,7 @@ async function init() {
     checkFiles(f);
   });
   wirePaste();
-  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.ex').forEach((x) => x.classList.toggle('on', x === b));
     const s = sampleCsv(b.dataset.sample); fillFromSample(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));

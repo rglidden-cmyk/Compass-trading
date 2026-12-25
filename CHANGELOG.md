@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A bolder look
+
+- **New colours:** deep sea blue in place of plain black, amber for luck, and green or red for the answer.
+- **The picture is a landscape now:** 40 random strategies form a solid 3D sea beside the tool, and the lucky one runs across it as a glowing amber line. The water swells gently, and a lantern sails along the line, lights the water near it and follows the pointer. "Pause" stops it, and it never moves with reduced motion or the calm setting.
+- **The answer is the biggest thing on the page:** a wide panel in the verdict's own colour, with a large score and larger words throughout the report. It sweeps in when a check finishes.
+- **Examples are full cards** with filled charts, and the one you opened stays marked.
+- **"What it checks" is drawn,** one small picture for each check.
+
 ### A live picture of luck
 
 - **New:** the front-page picture is now a glowing 3D surface made of 40 random strategies. The lines grow in, the surface turns with the pointer, and "Draw 40 more" makes it flow into a new shape. With reduced motion or the calm setting it stays still.

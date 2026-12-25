@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (a bolder look)
+
+- The owner said the page looked horrible. Looking again: thin grey lines on flat black, small type in the report, and the verdict, the moment that matters, was one of the smallest things on it.
+- Changed the colours, put the tool beside a much larger scene, made the verdict a panel in its own colour and drew the four checks. Still one page with three parts. The page may now be 2,200 px tall on wide screens and 2,700 on phones (was 2,050 and 2,600), and a closed report 1,900 (2,060 on tablets) and 2,800 on phones, 2,900 on the smallest (was 1,760 and 2,460), to make room for larger words.
+
 ## 2026-12-25 (a live picture of luck)
 
 - The owner asked for a cooler look with more wow. One bold thing, everything else quiet: `ui/fan.js` draws 40 fair random walks, sorted worst to best, as one surface on a 2D canvas. No library.

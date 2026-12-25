@@ -37,7 +37,7 @@ with sync_playwright() as p:
         assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
         # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
         shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")
-        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (2050 if w > 600 else 2600), f"the page should stay three short parts: {shape}"
+        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (2200 if w > 600 else 2700), f"the page should stay three short parts: {shape}"
         g.click(".fan button"); g.click(".fan button")
         for _ in range(12):  # a winner of any size stays inside the picture, and new draws differ
             g.evaluate("document.querySelector('.fan button').click()"); x, y = map(int, g.get_attribute(".fan canvas", "data-tip").split(",")); cw, ch = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(); return [r.width, r.height]; })()")
@@ -56,7 +56,7 @@ with sync_playwright() as p:
         assert folds == ["trades", "tries", "numbers", "more", "challenge", "checked", "save"], folds
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
         assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
-        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2460 if w < 500 else 1760), f"the closed report is {high}px long at {w}"
+        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2900 if w < 360 else 2800 if w < 500 else 2060 if w < 900 else 1900), f"the closed report is {high}px long at {w}"
         g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
         for want in ("Each trade kept", "erase the whole profit", "Losing streaks", "does not change the score"): assert want in t, f"{want}: {t}"
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
@@ -355,6 +355,22 @@ with sync_playwright() as p:
         wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
         if act == "press": assert g.inner_text("#result1 [data-verdict]") == "Likely overfit"
         else: assert g.evaluate("[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]") == right, "a file dropped early gives the usual report"
+        assert not errors, errors; cx.close()
+    b.close()
+
+# The sea on the front page moves, stops when asked, and never moves for someone who has motion turned off.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    look = "document.querySelector('.fan canvas').toDataURL()"
+    for motion in ("no-preference", "reduce"):
+        cx = b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_timeout(3200); hold = g.locator(".fan button").nth(1)
+        one = g.evaluate(look); g.wait_for_timeout(500); moved = g.evaluate(look) != one
+        assert moved == (motion != "reduce"), (motion, moved); assert hold.is_visible() == (motion != "reduce"), motion
+        if motion != "reduce":
+            hold.click(); g.wait_for_timeout(1500); one = g.evaluate(look); g.wait_for_timeout(500)
+            assert hold.inner_text() == "Play" and g.evaluate(look) == one, "Pause stops the sea"
+            hold.click(); g.wait_for_timeout(500); assert hold.inner_text() == "Pause" and g.evaluate(look) != one, "Play starts it again"
         assert not errors, errors; cx.close()
     b.close()
 
