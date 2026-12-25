@@ -1,0 +1,56 @@
+// The paper record must never be booked on missing data, and a failed run must say what to fix. Simulated prices in a
+// throwaway copy of the repository (test/helpers/sandbox.mjs).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { sandbox } from './helpers/sandbox.mjs';
+
+const REC = 'research/paper.json', TRIALS = 'research/trials.json';
+
+/** A record with a T-bill book, last booked a week before the stand-in's latest day (2026-12-18). */
+function seed(s) {
+  const champion = { label: 'c', kind: 'trend', opt: { volTarget: 0.1 } };
+  const books = { champion, 'tbill-cash': { ...champion, cash: 'BIL' } };
+  const flat = { ret: 0, equity: 1, weights: {} };
+  writeFileSync(join(s.dir, REC), JSON.stringify({ version: 'paper-2', started: '2026-12-03', dataFrom: '2016-12-05', genesis: 'g', champion: champion.opt, books, entries: [{ date: '2026-12-11', books: { champion: flat, 'tbill-cash': flat }, hash: 'h' }] }));
+  return [s.read(REC), s.read(TRIALS)];
+}
+
+test('rejected keys: the daily run and the retrain say retrying will not help, and change nothing', (t) => {
+  const s = sandbox(t), [rec, trials] = seed(s);
+  for (const args of [[], ['--retrain']]) {
+    const r = s.run('scripts/paper.mjs', args, { fake: { status: 401 }, env: { GITHUB_ACTIONS: 'true' } });
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /::error title=Paper record stuck::Alpaca rejected the keys/);
+    assert.match(r.out, /since 2026-12-11/);
+    assert.doesNotMatch(r.out, /TypeError/);
+    assert.deepEqual([s.read(REC), s.read(TRIALS)], [rec, trials]);
+  }
+});
+
+test('a retrain on a partial universe is refused: it would register a book and count tries for good', (t) => {
+  const s = sandbox(t), [rec, trials] = seed(s);
+  const r = s.run('scripts/paper.mjs', ['--retrain'], { fake: { missing: ['XLY'] } });
+  assert.equal(r.code, 2, r.out);
+  assert.match(r.out, /24 of 25/);
+  assert.deepEqual([s.read(REC), s.read(TRIALS)], [rec, trials]);
+});
+
+test('a T-bill book is not booked when the T-bill fund failed to load (its cash would earn 0% for good)', (t) => {
+  const s = sandbox(t), [rec] = seed(s);
+  for (const fake of [{ missing: ['BIL'] }, { short: { BIL: '2026-12-16' } }]) {
+    const r = s.run('scripts/paper.mjs', [], { fake });
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /BIL/);
+    assert.equal(s.read(REC), rec);
+  }
+});
+
+test('after a gap, the booked entry says how many trading days it covers', (t) => {
+  const s = sandbox(t); seed(s);
+  const r = s.run('scripts/paper.mjs');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /covers 5 trading days/);
+  assert.equal(JSON.parse(s.read(REC)).entries.length, 2);
+});

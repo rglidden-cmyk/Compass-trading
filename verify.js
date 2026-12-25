@@ -130,9 +130,36 @@ export function sanitizeChallenge(c = {}) {
 const sharpe = (x, ppy) => { const s = sd(x); return s > 0 ? (mean(x) / s) * Math.sqrt(ppy) : 0; };
 
 /**
+ * Rows that are not in the file at all. A deleted losing period hides as much as a blank one, and needs no blank cell.
+ * Weekly and monthly data have no holidays, so every absent week or month counts. Daily data has holidays, so only the
+ * share of absent Monday-to-Friday days can tell; a week that runs Sunday to Thursday is left alone.
+ */
+export function missingPeriods(dates, name) {
+  const day = dates.map((d) => Date.parse(d) / 864e5);
+  let missing = 0;
+  if (name === 'daily') {
+    const weekday = (t) => (((t + 4) % 7) + 7) % 7; // 0 = Sunday
+    if (day.filter((t) => weekday(t) === 0).length > 0.1 * day.length) return null;
+    let expected = 0;
+    for (let t = day[0]; t <= day.at(-1); t++) if (weekday(t) >= 1 && weekday(t) <= 5) expected++;
+    missing = expected - day.filter((t) => weekday(t) >= 1 && weekday(t) <= 5).length;
+    return { missing, share: missing / (expected || 1) };
+  }
+  const month = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  for (let i = 1; i < dates.length; i++) {
+    const gap = day[i] - day[i - 1];
+    if (name === 'weekly' && gap > 10) missing += Math.round(gap / 7) - 1;
+    if (name === 'monthly' && gap > 45) missing += month(dates[i]) - month(dates[i - 1]) - 1;
+  }
+  return { missing, share: missing / (dates.length + missing || 1) };
+}
+
+/**
  * Data-quality and look-ahead flags that statistics alone would miss.
  * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
  * opts.prices: optional aligned daily returns of the instrument traded (same dates), for the look-ahead check.
+ * opts.benchmark: the benchmark's returns, checked for wrong units. opts.balances: the file held account balances,
+ * where a missing row loses nothing because the change carries over to the next one.
  */
 export function dataFlags(dates, r, opts = {}) {
   const flags = [];
@@ -189,6 +216,17 @@ export function dataFlags(dates, r, opts = {}) {
     for (let i = 1; i < dates.length; i++) if ((Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 864e5 > 10) gaps++;
     if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap(s) of more than 10 calendar days between rows; missing periods can hide losses.` });
   }
+  // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
+  const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
+  const lost = absent ? absent.missing - (opts.blanks || 0) : 0;
+  if (lost > 0) {
+    const share = lost / (dates.length + lost);
+    if (daily && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
+    else if (!daily) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${per.name.replace('ly', '')}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${per.name.replace('ly', '')}, with 0 when nothing changed.` });
+  }
+  // 5c. A benchmark in the wrong units makes any strategy look far behind it.
+  const limit = daily ? 0.5 : 1, wild = (opts.benchmark || []).filter((x) => Math.abs(x) > limit).length;
+  if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `${wild} benchmark period(s) moved more than ${limit * 100}%: the benchmark looks like it is in percent, not decimals, or has data errors.` });
   // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
   if (opts.blanks > 0) {
     const n = opts.blanks, many = n > 0.01 * (r.length + n), one = n === 1;
@@ -270,7 +308,8 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
-    if (bad.includes('extreme')) add('units', 'Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.');
+    if (bad.includes('missing-rows')) add('rows', 'Export every period, the flat and losing ones too, then check it again.');
+    if (bad.includes('extreme') || bad.includes('benchmark-units')) add('units', 'Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.');
     if (bad.some((id) => ['sharpe-too-high', 'win-rate', 'same-day'].includes(id))) add('lookahead', 'Look for tomorrow\'s prices in today\'s decision. Make each trade wait until the bar after its signal, then run the backtest again.');
     if (!out.length) add('data', 'Fix the problem named above, then check it again.');
     add('ignore', 'Ignore the score until then. It describes the error, not the strategy.');
@@ -328,7 +367,7 @@ export function verify(input, meta = {}) {
   const id = reportId(dates, r, cleanMeta);
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;

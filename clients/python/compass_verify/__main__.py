@@ -1,8 +1,53 @@
 """CLI: compass-verify returns.csv --trials 20 --holdout 2023-01-01 [--json]
-The CSV needs a date column first, then the strategy's returns (decimals); an optional 'benchmark' column."""
-import argparse, json, sys
+The CSV needs a date column first, then the strategy's returns (decimals, a "%" column or an account balance). A column
+named like a benchmark is the benchmark; other numeric columns are versions you also tried."""
+import argparse, json, math, re, sys
 import pandas as pd
 from .core import verify
+
+BENCH = re.compile(r"^(bench(mark)?|spy|market|index|bm)\b", re.I) # as in validate.js
+FACTOR = re.compile(r"^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$", re.I)
+
+
+def _kind(col: pd.Series) -> str:
+    if re.search(r"%|pct|percent", str(col.name), re.I): return "percent"
+    v = col.dropna()
+    return "equity" if len(v) and (v > 0).all() and v.median() > 0.5 else "returns"
+
+
+def read(path):
+    """The strategy, benchmark and versions in a CSV, as decimal returns."""
+    df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
+    for c in df.columns:
+        if not pd.api.types.is_numeric_dtype(df[c]):
+            raw = df[c].astype("string").str.strip().str.replace("%", "", regex=False)
+            num = pd.to_numeric(raw, errors="coerce")
+            filled = int(raw.fillna("").ne("").sum())
+            if num.notna().sum() < 0.9 * filled or (num.isna() & raw.fillna("").ne("")).any():
+                raise ValueError(f'Column "{c}" has values that are not numbers. Fix or remove those rows.')
+            df[c] = num
+    cols = [c for c in df.columns if df[c].notna().any() and not FACTOR.match(str(c))]
+    bench = next((c for c in cols if BENCH.match(str(c))), None)
+    others = [c for c in cols if c != bench]
+    if not others: raise ValueError("Only a benchmark column was found; add your strategy returns.")
+    kinds = {c: _kind(df[c]) for c in cols}
+    need = [others[0]] + ([bench] if bench is not None else [])
+    balances = all(kinds[c] == "equity" for c in need)
+    if balances: df = df.dropna(subset=need) # the change carries over to the next figure
+    for c in cols:
+        if kinds[c] == "percent": df[c] = df[c] / 100
+        elif kinds[c] == "equity": df[c] = df[c].ffill() / df[c].ffill().shift() - 1 if c not in need else df[c] / df[c].shift() - 1
+    if "equity" in kinds.values(): df = df.iloc[1:]
+    variants = df[others[1:]] if len(others) > 1 else None
+    return str(others[0]), df[others[0]], None if bench is None else df[bench], variants, balances
+
+
+def _finite(x):
+    """JSON has no Infinity: write null, as the JavaScript engine does."""
+    if isinstance(x, dict): return {k: _finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)): return [_finite(v) for v in x]
+    if isinstance(x, float) and not math.isfinite(x): return None
+    return x
 
 
 def main(argv=None):
@@ -10,14 +55,18 @@ def main(argv=None):
     p.add_argument("csv"); p.add_argument("--trials", type=int, default=1); p.add_argument("--holdout")
     p.add_argument("--json", action="store_true"); p.add_argument("--name", default=None)
     a = p.parse_args(argv)
-    df = pd.read_csv(a.csv, index_col=0, parse_dates=True)
-    bench = next((c for c in df.columns if str(c).lower() in ("benchmark", "bench", "spy", "market")), None)
-    strat = next(c for c in df.columns if c != bench)
-    rep = verify(df[strat], trials=a.trials, holdout_start=a.holdout, benchmark=df[bench] if bench else None, name=a.name or str(strat))
-    if a.json: print(json.dumps(rep, default=float, indent=2)); return 0
+    try:
+        strat, returns, bench, variants, balances = read(a.csv)
+    except ValueError as e:
+        print(f"Data problem: {e}"); return 1
+    rep = verify(returns, trials=a.trials, holdout_start=a.holdout, benchmark=bench, variants=variants, name=a.name or strat, balances=balances)
+    if a.json: print(json.dumps(_finite(rep), default=float, indent=2)); return 0
     print(f"{rep['verdict']['label']}  ·  skill score {rep.get('score', {}).get('score', 0)}/100")
     for r in rep.get("reasons", []): print(f"  - {r}")
     for f in rep.get("flags", []): print(f"  ! {f['level']}: {f['text']}")
+    if rep.get("improve"):
+        print("What to do next:")
+        for i, t in enumerate(rep["improve"], 1): print(f"  {i}. {t}")
     print(rep.get("disclaimer", ""))
     return 0
 

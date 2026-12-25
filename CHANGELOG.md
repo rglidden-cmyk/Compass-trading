@@ -4,6 +4,24 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### The checker notices deleted days
+
+- **Fixed:** deleting a strategy's worst days, rows and all, could turn random noise into "Verified". With the worst 8% of days
+  removed, that happened in 91% of 200 simulated files. It is now 0%. A file with more than 10% of weekdays missing, or more than
+  1% of weeks or months, is a data problem. Lighter deletions can still pass: with 5% of days removed, 62% still do.
+- **Fixed:** a benchmark typed in percent made good strategies look far behind it. It is now called out as a units problem.
+- **Changed:** a daily file that lists only the days a strategy was invested is now a data problem. Add the other days as 0.
+- **Python client:** local reports now give the same verdict, score, flags and next steps as the site, and a blank benchmark
+  value is no longer read as 0%.
+
+### Algorithm studies and the paper record
+
+- **Fixed before any real-data run:** two waiting challenger options did not do what their registration says. The drawdown brake
+  had no effect on funds at the 25% limit, and the volatility buffer used the wrong middle value with an even number of funds. The
+  champion is unchanged.
+- The study refuses price histories that stop early. A paper-record run that fails now says whether trying again can help, and
+  never books or retrains on missing data.
+
 ### Screening: what to do next
 
 - **New:** a report now ends its reasons with numbered steps, the one that matters most first. Steps about a form field have a

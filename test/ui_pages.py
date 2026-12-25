@@ -996,7 +996,9 @@ with sync_playwright() as p:
         assert pm == ["0s" if calm else "0.32s, 0.32s, 0.32s", True, "1M"], f"the period pill should {'jump' if calm else 'slide'} to 1M {tag}: {pm}"
         mq.goto(BASE + "/lab.html", wait_until="domcontentloaded"); mq.evaluate(SAMPLER, ["brg", ".crumbs .brg i", "transform"])
         wait(mq, "window.__pageReady === true"); wait(mq, "document.querySelector('.crumbs .brg i').style.transform === 'rotate(72deg)'", 5000)
-        mq.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")  # let the sampler see the last write
+        # The swing overshoots, so it also passes 72° on the way: wait until it has held still for 20 frames.
+        mq.evaluate("""new Promise((done) => { const n = document.querySelector('.crumbs .brg i'); let was = '', still = 0, all = 0;
+          const f = () => { const t = n.style.transform; still = t === was ? still + 1 : 0; was = t; if (still >= 20 || ++all > 600) done(); else requestAnimationFrame(f); }; f(); })""")
         brg = mq.evaluate("window.__seen.brg")
         assert brg[-1] == "rotate(72deg)" and (len(brg) == 1 if calm else len(brg) >= 4), f"the bearing should {'hold' if calm else 'swing'} to 072° {tag}: {brg[:3]}…{brg[-2:]} ({len(brg)} values)"
         # Strategies: the selection travels to the chosen strategy, its page rises into place, and the tab underline
