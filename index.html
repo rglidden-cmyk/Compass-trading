@@ -25,6 +25,22 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/home.css" />
   <script src="/ui/early.js"></script>
+  <!-- Everything the page’s script imports, asked for at once instead of one layer at a time, but after the styles (test/preload.test.js keeps the list right). -->
+  <link rel="modulepreload" fetchpriority="low" href="/ui/verify-page.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/verify-samples.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/track.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/verify.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/validate.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/risk.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/stats.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/trades.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/tidy.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/report-file.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/plain.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/fmt.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/robust.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/trades-view.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/motion.js" />
   <script type="module" src="/ui/verify-page.js"></script>
 </head>
 <body class="one">

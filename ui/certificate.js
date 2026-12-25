@@ -1,7 +1,7 @@
 // Certificate page: /report.html?t=<signed token>. The server checks the HMAC signature (GET /api/verify?card=) and
 // returns the summary; an unsigned or altered token is shown as NOT verified. Everything shown is escaped.
-import { mountShell } from './shell.js';
-mountShell('');
+import { mountPlain } from './plain.js';
+mountPlain();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pc = (x, d = 0) => (x == null ? '–' : `${(x * 100).toFixed(d)}%`);
 const nf = (x, d = 2) => (x == null ? '–' : Number(x).toFixed(d));
