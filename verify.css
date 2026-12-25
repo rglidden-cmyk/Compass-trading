@@ -2736,3 +2736,52 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .next li:first-child::before { border-color: var(--blue); color: var(--blue); }
 .next p { margin: 0; padding-top: 2px; font-size: var(--fs-md); line-height: 1.5; }
 @media print { .next button { display: none; } }
+
+/* Evidence on a phone: the longest tests show the answer and the most useful rows first; the rest is one tap away. */
+.ev-fold { display: none; }
+@media screen and (max-width: 47.5em) {
+  .ev-fold { display: flex; width: 100%; height: auto; min-height: 40px; margin: 10px 0; padding-block: 8px; justify-content: center; white-space: normal; text-align: center; }
+  #sections [data-f]:not(.shown) { display: none !important; }
+  #sections .ev-paper > :nth-child(2) { order: -1; }
+  #paper .unavail { padding: var(--s4); }
+  #paper .unavail svg { display: none; }
+}
+
+/* Backtest without market data: what was published on real prices, ahead of the simulated run. */
+.bt-empty.pub .bt-ghost { display: none; }
+.bt-empty .bt-empty-in { max-width: 520px; }
+.bt-empty.pub .bt-empty-in { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bt-empty-in .bt-pub { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: var(--fs-sm); text-align: left; }
+.bt-pub caption { text-align: left; font: 400 18px/1.3 var(--serif); color: var(--text); padding-bottom: 6px; }
+.bt-pub :is(th, td) { padding: 3px 0 3px 10px; height: auto; border: 0; background: none; text-transform: none; letter-spacing: 0; white-space: normal; position: static; font-size: var(--fs-sm); line-height: 1.4; }
+.bt-pub tr > :first-child { padding-left: 0; }
+.bt-pub .n { text-align: right; white-space: nowrap; font-family: var(--mono); vertical-align: top; }
+.bt-pub thead th { color: var(--muted); font-weight: 500; }
+.bt-pub tbody { border-top: 1px solid var(--line); }
+.bt-pub tbody th { font-weight: 500; color: var(--text); text-align: left; }
+.bt-pub .vs :is(th, td) { color: var(--muted); font-weight: 400; }
+.bt-pub tfoot td { border-top: 1px solid var(--line); color: var(--muted); padding-top: 6px; }
+.bt-pub tfoot b { color: var(--warn); font-weight: 600; }
+.bt-empty-in .ev-go { margin: 8px 0 0; }
+.bt-empty-go { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+#btMore { display: contents; }
+.bt-more-btn { display: none; }
+@media screen and (max-width: 53.75em) {
+  .bt-more-btn { display: inline-flex; height: auto; min-height: 36px; justify-content: center; white-space: normal; text-align: center; }
+  #btMore { display: none; }
+  #btMore.open { display: contents; }
+}
+.bt-empty { padding-block: 16px; }
+@media screen and (max-width: 47.5em) {
+  #paper .notice:has(.ev-fold) { display: block; }
+  #paper .notice .ev-fold { margin: 10px 0 0; }
+}
+/* A narrow phone, or large text: each test's name takes a line and its two figures sit under it. */
+@media screen and (max-width: 22em) {
+  .bt-empty-in .bt-pub, .bt-pub :is(caption, thead, tbody, tfoot) { display: block; }
+  .bt-pub tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 8px; }
+  .bt-pub tr > :first-child, .bt-pub [colspan] { grid-column: 1 / -1; }
+  .bt-empty-in .bt-pub :is(th, td) { padding-left: 0; }
+  .bt-empty-in .bt-pub .n { text-align: left; white-space: normal; }
+  .bt-empty-in .bt-pub [colspan="2"] { text-align: left; }
+}

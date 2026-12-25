@@ -4,6 +4,18 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Shorter pages on phones, and real results on Backtest
+
+- **Backtest:** this site has no market data, so the page only offered a run on simulated prices, which could look like a real
+  result. It now shows each version's published results on real prices first, with the verdict. On a phone it starts with the
+  version and the Run button; the other settings are one tap away.
+- **Evidence on phones:** the two longest tests show the answer and the main rows first, and one tap shows the rest. Cross-market
+  went from 2,913 to 947px at 390px wide, the paper record from 2,846 to 1,578px. Printing still shows everything.
+- **Home page:** its result cards take their words from the same records as Overview and Evidence. On phones the chart of famous
+  rules and "How it works" are shorter, with every rule and layer still shown.
+- **Home page:** it is built in pieces, so it responds sooner while loading. The longest wait fell from 531 to 181 ms on a
+  simulated slow phone.
+
 ### The checker notices deleted days
 
 - **Fixed:** deleting a strategy's worst days, rows and all, could turn random noise into "Verified". With the worst 8% of days
