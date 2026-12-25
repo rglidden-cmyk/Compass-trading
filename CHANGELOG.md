@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Quantum and physics ideas, tested on the algorithm
+
+- **Tested:** six ideas on 28 training years, each with its rule fixed beforehand. Two come from quantum and physics
+  research: eigenrisk parity and quantum-style fund selection. Neither beat the best version so far, and both were dropped.
+- **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
+  booking day. It made almost no difference on the training years. The champion is unchanged.
+- **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
+
 ### Broker files read as they are
 
 - **Added:** an Interactive Brokers activity statement (CSV) can be dropped whole. Only closing orders are counted, and their

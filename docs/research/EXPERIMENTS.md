@@ -872,7 +872,8 @@ literature can be tested here on ordinary hardware, and one older idea of our ow
 
 ## A-010, A-011, A-012 · Eigenrisk parity, quantum-style fund selection, and an overlay that only cuts
 
-**Registered:** 2026-12-25, before any real-data run. **Status:** not run yet.
+**Registered:** 2026-12-25, before any real-data run (commit `d078c02`). **Status:** run once on 2026-12-25; all three
+**dropped**.
 
 **Why.** See the table above for A-010 and A-011. A-012 was named in ROADMAP.md after A-002: without the overlay the
 training-era drawdown was smaller at a similar Sharpe, and the likely cause was the overlay scaling up in calm years.
@@ -919,3 +920,36 @@ Otherwise it is dropped and logged here. Whatever the result, the champion does 
 **Counting.** Three tries: the count goes from 9 to 12.
 
 **Command.** `npm run quantum -- --write`, which saves `research/quantum.json`.
+
+**Result** (run once, 2026-12-25 at 21:01 UTC). An earlier start the same evening stopped before computing anything:
+Tiingo's hourly limit let only 24 of 25 funds load. Real data for all 25 funds, 1996-02-27 to 2023-12-29, 21 calendars.
+Numbers are 21-calendar means; the saved record is `research/quantum.json`.
+
+| Variant | Sharpe | vs `equal-partial` | Better on | Annual return | Volatility | Worst drawdown | Turnover | Holm p |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `champion` | 0.531 | | | 3.4% | 6.8% | 17.6% | 3.71× | |
+| `equal-partial` | 0.633 | | | 3.6% | 5.8% | 15.4% | 1.98× | |
+| `eigen-parity` | 0.631 | −0.002 | 10 of 21 | 4.2% | 6.9% | 19.2% | 3.15× | 1.00 |
+| `qubo-select` | 0.602 | −0.032 | 2 of 21 | 3.2% | 5.4% | 14.4% | 2.37× | 1.00 |
+| `cut-only` | 0.649 | +0.015 | 20 of 21 | 2.4% | 3.7% | 9.8% | 1.11× | 0.96 |
+| *Real execution, 20 bps:* `equal-partial` | 0.569 | | | 3.2% | 5.9% | 15.9% | 1.93× | |
+| `eigen-parity` | 0.550 | −0.019 | 2 of 21 | 3.6% | 6.9% | 20.0% | 3.09× | |
+| `qubo-select` | 0.523 | −0.046 | 1 of 21 | 2.8% | 5.5% | 15.3% | 2.33× | |
+| `cut-only` | 0.580 | +0.011 | 17 of 21 | 2.2% | 3.9% | 10.6% | 1.08× | |
+
+All five expectations were met.
+
+**Decision, as fixed.**
+- **A-010 `eigen-parity`: dropped** (D1 and D3 failed). It earned more only by taking more risk: the same Sharpe, a
+  deeper fall and 59% more trading.
+- **A-011 `qubo-select`: dropped** (D1 and D3 failed). Solving the "quantum" problem well made the book worse,
+  because holding fewer funds gave up diversification. The test solves the same problem a quantum annealer would be
+  given, so faster hardware would not change this.
+- **A-012 `cut-only`: dropped** (D1 failed: +0.015, where 0.02 was needed). It cut the worst fall from 15.4% to 9.8%,
+  but the annual return from 3.6% to 2.4%. That is mostly less risk, not more skill. Idle cash earns 0% in this
+  accounting, which counts against a book that holds more of it. A version with T-bill cash on both sides would be a new
+  pre-registration and a new try; it was not run.
+
+**What it means.** Better mathematics for choosing or weighting the same 25 funds did not help. `equal-partial` is
+still the best version on the training years, and only the forward record can show whether it is better than the
+champion. The champion is unchanged, no book was added from this entry, and the count of tries is now 12.

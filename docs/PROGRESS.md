@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (night): quantum research, A-007 to A-012
+
+- The owner asked for the quantum trading research to be studied, the algorithm improved and the result put in the app.
+- A-007 to A-009 ran for the first time (a Tiingo key was available). `dd-brake` registered; the other two dropped.
+- A-010 to A-012 pre-registered (commit `d078c02`), run once, all dropped. Tries: 12.
+- App: `dd-brake` in the catalog, "New ideas" on Evidence. New engine options are off by default; every pin is unchanged.
+- **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
+  GitHub secrets. No challenger can be judged until the owner replaces the two keys.
+
 ## 2026-12-25 (20:25 checkpoint): broker files
 
 - **Why were broker files refused or misread?** The reader knew two platforms' layouts and guessed at the rest from the first

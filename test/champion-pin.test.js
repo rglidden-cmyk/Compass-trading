@@ -64,6 +64,7 @@ const PINNED = {
   'partial-trade': '25bcc262d769b466', // added 2026-12-10 (A-004)
   'equal-rules': '09e5e916ecb93a99', // added 2026-12-10 (A-005)
   'equal-partial': '4b2fefcbac874f6f', // added 2026-12-13 (A-006)
+  'dd-brake': '3283ba8b93e10354', // added 2026-12-25 (A-009); the champion's own, since nothing here falls 10%: test/challenger-options.test.js covers the brake
 };
 
 test('champion and every registered trend book give the same output as when they were registered', () => {

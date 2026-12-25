@@ -4,7 +4,7 @@
   "families": {
     "quantEnsemble": 1,
     "quantEnsemble31": 0,
-    "trendPortfolio": 8
+    "trendPortfolio": 11
   },
   "log": [
     {
@@ -62,6 +62,27 @@
       "variant": "A-009 dd-brake",
       "window": "training era to 2023-12-31, mean of 21 calendars",
       "sharpe": 0.5299
+    },
+    {
+      "date": "2026-12-25",
+      "family": "trendPortfolio",
+      "variant": "A-010 eigen-parity",
+      "window": "training era to 2023-12-31, mean of 21 calendars",
+      "sharpe": 0.6313
+    },
+    {
+      "date": "2026-12-25",
+      "family": "trendPortfolio",
+      "variant": "A-011 qubo-select",
+      "window": "training era to 2023-12-31, mean of 21 calendars",
+      "sharpe": 0.6018
+    },
+    {
+      "date": "2026-12-25",
+      "family": "trendPortfolio",
+      "variant": "A-012 cut-only",
+      "window": "training era to 2023-12-31, mean of 21 calendars",
+      "sharpe": 0.6486
     }
   ]
 }
