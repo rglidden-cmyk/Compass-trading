@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify } from '../verify.js';
-import { register, append, checkChain, band } from '../track.js';
+import { register, append, checkChain, band, tradesToLive } from '../track.js';
+import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
 const D = []; { let t = Date.UTC(2015, 0, 2); while (D.length < 1300) { const d = new Date(t); if (d.getUTCDay() % 6) D.push(d.toISOString().slice(0, 10)); t += 864e5; } }
@@ -41,4 +42,31 @@ test('only successful reports can be registered; today must be a date', () => {
   assert.throws(() => register({ ok: false }, [], { today: '2020-01-01' }));
   const rep = verify({ dates: back, returns: backR }, {});
   assert.throws(() => register(rep, backR, { today: 'yesterday' }));
+});
+
+test('later trades continue on the balance the record has reached, whatever size the account started with', () => {
+  // The same trades in one go, and split into a backtest and two later additions, must give the same returns.
+  const rnd = lcg(3), all = D.slice(0, 400).filter((_, i) => i % 3 !== 1).map((d) => ({ d, pnl: Math.round(120 * gauss(rnd) + 15) }));
+  const csv = (list) => 'close time,profit\n' + list.map((t) => `${t.d} 15:00,${t.pnl}`).join('\n');
+  const cut = 200, bt = all.slice(0, cut), end = bt.at(-1).d;
+  const rep = verify({ csv: csv(bt) }, { accountSize: 10000 }), size = { accountSize: 10000 };
+  const rec = register(rep, parseReturnsCsv(csv(bt), size).strategy.r, { name: 't', today: end });
+  assert.ok(Math.abs(rec.balance - (10000 + bt.reduce((s, t) => s + t.pnl, 0))) < 1, `${rec.balance}`);
+  const add = (r, list) => { const x = tradesToLive(r, list), a = append(r, x.rows); return { ...a.record, balance: x.to, x }; };
+  const one = add(rec, all.slice(cut, 230)), two = add(one, all); // the second file is a full history again
+  assert.equal(two.x.old, 230, 'trades already in the record are left out');
+  const whole = parseReturnsCsv(csv(all), size), want = whole.dates.map((date, i) => ({ date, r: whole.strategy.r[i] })).filter((r) => r.date > end);
+  assert.deepEqual(two.rows.map((r) => r.date), want.map((r) => r.date), 'quiet weekdays are there too');
+  two.rows.forEach((r, i) => assert.ok(Math.abs(r.r - want[i].r) < 1e-5, `${r.date}: ${r.r} ${want[i].r}`));
+  assert.ok(checkChain(two));
+});
+
+test('tracked trades: quiet days count, days before registration are not recorded but move the balance, a ruined account is named', () => {
+  const rec = { rows: [], lastDate: '2024-01-05', registeredAt: '2024-01-10', balance: 1000, genesis: 'g', head: 'g' }; // a Friday, a Wednesday
+  const x = tradesToLive(rec, [{ d: '2024-01-04', pnl: 5 }, { d: '2024-01-09', pnl: 1000 }, { d: '2024-01-15', pnl: 200 }]);
+  assert.deepEqual(x.rows, [{ date: '2024-01-11', r: 0 }, { date: '2024-01-12', r: 0 }, { date: '2024-01-15', r: 0.1 }]);
+  assert.deepEqual([x.from, x.to, x.old, x.quiet], [1000, 2200, 2, 2]);
+  assert.equal(tradesToLive(rec, [{ d: '2024-01-09', pnl: 5 }]).rows.length, 0, 'nothing after registration, nothing to add');
+  assert.equal(tradesToLive(rec, [{ d: '2024-01-15', pnl: -1500 }]).wiped, '2024-01-15');
+  assert.equal(append(rec, [{ date: '2024-01-11', r: 0.5 }]).record.balance, 1500, 'returns in percent move the balance too');
 });

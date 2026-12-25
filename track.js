@@ -7,6 +7,7 @@
 // Pure: no DOM, no clock (the caller passes today's date), no storage (the UI keeps records in the browser).
 // The hash (FNV-1a) makes accidental or casual edits evident; it is not a cryptographic signature.
 import { fnv1a, publicSummary } from './verify.js';
+import { dailyReturns } from './trades.js';
 
 export const TRACK_VERSION = 'track-1';
 
@@ -28,7 +29,32 @@ export function register(report, backtestReturns, { name, today }) {
     report: publicSummary(report), periodsPerYear: report.evidence?.meta?.periodsPerYear || 252,
     expected: { mean: mean(oos), sd: sd(oos), from: 'backtest out-of-sample period' },
     genesis, head: genesis, rows: [],
+    // A trade log lists money, so its later trades need the balance they started from: kept here, moved on by each addition.
+    ...(report.fromTrades ? { balance: cents(backtestReturns.reduce((v, r) => v * (1 + r), report.fromTrades.accountSize)) } : {}),
   };
+}
+
+const cents = (x) => Math.round(x * 100) / 100;
+const nextWeekday = (d) => { let t = Date.parse(d); do t += 864e5; while (new Date(t).getUTCDay() % 6 === 0); return new Date(t).toISOString().slice(0, 10); };
+
+/**
+ * Live returns from closed trades ([{ d, pnl }]), on the record's own balance (or the one given, which then stands for the
+ * balance before the first new trade). Trades the record already covers are left out. Weekdays without a trade count as 0%,
+ * those between the record's last day and the first new trade included: leaving them out would flatter the live record.
+ * Returns { rows, from, to, old, quiet } (from, to: the balance before and after; old: trades left out; quiet: weekdays
+ * before the first new trade) or { wiped } with the date the balance ran out.
+ */
+export function tradesToLive(record, list, balance = record.balance) {
+  // Until something is added, trades between the backtest's end and registration still moved the balance.
+  const last = record.rows.length ? record.rows.at(-1).date : record.lastDate;
+  const start = record.rows.length || record.registeredAt < last ? last : record.registeredAt;
+  const fresh = list.filter((t) => t.d > last), first = fresh.reduce((m, t) => (!m || t.d < m ? t.d : m), '');
+  if (!first) return { rows: [], from: balance, to: balance, old: list.length, quiet: 0 };
+  const open = nextWeekday(last), x = dailyReturns(open < first ? [{ d: open, pnl: 0 }, ...fresh] : fresh, balance);
+  if (x.wiped) return { wiped: x.wiped };
+  const rows = x.days.map((date, i) => ({ date, r: x.r[i] })).filter((r) => r.date > start), seen = fresh.filter((t) => t.d > start);
+  const day1 = seen.reduce((m, t) => (!m || t.d < m ? t.d : m), '');
+  return { rows: day1 ? rows : [], from: cents(balance), to: cents(x.r.reduce((v, r) => v * (1 + r), balance)), old: list.length - seen.length, quiet: rows.filter((r) => r.date < day1).length };
 }
 
 /**
@@ -48,6 +74,7 @@ export function append(record, rows) {
     last = row.date; added++;
   }
   rec.head = head;
+  if (rec.balance) rec.balance = cents(rec.rows.slice(record.rows.length).reduce((v, x) => v * (1 + x.r), rec.balance));
   return { record: rec, added, skipped };
 }
 

@@ -4,6 +4,19 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (14:25 checkpoint): trades added to a tracked strategy
+
+- **Why were later trades read on 100,000?** The record held returns only, so nothing knew what the account had grown to.
+  `register()` in `track.js` now keeps the balance, `append()` moves it on, and `tradesToLive()` reads new trades against it.
+  Splitting a trade log into a backtest and two additions gives the same returns as reading it whole (`test/track.test.js`).
+- **Why did that hide a second fault?** A file of trades starts at its first trade, so the quiet days before it vanished. Fewer
+  flat days means a higher live Sharpe. They are filled with 0%, and the confirmation says how many.
+- **Older records** have no balance. They ask for one the first time they are given trades. Rows already added stay as they
+  are: the chain can't be rewritten, so a record that gained trades on the wrong balance has to be tracked again.
+- **Limits:** the balance is not part of the hash chain. Money paid in or out is not known, so it does not move the balance.
+- **Looked at:** forum and paper summaries from one search, not the pages. One Quantopian thread reports a Sharpe of 2.60 on
+  days with a position against 0.66 with the flat days included.
+
 ## 2026-12-25 (13:25 checkpoint): the balance behind a trade log
 
 - **Why does a trade log look so calm?** Profits are in money, so returns need a balance, and 100,000 is assumed when the
@@ -12,7 +25,7 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Why did the chart not follow the size that was entered?** `check()` read the file a second time for the chart and for
   "Track this strategy forward", without the size. It now uses the balance the report was made with. Strategies tracked
   earlier from a trade log with a size other than 100,000 keep the wrong comparison: track them again.
-- **Left to do:** new trades added later to a tracked strategy are still turned into returns on 100,000 (`readLive`).
+- **Left to do, done at 14:25:** new trades added later to a tracked strategy were still turned into returns on 100,000.
 - The closed report of a trade log grew (limit in `test/ui_home.py` now 1760 px, 2460 px on phones).
 - **Looked at:** trading journals, from search summaries only. LuxAlgo's needs an initial balance before it shows drawdown in
   percent, and TradesViz works percentages out against capital the person sets.
