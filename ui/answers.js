@@ -23,7 +23,7 @@ export function answers(rec) {
     const others = Object.entries(h.holdout).filter(([k, m]) => k !== 'portfolio' && Number.isFinite(m?.sharpe)).map(([, m]) => m.sharpe);
     const me = h.holdout.portfolio.sharpe, next = Math.max(...others), won = me > next;
     put('holdout', h.date, won ? 'Ahead, but short' : 'Not ahead', won ? 'info' : '', `Sharpe ${n2(me)}, ${won ? 'next best' : 'the best'} ${n2(next)}`,
-      won ? `Yes, over about two years. Its Sharpe of ${n2(me)} beat the next best, ${n2(next)}.` : `It did not lead. Its Sharpe was ${n2(me)}; the best was ${n2(next)}.`);
+      won ? `Ahead, over about two years: its Sharpe of ${n2(me)} beat the next best, ${n2(next)}.` : `It did not lead. Its Sharpe was ${n2(me)}; the best was ${n2(next)}.`);
   }
   if (b?.results) {
     const me = b.results.portfolio, o = b.results['60/40'], d = b.leadVs6040, luck = !(d?.p < 0.05), ahead = !luck && d.diff > 0, less = me.maxDD < o.maxDD;

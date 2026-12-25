@@ -46,6 +46,8 @@
         <div class="card-h"><h2 id="cfgT">Configuration</h2></div>
         <div class="card-b stack" style="display:grid;gap:12px">
           <label class="field">Version <select name="v" id="vSel"></select></label>
+          <button type="button" class="btn sm bt-more-btn" id="btMoreBtn" aria-expanded="false" aria-controls="btMore">Costs, capital and other settings</button>
+          <div id="btMore">
           <label class="field">Starting capital <input name="capital" type="number" min="1000" step="1000" value="100000"></label>
           <label class="field">Benchmark <select name="bench"><option value="60-40">60/40 (SPY / IEF)</option><option value="SPY">SPY</option><option value="ew">Equal weight of the universe</option></select></label>
           <label class="field">Transaction cost per trade (bps) <input name="cost" type="number" min="0" max="100" step="0.5" value="5" aria-describedby="bpsNote"><span class="small-note" id="bpsNote">1 bps is 0.01%, so 5 bps costs 5 cents on every $100 traded.</span></label>
@@ -53,6 +55,7 @@
           <label class="field">Execution <select name="exec" aria-describedby="execNote"><option value="tested">As every test measured it</option><option value="real">Real holdings, traded the next day</option></select></label>
           <p class="small-note" id="execNote" style="margin:-4px 0 0">Every published test held each fund at a fixed share of the book and traded at the close it decided on. A real account's holdings move with prices, and its orders go in the next day.</p>
           <div><div class="small-note" style="margin:0 0 6px">Fixed by the version</div><dl class="kv" id="fixed" style="font-size:.75rem"></dl></div>
+          </div>
           <button class="btn primary" type="submit" id="runBtn">Run backtest</button>
           <p class="small-note" style="margin:0">In-sample is the first 70% of dates, out-of-sample the last 30%: the same split used to choose the champion.</p>
         </div>
@@ -64,9 +67,15 @@
           <div class="bt-ghost-l"><span>In-sample · first 70%</span><span>Out-of-sample · last 30%</span></div>
         </div>
         <div class="bt-empty-in">
-          <strong>Pick a version, then run</strong>
-          <p>The backtest runs in your browser on daily bars for the 25-ETF research universe from this server's data provider. The two periods are always reported separately. With no data key on this server it runs on prices generated in your browser, clearly marked SIMULATED.</p>
-          <button type="button" class="btn primary" id="emptyRun">Run backtest <span aria-hidden="true">›</span></button>
+          <strong>Tested on real prices</strong>
+          <table class="bt-pub" id="btPub"><caption>Champion</caption><thead><tr><th scope="col">Published test</th><th class="n" scope="col">Sharpe</th><th class="n" scope="col">Worst fall</th></tr></thead>
+            <tbody><tr><th scope="row">Holdout</th><td class="n">…</td><td class="n">…</td></tr><tr class="vs"><th scope="row">60/40, same dates</th><td class="n">…</td><td class="n">…</td></tr></tbody>
+            <tbody><tr><th scope="row">Backcast, 1996–2018</th><td class="n">…</td><td class="n">…</td></tr><tr class="vs"><th scope="row">60/40, same dates</th><td class="n">…</td><td class="n">…</td></tr></tbody>
+            <tbody><tr><th scope="row">Cross-market, 25 other funds</th><td class="n">…</td><td class="n">…</td></tr><tr class="vs"><th scope="row">Equal weight, same funds</th><td class="n">…</td><td class="n">…</td></tr></tbody>
+            <tfoot><tr><td colspan="3">Cross-market verdict, all 17 tries counted: <b>…………………</b></td></tr></tfoot></table>
+          <p class="ev-go"><a href="/evidence.html">These tests on Evidence →</a></p>
+          <p>A run here is something else. This site has no market data, so it uses <span class="sim">SIMULATED</span> prices made in your browser. It shows how the engine works, not how a version did.</p>
+          <div class="bt-empty-go"><button type="button" class="btn primary" id="emptyRun">Run on simulated prices <span aria-hidden="true">›</span></button><a class="btn" href="/screen.html">Check your own returns</a></div>
         </div>
       </div></div>
     </div>

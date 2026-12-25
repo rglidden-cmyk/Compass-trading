@@ -55,6 +55,9 @@ function timeline() {
 let tlT = 0; addEventListener('resize', () => { clearTimeout(tlT); tlT = setTimeout(() => { const w = tlWidth(); if ((w < 608) !== tlNarrow || Math.abs(w - (Number($('#timeline svg')?.getAttribute('width')) || 0)) > 40) timeline(); }, 150); });
 
 // ---------- sections ----------
+// On a phone the two longest tests show their answer and most useful rows first; the rest is one tap away. A part marked
+// data-f is hidden there until a button with the same name is tapped (verify.css). Wider screens and paper show it all.
+const fold = (name, more, less) => `<button type="button" class="btn sm ev-fold" data-fold="${name}" aria-expanded="false" data-more="${esc(more)}" data-less="${esc(less)}">${esc(more)}</button>`;
 const sec = (id, era, title, sub, body) => `<section class="section ev-block ${era === 'fwd' ? 'fwd' : ''}" id="${id}" aria-labelledby="${id}-h">
   <div class="section-h"><div><span class="era ${era}">${era === 'fwd' ? 'Forward' : 'Historical'}</span> <h2 id="${id}-h" style="display:inline;margin-left:8px">${title}</h2></div><p>${sub}</p></div>${body}</section>`;
 
@@ -83,13 +86,15 @@ function crosscheck() {
   const res = Object.entries(r.results).map(([id, m]) => ({ id, name: CAT[id]?.name || id, ...m }));
   const uni = (u, title) => `<div><h4 style="margin-bottom:6px">${title} <span class="muted">(${u?.symbols?.length ?? 0})</span></h4><div style="display:flex;flex-wrap:wrap;gap:4px">${(u?.symbols || []).map((s) => `<span class="badge">${esc(s)}</span>`).join('')}</div></div>`;
   return sec('crosscheck', 'hist', `Cross-market check: ${r.tries} versions, ${r.funds} never-used funds`, `${esc(r.span)} · universe fixed ${esc(r.universeAsOf)} before anything ran · run ${esc(r.date)}`,
-    `<div class="card" style="margin-bottom:16px"><div class="card-b grid g2">${uni(rec.universe, 'Research universe: settings were chosen here')}${uni(rec.crossUniverse, 'Cross-market universe: never used for anything else')}</div></div>
+    `<div class="notice" style="margin-bottom:16px"><p><b>Reading.</b> The champion (${num(r.results.champion.sharpe)}) is slightly ahead of equal weight (${num(r.equalWeight.sharpe)}) with a much smaller worst drawdown (${pct(r.results.champion.maxDD)} vs ${pct(r.equalWeight.maxDD)}), but a lower return. T-bill cash scored highest (${num(r.results['tbill-cash']?.sharpe)}). Every version's verdict is "Likely overfit" once all ${r.tries} tries are counted: the luck-adjusted Sharpe of the best is ${num(Math.max(...res.map((x) => x.haircutSharpe)))}. Nothing is proven, and no version is promoted on this result.</p></div>
+    ${fold('funds', `Which funds: ${rec.universe?.symbols?.length ?? 0} used, ${r.funds} never used`, 'Hide the fund lists')}
+    <div class="card" data-f="funds" style="margin-bottom:16px"><div class="card-b grid g2">${uni(rec.universe, 'Research universe: settings were chosen here')}${uni(rec.crossUniverse, 'Cross-market universe: never used for anything else')}</div></div>
     <div class="grid g-main"><div class="card"><div class="card-h"><h3>Sharpe ratio by version</h3><div class="tools"><span class="small-note">${touchFirst() ? 'Tap' : 'Click'} a bar for details</span></div></div><div class="card-b">${hbars(res.slice().sort((a, b) => b.sharpe - a.sharpe).map((m) => ({ id: m.id, label: m.name, value: m.sharpe, tone: m.id === 'champion' ? 'hl' : '' })), { refLine: { value: r.equalWeight.sharpe, label: 'Equal weight' }, interactive: true, ariaLabel: 'Cross-market Sharpe by version' })}
-    <div class="legend" style="margin-top:10px"><span><i style="background:var(--blue)"></i>Champion</span><span><i style="background:var(--line2)"></i>Challengers and ablations</span><span><i style="border-left:2px dashed var(--muted);width:0;height:10px;border-radius:0"></i>Equal weight of the ${r.funds} funds: ${num(r.equalWeight.sharpe)}</span></div></div></div>
-    <div class="card" id="ccDetail" aria-live="polite"></div></div>
+    <div class="legend" style="margin-top:10px"><span><i style="background:var(--blue)"></i>Champion</span><span><i style="background:var(--line2)"></i>Challengers and ablations</span><span><i style="border-left:2px dashed var(--muted);width:0;height:10px;border-radius:0"></i>Equal weight of the ${r.funds} funds: ${num(r.equalWeight.sharpe)}</span></div>${fold('rows', `Show all ${res.length} versions`, 'Show fewer versions')}</div></div>
+    <div class="card" id="ccDetail" data-f="detail" aria-live="polite"></div></div>
     ${tableRoles(`<div class="tablewrap fit-b" style="margin-top:16px"><table class="cardtable fit wide fit-6" id="ccTable"><thead><tr><th data-sort="name" scope="col">Version</th><th class="n" data-sort="sharpe" scope="col">Sharpe</th><th class="n" data-sort="cagr" scope="col">Return / yr</th><th class="n" data-sort="vol" scope="col">Volatility</th><th class="n" data-sort="maxDD" scope="col">Worst drawdown</th><th class="n" data-sort="haircutSharpe" scope="col">After ${r.tries} tries</th><th class="n" data-sort="score" scope="col">Score</th><th scope="col">Compass verdict</th></tr></thead><tbody></tbody>
     <tfoot><tr class="me"><td>Equal weight (reference)</td><td class="n">${num(r.equalWeight.sharpe)}</td><td class="n">${pct(r.equalWeight.cagr)}</td><td class="n">${pct(r.equalWeight.vol)}</td><td class="n">−${pct(r.equalWeight.maxDD)}</td><td class="n">—</td><td class="n">—</td><td></td></tr></tfoot></table></div>`)}
-    <div class="notice" style="margin-top:12px"><p><b>Reading.</b> The champion (${num(r.results.champion.sharpe)}) is slightly ahead of equal weight (${num(r.equalWeight.sharpe)}) with a much smaller worst drawdown (${pct(r.results.champion.maxDD)} vs ${pct(r.equalWeight.maxDD)}), but a lower return. T-bill cash scored highest (${num(r.results['tbill-cash']?.sharpe)}). Every version's verdict is "Likely overfit" once all ${r.tries} tries are counted: the luck-adjusted Sharpe of the best is ${num(Math.max(...res.map((x) => x.haircutSharpe)))}. Nothing is proven, and no version is promoted on this result.</p></div>`);
+    ${fold('rows', `Show all ${res.length} versions`, 'Show fewer versions')}`);
 }
 
 // Drawn at the card's real width: on a phone each rule's name sits above its line, so nothing shrinks to unreadable.
@@ -166,8 +171,9 @@ function shortcuts() {
 function healthCard(p) {
   const h = healthCheck(p);
   return `<div class="card" id="health" style="margin-top:16px"><div class="card-h"><h3>Is the champion behaving as its training years said?</h3><div class="tools"><span class="badge">Rule ${esc(h.rule)}</span></div></div><div class="card-b">
-    <ul class="hchecks">${h.checks.map((c) => `<li><h4>${esc(c.title)}</h4><span class="badge ${esc(c.tone)}">${esc(c.status)}</span><p>${esc(c.text)}</p></li>`).join('')}</ul>
-    <p class="small-note" style="margin:14px 0 0">The bands were fixed on ${esc(new Date(`${HEALTH_RULE.declared}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, before the record booked a single return day, from the champion's training years (A-003). They describe the record; they never change a book.</p></div></div>`;
+    <ul class="hchecks">${h.checks.map((c) => `<li><h4>${esc(c.title)}</h4><span class="badge ${esc(c.tone)}">${esc(c.status)}</span><p${c.tone === 'warn' || c.tone === 'neg' ? '' : ' data-f="checks"'}>${esc(c.text)}</p></li>`).join('')}</ul>
+    ${fold('checks', 'What each check measured', 'Hide the detail')}
+    <p class="small-note" data-f="checks" style="margin:14px 0 0">The bands were fixed on ${esc(new Date(`${HEALTH_RULE.declared}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, before the record booked a single return day, from the champion's training years (A-003). They describe the record; they never change a book.</p></div></div>`;
 }
 
 function paper() {
@@ -184,15 +190,17 @@ function paper() {
   const chart = E.length > 2 ? lineSvg([{ values: line('champion').map((v) => (v == null ? null : v - 1)), color: 'var(--blue)', width: 2 }, { values: line('60-40').map((v) => (v == null ? null : v - 1)), color: 'var(--neu)', dash: true }], { zero: 0, fmtY: (v) => spct(v), ariaLabel: 'Forward paper equity: champion against 60/40' })
     : `<div class="unavail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><strong>${days} trading day${days === 1 ? '' : 's'} booked so far</strong><p>The equity chart appears after the first few trading days. Every weekday after the US close a GitHub Action books one new day for every version and commits it, chained to the day before.</p></div>`;
   return sec('paper', 'fwd', 'Forward paper record', `Since ${esc(p.started)} · ${days} trading day${days === 1 ? '' : 's'} · genesis <code>${esc(p.genesis)}</code> · paper only, no real orders`,
-    `${paperLagNotice(p).replace('<div class="notice warn"', '<div class="notice warn" style="margin-bottom:12px"')}<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> Each day is booked after the close and committed to GitHub with a timestamp, with the backtest's own accounting, trading costs included. A book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</p></div>
-    <div class="grid g-main"><div class="card"><div class="card-h"><h3>Champion vs 60/40</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${chart}</div></div>
+    `${paperLagNotice(p).replace('<div class="notice warn"', '<div class="notice warn" style="margin-bottom:12px"')}<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> <span data-f="how">Each day is booked after the close and committed to GitHub with a timestamp, with the backtest's own accounting, trading costs included. A book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</span></p>${fold('how', 'How it is recorded', 'Hide')}</div>
+    <div class="grid g-main ev-paper"><div class="card"><div class="card-h"><h3>Champion vs 60/40</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${chart}</div></div>
     <div class="card"><div class="card-h"><h3>Latest day</h3></div><div class="card-b"><dl class="kv"><dt>Date</dt><dd>${esc(last?.date || '—')}</dd><dt>Champion total</dt><dd>${spct((last?.books?.champion?.equity ?? 1) - 1, 2)}</dd><dt>60/40 total</dt><dd>${bm == null ? '—' : spct(bm - 1, 2)}</dd><dt>Books tracked</dt><dd>${rows.length}</dd><dt>Days to first verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd><dt>Days to first promotion review</dt><dd>${Math.max(0, PROMOTION.reviewEvery - days)}</dd></dl></div></div></div>
     ${healthCard(p)}
     ${tableRoles(`<div class="tablewrap fit-b" style="margin-top:16px"><table class="cardtable fit wide fit-paper" id="paperTable"><thead><tr><th scope="col">Version</th><th scope="col">Description</th><th scope="col">Since</th><th class="n" scope="col">Days booked</th><th class="n" scope="col">Total</th><th class="n" scope="col">vs 60/40</th><th scope="col">Status</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr${r.id === 'champion' ? ' class="me"' : ''}><td>${CAT[r.id] ? `<a href="/lab.html#${esc(r.id)}">${esc(r.name)}</a>` : esc(r.name)}</td><td class="muted" style="white-space:normal;min-width:220px">${esc(r.def.label)}</td><td class="mono">${esc(r.def.since || p.started)}</td><td class="n">${r.n}</td><td class="n">${r.eq == null ? '—' : spct(r.eq - 1, 2)}</td><td class="n">${r.eq == null || bm == null || r.id === '60-40' ? '—' : spct(r.eq - bm, 2)}</td><td>${badge(r.st)}</td></tr>`).join('')}
+    ${rows.map((r) => `<tr${r.id === 'champion' ? ' class="me"' : r.id === '60-40' ? '' : ' data-f="books"'}><td>${CAT[r.id] ? `<a href="/lab.html#${esc(r.id)}">${esc(r.name)}</a>` : esc(r.name)}</td><td class="muted" style="white-space:normal;min-width:220px">${esc(r.def.label)}</td><td class="mono">${esc(r.def.since || p.started)}</td><td class="n">${r.n}</td><td class="n">${r.eq == null ? '—' : spct(r.eq - 1, 2)}</td><td class="n">${r.eq == null || bm == null || r.id === '60-40' ? '—' : spct(r.eq - bm, 2)}</td><td>${badge(r.st)}</td></tr>`).join('')}
     </tbody></table></div>`)}
+    ${fold('books', `Show all ${rows.length} books`, 'Show fewer books')}
     <p class="small-note" style="margin-top:8px">Totals over a few days are noise, shown only so the record is complete. Challengers registered later join the record on their own start date.</p>
-    <div class="notice" style="margin-top:16px"><p><b>How a challenger could replace the champion.</b> The rule was fixed on ${esc(new Date(`${PROMOTION.declared}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, before the record had a single forward day. Once a year (every ${PROMOTION.reviewEvery} booked trading days), each challenger is compared with the champion on the days both were running. It qualifies only if it did better by more than luck can explain, after counting every challenger and every yearly look, and its worst fall was no more than ${Math.round(PROMOTION.maxExtraDrawdown * 100)} points deeper. Each review reads only its own year, so checking again later can't change the answer. The rule recommends; a person decides, and the decision is recorded. Benchmarks, the ablation and the borrowing version are never candidates.</p></div>`);
+    ${fold('rule', 'How a challenger could replace the champion', 'Hide the promotion rule')}
+    <div class="notice" data-f="rule" style="margin-top:16px"><p><b>How a challenger could replace the champion.</b> The rule was fixed on ${esc(new Date(`${PROMOTION.declared}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}, before the record had a single forward day. Once a year (every ${PROMOTION.reviewEvery} booked trading days), each challenger is compared with the champion on the days both were running. It qualifies only if it did better by more than luck can explain, after counting every challenger and every yearly look, and its worst fall was no more than ${Math.round(PROMOTION.maxExtraDrawdown * 100)} points deeper. Each review reads only its own year, so checking again later can't change the answer. The rule recommends; a person decides, and the decision is recorded. Benchmarks, the ablation and the borrowing version are never candidates.</p></div>`);
 }
 
 // ---------- the short answers, at the top ----------
@@ -247,7 +255,10 @@ const cc = rec.crosscheck;
 if (cc) {
   const rows = Object.entries(cc.results).map(([id, m]) => ({ id, name: CAT[id]?.name || id, ...m }));
   const tbody = $('#ccTable tbody');
-  const render = () => { tbody.innerHTML = tableRoles(rows.map((m) => `<tr data-row="${esc(m.id)}"${m.id === 'champion' ? ' class="me"' : ''}><td>${esc(m.name)}</td><td class="n">${num(m.sharpe)}</td><td class="n">${pct(m.cagr)}</td><td class="n">${pct(m.vol)}</td><td class="n">−${pct(m.maxDD)}</td><td class="n">${num(m.haircutSharpe)}</td><td class="n">${m.score}</td><td><span class="pill ${m.verdict === 'Likely overfit' ? 'overfit' : 'neutral'}">${esc(m.verdict)}</span></td></tr>`).join('')); };
+  const top = new Set(['champion', ...rows.slice().sort((a, b) => b.sharpe - a.sharpe).slice(0, 3).map((m) => m.id)]);
+  $$('#crosscheck .hb.btnrow').forEach((b) => { if (!top.has(b.dataset.id)) b.dataset.f = 'rows'; });
+  const opened = () => ($('#crosscheck [data-fold="rows"][aria-expanded="true"]') ? ' class="shown"' : '');
+  const render = () => { tbody.innerHTML = tableRoles(rows.map((m) => `<tr data-row="${esc(m.id)}"${m.id === 'champion' ? ' class="me"' : ` data-f="rows"${opened()}`}><td>${esc(m.name)}</td><td class="n">${num(m.sharpe)}</td><td class="n">${pct(m.cagr)}</td><td class="n">${pct(m.vol)}</td><td class="n">−${pct(m.maxDD)}</td><td class="n">${num(m.haircutSharpe)}</td><td class="n">${m.score}</td><td><span class="pill ${m.verdict === 'Likely overfit' ? 'overfit' : 'neutral'}">${esc(m.verdict)}</span></td></tr>`).join('')); };
   rows.sort((a, b) => b.sharpe - a.sharpe); render();
   // Sorting moves each row from where it was to its new place, so the eye can follow a strategy up or down the table.
   const rowKey = (tr) => tr.dataset.row;
@@ -266,7 +277,11 @@ if (cc) {
       <dl class="kv"><dt>Sharpe</dt><dd>${num(m.sharpe)}</dd><dt>vs equal weight</dt><dd>${snum(m.sharpe - cc.equalWeight.sharpe)}</dd><dt>Luck-adjusted (${cc.tries} tries)</dt><dd>${num(m.haircutSharpe)}</dd><dt>Return / yr</dt><dd>${pct(m.cagr)}</dd><dt>Volatility</dt><dd>${pct(m.vol)}</dd><dt>Worst drawdown</dt><dd>−${pct(m.maxDD)}</dd><dt>Skill score</dt><dd>${m.score} / 100</dd></dl>
       ${s ? `<p class="ev-go" style="margin:12px 0 0"><a href="/lab.html#${esc(id)}">Research page →</a> · <a href="/backtest.html?v=${esc(id)}">Backtest →</a></p>` : ''}</div>`; }, { instant: first });
   };
-  $('#crosscheck').addEventListener('click', (e) => { const b = e.target.closest('.hb.btnrow'); if (b) show(b.dataset.id); const tr = e.target.closest('tr[data-row]'); if (tr) show(tr.dataset.row); });
+  $('#crosscheck').addEventListener('click', (e) => {
+    const id = e.target.closest('.hb.btnrow')?.dataset.id ?? e.target.closest('tr[data-row]')?.dataset.row;
+    if (!id) return;
+    $('#ccDetail').classList.add('shown'); show(id); // on a phone the card appears once a version is picked
+  });
   show('champion');
 }
 // zoo interactions
@@ -303,6 +318,12 @@ if (rec.shortcuts?.variants?.length) {
     svg.outerHTML = scSvg(a);
   }, 150); });
 }
+$('#sections').addEventListener('click', (e) => {
+  const b = e.target.closest('.ev-fold'); if (!b) return;
+  const box = b.closest('section'), open = b.getAttribute('aria-expanded') !== 'true';
+  box.querySelectorAll(`[data-f="${b.dataset.fold}"]`).forEach((el) => el.classList.toggle('shown', open));
+  box.querySelectorAll(`[data-fold="${b.dataset.fold}"]`).forEach((x) => { x.setAttribute('aria-expanded', String(open)); x.textContent = open ? x.dataset.less : x.dataset.more; });
+});
 // A link to the plain-words guide (from the search palette) opens it as well as scrolling to it.
 function toHash() { const el = location.hash && document.getElementById(location.hash.slice(1)); if (!el) return; if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView(); }
 toHash();

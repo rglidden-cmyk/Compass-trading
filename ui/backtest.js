@@ -9,19 +9,43 @@ import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { texts, rollAll, flashChanged, morphLine, riseIn } from './motion.js';
 
 mountShell('backtest');
-const [rec, ms] = await Promise.all([records(), marketStatus()]);
 const params = new URLSearchParams(location.search);
+// On a phone the form shows the version and the Run button; the other settings open on request. A link that carries
+// settings opens them, so nothing is changed out of sight: before the wait below, so the page never moves for it.
+const openMore = (open) => { $('#btMore').classList.toggle('open', open); $('#btMoreBtn').setAttribute('aria-expanded', String(open)); };
+$('#btMoreBtn').addEventListener('click', () => openMore($('#btMoreBtn').getAttribute('aria-expanded') !== 'true'));
+if (['capital', 'bench', 'cost', 'slip', 'exec'].some((k) => params.has(k))) openMore(true);
+const [rec, ms] = await Promise.all([records(), marketStatus()]);
 const runnable = STRATEGIES.filter((s) => s.role !== 'benchmark');
 $('#vSel').innerHTML = runnable.map((s) => `<option value="${s.id}"${s.id === 'carry' ? ' disabled' : ''}>${esc(s.name)}${s.id === 'carry' ? ' (needs Tiingo dividends)' : ''}</option>`).join('');
 $('#vSel').value = byId[params.get('v')] && params.get('v') !== 'carry' ? params.get('v') : 'champion';
-if (!ms.connected) {
-  $('.bt-empty-in').innerHTML = `<strong>Try the engine on simulated prices</strong><p>This site has no market data, so a run here uses <span class="sim">SIMULATED</span> prices made in your browser: the research engine works exactly as it does on real data, but the numbers describe nothing real. For real prices, run Compass on your own machine with a data key. To check a strategy of your own, use Screening.</p><div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn primary" id="emptyRun">Run on simulated prices <span aria-hidden="true">›</span></button><a class="btn" href="/screen.html">Check your own returns</a></div>`;
+// Without market data the empty state (in backtest.html) leads with what was published on real prices for the version
+// picked, so a simulated run is never the only thing to look at. With data, it just asks for a run.
+if (ms.connected) {
+  const box = $('.bt-empty'); box.style.minHeight = `${box.offsetHeight}px`; // the text gets shorter: nothing below moves
+  $('.bt-empty-in').innerHTML = `<strong>Pick a version, then run</strong><p>The backtest runs in your browser on daily bars for the ${rec.universe?.symbols?.length ?? 25}-ETF research universe from this server's data provider. The two periods are always reported separately.</p><button type="button" class="btn primary" id="emptyRun">Run backtest <span aria-hidden="true">›</span></button>`;
+} else {
+  $('.bt-empty').classList.add('pub');
   $('#runBtn').textContent = 'Run on simulated prices';
+}
+/** The published results for a version, from the same records as the Evidence page. A test it was not part of says so. */
+function showPublished() {
+  const t = $('#btPub'); if (!t) return;
+  const id = $('#vSel').value, h = rec.portfolio?.holdout, b = rec.backcast?.results, c = rec.crosscheck;
+  const years = (span) => span ? `, ${span.slice(0, 4)}–${span.slice(-10, -6)}` : '';
+  const tests = [
+    ['Holdout', { champion: h?.portfolio, aggressive: h?.aggressive }[id], h?.['60/40'], '60/40, same dates'],
+    [`Backcast${years(rec.backcast?.span)}`, id === 'champion' ? b?.portfolio : null, b?.['60/40'], '60/40, same dates'],
+    [c ? `Cross-market, ${c.funds} other funds` : 'Cross-market', c?.results?.[id], c?.equalWeight, 'Equal weight, same funds'],
+  ];
+  const fig = (m) => (m ? `<td class="n">${num(m.sharpe)}</td><td class="n">−${pct(m.maxDD)}</td>` : '<td class="n" colspan="2">Not in this test</td>');
+  const verdict = c?.results?.[id]?.verdict;
+  t.innerHTML = `<caption>${esc(byId[id].name)}</caption><thead><tr><th scope="col">Published test</th><th class="n" scope="col">Sharpe</th><th class="n" scope="col">Worst fall</th></tr></thead>${tests.map(([name, me, vs, vsName]) => `<tbody><tr><th scope="row">${esc(name)}</th>${fig(me)}</tr><tr class="vs"><th scope="row">${vsName}</th>${fig(vs)}</tr></tbody>`).join('')}${verdict ? `<tfoot><tr><td colspan="3">Cross-market verdict, all ${c.tries} tries counted: <b>${esc(verdict)}</b></td></tr></tfoot>` : '<tfoot><tr><td colspan="3">No cross-market verdict for this version.</td></tr></tfoot>'}`;
 }
 const RUN_LABEL = $('#runBtn').textContent; // while a run is going the button says "Running…" (short, so it never widens the form)
 $('.bt-empty')?.classList.add('is-set'); // its text depends on the data source: shown once known, so it never jumps
 $('#btStatus').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span>${ms.connected ? `Real data · ${esc(ms.provider)}` : 'No live prices · runs use simulated ones'}`;
-addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); $('#cfg').requestSubmit(); } })));
+addCommands(runnable.filter((s) => s.id !== 'carry').map((s) => ({ group: 'Run', label: `Run ${s.name} now`, hint: 'Backtest', run: () => { $('#vSel').value = s.id; showFixed(); showPublished(); $('#cfg').requestSubmit(); } })));
 
 const optsFor = (id, costBps) => ({ ...engineOptions(id, { aggressiveVolTarget: rec.portfolio?.aggressiveVolTarget }), costBps });
 // The main settings of the chosen version, and any other it changes, in the same words as the Strategies page.
@@ -30,7 +54,7 @@ function showFixed() {
   const rows = describeSettings(byId[$('#vSel').value]).filter((r) => FIXED.includes(r.label) || r.differs);
   $('#fixed').innerHTML = [...rows.map((r) => [r.label, r.value, r.differs]), ['Universe', `${rec.universe?.symbols?.length ?? 25} ETFs`]].map(([k, v, own]) => `<dt>${esc(k)}</dt><dd${own ? ' class="own"' : ''}>${esc(v)}</dd>`).join('');
 }
-$('#vSel').addEventListener('change', showFixed); showFixed();
+$('#vSel').addEventListener('change', () => { showFixed(); showPublished(); }); showFixed(); showPublished();
 
 // ---------- settings: kept in the address, and compared with the run on screen ----------
 const SETTINGS = { v: 'Version', capital: 'Starting capital', bench: 'Benchmark', cost: 'Cost per trade (bps)', slip: 'Extra slippage (bps)', exec: 'Execution' };
@@ -153,6 +177,7 @@ async function fetchAll(symbols, simulated) {
 
 $('#cfg').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!e.target.checkValidity()) openMore(true);
   if ($('#runBtn').disabled) return; // one run at a time, however it was started
   const simulated = !ms.connected; // no market data here: run on SIMULATED prices, and say so everywhere
   const f = new FormData($('#cfg')), id = f.get('v'), costBps = Number(f.get('cost')) + Number(f.get('slip')), capital = Number(f.get('capital')) || 100000, bench = f.get('bench'), real = f.get('exec') === 'real';
@@ -239,7 +264,7 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   const money = (x) => (x == null ? '—' : x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }));
   $('#out').innerHTML = `
     <div class="notice bt-stale" id="btStale" hidden><p></p><button type="button" class="btn sm primary" id="btAgain">Run again</button></div>
-    ${demo ? '<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> This site has no market data, so these prices were generated in your browser. Every number below describes simulated data, not markets. Run Compass locally with a data key for real prices.</p></div>' : ''}
+    ${demo ? `<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> This site has no market data, so these prices were generated in your browser. Every number below describes simulated data, not markets, and none of them says how ${esc(name)} did. Its <a href="/evidence.html#crosscheck">published results</a> used real prices.</p></div>` : ''}
     ${opt.drift ? '<div class="notice"><p><b>Real execution.</b> Holdings move with their prices between trades, and each decision is traded at the next day\'s close. For the champion on all 21 rebalance calendars this cost about 0.02 in Sharpe (experiment A-003 on the <a href="/evidence.html#shortcuts">Evidence</a> page).</p></div>' : ''}
     <div class="notice"><p><b>Exploration, not evidence.</b> This run is not recorded and does not count as a try. The published, one-shot results are on the <a href="/evidence.html">Evidence</a> page; changing costs or versions here cannot change them.</p></div>
     <div id="btMoved"></div>

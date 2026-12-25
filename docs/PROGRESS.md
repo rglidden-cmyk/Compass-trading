@@ -4,6 +4,19 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (02:25 checkpoint, part 2): the pages
+
+- **Why was Backtest confusing?** Without a data key it showed good-looking results from random prices under real version names,
+  and the real published results were not on the page. `showPublished` in `ui/backtest.js` now puts those first.
+- **Why was the landing page's long task so long?** The whole page was built in one module task. `breathe()` in `ui/landing.js`
+  now pauses between sections. Longest task, median of 7 runs with software rendering: 531 to 181 ms (390px, 4x slowdown), 230 to
+  109 ms (1440px, no slowdown). Total blocking time fell less (2,222 to 1,932 ms at 1440px, 4x): the work is split, not removed.
+- **Evidence:** parts marked `data-f` fold on phones only (`fold` in `ui/evidence.js`).
+- **Tests:** the header needle's check waited for the first 72°, which the swing passes on its way. It now waits for stillness.
+- **Left:** Backtest links with a changed version (`?v=erc`) still grow the settings list by about 43px while loading at 1440px. A
+  small hero shift (0.039) shows at times on a slowed-down phone, also before this change. The FAQ's "Not proven" is fixed text.
+  Backtest's empty state with a data key was not tried in a browser.
+
 ## 2026-12-25 (02:25 checkpoint): deleted rows, and the waiting studies
 
 - **How:** the owner asked for a swarm. Four agents worked in their own worktrees. This entry covers the checker and the algorithm;
