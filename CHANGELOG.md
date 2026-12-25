@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Percents put right in one press
+
+- **Added:** a file where 0.5 means 0.5% but nothing says so used to end at "Data problem", and you had to edit it. The
+  report now asks "Are these percents?", and one press checks it again. It never assumes: you decide, and the report notes it.
+
 ### Nightly: reports that come to you, warnings in plain words
 
 - **Fixed, screening:** choosing a strategy opened its report below the whole table, usually off screen, so it looked as if

@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (09:25 checkpoint): percents put right in one press
+
+- **Why did a readable file end in "Data problem"?** The page knew the unit was wrong and could name the fix, but left the
+  work to the reader. `asPercents` in `ui/tidy.js` now offers it when half of all daily moves are over 5% (30% for weekly
+  and monthly). One wild figure among normal ones is still called an error.
+- **Looked at:** advice on data imports, from search summaries: let people fix a problem where they see it. Nothing found
+  covered wrong units.
+- **Corrects the nightly note:** prices in a column named "return" are already read as prices. The test file was at fault.
+
 ## 2026-12-25 (nightly): reports that come to you, warnings in plain words
 
 - **Audited:** the page at four sizes, eight kinds of bad file, the screening report and forward tracking. No console errors
@@ -12,8 +21,6 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   checks where it is on the screen.
 - **Warning texts live in two places:** `dataFlags` in `verify.js` and `data_flags` in `clients/python/compass_verify/core.py`.
   The Python test now compares the words too.
-- **Still open:** prices in a column named "return" are read as returns. The report says "Data problem", but not that they
-  look like prices.
 
 ## 2026-12-25 (08:25 checkpoint): a shortlist for prop firms
 

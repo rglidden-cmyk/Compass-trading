@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
+import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
 import { htmlRows, workbookSheets } from '../ui/report-file.js';
 import { parseReturnsCsv } from '../validate.js';
 
@@ -171,4 +171,15 @@ test('workbooks: dates, percents and shared text come out as they look in the sh
     assert.deepEqual(p.dates, D); p.strategy.r.forEach((x, i) => near(x, R[i], 1e-12));
   }
   assert.equal(await workbookSheets(new Uint8Array([0x50, 0x4B, 3, 4, ...Array(60).fill(0)])), null, 'a damaged one');
+});
+
+test('percents with nothing to say so are offered, never assumed, and only where the figures call for it', () => {
+  const r = [0.4, -1.1, 0.7, 2.3, -0.2, 0], b = r.map((x) => x / 200), csv = (f) => ['date,return,benchmark', ...r.map((x, i) => `2024-01-0${i + 1},${f(x)},${b[i]}`)].join('\n');
+  const got = asPercents(csv((x) => x)); assert.deepEqual(got.names, ['return']);
+  const p = parseReturnsCsv(got.csv); p.strategy.r.forEach((x, i) => assert.ok(Math.abs(x - r[i] / 100) < 1e-12)); assert.deepEqual(p.benchmark.r, b, 'a benchmark already in decimals is left alone');
+  assert.equal(asPercents(csv((x) => x / 100)), null, 'decimals');
+  assert.equal(asPercents(csv((x) => (x === 2.3 ? 2.3 : x / 100))), null, 'one wild figure is an error, not a unit');
+  assert.equal(asPercents(csv((x) => 100 + x)), null, 'a balance');
+  assert.equal(asPercents(got.csv), null, 'already marked');
+  assert.equal(asPercents(csv((x) => x / 10), false), null, 'months can move by several percent');
 });

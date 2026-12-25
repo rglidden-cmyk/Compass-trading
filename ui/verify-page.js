@@ -5,7 +5,7 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
-import { fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
+import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
@@ -481,6 +481,9 @@ async function check(input, meta, source, { stay = false } = {}) {
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ out.querySelector('.verdict').insertAdjacentHTML('afterend', movedHtml(moved));
     if (input.notes?.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${input.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     if (!rep.ok) out.insertAdjacentHTML('beforeend', helpHtml());
+    // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
+    const pc = rep.ok && !rep.fromTrades && rep.flags.some((f) => /^(extreme|benchmark-units)$/.test(f.id)) && asPercents(input.csv, rep.meta.frequency === 'daily');
+    if (pc) (out.querySelector('.rep-read') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read rep-fix"><b>Are these percents?</b><p>A typical move in “${esc(pc.names[0])}” is ${num(pc.typical)}. Read as it stands, that is ${pct(pc.typical, 0)}. If you meant ${num(pc.typical)}%, there is no need to change the file.</p><button type="button" class="btn sm primary" data-act="percents">Yes, read them as percents</button></div>`);
     reveal(out);
     offerJump(moved);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
@@ -937,6 +940,11 @@ function init() {
   });
   $('#result1').addEventListener('click', (e) => { const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
     const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act === 'percents') {
+      const { csv, names } = asPercents(last.input.csv, last.report.meta.frequency === 'daily');
+      const said = `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'was' : 'were'} read as percents, as you asked.`;
+      return check({ ...last.input, csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
+    }
     if (a.dataset.act === 'pick') return $('#file1').click();
     if (a.dataset.act === 'paste') { if ($('#pasteBox').hidden) $('#paste1').click(); else $('#pasteText').focus(); return $('#pasteBox').scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
     if (a.dataset.act !== 'field') { onReportAction(a.dataset.act); return; }
