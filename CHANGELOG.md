@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Backtest's Run button stays put, and safer studies
+
+- **Fixed:** opening Backtest from a link to a changed version moved the Run button by up to 62px while the page loaded. The
+  version's fixed settings now come after the button, which also puts it 260px higher on a computer.
+- **Research:** the next challenger study cannot overwrite its first result, counts its own tries, and stops if a price is stuck
+  for 10 trading days.
+- **Research:** three notes on earning more, with their sources. They are ideas only: nothing was registered or run. Two of
+  them would mostly add risk, and say so.
+
 ### Shorter pages on phones, and real results on Backtest
 
 - **Backtest:** this site has no market data, so the page only offered a run on simulated prices, which could look like a real

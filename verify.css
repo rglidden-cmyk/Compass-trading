@@ -2770,6 +2770,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .bt-more-btn { display: inline-flex; height: auto; min-height: 36px; justify-content: center; white-space: normal; text-align: center; }
   #btMore { display: none; }
   #btMore.open { display: contents; }
+  #btMore:not(.open) ~ #btFixed { display: none; }
 }
 .bt-empty { padding-block: 16px; }
 @media screen and (max-width: 47.5em) {

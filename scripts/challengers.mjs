@@ -6,19 +6,27 @@
 //   A-009 dd-brake:    scale the book down 1 -> 0.5 as its own drawdown goes from 10% to 20% (ddBrake)
 //   npm run challengers                -> prints the tables and the pre-registered decisions
 //   npm run challengers -- --write     -> also saves the summary to research/challengers.json (numbers only, no prices)
+//                                         and counts the three tries in research/trials.json. Never writes over a result.
 //   npm run challengers -- --dry-run   -> the same code on simulated prices, to check it runs (never written)
 // Every variant runs on all 21 rebalance calendars (phases 0..20), as in A-003 to A-006.
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, fetchTiingo, hasTiingo, loadJson } from './_data.mjs';
-import { trendPortfolio, summarize } from '../portfolio-trend.js';
+import { alignBars, trendPortfolio, summarize } from '../portfolio-trend.js';
 
 const TO = '2023-12-31', CALENDARS = 21;
+// Two trading weeks at one price. Quiet funds repeat a close for a few days; a feed that has stopped repeats it for long.
+const STALE_DAYS = 10;
+const OUT = 'research/challengers.json', TRIALS = 'research/trials.json';
 const DRY = process.argv.includes('--dry-run'), WRITE = process.argv.includes('--write') && !DRY;
 const judged = loadJson('research/holdouts.json', { runs: [] }).runs.find((r) => r.type === 'portfolio' && !r.forced);
 if (!judged) { console.error('No frozen champion yet: run `npm run portfolio` first.'); process.exit(2); }
 const champ = { volTarget: judged.volTarget, xsTilt: judged.xsTilt ?? 0 };
 const day = (t) => String(t).slice(0, 10);
+// Checked before anything is downloaded: the first result stands, and without the trials file no try could be counted.
+if (WRITE && existsSync(join(ROOT, OUT))) { console.error(`${OUT} already holds a result, and it is never written over. Run without --write to see the numbers again.`); process.exit(2); }
+const trials = WRITE ? loadJson(TRIALS, null) : null;
+if (WRITE && !(trials?.families && Array.isArray(trials.log))) { console.error(`${TRIALS} is missing or incomplete, so the tries could not be counted; not running.`); process.exit(2); }
 
 let series;
 if (DRY) {
@@ -39,6 +47,17 @@ if (DRY) {
   const last = Object.entries(series).map(([id, b]) => [id, day(b.at(-1).t)]), end = last.map(([, d]) => d).sort().at(-1);
   const short = last.filter(([, d]) => d < end || d < '2023-12-29');
   if (short.length) { console.error(`Price history stops early (${short.map(([id, d]) => `${id} at ${d}`).join(', ')}); not running on partial data.`); process.exit(2); }
+  // The same goes for a stretch inside the era. Checked on the aligned series, where a missing day repeats the last
+  // price just as a stuck feed does, so both show up as one long run of one close.
+  const { dates, close } = alignBars(series), stale = [];
+  for (const [id, c] of Object.entries(close)) {
+    for (let t = 1, from = 0; t <= c.length; t++) {
+      if (t < c.length && c[t] === c[from]) continue;
+      if (c[from] != null && t - from >= STALE_DAYS) stale.push(`${id} at one price for ${t - from} trading days from ${dates[from]}`);
+      from = t;
+    }
+  }
+  if (stale.length) { console.error(`Stale prices (${stale.join('; ')}); not running on stale data.`); process.exit(2); }
 }
 
 const REAL20 = { drift: true, lag: 1, costBps: 20 };
@@ -115,6 +134,7 @@ const expectations = [
 console.log('\nPre-registered expectations:');
 for (const [k, met] of expectations) console.log(`  ${met ? 'met    ' : 'NOT met'}  ${k}`);
 console.log('\nTraining-era evidence only. It can register a challenger for the forward record; it is not evidence that one is better.');
+if (!DRY && !WRITE) console.log('Nothing saved and no try counted. A run on real data is a try: --write saves it and counts it.');
 
 if (WRITE) {
   const r4 = (x) => +x.toFixed(4), st = (o) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, r4(x)]));
@@ -126,6 +146,17 @@ if (WRITE) {
     decisions: Object.fromEntries(Object.entries(decisions).map(([e, rules]) => [e, { rules: rules.map(([k, ok]) => ({ text: k, met: ok })), register: verdict[e] }])),
     expectations: expectations.map(([text, met]) => ({ text, met })),
   };
-  writeFileSync(join(ROOT, 'research/challengers.json'), `${JSON.stringify(out, null, 2)}\n`);
-  console.log('\nSaved research/challengers.json.');
+  // One try per candidate, as each entry says. Tries first: if saving the result then fails, running again finds them
+  // already listed and does not count them twice.
+  let added = 0;
+  for (const c of CANDIDATES) {
+    const variant = `${c.exp} ${c.id}`;
+    if (trials.log.some((x) => x.variant === variant)) continue;
+    trials.families.trendPortfolio = (trials.families.trendPortfolio || 0) + 1;
+    trials.log.push({ date: out.date, family: 'trendPortfolio', variant, window: `training era to ${TO}, mean of ${CALENDARS} calendars`, sharpe: r4(by[c.id].sharpe.mean) });
+    added++;
+  }
+  writeFileSync(join(ROOT, TRIALS), JSON.stringify(trials, null, 2));
+  writeFileSync(join(ROOT, OUT), `${JSON.stringify(out, null, 2)}\n`, { flag: 'wx' });
+  console.log(`\nSaved ${OUT} and counted ${added} tries in ${TRIALS}.`);
 }
