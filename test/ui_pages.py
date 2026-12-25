@@ -562,7 +562,7 @@ with sync_playwright() as p:
     tx.close()
     ph = b.new_context(**p.devices["iPhone 13"]); f = ph.new_page(); f.on("pageerror", lambda e: errors.append(str(e)))
     f.goto(BASE + "/overview.html", wait_until="networkidle"); wait(f, READY)
-    f.locator("#perf button.i-tip").nth(1).tap(); f.wait_for_timeout(200)
+    f.locator("#perf button.i-tip").nth(2).tap(); f.wait_for_timeout(200)
     box = f.evaluate(TIP)
     assert box and box["l"] >= 0 and box["r"] <= box["w"], f"on a phone a tapped explanation should open inside the screen: {box}"
     f.locator("h1").first.tap(); f.wait_for_timeout(200)
@@ -1327,6 +1327,64 @@ with sync_playwright() as p:
     assert al[0] <= 1 and al[1] < 90, f"the allocation should be in full view, beside a column as tall: {al}"
     ox.close()
 
+    # Strategies used in sequence: pick a version, switch tabs, pick another, go back, follow a link to a third. The page
+    # must always be about one version: heading, list, answer and every tab, starting on the first tab.
+    sq = b.new_context(viewport={"width": 1440, "height": 900}); s = sq.new_page(); s.on("pageerror", lambda e: errors.append(str(e)))
+    def on_version(sid, name):
+        wait(s, f"document.querySelector('#detail .detail-head h2')?.textContent === {name!r} && !document.querySelector('#detail').matches('.swapping')", 6000)
+        s.wait_for_timeout(400)
+        st = s.evaluate("""[[...document.querySelectorAll('#stratList [aria-current=true]')].map((x) => x.dataset.id), [...document.querySelectorAll('#detail [role=tab]')].map((t) => t.getAttribute('aria-selected')),
+          [...document.querySelectorAll('#detail [role=tabpanel]')].map((p) => p.hidden), document.querySelectorAll('#detail .vstand').length, location.hash]""")
+        assert st[:4] == [[sid], ["true", "false", "false", "false"], [False, True, True, True], 1], f"{sid}: {st}"
+        return st[4]
+    s.goto(BASE + "/overview.html", wait_until="networkidle"); wait(s, "window.__pageReady === true")
+    overview = s.inner_text("#stand")
+    s.goto(BASE + "/lab.html", wait_until="networkidle"); wait(s, "window.__pageReady === true")
+    on_version("champion", "Champion")
+    # The champion's page and Overview answer the question in the same words.
+    for line in s.locator("#detail .vstand p").all_inner_texts()[:2]:
+        assert line in overview, f"Overview and Strategies should say the same: {line!r} / {overview!r}"
+    s.click("#tab-2"); assert not s.is_hidden("#panel-2")
+    s.click("#stratList [data-id=weekly]"); assert on_version("weekly", "Weekly rebalance") == "#weekly"
+    s.click("#tab-1"); assert "trades every" in s.inner_text("#panel-1").lower()
+    s.click("#stratList [data-id=equal-partial]"); assert on_version("equal-partial", "Equal rules, half-way trading") == "#equal-partial"
+    assert "above" not in s.inner_text("#panel-0").lower().split("signal generation")[0], "no pointer to another page's text"
+    s.click("#detail [data-tab]"); assert not s.is_hidden("#panel-1"), "Compare with champion opens Settings"
+    s.keyboard.press("ArrowRight"); assert not s.is_hidden("#panel-2") and s.is_hidden("#panel-1")
+    s.evaluate("location.hash = 'spy'"); on_version("spy", "SPY")
+    assert "yardstick" in s.inner_text("#detail .vstand")
+    s.go_back(); wait(s, "location.hash === '#equal-partial'"); on_version("equal-partial", "Equal rules, half-way trading")
+    s.go_forward(); on_version("spy", "SPY")
+    s.goto(BASE + "/lab.html#kalman"); on_version("kalman", "Kalman trend")
+    sq.close()
+
+    # On a phone the long parts of Overview and Strategies wait behind a button. Everything is still in the page, one tap
+    # shows it, it stays shown when the period changes, a wider screen and print show it without asking.
+    fx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True); f = fx.new_page(); f.on("pageerror", lambda e: errors.append(str(e)))
+    SEEN = "s => [...document.querySelectorAll(s)].filter((x) => x.getClientRects().length).length"
+    f.goto(BASE + "/overview.html", wait_until="networkidle"); wait(f, "window.__pageReady === true")
+    assert f.evaluate(SEEN, "#perf .metric") == 4 and f.locator("#perf .metric").count() == 8
+    held = f.locator("#alloc tbody tr").count()
+    assert f.evaluate(SEEN, "#alloc tbody tr") == min(held, 6), "five funds and cash show first"
+    f.locator("[data-fold=figures]").tap(); f.locator("[data-fold=holdings]").tap()
+    assert f.evaluate(SEEN, "#perf .metric") == 8 and f.evaluate(SEEN, "#alloc tbody tr") == held
+    f.locator("#period [data-k='1M']").tap(); f.wait_for_timeout(300)
+    assert f.evaluate(SEEN, "#perf .metric") == 8, "the figures stay open when the period changes"
+    f.locator("[data-fold=figures]").tap(); f.locator("#period [data-k=MAX]").tap(); f.wait_for_timeout(300)
+    assert f.evaluate(SEEN, "#perf .metric") == 4
+    f.emulate_media(media="print"); assert f.evaluate(SEEN, "#perf .metric") == 8 and f.evaluate(SEEN, "#alloc tbody tr") == held
+    f.emulate_media(media="screen")
+    f.goto(BASE + "/lab.html", wait_until="networkidle"); wait(f, "window.__pageReady === true")
+    assert not f.is_visible("#panel-0 .prose") and f.is_visible("#panel-0 .legs")
+    f.locator("[data-fold=rules]").tap(); assert f.is_visible("#panel-0 .prose")
+    f.locator("#tab-1").tap(); rows = f.locator("#panel-1 tbody tr:not(.sd-g)").count()
+    assert f.evaluate(SEEN, "#panel-1 tbody tr:not(.sd-g)") < rows
+    f.locator("[data-fold=settings]").tap(); assert f.evaluate(SEEN, "#panel-1 tbody tr:not(.sd-g)") == rows
+    assert f.evaluate("document.documentElement.scrollWidth") <= 390
+    f.set_viewport_size({"width": 1024, "height": 800}); f.wait_for_timeout(200)
+    assert not f.is_visible("[data-fold=settings]") and f.evaluate(SEEN, "#panel-1 tbody tr:not(.sd-g)") == rows
+    fx.close()
+
     # Pages hold still while they load, on any screen. Strategies and Evidence keep the room their content will take, so
     # a tall screen never shows the footer mid-page before the content pushes it away (layout shift was 0.13 on
     # Strategies and 0.07 on Evidence at 1280x1300). From 800 to 1019 px the status under Overview's and Backtest's
@@ -1570,7 +1628,7 @@ with sync_playwright() as p:
         for sid, changed in (("champion", 0), ("equal-partial", 2)):
             sg.goto(BASE + "/lab.html#" + sid, wait_until="networkidle"); sg.reload(wait_until="networkidle"); wait(sg, "window.__pageReady === true")
             assert sg.locator("#panel-0 .legs li").count() == 4 and sg.locator("#panel-0 .legs li.chg .badge").count() == changed, f"{sid}: steps"
-            assert sg.evaluate("document.querySelector('.legs').getBoundingClientRect().top < document.querySelector('#panel-0 .prose').getBoundingClientRect().top"), "plain words come before the exact rules"
+            assert sg.evaluate("!!(document.querySelector('.legs').compareDocumentPosition(document.querySelector('#panel-0 .prose')) & Node.DOCUMENT_POSITION_FOLLOWING)"), "plain words come before the exact rules"
             assert sg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{sid} scrolls sideways at {w}px"
             if w != 320: sg.locator("#panel-0").screenshot(path=f"{OUT}/steps_{sid}_{w}.png")
         sg.evaluate("location.hash = '#spy'"); wait(sg, "document.querySelector('#detail h2').textContent === 'SPY'")

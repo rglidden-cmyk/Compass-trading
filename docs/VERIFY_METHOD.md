@@ -21,17 +21,25 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    (1,000 sampled splits, seeded).
 3. **Data and look-ahead flags** (`dataFlags`):
    - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
-     active periods are gains; gains matching the instrument's same-day direction over 75% of the time, including
+     active periods are gains (in monthly data only if the share is also over 90%, or more than 5 points above what
+     the record's own average and swings would give); gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
      benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
-     the file (more than 1% of weeks or months, or more than 10% of Monday-to-Friday days in daily data).
+     the file (more than 1% of weeks or months; in daily data, see below).
    - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
      more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.
    - Rows deleted outright are counted from the calendar. Weekly and monthly data have no holidays, so every gap counts.
-     Daily data has holidays, so only a large share counts: **deleting fewer than about 6% of single days (on a US calendar) is not
-     detected.** Weeks that run Sunday to Thursday, and balance columns, are not checked.
+     Daily data has holidays, so two things can tell:
+     - more than 10% of Monday-to-Friday days have no row; or
+     - more than 5% have no row and are **not explained by holidays, and the losses stop short**. From 3% to 5% this is
+       only a warning, because an honest stop-loss on a market with moving holidays can look the same. Explained means a closure of three or more weekdays in a row, or a date (or weekday of the
+       month, such as the second Monday) that is also absent in at least 60% of the other years. Losses stop short when
+       the worst period reaches under 1.5 times as far below the middle period as the 1-in-20 bad one, while the best
+       gain reaches further on its side (needs 400 active periods; a stop-loss that fills at one exact level is not
+       counted).
+   - Weeks that run Sunday to Thursday, and balance columns, are not checked.
 4. **Skill score** (0–100):
    `40·DSR + 20·clip(OOS Sharpe/1, 0, 1) + 15·(share of complete years beating the benchmark; 7.5 if under 3)
    + 15·(1 − PBO; 7.5 without variants) + 10·clip(years/min backtest years, 0, 1) − 15 per critical flag
@@ -64,9 +72,21 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - **Honest strategies called "Likely overfit":** the fall-after-the-holdout rule does this to 7–17% of simulated
   records with a true Sharpe of 0.5 to 2 (normal daily returns, 3 and 7 years, 300 each), because a Sharpe measured
   over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
-- **Honest monthly strategies called "Data problem":** the win-rate limits were set for daily data. With a true Sharpe
-  of 2 over 7 years of months, 8% are flagged as look-ahead; at 2.5, 24%; at 1.5, about 1%.
-- **Deleted days:** noise with its worst 5% of days deleted still reads "Verified" in about 6 cases of 10.
+- **Honest monthly strategies called "Data problem":** under the plain 80% limit, simulated records of 3 to 10 years
+  with a true Sharpe of 2.5 were flagged as look-ahead 15% of the time (11% at Sharpe 2 with fat tails). Asking the
+  share to also exceed what the record's average and swings explain brings that to 2% and 6%. Simulated records that
+  peek at the month's direction 50–100% of the time are caught about as often as before (within 2 points).
+- **Falls after the holdout:** ratio rules, "beyond chance" rules and fixed floors were compared over their whole range.
+  Each one that flags fewer honest records also catches fewer lucky picks. Requiring the earlier Sharpe to be clearly
+  above zero for its length does better on average (7.6% honest and 51% caught, against 8.9% and 47%), but only by
+  moving catches from 3-year records to 7-year ones, so the rule is unchanged.
+- **Deleted days:** simulated noise with its worst days deleted (US-like calendar, 150 records per case). With 5% deleted,
+  97% are a data problem at 3, 5 and 8 years; with 6%, 99% or more. With 4% deleted only 10–71% are, and most of the rest
+  get the warning. **Deleting fewer than about 3% of days is not detected.** Records with fewer than 400 active days are not
+  checked for losses that stop short.
+- **Why 5% and not lower:** an honest stop-loss that fills with slippage, on a simulated calendar with 11 holidays a year
+  that move, was called a data problem in 100% of records at a 3% limit, 65–85% at 4%, 15–41% at 4.5% and 0–1% at 5%. Those
+  records get the warning instead. On a US-like calendar none was flagged at any of these limits.
 
 ## The Python client
 `clients/python` applies the same flags, score, verdict order and next steps, with the same seeded bootstrap. It does not

@@ -222,6 +222,8 @@ with sync_playwright() as p:
     cp = cx.new_page(); cp.goto(BASE + "/screen.html", wait_until="networkidle"); wait(cp, "window.__verifyReady === true")
     cp.click("text=Steady edge"); cp.wait_for_selector("#result1 [data-act=badge]", timeout=30000)
     # Phone: every report table ends inside the report, so no number is cut off at the right edge.
+    for btn in cp.query_selector_all("#result1 .rfold"):
+        btn.click()
     wide = cp.evaluate("""(() => { const R = document.querySelector('#result1').getBoundingClientRect().right;
       return [...document.querySelectorAll('#result1 table')].filter((t) => t.getBoundingClientRect().right > R + 1).map((t) => (t.className || t.parentElement.className || 'table') + ' ends at ' + Math.round(t.getBoundingClientRect().right) + ' > ' + Math.round(R)); })()""")
     assert not wide, f"report tables run off a phone screen: {wide}"
@@ -289,6 +291,41 @@ with sync_playwright() as p:
     q.evaluate(f"([t, on]) => ({paste})(t, on)", ["a\nb", "#mTrials"]); assert not q.is_visible("#pasteBox"), "pasting into a field stays in the field"
     q.evaluate(f"([t, on]) => ({paste})(t, on)", ["\n".join(cells), "body"]); wait(q, "!document.getElementById('pasteBox').hidden && !document.getElementById('pasteGo').disabled")
     px.close()
+
+    # Phone: the answer and what to do come first, long tables wait behind a button, and printing has them all.
+    fx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce"); f = fx.new_page(); f.on("pageerror", lambda e: errors.append(str(e)))
+    f.goto(BASE + "/screen.html", wait_until="networkidle"); wait(f, "window.__verifyReady === true")
+    f.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": csv.encode()}]); wait(f, "!!document.querySelector('#result1 .growth')")
+    order = f.evaluate("['.verdict', '.why', '.growth', '.tries'].map((s) => document.querySelector('#result1 ' + s).getBoundingClientRect().top)")
+    assert order == sorted(order), f"verdict, why and next, chart, tries: {order}"
+    tables = "[...document.querySelectorAll('#result1 :is(.cols:not(.why), .pairs, .challenge)')].map((e) => !!e.offsetParent)"
+    assert f.evaluate(tables) == [False] * 3 and f.locator("#result1 .rfold").count() == 3, f.evaluate(tables)
+    assert "Tap or slide" in f.inner_text("#result1 .g-read")
+    f.emulate_media(media="print"); assert f.evaluate(tables) == [True] * 3 and not f.is_visible("#result1 .rfold"), "print keeps everything"; f.emulate_media(media="screen")
+    f.click("#result1 [data-rfold=numbers]")
+    assert f.evaluate(tables) == [True, False, False] and f.get_attribute("#result1 [data-rfold=numbers]", "aria-expanded") == "true"
+    # A setting changed far from the report says what happened, leads there, and goes once the report has been seen.
+    f.click("#result1 .next [data-field=mTrials]"); f.fill("#mTrials", "30"); f.press("#mTrials", "Tab")
+    wait(f, "!document.getElementById('repJump').hidden && /score \\d+ . \\d+/.test(document.getElementById('repJump').textContent)")
+    assert f.evaluate(tables)[0], "an opened section stays open when the report is redrawn"
+    f.click("#repJump"); wait(f, "document.getElementById('repJump').hidden && document.activeElement.matches('#result1 .verdict')")
+    # A file that can't be checked offers a way on.
+    f.set_input_files("#file1", files=[{"name": "bad.csv", "mimeType": "text/csv", "buffer": b"name,value\nfoo,1\nbar,2\n"}]); wait(f, "!!document.querySelector('#result1 .rep-help')")
+    f.click("#result1 [data-act=paste]"); assert f.is_visible("#pasteBox")
+    # Live results can be pasted, one day at a time, and are shown back before they are chained.
+    f.click(".samples [data-sample=honest]"); wait(f, "document.querySelector('#result1 .verdict')?.textContent.includes('Steady edge')"); f.click("#result1 [data-act=register]")
+    assert "Nothing added yet" in f.inner_text("#trackList")
+    f.click("#trackList [data-tpaste]"); f.fill("#trackList textarea", "not a date 5"); f.click("#trackList [data-tread]")
+    assert f.is_visible("#trackList .trackpaste .paste-read") and not f.query_selector(".trackask")
+    f.fill("#trackList textarea", "2099-01-05\t0.4%"); f.click("#trackList [data-tread]")
+    said = f.inner_text(".trackask"); assert "1 period, 5 Jan 2099" in said and "+0.40%" in said and "column names" not in said, said
+    f.click("[data-tadd]")
+    rows = f.evaluate("Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0].rows.map((r) => [r.date, r.r])")
+    assert rows == [["2099-01-05", 0.004]], rows
+    f.click("#trackList [data-tpaste]"); f.fill("#trackList textarea", "2099-01-05 0.4%"); f.click("#trackList [data-tread]")
+    assert "Nothing new to add" in f.inner_text(".trackask") and not f.query_selector("[data-tadd]")
+    assert f.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    fx.close()
 
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})
