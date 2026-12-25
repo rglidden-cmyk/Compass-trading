@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### One look everywhere
+
+- **New picture for shared links:** posting the Compass link now shows the lit sea and its lucky line, marked SIMULATED, in place of the old black card.
+- **Privacy, Terms, shared reports and the "page not found" page** wear the front page's deep sea colours.
+
 ### A bolder look
 
 - **New colours:** deep sea blue in place of plain black, amber for luck, and green or red for the answer.

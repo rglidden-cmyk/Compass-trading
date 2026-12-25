@@ -1510,7 +1510,7 @@ body.mx .nav a:nth-child(1), body.mx .nav a:nth-child(3) { display: none; }
 .page-head h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--ink); letter-spacing: -.02em; }
 
 /* 404: off the chart */
-.nf { min-height: 100svh; display: grid; place-items: center; background: radial-gradient(60% 60% at 50% 40%, rgba(34,100,158,.22), transparent 70%), #000; }
+.nf { min-height: 100svh; display: grid; place-items: center; background: radial-gradient(60% 60% at 50% 40%, rgba(34,100,158,.22), transparent 70%), #040B1A; }
 .nf-in { width: min(680px, 92vw); padding: 48px 0; text-align: center; }
 .nf-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-size: 1.125rem; font-weight: 500; margin-bottom: 36px; }
 .nf-brand svg { width: 28px; height: 28px; }
@@ -2955,7 +2955,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one #main > section > p { margin: 0; color: var(--text2); }
 .one .one-sub { margin: var(--s4) 0 0; color: var(--text2); font-size: 1.25rem; line-height: 1.45; max-width: 34ch; text-wrap: pretty; }
 /* The front page's own colours: deep water, a lamp for luck, and the usual green and red for the answer. */
-@media screen { .one { --bg: #040B1A; --bg2: #081428; --surface: #0A1830; --raised: #0D1D38; --raised2: #12264A; --line: rgba(140,185,255,.14); --line2: rgba(140,185,255,.24); --text2: #C6D3EA; --muted: #94A6C6; --lamp: #FFC46B; background: var(--bg); } }
+@media screen { :is(.one, .plain) { --bg: #040B1A; --bg2: #081428; --surface: #0A1830; --raised: #0D1D38; --raised2: #12264A; --line: rgba(140,185,255,.14); --line2: rgba(140,185,255,.24); --text2: #C6D3EA; --muted: #94A6C6; --lamp: #FFC46B; background: var(--bg); } }
 /* The headline and the tool, and beside them 40 strategies as a stretch of open water (ui/fan.js). */
 .one #main { overflow-x: clip; }
 .one-top { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--s7); min-height: 600px; }
@@ -3126,3 +3126,5 @@ html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
   .print-report #result1 .small-note { max-width: none; font-size: 11.5px; line-height: 1.4; }
   .print-report #result1 > * { margin-top: var(--s4); }
 }
+/* The page for a wrong address, in the front page’s water. */
+body.mx.nf { background: #040B1A; }

@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (one look everywhere, hourly run)
+
+- The front page changed its colours, but the smaller pages and the picture shown with a shared link still had the black look. All now match, and `test/one-look.test.js` keeps them together.
+- Waiting on the owner: the OK to put the bolder look live.
+
 ## 2026-12-25 (a bolder look)
 
 - The owner said the page looked horrible. Looking again: thin grey lines on flat black, small type in the report, and the verdict, the moment that matters, was one of the smallest things on it.
