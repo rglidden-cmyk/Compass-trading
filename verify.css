@@ -2526,6 +2526,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
    The parts carry table roles (tableRoles in ui/render.js), so a screen reader still reads rows and headings.
    --fit gives each figure the room its heading and its widest value need. */
 .fit-b { container-type: inline-size; }
+#main #ideasTable td { white-space: normal; }
+@container (max-width: 860px) { #main #ideasTable td:first-child { min-width: 0 !important; } #main #ideasTable :is(th, td) { padding-inline: 8px; } #main #ideasTable th { white-space: normal; } }
 .fit { --fit: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); }
 #ccTable { --fit: minmax(0, .8fr) minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, .65fr); }
 #scTable { --fit: minmax(0, .9fr) minmax(0, .85fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1.1fr); }
@@ -2549,6 +2551,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   #main .fit-6 :is(.n, .mono) { font-size: var(--fs-sm); letter-spacing: 0; }
   #main .fit-6 thead th { font: 500 var(--fs-xs) / 1.25 var(--sans); letter-spacing: 0; text-transform: none; align-self: start; }
   #main .fit-6 tr > :first-child { grid-column: 1 / -1; }
+  #main #ideasTable tr > :last-child { grid-column: 1 / -1; }
   /* The verdict shares the first line with the name. */
   #main #ccTable tr > :first-child { grid-area: 1 / 1 / 2 / span 3; }
   #main #ccTable tr > :last-child { grid-area: 1 / 4 / 2 / -1; justify-self: end; text-align: right; }

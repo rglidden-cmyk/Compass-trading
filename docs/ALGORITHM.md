@@ -8,7 +8,7 @@ changed. It describes the code as it is. If the two ever disagree, the code is r
 | **What it is** | A long-only, diversified trend-following portfolio of 25 ETFs, rebalanced monthly |
 | **Champion** | Frozen on 2026-12-03 (configuration `46704d55`, recorded in [`research/holdouts.json`](../research/holdouts.json)) |
 | **Code** | [`quant.js`](../quant.js) and [`quant31.js`](../quant31.js) (signals per fund), [`portfolio-trend.js`](../portfolio-trend.js) (the portfolio) |
-| **Versions tracked** | 24 books in the forward paper record: the champion, 18 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
+| **Versions tracked** | 25 books in the forward paper record: the champion, 19 challengers, 1 ablation, 2 variants and 2 benchmarks ([list](#every-version-in-the-paper-record)) |
 | **How it changes** | Never by editing the champion. New ideas are new books, judged on days nobody has seen ([RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md)) |
 | **Status** | Research and paper trading only. It places no orders and is not investment advice |
 
@@ -211,6 +211,7 @@ from then on.
 | `partial-trade` | Challenger | Each rebalance trades half of the gap to the targets; exits still close in full (Gârleanu & Pedersen 2013; [A-004](research/EXPERIMENTS.md#a-004--turnover-control-trade-half-of-the-gap-at-each-rebalance)) | 2026-12-10 |
 | `equal-rules` | Challenger | Inside each fund, the same share for every rule instead of weights fitted each month (DeMiguel, Garlappi & Uppal 2009; [A-005](research/EXPERIMENTS.md#a-005--rule-weights-the-same-share-for-every-rule-instead-of-weights-fitted-each-month)) | 2026-12-10 |
 | `equal-partial` | Challenger | Both of the two above: equal rule weights inside each fund, and half of each gap traded at each rebalance ([A-006](research/EXPERIMENTS.md#a-006--both-fixes-together-equal-rule-weights-with-half-way-trading)) | 2026-12-13 |
+| `dd-brake` | Challenger | Cuts the whole book, down to half size, between a 10% and a 20% fall from its own one-year high ([A-009](research/EXPERIMENTS.md#a-009--brake-on-the-books-own-drawdown)) | 2026-12-25 |
 | `60-40` | Benchmark | 60% SPY, 40% IEF, rebalanced daily | Early |
 | `spy` | Benchmark | 100% SPY | Early |
 

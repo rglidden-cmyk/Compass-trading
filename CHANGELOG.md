@@ -248,6 +248,14 @@ Notable changes, newest first.
 - **Python client:** local reports now give the same verdict, score, flags and next steps as the site, and a blank benchmark
   value is no longer read as 0%.
 
+### Quantum and physics ideas, tested on the algorithm
+
+- **Tested:** six ideas on 28 training years, each with its rule fixed beforehand. Two come from quantum and physics
+  research: eigenrisk parity and quantum-style fund selection. Neither beat the best version so far, and both were dropped.
+- **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
+  booking day. It made almost no difference on the training years. The champion is unchanged.
+- **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
+
 ### Algorithm studies and the paper record
 
 - **Fixed before any real-data run:** two waiting challenger options did not do what their registration says. The drawdown brake

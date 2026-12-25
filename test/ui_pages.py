@@ -209,7 +209,7 @@ with sync_playwright() as p:
               wide: t.some((x) => x.scrollWidth > x.closest('.tablewrap').clientWidth + 1), side: document.documentElement.scrollWidth - innerWidth }; }""")
             assert o["named"] and not o["wide"] and o["side"] <= 0, f"settings of {vid} at {w}px: {o}"
             assert "{" not in o["text"] and "volTarget" not in o["text"], f"{vid} shows code: {o['text'][:200]}"
-            assert vid in ("champion", "60-40", "spy") or (o["chg"] >= 1 and o["chg"] + o["same"] == 20), f"{vid}: {o['chg']} changed, {o['same']} the same"
+            assert vid in ("champion", "60-40", "spy") or (o["chg"] >= 1 and o["chg"] + o["same"] == 21), f"{vid}: {o['chg']} changed, {o['same']} the same"
     sp.close()
     # Backtest runs a version the way it is defined: idle cash earns T-bills for every version that says so, not just one.
     bp = b.new_page()
@@ -237,6 +237,10 @@ with sync_playwright() as p:
     checks = page.eval_on_selector_all("#health .hchecks li h4", "hs => hs.map(h => h.textContent)")
     assert checks == ["Within its limits", "Day-to-day swings", "Fall from its high"], f"health checks: {checks}"
     assert page.query_selector("#evToc a[data-id=shortcuts]"), "the section bar should link to the shortcuts test"
+    # New ideas (A-007 to A-012): each one listed with its outcome, and only the registered one is kept.
+    ideas = page.evaluate("[...document.querySelectorAll('#ideasTable tbody tr')].map((r) => [r.querySelector('b').textContent, r.lastElementChild.textContent.trim()])")
+    assert len(ideas) == 6 and [i for i, o in ideas if o == "Kept for testing"] == ["Loss brake"], f"new ideas: {ideas}"
+    assert page.query_selector("#evToc a[data-id=ideas]"), "the section bar should link to the new ideas"
 
     # Backtest without market data: says up front that a run uses SIMULATED prices made in the browser (so it works
     # on a deployment with no data service), and reports in- and out-of-sample separately.

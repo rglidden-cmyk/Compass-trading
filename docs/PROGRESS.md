@@ -21,6 +21,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - 12 of those 15 homepages opened. The strong ones share one memorable picture, one solid button and a wide grid. Ours had none of the three, so it got them, without a new section.
 - Not copied: gradient headlines, logo strips, cream-and-serif looks, and performance claims.
 
+## 2026-12-25 (night): quantum research, A-007 to A-012
+
+- The owner asked for the quantum trading research to be studied, the algorithm improved and the result put in the app.
+- A-007 to A-009 ran for the first time (a Tiingo key was available). `dd-brake` registered; the other two dropped.
+- A-010 to A-012 pre-registered (commit `d078c02`), run once, all dropped. Tries: 12.
+- App: `dd-brake` in the catalog, "New ideas" on Evidence. New engine options are off by default; every pin is unchanged.
+- **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
+  GitHub secrets. No challenger can be judged until the owner replaces the two keys.
+
 ## 2026-12-25 (plainer report): the owner said "go" after the three-part page
 
 - **Why did the report feel heavier than the page?** It kept the old dashboard's boxes, and treated an example like the visitor's

@@ -76,6 +76,9 @@ function corrMatrix(R, ids, from, to) {
  *                        fund, so quiet funds trade on smaller gaps and volatile ones on bigger. A-008.
  *   ddBrake (false):     scale the whole target book by 1 at or above a 10% drawdown from its own 252-day high,
  *                        down linearly to 0.5 at a 20% drawdown, and back up as the book recovers. A-009.
+ *   weighting 'eigen':   size the funds by eigenrisk parity instead of clusters (eigenRoot). A-010.
+ *   select 'qubo':       hold only half of the live funds, picked by the binary problem quantum annealers are given
+ *                        (quboSelect), solved here on an ordinary computer. A-011.
  */
 const MODEL_CACHE = new WeakMap();
 
@@ -181,8 +184,9 @@ export function trendPortfolio(series, opt = {}) {
         if (!inst || t - lastFit >= YEAR) {
           const M = corrMatrix(R, live, Math.max(1, t - p.window + 1), t);
           const S = shrinkCorr(R, live, Math.max(1, t - p.window + 1), t, M).M; // steadier IDM
-          let wi;
-          if (p.weighting === 'erc') wi = ercWeights(S); // equal risk contribution (option)
+          let wi, root = null;
+          if (p.weighting === 'eigen') { root = eigenRoot(M, Math.min(p.window, t)); wi = new Array(live.length).fill(1 / live.length); }
+          else if (p.weighting === 'erc') wi = ercWeights(S); // equal risk contribution (option)
           else {
             const cl = (p.clusterFix ? clusterRulesFull : clusterRules)(M.map((row) => row.map((x) => Math.max(0, x))), 0.7);
             wi = new Array(live.length).fill(0);
@@ -190,7 +194,7 @@ export function trendPortfolio(series, opt = {}) {
           }
           let q = 0;
           for (let i = 0; i < live.length; i++) for (let j = 0; j < live.length; j++) q += wi[i] * wi[j] * Math.max(0, S[i][j]);
-          inst = { ids: live, w: Object.fromEntries(live.map((id, k) => [id, wi[k]])), idm: q > 0 ? Math.min(2.5, 1 / Math.sqrt(q)) : 1 };
+          inst = { ids: live, w: Object.fromEntries(live.map((id, k) => [id, wi[k]])), idm: q > 0 ? Math.min(2.5, 1 / Math.sqrt(q)) : 1, root, corr: S };
           lastFit = t;
         }
         // Cross-sectional momentum tilt (Asness, Moskowitz & Pedersen 2013): rank live assets by their 12-month return
@@ -209,12 +213,27 @@ export function trendPortfolio(series, opt = {}) {
         }
         const want = {};
         let gross = 0;
+        // The blended trend forecast in units of its average strength (−2 to 2); 0 for a fund without one today.
+        const signal = (id) => { const k = idx[id][t], f = k == null ? null : models[id].combined[k]; return f == null ? 0 : clip(f / 10, -2, 2); };
+        // Eigenrisk parity (option weighting 'eigen', A-010): positions in risk units are C^(−1/2) × signals. Divided by
+        // √n, average signals everywhere give the whole book its volatility target. Long only: a fund that is not in an
+        // up-trend of its own is never held, whatever the rotation says.
+        const risk = inst.root ? Object.fromEntries(inst.ids.map((id, i) => [id, inst.ids.reduce((a, o, j) => a + inst.root[i][j] * signal(o), 0) / Math.sqrt(inst.ids.length)])) : null;
         for (const id of ids) {
           const tg = target(id, t), wi = inst.w[id];
           const rm = RS && tg > 0 ? (regimeState(id, t) == null ? 1 : regimeM[regimeState(id, t)]) : 1;
           const cs = carryAt && tg > 0 && carryAt[id]?.[t] != null && carryAt[id][t] < 0 ? (p.carryShrink ?? 0.5) : 1;
           want[id] = tg == null || wi == null ? 0 : clip(wi * inst.idm * tg * (p.volTarget / p.assetVolTarget) * (tilt[id] ?? 1) * cs * rm, 0, p.maxAsset);
+          if (risk && want[id] > 0) { const v = models[id].vol[idx[id][t]]; want[id] = v > 0 ? clip((p.volTarget * risk[id]) / v, 0, p.maxAsset) : 0; }
           gross += want[id];
+        }
+        // Fund selection as a quadratic binary problem (option select 'qubo', A-011): at most half of the live funds.
+        if (p.select === 'qubo') {
+          const up = inst.ids.map((id, i) => [id, i]).filter(([id]) => want[id] > 0), most = Math.max(1, Math.round(inst.ids.length / 2));
+          if (up.length > most) {
+            const x = quboSelect(up.map(([id]) => signal(id)), up.map(([, i]) => up.map(([, j]) => inst.corr[i][j])), most);
+            up.forEach(([id], i) => { if (!x[i]) { gross -= want[id]; want[id] = 0; } });
+          }
         }
         let scale = gross > p.maxGross ? p.maxGross / gross : 1;
         // Risk overlay. Per-asset vol targets misjudge portfolio risk: they understate it when assets start moving
@@ -379,6 +398,67 @@ export function ercWeights(C, iters = 200) {
   }
   const s = w.reduce((x, y) => x + y, 0);
   return w.map((x) => x / s);
+}
+
+/** Eigenvalues and eigenvectors (columns of V) of a symmetric matrix, by cyclic Jacobi rotations. */
+export function eigenSym(A) {
+  const n = A.length, a = A.map((r) => [...r]), V = A.map((_, i) => A.map((__, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] ** 2;
+    if (off < 1e-22) break;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (Math.abs(a[i][j]) < 1e-15) continue;
+      const th = (a[j][j] - a[i][i]) / (2 * a[i][j]), tn = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(tn * tn + 1), s = tn * c;
+      for (let k = 0; k < n; k++) { const x = a[k][i], y = a[k][j]; a[k][i] = c * x - s * y; a[k][j] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = a[i][k], y = a[j][k]; a[i][k] = c * x - s * y; a[j][k] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = V[k][i], y = V[k][j]; V[k][i] = c * x - s * y; V[k][j] = s * x + c * y; }
+    }
+  }
+  return { values: a.map((r, i) => r[i]), V };
+}
+
+/**
+ * C^(−1/2) of a cleaned correlation matrix, for eigenrisk ("agnostic risk") parity (Benichou, Lempérière, Sérié,
+ * Kockelkoren, Seager, Bouchaud & Potters 2017): every principal component of the market gets the same risk.
+ * Cleaning is eigenvalue clipping (Laloux, Cizeau, Bouchaud & Potters 1999): eigenvalues under the largest one that
+ * pure noise gives with n series of `obs` days, (1 + √(n/obs))², are replaced by their average, which keeps the total.
+ */
+export function eigenRoot(M, obs) {
+  const n = M.length, build = ({ V }, f) => M.map((_, i) => M.map((__, j) => { let x = 0; for (let k = 0; k < n; k++) x += V[i][k] * f[k] * V[j][k]; return x; }));
+  const e = eigenSym(M), edge = (1 + Math.sqrt(n / obs)) ** 2;
+  const noise = e.values.filter((v) => v < edge), avg = noise.length ? noise.reduce((a, b) => a + b, 0) / noise.length : 0;
+  const C = build(e, e.values.map((v) => (v < edge ? avg : v)));
+  const D = C.map((row, i) => row.map((x, j) => x / Math.sqrt(C[i][i] * C[j][j]))); // ones on the diagonal again
+  const d = eigenSym(D);
+  return build(d, d.values.map((v) => 1 / Math.sqrt(Math.max(1e-6, v))));
+}
+
+/**
+ * Pick exactly B of n funds: minimise xᵀCx / v̄ − sᵀx / s̄ over x ∈ {0,1}ⁿ, the mean-variance problem in the binary
+ * quadratic form (QUBO) given to quantum annealers and QAOA. v̄ and s̄ are the average risk and average signal of all
+ * portfolios of B funds, so the two terms weigh the same and nothing is tuned. Solved by swapping one fund at a time
+ * from every single-fund start until no swap helps (steepest descent). Deterministic.
+ */
+export function quboSelect(s, C, B) {
+  const n = s.length; if (B >= n) return new Array(n).fill(1);
+  let off = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) off += C[i][j];
+  const vBar = Math.max(1e-9, B + (B * (B - 1) * off) / (n * (n - 1))), sBar = Math.max(1e-9, (B * s.reduce((a, b) => a + b, 0)) / n);
+  const cost = (i, load) => (C[i][i] + 2 * load[i]) / vBar - s[i] / sBar; // of adding fund i to a set with this load
+  let best = null, bestE = Infinity;
+  for (let first = 0; first < n; first++) {
+    const x = new Array(n).fill(0), load = new Array(n).fill(0); let E = 0;
+    const flip = (i, on) => { x[i] = on; for (let j = 0; j < n; j++) if (j !== i) load[j] += (on ? 1 : -1) * C[i][j]; };
+    E += cost(first, load); flip(first, 1);
+    for (let m = 1; m < B; m++) { let pick = -1, c = Infinity; for (let i = 0; i < n; i++) if (!x[i]) { const y = cost(i, load); if (y < c) { c = y; pick = i; } } E += c; flip(pick, 1); }
+    for (;;) {
+      let gain = -1e-12, out = -1, inn = -1;
+      for (let i = 0; i < n; i++) if (x[i]) for (let j = 0; j < n; j++) if (!x[j]) { const d = cost(j, load) - (2 * C[i][j]) / vBar - cost(i, load); if (d < gain) { gain = d; out = i; inn = j; } }
+      if (out < 0) break;
+      flip(out, 0); flip(inn, 1); E += gain;
+    }
+    if (E < bestE - 1e-12) { bestE = E; best = x; }
+  }
+  return best;
 }
 
 /** Historical expected shortfall (average loss beyond the `level` quantile) of the planned book over the last L days. */

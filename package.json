@@ -28,7 +28,8 @@
     "turnover": "node scripts/turnover.mjs",
     "rule-weights": "node scripts/rule-weights.mjs",
     "stack": "node scripts/stack.mjs",
-    "challengers": "node scripts/challengers.mjs"
+    "challengers": "node scripts/challengers.mjs",
+    "quantum": "node scripts/quantum.mjs"
   },
   "engines": {
     "node": ">=22"

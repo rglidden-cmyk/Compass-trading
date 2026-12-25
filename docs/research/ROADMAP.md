@@ -23,7 +23,15 @@ far is in [EXPERIMENTS.md](EXPERIMENTS.md).
 | Turnover control: trade half of the gap at each rebalance | Gârleanu & Pedersen (2013): with trading costs, move only part of the way to the target. A-004: 38% less turnover, Sharpe 0.57 against 0.53 over 21 calendars (training era) | Challenger `partial-trade` |
 | Equal rule weights inside each fund | DeMiguel, Garlappi & Uppal (2009): fitted weights rarely beat an equal split out of sample. A-005: the monthly fit moved a fifth of the weight each month; equal shares gave Sharpe 0.60 against 0.53 over 21 calendars, 16% less turnover (training era) | Challenger `equal-rules` |
 | Both turnover fixes together | Carver (2015) pairs fixed forecast weights with partial trading toward each new position. A-006: equal rule weights and half-way trading together gave Sharpe 0.63, above either alone (0.60, 0.57) and the champion's 0.53 over 21 calendars, with half the champion's turnover (training era; the third look at these years) | Challenger `equal-partial` |
+| Loss brake | A-009: almost no effect on the training era (worst drawdown 17.4% against 17.6%), but it met its fixed rule | Challenger `dd-brake` |
 | Quarterly retrain | All data to date, 16 candidates | Automatic, as new challengers |
+
+## Tried and dropped (A-007, A-008, A-010 to A-012)
+
+Fixed clustering (no effect), a volatility-scaled buffer (better Sharpe, but it failed its own turnover rule), eigenrisk
+parity, quantum-style fund selection, and an overlay that only cuts. Results and reasons are in
+[EXPERIMENTS.md](EXPERIMENTS.md). Two could be worth a fresh pre-registration, each a new try: the volatility-scaled buffer
+judged on Sharpe, and the cut-only overlay with T-bill cash on both sides.
 
 ## What the training-era studies changed (A-001, A-002)
 
