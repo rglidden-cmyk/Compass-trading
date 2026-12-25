@@ -209,9 +209,10 @@ function challengeHtml(c, sizes) {
     <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
     <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
     <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div>
-    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.</p>` : ''}</div>`;
+    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
 }
 function bestSize(sizes) {
+  if (!sizes.some((z) => z.pass >= 0.005)) return null; // none passes: there is no best
   const ok = sizes.filter((z) => z.breach < 0.15);
   return (ok.length ? ok : sizes).reduce((a, b) => (b.pass > a.pass ? b : a));
 }
@@ -220,11 +221,19 @@ function gauge(score, tone) {
   const color = `var(--${tone === 'good' ? 'good' : tone === 'ok' ? 'ok' : tone === 'bad' ? 'bad' : 'neutral'})`;
   return `<svg class="gauge" viewBox="0 0 112 112" role="img" aria-label="Skill score ${score} out of 100"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle class="g-arc" cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" data-c="${c.toFixed(1)}" transform="rotate(-90 56 56)"/><text class="g-num" x="56" y="62" text-anchor="middle" font-size="26" font-weight="600" aria-hidden="true">${score}</text><text x="56" y="80" text-anchor="middle" class="g-cap">skill score</text></svg>`;
 }
+// On the one-page site a report opens on the answer: the verdict, why, what to do and the chart. Every other part waits
+// behind a button that says what is in it (part), and is always there in print. The older pages show it all.
+const ONE = document.body.classList.contains('one');
+const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
+const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
 function reportHtml(rep) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
   }
   const s = rep.stats, m = rep.meta;
+  const details = `${m.returns} ${esc(m.frequency)} returns · ${m.trials} version${m.trials === 1 ? '' : 's'} tried · holdout from ${esc(m.holdoutStart)}${m.holdoutDeclared ? '' : ' (not declared)'}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
+  const track = '<button type="button" data-act="register" class="primary">Track this strategy forward</button>';
+  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
   const parts = [['Deflated Sharpe (luck-adjusted confidence)', rep.score.parts.dsr, 40], ['Out-of-sample Sharpe', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfit (1 − PBO)', rep.score.parts.pbo, 15], ['Enough data for this claim', rep.score.parts.length, 10]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
@@ -233,17 +242,17 @@ function reportHtml(rep) {
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
       ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : s.haircut && s.reportedSharpe > 0 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
-      <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)} · ${m.returns} ${esc(m.frequency)} returns · ${m.trials} version${m.trials === 1 ? '' : 's'} tried · holdout from ${esc(m.holdoutStart)}${m.holdoutDeclared ? '' : ' (not declared)'}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code></p>
+      <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols why">
-    ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
+    ${ONE ? '' : tradenote}
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${stepsHtml(rep)}
   </div>
-  ${s.trades ? tradesHtml(s.trades) : ''}
-  ${s.tries && rep.verdict.key !== 'data' ? triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' }) : ''}
+  ${s.trades ? tradesHtml(s.trades, ONE ? foldButton('trades', 'Costs, wins and losing streaks') : '') : ''}
+  ${s.tries && rep.verdict.key !== 'data' ? part('tries', triesLabel(s.tries), triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' })) : ''}
   ${foldButton('numbers', 'Key numbers, score and years')}
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
@@ -269,13 +278,15 @@ function reportHtml(rep) {
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>
   ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes)}` : ''}
-  <div class="actions">
+  ${ONE ? part('checked', 'What was checked', `${tradenote}<p class="muted small-note">${details}</p>`) : ''}
+  ${part('save', 'Save or share', `<div class="actions">
     <button type="button" data-act="json">Download JSON</button>
     <button type="button" data-act="md">Download summary (.md)</button>
     <button type="button" data-act="print">Print / save PDF</button>
-    <button type="button" data-act="register" class="primary">Track this strategy forward</button>
+    ${ONE ? '' : track}
     <button type="button" data-act="badge">Get a signed certificate</button>
-  </div>
+  </div>`)}
+  ${ONE ? `<div class="actions">${track}</div>` : ''}
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
 }
 // On a phone the long tables sit behind one button each, so the answer and what to do about it come first. Only the
@@ -291,7 +302,8 @@ function toggleFold(b) {
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
 function stepsHtml(rep) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  return `<div class="next"><h3>What to do next</h3><ol>${rep.steps.map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol></div>`;
+  const items = rep.steps.map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
  * The verdict arrives in order (motion.js; nothing moves under Reduce motion): the report rises in, the score ring fills

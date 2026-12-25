@@ -40,10 +40,22 @@ with sync_playwright() as p:
         assert g.evaluate(SIDE), f"sideways scroll at {w}"
 
         g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": LOG.encode()}])
-        g.wait_for_selector("#result1 .trades"); t = g.inner_text("#result1 .trades")
+        g.wait_for_selector("#result1 .trades")
+        # The report opens on the answer; every other part is one labelled button away, and none is lost.
+        folds = g.evaluate("[...document.querySelectorAll('#result1 .rfold')].map((x) => x.dataset.rfold)")
+        assert folds == ["steps", "trades", "tries", "numbers", "more", "challenge", "checked", "save"], folds
+        assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
+        assert g.locator("#result1 .next li:visible").count() == 3 and g.is_visible("#result1 [data-act=register].primary")
+        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2200 if w < 500 else 1700), f"the closed report is {high}px long at {w}"
+        g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
         for want in ("Each trade kept", "erase the whole profit", "Losing streaks", "does not change the score"): assert want in t, f"{want}: {t}"
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
         assert g.evaluate("(() => { const box = document.querySelector('.trades').getBoundingClientRect(), t = document.querySelector('.trades table'); return t.getBoundingClientRect().right <= box.right && t.scrollWidth <= t.clientWidth + 1; })()"), f"the trades table is cut off at {w}"
+        g.click("#result1 [data-rfold=save]"); assert g.locator("#result1 .rep-part [data-act]:visible").count() == 4, "save, print and share"
+        g.click("#result1 [data-rfold=checked]"); t = g.inner_text("#result1"); assert "Read as a trade log" in t and "report cv-" in t, t
+        g.click("#result1 [data-rfold=steps]"); n = g.evaluate("[...document.querySelectorAll('#result1 .next li')].filter((x) => x.offsetParent).length"); assert n > 4, n
+        g.emulate_media(media="print"); assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => e.offsetParent || !e.textContent.trim())"), "print has every part"; g.emulate_media(media="screen")
+        ch = g.evaluate("document.querySelector('#result1 .challenge').textContent"); assert "Almost no replay passes" in ch and "best balance" not in ch.lower(), "no size is best when none passes"
         g.click("#result1 [data-rfold=more]"); assert g.is_visible("#result1 .pairs")
         g.fill("#tvCost", "1"); assert "Leaves " in g.inner_text(".tv-try output")
         g.fill("#tvCost", "999"); assert "Erases the profit" in g.inner_text(".tv-try output")

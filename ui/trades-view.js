@@ -46,15 +46,16 @@ export function spendRoom(cost, n, total) {
   return left > 0 ? `Leaves ${money(left)} of ${money(total)} (${pc(left / total)}).` : `Erases the profit: a ${money(Math.abs(left))} loss over ${trades(n)}.`;
 }
 
-export function tradesHtml(t) {
+/** `fold` is an optional button: everything after the opening sentence then waits behind it. */
+export function tradesHtml(t, fold = '') {
   return `<section class="trades" aria-label="Your trades"><h3>Your trades</h3>
-    <p class="tv-lead">${lead(t)}</p>
+    <p class="tv-lead">${lead(t)}</p>${fold}${fold ? '<div class="rep-part">' : ''}
     <div class="tv-grid"><div>
       ${t.costs ? `<table><thead><tr><th>Extra cost per trade</th><th class="n">Profit left</th><th class="n">Sharpe</th></tr></thead><tbody>${t.costs.map((c, i) => `<tr><td>${i ? money(c.perTrade) : 'None (as given)'}</td><td class="n">${money(c.profit)}</td><td class="n">${c.sharpe == null ? '—' : c.sharpe.toFixed(2)}</td></tr>`).join('')}</tbody></table>
       <div class="tv-try"><label for="tvCost">Your own cost per trade</label><input id="tvCost" type="number" min="0" step="any" inputmode="decimal" data-n="${t.n}" data-total="${t.total}" /><output for="tvCost" aria-live="polite">Commission and slippage, in and out.</output></div>` : ''}
     </div>${t.bars ? barsHtml(t) : ''}</div>
     <dl class="tv-facts">${facts(t).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    <p class="muted small-note">Amounts are in your file's currency, after any costs it lists. This part does not change the score.</p></section>`;
+    <p class="muted small-note">Amounts are in your file's currency, after any costs it lists. This part does not change the score.</p>${fold ? '</div>' : ''}</section>`;
 }
 export function tradesMarkdown(t) {
   return ['## Your trades', `- ${lead(t).replace(/<[^>]+>/g, '')}`, ...facts(t).map(([k, v]) => `- ${k}: ${v}`)];

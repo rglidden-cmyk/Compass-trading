@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (06:25 checkpoint): the report opens on the answer
+
+- **Why did a minimal page still feel long?** The page was cut to one question, but the answer was not: a trade log gave ten
+  sections. Each had been added on its own and shown in full. Now `part()` in `ui/verify-page.js` puts a section behind a
+  labelled line on the one-page site. **New report sections should use `part()`**, with the finding in the label if it is short.
+- **Looked at:** progressive-disclosure guidance, from search summaries (GOV.UK: do not hide what most users need). So the
+  verdict, warnings, reasons and first steps are never folded.
+- **Defects found by opening everything:** a "Best balance" label with a 0% pass rate, and sticky headings over short tables.
+- The older pages still show every section, and their tests still cover that.
+
 ## 2026-12-25 (05:25 checkpoint): lighter styles, a share image that matches
 
 - **Why was a minimal page heavy?** It loaded all of `verify.css` (271 KB), which mostly styles the older pages. **Why not cut
