@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (11:25 checkpoint): the report asks how many versions were tried
+
+- **Why could a lucky pick be told "It passes the luck check"?** The count was 1 unless someone opened "Add details". The
+  field was there, but nobody is told to look for it before dropping a file, and the reminder sat under "more steps". The
+  steady sample's luck check falls from 100% at 1 try to 92% at 40 and 81% at 200, so the silent default matters.
+- `askTries` in `ui/verify-page.js` asks under the verdict on the one-page site. It never picks an answer, says what was
+  assumed, and is left out for samples and for files that already hold more versions.
+- **Looked at:** search summaries of tools that compute the deflated Sharpe. The R package quantstrat stops when it is not
+  told the number of trials. Asking after the first answer keeps Compass quick without hiding the assumption.
+
 ## 2026-12-25 (10:25 checkpoint): ready sooner, early presses kept
 
 - **Why was the page dead for a second after it appeared?** The browser found the script in three layers, one after another,

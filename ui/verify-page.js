@@ -226,7 +226,16 @@ function gauge(score, tone) {
 const ONE = document.body.classList.contains('one');
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
-function reportHtml(rep) {
+/**
+ * How many versions were tried decides how much luck to allow for, and only the person knows it. Asked here, under the
+ * verdict it changes; the field under “Add details” is easy to miss, and leaving it alone counts as a single try.
+ */
+const TRIES = [[1, 'Only this one'], [10, 'About 10'], [50, 'About 50'], [200, '200 or more']];
+let triesSaid = false; // answered for the file on show
+const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="askT"><b id="askT">How many versions did you try?</b>
+    <p>${n > 1 ? `Judged as the best of ${n.toLocaleString('en-US')}. More tries, more luck to rule out.` : triesSaid ? 'Judged as your only try.' : 'Judged as your only try so far. Count the ones you dropped too.'}</p>
+    <div>${TRIES.map(([v, l]) => `<button type="button" class="chip" data-act="tries" data-n="${v}" aria-pressed="${v === n && (n > 1 || triesSaid)}">${l}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mTrials">Another number</button></div></div>`;
+function reportHtml(rep, { ask = false } = {}) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
   }
@@ -242,15 +251,16 @@ function reportHtml(rep) {
     <div>
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
-      ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : s.haircut && s.reportedSharpe > 0 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
+      ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : s.haircut && s.reportedSharpe > 0 && !ask ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
+  ${ask ? askTries(m.trials) : ''}
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols why">
     ${ONE ? '' : tradenote}
     ${why.length ? `<div><h3>Why</h3><ul class="reasons">${why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    ${stepsHtml(rep)}
+    ${stepsHtml(rep, ask)}
   </div>
   ${s.trades ? tradesHtml(s.trades, ONE ? foldButton('trades', 'Costs, wins and losing streaks') : '') : ''}
   ${s.tries && rep.verdict.key !== 'data' ? part('tries', triesLabel(s.tries), triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' })) : ''}
@@ -301,9 +311,9 @@ function toggleFold(b) {
 }
 /** What to do next, in order (verify.js decides it from the verdict). A step about a field of the form leads to it. */
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
-function stepsHtml(rep) {
+function stepsHtml(rep, ask) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  const items = rep.steps.map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  const items = rep.steps.filter((x) => !(ask && x.id === 'trials')).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
   return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
@@ -475,10 +485,13 @@ async function check(input, meta, source, { stay = false } = {}) {
     let dates = null;
     try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
     last = { input, meta, source, report: rep, returns };
-    out.innerHTML = reportHtml(rep);
+    if (!stay) triesSaid = false;
+    // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
+    const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
+    out.innerHTML = reportHtml(rep, { ask });
     say(!rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
-    if (moved) /* after the chart, so that it lands between the verdict and the chart */ out.querySelector('.verdict').insertAdjacentHTML('afterend', movedHtml(moved));
+    if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.ask-tries') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
     if (input.notes?.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${input.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     if (!rep.ok) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
@@ -936,7 +949,8 @@ async function init() {
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
   // Changing a setting checks the same returns again, in place: no need to choose the file a second time.
-  $('#metaForm').addEventListener('change', () => {
+  $('#metaForm').addEventListener('change', (e) => {
+    if (e.target.id === 'mTrials') triesSaid = true;
     if (!last || !$('#metaForm').checkValidity()) return;
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });
@@ -952,6 +966,12 @@ async function init() {
       const { csv, names } = asPercents(last.input.csv, last.report.meta.frequency === 'daily');
       const said = `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'was' : 'were'} read as percents, as you asked.`;
       return check({ ...last.input, csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
+    }
+    if (a.dataset.act === 'tries') {
+      const at = a.getBoundingClientRect().top, trials = Number(a.dataset.n); triesSaid = true; $('#mTrials').value = trials;
+      return check(last.input, { ...last.meta, trials }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
+        const b = $(`#result1 [data-act=tries][data-n="${trials}"]`); if (b) { scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' }); b.focus({ preventScroll: true }); }
+      });
     }
     if (a.dataset.act === 'pick') return $('#file1').click();
     if (a.dataset.act === 'paste') { if ($('#pasteBox').hidden) $('#paste1').click(); else $('#pasteText').focus(); return $('#pasteBox').scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
