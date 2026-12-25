@@ -299,7 +299,11 @@ with sync_playwright() as p:
     days = [d for d in (dt.date(2024, 1, 2) + dt.timedelta(i) for i in range(500)) if d.weekday() < 5]
     log = head + "\n".join(f'Trades,Data,Order,Stocks,USD,SPY,"{d}, 10:00:00",10,-1,0,O\nTrades,Data,Order,Stocks,USD,SPY,"{d}, 15:00:00",-10,-1,{150 if i % 3 else -180},C' for i, d in enumerate(days))
     g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.set_input_files("#file1", {"name": "statement.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
-    assert f"{len(days)} closing orders" in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read"); b.close()
+    assert f"{len(days)} closing orders" in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read")
+    # Your own file with many things to do shows three, with the rest one press away.
+    csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('martingale').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": csv.encode()}); g.click("#result1 [data-rfold=steps]")
+    assert g.locator("#result1 .next li:visible").count() > 4 and not g.locator("#result1 [data-act=own]").count(), "the later steps are one press away"; b.close()
 
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
@@ -309,7 +313,9 @@ with sync_playwright() as p:
         g.add_init_script("navigator.clipboard.writeText = (t) => %s" % ("Promise.reject(new Error('no'))" if refuse else "{ window.__took = t; return Promise.resolve(); }"))
         g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); g.click("[data-sample=martingale]")
         wait(g, "!!document.querySelector('#result1 [data-act=copy]')", 30000); assert g.is_visible("#result1 [data-act=copy]"), "not folded away"
-        g.click("#result1 [data-rfold=steps]"); assert g.locator("#result1 .next li:visible").count() > 4, "the later steps are one press away"
+        # After an example that failed, the next thing is your own file: no tracking it, no questions about its form fields.
+        assert g.inner_text("#result1 .actions .primary") == "Check your own file" and not g.locator("#result1 .actions [data-act=register], #result1 .next [data-act=field]").count()
+        with g.expect_file_chooser(): g.click("#result1 [data-act=own]")
         g.click("#result1 [data-act=copy]"); wait(g, "!document.getElementById('vtoast').hidden")
         if refuse:
             took = g.input_value("#copyText"); assert g.evaluate("(() => { const t = document.getElementById('copyText'); return document.activeElement === t && t.selectionEnd === t.value.length && t.selectionStart === 0; })()")

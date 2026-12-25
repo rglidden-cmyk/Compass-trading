@@ -2978,6 +2978,15 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 /* The report may use more width than the words around it. */
 .one #result1:not(:empty) { position: relative; left: 50%; translate: -50% 0; width: min(1040px, calc(100vw - 40px)); }
 .one #main > section > .ex-lead { margin-top: var(--s6); }
+/* The report wears the page's own plain look: no boxes, ordinary headings. */
+.one #result1 .verdict { padding: 0 0 var(--s4); border: 0; border-radius: 0; background: none; }
+.one #result1 .vlabel { font-size: 1.75rem; font-weight: 500; letter-spacing: -.025em; }
+.one #result1 :is(.cols, .conditions, .challenge, .costs, .next) h3 { font: 500 1.0625rem/1.3 var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text); }
+.one #result1 .why .reasons { padding: 0; list-style: none; }
+.one #result1 .why .reasons li { padding: 8px 0; border-top: 1px solid var(--line); margin: 0; }
+.one #result1 .why .reasons li:first-child { border-top: 0; padding-top: 0; }
+.one #result1 .growth { padding: 0; border: 0; border-radius: 0; background: none; }
+.one #result1 .growth .g-lbl { font: 400 11px var(--sans); letter-spacing: 0; text-transform: none; }
 .exs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s5); }
 .ex { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text2); font: inherit; font-size: var(--fs-base); line-height: 1.4; text-align: left; cursor: pointer; }
 .ex svg { display: block; width: 100%; height: 84px; margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); }

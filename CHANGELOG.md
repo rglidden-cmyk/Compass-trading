@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A plainer report
+
+- **Changed:** the report looks like the page around it: no boxes, ordinary headings, and fewer technical words up front.
+  The size of the luck correction and its source are under "What was checked".
+- **Changed:** after an example, the main button is "Check your own file". An example no longer asks for its own details, and
+  one that failed is not offered for tracking. For your own file, tracking is no longer the main button when it failed.
+
 ### Broker files read as they are
 
 - **Added:** an Interactive Brokers activity statement (CSV) can be dropped whole. Only closing orders are counted, and their
