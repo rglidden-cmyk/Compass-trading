@@ -340,6 +340,8 @@ These reuse data the settings were chosen on. They are good for finding problems
   backcast and the training era. The holdout lead covers about two years, and the cross-market lead is within noise.
 - **Small differences between versions mean nothing.** The rebalance calendar alone moves the Sharpe by up to 0.17,
   and with it averaged out most versions land within ±0.05 of the champion.
+- **No version looks ahead.** A test changes every price after a decision day and checks that nothing before it moves, for
+  every registered version ([`test/no-lookahead.test.js`](../test/no-lookahead.test.js)). It runs on every push.
 - **The backtests do not lean on their shortcuts.** Real holdings and next-day trading together cost 0.02 Sharpe
   on average (A-003). Higher trading costs would cost more.
 - **Trading less looks like the most promising improvement so far.** Moving half way to each target cut turnover by

@@ -25,6 +25,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
   GitHub secrets. No challenger can be judged until the owner replaces the two keys.
 
+## 2026-12-25 (22:50): every version checked for peeking at the future
+
+- **Result:** none of the registered versions looks ahead, and booking each one day by day matches its backtest.
+- **Why a new test:** nine look-ahead bugs were planted in copies of `portfolio-trend.js`. The older mechanism tests caught two; the pin
+  test would flag any change, but not say that it is a leak. `test/no-lookahead.test.js` catches all nine, and reads its list
+  from `scripts/_books.mjs`, so later versions are covered too.
+- **Lesson:** cut the data ON a decision day. The engine decides every 21 days, so a one-day leak is invisible at any other cut. The first
+  draft of this test missed eight of the nine for that reason.
+
 ## 2026-12-25 (22:23, hourly): a late price is not a flat day
 
 - **How it was found:** the T-bill fund had a "price for today" check and the 25 traded funds did not. The simulated feed with one
