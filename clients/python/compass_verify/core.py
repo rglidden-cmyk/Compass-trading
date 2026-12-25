@@ -1,9 +1,9 @@
 """Local verification: the core of Compass Verify ported to numpy/pandas.
 
-Matches the JavaScript engine (verify.js, stats.js) for: Sharpe, PSR, Deflated Sharpe, PBO (CSCV), data flags,
-minimum backtest length, the skill-score formula, and the verdict order. Differences from the full engine (documented
-in FORMULAS.md): the excess-return confidence interval uses an i.i.d. normal approximation instead of the block
-bootstrap, and White's Reality Check is not included. Use the API for the full report.
+Matches the JavaScript engine (verify.js, stats.js) for: Sharpe, PSR, Deflated Sharpe, PBO (CSCV), the block-bootstrap
+interval (same seeded random numbers), data flags, minimum backtest length, the skill score, the verdict order and the
+next steps. Not included: White's Reality Check, the cost, challenge and drawdown tables, and the trade-log and factor
+inputs. Use the API for the full report.
 """
 from __future__ import annotations
 
@@ -71,9 +71,41 @@ def deflated_sharpe(r: np.ndarray, trials: int = 1) -> float:
 
 
 def min_backtest_years(sr_annual: float, trials: int) -> float:
-    if not trials > 1 or not sr_annual > 0: return 0.0
+    if not sr_annual > 0: return math.inf # no edge: no amount of data makes the claim
+    if not trials > 1: return 0.0
     e = (1 - GAMMA) * _norm_inv(1 - 1 / trials) + GAMMA * _norm_inv(1 - 1 / (trials * math.e))
     return e * e / (sr_annual * sr_annual)
+
+
+def _rng(seed: int):
+    """The seeded generator of stats.js (mulberry32), so samples match the JavaScript engine."""
+    a = seed & 0xFFFFFFFF
+    def rand():
+        nonlocal a
+        a = (a + 0x6D2B79F5) & 0xFFFFFFFF
+        t = ((a ^ (a >> 15)) * (a | 1)) & 0xFFFFFFFF
+        t ^= (t + (((t ^ (t >> 7)) * (t | 61)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        return (t ^ (t >> 14)) / 4294967296
+    return rand
+
+
+def _js_round(x: float) -> int:
+    return int(math.floor(x + 0.5))
+
+
+def _bootstrap_ci(active: np.ndarray, ppy: int, block: int, seed: int = 11, B: int = 400) -> tuple[float, float]:
+    """95% interval for the yearly mean, by the stationary block bootstrap (as blockBootstrap in stats.js)."""
+    n, rand, out = len(active), _rng(seed), []
+    for _ in range(B):
+        idx = [0] * n
+        i = int(rand() * n)
+        for k in range(n):
+            idx[k] = i
+            i = int(rand() * n) if rand() < 1 / block else (i + 1) % n
+        out.append(float(active[idx].sum()) / n * ppy)
+    out.sort()
+    q = lambda p: out[min(B - 1, max(0, _js_round(p * (B - 1))))]
+    return q(0.025), q(0.975)
 
 
 def _sharpe(x: np.ndarray, ppy: int) -> float:
@@ -99,13 +131,14 @@ def pbo(M: np.ndarray, S: int = 16, max_combos: int = 1000, seed: int = 7) -> fl
         n = cnt[idx].sum(); m = sums[idx].sum(0) / n; v = sq[idx].sum(0) / n - m * m
         return np.where(v > 0, m / np.sqrt(np.maximum(v, 1e-300)), 0.0)
     half = S // 2
-    all_c = math.comb(S, half)
-    rng = np.random.default_rng(seed)
-    if all_c <= max_combos: combos = [list(c) for c in combinations(range(S), half)]
+    if math.comb(S, half) <= max_combos: combos = [list(c) for c in combinations(range(S), half)]
     else:
-        seen, combos = set(), []
+        rand, seen, combos = _rng(seed), set(), []
         while len(combos) < max_combos:
-            c = tuple(sorted(rng.choice(S, half, replace=False)))
+            idx = list(range(S))
+            for i in range(S - 1, 0, -1):
+                j = int(rand() * (i + 1)); idx[i], idx[j] = idx[j], idx[i]
+            c = tuple(sorted(idx[:half]))
             if c not in seen: seen.add(c); combos.append(list(c))
     below_count = 0
     for ins in combos:
@@ -117,27 +150,125 @@ def pbo(M: np.ndarray, S: int = 16, max_combos: int = 1000, seed: int = 7) -> fl
 
 
 # ---------- flags, score, verdict (same rules as verify.js) ----------
-def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0) -> list[dict]:
+def _missing_periods(dates: pd.DatetimeIndex, name: str) -> int | None:
+    """Rows that are not in the file at all (missingPeriods in verify.js)."""
+    day = [d.toordinal() for d in dates]
+    if name == "daily":
+        week = [d.weekday() for d in dates] # 0 = Monday, 6 = Sunday
+        if week.count(6) > 0.1 * len(day): return None # a week that runs Sunday to Thursday
+        expected = sum(1 for t in range(day[0], day[-1] + 1) if (t - 1) % 7 < 5)
+        return expected - sum(1 for w in week if w < 5)
+    missing = 0
+    for i in range(1, len(day)):
+        gap = day[i] - day[i - 1]
+        if name == "weekly" and gap > 10: missing += _js_round(gap / 7) - 1
+        if name == "monthly" and gap > 45: missing += (dates[i].year - dates[i - 1].year) * 12 + dates[i].month - dates[i - 1].month - 1
+    return missing
+
+
+def _max_dd_loop(x) -> float:
+    eq = pk = 1.0; worst = 0.0
+    for v in x:
+        eq *= 1 + v
+        if eq > pk: pk = eq
+        elif 1 - eq / pk > worst: worst = 1 - eq / pk
+    return worst
+
+
+def _below_shuffles(r: np.ndarray, obs: float, B: int = 200) -> int:
+    """How many seeded reshuffles of the returns fell no further than the real path (same generator as verify.js)."""
+    a, x, below = 2463534242, r.tolist(), 0
+    for _ in range(B):
+        for i in range(len(x) - 1, 0, -1):
+            a ^= (a << 13) & 0xFFFFFFFF
+            a ^= ((a - 0x100000000 if a & 0x80000000 else a) >> 17) & 0xFFFFFFFF
+            a ^= (a << 5) & 0xFFFFFFFF
+            j = int(a / 4294967296 * (i + 1))
+            x[i], x[j] = x[j], x[i]
+        if _max_dd_loop(x) <= obs: below += 1
+        if below >= 0.01 * B: break # no longer rare: stop early
+    return below
+
+
+def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
-    extreme = int((np.abs(r) > (0.5 if daily else 1.0)).sum())
-    if extreme: flags.append({"id": "extreme", "level": "critical", "text": f"{extreme} period(s) with an extreme return: check units or data errors."})
+    limit = 0.5 if daily else 1.0
+    add = lambda i, level, text: flags.append({"id": i, "level": level, "text": text})
+    extreme = int((np.abs(r) > limit).sum())
+    if extreme: add("extreme", "critical", f"{extreme} period(s) with a return above {limit:.0%}: check units (percent vs decimal) or data errors.")
     s = _sharpe(r, ppy)
-    if s > 4: flags.append({"id": "sharpe-too-high", "level": "critical", "text": f"Full-period Sharpe of {s:.1f} is far above what real daily-bar strategies achieve."})
-    elif s > 2.5: flags.append({"id": "sharpe-high", "level": "warning", "text": f"Full-period Sharpe of {s:.1f} is unusually high."})
+    if s > 4: add("sharpe-too-high", "critical", f"Full-period Sharpe of {s:.1f} is far above what real daily-bar strategies achieve; look for look-ahead, survivorship or a backtest bug.")
+    elif s > 2.5: add("sharpe-high", "warning", f"Full-period Sharpe of {s:.1f} is unusually high; verify there is no look-ahead before trusting it.")
     active = r[r != 0]
     if len(active) >= 50:
-        win = float((active > 0).mean())
-        if win > 0.8: flags.append({"id": "win-rate", "level": "critical", "text": f"{win:.0%} of active periods are gains: likely look-ahead."})
-        elif win > 0.68: flags.append({"id": "win-rate-high", "level": "warning", "text": f"{win:.0%} of active periods are gains."})
+        g, l = active[active > 0], active[active < 0]
+        win = len(g) / len(active)
+        asd = active.std(ddof=1)
+        skew = float((((active - active.mean()) / asd) ** 3).mean()) if asd > 0 else 0.0
+        ratio = -l.mean() / g.mean() if len(g) and len(l) else 0.0
+        if win > 0.6 and skew < -1 and ratio > 2.5:
+            add("pennies", "warning", f"{_js_round(win * 100)}% of periods are gains, but the average loss is {ratio:.1f}× the average gain and returns are strongly skewed to the downside (skew {skew:.1f}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost {-l.min():.1%}. Sharpe understates this risk; size it by the worst loss, not by volatility.")
+        elif win > 0.8: add("win-rate", "critical", f"{_js_round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.")
+        elif win > 0.68: add("win-rate-high", "warning", f"{_js_round(win * 100)}% of active periods are gains, which is unusually high.")
     if len(r) >= 60:
         m = r.mean(); den = ((r - m) ** 2).sum(); ac = float(((r[1:] - m) * (r[:-1] - m)).sum() / den) if den > 0 else 0.0
-        if ac > 0.4: flags.append({"id": "autocorr", "level": "warning", "text": f"Returns are strongly autocorrelated ({ac:.2f}): stale or smoothed prices."})
+        if ac > 0.4: add("autocorr", "warning", f"Returns are strongly autocorrelated ({ac:.2f}), typical of stale or smoothed prices; the Sharpe ratio is probably overstated.")
+    if len(r) >= 250:
+        obs = _max_dd_loop(r.tolist())
+        if obs > 0 and _below_shuffles(r, obs) / 200 < 0.01:
+            add("drawdown-shallow", "warning", f"The worst drawdown ({obs:.1%}) is smaller than in 99% of random reorderings of the same returns. Real records rarely look this smooth: check for smoothed prices, hidden losses, or a path chosen after the fact.")
     if daily and len(dates) > 1:
         gaps = int((pd.Series(dates).diff().dt.days > 10).sum())
-        if gaps: flags.append({"id": "gaps", "level": "warning", "text": f"{gaps} gap(s) of more than 10 calendar days."})
-    if blanks: flags.append({"id": "blanks", "level": "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", "text": _blank_text(blanks)})
+        if gaps: add("gaps", "warning", f"{gaps} gap(s) of more than 10 calendar days between rows; missing periods can hide losses.")
+    name = "daily" if daily else "weekly" if ppy == 52 else "monthly"
+    absent = None if balances or len(dates) < 2 else _missing_periods(dates, name)
+    lost = 0 if absent is None else absent - blanks
+    if lost > 0:
+        share = lost / (len(dates) + lost)
+        unit = "day" if daily else name[:-2]
+        if daily:
+            if share > 0.1: add("missing-rows", "critical", f"{lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.")
+        else:
+            add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}, with 0 when nothing changed.")
+    wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
+    if wild: add("benchmark-units", "critical", f"{wild} benchmark period(s) moved more than {limit:.0%}: the benchmark looks like it is in percent, not decimals, or has data errors.")
+    if blanks: add("blanks", "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", _blank_text(blanks))
     return flags
+
+
+def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover) -> list[dict]:
+    """What to do next, the step that matters most first (nextSteps in verify.js)."""
+    out = []; add = lambda i, text: out.append({"id": i, "text": text})
+    bad = [f["id"] for f in flags if f["level"] == "critical"]
+    more = su.get("moreMonthsNeeded") or 0
+    if key == "data":
+        if "blanks" in bad: add("fill", "Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.")
+        if "missing-rows" in bad: add("rows", "Export every period, the flat and losing ones too, then check it again.")
+        if "extreme" in bad or "benchmark-units" in bad: add("units", "Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.")
+        if any(i in bad for i in ("sharpe-too-high", "win-rate", "same-day")): add("lookahead", "Look for tomorrow's prices in today's decision. Make each trade wait until the bar after its signal, then run the backtest again.")
+        if not out: add("data", "Fix the problem named above, then check it again.")
+        add("ignore", "Ignore the score until then. It describes the error, not the strategy.")
+    elif key == "overfit":
+        add("stop", "Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.")
+        add("unseen", "Test it, unchanged, on data it has never seen: other markets, or earlier years.")
+        add("simpler", "If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.")
+    elif key == "under":
+        add("compare", "Compare it with simply holding the benchmark, which did better after tuning stopped.")
+        add("purpose", "If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.")
+    elif key == "unproven" and not more > 0:
+        add("wait", "Leave the rules as they are and collect more results. Changing them starts the count again.")
+    if key != "data" and any(f["id"] == "pennies" for f in flags):
+        out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
+    opened = key not in ("data", "overfit")
+    if opened and more > 0: add("months", f"Leave the rules as they are for about {more} more month{'' if more == 1 else 's'}. If the lead continues, that is enough for it to be statistically clear.")
+    if opened and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
+    if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
+    if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
+    if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's daily returns, so it is compared with something fair.")
+    if turnover is None: add("turnover", "Enter the turnover per year, to see what trading costs would take.")
+    if opened and key != "under" and not live: add("track", "Track it forward from today. Results that did not exist when you built it are the strongest evidence.")
+    return out
 
 
 def skill_score(dsr, oos_sharpe, robust_share, pbo_value, have_years, min_years, flags) -> dict:
@@ -151,7 +282,7 @@ def skill_score(dsr, oos_sharpe, robust_share, pbo_value, have_years, min_years,
     }
     penalty = sum(15 if f["level"] == "critical" else 5 for f in flags)
     cap = 25 if any(f["level"] == "critical" for f in flags) else 100
-    return {"score": round(clip(sum(parts.values()) - penalty, 0, cap)), "parts": parts, "penalty": penalty}
+    return {"score": _js_round(clip(sum(parts.values()) - penalty, 0, cap)), "parts": parts, "penalty": penalty}
 
 
 def _blank_text(n: int) -> str:
@@ -162,40 +293,82 @@ def _to_series(returns, dates=None) -> pd.Series:
     s = returns if isinstance(returns, pd.Series) else pd.Series(np.asarray(returns, float), index=pd.to_datetime(dates) if dates is not None else None)
     if not isinstance(s.index, pd.DatetimeIndex):
         raise ValueError("returns need a DatetimeIndex (or pass dates=)")
-    return s.astype(float).sort_index()
+    return s.astype(float)
+
+
+def _failure(reasons: list[str]) -> dict:
+    return {"ok": False, "verdict": {"key": "data", "label": "Data problem", "tone": "bad"}, "reasons": reasons, "errors": reasons,
+            "flags": [], "score": {"score": 0, "parts": {}, "penalty": 0}}
+
+
+def _periodicity(dates: pd.DatetimeIndex):
+    """Daily, weekly or monthly from the median gap between dates; None if neither (periodicity in validate.js)."""
+    if len(dates) < 2: return None
+    gaps = sorted((dates[i] - dates[i - 1]).days for i in range(1, len(dates)))
+    g = gaps[len(gaps) // 2]
+    if g <= 1.6: return "daily", 252, 60
+    if 5 <= g <= 9: return "weekly", 52, 52
+    if 25 <= g <= 35: return "monthly", 12, 36
+    return None
 
 
 def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark=None, variants=None, name: str = "strategy",
-           turnover_per_year: float | None = None, live: bool = False, dates=None, api_url: str | None = None, api_key: str | None = None) -> dict:
-    """Verify one strategy. returns: pandas Series of periodic returns (decimals) indexed by date."""
+           turnover_per_year: float | None = None, live: bool = False, dates=None, api_url: str | None = None, api_key: str | None = None,
+           balances: bool = False) -> dict:
+    """Verify one strategy. returns: pandas Series of periodic returns (decimals) indexed by date, oldest first.
+    balances: the returns came from an account balance, so a missing row loses nothing."""
     api_url = api_url or os.environ.get("COMPASS_VERIFY_URL")
     s = _to_series(returns, dates)
-    # Missing returns before the first or after the last one only say when it ran. The ones in between can hide losses.
-    if s.notna().any(): s = s.loc[s.first_valid_index():s.last_valid_index()]
-    blanks = int(s.isna().sum()); s = s.dropna()
+    days = s.index.normalize()
+    for i in range(1, len(days)):
+        if days[i] <= days[i - 1]: return _failure([f"Dates must increase with no duplicates (row with {days[i].date()})."])
+    bs = None
+    if benchmark is not None:
+        bs = _to_series(benchmark)
+        if not bs.index.is_unique: return _failure(["The benchmark has two values for the same date."])
+        bs = bs.reindex(s.index)
+    # A date needs a figure for both the strategy and the benchmark. Missing ones before the first or after the last only
+    # say when it ran; the ones in between can hide losses. A blank is never read as 0%.
+    full = (s.notna() & (bs.notna() if bs is not None else True)).to_numpy()
+    if not full.any(): return _failure(["No date has a figure for both the strategy and the benchmark."])
+    first, last = int(full.argmax()), len(full) - 1 - int(full[::-1].argmax())
+    blanks = 0 if balances else int((~full[first:last]).sum())
+    s = s[full]
+    if bs is not None: bs = bs[full]
     if api_url and blanks: # the API takes only complete returns, so it could not know
-        return {"ok": False, "verdict": {"key": "data", "label": "Data problem"}, "reasons": [_blank_text(blanks)]}
+        return _failure([_blank_text(blanks)])
+    columns = None if variants is None or not variants.shape[1] else [variants[c].reindex(s.index).fillna(0).to_numpy(float) for c in variants]
     if api_url:
         body = {"dates": [d.strftime("%Y-%m-%d") for d in s.index], "returns": s.tolist(), "trials": trials, "name": name,
                 "holdoutStart": holdout_start, "turnoverPerYear": turnover_per_year, "live": live}
-        if benchmark is not None: body["benchmark"] = _to_series(benchmark).reindex(s.index).fillna(0).tolist()
-        if variants is not None: body["variants"] = [{"name": str(c), "returns": variants[c].reindex(s.index).fillna(0).tolist()} for c in variants]
+        if bs is not None: body["benchmark"] = bs.tolist()
+        if columns is not None: body["variants"] = [{"name": str(c), "returns": v.tolist()} for c, v in zip(variants, columns)]
         req = urllib.request.Request(api_url.rstrip("/") + "/api/verify", data=json.dumps(body).encode(), method="POST",
                                      headers={"content-type": "application/json", **({"authorization": f"Bearer {api_key or os.environ.get('COMPASS_VERIFY_KEY')}"} if (api_key or os.environ.get("COMPASS_VERIFY_KEY")) else {})})
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read().decode())
 
     r = s.to_numpy(); n = len(r)
-    if n < 60: return {"ok": False, "verdict": {"key": "data", "label": "Data problem"}, "reasons": ["Need at least 60 returns."]}
-    gaps = s.index.to_series().diff().dt.days.median()
-    ppy = 252 if gaps <= 4 else 52 if gaps <= 10 else 12
-    trials = max(1, int(trials), 1 + (variants.shape[1] if variants is not None else 0))
-    m = int(np.searchsorted(s.index.values, np.datetime64(holdout_start))) if holdout_start else int(n * 0.7)
-    rb = _to_series(benchmark).reindex(s.index).fillna(0).to_numpy() if benchmark is not None else np.zeros(n)
+    rb = bs.to_numpy(float) if bs is not None else np.zeros(n)
+    if not (np.isfinite(r).all() and np.isfinite(rb).all()): return _failure(["A return is not a number."])
+    per = _periodicity(s.index.normalize())
+    if per is None: return _failure(["Rows must be daily, weekly or monthly with regular spacing (the median gap between dates is neither)."])
+    freq, ppy, min_rows = per
+    if n < min_rows: return _failure([f"Only {n} {freq} returns; need at least {min_rows}."])
+    if not r.std() > 0: return _failure(["Returns never change; nothing to test."])
+    trials = max(1, int(trials or 1), 1 + (len(columns) if columns else 0))
+    if holdout_start:
+        h = pd.Timestamp(holdout_start)
+        m = int((s.index.normalize() < h).sum())
+        if m >= n: return _failure([f"The holdout start {h.date()} is after your last date ({s.index[-1].date()})."])
+    else:
+        m = int(n * 0.7)
     oos, oos_b = r[m:], rb[m:]
     active = oos - oos_b
-    ex_ann = float(active.mean() * ppy); se = float(active.std(ddof=1) * math.sqrt(ppy) / math.sqrt(max(1, len(active) / ppy)))
-    ci = (ex_ann - 1.96 * se, ex_ann + 1.96 * se)
+    ex_ann = float(active.mean() * ppy)
+    block = max(3, _js_round(20 * ppy / 252))
+    min_ci = 40 if ppy >= 252 else 26 if ppy >= 52 else 12
+    ci = _bootstrap_ci(active, ppy, block) if len(active) >= min_ci else (-math.inf, math.inf)
     dsr = deflated_sharpe(oos, trials)
     is_sh = _sharpe(r[:m], ppy) if m > 20 else None
     oos_sh = _sharpe(oos, ppy)
@@ -204,26 +377,54 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     counts = s.groupby(s.index.year).size()
     complete = counts[counts >= 0.9 * ppy].index
     robust = float((years[complete] > byears[complete]).mean()) if len(complete) >= 3 else None
-    pbo_v = pbo(np.column_stack([r] + [variants[c].reindex(s.index).fillna(0).to_numpy() for c in variants])) if variants is not None and variants.shape[1] else None
-    flags = data_flags(r, s.index, ppy, blanks)
+    pbo_v = pbo(np.column_stack([r] + columns), S=16 if n >= 16 * 20 else 8) if columns else None
+    flags = data_flags(r, s.index.normalize(), ppy, blanks, benchmark=None if bs is None else rb, balances=balances)
     have = n / ppy; need = min_backtest_years(oos_sh, trials)
     score = skill_score(dsr, oos_sh, robust, pbo_v, have, need, flags)
     critical = [f for f in flags if f["level"] == "critical"]
     decay = is_sh is not None and is_sh > 1 and oos_sh < 0.3 * is_sh
+
+    # The evidence ladder (classifyEvidence in stats.js).
+    why, strong = [], None
+    dd, bdd = _max_dd(oos), _max_dd(oos_b)
+    if len(oos) / ppy < 1: why.append(f"Only {len(oos) / ppy:.1f} years of unseen data (need 1+)."); level = "unproven"
+    elif ex_ann < 0: why.append(f"Lagged the benchmark by {-ex_ann:.1%} a year out of sample."); level = "under"
+    elif dd > bdd and oos_sh < _sharpe(oos_b, ppy): why.append("Deeper drawdown and lower Sharpe than the benchmark out of sample."); level = "under"
+    elif not ci[0] > 0: why.append(f"95% interval for annual excess return is {ci[0]:.1%} to {ci[1]:.1%}, which includes zero."); level = "unproven"
+    else:
+        why.append(f"95% interval for annual excess return is above zero ({ci[0]:.1%} to {ci[1]:.1%}).")
+        if dsr >= 0.95 and robust is not None and robust >= 0.7:
+            why.append(f"Deflated Sharpe {dsr:.0%} after {trials} trials; beat the benchmark in {_js_round(robust * 10) * 10}% of complete calendar years.")
+            level, strong = "promising", bool(holdout_start)
+            if not holdout_start: why.append("No holdout date was declared, so we can't rule out that the last 30% was used for tuning. Enter the first date you did not tune on to allow a \"Robust\" verdict.")
+        else:
+            if not dsr >= 0.95: why.append(f"Deflated Sharpe {dsr:.0%} after {trials} trials (need 95%).")
+            if robust is None: why.append("Fewer than 3 complete calendar years, so year-by-year robustness is unknown.")
+            elif robust < 0.7: why.append(f"Beat the benchmark in only {_js_round(robust * 10) * 10}% of complete calendar years (need 70%).")
+            level = "promising"
+
     if critical: key, reasons = "data", [f["text"] for f in critical]
     elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or decay:
-        key, reasons = "overfit", ["Results are consistent with picking the luckiest of many versions."]
-    elif len(oos) < ppy: key, reasons = "unproven", ["Under a year of out-of-sample data."]
-    elif ex_ann < 0: key, reasons = "under", [f"Lagged the benchmark by {-ex_ann:.1%} a year out of sample."]
-    elif ci[0] > 0 and dsr >= 0.95 and (robust or 0) >= 0.7 and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70 and holdout_start:
-        key, reasons = "verified", [f"Excess return interval above zero ({ci[0]:.1%} to {ci[1]:.1%}); Deflated Sharpe {dsr:.0%} after {trials} tries."]
-    elif ci[0] > 0: key, reasons = "promising", [f"Excess return interval above zero ({ci[0]:.1%} to {ci[1]:.1%}), but not every bar for Verified is met."]
-    else: key, reasons = "unproven", [f"Excess return interval {ci[0]:.1%} to {ci[1]:.1%} includes zero."]
+        key, reasons = "overfit", []
+        if pbo_v is not None and pbo_v > 0.5: reasons.append(f"Probability of backtest overfitting is {pbo_v:.0%}: the best version in-sample usually lands in the bottom half out of sample.")
+        if trials >= 10 and dsr < 0.5: reasons.append(f"After {trials} tries, the Deflated Sharpe is only {dsr:.0%}: the result is consistent with picking the luckiest of many versions.")
+        if decay: reasons.append(f"Sharpe fell from {is_sh:.2f} before the holdout to {oos_sh:.2f} after it, the typical signature of overfitting.")
+    elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key, reasons = "verified", why
+    else: key, reasons = level, why
+
+    holdout_shown = str(s.index[min(m, n - 1)].date())
+    if not holdout_start: reasons = reasons + ["No holdout date was declared, so the last 30% was used as the out-of-sample period; declare the date you stopped tuning for a stronger check."]
+    mean_a = active.mean(); sd_a = active.std(ddof=1)
+    needed = math.ceil((1.96 * sd_a / mean_a) ** 2) if mean_a > 0 and sd_a > 0 else None
+    sufficiency = {"minBacktestYears": need, "haveYears": have, "enough": need <= have,
+                   "moreMonthsNeeded": None if needed is None else max(0, math.ceil((needed - (n - m)) / ppy * 12))}
+    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year)
     label, tone = VERDICTS[key]
     return {
         "ok": True, "engine": ENGINE_VERSION, "verdict": {"key": key, "label": label, "tone": tone}, "reasons": reasons, "flags": flags, "score": score,
+        "steps": steps, "improve": [x["text"] for x in steps],
         "meta": {"name": name, "from": str(s.index[0].date()), "to": str(s.index[-1].date()), "returns": n, "periodsPerYear": ppy, "trials": trials,
-                 "holdoutStart": str(s.index[min(m, n - 1)].date()), "holdoutDeclared": bool(holdout_start), "live": live},
+                 "holdoutStart": holdout_shown, "holdoutDeclared": bool(holdout_start), "live": live},
         "stats": {"inSampleSharpe": is_sh, "oosSharpe": oos_sh, "excessAnnual": ex_ann, "excessCI": ci, "dsr": dsr, "pbo": pbo_v,
                   "robustShare": robust, "fullMaxDrawdown": _max_dd(r), "haveYears": have, "minBacktestYears": need},
         "disclaimer": DISCLAIMER,
