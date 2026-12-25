@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (19:25 checkpoint): costs in trade logs
+
+- **Why were costs added to profits?** Cost columns were summed with the profit, which is right only for MetaTrader, where
+  a cost is written as a negative number. `readCosts()` in `validate.js` now works out the sign, and whether the profit is
+  already after costs, from the column's name, the running total or the prices. When nothing settles it, costs come off.
+- **How it was found:** feed the reader one small log per platform and add up the profits by hand. Worth repeating.
+- **Sources:** LEAN's source calls its profit gross and its fees always positive. backtesting.py takes commission off a
+  closed trade's profit, and vectorbt's documented examples do the same for fees. QuantConnect's and cTrader's column names
+  come from search summaries, NinjaTrader's from its forum. No genuine export from any of them was tested.
+- **Still not read:** Tradovate (no exit column: the later of "boughtTimestamp" and "soldTimestamp"), and NinjaTrader files
+  with decimal commas. Both give an error, not a wrong answer.
+
 ## 2026-12-25 (18:25 checkpoint): the printed report
 
 - **Why was the PDF so long?** Paper is about as wide as a tablet, so it got the tablet's one-column layout, and whole groups
