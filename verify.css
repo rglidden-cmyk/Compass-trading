@@ -2944,13 +2944,13 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .plain .plain-in nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .plain .plain-in p { margin: 0; color: var(--muted); font-size: 1rem; }
 .one #main { padding: 0 var(--s5); font-size: 1.0625rem; line-height: 1.6; }
-.one #main > section { max-width: 720px; margin: 0 auto; padding-top: clamp(64px, 9vw, 104px); }
+.one #main > section { max-width: 720px; margin: 0 auto; padding-top: clamp(56px, 7vw, 80px); }
 .one #main > .one-hero { padding-top: clamp(32px, 7vw, 80px); }
 .one h1 { font-size: clamp(2.5rem, 7.2vw, 4rem); line-height: 1.04; font-weight: 500; letter-spacing: -.04em; text-wrap: balance; }
 .one #main > section > h2 { font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; margin-bottom: var(--s2); }
 .one #main > section > p { margin: 0; color: var(--text2); }
 .one #main > section > .one-sub { margin: var(--s4) 0 var(--s7); font-size: 1.25rem; line-height: 1.45; max-width: 34ch; }
-.one #drop1 { padding: clamp(40px, 8vw, 64px) var(--s5); gap: var(--s2); border-width: 2px; background: var(--bg2); }
+.one #drop1 { padding: clamp(36px, 6vw, 48px) var(--s5); gap: var(--s2); border-width: 2px; background: var(--bg2); }
 .one #drop1 p { margin: 0; font-size: 1.0625rem; }
 .one #drop1 .muted { font-size: var(--fs-base); }
 .one-more { margin-top: var(--s2); }
@@ -2977,6 +2977,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 }
 /* The report may use more width than the words around it. */
 .one #result1:not(:empty) { position: relative; left: 50%; translate: -50% 0; width: min(1040px, calc(100vw - 40px)); }
+.one #main > section > .ex-lead { margin-top: var(--s6); }
 .exs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s5); }
 .ex { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text2); font: inherit; font-size: var(--fs-base); line-height: 1.4; text-align: left; cursor: pointer; }
 .ex svg { display: block; width: 100%; height: 84px; margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); }

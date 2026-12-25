@@ -4,6 +4,14 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (three parts): the owner asked again for only what a YC startup page needs
+
+- **Why ask twice?** The page was one tab but had six headed sections and 2,531px of scrolling at 1440px wide. It is now three
+  parts: tool with examples, what it checks, questions. `test/ui_home.py` fails if a heading or section is added.
+- **Do not add sections.** Put anything new in the report, or as one question in the list, or leave it out.
+- **Looked at:** write-ups of early startup homepages, from search summaries only (the originals are not reachable from here):
+  one clear headline, one action, almost no navigation.
+
 ## 2026-12-25 (19:25 checkpoint): costs in trade logs
 
 - **Why were costs added to profits?** Cost columns were summed with the profit, which is right only for MetaTrader, where
