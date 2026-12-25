@@ -171,7 +171,7 @@ Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit,
 | **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`. |
 | **API** | `POST /api/verify`, single or batch, with API keys and signed badges. Send returns or a plain CSV: it does not read the Interactive Brokers and Tradovate layouts. See [openapi.yaml](docs/api/openapi.yaml). |
 | **Python** | `from compass_verify import verify` in [`clients/python`](clients/python). |
-| **Command line** | `npm run evidence -- returns.csv --trials 20` |
+| **Command line** | `npm run evidence -- returns.csv --trials 20`; for a trade log, add `--account 25000` (the starting balance) |
 
 <details>
 <summary><b>API and Python examples</b></summary>

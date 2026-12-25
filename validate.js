@@ -63,8 +63,10 @@ function splitCsv(line, delim) {
   out.push(cur);
   return out.map((x) => x.trim());
 }
-const PROFIT_RE = /^(net\s*)?(profit|p\s*&\s*l|p\/l|pnl|realized(\s*p&?l)?|net\s*p&?l|net\s*\(?(usd|eur|gbp|chf|jpy|aud|cad)\)?|gain)(\s*\(.*\))?$/i;
-const CLOSE_RE = /^(close|exit|closing)\s*(time|date|timestamp)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
+// A column of money made: "Profit", "P/L", "Realized PnL", "Profit/Loss", "Net P&L (USD)". Never one in percent: that is a return.
+const PROFIT_RE = /^(?!.*(%|\b(pct|percent)\b))((net\s*)?(realized\s*)?(profit(\s*(\/|&|and)\s*loss)?|p\s*[&/]\s*l|pnl)|(net|realized)\s*pl|(net\s*)?(realized|gain)|net\s*\(?(usd|eur|gbp|chf|jpy|aud|cad)\)?)(\s*\(.*\))?$/i;
+const CLOSE_RE = /^(close|exit|closing)\s*(time|date|timestamp|date\s*\/\s*time)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
+const DAY_RE = /^(date|time|date\s*\/\s*time|trade\s*date)$/i; // the last of these is the close when no column says so
 const COST_RE = /^((entry|exit|total)\s*)?(commissions?|fees?|swaps?)$/i;
 
 /**
@@ -94,7 +96,7 @@ export function isTradeLog(text) {
   const first = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim() && !l.trim().startsWith('#')) || '';
   const delim = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const h = splitCsv(first, delim).map((x) => x.replace(/^"|"$/g, ''));
-  return h.some((x) => PROFIT_RE.test(x)) && (h.some((x) => CLOSE_RE.test(x)) || h.some((x) => /^(date|time)$/i.test(x)));
+  return h.some((x) => PROFIT_RE.test(x)) && (h.some((x) => CLOSE_RE.test(x)) || h.some((x) => DAY_RE.test(x)));
 }
 
 /**
@@ -109,7 +111,7 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   const h = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, ''));
   const pi = h.findIndex((x) => PROFIT_RE.test(x));
   let ci = h.findIndex((x) => CLOSE_RE.test(x));
-  if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => /^(date|time)$/i.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
+  if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => DAY_RE.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
   const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades

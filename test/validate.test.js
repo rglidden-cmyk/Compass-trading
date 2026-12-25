@@ -288,3 +288,35 @@ test('parseReturnsCsv names a mostly-numeric column that has stray text, and the
   // Nothing numeric at all keeps the plain message.
   assert.throws(() => parseReturnsCsv('date,ret\n2020-01-01,abc\n2020-01-02,def'), /No numeric column found/);
 });
+
+test('a money column is read as trades under any of its usual names, and a percent column never is', async () => {
+  const { isTradeLog } = await import('../validate.js');
+  const d = weekdays(80), pnl = series(80, 5, 20, 150).map((x) => Math.round(x * 100) / 100), file = (head) => [head, ...d.map((x, i) => `${x},${pnl[i]}`)].join('\n');
+  for (const head of ['Date,Profit', 'Date,Profit/Loss', 'Date,Profit & Loss', 'Date,Realized PnL', 'Date/Time,Realized P/L', 'Trade Date,P/L', 'Exit Date/Time,Net Profit', 'Date,Net P&L (USD)']) {
+    const p = parseReturnsCsv(file(head), { accountSize: 50000 });
+    assert.equal(p.fromTrades?.trades, 80, head);
+    assert.ok(Math.abs(p.strategy.r[0] - pnl[0] / 50000) < 1e-7, `${head}: ${p.strategy.r[0]}`);
+  }
+  for (const head of ['Date,Profit (%)', 'Date,P&L (%)', 'Date,Profit (percent)', 'Date,Net profit %']) {
+    const p = parseReturnsCsv(file(head));
+    assert.equal(p.fromTrades, undefined, head);
+    assert.equal(p.strategy.kind, 'percent', head);
+    assert.ok(Math.abs(p.strategy.r[0] - pnl[0] / 100) < 1e-12, head);
+  }
+  // Names that may be a currency, a ticker or a total are not taken for a trade's profit.
+  for (const head of ['Date,USD', 'Date,PL', 'Date,Unrealized P/L', 'Date,Profit factor', 'Date,strategy']) assert.equal(isTradeLog(file(head)), false, head);
+});
+
+test('the command line says how it read a trade log, and takes the account size', async () => {
+  const { spawnSync } = await import('node:child_process'), { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { join } = await import('node:path'), { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'compass-cli-')), f = join(dir, 'trades.csv'), pnl = series(300, 7, 20, 150);
+  writeFileSync(f, ['Date,Profit/Loss', ...weekdays(300).map((d, i) => `${d},${pnl[i].toFixed(2)}`)].join('\n'));
+  const run = (...a) => spawnSync(process.execPath, [new URL('../scripts/evidence.mjs', import.meta.url).pathname, f, ...a], { encoding: 'utf8' });
+  try {
+    assert.match(run().stdout, /300 trades over 300 trading days, from "Profit\/Loss", on a balance of 100,000 \(assumed; set it with --account\)/);
+    const sized = run('--account', '25000');
+    assert.match(sized.stdout, /on a balance of 25,000\./); assert.doesNotMatch(sized.stdout, /assumed;/);
+    const bad = run('--account', 'lots');
+    assert.equal(bad.status, 1); assert.match(bad.stderr, /--account needs a balance above zero/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

@@ -4,6 +4,13 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (22:16 hourly run): money is not returns
+
+- `PROFIT_RE`, `CLOSE_RE` and the new `DAY_RE` in `validate.js` decide whether a file lists trades. They missed "Profit/Loss",
+  "Realized P/L" and "Trade Date", and took "Profit (%)" for money. Bare "USD" and "PL" stay out: they may be a currency or a ticker.
+- An Interactive Brokers list of trades is now read by the API and the command line. **Left:** a whole IBKR statement and
+  Tradovate's report still give those two an error, not a wrong answer. "Daily P&L" is still read as returns.
+
 ## 2026-12-25 (README): the check process as it is now
 
 - "How a check works" in `README.md` now covers costs, the two questions under the verdict, short files, and saving and

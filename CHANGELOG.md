@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Money is not mistaken for returns
+
+- **Fixed:** a list of trades whose columns are called "Profit/Loss", "Realized PnL" or "Trade Date" was read as daily
+  returns, so a $100 profit counted as 10,000%. On the website this ended in "Data problem"; the command line printed an
+  excess return of 459,200% a year. These lists are now read as trades, in the API too.
+- **Fixed:** a column called "Profit (%)" was read as money: a 0.5% gain counted as 50 cents on a balance of 100,000. It is
+  now read as a percent return. **Check such files again:** their returns and falls were far too small.
+- **Added:** `npm run evidence` takes `--account`, the starting balance of a trade log, and says how it read the file.
+
 ### A live picture of luck
 
 - **New:** the front-page picture is now a glowing 3D surface made of 40 random strategies. The lines grow in, the surface turns with the pointer, and "Draw 40 more" makes it flow into a new shape. With reduced motion or the calm setting it stays still.
