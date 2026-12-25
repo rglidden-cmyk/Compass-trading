@@ -4,6 +4,21 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (02:25 checkpoint): deleted rows, and the waiting studies
+
+- **How:** the owner asked for a swarm. Four agents worked in their own worktrees. This entry covers the checker and the algorithm;
+  the landing page and Evidence/Backtest follow separately.
+- **Looked at:** how data tools find missing sessions, from search summaries. They compare the dates with an exchange calendar.
+  The checker does not know the market, so it counts absent weekdays and allows for holidays.
+- **Why could noise pass?** Only blank cells were counted. A deleted row leaves no blank, so nothing noticed it.
+- **Checked:** US, China-style, crypto and Sunday to Thursday calendars, and a trade log, keep the same verdict as before.
+- **Still open:** noise with only its worst 5% of days deleted is still "Verified" 62% of the time. Honest records (Sharpe 0.5 to 2)
+  read "Likely overfit" 7 to 17% of the time, from the rule about falling after tuning stopped; the fix tried also lost about half
+  of some real catches, so it was dropped. Honest monthly records with a Sharpe of 2 to 2.5 read "Data problem" 8 to 24%.
+- **Studies A-007 to A-009:** still not run (no `TIINGO_API_KEY`). To settle before the run: A-007 and A-009 don't say which
+  execution decides (the code uses as-tested), and `--write` neither adds the tries to `trials.json` nor keeps an earlier result.
+- **Needs the owner:** new Alpaca keys in the repository's Actions secrets. The paper record has booked nothing since 2026-12-03.
+
 ## 2026-12-25 (01:25 checkpoint): what to do next
 
 - **Looked at:** backtest checkers, from search summaries. They explain the statistics (Deflated Sharpe, PBO, minimum length).
