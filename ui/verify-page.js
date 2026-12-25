@@ -10,6 +10,7 @@ import { htmlRows, workbookSheets } from './report-file.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
+import { tradesHtml, tradesMarkdown, spendRoom } from './trades-view.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -241,6 +242,7 @@ function reportHtml(rep) {
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${stepsHtml(rep)}
   </div>
+  ${s.trades ? tradesHtml(s.trades) : ''}
   ${s.tries && rep.verdict.key !== 'data' ? triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' }) : ''}
   ${foldButton('numbers', 'Key numbers, score and years')}
   <div class="cols">
@@ -264,7 +266,7 @@ function reportHtml(rep) {
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.concentration ? concentrationHtml(s.concentration, 'Every record looks worse without its best days, so this does not change the score.') : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
-  ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom ? costRoomHtml(s.costRoom) : ''}
+  ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>
   ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes)}` : ''}
   <div class="actions">
@@ -329,6 +331,7 @@ function markdown(rep) {
     ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
     ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []),
     ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
+    ...(s.trades ? [...tradesMarkdown(s.trades), ''] : []),
     '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${x.text}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
 /**
@@ -494,6 +497,7 @@ async function onReportAction(act) {
     const all = loadTracks(), had = Object.values(all).find((x) => x.report?.id === rep.id);
     if (had) toast(`Already tracked since ${had.registeredAt}. Its record is unchanged.`);
     else { all[rec.id] = rec; saveTracks(all); gone.delete(rec.id); renderTracks(); toast('Registered. Add live returns in "Track forward".'); }
+    if ($('#track').matches('details')) $('#track').open = true;
     $('#track').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
   }
   if (act === 'badge') {
@@ -871,7 +875,8 @@ function wirePaste() {
   read();
 }
 function init() {
-  mountShell('screen');
+  const one = document.body.classList.contains('one'); // the one-page site; screen.html is the older, separate page
+  mountShell(one ? '' : 'screen');
   wireCloud();
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
     const got = await readText(files[0]), { csv, notes, account, error } = got.error ? got : tidy(got.text);
@@ -891,12 +896,17 @@ function init() {
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });
   $('#repJump').addEventListener('click', () => { const v = $('#result1 .verdict'); v.tabIndex = -1; v.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); v.focus({ preventScroll: true }); });
+  $('#result1').addEventListener('input', (e) => {
+    if (e.target.id !== 'tvCost') return;
+    const v = e.target.value, { n, total } = e.target.dataset;
+    e.target.nextElementSibling.textContent = v === '' ? 'Commission and slippage, in and out.' : spendRoom(Number(v), Number(n), Number(total));
+  });
   $('#result1').addEventListener('click', (e) => { const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
     const a = e.target.closest('[data-act]'); if (!a) return;
     if (a.dataset.act === 'pick') return $('#file1').click();
     if (a.dataset.act === 'paste') { if ($('#pasteBox').hidden) $('#paste1').click(); else $('#pasteText').focus(); return $('#pasteBox').scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
     if (a.dataset.act !== 'field') { onReportAction(a.dataset.act); return; }
-    const f = $(`#${a.dataset.field}`); f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true });
+    const f = $(`#${a.dataset.field}`); for (let d = f.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true });
   });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
     const read = await Promise.all(files.map(async (f) => ({ name: f.name, ...await readText(f) })));
@@ -940,6 +950,12 @@ function init() {
   renderTracks();
   loadOwnRecord();
 
+  const reach = () => {
+    const at = one && document.getElementById(location.hash.slice(1)); if (!at) return;
+    (at.matches('details') ? at : at.querySelector('details'))?.setAttribute('open', '');
+    at.scrollIntoView({ block: 'start' });
+  };
+  window.addEventListener('hashchange', reach); reach();
   window.__verifyReady = true;
 }
 init();

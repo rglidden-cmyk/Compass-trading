@@ -2823,6 +2823,34 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .rep-help .actions { margin-top: 0; }
 .rep-jump { position: fixed; z-index: 80; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: max-content; max-width: calc(100vw - 24px); min-height: 44px; padding: 10px 18px; border: 1px solid var(--blue); border-radius: 999px; background: var(--raised2); color: var(--text); box-shadow: var(--shadow-pop); font: 500 var(--fs-md)/1.35 var(--sans); cursor: pointer; }
 .rep-jump[hidden] { display: none; }
+/* A trade log's own part of the report: cost room, the few that matter, streaks to expect. */
+.trades { margin-top: var(--s5); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); }
+.trades h3 { margin: 0 0 var(--s2); font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.trades p { margin: 0; }
+.trades .tv-lead { font-size: 1.125rem; line-height: 1.45; color: var(--text); max-width: 60ch; }
+.tv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s4); align-items: start; }
+.tv-grid table { border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+.tv-try { display: grid; grid-template-columns: auto 7.5rem; align-items: center; gap: var(--s2) var(--s3); justify-content: start; margin-top: var(--s3); font-size: var(--fs-md); }
+.tv-try input { min-height: 44px; width: 100%; }
+.tv-try output { grid-column: 1 / -1; min-height: 1.5em; color: var(--text2); }
+.tv-fig { margin: 0; }
+.tv-fig figcaption { font-size: var(--fs-sm); color: var(--muted); }
+.tv-fig svg { display: block; width: 100%; height: auto; }
+.tv-ends { display: flex; justify-content: space-between; margin: 0; font: 12px var(--mono); color: var(--muted); }
+.tv-hit { fill: transparent; }
+.tv-win { fill: var(--violet, #9FD7FF); }
+.tv-loss { fill: #FF6B5B; }
+.tv-fig g:hover .tv-hit { fill: rgba(255,255,255,.05); }
+.tv-base { stroke: var(--line2); }
+.tv-zero { stroke: var(--text2); stroke-dasharray: 3 3; }
+.tv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--s4); margin: var(--s4) 0 var(--s3); }
+.tv-facts dt { font-weight: 600; color: var(--text); font-size: var(--fs-md); }
+.tv-facts dd { margin: 4px 0 0; color: var(--text2); font-size: var(--fs-md); line-height: 1.5; }
+@media (max-width: 53.75em) { .tv-grid { grid-template-columns: minmax(0, 1fr); } }
+.tv-grid table { display: table; width: 100%; }
+.tv-grid th { white-space: normal; height: auto; padding-block: 6px; line-height: 1.3; vertical-align: bottom; }
+@media (max-width: 35em) { .tv-grid :is(th, td) { padding-inline: 8px; } }
+@media print { .tv-try { display: none; } .trades { break-inside: avoid; } }
 @media screen and (max-width: 47.5em) {
   .rfold { display: flex; width: 100%; min-height: 48px; margin-top: var(--s3); padding: 10px 14px; align-items: center; justify-content: space-between; gap: var(--s3); border: 1px solid var(--line2); border-radius: var(--r2); background: var(--raised); color: var(--text); font: 500 var(--fs-md)/1.35 var(--sans); text-align: left; cursor: pointer; }
   .rfold::after { content: "+"; font: 400 20px/1 var(--mono); color: var(--blue); }
@@ -2840,3 +2868,60 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media print {
   .rep-jump, .rep-help .actions, .g-read { display: none !important; }
 }
+
+/* ---------- The one-page site: a name, a question, the tool, and a few plain answers ---------- */
+.plain .top { position: static; height: auto; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.plain .plain-in { max-width: 760px; margin: 0 auto; padding: 0 var(--s5); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5); }
+.plain :is(.top, .footer) { padding-inline: 0; }
+.plain .top .plain-in { min-height: 72px; }
+.plain .plain-in > a:not(.brand), .plain .plain-in nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text2); font-size: 1rem; }
+.plain .plain-in a:hover { color: var(--text); }
+.plain .footer { border: 0; padding: var(--s7) 0; background: none; }
+.plain .plain-in nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.plain .plain-in p { margin: 0; color: var(--muted); font-size: 1rem; }
+.one #main { padding: 0 var(--s5); font-size: 1.0625rem; line-height: 1.6; }
+.one #main > section { max-width: 720px; margin: 0 auto; padding-top: clamp(64px, 9vw, 104px); }
+.one #main > .one-hero { padding-top: clamp(32px, 7vw, 80px); }
+.one h1 { font-size: clamp(2.5rem, 7.2vw, 4rem); line-height: 1.04; font-weight: 500; letter-spacing: -.04em; text-wrap: balance; }
+.one #main > section > h2 { font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; margin-bottom: var(--s2); }
+.one #main > section > p { margin: 0; color: var(--text2); }
+.one #main > section > .one-sub { margin: var(--s4) 0 var(--s7); font-size: 1.25rem; line-height: 1.45; max-width: 34ch; }
+.one #drop1 { padding: clamp(40px, 8vw, 64px) var(--s5); gap: var(--s2); border-width: 2px; background: var(--bg2); }
+.one #drop1 p { margin: 0; font-size: 1.0625rem; }
+.one #drop1 .muted { font-size: var(--fs-base); }
+.one-more { margin-top: var(--s2); }
+.one .rules { padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; margin: 0; }
+.one .rules > summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: 52px; padding: 0; font-size: 1.0625rem; color: var(--text); }
+.one .rules > summary::after { margin-right: 4px; }
+.one .rules > :is(p, ul, form, .meta, .card-b) { margin: 0 0 var(--s4); padding: 0; }
+.one .rules > ul { padding-left: 1.2em; }
+.one .rules > ul li { font-size: 1rem; }
+.one #main > section > p + .rules { margin-top: var(--s4); }
+/* The report opens on the answer at every width; the long tables are one press away. */
+@media screen {
+  .one .rfold { display: flex; width: 100%; min-height: 48px; margin-top: var(--s3); padding: 10px 14px; align-items: center; justify-content: space-between; gap: var(--s3); border: 1px solid var(--line2); border-radius: var(--r2); background: var(--raised); color: var(--text); font: 500 var(--fs-md)/1.35 var(--sans); text-align: left; cursor: pointer; }
+  .one .rfold::after { content: "+"; font: 400 20px/1 var(--mono); color: var(--blue); }
+  .one .rfold.shown::after { content: "\2212"; }
+  .one .rfold:not(.shown) + :is(.cols, .pairs, .challenge) { display: none; }
+}
+/* The report may use more width than the words around it. */
+.one #result1:not(:empty) { position: relative; left: 50%; translate: -50% 0; width: min(1040px, calc(100vw - 40px)); }
+.exs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s5); }
+.ex { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text2); font: inherit; font-size: var(--fs-base); line-height: 1.4; text-align: left; cursor: pointer; }
+.ex svg { display: block; width: 100%; height: 84px; margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); }
+.ex:hover svg { border-color: var(--blue); }
+.ex path { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.ex .bg { stroke: var(--line2); }
+.ex .hl { stroke: var(--neg); stroke-width: 2; }
+.ex .good { stroke: var(--pos); stroke-width: 2; }
+.ex .cut { stroke: var(--muted); stroke-dasharray: 4 4; }
+.ex b { display: block; color: var(--text); font-weight: 500; font-size: 1rem; }
+.one-list { margin: var(--s4) 0 0; }
+.one-list > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.one-list dt { color: var(--text); font-weight: 500; }
+.one-list dd { margin: 0; }
+@media (max-width: 35em) {
+  .exs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s4); }
+  .one-list > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media print { body.one.print-report #main > section:not(#check), body.one.print-report #check > :not(#result1) { display: none !important; } .one #result1:not(:empty) { left: 0; translate: none; width: auto; } }

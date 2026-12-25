@@ -329,7 +329,7 @@ with sync_playwright() as p:
 
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})
-    m.goto(BASE + "/", wait_until="networkidle")
+    m.goto(BASE + "/classic.html", wait_until="networkidle")
     over = m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert over <= 1, f"horizontal overflow {over}px"
     m.screenshot(path=f"{OUT}/verify_mobile.png", full_page=False)

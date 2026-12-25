@@ -4,6 +4,19 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (one page): the owner asked for only what a YC startup needs, on one tab
+
+- **The public site is `index.html`, and only that.** Improve this page. Do not add tabs, menus or sections to it without a reason
+  a visitor would give; the owner wants it minimal. `overview`, `lab`, `backtest`, `evidence`, `screen` and `classic` (the old
+  landing page) are kept and tested but redirected home by `vercel.json`, so work on them is not seen by visitors.
+- **To undo:** remove `redirects` from `vercel.json`, and swap `classic.html` back to `index.html`.
+- **Looked at:** YC's own advice, from search summaries: one plain sentence saying what it does, one action, next to the product's
+  best moment. YC and startup sites themselves are blocked from here, so no page was copied or read directly.
+- **`ui/verify-page.js` serves both** `index.html` (`body.one`) and the older `screen.html`: they need the same element ids.
+  `mountShell('')` gives the plain frame; the older landing page asks for the full one. `test/ui_home.py` covers the new page.
+- **`trades.js`, `ui/trades-view.js`:** figures per trade. A test caught the Sharpe column using a function with other arguments.
+- **For the owner:** the page has no contact but GitHub issues. An email address or a waitlist would be a better way to reach you.
+
 ## 2026-12-25 (04:25): files people actually have
 
 - **Looked at:** other backtest checkers (BacktestProof, Pineify, Strategy Lab, OfflineQuant), from search summaries. They take

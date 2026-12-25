@@ -6,6 +6,7 @@
 import { riskReport, PERIODS, mean } from './risk.js';
 import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck, spaTest, minTrackRecord } from './stats.js';
 import { normInv } from './stats.js';
+import { dailyReturns } from './trades.js';
 
 export const MAX_ROWS = 20000;
 const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)\b/i;
@@ -91,7 +92,7 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
   const num = (v) => Number(String(v ?? '').replace(/[$€£\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(/^\((.*)\)$/, '-$1'));
-  const byDay = new Map(); let trades = 0;
+  const list = [];
   for (const l of lines.slice(1)) {
     const f = splitCsv(l, delim);
     if (/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? '')) continue;
@@ -101,27 +102,20 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
     if (!d && Number.isFinite(pnl) && /^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '')) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
     if (!d || !Number.isFinite(pnl)) continue; // balance rows, totals, cancelled orders
     const extra = costs.reduce((a, i) => a + (Number.isFinite(num(f[i])) ? num(f[i]) : 0), 0);
-    byDay.set(d, (byDay.get(d) || 0) + pnl + extra); trades++;
+    list.push({ d, pnl: pnl + extra });
   }
-  if (trades < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
-  const days = [...byDay.keys()].sort();
-  const out = ['date,strategy'];
-  let eq = accountSize;
-  for (let t = Date.parse(days[0]); t <= Date.parse(days.at(-1)); t += 864e5) {
-    const dt = new Date(t), d = dt.toISOString().slice(0, 10), wd = dt.getUTCDay();
-    if ((wd === 0 || wd === 6) && !byDay.has(d)) continue;
-    const pnl = byDay.get(d) || 0, r = pnl / eq;
-    if (eq + pnl <= 0) throw new Error(`The account would be wiped out on ${d} with a starting balance of ${accountSize}. Set the account size.`);
-    out.push(`${d},${r.toFixed(8)}`); eq += pnl;
-  }
-  return { csv: out.join('\n'), trades, days: out.length - 1, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]) };
+  if (list.length < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
+  const { days, r, wiped } = dailyReturns(list, accountSize);
+  if (wiped) throw new Error(`The account would be wiped out on ${wiped} with a starting balance of ${accountSize}. Set the account size.`);
+  const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]) };
 }
 
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
     const parsed = parseReturnsCsv(t.csv);
-    return { ...parsed, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns } };
+    return { ...parsed, trades: t.list, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns } };
   }
   const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (lines.length < 3) throw new Error('Need a header row and at least two rows of data.');

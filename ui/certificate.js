@@ -25,7 +25,7 @@ function empty(title, why, broken = false) {
         <li><b>Ask for a certificate</b><span>once the report is ready. The server signs the summary.</span></li>
         <li><b>Share the link</b><span>Anyone can open it here; if a number is edited, the signature fails.</span></li>
       </ol>
-      <p class="ce-act"><a class="btn primary" href="/screen.html">Check a strategy</a> <a class="btn ghost" href="/evidence.html">See the evidence</a></p>
+      <p class="ce-act"><a class="btn primary" href="/">Check a strategy</a></p>
     </div>
   </section>`;
 }
@@ -61,7 +61,7 @@ async function main() {
     <p class="muted small-note">Report <code>${esc(s.id)}</code> · engine ${esc(s.engine)}${s.issued ? ` · issued ${esc(s.issued)}` : ''}</p>
     <p class="muted small-note">${esc(body.disclaimer)}</p>
   </div>
-  <p class="cert-act"><a class="btn ghost" href="/screen.html">Check your own strategy</a> <button type="button" class="btn ghost" id="certPrint">Print or save as PDF</button></p>`;
+  <p class="cert-act"><a class="btn ghost" href="/">Check your own strategy</a> <button type="button" class="btn ghost" id="certPrint">Print or save as PDF</button></p>`;
   document.getElementById('certPrint').addEventListener('click', () => window.print());
 }
 main();

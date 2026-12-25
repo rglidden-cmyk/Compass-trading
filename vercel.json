@@ -3,6 +3,14 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
+  "redirects": [
+    { "source": "/classic.html", "destination": "/", "permanent": false },
+    { "source": "/overview.html", "destination": "/", "permanent": false },
+    { "source": "/lab.html", "destination": "/", "permanent": false },
+    { "source": "/backtest.html", "destination": "/", "permanent": false },
+    { "source": "/evidence.html", "destination": "/", "permanent": false },
+    { "source": "/screen.html", "destination": "/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",

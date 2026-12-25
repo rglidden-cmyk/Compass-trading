@@ -10,7 +10,7 @@ import { challengeSizes, haircutSharpe } from '../stats.js';
 import { mountEras } from './eras.js';
 import { answers } from './answers.js';
 
-mountShell('');
+mountShell('', { full: true });
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
 mountEras(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm'));

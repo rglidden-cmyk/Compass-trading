@@ -9,6 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
+import { tradeStats } from './trades.js';
 import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv, normCdf } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
@@ -362,7 +363,7 @@ export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, m
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
  */
-export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount }) {
+export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
@@ -389,7 +390,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
   if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
   if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s daily returns, so it is compared with something fair.');
-  if (turnover == null) add('turnover', 'Enter the turnover per year, to see what trading costs would take.');
+  if (turnover == null && !perTrade) add('turnover', 'Enter the turnover per year, to see what trading costs would take.');
   if (open && key !== 'under' && !live) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
   return out;
 }
@@ -460,7 +461,8 @@ export function verify(input, meta = {}) {
   if (!rep.meta.holdoutDeclared) reasons.push('No holdout date was declared, so the last 30% was used as the out-of-sample period; declare the date you stopped tuning for a stronger check.');
 
   const steps = nextSteps({ key, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
-    benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null });
+    benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
+    perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null,
@@ -476,6 +478,7 @@ export function verify(input, meta = {}) {
       // Prop-firm challenge: daily data only. Rules can be set with meta.challenge { target, maxDaily, maxLoss, days }.
       conditions: marketConditions(dates, r, parsed.benchmark?.r ?? null, ppy),
       concentration: concentration(r, ppy),
+      trades: meta.batch || !parsed.trades ? null : tradeStats(parsed.trades, parsed.fromTrades.accountSize, ppy),
       costRoom: costRoom(r, ppy, cleanMeta.turnoverPerYear),
       tries: meta.batch ? null : triesRoom(r.slice(r.length - rep.meta.oosReturns)), // the unseen part, like dsr
       drawdowns: meta.batch ? null : drawdownRange(r),

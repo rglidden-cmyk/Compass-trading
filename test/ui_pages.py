@@ -5,7 +5,7 @@ import os, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
-PAGES = ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]
+PAGES = ["/classic.html", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]
 
 
 def wait(page, expr, timeout=20000):
@@ -29,13 +29,13 @@ with sync_playwright() as p:
         wait(page, "window.__pageReady === true || window.__landingReady === true || window.__verifyReady === true")
         assert page.query_selector("#top .nav"), f"no navigation on {pg}"
         assert page.query_selector("#foot .footer-in, .mx-foot"), f"no footer on {pg}"
-        cur = page.get_attribute("#top .nav [aria-current=page]", "href") if pg != "/" else None
-        assert pg == "/" or cur == pg, f"active nav {cur} on {pg}"
+        cur = page.get_attribute("#top .nav [aria-current=page]", "href") if pg != "/classic.html" else None
+        assert pg == "/classic.html" or cur == pg, f"active nav {cur} on {pg}"
         name = pg.strip("/").replace(".html", "") or "index"
         page.screenshot(path=f"{OUT}/page_{name}.png")
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
-    page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
+    page.goto(BASE + "/classic.html", wait_until="networkidle"); wait(page, "window.__landingReady === true")
     wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests that tell the truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
     # Hero report card: the real engine on simulated samples; choosing a sample pauses the rotation.
@@ -311,7 +311,7 @@ with sync_playwright() as p:
     page.set_viewport_size(size0); page.wait_for_timeout(300)
 
     # Landing hero proof strip: three figures taken from the published records, not typed in.
-    page.goto(BASE + "/", wait_until="networkidle"); wait(page, "window.__landingReady === true")
+    page.goto(BASE + "/classic.html", wait_until="networkidle"); wait(page, "window.__landingReady === true")
     wait(page, "document.querySelectorAll('#live b').length === 3", 5000)
     live = page.evaluate("[...document.querySelectorAll('#live b')].map((e) => e.textContent)")
     assert live[0].endswith(" ETFs") and live[1].endswith(" versions") and "\u2013" in live[2], f"hero proof strip: {live}"
@@ -328,7 +328,7 @@ with sync_playwright() as p:
     m.click("#menuBtn"); assert m.is_visible("#nav a[href='/evidence.html']")
     # No horizontal scroll on the landing page at any common width.
     for w in (320, 390, 768, 1024, 1920):
-        m.set_viewport_size({"width": w, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
+        m.set_viewport_size({"width": w, "height": 900}); m.goto(BASE + "/classic.html", wait_until="networkidle")
         # scroll through so every reveal has run (a revealed card once pushed the page sideways)
         m.evaluate("(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } })()"); m.wait_for_timeout(900)
         over = m.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
@@ -370,18 +370,18 @@ with sync_playwright() as p:
             assert not bad and m.evaluate("document.querySelectorAll('table.fit').length") >= 2, f"tables on {pg} at {w}px: {bad[:4]}"
 
     # The luck card draws the whole curve from the same function as the slider; the dot follows the slider.
-    m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/", wait_until="networkidle")
+    m.set_viewport_size({"width": 1440, "height": 900}); m.goto(BASE + "/classic.html", wait_until="networkidle")
     assert m.query_selector("#luckCurve path.ln"), "luck curve should be drawn"
     cx0 = m.get_attribute("#luckDot", "cx"); m.fill("#luckN", "150"); m.dispatch_event("#luckN", "input")
     assert m.get_attribute("#luckDot", "cx") != cx0, "the dot on the luck curve should follow the slider"
     assert m.query_selector(".mx-conv .out code"), "the file card should show a trade log becoming daily returns"
     # A certificate link without a token explains itself instead of a bare line.
     m.goto(BASE + "/report.html", wait_until="networkidle")
-    assert "No certificate in this link" in m.inner_text("#cert") and m.query_selector("#cert a[href='/screen.html']")
+    assert "No certificate in this link" in m.inner_text("#cert") and m.query_selector("#cert a[href='/']")
     # Still layout on a phone: no screen of black under the passage chart.
     m.close()
     r = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
-    r.goto(BASE + "/", wait_until="networkidle")
+    r.goto(BASE + "/classic.html", wait_until="networkidle")
     gap = r.evaluate("(() => { const s = document.querySelector('#tileSec'), k = s.querySelector('.mx-tile-stick'); return s.getBoundingClientRect().height - k.getBoundingClientRect().height; })()")
     assert gap < 40, f"passage section leaves {gap}px of empty space with reduced motion"
     over = r.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -419,7 +419,7 @@ with sync_playwright() as p:
     # The home page on a phone holds still as it fills in (each of these once pushed the page down): a heading keeps its
     # lines while its words surface, the setup terminal holds its longest step, and the challenge chart and the
     # top-five list are already their finished size before they fill.
-    c.goto(BASE + "/", wait_until="networkidle"); wait(c, "window.__landingReady === true")
+    c.goto(BASE + "/classic.html", wait_until="networkidle"); wait(c, "window.__landingReady === true")
     size = lambda sel: c.evaluate(f"document.querySelector('{sel}').offsetHeight")
     chal0, top0, term0 = size("#chalBars"), size("#topList"), size("#termBody")
     assert len(c.query_selector_all("#chalBars .mx-cb")) == 4, "the challenge chart should hold its four columns before the replays run"
@@ -449,7 +449,7 @@ with sync_playwright() as p:
     # FAQ on a phone: the question has the row (the button is a round sign, its words kept for screen readers), a tap
     # anywhere on the question opens it, and each button is described by its own question. The close follows without
     # a screen of empty space.
-    c.set_viewport_size({"width": 390, "height": 844}); c.goto(BASE + "/", wait_until="networkidle"); wait(c, "window.__landingReady === true")
+    c.set_viewport_size({"width": 390, "height": 844}); c.goto(BASE + "/classic.html", wait_until="networkidle"); wait(c, "window.__landingReady === true")
     c.evaluate("document.querySelector('#faq').scrollIntoView({ block: 'start', behavior: 'instant' })")
     wait(c, "document.querySelector('#faq').classList.contains('in')"); c.wait_for_timeout(900)
     row = c.evaluate("(() => { const h = document.querySelector('#q4'), b = h.nextElementSibling; return { h: h.getBoundingClientRect().width, row: h.parentElement.getBoundingClientRect().width, b: b.getBoundingClientRect().width, name: b.textContent.trim(), desc: b.getAttribute('aria-describedby') }; })()")
@@ -503,7 +503,7 @@ with sync_playwright() as p:
     m.click("header .nav a[href*='overview']"); m.wait_for_url("**/overview.html"); wait(m, "window.__vt !== undefined && window.__pageReady === true", 15000)
     m.unroute("**/ui/overview.js")
     if fades: assert m.evaluate("window.__vt") == "fade", f"a page whose script arrives late should still fade in ({m.evaluate('window.__vtWhy')})"
-    m.goto(BASE + "/", wait_until="networkidle"); wait(m, "window.__landingReady === true")
+    m.goto(BASE + "/classic.html", wait_until="networkidle"); wait(m, "window.__landingReady === true")
     rose = "(() => { const a = document.getAnimations().find((x) => x.animationName === 'roseSweep'); return a ? a.playState : 'none'; })()"
     wait(m, "document.getElementById('final').hasAttribute('data-off')")
     assert m.evaluate(rose) == "paused", f"the closing compass rose should rest while off screen, not {m.evaluate(rose)}"
@@ -521,11 +521,11 @@ with sync_playwright() as p:
         assert q.evaluate(HELD, "body") == 0, f"with {name} the Overview charts should be drawn at once"
         if calm:  # the switch holds from the first frame, even before (here: without) the page's own script
             q.route("**/ui/landing.js", lambda route: route.abort())
-            q.goto(BASE + "/", wait_until="load"); q.wait_for_timeout(300)
+            q.goto(BASE + "/classic.html", wait_until="load"); q.wait_for_timeout(300)
             early = q.evaluate("({ calm: document.documentElement.classList.contains('calm'), shown: getComputedStyle(document.querySelector('.rv')).opacity })")
             assert early == {"calm": True, "shown": "1"}, f"the Reduce motion switch should hold before the page's script runs: {early}"
             q.unroute("**/ui/landing.js")
-        q.goto(BASE + "/", wait_until="networkidle"); wait(q, "window.__landingReady === true"); q.evaluate(RIMS)
+        q.goto(BASE + "/classic.html", wait_until="networkidle"); wait(q, "window.__landingReady === true"); q.evaluate(RIMS)
         for y in range(0, q.evaluate("document.documentElement.scrollHeight"), 600): q.evaluate(f"scrollTo(0, {y})"); q.wait_for_timeout(60)
         q.wait_for_timeout(1000)
         assert q.evaluate("window.__rim.seen") == 0, f"with {name} no light should run around a card as it arrives"
@@ -602,7 +602,7 @@ with sync_playwright() as p:
         return pg.evaluate(LIFTED)
 
     cc = b.new_context(viewport={"width": 1440, "height": 900}); cp = cc.new_page(); cp.on("pageerror", lambda e: errors.append(str(e)))
-    cp.goto(BASE + "/", wait_until="networkidle"); wait(cp, "window.__landingReady === true")
+    cp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(cp, "window.__landingReady === true")
     cp.mouse.move(5, 5); cp.evaluate(RIMS)
     cp.evaluate("document.querySelector('.mx-feats').scrollIntoView({ block: 'center', behavior: 'instant' })")
     wait(cp, "window.__rim.seen > 0", 5000)
@@ -654,7 +654,7 @@ with sync_playwright() as p:
     SCRUB = "(v) => { const s = document.getElementById('filmScrub'); s.value = String(v); s.dispatchEvent(new Event('input')); }"
     hz = b.new_context(viewport={"width": 1440, "height": 900}); hz.add_init_script(HZ144); hz.add_init_script(LIVE)
     hp = hz.new_page(); hp.on("pageerror", lambda e: errors.append(str(e)))
-    hp.goto(BASE + "/", wait_until="networkidle"); wait(hp, "window.__landingReady === true")
+    hp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(hp, "window.__landingReady === true")
     lit = hp.evaluate("(() => { const c = document.getElementById('field'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; })()")
     assert lit > 2000, f"the characters behind the headline should be drawn: {lit} lit pixels"
     hp.mouse.move(5, 5)
@@ -689,7 +689,7 @@ with sync_playwright() as p:
     tc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     tc.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
     tp = tc.new_page(); tp.on("pageerror", lambda e: errors.append(str(e)))
-    tp.goto(BASE + "/", wait_until="networkidle"); wait(tp, "window.__landingReady === true")
+    tp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(tp, "window.__landingReady === true")
     assert tp.evaluate("matchMedia('(pointer: coarse)').matches"), "the phone should have a touch pointer"
     tp.evaluate(RIMS)
     tp.evaluate("document.getElementById('cases').scrollIntoView({ block: 'start', behavior: 'instant' })")
@@ -801,7 +801,7 @@ with sync_playwright() as p:
     reach(".ev-go a", 11)
     g.goto(BASE + "/overview.html", wait_until="networkidle"); wait(g, "window.__pageReady === true")
     reach("#glance td:first-child > a", 11, cell=True)
-    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__landingReady === true")
+    g.goto(BASE + "/classic.html", wait_until="networkidle"); wait(g, "window.__landingReady === true")
     reach(".mx-link", 11); reach(".mx-mail a", 11); reach(".mx-legal a", 11)
     gc.close()
     wc = b.new_context(viewport={"width": 1440, "height": 900}); w = wc.new_page(); w.on("pageerror", lambda e: errors.append(str(e)))
@@ -964,7 +964,7 @@ with sync_playwright() as p:
     TINY = """() => [...document.querySelectorAll('body *')].filter((e) => !e.closest('svg, [aria-hidden=true], .visually-hidden, .sr-only, .i-tip')
       && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
       && parseFloat(getComputedStyle(e).fontSize) < 10.95).map((e) => (e.className || e.tagName) + ' "' + e.textContent.trim().slice(0, 20) + '" ' + getComputedStyle(e).fontSize)"""
-    for path in ("/", "/evidence.html", "/backtest.html", "/overview.html"):
+    for path in ("/classic.html", "/evidence.html", "/backtest.html", "/overview.html"):
         sq.goto(BASE + path, wait_until="networkidle"); sq.wait_for_timeout(300)
         H = sq.evaluate("document.documentElement.scrollHeight")
         for y in range(0, H, 800): sq.evaluate(f"scrollTo({{ top: {y}, behavior: 'instant' }})"); sq.wait_for_timeout(60)
@@ -980,7 +980,7 @@ with sync_playwright() as p:
     FIELD = """(() => { const c = document.getElementById('field'), d = c.toDataURL(); let x = 0; for (let i = 0; i < d.length; i += 7) x = (x * 31 + d.charCodeAt(i)) | 0; return x; })()"""
     dc = b.new_context(viewport={"width": 1440, "height": 900})
     dq = dc.new_page(); dq.on("pageerror", lambda e: errors.append(str(e)))
-    dq.goto(BASE + "/", wait_until="networkidle"); wait(dq, "window.__landingReady === true")
+    dq.goto(BASE + "/classic.html", wait_until="networkidle"); wait(dq, "window.__landingReady === true")
     f1 = dq.evaluate(FIELD); dq.wait_for_timeout(700)
     assert dq.evaluate(FIELD) != f1, "the light on the hero's chart should drift"
     assert dq.evaluate("document.querySelectorAll('.mx-scr').length") == 0, "headings should not scramble their letters any more"
@@ -993,7 +993,7 @@ with sync_playwright() as p:
     dc.close()
     cc2 = b.new_context(viewport={"width": 1440, "height": 900}); cc2.add_init_script("localStorage.setItem('compass-settings-v1', JSON.stringify({ calm: true }))")
     cq2 = cc2.new_page(); cq2.on("pageerror", lambda e: errors.append(str(e)))
-    cq2.goto(BASE + "/", wait_until="networkidle"); cq2.wait_for_timeout(400)
+    cq2.goto(BASE + "/classic.html", wait_until="networkidle"); cq2.wait_for_timeout(400)
     f1 = cq2.evaluate(FIELD); cq2.wait_for_timeout(700)
     assert cq2.evaluate(FIELD) == f1 and cq2.evaluate("document.querySelectorAll('.mx-surf').length") == 0, "with Reduce motion on, the hero's chart should hold still and headings should not animate"
     assert cq2.evaluate("document.querySelector('.mx-word') !== null"), "the home page keeps its wordmark"
@@ -1135,7 +1135,7 @@ with sync_playwright() as p:
     for w, h in [(1440, 900), (1366, 768), (1024, 768), (600, 900), (390, 844), (360, 740)]:
         nc = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 500)
         npg = nc.new_page(); npg.on("pageerror", lambda e: errors.append(str(e)))
-        npg.goto(BASE + "/", wait_until="networkidle"); wait(npg, "window.__landingReady === true")
+        npg.goto(BASE + "/classic.html", wait_until="networkidle"); wait(npg, "window.__landingReady === true")
         npg.evaluate("(() => { const s = document.querySelector('#tileSec'); scrollTo({ top: s.getBoundingClientRect().top + scrollY + (s.offsetHeight - innerHeight) * 0.97, behavior: 'instant' }); })()")
         npg.wait_for_timeout(900)
         # Sizes as laid out: the figure's scroll effect (a slight tilt, and a scale of 0.94 to 1) is taken off first.
@@ -1165,7 +1165,7 @@ with sync_playwright() as p:
         const px = parseFloat(getComputedStyle(t).fontSize) * (t instanceof SVGElement ? t.getCTM().a : 1);
         if (px < 10.95) out.push(`${root}: ${t.textContent.trim().slice(0, 20)} ${px.toFixed(1)}px`); }
       return out.slice(0, 8); }"""
-    for path, w, roots, resize in [("/", 390, ["#dialSvg", "#luckCurve", "#zooFig", "#stack .file-h"], None), ("/", 768, ["#dialSvg", "#luckCurve", "#zooFig"], None),
+    for path, w, roots, resize in [("/classic.html", 390, ["#dialSvg", "#luckCurve", "#zooFig", "#stack .file-h"], None), ("/classic.html", 768, ["#dialSvg", "#luckCurve", "#zooFig"], None),
                                    ("/evidence.html", 768, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
                                    ("/evidence.html", 640, ["#zoo .card-b", "#shortcuts .card-b", "#timeline"], None),
                                    ("/evidence.html", 1440, ["#zoo .card-b", "#shortcuts .card-b"], 700),
@@ -1236,7 +1236,7 @@ with sync_playwright() as p:
     zx.add_init_script("""window.__zs = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) for (const s of e.sources || []) window.__zs.push(s.node); })
       .observe({ type: 'layout-shift', buffered: true });""")
     zg = zx.new_page(); zg.on("pageerror", lambda e: errors.append(str(e)))
-    zg.goto(BASE + "/", wait_until="networkidle"); wait(zg, "window.__landingReady === true")
+    zg.goto(BASE + "/classic.html", wait_until="networkidle"); wait(zg, "window.__landingReady === true")
     zg.evaluate("document.querySelector('#zooFig').scrollIntoView({ block: 'center', behavior: 'instant' })")
     wait(zg, "document.querySelector('#zooFig').classList.contains('fall')")
     zg.wait_for_timeout(100)
@@ -1293,7 +1293,7 @@ with sync_playwright() as p:
     for w in (1440, 1024, 768, 700, 600, 540, 480, 460, 390, 360):
         ax = b.new_context(viewport={"width": w, "height": 900}, has_touch=w < 500, is_mobile=w < 500, reduced_motion="reduce")
         ap = ax.new_page(); ap.on("pageerror", lambda e: errors.append(str(e)))
-        ap.goto(BASE + "/", wait_until="networkidle"); wait(ap, "window.__landingReady === true")
+        ap.goto(BASE + "/classic.html", wait_until="networkidle"); wait(ap, "window.__landingReady === true")
         ap.evaluate("document.querySelector('#accArt').scrollIntoView({ block: 'center', behavior: 'instant' })")
         for art in ("prop", "market", "copy", "community", "students", "own"):
             if art != "prop": ap.evaluate(f"document.querySelector('[data-art={art}]').click()"); ap.wait_for_timeout(80)
@@ -1322,7 +1322,7 @@ with sync_playwright() as p:
     # On a phone the landing page's engine cards are one row to swipe: the arrows and the count follow, every card's content
     # loads though most start off to the side, the next card shows at the edge, and the page itself never scrolls sideways.
     dkc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce"); dk = dkc.new_page(); dk.on("pageerror", lambda e: errors.append(str(e)))
-    dk.goto(BASE + "/", wait_until="networkidle"); wait(dk, "window.__landingReady === true")
+    dk.goto(BASE + "/classic.html", wait_until="networkidle"); wait(dk, "window.__landingReady === true")
     dk.evaluate("document.getElementById('deck').scrollIntoView({ block: 'center', behavior: 'instant' })")
     wait(dk, "document.getElementById('repJson').textContent.length > 20", 30000)
     box = dk.evaluate("(() => { const d = document.getElementById('deck'), c = [...d.children].map((x) => x.getBoundingClientRect()); return [d.offsetHeight, c[0].right, c[1].left, document.documentElement.scrollWidth - innerWidth, new Set(c.map((x) => Math.round(x.top))).size]; })()")
@@ -1427,7 +1427,7 @@ with sync_playwright() as p:
         assert shift < 0.005, f"layout shift {shift:.4f} on {path} at {w}x{h}"
         sx.close()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for name in ("index.html", "overview.html", "lab.html", "backtest.html", "evidence.html", "screen.html", "report.html", "privacy.html", "terms.html", "404.html"):
+    for name in ("index.html", "classic.html", "overview.html", "lab.html", "backtest.html", "evidence.html", "screen.html", "report.html", "privacy.html", "terms.html", "404.html"):
         head = open(os.path.join(root, name), encoding="utf-8").read().split("</head>")[0]
         for font in ("geist-latin-var.woff2", "geist-mono-latin-var.woff2"):
             assert f'<link rel="preload" href="/vendor/fonts/{font}" as="font" type="font/woff2" crossorigin />' in head, f"{name} should preload {font}"
@@ -1437,7 +1437,7 @@ with sync_playwright() as p:
     for w in (320, 360, 375, 522):
         tx = b.new_context(viewport={"width": w, "height": 800}, has_touch=w < 500, is_mobile=w < 500, reduced_motion="reduce")
         tq = tx.new_page(); tq.on("pageerror", lambda e: errors.append(str(e)))
-        tq.goto(BASE + "/", wait_until="networkidle"); wait(tq, "window.__landingReady === true")
+        tq.goto(BASE + "/classic.html", wait_until="networkidle"); wait(tq, "window.__landingReady === true")
         h0 = tq.evaluate("document.querySelector('#topList').offsetHeight")
         tq.evaluate("document.querySelector('#runBatch').scrollIntoView({ block: 'center' })")
         wait(tq, "!!document.querySelector('#topList li.sum')", 30000)
@@ -1497,19 +1497,19 @@ with sync_playwright() as p:
     assert top and all(r <= 1280 for _, r in top), f"the header runs past the right edge at 24px text on a 1280px window: {top}"
     assert bp.evaluate("getComputedStyle(document.querySelector('#menuBtn')).display") != "none", "with 24px text a 1280px window has the menu layout, not the full header"
     bx.close()
-    for px, w, pages in ((24, 390, ("/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html", "/report.html")), (32, 390, ("/backtest.html", "/lab.html", "/privacy.html"))):
+    for px, w, pages in ((24, 390, ("/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html", "/report.html")), (32, 390, ("/", "/backtest.html", "/lab.html", "/privacy.html"))):
         bx = p.chromium.launch_persistent_context(big_text(px), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": w, "height": 844}, is_mobile=True, has_touch=True)
         for pg in pages:
             bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
-            bp.goto(BASE + pg, wait_until="networkidle"); wait(bp, "window.__pageReady === true || !!document.querySelector('#foot .footer-in')")
-            wait(bp, "!!document.querySelector('#foot .footer-in')", 10000)
+            bp.goto(BASE + pg, wait_until="networkidle"); wait(bp, "window.__pageReady === true || window.__verifyReady === true || !!document.querySelector('#foot :is(.footer-in, .plain-in)')")
+            wait(bp, "!!document.querySelector('#foot :is(.footer-in, .plain-in)')", 10000)
             cut = bp.evaluate(CUT, "main, #foot")
             assert not cut, f"text runs off the screen on {pg} at {px}px default text on a {w}px phone: {cut}"
             bp.close()
         bx.close()
     bx = p.chromium.launch_persistent_context(big_text(24), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
-    bp.goto(BASE + "/", wait_until="networkidle"); wait(bp, "window.__landingReady === true")
+    bp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(bp, "window.__landingReady === true")
     cut = bp.evaluate(CUT, ".mx-foot, #topList, #zoo")
     assert not cut, f"text runs off the screen on the home page's footer, top five or zoo at 24px default text: {cut}"
     bx.close()
@@ -1550,7 +1550,7 @@ with sync_playwright() as p:
     assert cls < 0.005, f"Overview at 390px shifts while loading (layout shift {cls:.4f})"
     ps.close()
     # When the published records fail to load, Overview and the landing page say so instead of showing blanks.
-    for path, sel, want in (("/overview.html", "#perfNote", "could not be loaded"), ("/overview.html", "#stand", "could not be loaded"), ("/", "#cases", "could not be loaded")):
+    for path, sel, want in (("/overview.html", "#perfNote", "could not be loaded"), ("/overview.html", "#stand", "could not be loaded"), ("/classic.html", "#cases", "could not be loaded")):
         nc = b.new_context(viewport={"width": 1440, "height": 900}); npg = nc.new_page(); npg.on("pageerror", lambda e: errors.append(str(e)))
         npg.route("**/research/**", lambda r: r.abort())
         npg.goto(BASE + path, wait_until="load"); npg.wait_for_timeout(1500)
@@ -1579,7 +1579,7 @@ with sync_playwright() as p:
         assert shown not in ("none", "normal"), f"{u}: the disclosure panel has no chevron"
     dc.close()
     # Mouse: the landing page's small links (the legal links, the screening link) answer a click just outside their text.
-    mc = b.new_context(viewport={"width": 1280, "height": 800}); mp = mc.new_page(); mp.goto(BASE + "/", wait_until="load")
+    mc = b.new_context(viewport={"width": 1280, "height": 800}); mp = mc.new_page(); mp.goto(BASE + "/classic.html", wait_until="load")
     for sel in (".mx-legal a", ".mx-link"):
         box = mp.locator(sel).first; box.scroll_into_view_if_needed(); bb = box.bounding_box()
         assert bb, sel
@@ -1589,7 +1589,7 @@ with sync_playwright() as p:
     # Printed, the dark landing page must become ink on white: hidden-until-scrolled blocks shown, no black footer,
     # and no text left in a pale colour that would vanish on paper.
     pc = b.new_context(viewport={"width": 794, "height": 1123}); pp = pc.new_page()
-    pp.goto(BASE + "/", wait_until="load"); pp.wait_for_timeout(1200); pp.emulate_media(media="print")
+    pp.goto(BASE + "/classic.html", wait_until="load"); pp.wait_for_timeout(1200); pp.emulate_media(media="print")
     pr = pp.evaluate("""() => {
       const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
       let pale = 0, hidden = 0;
@@ -1612,7 +1612,7 @@ with sync_playwright() as p:
         qc.close()
     # On a touch screen the landing page's demo sliders and the Screening "choose a file" buttons are finger-sized.
     sc = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); sp = sc.new_page()
-    sp.goto(BASE + "/", wait_until="load"); sp.wait_for_timeout(800)
+    sp.goto(BASE + "/classic.html", wait_until="load"); sp.wait_for_timeout(800)
     hs = sp.evaluate("() => ['#cTarget', '#cLoss', '#luckN'].map((s) => document.querySelector(s).offsetHeight)")
     assert all(h >= 44 for h in hs), f"landing sliders are too short to tap: {hs}"
     sp.goto(BASE + "/screen.html", wait_until="load"); sp.wait_for_timeout(800)
@@ -1629,7 +1629,7 @@ with sync_playwright() as p:
     nc.close()
     # Every graphic big enough to notice is either named (role img + label) or hidden from assistive tech: no silent "image".
     gc2 = b.new_context(viewport={"width": 1280, "height": 900}); gp = gc2.new_page()
-    for u in ["/", "/overview.html", "/lab.html", "/evidence.html"]:
+    for u in ["/classic.html", "/overview.html", "/lab.html", "/evidence.html"]:
         gp.goto(BASE + u, wait_until="load"); gp.wait_for_timeout(1800)
         bare = gp.evaluate("""() => [...document.querySelectorAll('main svg, main canvas')].filter((s) => {
           const r = s.getBoundingClientRect(); if (r.width < 24 || r.height < 24 || s.closest('[aria-hidden="true"]')) return false;
@@ -1677,7 +1677,7 @@ with sync_playwright() as p:
     assert ap.inner_text("#evAns li[data-test='zoo'] p") == "This result could not be loaded." and ap.get_attribute("#evAns li[data-test='zoo'] a", "href") is None, "a missing record is said, with no dead link"
     ac.close()
     # A research file that is valid JSON but empty (a bad deploy) must not crash any page's script.
-    for u in ["/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
+    for u in ["/classic.html", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html"]:
         ec = b.new_context(viewport={"width": 1280, "height": 800}); ep = ec.new_page(); crashes = []
         ep.on("pageerror", lambda e: crashes.append(str(e)))
         ep.route("**/research/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
@@ -1715,14 +1715,14 @@ with sync_playwright() as p:
     for change, want in ((None, ["Ahead, but short", "Smaller falls only", "Not proven", "None pass"]), (turned, ["Ahead, but short", "No smaller falls", "Some pass", "None pass"])):
         wc = b.new_context(viewport={"width": 390, "height": 844}); wp = wc.new_page(); wp.on("pageerror", lambda e: errors.append(str(e)))
         if change: wp.route("**/research/holdouts.json", change)
-        wp.goto(BASE + "/", wait_until="networkidle"); wait(wp, "window.__landingReady === true && !!document.querySelector('#cases .badge')")
+        wp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(wp, "window.__landingReady === true && !!document.querySelector('#cases .badge')")
         got = wp.evaluate("[...document.querySelectorAll('#cases .badge, #bench .badge')].map((x) => x.textContent)")
         assert got == want, f"the landing cards should say what the records say: {got}"
         wc.close()
     # On a phone the chart of famous rules and the four layers stay short, with every rule and layer still shown.
     for w, tall_zoo, tall_how in ((390, 800, 1300), (320, 950, 1400)):
         sc2 = b.new_context(viewport={"width": w, "height": 844}); sp2 = sc2.new_page(); sp2.on("pageerror", lambda e: errors.append(str(e)))
-        sp2.goto(BASE + "/", wait_until="networkidle"); wait(sp2, "window.__landingReady === true && document.querySelectorAll('#zoo li').length === 15")
+        sp2.goto(BASE + "/classic.html", wait_until="networkidle"); wait(sp2, "window.__landingReady === true && document.querySelectorAll('#zoo li').length === 15")
         sp2.evaluate("document.getElementById('howSec').scrollIntoView({ behavior: 'instant' })"); wait(sp2, "[...document.querySelectorAll('#layers .res')].every((x) => /pass|warn|fail/.test(x.className))", 30000); sp2.wait_for_timeout(900)
         m = sp2.evaluate("""(() => { const h = (s) => Math.round(document.querySelector(s).getBoundingClientRect().height), box = (e) => e.getBoundingClientRect();
           return { zoo: h('#zooFig'), how: h('#howSec'), wide: document.documentElement.scrollWidth - innerWidth,
@@ -1736,7 +1736,7 @@ with sync_playwright() as p:
     # first piece finishes runs before the drawings further down exist.
     yc = b.new_context(viewport={"width": 1440, "height": 900}); yp = yc.new_page()
     yp.add_init_script("new MutationObserver((_, o) => { if (document.querySelector('.mx-eras-track > :nth-child(2)')) { o.disconnect(); scheduler.postTask(() => { window.__between = !document.querySelector('#dialSvg').childElementCount; }, { priority: 'user-blocking' }); } }).observe(document, { childList: true, subtree: true });")
-    yp.goto(BASE + "/", wait_until="networkidle"); wait(yp, "window.__landingReady === true")
+    yp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(yp, "window.__landingReady === true")
     assert yp.evaluate("window.__between === true && !!document.querySelector('#dialSvg').childElementCount"), "the landing page builds everything in one long task again"
     yc.close()
     # Evidence on a phone: the two longest tests show the answer and a few rows; one tap shows the rest; a link to a
