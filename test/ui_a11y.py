@@ -1,5 +1,6 @@
 """axe-core audit of the Compass Verify page in dark and light themes (WCAG 2.0-2.2 A and AA): the landing view,
-a single-strategy report, a batch screen and the tracking list. Needs `npm install` (axe-core is a dev dependency).
+a single-strategy report, a batch screen and the tracking list;
+and on a phone the open paste box, an unreadable file, the folded report and pasting into a tracked record. Needs `npm install` (axe-core is a dev dependency).
 Usage: python test/ui_a11y.py http://localhost:3123 OUTDIR
 Fails on any serious or critical violation; moderate and minor ones are listed but don't fail."""
 import json, os, sys, time
@@ -58,6 +59,23 @@ with sync_playwright() as p:
         page.click("#result1 [data-act=register]"); wait(page, "!!document.querySelector('#trackList [data-track]')")
         page.click("#sampleBatch"); wait(page, "document.querySelectorAll('#result2 tbody tr').length === 30")
         audit(page, f"{scheme}/batch+track")
+        ctx.close()
+        # A phone: the paste box open, a file that can't be checked, folded and opened tables, and pasting into a record.
+        ctx = b.new_context(bypass_csp=True, color_scheme=scheme, viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+        page = ctx.new_page()
+        page.goto(BASE + "/screen.html", wait_until="networkidle"); wait(page, "window.__verifyReady === true")
+        page.click("#paste1"); page.fill("#pasteText", "2024-01-02\t0.4%\n2024-01-03\t-0.2%\n2024-01-04\t0.1%"); wait(page, "!document.getElementById('pasteGo').disabled")
+        audit(page, f"{scheme}/paste-open")
+        page.set_input_files("#file1", files=[{"name": "bad.csv", "mimeType": "text/csv", "buffer": b"name,value\nfoo,1\nbar,2\n"}]); wait(page, "!!document.querySelector('#result1 .rep-help')")
+        audit(page, f"{scheme}/unreadable")
+        page.click(".samples [data-sample=honest]"); wait(page, "!!document.querySelector('#result1 [data-verdict]')")
+        audit(page, f"{scheme}/report-folded")
+        for btn in page.query_selector_all("#result1 .rfold"):
+            btn.click()
+        audit(page, f"{scheme}/report-opened")
+        page.click("#result1 [data-act=register]"); page.click("#trackList [data-tpaste]"); page.fill("#trackList textarea", "2099-01-05 0.4%"); page.click("#trackList [data-tread]")
+        wait(page, "!!document.querySelector('.trackask')")
+        audit(page, f"{scheme}/track-paste")
         ctx.close()
     b.close()
 
