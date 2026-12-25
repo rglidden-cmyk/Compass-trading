@@ -239,7 +239,7 @@ function reportHtml(rep) {
   <div class="cols">
     ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    <div><h3>What would make it more convincing</h3><ul class="reasons">${rep.improve.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing obvious: keep tracking it forward.</li>'}</ul></div>
+    ${stepsHtml(rep)}
   </div>
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
@@ -272,6 +272,12 @@ function reportHtml(rep) {
     <button type="button" data-act="badge">Get a signed certificate</button>
   </div>
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
+}
+/** What to do next, in order (verify.js decides it from the verdict). A step about a field of the form leads to it. */
+const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
+function stepsHtml(rep) {
+  const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
+  return `<div class="next"><h3>What to do next</h3><ol>${rep.steps.map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol></div>`;
 }
 /**
  * The verdict arrives in order (motion.js; nothing moves under Reduce motion): the report rises in, the score ring fills
@@ -311,7 +317,7 @@ function markdown(rep) {
     ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
     ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active} (evenly spread returns: about ${s.concentration.even})`] : []),
     ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
-    '## To make it more convincing', ...rep.improve.map((x) => `- ${x}`), '', `_${rep.disclaimer}_`, ''].join('\n');
+    '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${x.text}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
 /**
  * Growth of 1 and the drawdown below it, drawn from the returns that were checked (nothing added). The period after
@@ -806,7 +812,10 @@ function init() {
     if (!last || !$('#metaForm').checkValidity()) return;
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });
-  $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) onReportAction(a.dataset.act); });
+  $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act !== 'field') { onReportAction(a.dataset.act); return; }
+    const f = $(`#${a.dataset.field}`); f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true });
+  });
   wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
     const read = await Promise.all(files.map(async (f) => ({ name: f.name, ...await readText(f) })));
     const skipped = read.filter((x) => x.error).map((x) => x.error), texts = read.filter((x) => !x.error);

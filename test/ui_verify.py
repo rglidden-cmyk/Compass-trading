@@ -40,9 +40,18 @@ with sync_playwright() as p:
     v = page.inner_text("#result1 [data-verdict]").strip()
     assert v in ("Verified", "Promising"), v
     txt = page.inner_text("#result1")
-    for s in ("Why", "What would make it more convincing", "Key numbers", "How the score is made", "Without its best days", "Trading costs", "simulated"):
+    for s in ("Why", "What to do next", "Key numbers", "How the score is made", "Without its best days", "Trading costs", "simulated"):
         assert s.lower() in txt.lower(), f"missing {s}"
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
+    # What to do next follows the verdict, and a step about a form field leads to that field.
+    page.click(".samples [data-sample=overfit]")
+    page.get_by_text("Stop adjusting it on these dates.").wait_for(timeout=20000)
+    steps = page.locator("#result1 .next li").all_inner_texts()
+    assert steps[0].startswith("Stop adjusting") and not any("Track it" in s for s in steps), steps
+    page.click("#result1 .next [data-field=mHoldout]")
+    assert page.evaluate("document.activeElement.id") == "mHoldout", "the step should lead to the date field"
+    page.click(".samples [data-sample=honest]")
+    page.locator("#result1 .next [data-act=register]").wait_for(timeout=20000)
     # "Print / save PDF" prints only the report, on white paper with dark text.
     page.emulate_media(media="print")
     page.evaluate("document.body.classList.add('print-report')")

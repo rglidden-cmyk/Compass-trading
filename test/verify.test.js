@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a } from '../verify.js';
+import { nextSteps, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a } from '../verify.js';
 import { pbo } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
@@ -295,4 +295,24 @@ test('blank cells: never a 0% day, flagged inside the record, and an empty colum
   const b = parseReturnsCsv('date,s,spy,v1\n2024-01-01,0.01,0.01,0.02\n2024-01-02,0.01,,0.02\n2024-01-03,0.01,0.01,\n2024-01-04,0.01,0.01,0.02');
   assert.deepEqual([b.blanks, b.benchmark.r, b.variants[0].r], [1, [0.01, 0.01, 0.01], [0.02, 0, 0.02]]);
   assert.equal(verify({ dates: days, returns: r.map((x, i) => (i === 9 ? null : x)) }, { trials: 1 }).ok, false);
+});
+
+// The advice starts from the verdict: a result that looks lucky is not told that filling in a field would make it convincing.
+test('next steps: the first one answers the verdict, and only sound results are sent to be tracked', () => {
+  const base = { sufficiency: { enough: true, moreMonthsNeeded: 0 }, holdoutStart: '2020-01-02', trials: 1, benchmark: false, turnover: null };
+  const ids = (o) => nextSteps({ ...base, ...o }).map((x) => x.id);
+  assert.deepEqual(ids({ key: 'overfit' }), ['stop', 'unseen', 'simpler', 'holdout', 'trials', 'benchmark', 'turnover']);
+  assert.equal(ids({ key: 'data', flags: [{ id: 'win-rate', level: 'critical' }] })[0], 'lookahead');
+  assert.equal(ids({ key: 'data', flags: [{ id: 'blanks', level: 'critical' }, { id: 'win-rate-high', level: 'warning' }] })[0], 'fill');
+  assert.equal(ids({ key: 'data', flags: [{ id: 'new-flag', level: 'critical' }] })[0], 'data');
+  assert.equal(ids({ key: 'under' })[0], 'compare'); assert.ok(!ids({ key: 'under' }).includes('track'));
+  assert.equal(ids({ key: 'under', flags: [{ id: 'pennies', level: 'warning' }] })[0], 'tail');
+  assert.equal(ids({ key: 'unproven' })[0], 'wait');
+  assert.equal(ids({ key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: 7 } })[0], 'months');
+  for (const key of ['data', 'overfit']) assert.ok(!ids({ key, sufficiency: { enough: false, minBacktestYears: 20, haveYears: 5, moreMonthsNeeded: 3 } }).some((x) => ['track', 'months', 'years'].includes(x)), key);
+  const done = { declared: true, trials: 5, benchmark: true, turnover: 4 };
+  assert.deepEqual(ids({ key: 'verified', ...done }), ['track']);
+  assert.deepEqual(ids({ key: 'verified', ...done, live: true }), []);
+  const rep = verify({ dates: D, returns: bench }, { trials: 40 });
+  assert.deepEqual(rep.improve, rep.steps.map((x) => x.text), 'the API keeps its list of sentences');
 });

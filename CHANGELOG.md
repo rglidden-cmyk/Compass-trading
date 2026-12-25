@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Screening: what to do next
+
+- **New:** a report now ends its reasons with numbered steps, the one that matters most first. Steps about a form field have a
+  link that takes you to it.
+- **Fixed:** a strategy called "Likely overfit" was told that declaring a date and tracking it forward "would make it more
+  convincing". It is now told to stop adjusting it, test it unchanged on unseen data, and let it go if it fails there.
+- A data problem gets the step that fixes that problem. Many small gains with rare big losses get a step about a crash.
+- **API:** reports have a new `steps` list (`id`, `text`). `improve` stays, and holds the same sentences.
+
 ### Overview and Evidence now give the same answers
 
 - **Changed:** Overview's "Evidence at a glance" is now "What the tests found". It asks the same plain questions as Evidence, with

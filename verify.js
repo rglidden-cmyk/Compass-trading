@@ -263,6 +263,41 @@ export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, m
 }
 
 /**
+ * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
+ * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
+ */
+export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount }) {
+  const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
+  if (key === 'data') {
+    if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
+    if (bad.includes('extreme')) add('units', 'Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.');
+    if (bad.some((id) => ['sharpe-too-high', 'win-rate', 'same-day'].includes(id))) add('lookahead', 'Look for tomorrow\'s prices in today\'s decision. Make each trade wait until the bar after its signal, then run the backtest again.');
+    if (!out.length) add('data', 'Fix the problem named above, then check it again.');
+    add('ignore', 'Ignore the score until then. It describes the error, not the strategy.');
+  } else if (key === 'overfit') {
+    add('stop', 'Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.');
+    add('unseen', 'Test it, unchanged, on data it has never seen: other markets, or earlier years.');
+    add('simpler', 'If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.');
+  } else if (key === 'under') {
+    add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
+    add('purpose', 'If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.');
+  } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
+    add('wait', 'Leave the rules as they are and collect more results. Changing them starts the count again.');
+  }
+  if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
+  const open = key !== 'data' && key !== 'overfit';
+  if (open && su.moreMonthsNeeded > 0) add('months', `Leave the rules as they are for about ${su.moreMonthsNeeded} more month${su.moreMonthsNeeded === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`);
+  if (open && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
+  if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
+  if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
+  if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
+  if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s daily returns, so it is compared with something fair.');
+  if (turnover == null) add('turnover', 'Enter the turnover per year, to see what trading costs would take.');
+  if (open && key !== 'under' && !live) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
+  return out;
+}
+
+/**
  * Verify one strategy.
  * input: { csv } or { dates, returns, benchmark?, variants?: [{name, returns}] }
  * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices,
@@ -327,19 +362,12 @@ export function verify(input, meta = {}) {
   else { key = 'unproven'; reasons.push(...rep.evidence.why); }
   if (!rep.meta.holdoutDeclared) reasons.push('No holdout date was declared, so the last 30% was used as the out-of-sample period; declare the date you stopped tuning for a stronger check.');
 
-  const improve = [];
-  if (!rep.meta.holdoutDeclared) improve.push('Declare the date you stopped tuning (holdout start).');
-  if (cleanMeta.trials <= 1) improve.push('State honestly how many versions were tried; one is rarely true.');
-  if (!rep.sufficiency.enough && Number.isFinite(rep.sufficiency.minBacktestYears)) improve.push(`Provide at least ${rep.sufficiency.minBacktestYears.toFixed(1)} years of data for this Sharpe and number of tries (have ${rep.sufficiency.haveYears.toFixed(1)}).`);
-  if (rep.sufficiency.moreMonthsNeeded > 0) improve.push(`About ${rep.sufficiency.moreMonthsNeeded} more month${rep.sufficiency.moreMonthsNeeded === 1 ? '' : 's'} of out-of-sample data would make the lead statistically clear if it continues.`);
-  if (!cleanMeta.live) improve.push('Forward-track it: register the strategy and add live paper results; a track record that grows after registration is the strongest evidence.');
-  if (!parsed.benchmark) improve.push('Add a benchmark column (e.g. SPY daily returns) so excess return is measured fairly.');
-  if (parsed.fromTrades?.assumedAccount) improve.push(`This trade log was turned into returns assuming a ${parsed.fromTrades.accountSize.toLocaleString('en-US')} starting balance. Enter the real account size: every return, drawdown and challenge result depends on it.`);
-  if (cleanMeta.turnoverPerYear == null) improve.push('Give the turnover per year so cost sensitivity can be checked.');
+  const steps = nextSteps({ key, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
+    benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null });
 
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null,
-    verdict: { key, ...VERDICTS[key] }, reasons, improve, flags,
+    verdict: { key, ...VERDICTS[key] }, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
     stats: {
