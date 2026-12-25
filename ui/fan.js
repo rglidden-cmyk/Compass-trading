@@ -1,6 +1,6 @@
 // The picture beside the headline: 40 made-up strategies with no edge at all, and the one that did best by luck.
 // They stand side by side, worst to best, as one stretch of lit water. A lantern sails along the lucky one and lights the
-// water near it; it goes where the pointer goes. "Draw 40 more" draws new ones and "Pause" stops the swell. A 2D canvas,
+// water near it; it goes where the pointer goes, and the water ripples where it is touched. "Draw 40 more" draws new ones and "Pause" stops the swell. A 2D canvas,
 // no libraries, at most 30 pictures a second, and none at all while it is off screen, paused or motion is turned off.
 export const TRIES = 40, STEPS = 56;
 
@@ -17,8 +17,8 @@ export function walks(random = Math.random) {
 }
 
 const flat = (all) => { const k = 1 / (2.4 * Math.sqrt(STEPS)); return Float32Array.from(all.flat(), (v) => v * k); };
-// Every colour the water can have: 24 heights, 12 strengths of light, 6 of lantern glow.
-const H = 24, L = 12, G = 6, SEA = [];
+// Every colour the water can have: 24 heights, 20 strengths of light, 6 of lantern glow.
+const H = 24, L = 20, G = 6, SEA = [];
 for (let h = 0; h < H; h++) for (let l = 0; l < L; l++) for (let g = 0; g < G; g++) {
   const t = h / (H - 1), k = 0.34 + 0.9 * (l / (L - 1)), w = (g / (G - 1)) * 0.8, up = (a, b, c) => (t < 0.55 ? a + (b - a) * (t / 0.55) : b + (c - b) * ((t - 0.55) / 0.45));
   const mix = (v, lamp) => Math.round(Math.min(255, v * k * (1 - w) + lamp * w));
@@ -31,18 +31,25 @@ export function mountFan(el, say) {
   const cv = el?.querySelector('canvas'), [btn, hold] = el?.querySelectorAll('button') ?? [], text = el?.querySelector('.fan-say'), c = cv?.getContext('2d');
   if (!c) return;
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
-  const N = STEPS + 1, px = new Float32Array(TRIES * N), py = new Float32Array(TRIES * N);
+  const N = STEPS + 1, px = new Float32Array(TRIES * N), py = new Float32Array(TRIES * N), shape = new Float32Array(TRIES * N);
+  const sky = seeded(11), stars = Array.from({ length: 130 }, () => [sky(), sky() ** 1.4, 0.4 + sky() * 1.1, sky() * 6.3]), rings = [];
   let to = flat(walks()), from = new Float32Array(to.length), y = to.slice();
   let paused = false, time = 0, seenAt = 0, lamp = 1, sail = 0, aimLamp = null, w = 0, h = 0, t0 = performance.now(), grown = false, morph = null, raf = 0, seen = true, drawn = 1;
-  let yaw = 0.42, pitch = 0.4, aimYaw = yaw, aimPitch = pitch;
+  let yaw = 0.42, pitch = 0.4, aimYaw = yaw, aimPitch = pitch, look = 0, ringAt = 0, ringX = 0, ringY = 0;
 
   function draw(grow) {
     if (!w || !h) return; // not laid out yet: the size observer draws it as soon as it is
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = sharp();
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    for (const [sx, sy, r, p] of stars.slice(0, w / 9)) { // a night sky; the water hides whatever is behind it
+      c.fillStyle = `rgba(214,232,255,${(0.5 + 0.3 * Math.sin(time * 0.9 + p)).toFixed(3)})`; c.beginPath(); c.arc(sx * w, (w > 860 ? 0 : 26) + sy * h * 0.62, r, 0, 7); c.fill();
+    }
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), size = Math.min(w * 0.52, h * 0.8), ox = w * 0.5, oy = h * 0.6;
     for (let i = 0, k = 0; i < TRIES; i++) for (let j = 0; j < N; j++, k++) { // the best strategy stands in front
-      const x = (j / STEPS - 0.5) * 2, z = (0.5 - i / (TRIES - 1)) * 1.7, v = y[k] * 0.78 + (0.03 * Math.sin(j * 0.34 + i * 0.22 - time * 1.1) + 0.016 * Math.sin(j * 0.19 - i * 0.41 + time * 0.7)) * Math.min(1, j / 6);
+      const x = (j / STEPS - 0.5) * 2, z = (0.5 - i / (TRIES - 1)) * 1.7;
+      let lift = 0.03 * Math.sin(j * 0.34 + i * 0.22 - time * 1.1) + 0.016 * Math.sin(j * 0.19 - i * 0.41 + time * 0.7);
+      for (const [ri, rj, t1, a] of rings) { const age = time - t1, d = Math.hypot(j - rj, (i - ri) * 1.15), off = d - age * 15; if (off > -9 && off < 4) lift += a * Math.exp(-age * 1.5 - off * off / 9) * Math.cos(off * 0.95); }
+      const v = y[k] * 0.78 + lift * Math.min(1, j / 6); shape[k] = y[k] + lift * 1.5;
       const X = x * cy - z * sy, Z = x * sy + z * cy, Y = v * cp + Z * sp, D = 3.2 / (3.2 + Z * cp - v * sp);
       px[k] = ox + X * D * size; py[k] = oy - Y * D * size;
     }
@@ -52,8 +59,8 @@ export function mountFan(el, say) {
     const top = Math.max(33, Math.min(64, w * 0.09) * 0.85); // room for the lantern's glow
     const fit = Math.min(1, (w - 34 - ox) / Math.max(1, px[tip] - ox), (h - 12 - top) / (hi - lo)), up = Math.min(0, h - 12 - (oy + (hi - oy) * fit)), down = Math.max(0, top - (oy + (lo - oy) * fit + up));
     for (let k = 0; k < px.length; k++) { px[k] = ox + (px[k] - ox) * fit; py[k] = oy + (py[k] - oy) * fit + up + down; }
-    if (w > h * 1.5) { // on a phone or tablet the picture is wide and low: spread the water from edge to edge
-      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30) / (right - left));
+    if (w > 860 || w > h * 1.5) { // the picture is wide and low: spread the water from edge to edge, or from behind the words
+      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30 - (w > 860 ? w * 0.5 - 90 : 0)) / (right - left));
       for (let k = 0; k < px.length; k++) px[k] = w - 30 + (px[k] - right) * k0;
     }
     cv.dataset.tip = `${Math.round(px[tip])},${Math.round(py[tip])}`;
@@ -69,7 +76,7 @@ export function mountFan(el, say) {
     for (let i = 0; i < TRIES - 1; i++) {
       const o = i * N, n = o + N, q = i / (TRIES - 1), near = Math.max(0, 1 - (TRIES - 2 - i) / 15);
       for (let j = 0; j < whole; j++) {
-        const a1 = y[o + j], b1 = y[n + j], a2 = y[o + j + 1], b2 = y[n + j + 1], t = 0.4 + (a1 + b2) * 0.4;
+        const a1 = shape[o + j], b1 = shape[n + j], a2 = shape[o + j + 1], b2 = shape[n + j + 1], t = 0.4 + (a1 + b2) * 0.4;
         const light = 0.42 + (a2 + b2 - a1 - b1) * 1.5 + (a1 + a2 - b1 - b2) * 0.5 + q * 0.16, far = Math.abs(j + 0.5 - at) / 11, glow = near * near * Math.max(0, 1 - far) ** 1.6;
         c.fillStyle = c.strokeStyle = SEA[(step(t, H) * L + step(light, L)) * G + step(glow, G)];
         c.beginPath(); c.moveTo(px[o + j], py[o + j]); c.lineTo(px[o + j + 1], py[o + j + 1]); c.lineTo(px[n + j + 1], py[n + j + 1]); c.lineTo(px[n + j], py[n + j]); c.closePath(); c.fill(); c.stroke();
@@ -97,20 +104,24 @@ export function mountFan(el, say) {
     if (now - seenAt < 30) return loop(); // 30 a second is enough for water
     const dt = Math.min(0.1, (now - seenAt) / 1000); seenAt = now;
     const grow = grown ? 1 : Math.min(1, Math.max(0, (now - t0) / 2200));
-    if (morph) { const m = Math.min(1, (now - morph) / 1000), k = ease(m); for (let i = 0; i < y.length; i++) y[i] = from[i] + (to[i] - from[i]) * k; if (m === 1) morph = null; }
-    yaw += (aimYaw - yaw) * 0.12; pitch += (aimPitch - pitch) * 0.12;
+    if (morph) { const m = Math.min(1, (now - morph) / 1700), n = y.length; // a wave runs through and leaves the new strategies behind it
+      for (let i = 0; i < n; i++) { const k = Math.max(0, Math.min(1, m * 1.9 - (i % N) / STEPS * 0.9)); y[i] = from[i] + (to[i] - from[i]) * ease(k) + 0.42 * Math.sin(Math.PI * k) * Math.min(1, (i % N) / 6); }
+      if (m === 1) { morph = null; y.set(to); } }
+    yaw += (aimYaw - yaw) * 0.12; pitch += (aimPitch + look - pitch) * 0.12;
     if (!paused) time += dt;
+    while (rings.length && time - rings[0][2] > 3) rings.shift();
     if (grown && !paused) lamp += aimLamp == null ? 0 : (aimLamp - lamp) * 0.14;
     if (grown && !paused && aimLamp == null) { sail += dt / 9; lamp += (0.5 + 0.5 * Math.cos(sail * Math.PI) - lamp) * 0.08; } // out and back in 18 seconds
     if (grow === 1) grown = true;
     draw(ease(grow));
-    if (!paused || !grown || morph || Math.abs(aimYaw - yaw) + Math.abs(aimPitch - pitch) > 0.0008) loop();
+    if (!paused || !grown || morph || Math.abs(aimYaw - yaw) + Math.abs(aimPitch + look - pitch) > 0.0008) loop();
   }
+  const sharp = () => Math.min(w > 860 ? 1.5 : 2, devicePixelRatio || 1); // the big picture needs fewer dots to look as sharp
   const loop = () => { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(frame); };
-  const rest = () => { grown = true; lamp = 1; morph = null; y.set(to); yaw = aimYaw; pitch = aimPitch; draw(1); };
+  const rest = () => { grown = true; lamp = 1; morph = null; rings.length = 0; y.set(to); yaw = aimYaw; pitch = aimPitch; draw(1); };
   const go = () => (still() ? rest() : loop());
 
-  new ResizeObserver(() => { const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); if (!r.width) return; w = r.width; h = r.height; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); still() ? rest() : draw(grown ? 1 : 0); loop(); }).observe(cv);
+  new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (!r.width) return; w = r.width; h = r.height; const dpr = sharp(); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); still() ? rest() : draw(grown ? 1 : 0); loop(); }).observe(cv);
   new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) go(); }).observe(cv);
   document.addEventListener('visibilitychange', go);
   if (!still()) { yaw = 0.95; pitch = 0.16; } // it turns into place while the lines grow
@@ -120,14 +131,33 @@ export function mountFan(el, say) {
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, f = (TRIES - 1) * N, on = e.clientY > r.top && e.clientY < r.bottom && x > px[f];
     aimLamp = on ? Math.max(0, Math.min(1, (x - px[f]) / Math.max(1, px[f + STEPS] - px[f]))) : null; loop();
   }, { passive: true });
+  // The nearest bit of water to a touch, if the touch is on the water at all.
+  const ripple = (e, a) => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, yy = e.clientY - r.top; let best = 900, at = -1;
+    for (let k = 0; k < px.length; k++) { const d = (px[k] - x) ** 2 + (py[k] - yy) ** 2; if (d < best) { best = d; at = k; } }
+    if (at < 0) return;
+    rings.push([Math.floor(at / N), at % N, time, a]); if (rings.length > 6) rings.shift();
+    cv.dataset.ripples = Number(cv.dataset.ripples || 0) + 1; // for the test
+    loop();
+  };
+  const can = (e) => seen && grown && !paused && !still() && !e.target.closest?.('.one-tool, a, button');
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || !can(e) || e.timeStamp - ringAt < 130 || Math.hypot(e.clientX - ringX, e.clientY - ringY) < 26) return;
+    ringAt = e.timeStamp; ringX = e.clientX; ringY = e.clientY; ripple(e, 0.13);
+  }, { passive: true });
+  addEventListener('pointerdown', (e) => { if (can(e)) ripple(e, 0.34); }, { passive: true });
+  addEventListener('scroll', () => { // scrolling down looks down on the water
+    if (!seen || still() || paused) return;
+    look = Math.max(0, Math.min(1, scrollY / 600)) * 0.42; loop();
+  }, { passive: true });
   if (hold) {
     hold.hidden = still();
-    hold.addEventListener('click', () => { paused = !paused; aimYaw = yaw; aimPitch = pitch; hold.textContent = paused ? 'Play' : 'Pause'; loop(); });
+    hold.addEventListener('click', () => { paused = !paused; aimYaw = yaw; aimPitch = pitch - look; hold.textContent = paused ? 'Play' : 'Pause'; loop(); });
   }
   btn.hidden = false;
   btn.addEventListener('click', () => {
     from = y.slice(); to = flat(walks()); morph = performance.now(); drawn++;
-    text.textContent = `Drawn ${drawn} times. One gets lucky every time.`; say?.(text.textContent);
+    text.textContent = `Draw ${drawn}: one got lucky again.`; say?.(text.textContent);
     go();
   });
   go();

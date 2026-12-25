@@ -1281,7 +1281,7 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .one-tool { margin-top: var(--s7); }
 .one h1 { font-size: clamp(2.625rem, 6.2vw, 5rem); line-height: .98; letter-spacing: -.05em; }
 .fan { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: flex-end; height: 600px; margin: 0; }
-.fan canvas { position: absolute; top: -110px; max-width: none; left: 30%; width: calc(70% + max(0px, (100vw - 1040px) / 2)); height: 690px; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+.fan canvas { --out: max(0px, (100vw - 1040px) / 2); position: absolute; top: -120px; max-width: none; left: calc(-1 * var(--out)); width: calc(100% + 2 * var(--out)); height: 700px; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 190px), #000 calc(50% + 90px)); mask-image: linear-gradient(90deg, transparent calc(50% - 190px), #000 calc(50% + 90px)); }
 .fan figcaption { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); color: var(--text2); font-size: var(--fs-base); line-height: 1.5; }
 .fan-do { display: flex; gap: var(--s4); margin-left: auto; }
 .fan .link { min-height: 44px; padding: 0; color: var(--text); font-size: var(--fs-base); }

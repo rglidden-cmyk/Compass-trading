@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### The sea is the whole scene
+
+- **The sea fills the first screen, under a night sky.** It ripples where you touch it or move the pointer, and the view tilts down as you scroll.
+- **Draw 40 more** sends a wave through the water that leaves the new strategies behind it.
+- Pause stops all of it, and nothing moves for people who ask for less motion.
+
 ### The answer shows the moment it was found out
 
 - **The strategy's own line runs along the foot of the answer.** It is pale while the strategy was being tuned and turns the answer's colour once it met data it had never seen.

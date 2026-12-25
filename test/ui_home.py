@@ -42,7 +42,7 @@ with sync_playwright() as p:
         for _ in range(12):  # a winner of any size stays inside the picture, and new draws differ
             g.evaluate("document.querySelector('.fan button').click()"); x, y = map(int, g.get_attribute(".fan canvas", "data-tip").split(",")); cw, ch = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(); return [r.width, r.height]; })()")
             assert 0 < x <= cw - 30 and 30 <= y < ch, (w, x, y, cw, ch)
-        assert g.inner_text(".fan-say").startswith("Drawn 15 times") and g.inner_text("#vSay").startswith("Drawn 15") and g.locator(".fan canvas").count() == 1 and g.is_visible(".fan .sim-stamp")
+        assert g.inner_text(".fan-say").startswith("Draw 15:") and g.inner_text("#vSay").startswith("Draw 15") and g.locator(".fan canvas").count() == 1 and g.is_visible(".fan .sim-stamp")
         look = g.evaluate("(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('#pick1'), b = r('#paste1'), f = r('.fan canvas'); return [a.height >= 44, b.height >= 44, f.height >= 120, f.right <= innerWidth + 1, getComputedStyle(document.querySelector('#pick1')).textTransform]; })()")
         assert look == [True, True, True, True, "none"], f"one clear button and the picture, inside the screen: {look}"
         tops = g.evaluate("[...document.querySelectorAll('.ex')].map((e) => e.getBoundingClientRect().top - e.querySelector('svg').getBoundingClientRect().top)")
@@ -372,7 +372,10 @@ with sync_playwright() as p:
         if motion != "reduce":
             hold.click(); g.wait_for_timeout(1500); one = g.evaluate(look); g.wait_for_timeout(500)
             assert hold.inner_text() == "Play" and g.evaluate(look) == one, "Pause stops the sea"
+            g.mouse.click(900, 380); g.wait_for_timeout(300); assert g.evaluate(look) == one, "a paused sea does not ripple either"
             hold.click(); g.wait_for_timeout(500); assert hold.inner_text() == "Pause" and g.evaluate(look) != one, "Play starts it again"
+            spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
+            was = int(g.get_attribute(".fan canvas", "data-ripples") or 0); g.mouse.click(*spot); assert int(g.get_attribute(".fan canvas", "data-ripples") or 0) > was, "the water ripples where it is touched"
         assert not errors, errors; cx.close()
     b.close()
 

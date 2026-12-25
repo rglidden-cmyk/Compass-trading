@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (the sea is the whole scene)
+
+- The owner asked for more wow. The picture stood beside the headline like an illustration; it now spans the screen and answers the visitor (touch, pointer, scroll). No new section, text or library. On large screens it is drawn at 1.5 dots a pixel so it keeps up its 30 pictures a second.
+
 ## 2026-12-25 (the answer shows its own line)
 
 - The answer panel had an empty right side and said nothing about when a strategy failed. Its own growth now runs along the foot, split at the date tuning stopped. It comes from the checked returns, never from made-up ones, and is left out when there are none.
