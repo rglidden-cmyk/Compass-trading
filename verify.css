@@ -2753,7 +2753,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .legs p { margin: 0; color: var(--text2); font-size: var(--fs-base); max-width: 68ch; }
 
 /* Screening report: what to do next, in order. */
-.next ol { list-style: none; counter-reset: nx; margin: 0; padding: 0; }
+.next { counter-reset: nx; }
+.next ol { list-style: none; margin: 0; padding: 0; }
 .next li { counter-increment: nx; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .next li:first-child { border-top: 0; padding-top: 0; }
 .next li::before { content: counter(nx); width: 26px; height: 26px; border: 1px solid var(--line2); border-radius: 50%; display: grid; place-items: center; color: var(--text2); font: 400 15px/1 var(--serif); }
@@ -2899,10 +2900,17 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one #main > section > p + .rules { margin-top: var(--s4); }
 /* The report opens on the answer at every width; the long tables are one press away. */
 @media screen {
-  .one .rfold { display: flex; width: 100%; min-height: 48px; margin-top: var(--s3); padding: 10px 14px; align-items: center; justify-content: space-between; gap: var(--s3); border: 1px solid var(--line2); border-radius: var(--r2); background: var(--raised); color: var(--text); font: 500 var(--fs-md)/1.35 var(--sans); text-align: left; cursor: pointer; }
+  .one .rfold { display: flex; width: 100%; min-height: 48px; margin: 0; padding: 12px 2px; align-items: center; justify-content: space-between; gap: var(--s3); border: 0; border-top: 1px solid var(--line2); border-radius: 0; background: none; color: var(--text); font: 500 var(--fs-md)/1.35 var(--sans); text-align: left; cursor: pointer; }
+  .one .rfold:hover { color: var(--blue); }
+  .one #result1 > .rfold:first-of-type { margin-top: var(--s5); }
+  .one .rfold.shown + * { margin: var(--s2) 0 var(--s5); }
   .one .rfold::after { content: "+"; font: 400 20px/1 var(--mono); color: var(--blue); }
   .one .rfold.shown::after { content: "\2212"; }
-  .one .rfold:not(.shown) + :is(.cols, .pairs, .challenge) { display: none; }
+  .one .rfold:not(.shown) + :is(.cols, .pairs, .challenge, .rep-part) { display: none; }
+  .one #result1 thead th { position: static; }
+  .one .trades .rfold { margin-top: var(--s4); }
+  .one .trades { padding-bottom: 0; }
+  .one .rep-part > :is(.tradenote, .small-note, .actions, .tries) { margin: 0 0 var(--s3); }
 }
 /* The report may use more width than the words around it. */
 .one #result1:not(:empty) { position: relative; left: 50%; translate: -50% 0; width: min(1040px, calc(100vw - 40px)); }

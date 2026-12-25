@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A report that opens on the answer
+
+- **Shorter report:** on the one-page site a check now shows the verdict, any warnings, why, the first three steps, the
+  chart and one line about your trades. Costs, luck, key numbers, falls, the prop-firm challenge, how the file was read and
+  the downloads each wait behind a labelled line. A trade log's report on a phone went from about 3,400 px to 2,100.
+- **Nothing is lost:** printing and saving still include every part.
+- **Fixed:** the prop-firm table marked a "Best balance" size even when no size ever passed. Table headings no longer cover
+  the last row of a short table while you scroll.
+
 ### A lighter page and a share image that matches it
 
 - **Faster first view:** the home page waits for 17 KB of styles instead of 49 KB (compressed). `home.css` is made from
