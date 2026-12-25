@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (15:25 checkpoint): what a tracked strategy says
+
+- **Why did the tracking chart answer nothing?** It drew a shape with no scale, date or label, under a sentence of statistics
+  in red. `trackSays()` now writes the answer, the figures and the next thing to check; `bandHtml()` puts the same figures on
+  the chart. The band itself (90%, `track.js`) is unchanged, so 1 sound strategy in 20 falls below it at any one check.
+- **Why could a typo ruin a record?** Rows only count when they are later than the last one, and can't be removed. One result
+  dated 2099 blocked all the rest. Dates after tomorrow (UTC) are now refused with the date that is wrong.
+- **Tests** that add results dated 2099 now move the page's clock forward first.
+- **Looked at:** pyfolio's cone chart, from search summaries: the same idea, a band that widens from the live start date. The
+  sources found say nothing on what to do below it, so the advice here is our own wording.
+
 ## 2026-12-25 (14:25 checkpoint): trades added to a tracked strategy
 
 - **Why were later trades read on 100,000?** The record held returns only, so nothing knew what the account had grown to.

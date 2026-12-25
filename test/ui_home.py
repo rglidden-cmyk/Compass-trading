@@ -194,6 +194,9 @@ with sync_playwright() as p:
         if kind == "trades": g.click("[data-act=size][data-n='10000']"); wait(g, "document.querySelector('[data-act=size][data-n=\"10000\"]')?.getAttribute('aria-pressed') === 'true'", 30000)
         g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
         held = "Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0]"; start = g.evaluate(held + ".balance ?? null")
+        g.set_input_files("#trackList [data-append]", {"name": "typo.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"}); g.wait_for_timeout(300)
+        assert "dated after today" in g.inner_text("#vtoast") and g.locator(".trackask").count() == 0
+        g.clock.set_fixed_time("2099-12-31T12:00:00Z")
         g.set_input_files("#trackList [data-append]", {"name": "new.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"})
         g.wait_for_timeout(400); assert g.locator(".trackask").count(), (kind, g.inner_text("#vtoast"), errors)
         if kind == "percent":
@@ -204,6 +207,28 @@ with sync_playwright() as p:
         g.locator(".trackask").screenshot(path=os.path.join(OUT, f"live-{kind}.png")); g.click("[data-tadd]")
         rec = g.evaluate(held); assert abs(rec["rows"][-1]["r"] - 100 / start) < 1e-9 and abs(rec["balance"] - start - 100) < .011, (rec["rows"][-1], rec["balance"], start)
         assert g.evaluate(SIDE) and not errors, errors; cx.close()
+    b.close()
+
+# A tracked strategy says in words how it is doing, and its chart carries the same figures, for every outcome.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for w in (1280, 320):
+        cx = b.new_context(viewport={"width": w, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        body = "date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in pairs)
+        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Keeping up"), (0, 5, "Too early")):
+            g.goto(BASE + "/", wait_until="networkidle"); g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+            g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
+            g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
+            t0 = g.evaluate("Date.now()"); g.clock.set_fixed_time(t0 / 1000 + 90 * 86400)
+            rows = [__import__("datetime").datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), __import__("datetime").timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
+            g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
+            g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
+            said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
+            tops = g.evaluate("[...document.querySelectorAll('.tb-ends span')].map((e) => [e.textContent, e.getBoundingClientRect().top, e.getBoundingClientRect().right])")
+            assert all(t in said for t, _, _ in tops) and all(y[1] - x[1] >= 12 for x, y in zip(tops, tops[1:])), ("labels match the words and never overlap", tops, said)
+            assert g.evaluate(SIDE) and not errors, errors
+            g.clock.set_fixed_time(t0 / 1000); g.locator(".trackcard").screenshot(path=os.path.join(OUT, f"track-{w}-{n}-{shift}.png"))
+        cx.close()
     b.close()
 
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.

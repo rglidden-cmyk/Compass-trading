@@ -723,14 +723,34 @@ function readsHtml(reads, files) {
 const TKEY = 'compass-verify-tracks-v1';
 function loadTracks() { try { return JSON.parse(localStorage.getItem(TKEY) || '{}'); } catch { return {}; } }
 function saveTracks(all) { try { localStorage.setItem(TKEY, JSON.stringify(all)); } catch { toast('This browser blocked storage; export the record to keep it.'); } }
-function bandSvg(b) {
-  if (!b.path.length) return '<p class="muted">No live returns yet.</p>';
-  const W = 600, H = 120, xs = b.path.map((_, i) => (i / Math.max(1, b.path.length - 1)) * W);
-  const all = b.path.flatMap((p) => [p.lo, p.hi, p.cum]); const lo = Math.min(...all, 0), hi = Math.max(...all, 0);
-  const y = (v) => H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 12);
-  const area = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].hi).toFixed(1)}`).join('L')}L${xs.map((x, i) => [x, i]).reverse().map(([x, i]) => `${x.toFixed(1)},${y(b.path[i].lo).toFixed(1)}`).join('L')}Z`;
-  const line = `M${xs.map((x, i) => `${x.toFixed(1)},${y(b.path[i].cum).toFixed(1)}`).join('L')}`;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live cumulative return against the backtest's 90% expected band" data-anim><path class="ch-area" d="${area}" fill="var(--ok)" opacity=".15"/><path class="ch-line" d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)" stroke-dasharray="4 4"/></svg>`;
+const signed = (v) => { const x = Math.abs(v * 100).toFixed(1); return `${x === '0.0' ? '' : v < 0 ? '−' : '+'}${x}%`; };
+/** What one row of a record is called: a day, a week, or whatever its spacing makes it. */
+const periodWord = (ppy) => (ppy > 200 ? 'day' : ppy > 40 && ppy < 60 ? 'week' : ppy === 12 ? 'month' : 'period');
+/** Live results against what the backtest made likely, with the figures at the right-hand edge and the dates below. */
+function bandHtml(b, rec) {
+  if (!b.path.length) return '';
+  const W = 600, H = 132, pts = [{ lo: 0, hi: 0, cum: 0 }, ...b.path], xs = pts.map((_, i) => (i / (pts.length - 1)) * W); // everything starts from nothing gained
+  const all = pts.flatMap((p) => [p.lo, p.hi, p.cum]), lo = Math.min(...all), hi = Math.max(...all);
+  const y = (v) => 8 + (1 - (v - lo) / (hi - lo || 1)) * (H - 16), at = (k, i) => `${xs[i].toFixed(1)},${y(pts[i][k]).toFixed(1)}`, along = (k) => pts.map((_, i) => at(k, i));
+  const end = b.path.at(-1);
+  // Labels sit level with what they name, and move apart when they would touch.
+  const tags = [['hi', end.hi], ['now', end.cum], ['lo', end.lo]].map(([k, v]) => ({ k, v, y: y(v) })).sort((p, q) => p.y - q.y);
+  for (let i = 1; i < tags.length; i++) tags[i].y = Math.max(tags[i].y, tags[i - 1].y + 17);
+  const over = tags.at(-1).y - (H - 8); if (over > 0) for (let i = tags.length - 1, top = H - 8; i >= 0; i--, top -= 17) tags[i].y = Math.min(tags[i].y, top);
+  return `<figure class="tband"><div class="tb-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live results added up: ${signed(end.cum)}. The backtest made ${signed(end.lo)} to ${signed(end.hi)} likely by now." data-anim><path class="ch-area" d="M${along('hi').join('L')}L${along('lo').reverse().join('L')}Z"/><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><path class="ch-line" d="M${along('cum').join('L')}"/></svg>
+    <div class="tb-ends" aria-hidden="true">${tags.map((t) => `<span class="${t.k}" style="top:${t.y.toFixed(0)}px">${signed(t.v)}</span>`).join('')}</div></div>
+    <figcaption><span>${esc(longDay(rec.registeredAt))}</span><span class="tb-key"><span><i class="live"></i>Live results, added up</span> <span><i class="likely"></i>Likely range</span></span><span>${esc(longDay(end.date))}</span></figcaption></figure>`;
+}
+/** Where a tracked strategy stands, in words: what happened, against what was likely, and what to do about it. */
+function trackSays(b, rec) {
+  const word = periodWord(rec.periodsPerYear), n = (k) => `${k.toLocaleString('en-US')} ${word}${k === 1 ? '' : 's'}`, end = b.path.at(-1);
+  const sofar = `After ${n(b.n)}, its results add up to ${signed(end.cum)}. The backtest made ${signed(end.lo)} to ${signed(end.hi)} likely by now.`;
+  return {
+    'too-early': ['Too early to judge', `${sofar} Compass gives its answer after ${n(20)}: ${20 - b.n} to go.`],
+    inside: ['Keeping up with its backtest', `${sofar} Keep adding results: the longer it holds, the more it proves.`],
+    above: ['Ahead of its backtest', `${sofar} A good stretch can be luck too, so change nothing and keep adding.`],
+    below: ['Falling short of its backtest', `${sofar} Look first for costs, missed trades or late prices the backtest left out. If there are none, the edge is probably smaller than it looked. About 1 sound strategy in 20 is this low by bad luck.`],
+  }[b.status];
 }
 // Removed records stay here until the page is left: a chained record cannot be typed in again, so removing one can be undone.
 const gone = new Map();
@@ -739,11 +759,11 @@ function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
   const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live period${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
   if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>'; return; }
-  const STATUS = { inside: ['Inside the expected band', 'pass'], above: ['Above the expected band', 'pass'], below: ['Below the expected band: investigate', 'fail'], 'too-early': ['Too early to judge (under 20 periods)', ''] };
   el.innerHTML = undo + all.map((rec) => {
-    const b = band(rec); const [st, cls] = STATUS[b.status];
-    const status = b.n ? `<p class="${cls}" style="margin:6px 0">${st} · ${b.n} live period${b.n === 1 ? '' : 's'} (${num(b.months, 1)} months) · live Sharpe ${num(b.liveSharpe)} vs expected ${num(b.expectedSharpe)}</p>
-      ${bandSvg(b)}` : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with its backtest, which had a Sharpe of ${num(b.expectedSharpe)}.</p>`;
+    const b = band(rec), said = b.n ? trackSays(b, rec) : null;
+    const status = said ? `<div class="tsaid ${b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
+      <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the backtest.</p>`
+      : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with its backtest, which had a Sharpe of ${num(b.expectedSharpe)}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
       ${status}
@@ -801,6 +821,11 @@ async function onTrackFile(e) {
   if (!got.notes.length && !got.need) return addLive(rec.id, got.rows);
   e.target.value = ''; askLive(card, rec, got);
 }
+/** A mistyped year can't be taken back once it is chained, and would shut out every later result. A day's grace covers time zones. */
+function fromFuture(dates) {
+  const limit = new Date(Date.parse(`${today()}T00:00Z`) + 864e5).toISOString().slice(0, 10), late = dates.filter((d) => d > limit).sort();
+  return late.length ? `${late.length === 1 ? 'One result is' : `${late.length.toLocaleString('en-US')} results are`} dated after today, from ${longDay(late[0])}. Check the year, then add them again.` : '';
+}
 /** Live returns from a file's or a box's text: { rows, notes } or { error }. One new day on its own is enough. */
 function readLive(text, rec, account) {
   const t = tidy(text); if (t.error) return { error: `${t.error.what} ${t.error.how}` };
@@ -811,6 +836,7 @@ function readLive(text, rec, account) {
   let p; try { p = parseReturnsCsv(one ? lines.join('\n') : t.csv); } catch (err) { return { error: err.message }; }
   if (one && p.strategy.kind === 'equity') return { error: 'One balance is not a return. Add the day’s return, or two days of balances.' };
   const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })).slice(0, one ? 1 : undefined);
+  const late = fromFuture(rows.map((r) => r.date)); if (late) return { error: late };
   if (p.blanks) t.notes.push(blankNote(p));
   return { rows, notes: t.notes };
 }
@@ -818,6 +844,7 @@ function readLive(text, rec, account) {
 function liveTrades(t, rec, account) {
   const lines = t.csv.split('\n').filter((l) => l.trim()), one = lines.length === 2; if (one) lines.push(lines[1]); // the reader wants two trades or more
   let list; try { list = tradesToReturnsCsv(lines.join('\n'), { accountSize: 1e15 }).list.slice(0, one ? 1 : undefined); } catch (err) { return { error: err.message }; }
+  const late = fromFuture(list.map((t) => t.d)); if (late) return { error: late };
   if (!rec.balance) return { list, notes: t.notes, need: true, account, rows: [] };
   return onBalance(rec, list, rec.balance, t.notes);
 }
