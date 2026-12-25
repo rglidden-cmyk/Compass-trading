@@ -90,6 +90,17 @@ if (process.argv.includes('--promote')) {
   process.exit(0);
 }
 
+// A run that cannot get its data must say whether running it again could help. Rejected keys never fix themselves.
+function cannotLoad(errors, got, todo) {
+  const since = record?.entries.at(-1)?.date;
+  const rejected = errors.some((e) => /\bAlpaca (401|403)\b/.test(e.message));
+  const why = rejected
+    ? `Alpaca rejected the keys, so nothing was ${todo}${since ? ` (nothing booked since ${since})` : ''}. Retrying will not help: replace ALPACA_KEY_ID and ALPACA_SECRET_KEY in .env, or in the repository's Actions secrets.`
+    : `Only ${got} of ${universe.symbols.length} symbols loaded; nothing was ${todo} on partial data. It will retry on the next run.`;
+  console.error(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Paper record ${rejected ? 'stuck' : 'not updated'}::${why}` : why);
+  process.exit(2);
+}
+
 // Quarterly retrain: choose settings on ALL data up to today, freeze them, and register them as a NEW book that is
 // judged only on days after today. Old books are never changed. Every candidate counts in research/trials.json.
 if (process.argv.includes('--retrain')) {
@@ -97,8 +108,10 @@ if (process.argv.includes('--retrain')) {
   const { writeFileSync: w } = await import('node:fs');
   const quarter = (d) => `${d.slice(0, 4)}q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
   const from = record.dataFrom ?? new Date(Date.parse(record.started) - 3650 * 864e5).toISOString().slice(0, 10);
-  const { demo: dm, data: dd } = await fetchUniverse(universe.symbols, { since: from, log: () => {} });
+  const { demo: dm, data: dd, errors: de } = await fetchUniverse(universe.symbols, { since: from, log: () => {} });
   if (dm) { console.error('No real data. Retraining only uses real data.'); process.exit(2); }
+  // A retrain registers a book and counts its tries for good, so never on part of the universe.
+  if (dd.length < universe.symbols.length) cannotLoad(de, dd.length, 'retrained');
   const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
   const day = S[Object.keys(S)[0]].at(-1).t.slice(0, 10), id = `retrain-${quarter(day)}`;
   if (record.books[id]) { console.log(`${id} is already registered (since ${record.books[id].since}). Nothing to do.`); process.exit(0); }
@@ -132,10 +145,10 @@ const BOOKS = earlyBooks(champ, judged);
 // about late 2028), moving every book's rebalance days. Stored in the record, so it never changes afterwards.
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const DATA_FROM = record?.dataFrom ?? isoDay(Date.parse(record?.started ?? isoDay(Date.now())) - 3650 * 864e5);
-const { demo, data } = await fetchUniverse(universe.symbols, { since: DATA_FROM });
+const { demo, data, errors } = await fetchUniverse(universe.symbols, { since: DATA_FROM });
 if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
 // Never book a day on partial data: a missing asset would silently change every book's weights and returns.
-if (data.length < universe.symbols.length) { console.error(`Only ${data.length} of ${universe.symbols.length} symbols loaded; not booking on partial data. It will retry on the next run.`); process.exit(2); }
+if (data.length < universe.symbols.length) cannotLoad(errors, data.length, 'booked');
 // Never book a day that hasn't closed: before 16:15 New York time, today's bar is still forming, so it is dropped
 // (the live look still uses it). Protects the record from delayed or manual runs during market hours.
 const nyNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
@@ -172,6 +185,14 @@ if (process.argv.includes('--live')) {
 }
 
 if (last && last.date >= today) { console.log(`Already up to date (${last.date}). Nothing added.`); process.exit(0); }
+// Same rule for the T-bill fund once a book holds it: without today's price its cash would be booked at 0% for good.
+if (Object.entries(rec.books).some(([id, def]) => def.cash && last?.books?.[id]) && cashBars.at(-1)?.t.slice(0, 10) !== today) {
+  console.error(`No price for the T-bill fund BIL on ${today}; not booking on partial data. It will retry on the next run.`);
+  process.exit(2);
+}
+// One entry covers everything since the last booked close, however long that was; say so when days were missed.
+const covered = last ? series[Object.keys(series)[0]].filter((b) => b.t.slice(0, 10) > last.date).length : 0;
+if (covered > 1) console.log(`Note: this entry covers ${covered} trading days (${last.date} to ${today}). Earlier days were not booked; the last weights were held over the whole gap.`);
 // Challengers registered after the record started. Each joins on the first run after it was added (its `since`
 // date), is judged only on later days, and counts as a try like every other trend book.
 const LATE_BOOKS = lateBooks(rec.champion ?? champ, { withCarry: hasTiingo() });
