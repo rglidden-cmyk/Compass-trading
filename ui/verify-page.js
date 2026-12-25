@@ -230,17 +230,18 @@ function reportHtml(rep) {
     <div>
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
-      ${s.haircut && s.reportedSharpe > 0 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : ''}
+      ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span><span class="muted">(${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu)</span></p>` : s.haircut && s.reportedSharpe > 0 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)} · ${m.returns} ${esc(m.frequency)} returns · ${m.trials} version${m.trials === 1 ? '' : 's'} tried · holdout from ${esc(m.holdoutStart)}${m.holdoutDeclared ? '' : ' (not declared)'}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code></p>
     </div>
   </div>
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
-  ${s.tries && rep.verdict.key !== 'data' ? triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' }) : ''}
-  <div class="cols">
+  <div class="cols why">
     ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${stepsHtml(rep)}
   </div>
+  ${s.tries && rep.verdict.key !== 'data' ? triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' }) : ''}
+  ${foldButton('numbers', 'Key numbers, score and years')}
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
@@ -257,13 +258,14 @@ function reportHtml(rep) {
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>
       ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
+  ${foldButton('more', 'Market, best days, falls and costs')}
   <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.concentration ? concentrationHtml(s.concentration, 'Every record looks worse without its best days, so this does not change the score.') : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom ? costRoomHtml(s.costRoom) : ''}
   </div>
-  ${s.challenge ? challengeHtml(s.challenge, s.challengeSizes) : ''}
+  ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes)}` : ''}
   <div class="actions">
     <button type="button" data-act="json">Download JSON</button>
     <button type="button" data-act="md">Download summary (.md)</button>
@@ -272,6 +274,15 @@ function reportHtml(rep) {
     <button type="button" data-act="badge">Get a signed certificate</button>
   </div>
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
+}
+// On a phone the long tables sit behind one button each, so the answer and what to do about it come first. Only the
+// screen is folded (verify.css): a printed or saved report always has everything.
+const openFolds = new Set();
+const foldButton = (name, label) => `<button type="button" class="rfold${openFolds.has(name) ? ' shown' : ''}" data-rfold="${name}" aria-expanded="${openFolds.has(name)}">${esc(label)}</button>`;
+function toggleFold(b) {
+  const open = !openFolds.has(b.dataset.rfold);
+  open ? openFolds.add(b.dataset.rfold) : openFolds.delete(b.dataset.rfold);
+  b.classList.toggle('shown', open); b.setAttribute('aria-expanded', String(open));
 }
 /** What to do next, in order (verify.js decides it from the verdict). A step about a field of the form leads to it. */
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
@@ -366,7 +377,8 @@ function growthHtml(dates, r, b, holdout, width = 900) {
     <p class="g-read" aria-hidden="true"><span>${growthHint()}</span></p>
   </figure>`;
 }
-function growthHint() { return touchFirst() ? 'Tap or slide along the chart' : 'Hover the chart'; }
+// A laptop with a touch screen says both.
+function growthHint() { return touchFirst() ? 'Tap or slide along the chart' : window.matchMedia?.('(any-pointer: coarse)').matches ? 'Hover or tap the chart' : 'Hover the chart'; }
 function wireGrowth(host, dates, r, b) {
   const fig = host.querySelector('.growth'); if (!fig) return;
   const svg = fig.querySelector('svg'), x = fig.querySelector('.g-x'), dot = fig.querySelector('.g-dot'), read = fig.querySelector('.g-read');
@@ -392,7 +404,7 @@ let growthResize = null;
 function drawGrowth(out, dates, r, b, holdout) {
   const inner = () => out.clientWidth - 34; // the figure's padding and border
   let w = inner();
-  out.querySelector('.verdict')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w)); wireGrowth(out, dates, r, b);
+  out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w)); wireGrowth(out, dates, r, b);
   if (growthResize) window.removeEventListener('resize', growthResize);
   let timer;
   growthResize = () => { clearTimeout(timer); timer = setTimeout(() => {
@@ -417,10 +429,26 @@ function whatMoved(was, now, wasMeta, meta) {
   return { what, moves };
 }
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
+// A file that can't be checked ends with what would work and two ways to try again.
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, or one row per closed trade with a close time and a profit.</p>
+  <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
+  <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
+// A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
+let jumpWatch = null;
+function offerJump(moved) {
+  const b = $('#repJump'), v = $('#result1 .verdict');
+  jumpWatch?.disconnect(); b.hidden = true;
+  if (!moved || !v || !('IntersectionObserver' in window)) return;
+  const score = moved.moves.find(([l]) => l === 'Skill score');
+  b.textContent = `Checked again: ${score ? `score ${score[1]} → ${score[2]}` : moved.moves.length ? 'the figures moved' : 'the verdict did not move'}. See the report`;
+  // Once the report has been in view, the message has done its work.
+  jumpWatch = new IntersectionObserver(([e], seen) => { b.hidden = e.isIntersecting; if (e.isIntersecting) seen.disconnect(); }, { rootMargin: '-80px 0px -40px 0px' });
+  jumpWatch.observe(v);
+}
 let checkSeq = 0;
 async function check(input, meta, source, { stay = false } = {}) {
   const out = $('#result1'), mine = ++checkSeq;
-  if (!stay) out.innerHTML = '<p class="muted">Checking…</p>';
+  if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
     const rep = await run({ type: 'verify', input, meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
@@ -434,7 +462,9 @@ async function check(input, meta, source, { stay = false } = {}) {
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ out.querySelector('.verdict').insertAdjacentHTML('afterend', movedHtml(moved));
     if (input.notes?.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${input.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
+    if (!rep.ok) out.insertAdjacentHTML('beforeend', helpHtml());
     reveal(out);
+    offerJump(moved);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
     if (!stay) out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
@@ -648,14 +678,22 @@ function renderTracks() {
   const STATUS = { inside: ['Inside the expected band', 'pass'], above: ['Above the expected band', 'pass'], below: ['Below the expected band: investigate', 'fail'], 'too-early': ['Too early to judge (under 20 periods)', ''] };
   el.innerHTML = undo + all.map((rec) => {
     const b = band(rec); const [st, cls] = STATUS[b.status];
+    const status = b.n ? `<p class="${cls}" style="margin:6px 0">${st} · ${b.n} live period${b.n === 1 ? '' : 's'} (${num(b.months, 1)} months) · live Sharpe ${num(b.liveSharpe)} vs expected ${num(b.expectedSharpe)}</p>
+      ${bandSvg(b)}` : `<p style="margin:6px 0">Nothing added yet. Add new returns as they happen; judging starts at 20 periods. The backtest implies a Sharpe of ${num(b.expectedSharpe)}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">registered ${esc(rec.registeredAt)} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · chain ${b.chainOk ? '<span class="pass">intact ✓</span>' : '<span class="fail">BROKEN ✗</span>'}</span></div>
-      <p class="${cls}" style="margin:6px 0">${st} · ${b.n} live periods (${num(b.months, 1)} months) · live Sharpe ${num(b.liveSharpe)} vs expected ${num(b.expectedSharpe)}</p>
-      ${bandSvg(b)}
+      ${status}
       <div class="actions">
         <label class="abtn primary">Add live returns <span class="lite">(date, return CSV)</span><input type="file" accept=".csv,.txt" data-append class="sr" /></label>
+        <button type="button" data-tpaste aria-expanded="false">Paste returns</button>
         <button type="button" data-texport>Export record</button>
         <button type="button" data-tdelete>Remove</button>
+      </div>
+      <div class="paste trackpaste" hidden>
+        <label for="tp-${esc(rec.id)}">Paste a date and a return on each line, for ${esc(rec.name)}</label>
+        <textarea id="tp-${esc(rec.id)}" rows="4" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${today()}   0.4%"></textarea>
+        <p class="paste-read bad" role="status" hidden></p>
+        <div class="paste-go"><button type="button" class="btn sm primary" data-tread>Read these returns</button></div>
       </div></div>`;
   }).join('');
 }
@@ -668,6 +706,19 @@ async function onTrackAction(e) {
   }
   const card = e.target.closest('[data-track]'); if (!card) return;
   const all = loadTracks(); const rec = all[card.dataset.track]; if (!rec) return;
+  if (e.target.closest('[data-tpaste]')) {
+    const box = card.querySelector('.trackpaste'); box.hidden = !box.hidden;
+    e.target.closest('[data-tpaste]').setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) box.querySelector('textarea').focus();
+    return;
+  }
+  if (e.target.closest('[data-tread]')) {
+    const said = card.querySelector('.trackpaste .paste-read'), got = readLive(card.querySelector('textarea').value);
+    said.hidden = !got.error; said.textContent = got.error || '';
+    // Two columns with no names are what the box asks for: nothing to report about that.
+    if (got.error) card.querySelector('.trackask')?.remove(); else askLive(card, rec, { ...got, notes: got.notes.filter((n) => !/^There was no row of column names|^“strategy” was read as percents/.test(n)) });
+    return;
+  }
   if (e.target.closest('[data-tadd], [data-tcancel]')) {
     if (e.target.closest('[data-tadd]')) addLive(rec.id, toAdd.get(rec.id) || []); else { toAdd.delete(rec.id); card.querySelector('.trackask').remove(); }
     return document.querySelector(`[data-track="${CSS.escape(rec.id)}"] [data-append]`)?.focus();
@@ -680,15 +731,31 @@ async function onTrackFile(e) {
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
   const { text, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
-  const t = tidy(text); if (t.error) return toast(`${t.error.what} ${t.error.how}`);
-  let p; try { p = parseReturnsCsv(t.csv); } catch (err) { return toast(err.message); }
-  const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] }));
-  if (p.blanks) t.notes.push(blankNote(p));
-  if (!t.notes.length) return addLive(rec.id, rows);
+  const got = readLive(text); if (got.error) return toast(got.error);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
+  if (!got.notes.length) return addLive(rec.id, got.rows);
+  e.target.value = ''; askLive(card, rec, got);
+}
+/** Live returns from a file's or a box's text: { rows, notes } or { error }. One new day on its own is enough. */
+function readLive(text) {
+  const t = tidy(text); if (t.error) return { error: `${t.error.what} ${t.error.how}` };
+  // The checker wants two rows or more. A single day is read beside a copy of itself, and only the real one is kept.
+  const lines = t.csv.split('\n').filter((l) => l.trim()), one = lines.length === 2 && /^"?\d{4}-\d\d-\d\d"?,/.test(lines[1]);
+  if (one) lines.push(lines[1].replace(/\d{4}-\d\d-\d\d/, (d) => new Date(Date.parse(`${d}T00:00Z`) + 864e5).toISOString().slice(0, 10)));
+  let p; try { p = parseReturnsCsv(one ? lines.join('\n') : t.csv); } catch (err) { return { error: err.message }; }
+  if (one && p.strategy.kind === 'equity') return { error: 'One balance is not a return. Add the day’s return, or two days of balances.' };
+  const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })).slice(0, one ? 1 : undefined);
+  if (p.blanks) t.notes.push(blankNote(p));
+  return { rows, notes: t.notes };
+}
+/** Shows what was read, and what would be skipped, before anything joins the chain. */
+function askLive(card, rec, { rows, notes }) {
   const day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  toAdd.set(rec.id, rows); e.target.value = ''; card.querySelector('.trackask')?.remove();
-  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(p.dates[0])} to ${day(p.dates.at(-1))}. Is that right?</b><ul>${t.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><p>Added results can't be changed later.</p><div class="actions"><button type="button" class="primary" data-tadd>Add to the record</button><button type="button" data-tcancel>Cancel</button></div></div>`);
+  const { added, skipped } = append(rec, rows), dates = rows.map((r) => r.date).sort();
+  const shown = rows.slice(0, 3).map((r) => `${day(r.date)}: ${r.r > 0 ? '+' : ''}${pct(r.r, 2)}`).join(', ');
+  const all = [`${shown}${rows.length > 3 ? ` and ${rows.length - 3} more` : ''}.`, ...notes, ...(skipped ? [`${skipped} dated on or before the last recorded day will be skipped.`] : [])];
+  toAdd.set(rec.id, rows); card.querySelector('.trackask')?.remove();
+  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(dates[0])}${rows.length === 1 ? '' : ` to ${day(dates.at(-1))}`}. ${added ? 'Is that right?' : 'Nothing new to add.'}</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${added ? "<p>Added results can't be changed later.</p>" : ''}<div class="actions">${added ? '<button type="button" class="primary" data-tadd>Add to the record</button>' : ''}<button type="button" data-tcancel>Cancel</button></div></div>`);
   card.querySelector('.trackask').focus();
 }
 const toAdd = new Map(); // live returns read from a file, until they are agreed to
@@ -734,7 +801,8 @@ async function readText(file) {
 }
 /** Show why a file could not be read, in the same box as any other data problem. */
 function unreadable(out, { what, how }) {
-  out.innerHTML = reportHtml({ ok: false, reasons: [what, how] });
+  out.innerHTML = reportHtml({ ok: false, reasons: [what, how] }) + (out.id === 'result1' ? helpHtml() : '');
+  if (out.id === 'result1') offerJump(null);
   out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -812,7 +880,11 @@ function init() {
     if (!last || !$('#metaForm').checkValidity()) return;
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });
-  $('#result1').addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (!a) return;
+  $('#repJump').addEventListener('click', () => { const v = $('#result1 .verdict'); v.tabIndex = -1; v.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); v.focus({ preventScroll: true }); });
+  $('#result1').addEventListener('click', (e) => { const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act === 'pick') return $('#file1').click();
+    if (a.dataset.act === 'paste') { if ($('#pasteBox').hidden) $('#paste1').click(); else $('#pasteText').focus(); return $('#pasteBox').scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
     if (a.dataset.act !== 'field') { onReportAction(a.dataset.act); return; }
     const f = $(`#${a.dataset.field}`); f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true });
   });
@@ -847,6 +919,7 @@ function init() {
       const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
+    const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
     const tr = e.target.closest('tr[data-id]');
     if (tr && lastBatch) { $$('#result2 tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); openRow(tr.dataset.id); }
   });
