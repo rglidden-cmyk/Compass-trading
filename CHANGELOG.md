@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Trade logs: how big was the account?
+
+- **Added:** when a trade log gives no starting balance, the report asks for it under the verdict. One press checks again and
+  shows what changed. Before, 100,000 was assumed and the only mention was a line further down.
+- **Fixed:** the growth chart, and the returns a tracked strategy is compared with, ignored the account size and always used
+  100,000. A smaller account showed one worst fall in the table and another in the chart.
+
 ### Take the result with you
 
 - **Added:** "Copy the result" under every report. It copies four plain lines for a message or a post: the verdict, the main
