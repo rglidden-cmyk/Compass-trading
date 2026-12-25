@@ -24,14 +24,21 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
      active periods are gains; gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
      benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
-     the file (more than 1% of weeks or months, or more than 10% of Monday-to-Friday days in daily data).
+     the file (more than 1% of weeks or months; in daily data, see below).
    - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
      more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.
    - Rows deleted outright are counted from the calendar. Weekly and monthly data have no holidays, so every gap counts.
-     Daily data has holidays, so only a large share counts: **deleting fewer than about 6% of single days (on a US calendar) is not
-     detected.** Weeks that run Sunday to Thursday, and balance columns, are not checked.
+     Daily data has holidays, so two things can tell:
+     - more than 10% of Monday-to-Friday days have no row; or
+     - more than 3% have no row and are **not explained by holidays** (4.5% for records under two years) **and the
+       losses stop short**. Explained means a closure of three or more weekdays in a row, or a date (or weekday of the
+       month, such as the second Monday) that is also absent in at least 60% of the other years. Losses stop short when
+       the worst period reaches under 1.5 times as far below the middle period as the 1-in-20 bad one, while the best
+       gain reaches further on its side (needs 400 active periods; a stop-loss that fills at one exact level is not
+       counted).
+   - Weeks that run Sunday to Thursday, and balance columns, are not checked.
 4. **Skill score** (0–100):
    `40·DSR + 20·clip(OOS Sharpe/1, 0, 1) + 15·(share of complete years beating the benchmark; 7.5 if under 3)
    + 15·(1 − PBO; 7.5 without variants) + 10·clip(years/min backtest years, 0, 1) − 15 per critical flag
@@ -66,7 +73,13 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
   over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
 - **Honest monthly strategies called "Data problem":** the win-rate limits were set for daily data. With a true Sharpe
   of 2 over 7 years of months, 8% are flagged as look-ahead; at 2.5, 24%; at 1.5, about 1%.
-- **Deleted days:** noise with its worst 5% of days deleted still reads "Verified" in about 6 cases of 10.
+- **Deleted days:** noise with its worst days deleted, checked with a declared holdout (5 and 7 years, 60 to 80 each):
+  with 5% deleted it read "Verified" 86–92% of the time under the 10% rule alone, and 0% with the rule above. From about
+  3% deleted it is caught; **deleting fewer than about 3% of days is not detected**, and it can still read "Verified"
+  about 1 time in 4. Records under two years, or with fewer than 400 active days, are caught less often.
+- **The cost of that rule:** honest simulated records (normal, fat-tailed, exact stop-loss and option-like, eight
+  calendars, 300 each) were flagged once in 36,000. The exception: a stop-loss that fills with slippage, on a market
+  whose single-day holidays move from year to year (an India-like calendar), was flagged in up to 65% of 3-year records.
 
 ## The Python client
 `clients/python` applies the same flags, score, verdict order and next steps, with the same seeded bootstrap. It does not

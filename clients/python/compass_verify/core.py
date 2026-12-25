@@ -14,6 +14,7 @@ import urllib.request
 from itertools import combinations
 from typing import Iterable
 
+from datetime import date as _date
 import numpy as np
 import pandas as pd
 
@@ -166,6 +167,55 @@ def _missing_periods(dates: pd.DatetimeIndex, name: str) -> int | None:
     return missing
 
 
+def _unusual_absences(dates: pd.DatetimeIndex) -> int:
+    """Absent weekdays a holiday calendar does not explain (unusualAbsences in verify.js)."""
+    day = [d.toordinal() for d in dates]
+    first, last, have = day[0], day[-1], set(day)
+    gone, short, run = set(), [], []
+    for t in range(first, last + 1):
+        if (t - 1) % 7 >= 5: continue
+        if t in have:
+            if len(run) < 3: short += run
+            run = []
+        else:
+            gone.add(t); run.append(t)
+    if len(run) < 3: short += run
+
+    def start_of(y: int, m: int) -> int: # first day of month m (13 rolls into the next year)
+        return _date(y + (m - 1) // 12, (m - 1) % 12 + 1, 1).toordinal()
+
+    out = 0
+    for t in short:
+        d = _date.fromordinal(t)
+        w, nth, is_last = d.weekday(), -(-d.day // 7), _date.fromordinal(t + 7).month != d.month
+        seen = hit = 0
+        for other in range(_date.fromordinal(first).year, _date.fromordinal(last).year + 1):
+            start, nxt = start_of(other, d.month), start_of(other, d.month + 1)
+            same = start + d.day - 1 # 29 February rolls into March, as in JavaScript
+            if other == d.year or same < first - 1 or same > last + 1: continue
+            seen += 1
+            sw = _date.fromordinal(same).weekday()
+            nth_day = start + (w - _date.fromordinal(start).weekday()) % 7 + (nth - 1) * 7
+            last_day = (nxt - 1) - (_date.fromordinal(nxt - 1).weekday() - w) % 7
+            if same in gone or (sw == 5 and same - 1 in gone) or (sw == 6 and same + 1 in gone) or nth_day in gone or (is_last and last_day in gone): hit += 1
+        if not (seen and hit >= 0.6 * seen): out += 1
+    return out
+
+
+def _loss_floor(r: np.ndarray) -> bool:
+    """Do the losses stop short, as they do when the worst days are deleted? (lossFloor in verify.js)"""
+    s = np.sort(r[r != 0]); n = len(s)
+    if n < 400: return False
+    def q(p):
+        h = (n - 1) * p; i = int(h)
+        return s[i] + (h - i) * ((s[i + 1] if i + 1 < n else s[i]) - s[i])
+    mid = q(0.5); bad, good = mid - q(0.05), q(0.95) - mid
+    if not (bad > 0 and good > 0): return False
+    if int((s - s[0] < 1e-9).sum()) >= max(3, 0.01 * n): return False
+    down, up = (mid - s[0]) / bad, (s[-1] - mid) / good
+    return bool(down < 1.5 and up > 1.15 * down)
+
+
 def _max_dd_loop(x) -> float:
     eq = pk = 1.0; worst = 0.0
     for v in x:
@@ -229,6 +279,11 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
         unit = "day" if daily else name[:-2]
         if daily:
             if share > 0.1: add("missing-rows", "critical", f"{lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.")
+            else:
+                expected = absent + sum(1 for d in dates if d.weekday() < 5)
+                two_years = (dates[-1].toordinal() - dates[0].toordinal()) / 365.25 >= 2
+                if _unusual_absences(dates) / expected > (0.03 if two_years else 0.045) and _loss_floor(r):
+                    add("missing-rows", "critical", f"{lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short in a way real results rarely do. Losing days may have been removed. Include every trading day, with 0 for a day with no change.")
         else:
             add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}, with 0 when nothing changed.")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())

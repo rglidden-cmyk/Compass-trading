@@ -1,6 +1,7 @@
 import json, pathlib, shutil, subprocess
 import numpy as np, pandas as pd, pytest
 from compass_verify import verify, verify_batch, pbo, skill_score, deflated_sharpe
+from compass_verify.core import _missing_periods, _unusual_absences
 
 idx = pd.bdate_range("2012-01-02", periods=2520)
 rng = np.random.default_rng(1)
@@ -71,6 +72,25 @@ def test_blank_benchmark_dates_are_not_read_as_flat():
     assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_absent_weekdays_are_explained_the_same_way_as_in_javascript():
+    cases = []
+    for k in range(30):
+        g = np.random.default_rng(300 + k)
+        d = pd.bdate_range("2011-01-03", periods=int(g.integers(100, 1500))) + pd.Timedelta(weeks=int(g.integers(0, 200)))
+        keep = g.random(len(d)) > [0.02, 0.1, 0.4][k % 3]
+        keep &= ~((d.day == 29) & (d.month == 2)) & ~((d.month == 1) & (d.day < 4))
+        cases.append(d[keep])
+    engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
+    js = ("import {missingPeriods} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
+          "console.log(JSON.stringify(JSON.parse(t).map((d)=>missingPeriods(d,'daily').unusual))))") % json.dumps(engine.as_uri())
+    body = [[str(x.date()) for x in d] for d in cases]
+    theirs = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(body), capture_output=True, text=True, check=True).stdout)
+    for d, share in zip(cases, theirs):
+        expected = _missing_periods(d, "daily") + sum(1 for x in d if x.weekday() < 5)
+        assert _unusual_absences(d) == round(share * expected)
+
+
 def test_duplicated_dates_are_refused():
     r = pd.Series(0.01 * np.random.default_rng(12).standard_normal(100), index=idx[:100])
     for bad in (pd.concat([r, r.iloc[:1]]), r.iloc[::-1]):
@@ -90,6 +110,13 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         keep = np.ones(n, bool)
         if k % 5 == 3: keep[g.choice(np.arange(1, n - 1), n // 20, replace=False)] = False
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(b[keep], index=d[keep]), [1, 5, 40][k % 3]))
+    for k in range(4): # holidays, and the worst days deleted
+        g = np.random.default_rng(200 + k)
+        d = pd.bdate_range("2012-01-02", periods=1300)
+        d = d[~(((d.month == 7) & (d.day == 4)) | ((d.month == 12) & (d.day == 25)) | ((d.month == 11) & (d.weekday == 3) & (d.day > 21) & (d.day < 29)))]
+        r = 0.01 * g.standard_normal(len(d))
+        keep = r > np.quantile(r, [0, 0.02, 0.05, 0.08][k])
+        cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.01 * g.standard_normal(len(d))[keep], index=d[keep]), 1))
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
           "console.log(JSON.stringify(JSON.parse(t).map((c)=>verify(c,{trials:c.trials})))))") % json.dumps(engine.as_uri())

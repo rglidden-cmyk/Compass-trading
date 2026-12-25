@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSteps, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a } from '../verify.js';
+import { nextSteps, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
 import { pbo } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
@@ -345,6 +345,24 @@ test('holidays and whole records are not read as deleted rows', () => {
   let eq = 1000;
   const csv = ['date,equity', ...calendar(120, 'month').map((d, i) => [d, (eq *= 1 + r[i])]).filter((_, i) => i % 10 !== 3).map((x) => x.join(','))].join('\n');
   assert.equal(rowFlag(verify({ csv })), undefined);
+});
+
+// A market with holidays on the same dates every year.
+const holidays = ['01-01', '01-19', '02-16', '04-03', '05-25', '06-19', '07-03', '09-07', '11-26', '12-25'];
+const trading = (n) => calendar(2 * n, 1).filter((d) => !holidays.includes(d.slice(5))).slice(0, n);
+
+test('a few deleted worst days are seen in the calendar and in the losses that stop short', () => {
+  const z = g0(5), D = trading(1260), r = D.map(() => 0.01 * z()), cut = without(D, r, 0.05);
+  const rep = verify(cut, { holdoutStart: cut.dates[600] });
+  assert.equal(rep.verdict.key, 'data'); assert.equal(rowFlag(rep), 'critical');
+  assert.match(rep.flags.find((f) => f.id === 'missing-rows').text, /losses stop short/);
+  assert.equal(rowFlag(verify({ dates: D, returns: r })), undefined, 'the whole record');
+  // Neither sign is enough alone: rows missing at random, or a hard stop-loss with every row present.
+  assert.equal(rowFlag(verify({ dates: D.filter((_, i) => i % 19 !== 3), returns: r.filter((_, i) => i % 19 !== 3) })), undefined);
+  const stopped = r.map((x) => Math.max(x, -0.015));
+  assert.ok(lossFloor(cut.returns) && !lossFloor(r) && !lossFloor(stopped), 'an exact stop-loss repeats its level');
+  assert.equal(rowFlag(verify({ dates: D, returns: stopped })), undefined);
+  assert.equal(missingPeriods(D, 'daily').unusual < 0.01, true, 'yearly holidays are explained');
 });
 
 test('a benchmark written in percent is called out instead of beating every strategy', () => {

@@ -143,7 +143,7 @@ export function missingPeriods(dates, name) {
     let expected = 0;
     for (let t = day[0]; t <= day.at(-1); t++) if (weekday(t) >= 1 && weekday(t) <= 5) expected++;
     missing = expected - day.filter((t) => weekday(t) >= 1 && weekday(t) <= 5).length;
-    return { missing, share: missing / (expected || 1) };
+    return { missing, share: missing / (expected || 1), unusual: unusualAbsences(day) / (expected || 1), years: (day.at(-1) - day[0]) / 365.25 };
   }
   const month = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
   for (let i = 1; i < dates.length; i++) {
@@ -152,6 +152,57 @@ export function missingPeriods(dates, name) {
     if (name === 'monthly' && gap > 45) missing += month(dates[i]) - month(dates[i - 1]) - 1;
   }
   return { missing, share: missing / (dates.length + missing || 1) };
+}
+
+/**
+ * Absent weekdays that a holiday calendar does not explain. A closure of three or more weekdays in a row is a holiday
+ * week. A single day or a pair is a yearly holiday when the same date (a day either side if it fell on a weekend) or the
+ * same weekday of the month (second Monday, last Monday) is absent in at least 60% of the other years the record covers.
+ * day: dates as whole days since 1970, oldest first.
+ */
+function unusualAbsences(day) {
+  const first = day[0], last = day.at(-1), have = new Set(day), gone = new Set(), short = [];
+  let run = [];
+  const close = () => { if (run.length < 3) short.push(...run); run = []; };
+  for (let t = first; t <= last; t++) {
+    const w = (((t + 4) % 7) + 7) % 7;
+    if (w === 0 || w === 6) continue;
+    if (have.has(t)) close(); else { gone.add(t); run.push(t); }
+  }
+  close();
+  const parts = (t) => { const d = new Date(t * 864e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), w: d.getUTCDay() }; };
+  const on = (y, m, d) => Date.UTC(y, m, d) / 864e5;
+  const y0 = parts(first).y, y1 = parts(last).y;
+  return short.filter((t) => {
+    const { y, m, d, w } = parts(t), nth = Math.ceil(d / 7), isLast = parts(t + 7).m !== m;
+    let seen = 0, hit = 0;
+    for (let other = y0; other <= y1; other++) {
+      const same = on(other, m, d);
+      if (other === y || same < first - 1 || same > last + 1) continue;
+      seen++;
+      const sw = parts(same).w, start = on(other, m, 1), end = on(other, m + 1, 0);
+      const nthDay = start + ((w - parts(start).w + 7) % 7) + (nth - 1) * 7, lastDay = end - ((parts(end).w - w + 7) % 7);
+      if (gone.has(same) || (sw === 6 && gone.has(same - 1)) || (sw === 0 && gone.has(same + 1)) || gone.has(nthDay) || (isLast && gone.has(lastDay))) hit++;
+    }
+    return !(seen && hit >= 0.6 * seen);
+  }).length;
+}
+
+/**
+ * Do the losses stop short? Deleting a record's worst days leaves a hard floor: the worst loss left is barely worse than
+ * an ordinary bad day, while the best gains still stretch out as usual. `down` and `up` are how far the worst and best
+ * periods reach from the middle one, as a multiple of the 1-in-20 bad and good periods (about 1.9 each for normal
+ * returns). A stop-loss that fills at one exact level repeats that figure many times and is not counted.
+ */
+export function lossFloor(r) {
+  const s = r.filter((x) => x !== 0).sort((a, b) => a - b), n = s.length;
+  if (n < 400) return false;
+  const q = (p) => { const h = (n - 1) * p, i = Math.floor(h); return s[i] + (h - i) * ((s[i + 1] ?? s[i]) - s[i]); };
+  const mid = q(0.5), bad = mid - q(0.05), good = q(0.95) - mid;
+  if (!(bad > 0 && good > 0)) return false;
+  if (s.filter((x) => x - s[0] < 1e-9).length >= Math.max(3, 0.01 * n)) return false;
+  const down = (mid - s[0]) / bad, up = (s[n - 1] - mid) / good;
+  return down < 1.5 && up > 1.15 * down;
 }
 
 /**
@@ -222,6 +273,7 @@ export function dataFlags(dates, r, opts = {}) {
   if (lost > 0) {
     const share = lost / (dates.length + lost);
     if (daily && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
+    else if (daily && absent.unusual > (absent.years >= 2 ? 0.03 : 0.045) && lossFloor(r)) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short in a way real results rarely do. Losing days may have been removed. Include every trading day, with 0 for a day with no change.` });
     else if (!daily) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${per.name.replace('ly', '')}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${per.name.replace('ly', '')}, with 0 when nothing changed.` });
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
