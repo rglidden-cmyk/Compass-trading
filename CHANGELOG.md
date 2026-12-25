@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A short file is not a broken file
+
+- **Fixed:** a good file with too few returns was called a "Data problem", in red, and told how files should look. It now
+  says "Not enough results yet", shows how far there is to go, and how the file was read.
+- **Added:** ways to get there: test further back without changing the rules, or wait, with the time left. Weekly and monthly
+  files are told when the same period in daily returns would already be enough.
+
 ### Don't lose a track record
 
 - **Added:** a saved record can be brought back, on this computer or another: choose "Restore a saved record", or drop the

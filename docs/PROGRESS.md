@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (17:25 checkpoint): too few returns
+
+- **Why was a good file called a "Data problem"?** Every refusal used one label and one help text, about how files should
+  look. A short file has nothing wrong with it. `shortfall()` in `validate.js` now names that case, and `shortHtml()` in
+  `ui/verify-page.js` explains it. Files with a real fault are unchanged.
+- **Not changed:** the minimums (60 daily, 52 weekly, 36 monthly), the server's answer and the Python client's.
+- **Looked at:** how others talk about sample size, from search summaries. Rules of thumb run from 30 to several hundred
+  trades, and one test found a no-edge system still looks good at 50 more than a quarter of the time. So the page says that
+  reaching the minimum gives a report, not a firm verdict.
+
 ## 2026-12-25 (16:25 checkpoint): bringing a tracked record back
 
 - **Why could months of tracking vanish?** Records live in this browser's storage only. A copy could be saved, but nothing

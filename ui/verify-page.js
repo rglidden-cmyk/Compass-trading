@@ -4,7 +4,7 @@
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
-import { isTradeLog, parseReturnsCsv, periodicity, tradesToReturnsCsv } from '../validate.js';
+import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
@@ -453,6 +453,22 @@ function whatMoved(was, now, wasMeta, meta) {
   return { what, moves };
 }
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
+// Too few returns is not a fault in the file: say how it was read, how far there is to go, and the ways to get there.
+function shortHtml({ have, need, freq }, csv, dates) {
+  const left = need - have, unit = { daily: 'trading day', weekly: 'week', monthly: 'month' }[freq], many = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
+  const wait = `${many(left, unit)} to go${freq === 'daily' && left >= 5 ? ` (about ${many(Math.ceil(left / 5), 'week')})` : ''}`;
+  const daily = freq !== 'daily' && (Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 864e5 * 5 / 7 >= 60; // the same period, day by day, would do
+  return `<div class="verdict t-neutral"><div class="short"><div class="vlabel">Not enough results yet</div>
+    <p>Compass needs at least ${need} ${freq} returns. This file has ${have}.</p>
+    <svg class="short-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4"/><rect class="on" width="${(have / need * 100).toFixed(1)}" height="4"/></svg>
+    <p class="muted">In your file: ${esc(readBack(csv).text)}</p></div></div>
+  <div class="rep-help"><p><b>Ways to get there</b></p><ul>
+    ${daily ? '<li><b>Export daily returns.</b> The same period, day by day, is enough for a report.</li>' : ''}
+    <li><b>Test further back.</b> Run the same rules over earlier years, without changing them, and export again.</li>
+    <li><b>Or wait.</b> If it is already running, there ${left === 1 ? 'is' : 'are'} ${wait}.</li></ul>
+    <p>That is the least a report needs. A firm verdict takes at least a year of results after tuning stopped.</p>
+    <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
+}
 // A file that can't be checked ends with what would work and two ways to try again.
 const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, one row per closed trade with a close time and a profit, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
@@ -487,12 +503,13 @@ async function check(input, meta, source, { stay = false } = {}) {
     if (!stay) triesSaid = false;
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
-    out.innerHTML = reportHtml(rep, { ask, size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
-    say(!rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
+    const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
+    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
+    say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
     if (input.notes?.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${input.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
-    if (!rep.ok && !sizes) out.insertAdjacentHTML('beforeend', helpHtml());
+    if (!rep.ok && !sizes && !short) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
     const pc = rep.ok && !rep.fromTrades && rep.flags.some((f) => /^(extreme|benchmark-units)$/.test(f.id)) && asPercents(input.csv, rep.meta.frequency === 'daily');
     if (pc) (out.querySelector('.rep-read') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read rep-fix"><b>Are these percents?</b><p>A typical move in “${esc(pc.names[0])}” is ${num(pc.typical)}. Read as it stands, that is ${pct(pc.typical, 0)}. If you meant ${num(pc.typical)}%, there is no need to change the file.</p><button type="button" class="btn sm primary" data-act="percents">Yes, read them as percents</button></div>`);

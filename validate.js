@@ -193,6 +193,12 @@ export function periodicity(dates) {
 }
 const MIN_ROWS = { daily: 60, weekly: 52, monthly: 36 };
 
+/** How far a readable series is from the fewest returns a report needs: { have, need, freq }, or null when there are enough. */
+export function shortfall(dates) {
+  const freq = periodicity(dates)?.name, need = MIN_ROWS[freq];
+  return need > dates.length ? { have: dates.length, need, freq } : null;
+}
+
 /** Problems that make a report meaningless (errors) or that the user should know about (warnings). */
 export function checkSeries(dates, r, bench) {
   const errors = [], warnings = [];
