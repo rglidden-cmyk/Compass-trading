@@ -61,7 +61,7 @@ with sync_playwright() as p:
         g.fill("#tvCost", "999"); assert "Erases the profit" in g.inner_text(".tv-try output")
         assert g.evaluate(SIDE), f"the report scrolls sideways at {w}"
         # A step about a field opens the details it sits in.
-        assert not g.is_visible("#mTrials"); g.click("#result1 .next [data-field=mTrials]")
+        assert not g.is_visible("#mTrials"); g.click("#result1 .ask-tries [data-field=mTrials]")
         assert g.is_visible("#mTrials") and g.evaluate("document.activeElement.id") == "mTrials"
         assert g.evaluate(SIDE), f"the open form scrolls sideways at {w}"
         assert not errors and not posts, (errors, posts)
@@ -135,6 +135,28 @@ with sync_playwright() as p:
     assert "read as percents, as you asked" in g.inner_text("#result1") and g.locator(".rep-fix").count() == 0
     wait(g, "document.activeElement.matches('#result1 .verdict')"); assert not errors, errors
     b.close()
+
+# How many versions were tried is asked under the verdict: one press checks again, in place, and says what changed.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    up = [(d, x + .11) for d, x in pairs]; send = lambda: g.set_input_files("#file1", {"name": "up.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in up)).encode()})
+    send(); wait(g, "!!document.querySelector('#result1 .ask-tries')", 30000)
+    assert "only try so far" in g.inner_text(".ask-tries") and g.locator(".ask-tries [aria-pressed=true]").count() == 0, "nothing is chosen for them"
+    assert "Count every version" not in g.inner_text("#result1 .next"), "asked once"
+    luck = "document.querySelector('#result1 .gauge').getAttribute('aria-label')"
+    top = "document.querySelector('[data-act=tries][data-n=\"50\"]').getBoundingClientRect().top"
+    g.evaluate("document.querySelector('.ask-tries').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(100)
+    was, at = g.evaluate(luck), g.evaluate(top); g.click("[data-act=tries][data-n='50']")
+    wait(g, "document.querySelector('[data-act=tries][data-n=\"50\"]')?.getAttribute('aria-pressed') === 'true'", 30000); wait(g, "document.activeElement.dataset.n === '50'")
+    assert "best of 50" in g.inner_text(".ask-tries") and "Versions tried: 1 → 50" in g.inner_text("#result1 .rep-delta") and g.input_value("#mTrials") == "50"
+    assert abs(g.evaluate(top) - at) < 3, "the answers stay under the finger"
+    assert g.evaluate(luck) != was and g.evaluate(SIDE), "more tries, less skill"
+    g.locator(".ask-tries").screenshot(path=os.path.join(OUT, "ask.png")); g.screenshot(path=os.path.join(OUT, "ask-page.png"))
+    g.click("[data-act=tries][data-n='1']"); wait(g, "/only try\\./.test(document.querySelector('.ask-tries')?.textContent)", 30000); assert g.evaluate(luck) == was
+    g.click("[data-sample=overfit]"); wait(g, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Likely overfit' && !document.querySelector('.ask-tries')", 30000)
+    assert not errors, errors; b.close()
 
 # While the script is still loading, a press or a dropped file is kept and done as soon as it can be; it used to be lost.
 with sync_playwright() as p:

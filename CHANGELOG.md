@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### The question that decides luck is asked where you see it
+
+- **Added:** under the verdict, the report asks "How many versions did you try?". One press judges the result again and
+  shows what changed. Before, a file was quietly judged as your only try unless you found the setting under "Add details",
+  and the reminder was often folded away.
+
 ### Ready sooner, and nothing you do early is lost
 
 - **Fixed:** a button pressed while the page was still loading did nothing, and a file dropped then opened in place of the
