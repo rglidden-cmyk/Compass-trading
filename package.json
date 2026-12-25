@@ -13,6 +13,7 @@
     "holdout": "node scripts/holdout.mjs",
     "research": "node scripts/research.mjs",
     "train": "node scripts/train.mjs",
+    "home-css": "node scripts/home-css.mjs",
     "sync": "node scripts/sync.mjs",
     "portfolio": "node scripts/portfolio.mjs",
     "paper": "node scripts/paper.mjs",
