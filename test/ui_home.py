@@ -43,17 +43,16 @@ with sync_playwright() as p:
         g.wait_for_selector("#result1 .trades")
         # The report opens on the answer; every other part is one labelled button away, and none is lost.
         folds = g.evaluate("[...document.querySelectorAll('#result1 .rfold')].map((x) => x.dataset.rfold)")
-        assert folds == ["steps", "trades", "tries", "numbers", "more", "challenge", "checked", "save"], folds
+        assert folds == ["trades", "tries", "numbers", "more", "challenge", "checked", "save"], folds
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
-        assert g.locator("#result1 .next li:visible").count() == 3 and g.is_visible("#result1 [data-act=register].primary")
-        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2200 if w < 500 else 1700), f"the closed report is {high}px long at {w}"
+        assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
+        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2460 if w < 500 else 1760), f"the closed report is {high}px long at {w}"
         g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
         for want in ("Each trade kept", "erase the whole profit", "Losing streaks", "does not change the score"): assert want in t, f"{want}: {t}"
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
         assert g.evaluate("(() => { const box = document.querySelector('.trades').getBoundingClientRect(), t = document.querySelector('.trades table'); return t.getBoundingClientRect().right <= box.right && t.scrollWidth <= t.clientWidth + 1; })()"), f"the trades table is cut off at {w}"
         g.click("#result1 [data-rfold=save]"); assert g.locator("#result1 .rep-part [data-act]:visible").count() == 4, "save, print and share"
         g.click("#result1 [data-rfold=checked]"); t = g.inner_text("#result1"); assert "Read as a trade log" in t and "report cv-" in t, t
-        g.click("#result1 [data-rfold=steps]"); n = g.evaluate("[...document.querySelectorAll('#result1 .next li')].filter((x) => x.offsetParent).length"); assert n > 4, n
         g.emulate_media(media="print"); assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => e.offsetParent || !e.textContent.trim())"), "print has every part"; g.emulate_media(media="screen")
         ch = g.evaluate("document.querySelector('#result1 .challenge').textContent"); assert "Almost no replay passes" in ch and "best balance" not in ch.lower(), "no size is best when none passes"
         g.click("#result1 [data-rfold=more]"); assert g.is_visible("#result1 .pairs")
@@ -158,6 +157,32 @@ with sync_playwright() as p:
     g.click("[data-sample=overfit]"); wait(g, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Likely overfit' && !document.querySelector('.ask-tries')", 30000)
     assert not errors, errors; b.close()
 
+# A trade log with no balance in it: the size is asked, and the figures, the chart and the saved returns all follow it.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+    for w in (1440, 768):
+        v = cx.new_page(); v.set_viewport_size({"width": w, "height": 900}); v.goto(BASE + "/", wait_until="networkidle"); wait(v, "window.__verifyReady === true")
+        v.set_input_files("#file1", {"name": "log.csv", "mimeType": "text/csv", "buffer": LOG.encode()}); wait(v, "!!document.querySelector('#result1 .ask-size')", 30000)
+        assert v.evaluate("new Set([...document.querySelectorAll('.asks > *')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 1"), "side by side where there is room"
+        v.screenshot(path=os.path.join(OUT, f"size-{w}.png")); v.close()
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    log = "close time,profit\n" + "\n".join(f"{d} 15:00,{x * 60:.2f}" for d, x in pairs)
+    g.set_input_files("#file1", {"name": "log.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .ask-size')", 30000)
+    assert "100,000 is assumed" in g.inner_text(".ask-size") and g.locator(".ask-size [aria-pressed=true]").count() == 0
+    assert "account size" not in g.inner_text("#result1 .next"), "asked once"
+    grew = "document.querySelector('#result1 .growth svg').getAttribute('aria-label')"; was = g.evaluate(grew)
+    g.click("[data-act=size][data-n='10000']"); wait(g, "document.querySelector('[data-act=size][data-n=\"10000\"]')?.getAttribute('aria-pressed') === 'true'", 30000)
+    assert "starting balance of 10,000" in g.inner_text(".ask-size") and "100,000 (assumed) → 10,000" in g.inner_text("#result1 .rep-delta") and "Worst drawdown" in g.inner_text("#result1 .rep-delta") and g.input_value("#mAccount") == "10000"
+    now = g.evaluate(grew); fall = float(now.split("worst drop ")[1].split("%")[0].lstrip("-"))
+    assert now != was and any(f"{fall:.1f}%" == t.strip() for t in g.evaluate("[...document.querySelectorAll('#result1 td.n')].map((x) => x.textContent)")), ("the chart and the table agree", now)
+    assert g.evaluate(SIDE); g.screenshot(path=os.path.join(OUT, "size.png"))
+    # Too small to have survived: it says so, and the other sizes are still there to press.
+    g.evaluate("document.querySelector('[data-act=size]').dataset.n = '5'"); g.click("[data-act=size][data-n='5']"); wait(g, "!document.querySelector('#result1 .gauge') && !!document.querySelector('#result1 .ask-size')", 30000)
+    assert "too small" in g.inner_text(".ask-size"); g.screenshot(path=os.path.join(OUT, "size-small.png")); g.click("[data-act=size][data-n='50000']"); wait(g, "!!document.querySelector('#result1 .gauge')", 30000)
+    g.click("[data-sample=honest]"); wait(g, "/Verified/.test(document.querySelector('#result1 [data-verdict]')?.textContent) && !document.querySelector('.ask-size')", 30000)
+    assert not errors, errors; b.close()
+
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
@@ -166,6 +191,7 @@ with sync_playwright() as p:
         g.add_init_script("navigator.clipboard.writeText = (t) => %s" % ("Promise.reject(new Error('no'))" if refuse else "{ window.__took = t; return Promise.resolve(); }"))
         g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); g.click("[data-sample=martingale]")
         wait(g, "!!document.querySelector('#result1 [data-act=copy]')", 30000); assert g.is_visible("#result1 [data-act=copy]"), "not folded away"
+        g.click("#result1 [data-rfold=steps]"); assert g.locator("#result1 .next li:visible").count() > 4, "the later steps are one press away"
         g.click("#result1 [data-act=copy]"); wait(g, "!document.getElementById('vtoast').hidden")
         if refuse:
             took = g.input_value("#copyText"); assert g.evaluate("(() => { const t = document.getElementById('copyText'); return document.activeElement === t && t.selectionEnd === t.value.length && t.selectionStart === 0; })()")

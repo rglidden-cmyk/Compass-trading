@@ -2642,11 +2642,13 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 /* The one question only the person can answer, under the verdict it changes. */
 .ask-tries { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line2); border-radius: var(--r2); }
 .ask-tries b { font-weight: 500; }
+.asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--s2); margin-top: var(--s3); }
+.asks .ask-tries { margin-top: 0; }
 .ask-tries p { margin: 0 0 var(--s2); color: var(--text2); font-size: var(--fs-md); max-width: 62ch; }
 .ask-tries > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s2); }
 .ask-tries .chip { min-height: 36px; }
 .ask-tries .chip[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
-.ask-tries .link { min-height: 36px; margin-left: var(--s2); font-size: var(--fs-md); }
+.ask-tries .link { min-height: 36px; font-size: var(--fs-md); }
 @media print { .ask-tries { display: none; } }
 /* A likely wrong unit, with the way to put it right. */
 .rep-fix { border-left-color: var(--blue); }

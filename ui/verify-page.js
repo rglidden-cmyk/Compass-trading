@@ -236,9 +236,17 @@ let triesSaid = false; // answered for the file on show
 const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="askT"><b id="askT">How many versions did you try?</b>
     <p>${n > 1 ? `Judged as the best of ${n.toLocaleString('en-US')}. More tries, more luck to rule out.` : triesSaid ? 'Judged as your only try.' : 'Judged as your only try so far. Count the ones you dropped too.'}</p>
     <div>${TRIES.map(([v, l]) => `<button type="button" class="chip" data-act="tries" data-n="${v}" aria-pressed="${v === n && (n > 1 || triesSaid)}">${l}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mTrials">Another number</button></div></div>`;
-function reportHtml(rep, { ask = false } = {}) {
+/**
+ * A trade log gives profits in money, so every return, fall and challenge result depends on the balance it started from.
+ * Most files don't say, and 100,000 is assumed. Asked here until the file or the person says.
+ */
+const SIZES = [1000, 10000, 50000, 100000];
+const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
+    <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
+    <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount">Another size</button></div></div>`;
+function reportHtml(rep, { ask = false, size = '' } = {}) {
   if (!rep.ok) {
-    return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+    return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
   }
   const s = rep.stats, m = rep.meta;
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
@@ -256,12 +264,12 @@ function reportHtml(rep, { ask = false } = {}) {
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
-  ${ask ? askTries(m.trials) : ''}
+  ${size || ask ? `<div class="asks">${size}${ask ? askTries(m.trials) : ''}</div>` : ''}
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols why">
     ${ONE ? '' : tradenote}
     ${why.length ? `<div><h3>Why</h3><ul class="reasons">${why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    ${stepsHtml(rep, ask)}
+    ${stepsHtml(rep, ask, !!size)}
   </div>
   ${s.trades ? tradesHtml(s.trades, ONE ? foldButton('trades', 'Costs, wins and losing streaks') : '') : ''}
   ${s.tries && rep.verdict.key !== 'data' ? part('tries', triesLabel(s.tries), triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' })) : ''}
@@ -312,9 +320,9 @@ function toggleFold(b) {
 }
 /** What to do next, in order (verify.js decides it from the verdict). A step about a field of the form leads to it. */
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
-function stepsHtml(rep, ask) {
+function stepsHtml(rep, ask, size) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  const items = rep.steps.filter((x) => !(ask && x.id === 'trials')).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account')).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
   return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
@@ -437,11 +445,11 @@ const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped
 function whatMoved(was, now, wasMeta, meta) {
   const changed = Object.keys(SETTING).filter((k) => JSON.stringify(wasMeta[k] || null) !== JSON.stringify(meta[k] || null));
   if (!changed.length || !was?.ok || !now.ok) return null;
-  const show = (v, k0) => (k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : String(v));
+  const show = (v, k0) => (k0 === 'accountSize' ? (v ? Number(v).toLocaleString('en-US') : was.fromTrades ? '100,000 (assumed)' : 'not given') : k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : String(v));
   const what = changed.map((k) => { const a = show(wasMeta[k], k), b = show(meta[k], k); return a == null || b == null ? `${SETTING[k]} changed` : `${SETTING[k]}: ${a} → ${b}`; }).join(', ');
   const dd = (r) => (r.stats.challenge ? pct(r.stats.challenge.pass, 0) : '—');
   const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', String(was.score.score), String(now.score.score)], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
-    ['Deflated Sharpe', pct(was.stats.dsr, 0), pct(now.stats.dsr, 0)], ['Out-of-sample Sharpe', num(was.stats.oosSharpe), num(now.stats.oosSharpe)], ['Challenge passed', dd(was), dd(now)]].filter(([, a, b]) => a !== b);
+    ['Deflated Sharpe', pct(was.stats.dsr, 0), pct(now.stats.dsr, 0)], ['Out-of-sample Sharpe', num(was.stats.oosSharpe), num(now.stats.oosSharpe)], ['Worst drawdown', pct(was.stats.fullMaxDrawdown), pct(now.stats.fullMaxDrawdown)], ['Challenge passed', dd(was), dd(now)]].filter(([, a, b]) => a !== b);
   return { what, moves };
 }
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
@@ -472,17 +480,19 @@ async function check(input, meta, source, { stay = false } = {}) {
     const moved = stay && last ? whatMoved(last.report, rep, last.meta, meta) : null;
     let returns = null, bench = null;
     let dates = null;
-    try { const p = parseReturnsCsv(input.csv); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
-    last = { input, meta, source, report: rep, returns };
+    try { const p = parseReturnsCsv(input.csv, { accountSize: rep.fromTrades?.accountSize }); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
+    // Asked about a trade log whose file gives no balance, and still asked when the size chosen could not have survived its losses.
+    const sizes = ONE && source !== 'sample' && !input.account && !!(rep.fromTrades || (!rep.ok && meta.accountSize && last?.input === input && last.sizes));
+    last = { input, meta, source, report: rep, returns, sizes };
     if (!stay) triesSaid = false;
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
-    out.innerHTML = reportHtml(rep, { ask });
+    out.innerHTML = reportHtml(rep, { ask, size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
     say(!rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
-    if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.ask-tries') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
+    if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
     if (input.notes?.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${input.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
-    if (!rep.ok) out.insertAdjacentHTML('beforeend', helpHtml());
+    if (!rep.ok && !sizes) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
     const pc = rep.ok && !rep.fromTrades && rep.flags.some((f) => /^(extreme|benchmark-units)$/.test(f.id)) && asPercents(input.csv, rep.meta.frequency === 'daily');
     if (pc) (out.querySelector('.rep-read') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read rep-fix"><b>Are these percents?</b><p>A typical move in “${esc(pc.names[0])}” is ${num(pc.typical)}. Read as it stands, that is ${pct(pc.typical, 0)}. If you meant ${num(pc.typical)}%, there is no need to change the file.</p><button type="button" class="btn sm primary" data-act="percents">Yes, read them as percents</button></div>`);
@@ -964,10 +974,12 @@ async function init() {
       const said = `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'was' : 'were'} read as percents, as you asked.`;
       return check({ ...last.input, csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
     }
-    if (a.dataset.act === 'tries') {
-      const at = a.getBoundingClientRect().top, trials = Number(a.dataset.n); triesSaid = true; $('#mTrials').value = trials;
-      return check(last.input, { ...last.meta, trials }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
-        const b = $(`#result1 [data-act=tries][data-n="${trials}"]`); if (b) { scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' }); b.focus({ preventScroll: true }); }
+    if (a.dataset.act === 'tries' || a.dataset.act === 'size') {
+      const at = a.getBoundingClientRect().top, n = Number(a.dataset.n), act = a.dataset.act, tries = act === 'tries';
+      if (tries) triesSaid = true;
+      $(tries ? '#mTrials' : '#mAccount').value = n;
+      return check(last.input, { ...last.meta, [tries ? 'trials' : 'accountSize']: n }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
+        const b = $(`#result1 [data-act=${act}][data-n="${n}"]`); if (b) { scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' }); b.focus({ preventScroll: true }); }
       });
     }
     if (a.dataset.act === 'pick') return $('#file1').click();

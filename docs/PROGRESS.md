@@ -4,6 +4,19 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (13:25 checkpoint): the balance behind a trade log
+
+- **Why does a trade log look so calm?** Profits are in money, so returns need a balance, and 100,000 is assumed when the
+  file gives none. The same 500 made-up trades fall 0.6% at worst on 100,000 and 12.4% on 1,000; the challenge passes in 0%
+  or 62% of replays. The report now asks, beside the number of tries.
+- **Why did the chart not follow the size that was entered?** `check()` read the file a second time for the chart and for
+  "Track this strategy forward", without the size. It now uses the balance the report was made with. Strategies tracked
+  earlier from a trade log with a size other than 100,000 keep the wrong comparison: track them again.
+- **Left to do:** new trades added later to a tracked strategy are still turned into returns on 100,000 (`readLive`).
+- The closed report of a trade log grew (limit in `test/ui_home.py` now 1760 px, 2460 px on phones).
+- **Looked at:** trading journals, from search summaries only. LuxAlgo's needs an initial balance before it shows drawdown in
+  percent, and TradesViz works percentages out against capital the person sets.
+
 ## 2026-12-25 (12:25 checkpoint): a result you can paste
 
 - **Why did nobody have an easy way to pass on a verdict?** The ways out were built for records (JSON, Markdown, PDF, a
