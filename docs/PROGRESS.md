@@ -25,6 +25,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
   GitHub secrets. No challenger can be judged until the owner replaces the two keys.
 
+## 2026-12-25 (23:23, hourly): one missed night should not cost a day
+
+- **Looked at:** the 37 latest runs of `paper.yml`. GitHub started many of them hours after their time, some the next morning, and there was one
+  booking attempt a day. Since a late price now stops booking, two retries were added. `PAPER_RETRY` marks them.
+- **Not tested on GitHub itself:** the schedule only runs from main. The booking was tested in the sandbox, and the save step in throwaway
+  repositories: a push in between is fine, a changed record stops the save.
+
 ## 2026-12-25 (22:50): every version checked for peeking at the future
 
 - **Result:** none of the registered versions looks ahead, and booking each one day by day matches its backtest.

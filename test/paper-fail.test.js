@@ -29,6 +29,24 @@ test('rejected keys: the daily run and the retrain say retrying will not help, a
   }
 });
 
+test('rejected keys fail the nightly run, but not every retry and live look; any other problem still fails a retry', (t) => {
+  const s = sandbox(t), [rec, trials] = seed(s), env = { GITHUB_ACTIONS: 'true' };
+  for (const [args, extra] of [[['--live'], {}], [[], { PAPER_RETRY: '1' }]]) {
+    const r = s.run('scripts/paper.mjs', args, { fake: { status: 401 }, env: { ...env, ...extra } });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /::notice title=Paper record stuck::Alpaca rejected the keys/);
+  }
+  assert.equal(s.run('scripts/paper.mjs', [], { fake: { missing: ['XLY'] }, env: { ...env, PAPER_RETRY: '1' } }).code, 2);
+  assert.deepEqual([s.read(REC), s.read(TRIALS)], [rec, trials]);
+});
+
+test('a retry after the day is booked adds nothing', (t) => {
+  const s = sandbox(t); seed(s);
+  assert.equal(s.run('scripts/paper.mjs').code, 0);
+  const booked = s.read(REC), r = s.run('scripts/paper.mjs', [], { env: { PAPER_RETRY: '1' } });
+  assert.equal(r.code, 0, r.out); assert.match(r.out, /Already up to date/); assert.equal(s.read(REC), booked);
+});
+
 test('a retrain on a partial universe is refused: it would register a book and count tries for good', (t) => {
   const s = sandbox(t), [rec, trials] = seed(s);
   const r = s.run('scripts/paper.mjs', ['--retrain'], { fake: { missing: ['XLY'] } });

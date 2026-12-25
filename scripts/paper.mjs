@@ -98,6 +98,8 @@ function cannotLoad(errors, got, todo) {
   const why = rejected
     ? `Alpaca rejected the keys, so nothing was ${todo}${since ? ` (nothing booked since ${since})` : ''}. Retrying will not help: replace ALPACA_KEY_ID and ALPACA_SECRET_KEY in .env, or in the repository's Actions secrets.`
     : `Only ${got} of ${universe.symbols.length} symbols loaded; nothing was ${todo} on partial data. It will retry on the next run.`;
+  // The nightly run already failed over the keys; the live look and the retries say so without failing again.
+  if (rejected && process.env.GITHUB_ACTIONS === 'true' && (process.env.PAPER_RETRY || process.argv.includes('--live'))) { console.log(`::notice title=Paper record stuck::${why}`); process.exit(0); }
   console.error(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Paper record ${rejected ? 'stuck' : 'not updated'}::${why}` : why);
   process.exit(2);
 }

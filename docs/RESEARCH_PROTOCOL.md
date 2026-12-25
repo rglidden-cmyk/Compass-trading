@@ -100,7 +100,7 @@ corrected book under a new name.
 ### 6. The forward record books it
 
 The paper Action ([`.github/workflows/paper.yml`](../.github/workflows/paper.yml)) runs every weekday at 22:23 UTC,
-after the US close. It books one entry for every book: the day's return and the new weights, hash-chained to the
+after the US close, and tries again at 01:23 and 09:23 UTC; a retry after a booked day adds nothing. It books one entry for every book: the day's return and the new weights, hash-chained to the
 previous entry and committed to [`research/paper.json`](../research/paper.json). A late book starts on its first booking day and is
 judged only on days from then on. Nothing is traded.
 
