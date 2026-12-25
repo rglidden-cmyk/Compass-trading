@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Losing trades no longer go missing
+
+- **Fixed:** in a list of trades, losses written with a real minus sign (−50) or a minus at the end (50-) were left out without a
+  word, so only the winning trades counted and a losing strategy could look like a winner. **If your file writes losses that
+  way, check it again.** Reports from TradingView were not affected; MetaTrader's were only by a minus at the end.
+- **Fixed:** a trade with a profit, cost or date that can't be read is now an error that names it, not a missing trade.
+- **Added:** amounts like "CHF 1'234.50", "50 USD" and "¥5000" are read. Profits in more than one currency are refused.
+- **Added:** the report says how many rows had no profit, such as open or cancelled trades, and were left out.
+
 ### Money is not mistaken for returns
 
 - **Fixed:** a list of trades whose columns are called "Profit/Loss", "Realized PnL" or "Trade Date" was read as daily

@@ -4,6 +4,14 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (23:16 hourly run): losing trades went missing
+
+- **Why could a losing log look like a winner?** `tradesToReturnsCsv` skipped any row whose profit was not a plain number, meant
+  for totals and cancelled orders. "−50" was not a plain number to it, so exactly the losses went. `readAmount()` in
+  `validate.js` now reads every style in one place, also for the platform readers in `ui/tidy.js`.
+- **The rule now:** a cell with digits that can't be read is an error; only a cell without digits counts as "no profit".
+- **How it was found:** six trades written in 18 styles, comparing the sum. Worth repeating for any new reader.
+
 ## 2026-12-25 (22:16 hourly run): money is not returns
 
 - `PROFIT_RE`, `CLOSE_RE` and the new `DAY_RE` in `validate.js` decide whether a file lists trades. They missed "Profit/Loss",

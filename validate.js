@@ -70,6 +70,19 @@ const DAY_RE = /^(date|time|date\s*\/\s*time|trade\s*date)$/i; // the last of th
 const COST_RE = /^((entry|exit|total)\s*)?(commissions?|fees?|swaps?)$/i;
 
 /**
+ * An amount of money as written: "-50", "−50" (a real minus sign), "50-", "(50)", "$1,234.50", "CHF 1'234.50", "50 USD".
+ * Returns { value, unit }; value is NaN when it can't be read. A loss that can't be read must never pass for no trade.
+ */
+export function readAmount(cell) {
+  let t = String(cell ?? '').replace(/[\s\u00a0\u202f'’]/g, '').replace(/[−–—]/g, '-'), unit = '';
+  const take = (re) => { t = t.replace(re, (_, a, b) => { unit += b; return a; }); };
+  take(/^([-+(]*)([A-Za-z]{0,3}\p{Sc}|[A-Za-z]{2,3}\.?)(?=[-+(]?[\d.])/u); take(/([\d.)-])(\p{Sc}|[A-Za-z]{3,5})$/u);
+  t = t.replace(/,(?=\d{3}(\D|$))/g, '').replace(/^\((.*)\)$/, '-$1').replace(/^([\d.]+)-$/, '-$1');
+  return { value: t === '' ? NaN : Number(t), unit: unit.toUpperCase() };
+}
+const DATE_LIKE = /\b(19|20)\d\d\b|^\d{1,2}[/-]\d{1,2}\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d(st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
+
+/**
  * How a log's cost columns bear on its profit column. Platforms disagree twice: a cost is written as -2 (MetaTrader) or as 2
  * (QuantConnect), and the profit is before costs (both of those) or after them (backtesting.py, vectorbt, NinjaTrader).
  * Returns { included, signs }: whether the profit already has them off, and what to multiply each column by. Costs count as
@@ -115,24 +128,33 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
-  const num = (v) => Number(String(v ?? '').replace(/[$€£\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(/^\((.*)\)$/, '-$1'));
+  const num = (v) => readAmount(v).value, units = new Set(); let empty = 0;
   const list = [], rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
   const { included, signs } = readCosts(h, rows, pi, costs, num);
   for (const f of rows) {
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
-    const pnl = num(f[pi]);
-    // A trade whose date can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).
-    if (!d && Number.isFinite(pnl) && /^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '')) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
-    if (!d || !Number.isFinite(pnl)) continue; // balance rows, totals, cancelled orders
+    const cell = String(f[pi] ?? '').trim(), { value: pnl, unit } = readAmount(cell);
+    // A trade that can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).
+    if (!d && Number.isFinite(pnl) && (/^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '') || (DATE_LIKE.test(f[ci] ?? '') && !/total|sum|average/i.test(f[ci])))) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
+    if (!d) continue; // totals and the headings of other tables
+    if (!Number.isFinite(pnl)) {
+      if (/\d/.test(cell)) throw new Error(`The profit "${cell.slice(0, 30)}" on ${d} can't be read${/%/.test(cell) ? ': it is a percent, and this column should be an amount of money' : ' (write it like -1234.50)'}.`);
+      empty++; continue; // open trades and cancelled orders have no profit
+    }
+    if (unit) units.add(unit);
+    const lost = included ? undefined : costs.find((i) => /\d/.test(f[i] ?? '') && !Number.isFinite(num(f[i])));
+    if (lost !== undefined) throw new Error(`The cost "${String(f[lost]).slice(0, 30)}" on ${d} can't be read (write it like 2.50).`);
     const extra = included ? 0 : costs.reduce((a, i, k) => a + (num(f[i]) || 0) * signs[k], 0);
     list.push({ d, pnl: pnl + extra });
   }
+  if (units.size > 1) throw new Error(`The profits are in more than one currency (${[...units].join(', ')}), so they can't be added up. Keep the trades of one.`);
   if (list.length < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
   const { days, r, wiped } = dailyReturns(list, accountSize);
   if (wiped) throw new Error(`The account would be wiped out on ${wiped} with a starting balance of ${accountSize}. Set the account size.`);
   const named = costs.map((i) => `“${h[i]}”`).join(' and '), costNote = !costs.length ? '' : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
+  const emptyNote = empty ? `${empty} ${empty === 1 ? 'row has' : 'rows have'} no profit (an open or cancelled trade, for example) and ${empty === 1 ? 'was' : 'were'} left out.` : '';
   const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
-  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote };
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote: [costNote, emptyNote].filter(Boolean).join(' ') };
 }
 
 export function parseReturnsCsv(text, opt = {}) {

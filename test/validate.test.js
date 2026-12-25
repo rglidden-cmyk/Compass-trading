@@ -320,3 +320,31 @@ test('the command line says how it read a trade log, and takes the account size'
     assert.equal(bad.status, 1); assert.match(bad.stderr, /--account needs a balance above zero/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a loss is never dropped, however it is written, and an amount that cannot be read is an error', async () => {
+  const { tradesToReturnsCsv, readAmount } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js');
+  const v = [100, -50, 80, -1250.5, 60, -20], log = (f, head = 'Date,Profit') => [head, ...v.map((x, i) => `2024-01-0${i + 2},${f(x)}`)].join('\n');
+  const total = (t) => { const r = tradesToReturnsCsv(t); return [r.trades, Math.round(r.list.reduce((a, x) => a + x.pnl, 0) * 100) / 100]; };
+  const styles = {
+    'real minus': (x) => String(x).replace('-', '−'), 'minus last': (x) => (x < 0 ? `${-x}-` : x), brackets: (x) => (x < 0 ? `($${-x})` : `$${x}`),
+    'code first': (x) => `CHF ${x}`, 'code last': (x) => `${x} USDT`, yen: (x) => `¥${x}`, 'sign before symbol': (x) => (x < 0 ? `-C$${-x}` : `C$${x}`),
+    apostrophe: (x) => (x < -999 ? "-1'250.5" : x), quoted: (x) => `"${x.toLocaleString('en-US')}"`,
+  };
+  for (const [name, f] of Object.entries(styles)) {
+    assert.deepEqual(total(log(f)), [6, -1080.5], name);
+    assert.deepEqual(total(tidy(log(f)).csv), [6, -1080.5], `${name}, on the page`);
+  }
+  assert.throws(() => total(log((x) => (x === -50 ? '5O.0' : x))), /profit "5O\.0" on 2024-01-03 can't be read/);
+  assert.throws(() => total(log((x) => `${x}%`)), /it is a percent/);
+  assert.throws(() => total(log((x) => (x > 70 ? `$${x}` : `€${x}`))), /more than one currency/);
+  assert.throws(() => total(log((x) => x).replace('2024-01-03', 'Jan 3rd')), /"Jan 3rd" is not a date/);
+  assert.throws(() => total(log((x) => `${x},${x === -50 ? '2..5' : 2}`, 'Date,Profit,Commission')), /cost "2\.\.5"/);
+  // Totals, and trades without a profit, are not trades; the second kind is counted aloud.
+  const r = tradesToReturnsCsv(`${log((x) => x)}\n2024-01-10,\n2024-01-11,cancelled\nTotal,-1080.5`);
+  assert.equal(r.trades, 6); assert.match(r.costNote, /^2 rows have no profit .* were left out\.$/);
+  assert.ok(Number.isNaN(readAmount('').value)); assert.equal(readAmount('1e-3').value, 0.001);
+  // MetaTrader's table of deals: an amount it can't read used to count as zero.
+  const deals = (f) => ['Time,Deal,Symbol,Type,Direction,Volume,Price,Commission,Swap,Profit,Balance', ...v.map((x, i) => `2024.01.0${i + 2} 11:00,${i},EURUSD,sell,out,1,1,0,0,${f(x)},1`)].join('\n');
+  assert.deepEqual(total(tidy(deals(styles['minus last'])).csv), [6, -1080.5]);
+  assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
+});
