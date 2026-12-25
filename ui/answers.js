@@ -27,8 +27,11 @@ export function answers(rec) {
   }
   if (b?.results) {
     const me = b.results.portfolio, o = b.results['60/40'], d = b.leadVs6040, luck = !(d?.p < 0.05), ahead = !luck && d.diff > 0, less = me.maxDD < o.maxDD;
+    const falls = `${less ? 'It fell less' : 'It did not fall less'}: ${p0(me.maxDD)} at worst, against ${p0(o.maxDD)} for 60/40.`;
+    const risk = luck ? 'Return for risk was about the same.' : `Return for risk was ${ahead ? 'better' : 'worse'} by more than luck.`;
     put('backcast', b.date, less ? (ahead ? 'Smaller falls' : 'Smaller falls only') : 'No smaller falls', less ? 'info' : 'neg', `Worst fall ${p0(me.maxDD)}, 60/40 ${p0(o.maxDD)}`,
-      `${less ? 'It fell less' : 'It did not fall less'}: ${p0(me.maxDD)} at worst, against ${p0(o.maxDD)} for 60/40. ${luck ? 'Return for risk was about the same.' : `Return for risk was ${ahead ? 'better' : 'worse'} by more than luck.`}`);
+      `${falls} ${risk}`);
+    Object.assign(out.backcast, { falls, risk });
   }
   if (c?.results) {
     const v = Object.values(c.results), ok = v.filter((m) => /^(verified|promising)$/i.test(m.verdict)).length;

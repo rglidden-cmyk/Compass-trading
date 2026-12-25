@@ -16,6 +16,20 @@ export function paperLagNotice(paper, now = new Date()) {
   return `<div class="notice warn" role="status"><p><b>The record is behind.</b> Its last booked day is ${esc(longDate(last))}, and ${n} trading day${n === 1 ? ' since then has' : 's since then have'} not been booked yet. When booking resumes, the whole gap is booked as one step at the weights set on ${esc(longDate(last))}, so nothing is filled in with hindsight.</p></div>`;
 }
 
+/**
+ * A long part that folds away on a phone (verify.css): what is marked data-f="name" waits behind this button. It is
+ * still in the page, shows on wider screens and prints. wireFolds() makes the buttons work for everything in `root`.
+ */
+export const foldBtn = (name, more, less) => `<button type="button" class="btn sm ev-fold" data-fold="${name}" aria-expanded="false" data-more="${esc(more)}" data-less="${esc(less)}">${esc(more)}</button>`;
+export function wireFolds(root) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('.ev-fold'); if (!b) return;
+    const box = b.closest('section, [data-fbox]'), open = b.getAttribute('aria-expanded') !== 'true';
+    box.querySelectorAll(`[data-f="${b.dataset.fold}"]`).forEach((el) => el.classList.toggle('shown', open));
+    box.querySelectorAll(`[data-fold="${b.dataset.fold}"]`).forEach((x) => { x.setAttribute('aria-expanded', String(open)); x.textContent = open ? x.dataset.less : x.dataset.more; });
+  });
+}
+
 export function badge(st) {
   return `<span class="badge ${st.tone}" data-tip="${esc(st.why)}" tabindex="0">${esc(st.label)}</span>`;
 }

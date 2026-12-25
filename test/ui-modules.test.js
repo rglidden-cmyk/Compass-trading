@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TESTS, answers } from '../ui/answers.js';
 import { STRATEGIES, engineOptions, describeSettings, stepsOf, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
-import { whereItStands } from '../ui/standing.js';
+import { whereItStands, versionStands } from '../ui/standing.js';
 import { PROMOTION_RULE } from '../promotion.js';
 import { earlyBooks, lateBooks } from '../scripts/_books.mjs';
 import { descriptive } from '../verify.js';
@@ -71,17 +71,41 @@ test('where it stands: every sentence is backed by the records, and says so when
   });
   const say = (r) => { const s = whereItStands(r); return [s.title, s.lead, ...s.points.map((x) => `${x.label}: ${x.head}. ${x.text}`)].join('\n'); };
   const now = say(mk());
-  assert.match(now, /^Not proven yet\./); assert.match(now, /all 2 versions "Likely overfit"/);
-  assert.match(now, /Held up: Smaller falls.*16%.*46%/); assert.match(now, /Did not: No clear edge.*luck could explain/); assert.match(now, /Still open.*0 of the 60 trading days/);
+  assert.match(now, /^Not proven yet\./); assert.match(now, /called all 2 "Likely overfit"/);
+  assert.match(now, /Held up: Smaller falls.*16%.*46%/); assert.match(now, /Did not: No clear edge.*about the same/); assert.match(now, /Still open.*0 of the 60 trading days/);
   assert.match(say(mk({ dd: 0.5 })), /Did not: No smaller falls/);
   assert.match(say(mk({ diff: 0.3, p: 0.01 })), /Held up: More return for its risk/);
-  assert.match(say(mk({ diff: -0.3, p: 0.01 })), /Did not: No clear edge/);
-  assert.match(say(mk({ verdicts: ['Likely overfit', 'Promising'] })), /called 1 of 2 versions/);
+  assert.match(say(mk({ diff: -0.3, p: 0.01 })), /Did not: Less return for its risk\. Return for risk was worse by more than luck/);
+  assert.match(say(mk({ verdicts: ['Likely overfit', 'Promising'] })), /called 1 of 2 "Likely overfit"/);
   // A verdict needs the days as well: one that turns up early is not repeated.
   assert.match(say(mk({ days: 10, verdict: 'Verified' })), /^Not proven yet\./);
   assert.match(say(mk({ days: 60, verdict: 'Verified' })), /^Verified on its live record\./);
   assert.match(say(mk({ days: 60, verdict: 'Likely overfit' })), /^It has not held up\.[^]*Judged/);
   assert.deepEqual(whereItStands({}).points, []); assert.match(say({}), /could not be loaded/);
+});
+
+// The top band of Overview and the top of each page on Strategies print the sentences Evidence prints, not their own.
+test('where it stands: the same words as Evidence, and each version says what its own records show', () => {
+  const m = (sharpe, maxDD = 0.2, verdict = 'Likely overfit') => ({ sharpe, maxDD, verdict, cagr: 0.04 });
+  const rec = {
+    backcast: { date: 'd', span: '1996-01-26 → 2018-10-31', results: { portfolio: m(0.6, 0.16), '60/40': m(0.59, 0.46) }, leadVs6040: { diff: 0.01, p: 0.5 } },
+    crosscheck: { date: 'd', funds: 25, results: { champion: m(0.52), 'tbill-cash': m(0.57, 0.2, 'Unproven') }, equalWeight: m(0.47) },
+    paper: { started: '2026-12-03', books: { champion: {} }, entries: [{ date: 'd0', books: { champion: {} } }] },
+  };
+  const A = answers(rec), w = whereItStands(rec), all = `${w.lead} ${w.points.map((x) => x.text).join(' ')}`.toLowerCase();
+  for (const x of [A.crosscheck.text, A.backcast.risk, A.paper.text, A.backcast.falls]) assert.ok(all.includes(x.toLowerCase()), x);
+  const champ = versionStands(byId.champion, rec);
+  assert.deepEqual([champ.title, champ.lines], [w.title, [w.lead, A.paper.text]]);
+  const other = versionStands(byId['tbill-cash'], rec);
+  assert.equal(other.title, 'Not proven yet.');
+  assert.match(other.lines.join(' '), /called this version "Unproven".*0\.57.*0\.47.*has not started/);
+  assert.match(versionStands(byId.kalman, rec).lines[0], /not been through the check/);
+  assert.match(versionStands(byId['60-40'], rec).title, /yardstick/);
+  assert.match(versionStands(byId.kalman, {}).lines.join(' '), /could not be loaded/);
+});
+
+test('catalog: no description points at another page\'s text', () => {
+  for (const s of STRATEGIES) assert.doesNotMatch(`${s.short} ${s.description}`, /\b(above|below)\b (change|version)|changes above|the above/i, s.id);
 });
 
 // One source for Overview and Evidence: turn a record around and the word for it turns with it.
