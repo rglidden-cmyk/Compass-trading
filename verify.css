@@ -2990,12 +2990,12 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media (max-width: 53.7em) {
   .one-top { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; min-height: 0; }
   .fan { grid-column: 1; grid-row: auto; height: auto; }
-  .fan canvas { position: static; width: calc(100% + 2 * var(--s5)); height: 260px; margin: -12px calc(-1 * var(--s5)) -10px; -webkit-mask-image: none; mask-image: none; }
+  .fan canvas { position: static; width: calc(100% + 2 * var(--s5)); height: 262px; margin: -12px calc(-1 * var(--s5)) -10px; -webkit-mask-image: none; mask-image: none; }
   .one-tool { margin-top: var(--s4); }
 }
 @media (max-width: 35em) { /* small phones: the tool stays in the first screen */
   .one #main > .one-hero { padding-top: var(--s3); }
-  .fan canvas { height: 186px; margin-block: -18px -8px; }
+  .fan canvas { height: 210px; margin-block: -18px -8px; }
 }
 @media (max-width: 22em) { .fan canvas { height: 122px; } .one h1 { font-size: 2.375rem; } .one #drop1 { padding-block: 20px; } }
 .one #drop1 { padding: 28px var(--s5); gap: var(--s3); border: 1px solid var(--line2); border-radius: 18px; background: var(--surface); }
@@ -3034,7 +3034,19 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one #result1:has(.verdict.t-good) { --tone: var(--pos); }
   .one #result1:has(.verdict.t-ok) { --tone: var(--violet); }
   .one #result1:has(.verdict.t-bad) { --tone: var(--neg); }
-  .one #result1 .verdict { gap: clamp(20px, 5vw, 56px); padding: clamp(24px, 4vw, 44px) clamp(24px, 5vw, 56px); border: 0; border-radius: 24px; background: color-mix(in srgb, var(--tone) 15%, var(--bg)); }
+  .one #result1 .verdict { position: relative; overflow: hidden; gap: 0 clamp(20px, 5vw, 56px); padding: clamp(24px, 4vw, 44px) clamp(24px, 5vw, 56px); border: 0; border-radius: 24px; background: color-mix(in srgb, var(--tone) 15%, var(--bg)); }
+  .one #result1 .verdict:has(.course) { padding-bottom: calc(clamp(96px, 13vw, 150px) + 20px); }
+  .one #result1 .verdict > .course { position: absolute; inset: auto 0 0; display: block; height: clamp(96px, 13vw, 150px); }
+  .course svg { display: block; width: 100%; height: 100%; }
+  .course path { fill: none; stroke: var(--tone); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .course .was { stroke: var(--text2); stroke-width: 2; }
+  .course .u { stroke: none; fill: var(--tone); fill-opacity: .3; }
+  .course .u.was { fill: var(--text2); fill-opacity: .1; }
+  .course span { position: absolute; bottom: 0; height: 100%; padding: 0 10px 8px; display: flex; align-items: flex-end; border-left: 1px dashed var(--text2); color: var(--text); font-size: .875rem; white-space: nowrap; }
+  .course span.l { border-left: 0; border-right: 1px dashed var(--text2); transform: translateX(-100%); }
+  .one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }
+  .one #result1 .growth .g-line { stroke-width: 2.4; }
+  .one #result1 .growth .g-hold { fill: color-mix(in srgb, var(--tone) 12%, transparent); stroke: none; }
   .one #result1 .verdict .gauge { flex: none; width: clamp(104px, 17vw, 184px); height: auto; }
   .one #result1 .vlabel { color: var(--tone); font-size: clamp(2.5rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 500; letter-spacing: -.05em; margin-bottom: var(--s4); }
   .one #result1 .verdict :is(p, .blurb) { font-size: 1.125rem; line-height: 1.5; color: var(--text2); }
@@ -3047,7 +3059,9 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one #result1 .actions :is(button, .btn, .abtn).primary { border-color: #fff; background: #fff; color: #000; }
 }
 @media screen and (max-width: 40em) {
-  .one #result1 .verdict { gap: 0; row-gap: var(--s3); }
+  .one #result1 .verdict { gap: var(--s3) 0; }
+  .one #result1 .haircut > [aria-hidden] { display: none; }
+  .one #result1 .haircut { row-gap: 0; }
   .one #result1 .verdict > div > .vlabel { grid-column: 1 / -1; grid-row: 2; margin: var(--s2) 0 0; }
 }
 .one #result1 :is(.cols, .conditions, .challenge, .costs, .next) h3 { font: 500 1.0625rem/1.3 var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text); }
@@ -3059,9 +3073,14 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 /* A new answer sweeps in, once. */
 @media screen and (prefers-reduced-motion: no-preference) {
   html:not(.calm) .one #result1.fresh .verdict { animation: ans-open 900ms var(--ease-out) both; }
+  html:not(.calm) .one #result1.fresh .course svg { animation: course-run 1900ms 500ms cubic-bezier(.4, 0, .3, 1) both; }
+  html:not(.calm) .one #result1.fresh .course span { animation: course-tag 500ms 1700ms both; }
   html:not(.calm) .one #result1.fresh .vlabel { animation: ans-word 900ms 180ms var(--ease-out) both; }
 }
 @keyframes ans-open { from { clip-path: inset(0 100% 0 0 round 24px); } to { clip-path: inset(0 0 0 0 round 24px); } }
+@keyframes course-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes course-tag { from { opacity: 0; } to { opacity: 1; } }
+@media print { .course { display: none; } }
 @keyframes ans-word { from { opacity: 0; transform: translateX(-48px); } to { opacity: 1; transform: none; } }
 .exs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s5); }
 .ex { position: relative; display: flex; flex-direction: column; justify-content: flex-start; height: 100%; min-width: 0; padding: 0 0 var(--s4); overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text2); font: inherit; font-size: .9375rem; line-height: 1.4; text-align: left; cursor: pointer; transition: background var(--dur2), border-color var(--dur2); }

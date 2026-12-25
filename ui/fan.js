@@ -49,8 +49,13 @@ export function mountFan(el, say) {
     // The whole surface always fits: made smaller when it is too tall or the winner's tip would leave, then moved into place.
     const tip = TRIES * N - 1; let lo = Infinity, hi = -Infinity;
     for (let k = 0; k < py.length; k++) { if (py[k] < lo) lo = py[k]; if (py[k] > hi) hi = py[k]; }
-    const fit = Math.min(1, (w - 34 - ox) / Math.max(1, px[tip] - ox), (h - 46) / (hi - lo)), up = Math.min(0, h - 12 - (oy + (hi - oy) * fit)), down = Math.max(0, 34 - (oy + (lo - oy) * fit + up));
+    const top = Math.max(33, Math.min(64, w * 0.09) * 0.85); // room for the lantern's glow
+    const fit = Math.min(1, (w - 34 - ox) / Math.max(1, px[tip] - ox), (h - 12 - top) / (hi - lo)), up = Math.min(0, h - 12 - (oy + (hi - oy) * fit)), down = Math.max(0, top - (oy + (lo - oy) * fit + up));
     for (let k = 0; k < px.length; k++) { px[k] = ox + (px[k] - ox) * fit; py[k] = oy + (py[k] - oy) * fit + up + down; }
+    if (w > h * 1.5) { // on a phone or tablet the picture is wide and low: spread the water from edge to edge
+      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30) / (right - left));
+      for (let k = 0; k < px.length; k++) px[k] = w - 30 + (px[k] - right) * k0;
+    }
     cv.dataset.tip = `${Math.round(px[tip])},${Math.round(py[tip])}`;
     const last = grow * STEPS, whole = Math.floor(last), part = last - whole;
     const trace = (i) => {

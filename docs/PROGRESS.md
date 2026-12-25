@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (the answer shows its own line)
+
+- The answer panel had an empty right side and said nothing about when a strategy failed. Its own growth now runs along the foot, split at the date tuning stopped. It comes from the checked returns, never from made-up ones, and is left out when there are none.
+- This makes the closed report about 120px longer, so the limits in `test/ui_home.py` were raised by that much.
+
 ## 2026-12-25 (one look everywhere, hourly run)
 
 - The front page changed its colours, but the smaller pages and the picture shown with a shared link still had the black look. All now match, and `test/one-look.test.js` keeps them together.

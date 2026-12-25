@@ -397,6 +397,7 @@ function growthHtml(dates, r, b, holdout, width = 900) {
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
       ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${X(i).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
       ${gb ? `<path d="${line(gb)}" class="g-bench ch-line"/>` : ''}
+      ${ONE ? `<path d="${line(g)}L${X(n - 1).toFixed(1)} ${H - 20}L${L} ${H - 20}Z" class="g-under ch-area"/>` : ''}
       <path d="${line(g)}" class="g-line ch-line"/>
       <path d="M${X(0)} ${YD(0)}${dd.map((v, i) => `L${X(i).toFixed(1)} ${YD(v).toFixed(1)}`).join('')}L${X(n - 1)} ${YD(0)}Z" class="g-dd ch-area"/>
       <text x="${L - 6}" y="${(YD(minDD) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${(minDD * 100).toFixed(0)}%</text>
@@ -430,7 +431,18 @@ function wireGrowth(host, dates, r, b) {
 }
 /** Puts the growth chart under the verdict, and draws it again when the report's width changes (a turned phone). */
 let growthResize = null;
+/** The strategy's own growth along the foot of the answer: pale while it was being tuned, in the answer's colour once it met data it had not seen. */
+function courseHtml(dates, r, holdout) {
+  if (!r?.length || r.length < 5) return '';
+  let v = 1; const g = [1, ...r.map((x) => (v *= 1 + (Number.isFinite(x) ? x : 0)))], n = g.length, cut = holdout ? dates.findIndex((x) => x >= holdout) + 1 : 0;
+  const every = Math.max(1, Math.ceil(n / 260)), pick = [...Array(n).keys()].filter((i) => i % every === 0 || i === n - 1 || i === cut);
+  const lo = Math.min(...g), hi = Math.max(...g), X = (i) => (i / (n - 1) * 1000).toFixed(1), Y = (i) => (6 + (1 - (g[i] - lo) / (hi - lo || 1)) * 74).toFixed(1);
+  const path = (ks) => ks.map((i, k) => `${k ? 'L' : 'M'}${X(i)} ${Y(i)}`).join(''), under = (ks) => `${path(ks)}L${X(ks.at(-1))} 100L${X(ks[0])} 100Z`;
+  const before = pick.filter((i) => i <= cut), after = pick.filter((i) => i >= cut), at = cut / (n - 1) * 100;
+  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/><path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}" style="left:${at.toFixed(1)}%">Tuning stopped</span>` : ''}</div>`;
+}
 function drawGrowth(out, dates, r, b, holdout) {
+  if (ONE) out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout));
   const inner = () => out.clientWidth - 34; // the figure's padding and border
   let w = inner();
   out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w)); wireGrowth(out, dates, r, b);

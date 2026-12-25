@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### The answer shows the moment it was found out
+
+- **The strategy's own line runs along the foot of the answer.** It is pale while the strategy was being tuned and turns the answer's colour once it met data it had never seen.
+- **Phones and tablets:** the sea runs from edge to edge, the lantern's glow is never cut off, and the answer's words sit together.
+- **The growth chart** has a filled line and a tinted unseen period.
+
 ### One look everywhere
 
 - **New picture for shared links:** posting the Compass link now shows the lit sea and its lucky line, marked SIMULATED, in place of the old black card.
