@@ -377,7 +377,7 @@ with sync_playwright() as p:
     assert m.query_selector(".mx-conv .out code"), "the file card should show a trade log becoming daily returns"
     # A certificate link without a token explains itself instead of a bare line.
     m.goto(BASE + "/report.html", wait_until="networkidle")
-    assert "No certificate in this link" in m.inner_text("#cert") and m.query_selector("#cert a[href='/screen.html']")
+    assert "No certificate in this link" in m.inner_text("#cert") and m.query_selector("#cert a[href='/']")
     # Still layout on a phone: no screen of black under the passage chart.
     m.close()
     r = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
@@ -1497,12 +1497,12 @@ with sync_playwright() as p:
     assert top and all(r <= 1280 for _, r in top), f"the header runs past the right edge at 24px text on a 1280px window: {top}"
     assert bp.evaluate("getComputedStyle(document.querySelector('#menuBtn')).display") != "none", "with 24px text a 1280px window has the menu layout, not the full header"
     bx.close()
-    for px, w, pages in ((24, 390, ("/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html", "/report.html")), (32, 390, ("/backtest.html", "/lab.html", "/privacy.html"))):
+    for px, w, pages in ((24, 390, ("/", "/overview.html", "/lab.html", "/backtest.html", "/evidence.html", "/screen.html", "/report.html")), (32, 390, ("/", "/backtest.html", "/lab.html", "/privacy.html"))):
         bx = p.chromium.launch_persistent_context(big_text(px), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": w, "height": 844}, is_mobile=True, has_touch=True)
         for pg in pages:
             bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
-            bp.goto(BASE + pg, wait_until="networkidle"); wait(bp, "window.__pageReady === true || !!document.querySelector('#foot .footer-in')")
-            wait(bp, "!!document.querySelector('#foot .footer-in')", 10000)
+            bp.goto(BASE + pg, wait_until="networkidle"); wait(bp, "window.__pageReady === true || window.__verifyReady === true || !!document.querySelector('#foot :is(.footer-in, .plain-in)')")
+            wait(bp, "!!document.querySelector('#foot :is(.footer-in, .plain-in)')", 10000)
             cut = bp.evaluate(CUT, "main, #foot")
             assert not cut, f"text runs off the screen on {pg} at {px}px default text on a {w}px phone: {cut}"
             bp.close()
