@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (00:25 checkpoint): one source for the answers
+
+- **Looked at:** Cochrane's guidance on writing up results, from search summaries. It asks for consistent wording, and for results
+  that match between the summary, the abstract and the table.
+- **Why did two pages describe one test differently?** Each page wrote its own words, and most of Overview's were fixed strings
+  that never read the record. Now `ui/answers.js` feeds both, and a test turns each record around to check its word turns too.
+- **Still separate:** `ui/standing.js` (Overview's top band) writes its own sentences from the same records, and the landing page
+  has its own copy.
+
 ## 2026-12-24 (23:25 checkpoint): strategies in plain words
 
 - **Looked at:** beginner guides to trend following (brokers, Nasdaq), from search summaries. They explain it as steps: find the

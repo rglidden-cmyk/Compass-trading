@@ -2,6 +2,17 @@
 
 Notable changes, newest first.
 
+## 2026-12-25
+
+### Overview and Evidence now give the same answers
+
+- **Changed:** Overview's "Evidence at a glance" is now "What the tests found". It asks the same plain questions as Evidence, with
+  the figures and the answer beside each.
+- **Fixed:** most of Overview's result words were typed in by hand ("0 survive", "Not proven"), so they would have stayed the
+  same if a record changed. Both pages now take every word from the records.
+- **Fixed:** "Would it have coped with 2000 and 2008?" was answered "No clear edge". It now says "Smaller falls only": it fell far
+  less than 60/40, with about the same return for its risk.
+
 ## 2026-12-24
 
 ### What each strategy does, in plain words
