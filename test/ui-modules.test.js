@@ -2,6 +2,8 @@
 // report statistics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { TESTS, answers } from '../ui/answers.js';
 import { STRATEGIES, engineOptions, describeSettings, stepsOf, statusOf, byId, MIN_PAPER_DAYS, PROMOTION } from '../ui/catalog.js';
 import { whereItStands } from '../ui/standing.js';
 import { PROMOTION_RULE } from '../promotion.js';
@@ -80,6 +82,29 @@ test('where it stands: every sentence is backed by the records, and says so when
   assert.match(say(mk({ days: 60, verdict: 'Verified' })), /^Verified on its live record\./);
   assert.match(say(mk({ days: 60, verdict: 'Likely overfit' })), /^It has not held up\.[^]*Judged/);
   assert.deepEqual(whereItStands({}).points, []); assert.match(say({}), /could not be loaded/);
+});
+
+// One source for Overview and Evidence: turn a record around and the word for it turns with it.
+test('what the tests found: every word follows its record, and evidence.html asks the same questions', () => {
+  const m = (sharpe, maxDD = 0.2, verdict = 'Likely overfit') => ({ sharpe, maxDD, verdict });
+  const mk = ({ me = 1.3, dd = 0.16, diff = 0.01, p = 0.5, verdict, passed = 0, real = 0.52, days = 0 } = {}) => ({
+    portfolio: { date: 'd', holdout: { portfolio: m(me), SPY: m(1.1) } },
+    backcast: { date: 'd', results: { portfolio: m(0.6, dd), '60/40': m(0.59, 0.46) }, leadVs6040: { diff, p } },
+    crosscheck: { date: 'd', results: { champion: m(0.5, 0.2, verdict), b: m(0.4) }, equalWeight: m(0.47) },
+    zoo: { date: 'd', tries: 2, passed, rows: [{ sharpe: 0.9, cut: 0.1 }, { sharpe: 0.5, cut: 0 }] },
+    shortcuts: { date: 'd', variants: [{ id: 'as-tested', sharpe: { mean: 0.53 } }, { id: 'realistic', sharpe: { mean: real } }] },
+    paper: { books: { champion: {} }, entries: Array.from({ length: days + 1 }, (_, i) => ({ date: `d${i}`, books: { champion: {} } })), verdicts: { champion: 'Verified' } },
+  });
+  const words = (o) => Object.values(answers(mk(o))).map((x) => x.word), now = words();
+  assert.deepEqual(now, ['Ahead, but short', 'Smaller falls only', 'Not proven', 'None pass', 'Small effect', 'Too early']);
+  for (const [i, o, word] of [[0, { me: 1 }, 'Not ahead'], [1, { dd: 0.5 }, 'No smaller falls'], [1, { diff: 0.3, p: 0.01 }, 'Smaller falls'], [2, { verdict: 'Promising' }, 'Some pass'], [3, { passed: 1 }, 'Some pass'], [4, { real: 0.3 }, 'Large effect'], [5, { days: 60 }, 'Verified']]) {
+    assert.deepEqual(words(o), now.map((w, k) => (k === i ? word : w)), JSON.stringify(o));
+  }
+  assert.match(answers(mk({ diff: -0.3, p: 0.01 })).backcast.text, /worse by more than luck/);
+  for (const x of Object.values(answers(mk()))) assert.doesNotMatch(`${x.text} ${x.figures}`, /undefined|NaN|Infinity|not known/);
+  assert.deepEqual(answers({}), {});
+  const html = readFileSync(new URL('../evidence.html', import.meta.url), 'utf8');
+  for (const [id, name, q] of TESTS) assert.ok(html.includes(`<a href="#${id}"><span class="sr">${name}: </span>${q}</a>`), `evidence.html asks: ${q}`);
 });
 
 test('catalog: strategy descriptions are plain words, with no formulas (the site shows none)', () => {

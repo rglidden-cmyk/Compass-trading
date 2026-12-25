@@ -1531,7 +1531,7 @@ with sync_playwright() as p:
     sc.close()
     # Data tables carry a name (their card's title) so a screen reader announces more than "table".
     nc = b.new_context(viewport={"width": 1280, "height": 900}); np_ = nc.new_page()
-    for u, want in [("/overview.html", ["Current allocation", "Evidence at a glance"]), ("/evidence.html", ["Cross-market check", "Shortcuts", "Forward paper record"])]:
+    for u, want in [("/overview.html", ["Current allocation", "What the tests found"]), ("/evidence.html", ["Cross-market check", "Shortcuts", "Forward paper record"])]:
         np_.goto(BASE + u, wait_until="load"); np_.wait_for_timeout(1800)
         names = np_.evaluate("() => [...document.querySelectorAll('table')].map((t) => t.getAttribute('aria-label') || '')")
         for w in want:
@@ -1547,6 +1547,17 @@ with sync_playwright() as p:
           return !(named && ['img', 'group', 'figure'].includes(s.getAttribute('role')) || named && s.tagName === 'svg'); }).map((s) => s.tagName + ' ' + (s.closest('.card, section')?.querySelector('h2, h3')?.textContent || '').trim().slice(0, 30))""")
         assert not bare, f"{u}: unnamed, unhidden graphics: {bare}"
     gc2.close()
+    # Overview and Evidence give every test the same question and the same word.
+    for w in (1280, 390, 320):
+        ec = b.new_context(viewport={"width": w, "height": 900}); eo = ec.new_page(); eo.on("pageerror", lambda e: errors.append(str(e)))
+        eo.goto(BASE + "/evidence.html", wait_until="networkidle"); wait(eo, "window.__pageReady === true")
+        there = eo.evaluate("[...document.querySelectorAll('#evAns li')].map((li) => [li.querySelector('h3 a').lastChild.textContent, li.querySelector('.badge').textContent])")
+        eo.goto(BASE + "/overview.html", wait_until="networkidle"); wait(eo, "window.__pageReady === true")
+        here = eo.evaluate("[...document.querySelectorAll('#glance tbody tr')].map((r) => [r.querySelector('a').textContent, r.querySelector('.badge').textContent])")
+        assert len(there) == 6 and here[:6] == there, f"Overview says {here}, Evidence says {there}"
+        assert eo.evaluate("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#glance td')].every((d) => d.scrollWidth <= d.clientWidth + 1)"), f"the answers fit at {w}px"
+        if w != 320: eo.locator("#glance").screenshot(path=f"{OUT}/overview_answers_{w}.png")
+        ec.close()
     # Strategies says what a version does in plain words first, and marks the steps it changes.
     for w in (1280, 390, 320):
         sc = b.new_context(viewport={"width": w, "height": 900}); sg = sc.new_page(); sg.on("pageerror", lambda e: errors.append(str(e)))

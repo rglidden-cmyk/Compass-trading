@@ -2,11 +2,11 @@
 // published research records; any metric without enough observations says so instead of showing a number.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, price, records, marketStatus, getJSON, bars } from './fmt.js';
-import { byId as CAT, statusOf } from './catalog.js';
-import { badge, paperLagNotice } from './render.js';
+import { paperLagNotice } from './render.js';
 import { marker, texts, rollAll } from './motion.js';
 import { healthCheck } from '../health.js';
 import { whereItStands } from './standing.js';
+import { TESTS, answers } from './answers.js';
 
 mountShell('overview');
 // Lay the metric tiles out before the records arrive, so the grid already has its final shape and nothing below it jumps.
@@ -162,23 +162,18 @@ function standing() {
     ${s.points.length ? `<ul class="st-l">${s.points.map((p) => `<li class="${p.tone}"><p class="st-k">${esc(p.label)}</p><h3>${esc(p.head)}</h3><p>${esc(p.text)}</p><a href="${p.href}">${esc(p.link)}</a></li>`).join('')}</ul>` : ''}`;
 }
 
+// The same questions and the same words as the top of Evidence (answers.js), with the figures behind each.
 function glance() {
-  const rows = [];
-  if (rec.portfolio) rows.push(['Holdout', rec.portfolio.date, `Sharpe ${num(rec.portfolio.holdout.portfolio.sharpe)} vs ${num(rec.portfolio.holdout['equal weight'].sharpe)} for equal weight`, '<span class="badge info">Ahead, one period</span>', 'hist', '#holdout']);
-  if (rec.backcast) rows.push(['Backcast 1996–2018', rec.backcast.date, `Worst fall ${pct(rec.backcast.results.portfolio.maxDD, 0)} vs ${pct(rec.backcast.results['60/40'].maxDD, 0)} for 60/40`, '<span class="badge warn">No Sharpe edge</span>', 'hist', '#backcast']);
-  if (rec.crosscheck) rows.push(['Cross-market', rec.crosscheck.date, `Sharpe ${num(rec.crosscheck.results.champion.sharpe)} vs ${num(rec.crosscheck.equalWeight.sharpe)} for equal weight`, '<span class="badge warn">Not proven</span>', 'hist', '#crosscheck']);
-  if (rec.zoo) rows.push(['Strategy zoo', rec.zoo.date, `${rec.zoo.passed} of ${rec.zoo.tries} pass`, '<span class="badge neg">0 survive</span>', 'hist', '#zoo']);
-  const sc = rec.shortcuts?.variants, scA = sc?.find((v) => v.id === 'as-tested'), scR = sc?.find((v) => v.id === 'realistic');
-  if (scA && scR) rows.push(['Backtest shortcuts', rec.shortcuts.date, `Sharpe ${num(scA.sharpe.mean)} → ${num(scR.sharpe.mean)}`, '<span class="badge info">Little effect</span>', 'hist', '#shortcuts']);
-  const st = statusOf(CAT.champion, { paper: P });
-  rows.push(['Forward paper record', E.at(-1)?.date || '—', `${champ.length} days booked`, badge(st), 'fwd', '#paper']);
+  const out = answers(rec);
+  const rows = TESTS.map(([id, name, question]) => ({ id, name, question, ...(out[id] || { figures: 'This result could not be loaded.', word: 'Not available', tone: 'warn' }) }));
   // Health checks (health.js): the worst status decides the badge; checks still waiting for days are counted apart.
   if (P) {
     const h = healthCheck(P), wait = h.checks.filter((c) => c.tone === 'info').length, ok = h.checks.filter((c) => c.tone === 'pos').length;
-    const worst = h.checks.some((c) => c.tone === 'neg') ? ['neg', 'Out of range'] : h.checks.some((c) => c.tone === 'warn') ? ['warn', 'Unusual'] : wait ? ['info', 'Fine so far'] : ['pos', 'As designed'];
-    rows.push(['Champion health', E.at(-1)?.date || '—', `${ok} of ${h.checks.length} as usual${wait ? `, ${wait} waiting` : ''}`, `<span class="badge ${worst[0]}">${worst[1]}</span>`, 'fwd', '#health']);
+    const [tone, word] = h.checks.some((c) => c.tone === 'neg') ? ['neg', 'Out of range'] : h.checks.some((c) => c.tone === 'warn') ? ['warn', 'Unusual'] : wait ? ['info', 'Fine so far'] : ['pos', 'As designed'];
+    rows.push({ id: 'health', name: 'Champion health', question: 'Is it behaving as designed?', figures: `${ok} of ${h.checks.length} checks as usual${wait ? `, ${wait} waiting` : ''}`, word, tone, date: E.at(-1)?.date });
   }
-  $('#glance').innerHTML = `<table class="cardtable"><thead><tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col">Result</th><th scope="col">Reading</th></tr></thead><tbody>${rows.map(([t, d, r, b, era, h]) => `<tr><td><span class="era ${era}" style="margin-right:8px">${era === 'fwd' ? 'Fwd' : 'Hist'}</span><a href="/evidence.html${h}">${t}</a></td><td class="mono">${esc(d)}</td><td class="mono">${r}</td><td>${b}</td></tr>`).join('')}</tbody></table>`;
+  const era = (id) => (id === 'paper' || id === 'health' ? 'Forward' : 'Historical');
+  $('#glance').innerHTML = `<table class="cardtable"><thead><tr><th scope="col">Question</th><th scope="col">Figures</th><th scope="col">Answer</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/evidence.html#${r.id}">${esc(r.question)}</a><span class="gl-m">${esc([r.name, era(r.id), r.date].filter(Boolean).join(' · '))}</span></td><td>${esc(r.figures)}</td><td><span class="badge ${r.tone}">${esc(r.word)}</span></td></tr>`).join('')}</tbody></table>`;
 }
 
 $('#asOf').innerHTML = `<span class="dot ${ms.connected ? 'on' : 'off'}"></span> ${ms.connected ? `Market data ${esc(ms.provider)} · paper record` : 'Paper record to'} ${esc(E.at(-1)?.date || '—')}`;

@@ -3,6 +3,7 @@ import { mountShell } from './shell.js';
 import { $, $$, esc, num, snum, pct, spct, records, sortable, touchFirst, reduced } from './fmt.js';
 import { perfTable, tableRoles, hbars, lineSvg, badge, paperLagNotice, animAttr } from './render.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
+import { answers } from './answers.js';
 import { healthCheck, HEALTH_RULE } from '../health.js';
 import { positions, glide, swap } from './motion.js';
 
@@ -196,26 +197,10 @@ function paper() {
 
 // ---------- the short answers, at the top ----------
 // One line and one word for each test, worked out from the same records as the sections below, so they can't disagree.
-function answers() {
-  const { portfolio: h, backcast: b, crosscheck: c, zoo: z, shortcuts: s, paper: p } = rec, out = {};
-  if (h?.holdout) {
-    const all = Object.entries(h.holdout).filter(([, m]) => Number.isFinite(m?.sharpe)), me = h.holdout.portfolio, next = Math.max(...all.filter(([k]) => k !== 'portfolio').map(([, m]) => m.sharpe));
-    out.holdout = me.sharpe > next ? [`Yes, over about two years. Its Sharpe of ${num(me.sharpe)} beat the next best, ${num(next)}.`, 'Ahead, but short', 'info'] : [`It did not lead. Its Sharpe was ${num(me.sharpe)}; the best was ${num(next)}.`, 'Not ahead', ''];
-  }
-  if (b?.results) {
-    const me = b.results.portfolio, o = b.results['60/40'], luck = !(b.leadVs6040?.p < 0.05);
-    out.backcast = [`${me.maxDD < o.maxDD ? 'It fell less' : 'It fell further'}: ${pct(me.maxDD, 0)} at worst, against ${pct(o.maxDD, 0)} for 60/40. ${luck ? 'Return for risk was about the same.' : 'Return for risk differed by more than luck.'}`, luck ? 'No clear edge' : 'Clear difference', ''];
-  }
-  if (c?.results) {
-    const v = Object.values(c.results), ok = v.filter((m) => /^(verified|promising)$/i.test(m.verdict)).length;
-    out.crosscheck = [`${ok} of ${v.length} versions pass${ok === 1 ? 'es' : ''} once every try is counted. Sharpe: champion ${num(c.results.champion?.sharpe)}, equal weight ${num(c.equalWeight?.sharpe)}.`, ok ? 'Some pass' : 'Not proven', ok ? 'info' : 'neg'];
-  }
-  if (z?.rows?.length) { const top = z.rows.reduce((m, x) => (x.sharpe > m.sharpe ? x : m)); out.zoo = [`${z.passed} of ${z.tries} pass once every try is counted. The best one's Sharpe falls from ${num(top.sharpe)} to ${num(top.cut)}.`, z.passed ? 'Some pass' : 'None pass', z.passed ? 'info' : 'neg']; }
-  const by = Object.fromEntries((s?.variants || []).map((v) => [v.id, v])), a = by['as-tested'], r = by.realistic;
-  if (a && r && by['realistic-20']) { const d = a.sharpe.mean - r.sharpe.mean, small = Math.abs(d) < 0.05; out.shortcuts = [`${small ? 'Barely' : d > 0 ? 'Yes' : 'No'}. Trading realistically moves the Sharpe from ${num(a.sharpe.mean)} to ${num(r.sharpe.mean)}.`, small ? 'Small effect' : 'Large effect', small ? 'pos' : 'warn']; }
-  if (p?.entries) { const days = Math.max(0, p.entries.length - 1); out.paper = days < MIN_PAPER_DAYS ? [`Too early to say: ${days} of the ${MIN_PAPER_DAYS} trading days needed for a first verdict are booked.`, 'Too early', 'info'] : [`${days} trading days are booked, enough for a first verdict.`, 'See the record', '']; }
+function showAnswers() {
+  const out = answers(rec);
   $$('#evAns li').forEach((li) => {
-    const [text, word, tone] = out[li.dataset.test] || ['This result could not be loaded.', 'Not available', 'warn'], tag = li.querySelector('.badge');
+    const { text, word, tone } = out[li.dataset.test] || { text: 'This result could not be loaded.', word: 'Not available', tone: 'warn' }, tag = li.querySelector('.badge');
     li.querySelector('p').textContent = text; tag.textContent = word; if (tone) tag.classList.add(tone);
     if (!document.getElementById(li.dataset.test)) li.querySelector('a').removeAttribute('href');
   });
@@ -223,7 +208,7 @@ function answers() {
 
 timeline();
 $('#sections').innerHTML = [holdout(), backcast(), crosscheck(), zoo(), shortcuts(), paper()].join('');
-answers();
+showAnswers();
 // Now that the cards exist, redraw the zoo and shortcuts charts at their cards' real widths (up to the 760 they are
 // drawn for), before the first paint, so neither is shown smaller than drawn with its words shrunk below 11px.
 const drawnW = (svg) => svg.viewBox.baseVal.width;
