@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Screening reads TradingView, MetaTrader and Excel files as they are
+
+- **Fixed:** a TradingView "List of trades" could not be checked at all: its trade numbers were taken for dates. Each trade now
+  counts once, on the day it closed, and trades still open are left out.
+- **New:** Excel workbooks (.xlsx) and MetaTrader reports saved as web pages open directly. They used to be refused. Files are
+  still read only in your browser, with no new dependency.
+- **New:** the starting balance is taken from the file when it gives one, so returns are no longer worked out on an assumed
+  100,000. An account size you enter comes first.
+- **Fixed:** in a MetaTrader history, money paid into the account could be counted as profit.
+- **New:** "How do I get my file?" says where to find the export in TradingView and MetaTrader.
+
 ### Answers first, and a fairer checker
 
 - **Screening:** "Why" and "What to do next" now come right after the verdict; on a phone they were about 1,370px further down.

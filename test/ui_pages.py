@@ -897,9 +897,33 @@ with sync_playwright() as p:
     t = drop_one("no-mark.csv", ex1.encode("utf-16-le"))
     assert "skill score" in t and "Data problem" not in t, f"a UTF-16 file without a byte-order mark should be checked too: {t[:120]}"
     t = drop_one("book.xlsx", xlsx["buffer"])
-    assert "Data problem" in t and "Excel workbook" in t and "Save the sheet as CSV" in t, f"a workbook should be explained: {t[:160]}"
+    assert "Data problem" in t and "not an Excel workbook" in t and "Unzip it" in t, f"a file that only looks like a workbook should be explained: {t[:160]}"
+    # Real workbooks and saved reports are opened: the same returns give the same score as the CSV does.
+    import io, re, zipfile
+    from datetime import date
+    def workbook(rows):
+        cell = lambda c: f"<c><v>{c}</v></c>" if re.fullmatch(r"-?[\d.]+(e-?\d+)?", c) else f'<c s="1"><v>{(date.fromisoformat(c) - date(1899, 12, 30)).days}</v></c>' if re.fullmatch(r"\d{4}-\d\d-\d\d", c) else f'<c t="inlineStr"><is><t>{c}</t></is></c>'
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("xl/workbook.xml", "<workbook/>"); z.writestr("xl/styles.xml", '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>')
+            z.writestr("xl/worksheets/sheet1.xml", "<worksheet><sheetData>" + "".join("<row>" + "".join(map(cell, r)) + "</row>" for r in rows) + "</sheetData></worksheet>")
+        return out.getvalue()
+    grid = [l.split(",") for l in ex1.strip().splitlines() if not l.startswith("#")]
+    as_csv = drop_one("a.csv", ex1.encode()); as_book = drop_one("a.xlsx", workbook(grid)); score = lambda t: re.search(r"(\d+) skill score", t)
+    assert score(as_csv) and score(as_book) and score(as_csv).group(1) == score(as_book).group(1), f"a workbook should score as its CSV does: {as_book[:160]}"
+    # TradingView's list of trades: an entry and an exit row for each trade, with cumulative columns that give the balance.
+    rows, cum = [], 0
+    for k in range(1, 161):
+        p = round(((k * 37) % 101 - 44) * 6.5, 2); cum = round(cum + p, 2); d = date.fromordinal(date(2021, 1, 4).toordinal() + k * 7).isoformat()
+        rows = [f"{k},{kind},{d} {h}:00,x,100,1,{p},1,{cum},{cum / 250:.2f}" for kind, h in (("Exit long", 15), ("Entry long", 10))] + rows
+    tv = "\n".join(["Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %"] + rows)
+    t = drop_one("tv.csv", tv.encode())
+    assert "skill score" in t and "160 closed trades, each counted once" in t and "on a 25,000 starting balance" in t and "assumed" not in t, f"a TradingView list of trades should be read as it is: {t[:300]}"
+    t = drop_one("ReportTester.html", ("<html><body><table><tr>" + "".join(f"<td>{c}</td>" for c in "Time,Deal,Symbol,Type,Direction,Volume,Price,Order,Commission,Swap,Profit,Balance".split(",")) + "</tr><tr>" + "".join(f"<td>{c}</td>" for c in ["2021.01.04 00:00:00", "1", "", "balance", "", "", "", "", "0.00", "0.00", "25 000.00", "25 000.00"]) + "</tr>" + "".join(f"<tr><td>{r.split(',')[2].replace('-', '.')}:00</td><td>2</td><td>ES</td><td>sell</td><td>out</td><td>1</td><td>1</td><td>2</td><td>-1.00</td><td>0.00</td><td>{r.split(',')[6]}</td><td></td></tr>" for r in reversed(rows[::2])) + "</table><img src=x onerror='window.__ran=1'></body></html>").encode("utf-16"))
+    assert "skill score" in t and "160 closing deals" in t and "on a 25,000 starting balance" in t, f"a MetaTrader report should be read as it is: {t[:300]}"
+    assert not sp.evaluate("window.__ran"), "nothing inside a report may run"
     t = drop_one("Statement.htm", b"<!DOCTYPE html><html><body><table><tr><td>Profit</td></tr></table></body></html>")
-    assert "web page" in t and "MetaTrader statement" in t, f"a statement saved as a web page should be explained: {t[:160]}"
+    assert "web page without a list of closed trades" in t and "In MetaTrader" in t, f"a web page without trades should be explained: {t[:160]}"
     t = drop_one("noise.csv", bytes(range(256)) * 4)
     assert "not a text file" in t, f"a binary file should be called that, not shown as garbled characters: {t[:160]}"
 

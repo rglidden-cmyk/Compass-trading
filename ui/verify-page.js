@@ -5,7 +5,8 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
-import { tidy, tidyColumns, tidyMany } from './tidy.js';
+import { fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
+import { htmlRows, workbookSheets } from './report-file.js';
 import { mountShell } from './shell.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
@@ -236,7 +237,7 @@ function reportHtml(rep) {
   </div>
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols why">
-    ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
+    ${rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : ''}
     <div><h3>Why</h3><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${stepsHtml(rep)}
   </div>
@@ -430,7 +431,7 @@ function whatMoved(was, now, wasMeta, meta) {
 }
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
 // A file that can't be checked ends with what would work and two ways to try again.
-const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, or one row per closed trade with a close time and a profit.</p>
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, one row per closed trade with a close time and a profit, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
   <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 // A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
@@ -447,6 +448,7 @@ function offerJump(moved) {
 }
 let checkSeq = 0;
 async function check(input, meta, source, { stay = false } = {}) {
+  if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
   const out = $('#result1'), mine = ++checkSeq;
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
@@ -582,7 +584,7 @@ function openRow(id, animate = true) {
   $('#batchDetail').innerHTML = `<h3 style="margin-top:24px">${esc(row.id)}</h3>${reportHtml(row.report).replace(/<div class="actions">[\s\S]*?<\/div>/, '')}`;
   if (animate) reveal($('#batchDetail'));
 }
-const verifyItems = (items, { thresholds, trials, accountSize }) => run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, accountSize, ...(it.meta || {}) } })), thresholds });
+const verifyItems = (items, { thresholds, trials, accountSize }) => run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, ...(it.meta || {}), ...(accountSize ? { accountSize } : {}) } })), thresholds });
 async function onRules() {
   if (!batchJob || !$('#thresholds').checkValidity()) return;
   const now = readThresholds(), sameData = now.trials === batchJob.set.trials && now.accountSize === batchJob.set.accountSize;
@@ -615,18 +617,19 @@ async function screenMany(items) {
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
 const BATCH_MAX = 200;
+const bareName = (n) => n.replace(/\.(csv|txt|xlsx|html?|xlsx\.html?)$/i, '');
 let dropped = null; // the files on screen, kept so that a file's columns can be read the other way
 /** `as` says, by file, whether its columns are 'many' strategies or versions of 'one'; without it the names decide. */
 function filesToItems({ files, as }) {
   const items = [], reads = new Map(), names = new Set(), choices = [];
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
-  const add = (id, csv) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv }); };
-  files.forEach(({ name, text }, i) => {
+  const add = (id, csv, account) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}) }); };
+  files.forEach(({ name, text, notes = [], account }, i) => {
     const cols = tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });
     const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidy(text);
-    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(name.replace(/\.(csv|txt)$/i, ''), one.csv ?? text);
-    for (const n of (many || one).notes || []) reads.set(n, [...(reads.get(n) || []), name]);
+    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(bareName(name), one.csv ?? text, account ?? one.account);
+    for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });
   return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), reads, choices };
 }
@@ -637,7 +640,7 @@ async function screenDropped() {
   const flag = (s) => `<div class="flag" style="margin:0 0 12px">${s}</div>`;
   out.insertAdjacentHTML('afterbegin',
     // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
-    (skipped.length ? flag(`Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that ${skipped.length === 1 ? 'is' : 'are'} not text: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}`) : '')
+    (skipped.length ? flag(`Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that could not be read: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}`) : '')
     + (over ? flag(`Compass checks ${BATCH_MAX} strategies at a time. The first ${BATCH_MAX} are below; ${over} more ${over === 1 ? 'was' : 'were'} left out. Drop the rest as a separate file.`) : '')
     + choices.map(choiceHtml).join('') + readsHtml(reads, files.length));
 }
@@ -684,7 +687,7 @@ function renderTracks() {
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">registered ${esc(rec.registeredAt)} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · chain ${b.chainOk ? '<span class="pass">intact ✓</span>' : '<span class="fail">BROKEN ✗</span>'}</span></div>
       ${status}
       <div class="actions">
-        <label class="abtn primary">Add live returns <span class="lite">(date, return CSV)</span><input type="file" accept=".csv,.txt" data-append class="sr" /></label>
+        <label class="abtn primary">Add live returns <span class="lite">(date, return CSV)</span><input type="file" accept=".csv,.txt,.xlsx,.htm,.html" data-append class="sr" /></label>
         <button type="button" data-tpaste aria-expanded="false">Paste returns</button>
         <button type="button" data-texport>Export record</button>
         <button type="button" data-tdelete>Remove</button>
@@ -730,8 +733,9 @@ async function onTrackFile(e) {
   if (!e.target.matches('[data-append]')) return;
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
-  const { text, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
+  const { text, notes = [], error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
   const got = readLive(text); if (got.error) return toast(got.error);
+  got.notes.unshift(...notes);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
   if (!got.notes.length) return addLive(rec.id, got.rows);
   e.target.value = ''; askLive(card, rec, got);
@@ -770,15 +774,21 @@ function addLive(id, rows) {
 // ---------- reading a file ----------
 // Files are read from their bytes, so the usual ways spreadsheets and trading platforms save text all work: UTF-8
 // (with or without a byte-order mark), UTF-16 (Excel's "Unicode text" and some platform exports) and the older
-// Windows-1252 (a "£" or "€" that isn't UTF-8). A file that isn't text, such as a workbook, a PDF or a statement saved
-// as a web page, gets a plain reason and what to do instead, rather than a row of garbled characters.
-const CSV_HOW = 'Compass reads CSV text: dates with daily returns, or one row per closed trade with a close time and a profit.';
+// Windows-1252 (a "£" or "€" that isn't UTF-8). Excel workbooks and reports saved as web pages are opened too
+// (report-file.js). Anything else that isn't text, such as a PDF, gets a plain reason and what to do instead.
+const CSV_HOW = 'Compass reads dates with daily returns, or one row per closed trade with a close time and a profit.';
+/** { text, notes?, account? } or { error: { what, how } }. */
 async function readText(file) {
   const b = new Uint8Array(await file.arrayBuffer()), name = `“${file.name}”`;
   const starts = (...sig) => sig.every((x, i) => b[i] === x);
   const fail = (what, how) => ({ error: { what: `${name} ${what}`, how: `${CSV_HOW} ${how}` } });
   const exportCsv = 'Export your returns or trade history as CSV and drop that file.';
-  if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) return fail('is a packed file, such as an Excel workbook (.xlsx) or a ZIP archive, not text.', 'Save the sheet as CSV (comma-separated), or unzip the archive, and drop the CSV.');
+  if (b.length > 60e6) return fail('is larger than 60 MB.', 'Export a shorter period, or only the list of trades.');
+  if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) {
+    let sheets; try { sheets = await workbookSheets(b); } catch { return fail('is a workbook that could not be opened. It may be damaged, or too large.', 'Save the sheet as CSV (comma-separated) and drop that file.'); }
+    if (!sheets) return fail('is a packed file, such as a ZIP archive, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
+    return fromTables(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
+  }
   if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
   if (starts(0x25, 0x50, 0x44, 0x46)) return fail('is a PDF, not text.', exportCsv);
   if (starts(0x89, 0x50, 0x4E, 0x47) || starts(0xFF, 0xD8, 0xFF) || starts(0x47, 0x49, 0x46, 0x38)) return fail('is a picture, not text.', exportCsv);
@@ -796,7 +806,7 @@ async function readText(file) {
   let text;
   if (enc !== 'utf-8') text = new TextDecoder(enc).decode(b);
   else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = new TextDecoder('windows-1252').decode(b).replace(/^\u00EF\u00BB\u00BF/, ''); } }
-  if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fail('is a web page or an XML file, such as a MetaTrader statement saved as a report.', 'Open it in a spreadsheet, keep the table of closed trades with its header row at the top, save it as CSV and drop that file.');
+  if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fromTables([htmlRows(text)]) || fail('is a web page without a list of closed trades that Compass can read.', 'In MetaTrader, set the language to English and save the report with its table of deals, or export the trades as CSV.');
   return { text };
 }
 /** Show why a file could not be read, in the same box as any other data problem. */
@@ -850,7 +860,7 @@ function wirePaste() {
   go.addEventListener('click', () => {
     read(); if (!ready) return;
     dropSample(); const m = readMetaForm();
-    check({ csv: ready.csv, notes: ready.notes }, { ...m, name: m.name || 'Pasted returns' }, 'file');
+    check({ csv: ready.csv, notes: ready.notes, account: ready.account }, { ...m, name: m.name || 'Pasted returns' }, 'file');
   });
   // Ctrl+V anywhere on the page, outside a field, does the same with a table that has been copied.
   document.addEventListener('paste', (e) => {
@@ -864,11 +874,11 @@ function init() {
   mountShell('screen');
   wireCloud();
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), async (files) => {
-    const { text, error: bad } = await readText(files[0]), { csv, notes, error } = bad ? { error: bad } : tidy(text);
+    const got = await readText(files[0]), { csv, notes, account, error } = got.error ? got : tidy(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
-    const meta = { ...readMetaForm(), name: readMetaForm().name || files[0].name.replace(/\.(csv|txt)$/i, '') };
-    check({ csv, notes }, meta, 'file');
+    const meta = { ...readMetaForm(), name: readMetaForm().name || bareName(files[0].name) };
+    check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account }, meta, 'file');
   });
   wirePaste();
   document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {

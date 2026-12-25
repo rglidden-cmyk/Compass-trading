@@ -4,6 +4,18 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (04:25): files people actually have
+
+- **Looked at:** other backtest checkers (BacktestProof, Pineify, Strategy Lab, OfflineQuant), from search summaries. They take
+  the platform's own export, Excel and web reports included. Compass took only text.
+- **Why could a TradingView file not be read?** Its first column is a trade number, and the reader expects a date there. Each
+  trade also has two rows. `tradingView` and `deals` in `ui/tidy.js` now recognise the tables; `ui/report-file.js` opens `.xlsx`
+  (ZIP and XML, unpacked with the browser's own DecompressionStream) and `.htm`. Nothing in a file is run or put into the page.
+- **Column names** come from search summaries of TradingView's help and of third-party parsers; its own pages are blocked from
+  here. Old and new names are both accepted. **Not yet tried on a genuine export from either platform:** all test files are
+  simulated, though two workbooks written by LibreOffice score the same as their CSVs. Reports in other languages are not read.
+- **Starting balance:** from cumulative profit in money and in percent, used only when several rows agree within 1%.
+
 ## 2026-12-25 (second swarm): answers first, and a fairer checker
 
 - **Pages:** Screening, Overview and Strategies put the answer first. Test sentences come from `ui/answers.js` everywhere;

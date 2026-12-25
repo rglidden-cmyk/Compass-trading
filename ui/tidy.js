@@ -50,6 +50,95 @@ function table(text) {
   const has = (d) => lines[0].includes(d), delim = has('\t') ? '\t' : has(';') ? ';' : has(',') && !/^\d{1,2}[./]\d{1,2}[./]\d{4}\s+-?\d+,\d+\s*%?$/.test(lines[0]) ? ',' : ' ';
   return lines.map((l) => split(l, delim));
 }
+// ---------- lists of trades from trading platforms ----------
+const money = (c) => { const s = String(c ?? '').replace(/[$€£¥₮₹\s\u00a0\u202f]/g, '').replace(/[−–]/g, '-').replace(/,(?=\d{3}(\D|$))/g, '').replace(/^\((.*)\)$/, '-$1'); return s === '' ? NaN : Number(s); };
+const WORTH = String.raw`(?:net\s+)?(?:p\s*&\s*l|pnl|profit)`, CCY = String.raw`(?:\s+\(?[a-z]{3,5}\)?)?`;
+const PNL = new RegExp(`^${WORTH}${CCY}$`, 'i'), CUM = new RegExp(`^cum(?:\\.|ulative)?\\s+${WORTH}${CCY}$`, 'i'), CUM_PCT = new RegExp(`^cum(?:\\.|ulative)?\\s+${WORTH}\\s*%$`, 'i');
+const n0 = (x) => x.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const asTrades = (closed) => ['Close time,Profit', ...closed.map(([d, p]) => `${d},${Number(p.toFixed(6))}`)].join('\n');
+
+/**
+ * TradingView's "List of trades": two rows for each trade, its entry and its exit, both with the trade's profit. Only exits
+ * are counted, on their own date. Cumulative profit is given in money and as a percent of the starting balance, so the
+ * balance can be worked out; it is used only when several rows agree on it.
+ */
+function tradingView(rows) {
+  const at = rows.slice(0, 50).findIndex((r) => r.some((c) => /^trade\s*(#|no\.?|number)$/i.test(c)) && r.some((c) => /^type$/i.test(c)) && r.some((c) => PNL.test(c)));
+  if (at < 0) return null;
+  const h = rows[at], col = (re) => h.findIndex((c) => re.test(c)), type = col(/^type$/i), when = col(/^(date|time)\b/i), pnl = col(PNL), sig = col(/^signal$/i), cum = col(CUM), cumPct = col(CUM_PCT);
+  if (when < 0) return null;
+  const all = rows.slice(at + 1).filter((r) => /^exit\b/i.test(r[type] ?? '')), done = all.filter((r) => !/^open$/i.test(r[sig] ?? '') && BLANK.test(r[when] ?? '') === false);
+  const d = dateReader(done.map((r) => r[when])), closed = [], notes = []; let bad = null;
+  for (const r of done) { const day = d.read(r[when]), p = money(r[pnl]); if (day && Number.isFinite(p)) closed.push([day, p]); else bad ??= r; }
+  if (bad) return { error: { what: `Trade ${bad[col(/^trade\s*(#|no\.?|number)$/i)]} has a date or a profit that can’t be read (“${bad[when]}”, “${bad[pnl]}”).`, how: 'Export the list of trades again with the platform set to English, or fix that row.' } };
+  if (closed.length < 2) return { error: { what: 'This is a TradingView list of trades with fewer than two closed trades.', how: 'Test a longer period, then export it again.' } };
+  notes.push(`Read as TradingView’s list of trades: ${n0(closed.length)} closed trades, each counted once, on the day it closed, from “${h[pnl]}”.`);
+  if (all.length > done.length) notes.push(`${all.length - done.length} trade${all.length - done.length === 1 ? ' was' : 's were'} still open and left out.`);
+  if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
+  else if (d.unsure) notes.push('Dates like 03/04 were read with the month first.');
+  let account = null;
+  if (cum >= 0 && cumPct >= 0) {
+    // The percent is rounded, so the rows with the largest ones are the most exact.
+    const est = done.map((r) => [money(r[cum]), money(String(r[cumPct]).replace('%', ''))]).filter(([m, p]) => Number.isFinite(m) && Math.abs(p) >= 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 9).map(([m, p]) => m / (p / 100));
+    const best = est[0], round = Number(best?.toPrecision(2));
+    if (est.length >= 3 && best > 0 && est.every((x) => Math.abs(x / best - 1) < 0.01)) {
+      account = Math.abs(round / best - 1) < 0.002 ? round : Math.round(best);
+      notes.push(`The cumulative columns imply a starting balance of ${n0(account)}. An account size you enter is used instead.`);
+    }
+  }
+  return { csv: asTrades(closed), notes, account };
+}
+
+/**
+ * MetaTrader's "Deals" table: one row for each order filled. "in" opens a position and holds no profit, "out" closes one, and
+ * a "balance" row is money paid in, which is not a profit. The first ones give the starting balance.
+ */
+function deals(rows) {
+  const at = rows.findIndex((r) => r.some((c) => /^deal$/i.test(c)) && r.some((c) => /^direction$/i.test(c)) && r.some((c) => /^profit$/i.test(c)));
+  if (at < 0) return null;
+  const h = rows[at], col = (re) => h.findIndex((c) => re.test(c)), type = col(/^type$/i), dir = col(/^direction$/i), pnl = col(/^profit$/i), sym = col(/^symbol$/i), when = col(/^(time|date)$/i);
+  const costs = h.map((c, j) => (/^(commission|fee|swap|taxes)$/i.test(c) ? j : -1)).filter((j) => j >= 0), closed = [], owed = new Map(); let paid = 0, later = 0;
+  const body = rows.slice(at + 1), d = dateReader(body.map((r) => r[when] ?? ''));
+  for (const r of body) {
+    const day = d.read(r[when] ?? ''); if (!day) continue; // totals and the headings of the next table
+    const kind = (r[type] ?? '').toLowerCase(), p = money(r[pnl]) || 0;
+    if (/^(balance|credit|deposit|withdrawal)/.test(kind)) { if (closed.length) later++; else paid += p; continue; }
+    if (!/^(buy|sell)$/.test(kind)) continue;
+    const cost = costs.reduce((a, j) => a + (money(r[j]) || 0), 0), k = r[sym];
+    if (/out/i.test(r[dir] ?? '')) { closed.push([day, p + cost + (owed.get(k) || 0)]); owed.delete(k); } else owed.set(k, (owed.get(k) || 0) + p + cost); // what opening cost is counted when it closes
+  }
+  if (closed.length < 2) return { error: { what: 'This MetaTrader report has fewer than two closed trades.', how: 'Test a longer period, or show the whole history, then save the report again.' } };
+  const notes = [`Read as MetaTrader’s table of deals: ${n0(closed.length)} closing deals, with ${costs.length ? `${costs.map((j) => h[j].toLowerCase()).join(', ').replace(/, (?=[^,]*$)/, ' and ')} included` : 'no costs listed'}.`];
+  if (paid > 0) notes.push(`The starting balance in the report is ${n0(paid)}. An account size you enter is used instead.`);
+  if (later) notes.push(`${later} later payment${later === 1 ? '' : 's'} in or out of the account ${later === 1 ? 'is' : 'are'} not counted as profit.`);
+  return { csv: asTrades(closed), notes, account: paid > 0 ? paid : null };
+}
+const platformTrades = (rows) => tradingView(rows) || deals(rows);
+
+/**
+ * Rows from a workbook's sheets or a report saved as a web page: { text, notes, account }, { error }, or null when nothing in
+ * them can be checked. A known list of trades wins; then any list of trades; then the longest run of dated rows.
+ */
+export function fromTables(tables) {
+  for (const t of tables) { const p = platformTrades(t); if (p) return p.error ? p : { text: p.csv, notes: p.notes, account: p.account }; }
+  const q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c), csv = (rows) => rows.map((r) => r.map((c) => q(c ?? '')).join(',')).join('\n');
+  for (const t of tables) {
+    const at = t.findIndex((r) => r.length > 2 && isTradeLog(csv([r]))); if (at < 0) continue;
+    const next = t.findIndex((r, i) => i > at + 1 && /^(orders|deals|open (trades|positions)|positions|working orders|summary|results)\b/i.test(r[0] ?? ''));
+    return { text: csv(t.slice(at, next < 0 ? undefined : next)), notes: [], account: null };
+  }
+  let best = null;
+  for (const t of tables) {
+    const first = Math.min(...t.map((r) => { const i = r.findIndex((c) => c !== ''); return i < 0 ? 99 : i; })), rows = t.map((r) => r.slice(first)), { read } = dateReader(rows.map((r) => r[0] ?? ''));
+    const dated = rows.map((r) => !!read(r[0] ?? '') && r.slice(1).some((c) => c !== '')), from = dated.indexOf(true); if (from < 0) continue;
+    let to = from; while (dated[to]) to++;
+    if (to - from >= 2 && (!best || to - from > best.length - 1)) best = rows.slice(Math.max(0, from - 1), to);
+  }
+  if (!best) return null;
+  const wide = Math.max(...best.map((r) => r.length));
+  return { text: csv(best.map((r) => Array.from({ length: wide }, (_, j) => r[j] ?? ''))), notes: [], account: null };
+}
+
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
@@ -79,6 +168,7 @@ function toCsv(head, body, notes) {
  * one strategy. The table is cleaned before it is split, so every strategy's dates are read the same way.
  */
 export function tidyMany(text) {
+  if (platformTrades(table(text))) return null;
   if (isTradeLog(text)) { const t = tidy(text), items = splitBatchCsv(t.csv); return items.length ? { items, notes: t.notes } : null; }
   const [first = [], ...rows] = table(text), k = rows.length ? strategyColumn(first, rows) : -1;
   if (k < 0) return null;
@@ -88,10 +178,11 @@ export function tidyMany(text) {
   return { items: [...groups].map(([id, b]) => ({ id, csv: toCsv(head, b, notes) })), notes: [...new Set(notes)] };
 }
 
-/** { csv, notes } when the text can be read, or { error: { what, how } }. `percent` says that 0.5 means 0.5%. */
+/** { csv, notes, account? } when the text can be read, or { error: { what, how } }. `percent` says that 0.5 means 0.5%. */
 export function tidy(text, { percent = false } = {}) {
   let rows = table(text);
   if (!rows.length) return { error: { what: 'There is nothing to read yet.', how: 'Copy a date column and a returns column, then paste them.' } };
+  const known = platformTrades(rows); if (known) return known;
   const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
@@ -120,7 +211,7 @@ const VERSION = /^((v|ver|version|variant|var|param|params|run|trial|config|sett
  * look like versions of one strategy instead (date,strategy,v1,v2); the page lets the person choose, since the text can't tell.
  */
 export function tidyColumns(text) {
-  if (isTradeLog(text)) return null;
+  if (isTradeLog(text) || platformTrades(table(text))) return null;
   const [first = [], ...rows] = table(text);
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);

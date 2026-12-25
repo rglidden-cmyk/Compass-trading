@@ -573,7 +573,7 @@ await breathe();
 const STEPS = [
   { t: 'bash', cmd: ['git clone https://github.com/rglidden-cmyk/Compass-trading', 'cd Compass-trading', 'npm install'], out: [["Cloning into 'Compass-trading'...", 'o'], ['found 0 vulnerabilities', 'ok']] },
   { t: 'bash', cmd: ['npm start'], out: [['> node server.js', 'o'], ['Compass on http://localhost:3000', 'ok']] },
-  { t: 'browser', cmd: ['open http://localhost:3000/screen.html'], out: [['Drop a returns CSV or a trade log', 'o'], ['→ verdict, score and reasons in seconds', 'ok']] },
+  { t: 'browser', cmd: ['open http://localhost:3000/screen.html'], out: [['Drop your backtest or trade log', 'o'], ['→ verdict, score and reasons in seconds', 'ok']] },
 ];
 const tabs = $$('.mx-tabs [role=tab]'), term = $('#termBody');
 let typing = 0, stepIdx = 0, termSeen = false;
