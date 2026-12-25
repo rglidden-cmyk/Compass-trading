@@ -49,3 +49,46 @@ test('ddBrake never adds exposure and cuts it after a fall; it uses only data up
   const n = a.weights.length - 1;
   assert.deepEqual(a.weights[n - 5], b.weights[n - 5], 'holdings on an earlier day do not depend on later data');
 });
+
+test('A-009: the brake multiplies the whole target book, also where the per-fund cap binds', () => {
+  // Uptrends with a shared 15% one-day fall every 130 days, so the book draws down past 10% while funds sit at the cap.
+  const crashy = {};
+  for (let k = 0; k < 4; k++) {
+    let jump = 1;
+    crashy[`C${k}`] = trending(2600, { seed: 40 + k, period: 900, amp: 0.3, vol: 0.004 }).map((b, i) => {
+      jump *= 1.0006; if (i % 130 === 60) jump *= 0.85;
+      return { ...b, c: b.c * jump };
+    });
+  }
+  const opt = { ...champ, maxAsset: 0.25, buffer: 0 }; // no buffer: holdings on a decision day are exactly the targets
+  const base = trendPortfolio(crashy, opt), brake = trendPortfolio(crashy, { ...opt, ddBrake: true });
+  let braked = 0, atCap = 0;
+  for (let t = 756; t < brake.weights.length; t += 21) {
+    // The book's value at the decision, before that day's trading costs.
+    const eqNow = brake.curve[t] / (1 - (brake.trades.find((x) => x.t === t) ? Object.values(brake.trades.find((x) => x.t === t).d).reduce((a, d) => a + Math.abs(d), 0) * 5e-4 : 0));
+    const dd = 1 - eqNow / Math.max(eqNow, ...brake.curve.slice(Math.max(0, t - 252), t));
+    const m = Math.max(0.5, Math.min(1, 1 - (0.5 * (dd - 0.1)) / 0.1));
+    for (const [id, w] of Object.entries(base.weights[t])) {
+      assert.ok(Math.abs(brake.weights[t][id] - m * w) < 1e-6, `day ${t} ${id}: ${brake.weights[t][id]} is not ${m} x ${w}`);
+      if (m < 0.999 && w >= 0.25 - 1e-12) atCap++;
+    }
+    if (m < 0.999) braked++;
+  }
+  assert.ok(braked > 5 && atCap > 0, `the case is exercised (braked ${braked}, at the cap ${atCap})`);
+});
+
+test('A-008: with an even number of funds the buffer is scaled by the median volatility, not the upper one', () => {
+  // Four funds, two quiet and two loud, so the two middle volatilities are far apart.
+  const four = Object.fromEntries([0.003, 0.004, 0.012, 0.014].map((vol, k) => [`F${k}`, trending(2600, { seed: 5 + k, period: 340 + 60 * k, amp: 0.3, vol })]));
+  const buffer = 0.02, r = trendPortfolio(four, { ...champ, bufferVol: true, buffer });
+  const sd = (bars, t) => { const x = []; for (let j = t - 62; j <= t; j++) x.push(bars[j].c / bars[j - 1].c - 1); const m = x.reduce((a, b) => a + b, 0) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / x.length); };
+  let checked = 0;
+  for (const tr of r.trades) for (const [id, d] of Object.entries(tr.d)) {
+    if (r.weights[tr.t][id] === 0) continue; // a holding is always closed completely
+    const v = Object.values(four).map((b) => sd(b, tr.t)).sort((a, b) => a - b);
+    const need = buffer * (sd(four[id], tr.t) / ((v[1] + v[2]) / 2));
+    assert.ok(Math.abs(d) >= need - 1e-9, `day ${tr.t} ${id}: traded ${Math.abs(d)}, under its buffer ${need}`);
+    checked++;
+  }
+  assert.ok(checked > 10, `trades checked: ${checked}`);
+});

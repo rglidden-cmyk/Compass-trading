@@ -204,7 +204,7 @@ export function trendPortfolio(series, opt = {}) {
         if (p.bufferVol) {
           const sd = {};
           for (const id of live) { let m = 0, k = 0, q = 0; for (let j = t - 62; j <= t; j++) { const x = R[id][j]; if (x != null) { m += x; q += x * x; k++; } } if (k > 20) { m /= k; sd[id] = Math.sqrt(Math.max(0, q / k - m * m)); } }
-          const v = Object.values(sd).filter((x) => x > 0).sort((a, b) => a - b), med = v.length ? v[Math.floor(v.length / 2)] : 0;
+          const v = Object.values(sd).filter((x) => x > 0).sort((a, b) => a - b), h = v.length >> 1, med = v.length ? (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2) : 0;
           bufM = med > 0 ? Object.fromEntries(Object.entries(sd).map(([id, x]) => [id, x > 0 ? x / med : 1])) : null;
         }
         const want = {};
@@ -240,11 +240,13 @@ export function trendPortfolio(series, opt = {}) {
           const allowed = (p.volTarget / Math.sqrt(YEAR)) * 2.338; // ES of a normal at 97.5% = 2.338 σ
           if (es > allowed) scale *= allowed / es;
         }
-        // Own-drawdown brake (option ddBrake, A-009): uses only the book's value up to today.
+        // Own-drawdown brake (option ddBrake, A-009): uses only the book's value up to today. It multiplies the finished
+        // targets below, so the per-fund cap cannot absorb it.
+        let brake = 1;
         if (p.ddBrake) {
           let peak = eq; for (let j = Math.max(0, t - 252); j < t; j++) if (curve[j] > peak) peak = curve[j];
           const dd = 1 - eq / peak;
-          scale *= Math.max(0.5, Math.min(1, 1 - (0.5 * (dd - 0.1)) / 0.1));
+          brake = Math.max(0.5, Math.min(1, 1 - (0.5 * (dd - 0.1)) / 0.1));
         }
         // Core and satellite (option p.core = share of capital, playbook 3.6 option C): hold `share` as an
         // equal-weight buy-and-hold core across the live assets and run the trend book on the rest. The overlays
@@ -255,7 +257,7 @@ export function trendPortfolio(series, opt = {}) {
         for (const id of ids) {
           let nw = Math.min(p.maxAsset, want[id] * scale);
           if (liveSet) nw = (1 - p.core) * nw + (liveSet.has(id) ? coreW : 0);
-          tgt[id] = nw;
+          tgt[id] = nw * brake;
         }
         if (lag) pending = { at: t + lag, tgt };
         else { trade(tgt, t); if (start == null) start = t; }

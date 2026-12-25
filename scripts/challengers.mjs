@@ -27,11 +27,18 @@ if (DRY) {
 } else {
   if (!hasTiingo()) { console.error('Add a free TIINGO_API_KEY to .env (https://www.tiingo.com) to run this.'); process.exit(2); }
   const uni = loadJson('research/universe.json', null);
-  const { data } = await fetchTiingo(uni.symbols, { log: (m) => console.error(m) });
+  const failed = [];
+  const { data } = await fetchTiingo(uni.symbols, { log: (m) => { failed.push(m); console.error(m); } });
+  if (failed.some((m) => /HTTP (401|403)\b/.test(m))) console.error('Tiingo rejected the key. Check TIINGO_API_KEY in .env (no spaces or quotes); running again will not help until it is fixed.');
+  else if (failed.some((m) => /HTTP 429\b/.test(m))) console.error(`Tiingo's rate limit was reached. This run needs ${uni.symbols.length} requests; wait an hour and run it again.`);
   const cut = (bars) => bars.filter((b) => day(b.t) <= TO);
   series = Object.fromEntries(data.map((d) => [d.symbol, cut(d.bars)]).filter(([, b]) => b.length > 900));
   // All or nothing: a run on part of the universe would not be comparable with earlier studies. Retry later instead.
   if (Object.keys(series).length < uni.symbols.length) { console.error(`Only ${Object.keys(series).length} of ${uni.symbols.length} funds loaded; not running on partial data.`); process.exit(2); }
+  // Every fund must reach the end of the era: the engine would carry a short history forward as a flat price.
+  const last = Object.entries(series).map(([id, b]) => [id, day(b.at(-1).t)]), end = last.map(([, d]) => d).sort().at(-1);
+  const short = last.filter(([, d]) => d < end || d < '2023-12-29');
+  if (short.length) { console.error(`Price history stops early (${short.map(([id, d]) => `${id} at ${d}`).join(', ')}); not running on partial data.`); process.exit(2); }
 }
 
 const REAL20 = { drift: true, lag: 1, costBps: 20 };
@@ -47,6 +54,16 @@ const VARIANTS = [
   ...CANDIDATES.map((c) => ({ id: `${c.id}-real-20`, opt: { ...REAL20, ...c.opt }, vs: 'champion-real-20' })),
 ];
 const runs = VARIANTS.map((v) => ({ ...v, cals: Array.from({ length: CALENDARS }, (_, phase) => trendPortfolio(series, { ...champ, ...v.opt, phase })) }));
+// A-007 diagnostic, reported before reading any returns in the pre-registration: on how many of calendar 0's days did
+// the fixed clustering give a different set of fund weights from the champion's?
+const calendar0 = (id) => runs.find((v) => v.id === id).cals[0].weights;
+const w0 = calendar0('champion'), w1 = calendar0('cluster-fix');
+let live = 0, differ = 0;
+for (let t = 0; t < w0.length; t++) if (w0[t] && Object.values(w0[t]).some((x) => x)) { live++; if (Object.keys(w0[t]).some((k) => Math.abs(w0[t][k] - (w1[t]?.[k] ?? 0)) > 1e-12)) differ++; }
+const clusterDiffer = live ? differ / live : 0;
+
+console.log(`${DRY ? 'SIMULATED DATA: NOT EVIDENCE (dry run) · ' : ''}A-007 diagnostic: the fixed clustering changed the fund weights on ${(clusterDiffer * 100).toFixed(1)}% of calendar 0's invested days.\n`);
+
 const all = runs.flatMap((v) => v.cals);
 const from = Math.max(...all.map((r) => r.start)), dates = all[0].dates;
 const rets = (curve) => { const r = []; for (let t = from + 1; t < curve.length; t++) r.push(curve[t] / curve[t - 1] - 1); return r; };
@@ -64,19 +81,11 @@ for (const v of runs) if (v.vs) {
   v.turnCut = 1 - v.turnover.mean / b.turnover.mean;
   v.better = v.m.filter((x, j) => x.sharpe > b.m[j].sharpe).length;
 }
-// A-007 diagnostic, reported before reading any returns in the pre-registration: on how many of calendar 0's days did
-// the fixed clustering give a different set of fund weights from the champion's?
-const w0 = by.champion.cals[0].weights, w1 = by['cluster-fix'].cals[0].weights;
-let live = 0, differ = 0;
-for (let t = 0; t < w0.length; t++) if (w0[t] && Object.values(w0[t]).some((x) => x)) { live++; if (Object.keys(w0[t]).some((k) => Math.abs(w0[t][k] - (w1[t]?.[k] ?? 0)) > 1e-12)) differ++; }
-const clusterDiffer = live ? differ / live : 0;
-
 const p = (x, d = 1) => `${(x * 100).toFixed(d)}%`, s2 = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`;
 const span = `${day(dates[from])} → ${day(dates.at(-1))}`;
 console.log(`${DRY ? 'SIMULATED DATA: NOT EVIDENCE (dry run)' : 'REAL DATA (Tiingo)'} · TRAINING ERA ONLY (to ${TO}) · ${Object.keys(series).length} funds · champion settings · every variant on all ${CALENDARS} calendars · ${span}`);
-console.log(`${'Variant'.padEnd(24)}${'Sharpe'.padStart(8)}${'21-cal mean'.padStart(13)}${'vs champion'.padStart(13)}${'better on'.padStart(11)}${'Max DD'.padStart(9)}${'Turnover'.padStart(10)}`);
-for (const v of runs) console.log(`${v.id.padEnd(24)}${v.sharpe.cal0.toFixed(2).padStart(8)}${v.sharpe.mean.toFixed(2).padStart(13)}${(v.diff ? s2(v.diff.mean) : '').padStart(13)}${(v.diff ? `${v.better}/${CALENDARS}` : '').padStart(11)}${p(v.maxDD.mean).padStart(9)}${`${v.turnover.mean.toFixed(2)}×`.padStart(10)}`);
-console.log(`\nA-007 diagnostic: the fixed clustering changed the fund weights on ${p(clusterDiffer)} of calendar 0's invested days.`);
+console.log(`${'Variant'.padEnd(24)}${'Sharpe'.padStart(8)}${'21-cal mean'.padStart(13)}${'vs champion'.padStart(13)}${'better on'.padStart(11)}${'CAGR'.padStart(8)}${'Max DD'.padStart(9)}${'Turnover'.padStart(10)}`);
+for (const v of runs) console.log(`${v.id.padEnd(24)}${v.sharpe.cal0.toFixed(2).padStart(8)}${v.sharpe.mean.toFixed(2).padStart(13)}${(v.diff ? s2(v.diff.mean) : '').padStart(13)}${(v.diff ? `${v.better}/${CALENDARS}` : '').padStart(11)}${p(v.cagr.mean).padStart(8)}${p(v.maxDD.mean).padStart(9)}${`${v.turnover.mean.toFixed(2)}×`.padStart(10)}`);
 
 const C = by['cluster-fix'], V = by['vol-buffer'], D = by['dd-brake'];
 const decisions = {
@@ -93,6 +102,18 @@ for (const [exp, rules] of Object.entries(decisions)) {
   for (const [k, m] of rules) console.log(`    ${m ? 'yes' : 'NO '}  ${k}`);
   console.log(`    -> ${ok ? `register \`${book[exp]}\` as a forward challenger` : 'drop it: no book is added'}`);
 }
+// What each entry said it expected, so the result can say which held. Expectations decide nothing.
+const expectations = [
+  ['A-007 E1 the weights differ on only a minority of days', clusterDiffer < 0.5],
+  ['A-007 E2 the mean Sharpe moves by less than 0.05 either way', Math.abs(C.diff.mean) < 0.05],
+  ['A-007 E3 the mean worst drawdown moves by less than 2 points either way', Math.abs(C.ddDiff.mean) < 0.02],
+  ['A-008 E1 turnover changes by less than 15% either way', Math.abs(V.turnCut) < 0.15],
+  ['A-008 E2 the mean Sharpe moves by less than 0.03 either way', Math.abs(V.diff.mean) < 0.03],
+  ['A-009 E1 the mean worst drawdown is shallower by 1 to 4 points', D.ddDiff.mean <= -0.01 && D.ddDiff.mean >= -0.04],
+  ['A-009 E2 the mean Sharpe falls by 0 to 0.03', D.diff.mean <= 0 && D.diff.mean >= -0.03],
+];
+console.log('\nPre-registered expectations:');
+for (const [k, met] of expectations) console.log(`  ${met ? 'met    ' : 'NOT met'}  ${k}`);
 console.log('\nTraining-era evidence only. It can register a challenger for the forward record; it is not evidence that one is better.');
 
 if (WRITE) {
@@ -103,6 +124,7 @@ if (WRITE) {
     funds: Object.keys(series).length, calendars: CALENDARS, span, champion: champ, clusterDiffersShare: r4(clusterDiffer),
     variants: runs.map((v) => ({ id: v.id, vs: v.vs ?? null, sharpe: st(v.sharpe), cagr: st(v.cagr), vol: st(v.vol), maxDD: st(v.maxDD), turnover: st(v.turnover), vsChampion: v.diff ? st(v.diff) : null, ddVsChampion: v.ddDiff ? st(v.ddDiff) : null, betterOn: v.better ?? null })),
     decisions: Object.fromEntries(Object.entries(decisions).map(([e, rules]) => [e, { rules: rules.map(([k, ok]) => ({ text: k, met: ok })), register: verdict[e] }])),
+    expectations: expectations.map(([text, met]) => ({ text, met })),
   };
   writeFileSync(join(ROOT, 'research/challengers.json'), `${JSON.stringify(out, null, 2)}\n`);
   console.log('\nSaved research/challengers.json.');
