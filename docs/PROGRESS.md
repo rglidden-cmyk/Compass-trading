@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (second swarm): answers first, and a fairer checker
+
+- **Pages:** Screening, Overview and Strategies put the answer first. Test sentences come from `ui/answers.js` everywhere;
+  `versionStands` in `ui/standing.js` writes the top of each version's page, and phone folds share `foldBtn` in `ui/render.js`.
+- **Deleted days:** `unusualAbsences` counts missing weekdays that yearly holidays don't explain, and `lossFloor` asks whether the
+  losses stop short. Both must agree. The first draft's 3% limit was rejected on review: on simulated calendars with moving
+  holidays it called nearly every honest stop-loss record a data problem. At 5% that is 0-1%; from 3% to 5% it only warns.
+- **Tried, not changed:** the "fall after the holdout" rule. Every variant that flags fewer honest records catches fewer lucky
+  picks, or moves the catches from short records to long ones. `docs/VERIFY_METHOD.md` has the numbers.
+- **Not checked:** real market calendars and real track records (all rates are simulated), and real phones.
+
 ## 2026-12-25 (03:25 checkpoint): a button that moved, and the try count
 
 - **Looked at:** web.dev on layout shift, from search summaries. It says to reserve room with CSS. That fails here, because the
