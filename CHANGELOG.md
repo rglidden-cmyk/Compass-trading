@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A live picture of luck
+
+- **New:** the front-page picture is now a glowing 3D surface made of 40 random strategies. The lines grow in, the surface turns with the pointer, and "Draw 40 more" makes it flow into a new shape. With reduced motion or the calm setting it stays still.
+- **Changed:** a larger headline, and the picture runs to the edge of the screen.
+
 ### Draw your own luck
 
 - **New:** "Draw 40 more" under the front-page picture makes 40 new random strategies. One looks brilliant every time, which is the point of Compass.
@@ -12,7 +17,7 @@ Notable changes, newest first.
 
 ### A front page with one picture and one button
 
-- **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED and drawn by `scripts/home-fan.mjs`.
+- **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED.
 - **Better:** "Choose a file" and "Paste numbers" are real buttons instead of links inside a sentence.
 - **Better:** a wider page with larger example charts, headings beside their lists, and colour kept for the verdicts.
 

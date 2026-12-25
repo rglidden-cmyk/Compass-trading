@@ -2951,18 +2951,14 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one #main > section > h2 { font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; margin-bottom: var(--s2); }
 .one #main > section > p { margin: 0; color: var(--text2); }
 .one .one-sub { margin: var(--s4) 0 0; color: var(--text2); font-size: 1.25rem; line-height: 1.45; max-width: 34ch; text-wrap: pretty; }
-/* The headline, and the picture of its answer: many tries, one lucky winner. */
-.one-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--s6); margin-bottom: var(--s6); }
-.fan { margin: 0; }
-.fan svg { display: block; width: 100%; height: clamp(200px, 22vw, 280px); overflow: visible; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%); }
-.fan path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.fan-rest { stroke: var(--text); stroke-width: 1; opacity: .27; }
-.fan-best { stroke: var(--blue); stroke-width: 2.5; }
-.fan figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s2); color: var(--muted); font-size: var(--fs-base); line-height: 1.5; }
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cubic-bezier(.3, 0, .2, 1) backwards; }
-  @keyframes fanBest { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-}
+/* The headline, and beside it a surface made of 40 strategies, running off the edge of the screen (ui/fan.js). */
+.one #main { overflow-x: clip; }
+.one-top { position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: center; gap: var(--s6); min-height: 380px; margin-bottom: var(--s5); }
+.one-top > div { position: relative; z-index: 1; }
+.one h1 { font-size: clamp(2.5rem, 5.6vw, 4.5rem); line-height: 1; }
+.fan { align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; margin: 0; }
+.fan canvas { position: absolute; top: -120px; bottom: 24px; max-width: none; left: 36%; width: calc(64% + max(0px, (100vw - 1040px) / 2)); height: calc(100% + 92px); pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
+.fan figcaption { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); color: var(--text2); font-size: var(--fs-base); line-height: 1.5; }
 .fan .link { margin-left: auto; min-height: 44px; padding: 0; color: var(--text); font-size: var(--fs-base); }
 /* One kind of button, drop box and label everywhere on the page. */
 .one .btn { border-radius: 10px; font-family: var(--sans); letter-spacing: 0; text-transform: none; }
@@ -2985,15 +2981,14 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one #result2:not(:empty) { width: calc(150% + var(--s6)); margin-left: calc(-50% - var(--s6)); }
 }
 @media (max-width: 53.7em) {
-  .one-top { grid-template-columns: minmax(0, 1fr); gap: var(--s5); margin-bottom: var(--s5); }
-  .fan svg { height: 104px; }
+  .one-top { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 0; margin-bottom: var(--s4); }
+  .fan canvas { position: static; width: calc(100% + 2 * var(--s5)); height: 230px; margin: -12px calc(-1 * var(--s5)) -10px; -webkit-mask-image: none; mask-image: none; }
 }
 @media (max-width: 35em) { /* small phones: the tool stays in the first screen */
-  .one #main > .one-hero { padding-top: var(--s4); }
-  .one-top { gap: var(--s4); margin-bottom: var(--s4); }
-  .fan svg { height: 84px; }
-  .fan figcaption { margin-top: var(--s2); }
+  .one #main > .one-hero { padding-top: var(--s3); }
+  .fan canvas { height: 170px; margin-block: -14px -8px; }
 }
+@media (max-width: 22em) { .fan canvas { height: 124px; } }
 .one #drop1 { padding: clamp(24px, 4vw, 36px) var(--s5); gap: var(--s3); border: 1px solid var(--line2); border-radius: 14px; background: var(--bg2); }
 .one #drop1.over { border-style: dashed; border-color: var(--text); }
 .one #drop1:is(:hover, .over) { box-shadow: none; }
