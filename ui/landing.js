@@ -8,6 +8,7 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { parseReturnsCsv } from '../validate.js';
 import { challengeSizes, haircutSharpe } from '../stats.js';
 import { mountEras } from './eras.js';
+import { answers } from './answers.js';
 
 mountShell('');
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
@@ -17,6 +18,8 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (t) => 1 - (1 - t) ** 3;
 const vh = () => window.innerHeight || 800;
+// Start-up runs in pieces: each await lets the browser draw and take input before the next part of the page is built.
+const breathe = () => (window.scheduler?.yield ? window.scheduler.yield() : new Promise((r) => setTimeout(r)));
 /** Run cb while el is on screen; cb(true/false) on changes. */
 const onView = (el, cb, opts = {}) => {
   if (!('IntersectionObserver' in window)) { cb(true); return; }
@@ -387,18 +390,9 @@ function tween(el, to, fmt, dur = 420) {
 }
 
 // ---------- boot the hero, tile and film ----------
-field($('#field'));
+// The strip of eras (above) and the headline go first; anything that only draws inside a box of set size comes after.
 surface($('[data-surface]'));
-chartMotion();
-{ const ld = $('#logDate'); if (ld) ld.textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
-const filmCtl = film($('#film'), $('#filmScrub'), $('#filmDay'));
-const filmBtn = $('#filmToggle');
-const setFilmBtn = (p) => { filmBtn.setAttribute('aria-pressed', String(p)); filmBtn.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; };
-filmCtl.onToggle(setFilmBtn);
-filmBtn.addEventListener('click', () => filmCtl.setPaused(!filmCtl.paused()));
-const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch { toast('Select the text to copy it.'); } };
-$('#copyCmd').addEventListener('click', () => copy('npm start'));
-
+// Set before the first pause: set after a frame has been drawn, it counted as a shift of the hero.
 // Hero parallax and the reading-progress line share one scroll handler.
 const heroIn = $('#heroIn'), fieldCv = $('#field'), bar = $('#progress');
 let sTick = false;
@@ -415,7 +409,22 @@ const onScroll = () => {
 };
 addEventListener('scroll', () => { if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
 onScroll();
+await breathe();
+field($('#field'));
+await breathe();
+chartMotion();
+await breathe();
+{ const ld = $('#logDate'); if (ld) ld.textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
+const filmCtl = film($('#film'), $('#filmScrub'), $('#filmDay'));
+const filmBtn = $('#filmToggle');
+const setFilmBtn = (p) => { filmBtn.setAttribute('aria-pressed', String(p)); filmBtn.innerHTML = p ? 'Play <span aria-hidden="true">▶</span>' : 'Pause <span aria-hidden="true">❚❚</span>'; };
+filmCtl.onToggle(setFilmBtn);
+filmBtn.addEventListener('click', () => filmCtl.setPaused(!filmCtl.paused()));
+const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch { toast('Select the text to copy it.'); } };
+$('#copyCmd').addEventListener('click', () => copy('npm start'));
 
+
+await breathe();
 // ---------- 4. the verdict dial: an engraved instrument; the needle travels the scale as the section scrolls ----------
 (() => {
   const svg = $('#dialSvg'), sec = $('#dial'); if (!svg) return;
@@ -441,6 +450,7 @@ onScroll();
   frame();
 })();
 
+await breathe();
 // ---------- 5. the stack: four machined plates (file, scanner, 40 tries, verdict), pinned explode, connectors ----------
 (() => {
   let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -558,6 +568,7 @@ stack.addEventListener('pointerdown', (e) => { rest = null; if (!hotKey) measure
 stack.addEventListener('pointerleave', () => { hot(null); rest = null; });
 addEventListener('scroll', () => { rest = null; }, { passive: true });
 
+await breathe();
 // ---------- 6. three steps: tabs over a typing terminal ----------
 const STEPS = [
   { t: 'bash', cmd: ['git clone https://github.com/rglidden-cmyk/Compass-trading', 'cd Compass-trading', 'npm install'], out: [["Cloning into 'Compass-trading'...", 'o'], ['found 0 vulnerabilities', 'ok']] },
@@ -612,6 +623,7 @@ let ft = 0; addEventListener('resize', () => { clearTimeout(ft); ft = setTimeout
 showStep(0);
 onView($('#sp'), (v) => { if (v && !termSeen) { termSeen = true; showStep(stepIdx); } }, { threshold: 0.5 });
 
+await breathe();
 // ---------- accordions: one open at a time, animated height (closed answers are hidden from everyone) ----------
 function accordion(buttons, { rowOf, label, onOpen } = {}) {
   const set = (b, open) => { b.setAttribute('aria-expanded', String(open)); rowOf(b).classList.toggle('open', open); label?.(b, open); };
@@ -652,6 +664,7 @@ showArt('prop');
 // 12. FAQ
 accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => { b.innerHTML = `<span class="mx-show-t">${o ? 'Hide' : 'Show'} answer</span> <span aria-hidden="true">${o ? '−' : '+'}</span>`; } });
 
+await breathe();
 // ---------- 10. research marquee: auto-scrolls, pauses on hover and focus, previous/next and a pause button ----------
 (() => {
   const view = $('.mx-mq-view'), track = $('#mqTrack'), box = $('#marquee'), pauseBtn = $('#mqPause');
@@ -684,6 +697,7 @@ accordion($$('.mx-show'), { rowOf: (b) => b.closest('.mx-fq'), label: (b, o) => 
   window.__marquee = { pos: () => pos };
 })();
 
+await breathe();
 // ---------- reveal once, headings surface in view, the closing glow rises ----------
 // Items that come into view together arrive one after another, top to bottom and left to right (at most ~half a second apart).
 function revealIn(es, obs) {
@@ -761,6 +775,7 @@ tilt('.t3d, .mx-case, .mx-steps li');
   window.addEventListener('resize', show); show();
 }
 
+await breathe();
 // ---------- 7. live engine cards (simulated samples, real engine in a Web Worker) ----------
 let worker = null, wid = 0; const pend = new Map();
 const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.out) : p.rej(new Error(e.data.error)); }; } return new Promise((res, rej) => { const id = ++wid; pend.set(id, { res, rej }); worker.postMessage({ id, job: j }); }); };
@@ -921,16 +936,19 @@ if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es)
 
 // ---------- 9 + 11. results from the published records; numbers count up when they scroll into view ----------
 const rec = await records();
+// Each card's result word and sentence come from ui/answers.js, as on Overview and Evidence, so they follow the records.
+const found = answers(rec), say = (id) => found[id];
 const cases = [];
-if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', `Equal weight ${num(h['equal weight'].sharpe)}. One period only.`, ['Sharpe, higher is better', [['Compass', h.portfolio.sharpe, num(h.portfolio.sharpe)], ['Equal weight', h['equal weight'].sharpe, num(h['equal weight'].sharpe)]]]]); }
-if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', `60/40 −${pct(b['60/40'].maxDD, 0)}. No Sharpe edge (${num(b.portfolio.sharpe)} vs ${num(b['60/40'].sharpe)}).`, ['Worst drop, smaller is better', [['Compass', b.portfolio.maxDD, `−${pct(b.portfolio.maxDD, 0)}`], ['60/40', b['60/40'].maxDD, `−${pct(b['60/40'].maxDD, 0)}`]]]]); }
-if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, `Equal weight ${num(c.equalWeight.sharpe)}. Not proven after ${c.tries} tries.`, ['Sharpe, higher is better', [['Compass', c.results.champion.sharpe, num(c.results.champion.sharpe)], ['Equal weight', c.equalWeight.sharpe, num(c.equalWeight.sharpe)]]]]); }
+if (rec.portfolio) { const h = rec.portfolio.holdout; cases.push(['Holdout', num(h.portfolio.sharpe), 'Sharpe on the last 30% of dates', say('holdout'), ['Sharpe, higher is better', [['Compass', h.portfolio.sharpe, num(h.portfolio.sharpe)], ['Equal weight', h['equal weight'].sharpe, num(h['equal weight'].sharpe)]]]]); }
+if (rec.backcast) { const b = rec.backcast.results; cases.push([`Backcast ${rec.backcast.span.slice(0, 4)}–${rec.backcast.span.slice(-10, -6)}`, `−${pct(b.portfolio.maxDD, 0)}`, 'Worst drop through 2000–02 and 2008', say('backcast'), ['Worst drop, smaller is better', [['Compass', b.portfolio.maxDD, `−${pct(b.portfolio.maxDD, 0)}`], ['60/40', b['60/40'].maxDD, `−${pct(b['60/40'].maxDD, 0)}`]]]]); }
+if (rec.crosscheck) { const c = rec.crosscheck; cases.push(['Cross-market', num(c.results.champion.sharpe), `Sharpe on ${c.funds} never-used funds`, say('crosscheck'), ['Sharpe, higher is better', [['Compass', c.results.champion.sharpe, num(c.results.champion.sharpe)], ['Equal weight', c.equalWeight.sharpe, num(c.equalWeight.sharpe)]]]]); }
 const cmpBars = (cmp) => { if (!cmp) return ''; const [cap, rows] = cmp, mx = Math.max(...rows.map((r) => Math.abs(r[1]))) || 1;
   return `<div class="mx-cmp"><span class="cap">${esc(cap)}</span>${rows.map(([n, v, t], i) => `<div class="row${i ? '' : ' me'}"><span class="n">${esc(n)}</span><span class="tr"><i style="--w:${((Math.abs(v) / mx) * 100).toFixed(1)}%"></i></span><span class="t">${esc(t)}</span></div>`).join('')}</div>`; };
-const card = ([t, v, l, s, cmp], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${cmpBars(cmp)}${s ? `<small>${esc(s)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
+const verdict = (a, text = true) => (a ? `<span class="badge ${a.tone}">${esc(a.word)}</span>${text ? esc(a.text) : ''}` : '');
+const card = ([t, v, l, a, cmp], link) => `<article class="mx-case rv"><span class="mx-n">${esc(t)}</span><b class="v" data-v="${esc(v)}">${esc(v)}</b><span class="l">${esc(l)}</span>${cmpBars(cmp)}${a ? `<small>${verdict(a, link)}</small>` : ''}${link ? '<a href="/evidence.html">Read the record ›</a>' : ''}</article>`;
 $('#cases').innerHTML = cases.map((c) => card(c, true)).join('');
 const bench = [];
-if (rec.zoo?.rows?.length) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction']); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); const avg = (k) => rec.zoo.rows.reduce((x, r) => x + r[k], 0) / rec.zoo.rows.length; bench.push(['Average rule', `${num(avg('sharpe'))} → ${num(avg('cut'))}`, `Sharpe of the ${rec.zoo.rows.length} rules on average, before and after the luck correction`]); }
+if (rec.zoo?.rows?.length) { bench.push(['Strategy zoo', `${rec.zoo.passed}/${rec.zoo.tries}`, 'famous trading rules survive the luck correction', say('zoo')]); const top = rec.zoo.rows.slice().sort((a, b) => b.sharpe - a.sharpe)[0]; bench.push([top.name, `${num(top.sharpe)} → ${num(top.cut)}`, `Sharpe of the best textbook rule, before and after counting ${rec.zoo.tries} tries`]); const avg = (k) => rec.zoo.rows.reduce((x, r) => x + r[k], 0) / rec.zoo.rows.length; bench.push(['Average rule', `${num(avg('sharpe'))} → ${num(avg('cut'))}`, `Sharpe of the ${rec.zoo.rows.length} rules on average, before and after the luck correction`]); }
 $('#bench').innerHTML = bench.map((c) => card(c, false)).join('');
 // If the published records did not arrive, say so rather than leave the sections blank.
 if (!cases.length && !bench.length) { const miss = '<p class="mx-miss">The published records could not be loaded. Reload the page to try again.</p>'; $('#cases').innerHTML = miss; $('#bench').innerHTML = ''; }
@@ -956,6 +974,7 @@ if (rec.crosscheck) {
   $('#live').innerHTML = `<span>Tested on</span> <b>${etfs} ETFs</b><i aria-hidden="true"></i><b>${rec.crosscheck.tries} versions</b>${from && to ? `<i aria-hidden="true"></i><b>${from}–${to}</b>` : ''}`;
 }
 $$('.mx-label b[data-b] i').forEach((i) => { i.style.transform = `rotate(${i.parentElement.dataset.b}deg)`; });
+await breathe();
 // Final section: a compass rose (rings, bearings every 5°, cardinal rays) with a slow sweep.
 (() => {
   const host = $('#rose'); if (!host) return;
