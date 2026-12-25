@@ -4,13 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
-### Quantum and physics ideas, tested on the algorithm
+### A live picture of luck
 
-- **Tested:** six ideas on 28 training years, each with its rule fixed beforehand. Two come from quantum and physics
-  research: eigenrisk parity and quantum-style fund selection. Neither beat the best version so far, and both were dropped.
-- **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
-  booking day. It made almost no difference on the training years. The champion is unchanged.
-- **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
+- **New:** the front-page picture is now a glowing 3D surface made of 40 random strategies. The lines grow in, the surface turns with the pointer, and "Draw 40 more" makes it flow into a new shape. With reduced motion or the calm setting it stays still.
+- **Changed:** a larger headline, and the picture runs to the edge of the screen.
 
 ### Draw your own luck
 
@@ -20,7 +17,7 @@ Notable changes, newest first.
 
 ### A front page with one picture and one button
 
-- **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED and drawn by `scripts/home-fan.mjs`.
+- **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED.
 - **Better:** "Choose a file" and "Paste numbers" are real buttons instead of links inside a sentence.
 - **Better:** a wider page with larger example charts, headings beside their lists, and colour kept for the verdicts.
 
@@ -242,6 +239,14 @@ Notable changes, newest first.
 - **Changed:** a daily file that lists only the days a strategy was invested is now a data problem. Add the other days as 0.
 - **Python client:** local reports now give the same verdict, score, flags and next steps as the site, and a blank benchmark
   value is no longer read as 0%.
+
+### Quantum and physics ideas, tested on the algorithm
+
+- **Tested:** six ideas on 28 training years, each with its rule fixed beforehand. Two come from quantum and physics
+  research: eigenrisk parity and quantum-style fund selection. Neither beat the best version so far, and both were dropped.
+- **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
+  booking day. It made almost no difference on the training years. The champion is unchanged.
+- **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
 ### Algorithm studies and the paper record
 
