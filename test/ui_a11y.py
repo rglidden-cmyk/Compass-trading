@@ -73,7 +73,7 @@ with sync_playwright() as p:
         for btn in page.query_selector_all("#result1 .rfold"):
             btn.click()
         audit(page, f"{scheme}/report-opened")
-        page.click("#result1 [data-act=register]"); page.click("#trackList [data-tpaste]"); page.fill("#trackList textarea", "2099-01-05 0.4%"); page.click("#trackList [data-tread]")
+        page.click("#result1 [data-act=register]"); page.clock.set_fixed_time("2099-12-31T12:00:00Z"); page.click("#trackList [data-tpaste]"); page.fill("#trackList textarea", "2099-01-05 0.4%"); page.click("#trackList [data-tread]")
         wait(page, "!!document.querySelector('.trackask')")
         audit(page, f"{scheme}/track-paste")
         ctx.close()

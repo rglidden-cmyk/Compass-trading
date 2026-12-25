@@ -116,8 +116,9 @@ with sync_playwright() as p:
         assert out == [], f"at {w}px a report table runs past its column: {out}"
     page.set_viewport_size({"width": 1440, "height": 900})
     # Tracking the same report again keeps the one record; removing a record can be undone, live returns included.
+    page.clock.set_fixed_time("2099-12-31T12:00:00Z")  # results can only be added once they have happened
     page.set_input_files("#trackList [data-append]", files=[{"name": "live.csv", "mimeType": "text/csv", "buffer": ("date,ret\n" + "\n".join(f"2099-01-{d:02d},0.001" for d in range(1, 26))).encode()}])
-    wait(page, "document.querySelector('#trackList').innerText.includes('25 live periods')", 5000)
+    wait(page, "document.querySelector('#trackList').innerText.includes('After 25 days')", 5000)
     saved = page.evaluate("localStorage.getItem('compass-verify-tracks-v1')")
     page.click("#result1 [data-act=register]")
     assert page.evaluate("localStorage.getItem('compass-verify-tracks-v1')") == saved, "tracking the same report twice must not touch its record"
@@ -316,6 +317,11 @@ with sync_playwright() as p:
     f.click(".samples [data-sample=honest]"); wait(f, "document.querySelector('#result1 .verdict')?.textContent.includes('Steady edge')"); f.click("#result1 [data-act=register]")
     assert "Nothing added yet" in f.inner_text("#trackList")
     f.click("#trackList [data-tpaste]"); f.fill("#trackList textarea", "not a date 5"); f.click("#trackList [data-tread]")
+    assert f.is_visible("#trackList .trackpaste .paste-read") and not f.query_selector(".trackask")
+    # A mistyped year would shut out every later result, and could not be taken back.
+    f.fill("#trackList textarea", "2099-01-05\t0.4%"); f.click("#trackList [data-tread]")
+    assert "dated after today, from 5 Jan 2099" in f.inner_text("#trackList .paste-read") and not f.query_selector(".trackask")
+    f.clock.set_fixed_time("2099-12-31T12:00:00Z")
     assert f.is_visible("#trackList .trackpaste .paste-read") and not f.query_selector(".trackask")
     f.fill("#trackList textarea", "2099-01-05\t0.4%"); f.click("#trackList [data-tread]")
     said = f.inner_text(".trackask"); assert "1 period, 5 Jan 2099" in said and "+0.40%" in said and "column names" not in said, said

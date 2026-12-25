@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Is it keeping up with its backtest?
+
+- **Changed:** a tracked strategy now says how it is doing in plain words: keeping up, falling short, ahead, or too early to
+  judge, with the figures behind it and what to look at next. It used to say "Below the expected band: investigate".
+- **Changed:** its chart has figures, dates and a key. It had none.
+- **Fixed:** results dated after today are refused. A mistyped year could not be taken back, and shut out every later result.
+
 ### Tracking trades forward, on the right balance
 
 - **Fixed:** trades added to a tracked strategy were always read on a balance of 100,000, whatever the account held. A
