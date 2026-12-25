@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Broker files read as they are
+
+- **Added:** an Interactive Brokers activity statement (CSV) can be dropped whole. Only closing orders are counted, and their
+  profit is already after commission. Trades in several currencies are refused, not added up.
+- **Added:** Tradovate's performance report. It lists no fees, and the report says so.
+- **Fixed:** a list with "Date/Time" and "Realized P/L" columns was read as daily returns. It is read as trades.
+- **Fixed:** trade logs with decimal commas ("1.095,90 $"), as NinjaTrader writes in much of Europe, gave an error.
+
 ### A shorter page
 
 - **Changed:** the page is three parts instead of six: the tool with its four examples, what it checks, and one list of

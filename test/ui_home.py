@@ -293,7 +293,13 @@ with sync_playwright() as p:
     log = "Entry Time,Exit Time,P&L,Fees\n" + "\n".join(f"{d}T10:00:00Z,{d}T15:00:00Z,{150 if i % 3 else -180},20" for i, d in enumerate(d for d in (dt.date(2024, 1, 2) + dt.timedelta(i) for i in range(500)) if d.weekday() < 5))
     g.set_input_files("#file1", {"name": "qc.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
     assert "“Fees” was taken off each trade's profit." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read")
-    g.locator("#result1 .rep-read").screenshot(path=os.path.join(OUT, "costs.png")); b.close()
+    g.locator("#result1 .rep-read").screenshot(path=os.path.join(OUT, "costs.png"))
+    # A whole Interactive Brokers statement can be dropped as it is.
+    head = "Statement,Header,Field Name,Field Value\nTrades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,Comm/Fee,Realized P/L,Code\n"
+    days = [d for d in (dt.date(2024, 1, 2) + dt.timedelta(i) for i in range(500)) if d.weekday() < 5]
+    log = head + "\n".join(f'Trades,Data,Order,Stocks,USD,SPY,"{d}, 10:00:00",10,-1,0,O\nTrades,Data,Order,Stocks,USD,SPY,"{d}, 15:00:00",-10,-1,{150 if i % 3 else -180},C' for i, d in enumerate(days))
+    g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.set_input_files("#file1", {"name": "statement.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
+    assert f"{len(days)} closing orders" in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read"); b.close()
 
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
