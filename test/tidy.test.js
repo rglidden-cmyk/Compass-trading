@@ -97,7 +97,7 @@ test('tidyColumns: a column for each strategy becomes a strategy each, with the 
 // ---------- the files platforms save (SIMULATED trades) ----------
 const total = (csv) => csv.split('\n').slice(1).reduce((a, l) => a + Number(l.split(',')[1]), 0);
 const near = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} vs ${b}`);
-const TV = { now: 'Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %', old: 'Trade #,Type,Date/Time,Signal,Price USD,Contracts,Profit USD,Profit %,Cum. Profit USD,Cum. Profit %' };
+const TV = { now: 'Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %', old: 'Trade #,Type,Date/Time,Signal,Price USD,Contracts,Profit USD,Profit %,Cum. Profit USD,Cum. Profit %', newest: 'Trade number,Type,Date and time,Signal,Price USDT,Size (qty),Net PnL USDT,Net PnL %,Cumulative PnL USDT,Cumulative PnL %' };
 const PL = [500, -120.5, 300, 80, -40];
 /** Newest trade first, an entry and an exit row each, both with the trade's profit. */
 const tvRows = (head, { open = false, when = (k, h) => `2024-0${k}-05 ${h}:00` } = {}) => {
