@@ -248,6 +248,12 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### Missed days in the paper record are not one big day
+
+- **Fixed:** when the daily run is down, the next entry covers the whole gap. It was then read as a single day's return, which
+  could distort every Sharpe, the health checks and the yearly review. The entry now says how many days it covers. It counts in
+  totals and falls, but not as a daily return. The promotion rule is now `promote-2`, declared before any forward day.
+
 ### Algorithm studies and the paper record
 
 - **Fixed before any real-data run:** two waiting challenger options did not do what their registration says. The drawdown brake

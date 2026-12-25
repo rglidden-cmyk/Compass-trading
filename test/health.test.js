@@ -77,3 +77,13 @@ test('the declared bands are the ones experiment A-003 measured on the frozen ch
   assert.equal(HEALTH_RULE.declared, '2026-12-09');
   assert.ok(HEALTH_RULE.volBand[0] < HEALTH_RULE.volBand[1] && HEALTH_RULE.ddUsual < HEALTH_RULE.ddWorst);
 });
+
+test('an entry covering several days counts for the fall, not for the swings', () => {
+  const calm = noise(63, 0.06 / Math.sqrt(252)), rec = record([-0.1, ...calm]); rec.entries[1].days = 15;
+  const h = healthCheck(rec, { rule: { ...RULE, volWindow: 64 } });
+  assert.equal(h.days, 63);
+  assert.equal(by(h, 'risk').status, 'Not enough days yet');
+  const only = record([-0.1]); only.entries[1].days = 15;
+  assert.equal(healthCheck(only, { rule: RULE }).days, 0);
+  assert.equal(by(healthCheck(only, { rule: RULE }), 'fall').status, 'Deeper than usual');
+});

@@ -25,6 +25,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
   GitHub secrets. No challenger can be judged until the owner replaces the two keys.
 
+## 2026-12-25 (late): what happens when the paper record restarts
+
+- **Why it mattered:** nothing has been booked since 2026-12-03, so the first entry after the keys are replaced covers weeks. Every
+  reader took one entry as one day. `isGap` and `bookedDays` in `paper-book.js` are now the only way to count days.
+- **Why now:** the promotion rule may only change while no forward day exists. After the restart this would be too late.
+
 ## 2026-12-25 (plainer report): the owner said "go" after the three-part page
 
 - **Why did the report feel heavier than the page?** It kept the old dashboard's boxes, and treated an example like the visitor's

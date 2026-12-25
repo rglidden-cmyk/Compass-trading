@@ -372,8 +372,8 @@ These reuse data the settings were chosen on. They are good for finding problems
 
 ## 10. How a challenger can replace the champion
 
-The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-1`,
-declared 2026-12-07). In short:
+The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-2`,
+declared 2026-12-25, still before any forward day; it added only the missed-days rule to `promote-1`). In short:
 
 - **When:** after every 252 booked days of the forward record. The first review is after 252 days, the next after
   504, and so on.
@@ -385,6 +385,8 @@ declared 2026-12-07). In short:
   chance of a false promotion.
 - **Guards:** its worst drawdown may be at most 5 points deeper than the champion's over the same days, and Compass
   Verify must not call its record "Data problem" or "Likely overfit".
+- **Missed days:** an entry that covers several trading days, because the daily run was down, counts toward totals and
+  drawdowns, but not toward the Sharpe or the 252 days.
 - **Outcome:** the rule only recommends. The candidate with the strongest evidence (lowest corrected p-value) is
   named, and replacing the champion stays a person's decision, recorded in git. Books are never removed from the
   record, so the old champion would keep booking beside the new one. If no candidate qualifies, the champion stays.

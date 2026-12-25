@@ -3,6 +3,7 @@
 // this file only adds descriptions for people. Evaluation status is never stored here: pages derive it from the
 // published research records, so a label can't claim more than the evidence shows.
 
+import { bookedDays } from '../paper-book.js';
 export const CHAMPION_ID = 'champion';
 export const CHAMPION_FROZEN = '2026-12-03';
 
@@ -279,7 +280,7 @@ export const ROLE_LABEL = { champion: 'Champion', challenger: 'Challenger', abla
 export const MIN_PAPER_DAYS = 60;
 
 /** The promotion rule's numbers, as shown on the site (a test checks they match promotion.js, which the page doesn't load). */
-export const PROMOTION = { version: 'promote-1', declared: '2026-12-07', reviewEvery: 252, maxExtraDrawdown: 0.05 };
+export const PROMOTION = { version: 'promote-2', declared: '2026-12-25', reviewEvery: 252, maxExtraDrawdown: 0.05 };
 
 /**
  * Evaluation status, derived only from published records. Returns { key, label, tone, why }.
@@ -292,7 +293,7 @@ export function statusOf(s, { paper } = {}) {
   if (!paper) return { key: 'unavailable', label: 'Status unavailable', tone: 'neu', why: 'The paper record did not load, so no status can be shown. Reload the page to try again.' };
   const books = paper?.books || {}, entries = paper?.entries || [];
   if (!books[s.id]) return { key: 'experimental', label: 'Experimental', tone: 'warn', why: s.book === 'late' ? 'Pre-registered; its forward paper book has not started in the published record yet.' : 'Not in the published paper record.' };
-  const days = entries.filter((e) => e.books?.[s.id]).length - 1;
+  const days = bookedDays(entries, s.id);
   const v = paper?.verdicts?.[s.id];
   if (days < MIN_PAPER_DAYS || !v) return { key: 'insufficient', label: 'Insufficient observations', tone: 'info', why: `${Math.max(0, days)} forward trading day${days === 1 ? '' : 's'} recorded; at least ${MIN_PAPER_DAYS} are needed before a verdict.`, days: Math.max(0, days) };
   const map = { Verified: ['verified', 'pos'], Promising: ['promising', 'info'], Unproven: ['under-evaluation', 'neu'] };

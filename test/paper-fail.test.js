@@ -52,5 +52,7 @@ test('after a gap, the booked entry says how many trading days it covers', (t) =
   const r = s.run('scripts/paper.mjs');
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /covers 5 trading days/);
-  assert.equal(JSON.parse(s.read(REC)).entries.length, 2);
+  const { entries } = JSON.parse(s.read(REC));
+  assert.equal(entries.length, 2);
+  assert.equal(entries[1].days, 5, 'the entry itself says so, so no one reads it as one day');
 });
