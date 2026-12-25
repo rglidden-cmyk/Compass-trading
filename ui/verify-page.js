@@ -383,7 +383,7 @@ function growthHtml(dates, r, b, holdout, width = 900) {
   const line = (vals) => vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   const hIdx = holdout ? d.findIndex((x) => x >= holdout) : -1;
   const { out: ticks, step: tStep } = niceTicks(lo - 1, hi - 1, W < 520 ? 3 : 5);
-  const tick = (v) => { const x = v * 100; return `${x > 1e-9 ? '+' : ''}${Math.abs(x) < 1e-9 ? 0 : x.toLocaleString('en-US', { maximumFractionDigits: tStep < 0.01 ? 2 : tStep < 0.1 ? 1 : 0 })}%`; };
+  const tick = (v) => { const x = v * 100; return `${x > 1e-9 ? '+' : ''}${Math.abs(x) < 1e-9 ? 0 : Math.abs(x) >= 10000 ? x.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 }) : x.toLocaleString('en-US', { maximumFractionDigits: tStep < 0.01 ? 2 : tStep < 0.1 ? 1 : 0 })}%`; };
   const yrs = []; for (let i = 1; i < n; i++) if (String(d[i]).slice(0, 4) !== String(d[i - 1]).slice(0, 4)) yrs.push(i);
   const step = Math.max(1, Math.ceil(yrs.length / Math.max(2, Math.floor((W - L - R) / 72))));
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;

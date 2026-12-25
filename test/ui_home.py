@@ -37,7 +37,9 @@ with sync_playwright() as p:
         assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
         # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
         shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")
-        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (1950 if w > 600 else 2400), f"the page should stay three short parts: {shape}"
+        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (1950 if w > 600 else 2600), f"the page should stay three short parts: {shape}"
+        look = g.evaluate("(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('#pick1'), b = r('#paste1'), f = r('.fan svg'); return [a.height >= 44, b.height >= 44, f.height >= 80, f.right <= innerWidth + 1, getComputedStyle(document.querySelector('#pick1')).textTransform]; })()")
+        assert look == [True, True, True, True, "none"], f"one clear button and the picture, inside the screen: {look}"
         tops = g.evaluate("[...document.querySelectorAll('.ex')].map((e) => e.getBoundingClientRect().top - e.querySelector('svg').getBoundingClientRect().top)")
         assert max(tops) - min(tops) < 1, f"the examples line up: {tops}"
         assert g.evaluate(SIDE), f"sideways scroll at {w}"
@@ -300,6 +302,8 @@ with sync_playwright() as p:
     log = head + "\n".join(f'Trades,Data,Order,Stocks,USD,SPY,"{d}, 10:00:00",10,-1,0,O\nTrades,Data,Order,Stocks,USD,SPY,"{d}, 15:00:00",-10,-1,{150 if i % 3 else -180},C' for i, d in enumerate(days))
     g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.set_input_files("#file1", {"name": "statement.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
     assert f"{len(days)} closing orders" in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read")
+    g.set_viewport_size({"width": 390, "height": 844}); g.click("[data-sample=peek]"); wait(g, "/Data problem/.test(document.querySelector('#result1').textContent)", 30000)
+    assert not g.evaluate("[...document.querySelectorAll('.growth .g-ax')].filter((t) => t.getBoundingClientRect().left < t.ownerSVGElement.getBoundingClientRect().left - 1).length"), "very large percents fit beside the chart"
     # Your own file with many things to do shows three, with the rest one press away.
     csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('martingale').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": csv.encode()}); g.click("#result1 [data-rfold=steps]")

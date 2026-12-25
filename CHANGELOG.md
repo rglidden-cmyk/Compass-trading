@@ -4,6 +4,16 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A front page with one picture and one button
+
+- **New:** a picture beside the headline shows the whole idea: 40 random strategies with no edge, where one still looks brilliant. It is marked SIMULATED and drawn by `scripts/home-fan.mjs`.
+- **Better:** "Choose a file" and "Paste numbers" are real buttons instead of links inside a sentence.
+- **Better:** a wider page with larger example charts, headings beside their lists, and colour kept for the verdicts.
+
+### Chart labels that fit
+
+- **Fixed:** very large percents beside the growth chart were cut off on phones. They are shortened, as in "+50M%".
+
 ### A plainer report
 
 - **Changed:** the report looks like the page around it: no boxes, ordinary headings, and fewer technical words up front.

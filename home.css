@@ -1206,13 +1206,50 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .plain .plain-in nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .plain .plain-in p { margin: 0; color: var(--muted); font-size: 1rem; }
 .one #main { padding: 0 var(--s5); font-size: 1.0625rem; line-height: 1.6; }
-.one #main > section { max-width: 720px; margin: 0 auto; padding-top: clamp(56px, 7vw, 80px); }
+.one .plain-in { max-width: calc(1040px + 2 * var(--s5)); }
+.one #main > section { max-width: 1040px; margin: 0 auto; padding-top: clamp(56px, 7vw, 80px); }
 .one #main > .one-hero { padding-top: clamp(32px, 7vw, 80px); }
 .one h1 { font-size: clamp(2.5rem, 7.2vw, 4rem); line-height: 1.04; font-weight: 500; letter-spacing: -.04em; text-wrap: balance; }
 .one #main > section > h2 { font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; margin-bottom: var(--s2); }
 .one #main > section > p { margin: 0; color: var(--text2); }
-.one #main > section > .one-sub { margin: var(--s4) 0 var(--s7); font-size: 1.25rem; line-height: 1.45; max-width: 34ch; }
-.one #drop1 { padding: clamp(36px, 6vw, 48px) var(--s5); gap: var(--s2); border-width: 2px; background: var(--bg2); }
+.one .one-sub { margin: var(--s4) 0 0; color: var(--text2); font-size: 1.25rem; line-height: 1.45; max-width: 34ch; text-wrap: pretty; }
+.one-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--s6); margin-bottom: var(--s6); }
+.fan { margin: 0; }
+.fan svg { display: block; width: 100%; height: clamp(200px, 22vw, 280px); overflow: visible; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%); }
+.fan path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.fan-rest { stroke: var(--text); stroke-width: 1; opacity: .27; }
+.fan-best { stroke: var(--blue); stroke-width: 2.5; }
+.fan figcaption { margin-top: var(--s3); color: var(--muted); font-size: var(--fs-base); line-height: 1.5; }
+@media (prefers-reduced-motion: no-preference) {
+body:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cubic-bezier(.3, 0, .2, 1) backwards; }
+@keyframes fanBest { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+}
+.one .drop-do { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); }
+.one .drop-do .btn { min-height: 48px; padding-inline: 20px; border-radius: 10px; font: 500 1rem/1 var(--sans); letter-spacing: 0; text-transform: none; }
+.one .drop-do .primary { border-color: #fff; background: #fff; color: #000; }
+.one .drop-do .primary:hover { background: #DADADA; border-color: #DADADA; }
+@media screen and (min-width: 53.75em) {
+.one #main > section:not(.one-hero) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: var(--s6); }
+.one #main > section:not(.one-hero) > h2 { grid-column: 1; }
+.one #main > section:not(.one-hero) > :not(h2) { grid-column: 2; }
+.one #main > section:not(.one-hero) > h2 { grid-row: 1 / span 20; }
+.one #main > section:not(.one-hero) > .one-list { margin-top: 0; }
+.one #main > section:not(.one-hero) > h2 + .rules { margin-top: -10px; }
+}
+@media (max-width: 53.7em) {
+.one-top { grid-template-columns: minmax(0, 1fr); gap: var(--s5); margin-bottom: var(--s5); }
+.fan svg { height: 120px; }
+}
+@media (max-width: 35em) {
+.one #main > .one-hero { padding-top: var(--s4); }
+.one-top { gap: var(--s4); margin-bottom: var(--s4); }
+.fan svg { height: 84px; }
+.fan figcaption { margin-top: var(--s2); }
+}
+.one #drop1 { padding: clamp(24px, 4vw, 36px) var(--s5); gap: var(--s3); border: 1px solid var(--line2); border-radius: 14px; background: var(--bg2); }
+.one #drop1.over { border-style: dashed; border-color: var(--text); }
+.one #drop1:is(:hover, .over) { box-shadow: none; }
+.one #main > section > .ex-lead .sim-stamp, .fan .sim-stamp { padding: 2px 7px; border: 1px solid var(--line2); background: none; color: var(--text2); }
 .one #drop1 p { margin: 0; font-size: 1.0625rem; }
 .one #drop1 .muted { font-size: var(--fs-base); }
 .one-more { margin-top: var(--s2); }
@@ -1248,7 +1285,7 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .one #result1 .growth .g-lbl { font: 400 11px var(--sans); letter-spacing: 0; text-transform: none; }
 .exs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s5); }
 .ex { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text2); font: inherit; font-size: var(--fs-base); line-height: 1.4; text-align: left; cursor: pointer; }
-.ex svg { display: block; width: 100%; height: 84px; margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); }
+.ex svg { display: block; width: 100%; height: 104px; margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); }
 .ex:hover svg { border-color: var(--blue); }
 .ex path { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .ex .bg { stroke: var(--line2); }
@@ -1259,7 +1296,7 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .one-list { margin: var(--s4) 0 0; }
 .one-list > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
 .one-list dt { color: var(--text); font-weight: 500; }
-.one-list dd { margin: 0; }
+.one-list dd { margin: 0; text-wrap: pretty; }
 @media (max-width: 35em) {
 .exs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s4); }
 .one-list > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }

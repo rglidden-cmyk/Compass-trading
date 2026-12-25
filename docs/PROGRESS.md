@@ -4,6 +4,13 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (front page, after studying YC companies)
+
+- The owner asked for the websites of ten years of YC companies, then for the closest ones to be studied and the site to look better.
+- YC's public directory lists 5,236 launched companies from 2017 to 2026. No description among them says it checks whether a backtest is real; most of the 15 closest help people make or run strategies.
+- 12 of those 15 homepages opened. The strong ones share one memorable picture, one solid button and a wide grid. Ours had none of the three, so it got them, without a new section.
+- Not copied: gradient headlines, logo strips, cream-and-serif looks, and performance claims.
+
 ## 2026-12-25 (plainer report): the owner said "go" after the three-part page
 
 - **Why did the report feel heavier than the page?** It kept the old dashboard's boxes, and treated an example like the visitor's
