@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A shorter page
+
+- **Changed:** the page is three parts instead of six: the tool with its four examples, what it checks, and one list of
+  questions. The examples sit right under the drop box, so a first try takes far less scrolling.
+- **Changed:** how to get your file, our own strategy's result, checking many traders and following a strategy are now
+  questions in that list. Nothing was removed; links to `#batch` and `#track` still open them.
+
 ### Trading costs are taken off, not added on
 
 - **Fixed:** in a trade log that lists fees or commission as positive amounts, as QuantConnect does, Compass added them to

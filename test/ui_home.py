@@ -35,6 +35,9 @@ with sync_playwright() as p:
         own = g.evaluate("[...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname)")
         assert set(own) <= {"/", "/privacy.html", "/terms.html"}, f"no way out to the older pages: {own}"
         assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
+        # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
+        shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")
+        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (1950 if w > 600 else 2400), f"the page should stay three short parts: {shape}"
         tops = g.evaluate("[...document.querySelectorAll('.ex')].map((e) => e.getBoundingClientRect().top - e.querySelector('svg').getBoundingClientRect().top)")
         assert max(tops) - min(tops) < 1, f"the examples line up: {tops}"
         assert g.evaluate(SIDE), f"sideways scroll at {w}"
