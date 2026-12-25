@@ -1616,6 +1616,41 @@ with sync_playwright() as p:
     assert lum < 140, f"the accent word in the page title is too pale for print (brightness {lum})"
     pc.close()
 
+    # The landing page's result cards take their words from the same place as Evidence, so they turn with the records.
+    import json as _json
+    def turned(route):
+        d = _json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "research", "holdouts.json")))
+        for r in d["runs"]:
+            if r["type"] == "backcast": r["results"]["portfolio"]["maxDD"] = 0.9
+            if r["type"] == "crosscheck": r["results"]["champion"]["verdict"] = "Promising"
+        route.fulfill(status=200, content_type="application/json", body=_json.dumps(d))
+    for change, want in ((None, ["Ahead, but short", "Smaller falls only", "Not proven", "None pass"]), (turned, ["Ahead, but short", "No smaller falls", "Some pass", "None pass"])):
+        wc = b.new_context(viewport={"width": 390, "height": 844}); wp = wc.new_page(); wp.on("pageerror", lambda e: errors.append(str(e)))
+        if change: wp.route("**/research/holdouts.json", change)
+        wp.goto(BASE + "/", wait_until="networkidle"); wait(wp, "window.__landingReady === true && !!document.querySelector('#cases .badge')")
+        got = wp.evaluate("[...document.querySelectorAll('#cases .badge, #bench .badge')].map((x) => x.textContent)")
+        assert got == want, f"the landing cards should say what the records say: {got}"
+        wc.close()
+    # On a phone the chart of famous rules and the four layers stay short, with every rule and layer still shown.
+    for w, tall_zoo, tall_how in ((390, 800, 1300), (320, 950, 1400)):
+        sc2 = b.new_context(viewport={"width": w, "height": 844}); sp2 = sc2.new_page(); sp2.on("pageerror", lambda e: errors.append(str(e)))
+        sp2.goto(BASE + "/", wait_until="networkidle"); wait(sp2, "window.__landingReady === true && document.querySelectorAll('#zoo li').length === 15")
+        sp2.evaluate("document.getElementById('howSec').scrollIntoView({ behavior: 'instant' })"); wait(sp2, "[...document.querySelectorAll('#layers .res')].every((x) => /pass|warn|fail/.test(x.className))", 30000); sp2.wait_for_timeout(900)
+        m = sp2.evaluate("""(() => { const h = (s) => Math.round(document.querySelector(s).getBoundingClientRect().height), box = (e) => e.getBoundingClientRect();
+          return { zoo: h('#zooFig'), how: h('#howSec'), wide: document.documentElement.scrollWidth - innerWidth,
+            names: [...document.querySelectorAll('#zoo .zn')].filter((n) => n.scrollWidth > n.clientWidth + 1).length,
+            gap: Math.round(box(document.querySelector('#layers li.c4')).top - Math.max(...[...document.querySelectorAll('.slab')].map((s) => box(s).bottom))) }; })()""")
+        assert m["zoo"] < tall_zoo and m["how"] < tall_how, f"the chart or the layers have grown tall again at {w}px: {m}"
+        assert m["wide"] <= 0 and m["names"] == 0 and m["gap"] >= 0, f"at {w}px something is cut off or the stack sits under the first layer: {m}"
+        sp2.locator("#zooFig").screenshot(path=f"{OUT}/landing_zoo_{w}.png")
+        sc2.close()
+    # Start-up runs in pieces, so the page can draw and answer while the rest is built: something urgent queued as the
+    # first piece finishes runs before the drawings further down exist.
+    yc = b.new_context(viewport={"width": 1440, "height": 900}); yp = yc.new_page()
+    yp.add_init_script("new MutationObserver((_, o) => { if (document.querySelector('.mx-eras-track > :nth-child(2)')) { o.disconnect(); scheduler.postTask(() => { window.__between = !document.querySelector('#dialSvg').childElementCount; }, { priority: 'user-blocking' }); } }).observe(document, { childList: true, subtree: true });")
+    yp.goto(BASE + "/", wait_until="networkidle"); wait(yp, "window.__landingReady === true")
+    assert yp.evaluate("window.__between === true && !!document.querySelector('#dialSvg').childElementCount"), "the landing page builds everything in one long task again"
+    yc.close()
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()
