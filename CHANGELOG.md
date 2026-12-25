@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### One page
+
+- **The site is now a single page.** One question, one place to drop a file, the verdict, four examples to try, what is checked,
+  and short answers. No tabs, no menu. Screening up to 200 strategies and forward tracking are on it, one press away.
+- **The report opens on the answer** at every width: verdict, reasons, what to do next, the chart and your trades. The long tables
+  are one press away, and a printed report still has everything.
+- **New, for trade logs:** "Your trades" says how much extra cost per trade would erase the profit, how few trades hold it, the
+  win rate needed to break even, and the losing streak to expect. Type your own cost to see what is left. It does not change the score.
+- The older pages (Overview, Strategies, Backtest, Evidence, Screening and the old landing page) are kept in the code and still
+  run locally. On the public site their addresses lead to the home page.
+
 ### Screening reads TradingView, MetaTrader and Excel files as they are
 
 - **Fixed:** a TradingView "List of trades" could not be checked at all: its trade numbers were taken for dates. Each trade now

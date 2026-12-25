@@ -57,21 +57,11 @@ since 3 December 2026, will settle it.
 
 <p align="center"><img src="docs/img/landing.png" alt="Landing page: 'Backtests that tell the truth.' over a night chart of depth contours and soundings" width="100%"></p>
 
-Six pages share one design system, one navigation bar and a <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette that
-searches pages, strategies, instruments, reports, chart layouts and docs. The look is pure black with hairline borders, one violet accent, self-hosted Geist and Geist Mono,
-a floating blurred navigation bar and white uppercase mono buttons. The landing page adds a cinematic layer: a night
-chart of depth contours and soundings lit by a drifting light, headings that surface word by word, a machined brushed-metal compass tile that turns as you scroll, a scrubbable
-"lucky pick" film, a pinned exploding four-layer stack, a hand-drawn logbook of how trading, money and payments changed (its people look toward your mouse), a typing terminal, live engine cards that run the real checks
-on simulated samples, count-up results from the published records and a research marquee. Across the app, charts draw
-themselves in once as you reach them, pages fade into each other, and decorative loops pause while they are off
-screen. Everything stops and stays readable with reduced motion (the OS setting or the site's own "Reduce motion"), and no page loads anything from a
-third-party host.
+**The public site is one page** ([index.html](index.html)): a question, a place to drop a file, the verdict, four examples, what is
+checked, and a few plain answers. Screening many strategies and forward tracking are on the same page, one press away.
 
-<p align="center"><img src="docs/img/eras.png" alt="How money moves: hand-drawn plates of people trading, from stamped coins to paper money, a deal under a buttonwood tree and a stock ticker" width="100%"></p>
-
-<table>
-<tr><td><img src="docs/img/chart.png" alt="The night chart: a course from your backtest past Overfit Reef, Look-ahead Shoals, Survivorship Bank and Lucky Isle to a verdict"></td><td><img src="docs/img/how.png" alt="How it works: an exploded stack of four layers with connector lines to their descriptions"></td></tr>
-</table>
+The research pages below came before it. On the public site their addresses lead home (`redirects` in
+[vercel.json](vercel.json)); run Compass on your own machine to use them, at `/classic.html`, `/lab.html` and so on.
 
 | Page | What it does |
 | --- | --- |
@@ -419,6 +409,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |
 | `quant.js`, `quant31.js`, `portfolio-trend.js` | The algorithm |
+| `trades.js` | What a trade log shows beyond daily returns: cost room, the few that matter, losing streaks |
 | `promotion.js` | The rule for when a challenger may replace the champion |
 | `strategies.js`, `league.js` | Backtester, textbook strategies, Quant League |
 | `scripts/` | Research, paper-record and data commands |

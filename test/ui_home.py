@@ -1,0 +1,78 @@
+"""The one-page site: everything on /, nothing else to find. A trade log gives a verdict and the trades' own figures,
+the examples run, links open the part they name, and the older pages' addresses lead home."""
+import datetime, json, os, random, sys, time
+from playwright.sync_api import sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
+OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def wait(page, expr, timeout=20000):
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        try:
+            if page.evaluate(expr): return
+        except Exception: pass
+        time.sleep(0.1)
+    raise AssertionError(f"timed out waiting for: {expr[:90]}")
+
+random.seed(4)
+day, rows = datetime.date(2021, 1, 4), []
+for _ in range(300):
+    day += datetime.timedelta(days=random.choice([2, 4, 7])); rows.append(f"{day},{random.gauss(18, 160):.2f}")
+LOG = "Close time,Profit\n" + "\n".join(rows)
+SIDE = "document.documentElement.scrollWidth <= innerWidth"
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for w, h in ((1440, 900), (1024, 768), (768, 1024), (390, 844), (320, 640)):
+        cx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce"); g = cx.new_page()
+        errors, posts = [], []
+        g.on("pageerror", lambda e: errors.append(str(e))); g.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        g.on("request", lambda r: r.method == "POST" and posts.append(r.url))
+        g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+        assert g.locator("h1").count() == 1 and g.locator("#top nav").count() == 0, "one page, no tabs"
+        own = g.evaluate("[...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname)")
+        assert set(own) <= {"/", "/privacy.html", "/terms.html"}, f"no way out to the older pages: {own}"
+        assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
+        tops = g.evaluate("[...document.querySelectorAll('.ex')].map((e) => e.getBoundingClientRect().top - e.querySelector('svg').getBoundingClientRect().top)")
+        assert max(tops) - min(tops) < 1, f"the examples line up: {tops}"
+        assert g.evaluate(SIDE), f"sideways scroll at {w}"
+
+        g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": LOG.encode()}])
+        g.wait_for_selector("#result1 .trades"); t = g.inner_text("#result1 .trades")
+        for want in ("Each trade kept", "erase the whole profit", "Losing streaks", "does not change the score"): assert want in t, f"{want}: {t}"
+        assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
+        assert g.evaluate("(() => { const box = document.querySelector('.trades').getBoundingClientRect(), t = document.querySelector('.trades table'); return t.getBoundingClientRect().right <= box.right && t.scrollWidth <= t.clientWidth + 1; })()"), f"the trades table is cut off at {w}"
+        g.click("#result1 [data-rfold=more]"); assert g.is_visible("#result1 .pairs")
+        g.fill("#tvCost", "1"); assert "Leaves " in g.inner_text(".tv-try output")
+        g.fill("#tvCost", "999"); assert "Erases the profit" in g.inner_text(".tv-try output")
+        assert g.evaluate(SIDE), f"the report scrolls sideways at {w}"
+        # A step about a field opens the details it sits in.
+        assert not g.is_visible("#mTrials"); g.click("#result1 .next [data-field=mTrials]")
+        assert g.is_visible("#mTrials") and g.evaluate("document.activeElement.id") == "mTrials"
+        assert g.evaluate(SIDE), f"the open form scrolls sideways at {w}"
+        assert not errors and not posts, (errors, posts)
+        g.screenshot(path=f"{OUT}/home_{w}.png", full_page=True); cx.close()
+
+    cx = b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce"); g = cx.new_page()
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    for name, ok in (("honest", ("Verified", "Promising")), ("overfit", ("Likely overfit", "Underperforms", "Unproven")), ("peek", ("Data problem",)), ("martingale", None)):
+        g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.click(f".ex[data-sample={name}]"); g.wait_for_selector("#result1 [data-verdict]")
+        v = g.inner_text("#result1 [data-verdict]"); print(name, v)
+        assert v not in ("Verified", "Promising") if ok is None else v in ok, f"{name}: {v}"
+    g.evaluate("document.querySelector('.ex[data-sample=honest]').click()"); g.locator("#result1 .next [data-act=register]").wait_for()
+    g.click("#result1 .next [data-act=register]"); wait(g, "document.querySelector('#track').open && !!document.querySelector('#trackList').innerText.trim()")
+    # Printing keeps the whole report and nothing else.
+    g.evaluate("document.body.classList.add('print-report')"); g.emulate_media(media="print")
+    assert g.is_visible("#result1 .pairs") and not g.is_visible("#batch") and not g.is_visible("#oneTitle"); g.emulate_media(media="screen")
+
+    g.goto(BASE + "/privacy.html"); g.goto(BASE + "/#batch", wait_until="networkidle"); wait(g, "document.querySelector('#batchBox').open")
+    g.click("#sampleBatch"); wait(g, "/pass your rules/.test(document.querySelector('#result2').innerText)", 60000); assert g.evaluate(SIDE)
+    for u in ("/privacy.html", "/terms.html", "/report.html"):
+        g.goto(BASE + u, wait_until="networkidle"); assert g.locator("#top nav").count() == 0 and g.is_visible("#top .brand"), f"{u} has the plain frame"
+    b.close()
+
+to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}
+for page in ("classic", "overview", "lab", "backtest", "evidence", "screen"): assert to_home.get(f"/{page}.html") == "/", f"{page} should lead home"
+print("ui_home ok")

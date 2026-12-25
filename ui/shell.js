@@ -118,6 +118,18 @@ function wireMenu(btn, nav) {
 
 // ---------- command palette ----------
 const extraCommands = [];
+// ---------- the one-page site ----------
+// Everything is on the home page, so its frame is a name at the top and a line at the bottom. The older research pages
+// keep the full frame above.
+function mountPlain() {
+  const gh = 'https://github.com/rglidden-cmyk/Compass-trading';
+  const top = $('#top'), foot = $('#foot');
+  document.body.classList.add('plain');
+  if (top) top.innerHTML = `<div class="plain-in"><a class="brand" href="/">${LOGO}<span>Compass</span></a><a href="${gh}">GitHub</a></div>`;
+  if (foot) foot.innerHTML = `<div class="plain-in"><p>Research only. Not investment advice.</p><nav aria-label="Footer"><a href="${gh}/issues">Ask us anything</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div>`;
+  keyboardScrollers(); chartEntrances(); pauseOffscreen(); tips();
+}
+
 /** Pages can add their own commands: { group, label, hint, run }. */
 export function addCommands(list) { extraCommands.push(...list); }
 
@@ -200,8 +212,9 @@ function wirePalette() {
 }
 
 /** Mount the shell. `active` is the page key from PAGES ('' for the landing page). */
-export function mountShell(active = '') {
+export function mountShell(active = '', { full = !!active } = {}) {
   applySettings(settings());
+  if (!full) return mountPlain();
   const top = $('#top'); if (top) top.innerHTML = header(active);
   const foot = $('#foot'); if (foot) foot.innerHTML = footer();
   const menu = $('#menuBtn'), nav = $('#nav');
