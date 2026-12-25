@@ -1219,15 +1219,20 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .fan path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .fan-rest { stroke: var(--text); stroke-width: 1; opacity: .27; }
 .fan-best { stroke: var(--blue); stroke-width: 2.5; }
-.fan figcaption { margin-top: var(--s3); color: var(--muted); font-size: var(--fs-base); line-height: 1.5; }
+.fan figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); margin-top: var(--s2); color: var(--muted); font-size: var(--fs-base); line-height: 1.5; }
 @media (prefers-reduced-motion: no-preference) {
-body:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cubic-bezier(.3, 0, .2, 1) backwards; }
+html:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cubic-bezier(.3, 0, .2, 1) backwards; }
 @keyframes fanBest { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 }
+.fan .link { margin-left: auto; min-height: 44px; padding: 0; color: var(--text); font-size: var(--fs-base); }
+.one .btn { border-radius: 10px; font-family: var(--sans); letter-spacing: 0; text-transform: none; }
+.one .btn.primary { border-color: #fff; background: #fff; color: #000; }
+.one .btn.primary:hover { border-color: #DADADA; background: #DADADA; }
+.one .sim-stamp { padding: 2px 7px; border: 1px solid var(--line2); background: none; color: var(--text2); }
+.one #drop2 { border: 1px solid var(--line2); border-radius: 14px; background: var(--bg2); }
+.one #drop2.over { border-style: dashed; border-color: var(--text); }
 .one .drop-do { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); }
 .one .drop-do .btn { min-height: 48px; padding-inline: 20px; border-radius: 10px; font: 500 1rem/1 var(--sans); letter-spacing: 0; text-transform: none; }
-.one .drop-do .primary { border-color: #fff; background: #fff; color: #000; }
-.one .drop-do .primary:hover { background: #DADADA; border-color: #DADADA; }
 @media screen and (min-width: 53.75em) {
 .one #main > section:not(.one-hero) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: var(--s6); }
 .one #main > section:not(.one-hero) > h2 { grid-column: 1; }
@@ -1239,7 +1244,7 @@ body:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cu
 }
 @media (max-width: 53.7em) {
 .one-top { grid-template-columns: minmax(0, 1fr); gap: var(--s5); margin-bottom: var(--s5); }
-.fan svg { height: 120px; }
+.fan svg { height: 104px; }
 }
 @media (max-width: 35em) {
 .one #main > .one-hero { padding-top: var(--s4); }
@@ -1250,7 +1255,6 @@ body:not(.calm) .fan-best { stroke-dasharray: 1; animation: fanBest 1.6s .25s cu
 .one #drop1 { padding: clamp(24px, 4vw, 36px) var(--s5); gap: var(--s3); border: 1px solid var(--line2); border-radius: 14px; background: var(--bg2); }
 .one #drop1.over { border-style: dashed; border-color: var(--text); }
 .one #drop1:is(:hover, .over) { box-shadow: none; }
-.one #main > section > .ex-lead .sim-stamp, .fan .sim-stamp { padding: 2px 7px; border: 1px solid var(--line2); background: none; color: var(--text2); }
 .one #drop1 p { margin: 0; font-size: 1.0625rem; }
 .one #drop1 .muted { font-size: var(--fs-base); }
 .one-more { margin-top: var(--s2); }
