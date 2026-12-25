@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (07:25 checkpoint): reasons in plain words
+
+- **How it was found:** print every sentence of the report for 13 kinds of file and read them. Worth repeating after any copy
+  change. **Why did a wrong sentence survive?** The verdicts were tested, the words were not, and the reasons were borrowed
+  from Strategy Lab, which always has a benchmark. Screening now has its own `whyText` in `verify.js`.
+- **Any change to `whyText` or `nextSteps` must be made in `clients/python/compass_verify/core.py` too**; its test compares them.
+- **Looked at:** UK statistics guidance, from search summaries: do not show an interval without saying in plain English what it means.
+- **For the owner, not changed:** the score can be high beside a bad verdict (the hidden-cliff sample is 80 and
+  "Underperforming"), because it does not count the gap to the benchmark. Capping it would change published scores.
+
 ## 2026-12-25 (06:25 checkpoint): the report opens on the answer
 
 - **Why did a minimal page still feel long?** The page was cut to one question, but the answer was not: a trade log gave ten
