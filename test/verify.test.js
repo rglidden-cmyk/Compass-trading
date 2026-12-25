@@ -371,6 +371,8 @@ test('a few deleted worst days are seen in the calendar and in the losses that s
   assert.equal(rep.verdict.key, 'data'); assert.equal(rowFlag(rep), 'critical');
   assert.match(rep.flags.find((f) => f.id === 'missing-rows').text, /losses stop short/);
   assert.equal(rowFlag(verify({ dates: D, returns: r })), undefined, 'the whole record');
+  // In between it only warns: an honest stop-loss where holidays move looks the same.
+  const some = verify(without(D, r, 0.036)); assert.equal(rowFlag(some), 'warning'); assert.notEqual(some.verdict.key, 'data');
   // Neither sign is enough alone: rows missing at random, or a hard stop-loss with every row present.
   assert.equal(rowFlag(verify({ dates: D.filter((_, i) => i % 19 !== 3), returns: r.filter((_, i) => i % 19 !== 3) })), undefined);
   const stopped = r.map((x) => Math.max(x, -0.015));

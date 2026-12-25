@@ -143,7 +143,7 @@ export function missingPeriods(dates, name) {
     let expected = 0;
     for (let t = day[0]; t <= day.at(-1); t++) if (weekday(t) >= 1 && weekday(t) <= 5) expected++;
     missing = expected - day.filter((t) => weekday(t) >= 1 && weekday(t) <= 5).length;
-    return { missing, share: missing / (expected || 1), unusual: unusualAbsences(day) / (expected || 1), years: (day.at(-1) - day[0]) / 365.25 };
+    return { missing, share: missing / (expected || 1), unusual: unusualAbsences(day) / (expected || 1) };
   }
   const month = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
   for (let i = 1; i < dates.length; i++) {
@@ -275,7 +275,11 @@ export function dataFlags(dates, r, opts = {}) {
   if (lost > 0) {
     const share = lost / (dates.length + lost);
     if (daily && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
-    else if (daily && absent.unusual > (absent.years >= 2 ? 0.03 : 0.045) && lossFloor(r)) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short in a way real results rarely do. Losing days may have been removed. Include every trading day, with 0 for a day with no change.` });
+    // Between 3% and 5% it could still be honest (a stop-loss, on a market whose holidays move), so that only warns.
+    else if (daily && absent.unusual > 0.03 && lossFloor(r)) {
+      const sure = absent.unusual > 0.05;
+      flags.push({ id: 'missing-rows', level: sure ? 'critical' : 'warning', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short${sure ? ' in a way real results rarely do. Losing days may have been removed.' : '. A stop-loss and moving holidays can explain that; so can losing days left out.'} Include every trading day, with 0 for a day with no change.` });
+    }
     else if (!daily) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${per.name.replace('ly', '')}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${per.name.replace('ly', '')}, with 0 when nothing changed.` });
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.

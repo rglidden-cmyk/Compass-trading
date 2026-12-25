@@ -115,7 +115,7 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         d = pd.bdate_range("2012-01-02", periods=1300)
         d = d[~(((d.month == 7) & (d.day == 4)) | ((d.month == 12) & (d.day == 25)) | ((d.month == 11) & (d.weekday == 3) & (d.day > 21) & (d.day < 29)))]
         r = 0.01 * g.standard_normal(len(d))
-        keep = r > np.quantile(r, [0, 0.02, 0.05, 0.08][k])
+        keep = r > np.quantile(r, [0, 0.036, 0.055, 0.08][k])
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.01 * g.standard_normal(len(d))[keep], index=d[keep]), 1))
     for k in range(8): # months that are nearly all gains, around the 80% and 90% limits
         g = np.random.default_rng(400 + k)

@@ -33,8 +33,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    - Rows deleted outright are counted from the calendar. Weekly and monthly data have no holidays, so every gap counts.
      Daily data has holidays, so two things can tell:
      - more than 10% of Monday-to-Friday days have no row; or
-     - more than 3% have no row and are **not explained by holidays** (4.5% for records under two years) **and the
-       losses stop short**. Explained means a closure of three or more weekdays in a row, or a date (or weekday of the
+     - more than 5% have no row and are **not explained by holidays, and the losses stop short**. From 3% to 5% this is
+       only a warning, because an honest stop-loss on a market with moving holidays can look the same. Explained means a closure of three or more weekdays in a row, or a date (or weekday of the
        month, such as the second Monday) that is also absent in at least 60% of the other years. Losses stop short when
        the worst period reaches under 1.5 times as far below the middle period as the 1-in-20 bad one, while the best
        gain reaches further on its side (needs 400 active periods; a stop-loss that fills at one exact level is not
@@ -80,13 +80,13 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
   Each one that flags fewer honest records also catches fewer lucky picks. Requiring the earlier Sharpe to be clearly
   above zero for its length does better on average (7.6% honest and 51% caught, against 8.9% and 47%), but only by
   moving catches from 3-year records to 7-year ones, so the rule is unchanged.
-- **Deleted days:** noise with its worst days deleted, checked with a declared holdout (5 and 7 years, 60 to 80 each):
-  with 5% deleted it read "Verified" 86–92% of the time under the 10% rule alone, and 0% with the rule above. From about
-  3% deleted it is caught; **deleting fewer than about 3% of days is not detected**, and it can still read "Verified"
-  about 1 time in 4. Records under two years, or with fewer than 400 active days, are caught less often.
-- **The cost of that rule:** honest simulated records (normal, fat-tailed, exact stop-loss and option-like, eight
-  calendars, 300 each) were flagged once in 36,000. The exception: a stop-loss that fills with slippage, on a market
-  whose single-day holidays move from year to year (an India-like calendar), was flagged in up to 65% of 3-year records.
+- **Deleted days:** simulated noise with its worst days deleted (US-like calendar, 150 records per case). With 5% deleted,
+  97% are a data problem at 3, 5 and 8 years; with 6%, 99% or more. With 4% deleted only 10–71% are, and most of the rest
+  get the warning. **Deleting fewer than about 3% of days is not detected.** Records with fewer than 400 active days are not
+  checked for losses that stop short.
+- **Why 5% and not lower:** an honest stop-loss that fills with slippage, on a simulated calendar with 11 holidays a year
+  that move, was called a data problem in 100% of records at a 3% limit, 65–85% at 4%, 15–41% at 4.5% and 0–1% at 5%. Those
+  records get the warning instead. On a US-like calendar none was flagged at any of these limits.
 
 ## The Python client
 `clients/python` applies the same flags, score, verdict order and next steps, with the same seeded bootstrap. It does not

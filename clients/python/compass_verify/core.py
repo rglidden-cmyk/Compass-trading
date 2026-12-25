@@ -282,9 +282,11 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
             if share > 0.1: add("missing-rows", "critical", f"{lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.")
             else:
                 expected = absent + sum(1 for d in dates if d.weekday() < 5)
-                two_years = (dates[-1].toordinal() - dates[0].toordinal()) / 365.25 >= 2
-                if _unusual_absences(dates) / expected > (0.03 if two_years else 0.045) and _loss_floor(r):
-                    add("missing-rows", "critical", f"{lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short in a way real results rarely do. Losing days may have been removed. Include every trading day, with 0 for a day with no change.")
+                unusual = _unusual_absences(dates) / expected
+                if unusual > 0.03 and _loss_floor(r):
+                    sure = unusual > 0.05
+                    why = " in a way real results rarely do. Losing days may have been removed." if sure else ". A stop-loss and moving holidays can explain that; so can losing days left out."
+                    add("missing-rows", "critical" if sure else "warning", f"{lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short{why} Include every trading day, with 0 for a day with no change.")
         else:
             add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}, with 0 when nothing changed.")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
