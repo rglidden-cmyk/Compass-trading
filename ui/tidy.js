@@ -16,10 +16,10 @@ function split(line, delim) {
 }
 const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?=$|[\sT])/;
 /** How a column writes its dates: whether 03/04 is 3 April is decided by the whole column, not cell by cell. */
-function dateReader(cells) {
+function dateReader(cells, likelyDayFirst = false) {
   const parts = cells.map((c) => c.match(NUMERIC_DATE)).filter(Boolean);
   // With no day above 12 to go by: dots mean day first (as in Germany); slashes and dashes are read month first.
-  const dayFirst = parts.some((m) => +m[1] > 12) || (!parts.some((m) => +m[3] > 12) && parts.length > 0 && parts.every((m) => m[2] === '.'));
+  const dayFirst = parts.some((m) => +m[1] > 12) || (!parts.some((m) => +m[3] > 12) && parts.length > 0 && (likelyDayFirst || parts.every((m) => m[2] === '.')));
   const unsure = parts.length > 0 && !parts.some((m) => +m[1] > 12 || +m[3] > 12);
   const read = (c) => {
     let m = c.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return iso(m[1], +m[2], +m[3]);
@@ -113,7 +113,54 @@ function deals(rows) {
   if (later) notes.push(`${later} later payment${later === 1 ? '' : 's'} in or out of the account ${later === 1 ? 'is' : 'are'} not counted as profit.`);
   return { csv: asTrades(closed), notes, account: paid > 0 ? paid : null };
 }
-const platformTrades = (rows) => tradingView(rows) || deals(rows);
+/**
+ * Interactive Brokers' activity statement: many tables in one file, each row starting with its table's name. One row for
+ * each order filled; one that only opens a position holds no realized profit and is not a closed trade. Its realized
+ * profit is already after commission. Also read when only the trades table is given.
+ */
+function ibkr(rows) {
+  const isHead = (r) => r.some((c) => /^date\/time$/i.test(c)) && r.some((c) => /^realized p\/l$/i.test(c)), at = rows.findIndex(isHead);
+  if (at < 0) return null;
+  const whole = /^trades$/i.test(rows[at][0]) && /^header$/i.test(rows[at][1] ?? ''), closed = [], found = [], currencies = new Set(); let h = null, skipped = 0;
+  for (const r of rows.slice(at)) {
+    if (whole ? /^trades$/i.test(r[0]) && /^header$/i.test(r[1] ?? '') : isHead(r)) { h = isHead(r) ? r : null; continue; }
+    if (whole && !(/^trades$/i.test(r[0]) && /^data$/i.test(r[1] ?? '') && /^(order|trade)$/i.test(r[2] ?? ''))) continue; // totals and other tables
+    if (h) found.push([h, r]); else skipped++;
+  }
+  const get = (hd, r, re) => r[hd.findIndex((c) => re.test(c))] ?? '';
+  const d = dateReader(found.map(([hd, r]) => get(hd, r, /^date\/time$/i)));
+  for (const [hd, r] of found) {
+    const when = get(hd, r, /^date\/time$/i), pnl = get(hd, r, /^realized p\/l$/i), day = d.read(when), p = money(pnl), code = get(hd, r, /^code$/i).split(/[;\s]+/);
+    if (!day && !whole) continue; // totals
+    if (!day || !Number.isFinite(p)) { if (BLANK.test(pnl.trim())) continue; return { error: { what: `A trade has a date or a profit that can’t be read (“${when}”, “${pnl}”).`, how: 'Download the statement again as CSV, in English.' } }; }
+    if (p === 0 && !code.includes('C')) continue;
+    closed.push([day, p]); const cur = get(hd, r, /^currency$/i); if (cur) currencies.add(cur);
+  }
+  if (currencies.size > 1) return { error: { what: `These trades are in several currencies (${[...currencies].join(', ')}), so their profits can’t be added up.`, how: 'Keep the trades of one currency, then try again.' } };
+  if (closed.length < 2) return { error: { what: 'This Interactive Brokers statement has fewer than two closed trades.', how: 'Choose a longer period, then download the statement again.' } };
+  const notes = [`Read as Interactive Brokers’ list of trades: ${n0(closed.length)} closing orders, from “Realized P/L”, which is already after commission.`];
+  if (skipped) notes.push(`${n0(skipped)} currency conversion${skipped === 1 ? ' has' : 's have'} no realized profit and ${skipped === 1 ? 'was' : 'were'} left out.`);
+  if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.'); else if (d.unsure) notes.push('Dates like 03/04 were read with the month first.');
+  return { csv: asTrades(closed), notes, account: null };
+}
+
+/** Tradovate's performance report: when each trade was bought and sold. The later of the two is when it closed. */
+function tradovate(rows) {
+  const h = rows[0] ?? [], col = (re) => h.findIndex((c) => re.test(c)), b = col(/^bought\s*timestamp$/i), s = col(/^sold\s*timestamp$/i), pnl = col(/^(pnl|p&l|p\/l)$/i);
+  if (b < 0 || s < 0 || pnl < 0) return null;
+  const body = rows.slice(1), d = dateReader(body.flatMap((r) => [r[b] ?? '', r[s] ?? ''])), closed = [];
+  for (const r of body) {
+    const days = [d.read(r[b] ?? ''), d.read(r[s] ?? '')], p = money(r[pnl]);
+    if (!days[0] && !days[1] && BLANK.test((r[pnl] ?? '').trim())) continue;
+    if (!days[0] || !days[1] || !Number.isFinite(p)) return { error: { what: `A trade has a date or a profit that can’t be read (“${r[b]}”, “${r[s]}”, “${r[pnl]}”).`, how: 'Export the performance report again as CSV.' } };
+    closed.push([days[0] > days[1] ? days[0] : days[1], p]);
+  }
+  if (closed.length < 2) return { error: { what: 'This Tradovate report has fewer than two closed trades.', how: 'Choose a longer period, then export it again.' } };
+  const notes = [`Read as Tradovate’s performance report: ${n0(closed.length)} closed trades, each on the day it closed. The report lists no fees, so none were taken off and the real result is lower.`];
+  if (d.dayFirst) notes.push('Dates were read with the day first.'); else if (d.unsure) notes.push('Dates like 03/04 were read with the month first.');
+  return { csv: asTrades(closed), notes, account: null };
+}
+const platformTrades = (rows) => tradingView(rows) || deals(rows) || ibkr(rows) || tradovate(rows);
 
 /**
  * Rows from a workbook's sheets or a report saved as a web page: { text, notes, account }, { error }, or null when nothing in
@@ -206,13 +253,20 @@ export function tidy(text, { percent = false } = {}) {
   const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
-    const [head, ...body] = rows; let turned = false;
+    const [head, ...body] = rows, commas = []; let turned = false;
+    // A file saved with decimal commas ("95,90 $") comes from a place that also writes the day first.
+    if (!text.split(/\r?\n/, 1)[0].includes(',')) head.forEach((name, j) => {
+      const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber || !c.decimal) return;
+      body.forEach((r, i) => { if (j < r.length) r[j] = c.plain[i]; }); commas.push(`“${name}”`);
+    });
+    if (commas.length) notes.push(`${commas.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${commas.length === 1 ? 'uses' : 'use'} decimal commas.`);
     head.forEach((_, j) => {
-      const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells);
+      const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0);
       if (!d.numeric || !d.dayFirst) return;
       body.forEach((r) => { const to = d.read(r[j] ?? ''); if (to) r[j] = r[j].replace(NUMERIC_DATE, to); }); turned = true;
     });
-    return turned ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes: ['Dates were read with the day first.'] } : { csv: text, notes };
+    if (turned) notes.push('Dates were read with the day first.');
+    return turned || commas.length ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes } : { csv: text, notes };
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
   const first = dateReader(rows.map((r) => r[0]));

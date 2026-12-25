@@ -183,3 +183,34 @@ test('percents with nothing to say so are offered, never assumed, and only where
   assert.equal(asPercents(got.csv), null, 'already marked');
   assert.equal(asPercents(csv((x) => x / 10), false), null, 'months can move by several percent');
 });
+
+const IB = `Statement,Header,Field Name,Field Value
+Statement,Data,BrokerName,Interactive Brokers
+Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code
+Trades,Data,Order,Stocks,USD,SPY,"2024-01-02, 10:00:00",10,470,471,-4700,-1,4701,0,10,O
+Trades,Data,Order,Stocks,USD,SPY,"2024-01-03, 10:00:00",-10,471,471,4710,-1,-4701,8,0,C;P
+Trades,Data,Order,Stocks,USD,SPY,"2024-01-04, 10:00:00",-10,471,471,4710,-1,-4709,0,0,C
+Trades,Data,Order,Stocks,USD,SPY,"2024-01-05, 10:00:00","-1,000",469,469,"469,000",-1,"-470,200","-1,201",0,C
+Trades,SubTotal,,Stocks,USD,SPY,,0,,,0,-4,0,-1193,10,
+Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,,Proceeds,Comm in USD,,,MTM in USD,Code
+Trades,Data,Order,Forex,USD,EUR.USD,"2024-01-05, 11:00:00",100,1.1,,-110,-2,,,0,`;
+test('Interactive Brokers: only closing orders count, totals and commission are not counted twice', () => {
+  const t = tidy(IB);
+  assert.equal(t.csv, 'Close time,Profit\n2024-01-03,8\n2024-01-04,0\n2024-01-05,-1201');
+  assert.match(t.notes.join(' '), /already after commission/); assert.match(t.notes.join(' '), /1 currency conversion/);
+  assert.match(tidy(IB.replace('USD,SPY,"2024-01-05', 'EUR,SPY,"2024-01-05')).error.what, /several currencies \(USD, EUR\)/);
+  // The trades alone used to be read as daily returns, with the number of shares as the strategy.
+  const only = tidy('Date/Time,Symbol,Quantity,Realized P/L,Comm/Fee\n"2024-01-03, 10:00:00",SPY,-10,10,-1\n"2024-01-05, 10:00:00",SPY,-10,-10,-1');
+  assert.equal(only.csv, 'Close time,Profit\n2024-01-03,10\n2024-01-05,-10');
+});
+
+test('Tradovate: a trade closes at the later of bought and sold, and the missing fees are said', () => {
+  const t = tidy('symbol,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration\nMESH4,4700,4701,$5.00,01/02/2024 09:31:00,01/03/2024 09:35:00,1d\nMESH4,4699,4700,"$(1,005.00)",01/16/2024 09:31:00,01/15/2024 09:35:00,1d');
+  assert.equal(t.csv, 'Close time,Profit\n2024-01-03,5\n2024-01-16,-1005'); assert.match(t.notes[0], /no fees/);
+});
+
+test('trade logs with decimal commas: "1.095,90 $" is money, and such a file puts the day first', () => {
+  const t = tidy('Trade number;Exit time;Profit;Commission\n1;02/01/2024 09:45:00;1.095,90 $;4,10 $\n2;03/01/2024 09:45:00;-104,10 $;4,10 $');
+  assert.deepEqual(t.csv.split('\n').slice(1), ['1,2024-01-02 09:45:00,1095.90,4.10', '2,2024-01-03 09:45:00,-104.10,4.10']);
+  assert.match(t.notes.join(' '), /“Profit” and “Commission” use decimal commas/);
+});

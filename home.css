@@ -570,6 +570,7 @@ body.mx .nav a:nth-child(n) { display: flex; }
 .plate::before { content: ""; position: absolute; top: -9px; left: 50%; width: 54px; height: 18px; margin-left: -27px; background: rgba(232,119,79,.55); transform: rotate(calc(var(--r, 0deg) * -3)); }
 .plate svg { display: block; width: 100%; height: auto; border-bottom: 1px dashed rgba(29,26,22,.35); margin-bottom: 12px; overflow: visible; }
 .plate h3 { margin: 12px 0 0; font-size: 1.1875rem; font-weight: 600; letter-spacing: -.015em; color: var(--inkc); }
+.plate .person .hd { transition: transform .25s ease-out; }
 .plate .lucky { stroke-dasharray: 160; stroke-dashoffset: 0; }
 .plate:hover .lucky, .plate.play .lucky { animation: eraDraw 1.4s ease-out 1; }
 @keyframes eraDraw { from { stroke-dashoffset: 160; } }

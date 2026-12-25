@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (20:25 checkpoint): broker files
+
+- **Why were broker files refused or misread?** The reader knew two platforms' layouts and guessed at the rest from the first
+  line. A broker's statement is many tables in one file. `ibkr` and `tradovate` in `ui/tidy.js` now know those layouts.
+- **Looked at:** IBKR's statement notes (commission is inside basis and proceeds, so inside realized profit) and Tradovate export
+  guides (no commissions in the CSV), from search summaries. **Column names are from memory, not from a genuine export**, so a
+  real file from each is still the most useful thing the owner or a user could send.
+- **Left:** the API reads text without `ui/tidy.js`, so it does not know these layouts and still takes such a list as returns.
+
 ## 2026-12-25 (three parts): the owner asked again for only what a YC startup page needs
 
 - **Why ask twice?** The page was one tab but had six headed sections and 2,531px of scrolling at 1440px wide. It is now three
