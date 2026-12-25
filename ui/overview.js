@@ -2,7 +2,7 @@
 // published research records; any metric without enough observations says so instead of showing a number.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, price, records, marketStatus, getJSON, bars } from './fmt.js';
-import { paperLagNotice } from './render.js';
+import { paperLagNotice, foldBtn, wireFolds } from './render.js';
 import { marker, texts, rollAll } from './motion.js';
 import { healthCheck } from '../health.js';
 import { whereItStands } from './standing.js';
@@ -10,8 +10,13 @@ import { TESTS, answers } from './answers.js';
 
 mountShell('overview');
 // Lay the metric tiles out before the records arrive, so the grid already has its final shape and nothing below it jumps.
+// On a phone four of the eight show and the rest wait behind the button under them (the same four before and after loading).
+const LATER = ['Annualised return', 'Sortino ratio', 'Annualised volatility', 'Calmar ratio'];
+const open = () => ($('#perfSec .ev-fold').getAttribute('aria-expanded') === 'true' ? ' shown' : '');
+const later = (l) => (LATER.includes(l) ? ' data-f="figures"' : '');
+wireFolds($('#main'));
 $('#perf').innerHTML = ['Cumulative return', 'Annualised return', 'Sharpe ratio', 'Sortino ratio', 'Maximum drawdown', 'Annualised volatility', 'Calmar ratio', 'Current exposure']
-  .map((l) => `<div class="metric is-loading" aria-hidden="true"><div class="m-l">${l}</div><div class="m-v na">&nbsp;</div><i class="m-meter"><b style="width:0"></b></i><div class="m-s">&nbsp;</div></div>`).join('');
+  .map((l) => `<div class="metric is-loading" aria-hidden="true"${later(l)}><div class="m-l">${l}</div><div class="m-v na">&nbsp;</div><i class="m-meter"><b style="width:0"></b></i><div class="m-s">&nbsp;</div></div>`).join('');
 // Never leave the lower cards hidden: show them after 4s even if the records fail to load (the stylesheet does the same).
 setTimeout(() => $('#main').classList.remove('waiting'), 4000);
 const [rec, ms] = await Promise.all([records(), marketStatus()]);
@@ -75,7 +80,7 @@ function perf(key) {
   const a = stats(sliceBy(champ, key).map((x) => x.r)), b = stats(sliceBy(bench, key).map((x) => x.r));
   const cell = (k, label, fmt, tip, ctx) => {
     const need = MIN[k], have = a.n || 0, ok = have >= need && a[k] != null;
-    return `<div class="metric"><div class="m-l">${label} <button type="button" class="i-tip" data-tip="${esc(tip)}" aria-label="${esc(`i: how ${label.toLowerCase()} is calculated. ${tip}`)}">i</button></div>
+    return `<div class="metric${open()}"${later(label)}><div class="m-l">${label} <button type="button" class="i-tip" data-tip="${esc(tip)}" aria-label="${esc(`i: how ${label.toLowerCase()} is calculated. ${tip}`)}">i</button></div>
       ${ok ? `<div class="m-v">${fmt(a[k])}</div>` : `<div class="m-v na">Needs ${need} day${need === 1 ? '' : 's'}</div><i class="m-meter" aria-hidden="true"><b style="width:${Math.min(100, (have / need) * 100).toFixed(1)}%"></b></i>`}
       <div class="m-s">${ok ? `60/40 <b>${b.n >= need && b[k] != null ? fmt(b[k]) : '—'}</b>` : `${have} of ${need} booked`}${ctx ? ` · ${ctx}` : ''}</div></div>`;
   };
@@ -121,6 +126,7 @@ async function riskContrib(w) {
   const out = {}; ids.forEach((k, i) => { out[k] = { rc: (wv[i] * Sw[i]) / sp, share: (wv[i] * Sw[i]) / (sp * sp), ret: X[i].slice(-21).reduce((a, b) => (1 + a) * (1 + b) - 1, 0) }; });
   return (riskCache = { by: out, vol: sp, days: days.length });
 }
+const TOP = 5; // funds listed on a phone before the button; cash always is
 function allocation() {
   const last = E.at(-1), w = last?.books?.champion?.weights;
   if (!w) { $('#alloc').innerHTML = '<div class="unavail"><strong>No allocation published</strong></div>'; return; }
@@ -132,7 +138,7 @@ function allocation() {
   const arc = (a, b) => { const lg = b - a > Math.PI ? 1 : 0, p = (ang, rad) => `${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`; return `M${p(a, R)} A${R} ${R} 0 ${lg} 1 ${p(b, R)} L${p(b, r)} A${r} ${r} 0 ${lg} 0 ${p(a, r)} Z`; };
   const paths = all.map((s, i) => { const a1 = a0 + s.v * Math.PI * 2 * 0.999; const d = arc(a0, a1); a0 = a1 + s.v * Math.PI * 2 * 0.001; return `<path class="ch-seg" style="--i:${i}" d="${d}" fill="${s.color}" data-k="${esc(s.k)}" tabindex="0" role="button" aria-label="${esc(s.k)} ${pct(s.v, 1)}"><title>${esc(s.k)} ${pct(s.v, 1)}</title></path>`; }).join('');
   $('#alloc').innerHTML = `<svg viewBox="0 0 180 180" role="group" aria-label="Champion allocation" data-anim>${paths}<text x="90" y="86" text-anchor="middle" font-size="18" fill="var(--text)" font-family="var(--mono)">${pct(1 - cash, 0)}</text><text x="90" y="105" text-anchor="middle" font-size="11" fill="var(--muted)">invested</text></svg>
-    <div class="tablewrap alloc-rows"><table class="cardtable"><thead><tr><th scope="col">Asset</th><th scope="col">Class</th><th class="n" scope="col">Weight</th></tr></thead><tbody>${all.map((s) => `<tr data-k="${esc(s.k)}" tabindex="0"><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${s.color};margin-right:8px"></i>${esc(s.k)}</td><td class="muted">${esc(s.k === 'Cash' ? 'Uninvested' : ASSET_CLASS[s.k] || '—')}${SECTOR[s.k] && SECTOR[s.k] !== ASSET_CLASS[s.k] ? ` · ${SECTOR[s.k]}` : ''}</td><td class="n">${pct(s.v, 1)}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="tablewrap alloc-rows" data-fbox><table class="cardtable"><thead><tr><th scope="col">Asset</th><th scope="col">Class</th><th class="n" scope="col">Weight</th></tr></thead><tbody>${all.map((s, i) => `<tr data-k="${esc(s.k)}" tabindex="0"${i >= TOP && s.k !== 'Cash' ? ' data-f="holdings"' : ''}><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${s.color};margin-right:8px"></i>${esc(s.k)}</td><td class="muted">${esc(s.k === 'Cash' ? 'Uninvested' : ASSET_CLASS[s.k] || '—')}${SECTOR[s.k] && SECTOR[s.k] !== ASSET_CLASS[s.k] ? ` · ${SECTOR[s.k]}` : ''}</td><td class="n">${pct(s.v, 1)}</td></tr>`).join('')}</tbody></table>${items.length > TOP ? foldBtn('holdings', `Show all ${items.length} funds held`, 'Show the largest only') : ''}</div>`;
   const pick = async (k) => {
     $$('#alloc tr[data-k]').forEach((t) => t.classList.toggle('sel', t.dataset.k === k));
     const v = k === 'Cash' ? cash : w[k];

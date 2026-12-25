@@ -8,7 +8,7 @@ export const CHAMPION_FROZEN = '2026-12-03';
 
 export const STRATEGIES = [
   {
-    id: 'champion', name: 'Champion', role: 'champion', short: 'Frozen holdout configuration',
+    id: 'champion', name: 'Champion', role: 'champion', short: 'The rules in use',
     cite: 'Moskowitz, Ooi & Pedersen 2012; Hurst, Ooi & Pedersen 2017; Schäfer & Strimmer 2005; Moreira & Muir 2017',
     description: 'A diversified trend-following portfolio across 25 ETFs. Ten trend rules at several speeds vote on each asset; each asset is sized to the same risk, correlated assets share a budget, and an overlay holds the whole book to a 10% volatility target.',
     signal: 'Four EWMA crossovers (8/32, 16/64, 32/128, 64/256), three breakouts (20, 80, 160 days), two momentum rules (126, 252 days) and a 5-day reversal. Each forecast is scaled to an average absolute value of 10 and capped at ±20.',
@@ -158,7 +158,7 @@ export const STRATEGIES = [
   {
     id: 'equal-partial', name: 'Equal rules, half-way trading', role: 'challenger', short: 'Both turnover fixes together',
     cite: 'DeMiguel, Garlappi & Uppal 2009; Gârleanu & Pedersen 2013; experiment A-006',
-    description: 'The champion with both of the changes above: the same share for each of its ten rules in every fund, and half of the gap to each new target traded at each rebalance. They work on different layers, the signal inside each fund and the trading of the whole book, so they were tested together. On 28 years of training-era data, averaged over all 21 rebalance calendars, the Sharpe ratio was 0.63, against 0.60 for equal rule weights alone, 0.57 for half-way trading alone and 0.53 for the champion. It traded half as much as the champion, and its worst drop was 15.4% against 17.6%. This is the third look at the same years, so it is a reason to watch the book on unseen days, not evidence that it is better.',
+    description: 'The champion with two changes at once, each also tried on its own: the same share for each of its ten rules in every fund (Equal rule weights), and half of the gap to each new target traded at each rebalance (Partial trading). They work on different layers, the signal inside each fund and the trading of the whole book, so they were tested together. On 28 years of training-era data, averaged over all 21 rebalance calendars, the Sharpe ratio was 0.63, against 0.60 for equal rule weights alone, 0.57 for half-way trading alone and 0.53 for the champion. It traded half as much as the champion, and its worst drop was 15.4% against 17.6%. This is the third look at the same years, so it is a reason to watch the book on unseen days, not evidence that it is better.',
     signal: 'Same ten rules as the champion, with equal shares inside each fund.', construction: 'Targets built as in the champion from the equal-share blend. Each rebalance trades half of the gap between a holding and its target; whether to trade still depends on the whole gap and the 2% buffer, and a holding whose target is zero is closed completely.',
     risk: 'Same limits as the champion. Like partial trading, it reaches a new target over about two rebalances.',
     data: 'Same as the champion.', settings: { tradeRate: 0.5, model: { weights: 'equal' } }, book: 'late',

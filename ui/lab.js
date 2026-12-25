@@ -2,12 +2,14 @@
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, records } from './fmt.js';
 import { STRATEGIES, byId, statusOf, ROLE_LABEL, describeSettings, stepsOf, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
-import { badge, perfTable, hbars } from './render.js';
+import { badge, perfTable, foldBtn, wireFolds } from './render.js';
+import { versionStands } from './standing.js';
 import { marker, travel, swap, riseIn } from './motion.js';
 
 mountShell('lab');
 const rec = await records();
 const champ = byId.champion;
+wireFolds($('#detail'));
 
 function list(active) {
   const groups = [['champion', 'Champion'], ['challenger', 'Challengers'], ['ablation', 'Ablations'], ['benchmark', 'Benchmarks']];
@@ -27,8 +29,12 @@ function settingsDiff(s) {
   const rows = describeSettings(s);
   if (!rows) return `<div class="tablewrap"><table class="cardtable setting-diff" aria-label="What ${esc(s.name)} holds">${head(['Fund', 'Share of the money'])}<tbody>${Object.entries(s.settings).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${pct(v, 0)}</td></tr>`).join('')}</tbody></table></div>
     <p class="small-note">A benchmark holds fixed shares and follows no rules, so it has no settings to compare with the champion's. Their results are side by side on the <a href="/evidence.html">Evidence</a> page.</p>`;
-  const plain = (list, label) => `<div class="tablewrap"><table class="cardtable setting-diff" aria-label="${esc(label)}">${head(['Setting', 'Value'])}${[...new Set(list.map((r) => r.group))].map((g) => `<tbody><tr class="sd-g"><th scope="rowgroup" colspan="2">${esc(g)}</th></tr>${list.filter((r) => r.group === g).map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join('')}</tbody>`).join('')}</table></div>`;
-  if (s.id === 'champion') return plain(rows, "The champion's settings");
+  const plain = (list, label, later = []) => `<div class="tablewrap"><table class="cardtable setting-diff" aria-label="${esc(label)}">${head(['Setting', 'Value'])}${[...new Set(list.map((r) => r.group))].map((g) => `<tbody${later.includes(g) ? ' data-f="settings"' : ''}><tr class="sd-g"><th scope="rowgroup" colspan="2">${esc(g)}</th></tr>${list.filter((r) => r.group === g).map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join('')}</tbody>`).join('')}</table></div>`;
+  // The champion's own list is long on a phone: how it picks and shares comes first, how it manages risk and trades waits.
+  if (s.id === 'champion') {
+    const later = ['Risk', 'Trading'], n = rows.filter((r) => later.includes(r.group)).length;
+    return `<div data-fbox>${plain(rows, "The champion's settings", later)}${foldBtn('settings', `Show the ${n} risk and trading settings`, 'Hide the risk and trading settings')}</div>`;
+  }
   const diff = rows.filter((r) => r.differs), same = rows.filter((r) => !r.differs);
   return `<h3 class="sd-h">${diff.length === 1 ? 'One setting differs' : `${diff.length} settings differ`} from the champion</h3>
     <div class="tablewrap"><table class="cardtable setting-diff" aria-label="How ${esc(s.name)} differs from the champion">${head(['Setting', 'Champion', s.name])}<tbody>${diff.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td class="sd-was">${esc(r.champion)}</td><td class="chg">${esc(r.value)}</td></tr>`).join('')}</tbody></table></div>
@@ -69,22 +75,26 @@ function detail(id) {
   swap($('#detail'), () => page(s, st), { instant: first });
 }
 
+// The written rules, in the words of whoever builds it. Below the plain steps, and behind a button on a phone.
+function rules(s) {
+  const body = `<p>${esc(s.description)}</p>
+    <h3>Signal generation</h3><p>${esc(s.signal)}</p>
+    <h3>Portfolio construction</h3><p>${esc(s.construction)}</p>
+    <h3>Risk controls</h3><p>${esc(s.risk)}</p>
+    <h3>Data requirements</h3><p>${esc(s.data)}</p>
+    <h3>Research it draws on</h3><p>${esc(s.cite)}</p>`;
+  if (s.role === 'benchmark') return `<div class="card"><div class="card-b prose">${body}</div></div>`;
+  return `<div class="card" data-fbox><div class="card-h"><h3>The exact rules</h3></div><div class="card-b prose" data-f="rules">${body}</div>${foldBtn('rules', 'Read the exact rules', 'Hide the exact rules')}</div>`;
+}
+
 function page(s, st) {
+  const v = versionStands(s, rec);
   $('#detail').innerHTML = `
     <div class="detail-head"><h2>${esc(s.name)}</h2><span class="badge ${s.role === 'champion' ? 'solid' : ''}">${ROLE_LABEL[s.role]}</span>${badge(st)}</div>
-    <p class="muted" style="margin:6px 0 0">${esc(s.cite)}</p>
+    <div class="vstand"><h3>${s.role === 'benchmark' ? 'What is it?' : 'Does it work?'}</h3><p class="vd-t">${esc(v.title)}</p>${v.lines.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
     <div class="toolbar" style="margin-top:12px">${s.role !== 'benchmark' ? `<a class="btn sm primary" href="/backtest.html?v=${s.id}">Backtest this version</a>` : ''}<a class="btn sm" href="/evidence.html#crosscheck">All versions compared</a>${s.id !== 'champion' ? `<button type="button" class="btn sm ghost" data-tab="1">${s.role === 'benchmark' ? 'What it holds' : 'Compare with champion'}</button>` : ''}</div>
     <div class="tabs" role="tablist" aria-label="Sections">${['How it works', 'Settings', 'Evidence', 'History'].map((t, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join('')}</div>
-    <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="grid g-main">
-      <div class="stack">${steps(s)}<div class="card">${s.role === 'benchmark' ? '' : '<div class="card-h"><h3>The exact rules</h3></div>'}<div class="card-b prose">
-        <p>${esc(s.description)}</p>
-        <h3>Signal generation</h3><p>${esc(s.signal)}</p>
-        <h3>Portfolio construction</h3><p>${esc(s.construction)}</p>
-        <h3>Risk controls</h3><p>${esc(s.risk)}</p>
-        <h3>Data requirements</h3><p>${esc(s.data)}</p>
-      </div></div></div>
-      <div class="card" style="align-self:start"><div class="card-h"><h3>Status</h3><div class="tools">${badge(st)}</div></div><div class="card-b"><p class="muted" style="margin:0">${esc(st.why)}</p></div></div>
-    </div>
+    <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" class="how">${steps(s)}${rules(s)}</div>
     <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden>${settingsDiff(s)}<p class="small-note" style="margin-top:12px">The paper record and the cross-market check run on these same settings. They never change once a version has started: a new idea gets a new version.</p></div>
     <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden><div class="stack">${evidence(s)}</div></div>
     <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden><div class="tablewrap"><table class="cardtable"><thead><tr><th scope="col">Date</th><th scope="col">Event</th></tr></thead><tbody>${(s.history || [[CHAMPION_FROZEN, s.book === 'early' ? 'Registered with the paper record on its first day.' : 'Pre-registered as a later challenger.'], ...(rec.crosscheck?.results?.[s.id] ? [[rec.crosscheck.date, 'Cross-market check (one run).']] : [])]).map(([d, e]) => `<tr><td class="mono">${esc(d)}</td><td style="white-space:normal">${esc(e)}</td></tr>`).join('')}</tbody></table></div></div>`;
