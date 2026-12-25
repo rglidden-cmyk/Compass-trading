@@ -7,7 +7,7 @@ const num = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 export function concentrationHtml(c, tail = 'Every record looks worse without its best days.') {
   const days = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'period' : 'periods'}`, sign = (x) => `${x > 0 ? '+' : ''}${pct(x)}`;
   const note = c.toErase == null ? 'There is no overall gain here to take apart.'
-    : `Losing its best ${days(c.toErase)} of ${c.active.toLocaleString('en-US')} would erase the whole gain. Evenly spread returns with the same average and volatility would take about ${c.even.toLocaleString('en-US')}. ${c.concentrated ? '<strong>The profit leans on a few big wins:</strong> check what happened on those dates, and whether you would really have been in the trade.' : 'The profit is not unusually dependent on a few big wins.'}`;
+    : `Losing its best ${days(c.toErase)} of ${c.active.toLocaleString('en-US')} would erase the whole gain. ${c.even == null ? '' : `Evenly spread returns with the same average and volatility would take about ${c.even.toLocaleString('en-US')}. `}${c.concentrated ? '<strong>The profit leans on a few big wins:</strong> check what happened on those dates, and whether you would really have been in the trade.' : 'The profit is not unusually dependent on a few big wins.'}`;
   return `<div class="costs conc"><h3>Without its best days</h3><table><thead><tr><th>Best periods removed</th><th class="n">Total return</th><th class="n">Sharpe</th></tr></thead>
     <tbody>${c.rows.map((x) => `<tr><td>${x.drop ? `Best ${x.drop}` : 'None (as given)'}</td><td class="n">${sign(x.totalReturn)}</td><td class="n">${num(x.sharpe)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">${note} ${tail}</p></div>`;

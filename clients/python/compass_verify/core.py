@@ -246,10 +246,10 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
     limit = 0.5 if daily else 1.0
     add = lambda i, level, text: flags.append({"id": i, "level": level, "text": text})
     extreme = int((np.abs(r) > limit).sum())
-    if extreme: add("extreme", "critical", f"{extreme} period(s) with a return above {limit:.0%}: check units (percent vs decimal) or data errors.")
+    if extreme: add("extreme", "critical", f"{extreme} return{'' if extreme == 1 else 's'} of more than {limit:.0%} in a single period. Either the file has errors, or it is in percent where decimals are expected.")
     s = _sharpe(r, ppy)
-    if s > 4: add("sharpe-too-high", "critical", f"Full-period Sharpe of {s:.1f} is far above what real daily-bar strategies achieve; look for look-ahead, survivorship or a backtest bug.")
-    elif s > 2.5: add("sharpe-high", "warning", f"Full-period Sharpe of {s:.1f} is unusually high; verify there is no look-ahead before trusting it.")
+    if s > 4: add("sharpe-too-high", "critical", f"A Sharpe of {s:.1f} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.")
+    elif s > 2.5: add("sharpe-high", "warning", f"A Sharpe of {s:.1f} (return for the risk taken) is unusually high. Before trusting it, make sure no price was used before it was known.")
     active = r[r != 0]
     if len(active) >= 50:
         g, l = active[active > 0], active[active < 0]
@@ -258,20 +258,20 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
         skew = float((((active - active.mean()) / asd) ** 3).mean()) if asd > 0 else 0.0
         ratio = -l.mean() / g.mean() if len(g) and len(l) else 0.0
         if win > 0.6 and skew < -1 and ratio > 2.5:
-            add("pennies", "warning", f"{_js_round(win * 100)}% of periods are gains, but the average loss is {ratio:.1f}× the average gain and returns are strongly skewed to the downside (skew {skew:.1f}). This is the shape of martingale, grid or averaging-down systems and option selling: steady small wins until a large loss. The worst single period lost {-l.min():.1%}. Sharpe understates this risk; size it by the worst loss, not by volatility.")
+            add("pennies", "warning", f"{_js_round(win * 100)}% of periods are gains, but the average loss is {ratio:.1f} times the average gain. Small steady wins until one large loss is the pattern of martingale, grid and option-selling systems. The worst single period lost {-l.min():.1%}. The Sharpe hides this risk, so plan for the worst loss, not the usual swings.")
         # Monthly records can honestly win over 80% of months: there it must also beat what their average and swings explain.
-        elif win > 0.8 and (ppy != 12 or win > 0.9 or not asd > 0 or win - _norm_cdf(active.mean() / asd) > 0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of active periods are gains; real strategies rarely exceed 65%. Likely look-ahead or a pricing error.")
-        elif win > 0.68: add("win-rate-high", "warning", f"{_js_round(win * 100)}% of active periods are gains, which is unusually high.")
+        elif win > 0.8 and (ppy != 12 or win > 0.9 or not asd > 0 or win - _norm_cdf(active.mean() / asd) > 0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of the periods that moved are gains. Real strategies rarely pass 65%. It probably uses prices before they were known, or the prices are wrong.")
+        elif win > 0.68: add("win-rate-high", "warning", f"{_js_round(win * 100)}% of the periods that moved are gains, which is unusually high.")
     if len(r) >= 60:
         m = r.mean(); den = ((r - m) ** 2).sum(); ac = float(((r[1:] - m) * (r[:-1] - m)).sum() / den) if den > 0 else 0.0
-        if ac > 0.4: add("autocorr", "warning", f"Returns are strongly autocorrelated ({ac:.2f}), typical of stale or smoothed prices; the Sharpe ratio is probably overstated.")
+        if ac > 0.4: add("autocorr", "warning", f"Each return is unusually like the one before it ({ac:.2f}, where 0 is normal and 1 is identical). That usually means old or smoothed prices, so the Sharpe is probably too high.")
     if len(r) >= 250:
         obs = _max_dd_loop(r.tolist())
         if obs > 0 and _below_shuffles(r, obs) / 200 < 0.01:
-            add("drawdown-shallow", "warning", f"The worst drawdown ({obs:.1%}) is smaller than in 99% of random reorderings of the same returns. Real records rarely look this smooth: check for smoothed prices, hidden losses, or a path chosen after the fact.")
+            add("drawdown-shallow", "warning", f"The biggest fall ({obs:.1%}) is smaller than in 99% of random reorderings of the same returns. Real results are rarely this smooth. Check for smoothed prices, hidden losses, or a result picked afterwards.")
     if daily and len(dates) > 1:
         gaps = int((pd.Series(dates).diff().dt.days > 10).sum())
-        if gaps: add("gaps", "warning", f"{gaps} gap(s) of more than 10 calendar days between rows; missing periods can hide losses.")
+        if gaps: add("gaps", "warning", f"{gaps} gap{'' if gaps == 1 else 's'} of more than 10 days between rows. Missing periods can hide losses.")
     name = "daily" if daily else "weekly" if ppy == 52 else "monthly"
     absent = None if balances or len(dates) < 2 else _missing_periods(dates, name)
     lost = 0 if absent is None else absent - blanks
@@ -290,7 +290,7 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
         else:
             add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}, with 0 when nothing changed.")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
-    if wild: add("benchmark-units", "critical", f"{wild} benchmark period(s) moved more than {limit:.0%}: the benchmark looks like it is in percent, not decimals, or has data errors.")
+    if wild: add("benchmark-units", "critical", f"The benchmark moved more than {limit:.0%} in {wild} single period{'' if wild == 1 else 's'}. Either it has errors, or it is in percent where decimals are expected.")
     if blanks: add("blanks", "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", _blank_text(blanks))
     return flags
 

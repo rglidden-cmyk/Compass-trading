@@ -92,6 +92,23 @@ with sync_playwright() as p:
     g.fill("#bFilter", "luck check"); assert 0 < g.locator("#result2 tbody tr").count() < 30; g.fill("#bFilter", "")
     g.click("#result2 [data-bact=cols]"); assert "sharpe" in g.evaluate(heads) and "verdict" in g.evaluate(heads); assert g.evaluate(SIDE)
     g.click("#result2 [data-bact=cols]"); assert "sharpe" not in g.evaluate(heads)
+    # A strategy's report opens below the table: it comes into view, says whose it is, and leads back to the same row.
+    for w in (1280, 390):
+        g.set_viewport_size({"width": w, "height": 844}); g.locator("#result2 tbody tr").nth(2).click(); name = g.inner_text("#result2 tr.sel td:first-child")
+        top = g.evaluate("document.querySelector('#batchDetail h3').getBoundingClientRect().top"); assert 0 <= top < 200, f"the report should come into view at {w}: {top}"
+        assert g.evaluate("document.activeElement.textContent") == name and g.evaluate(SIDE)
+        g.click("[data-bact=list]"); assert g.evaluate("(() => { const a = document.activeElement, t = a.getBoundingClientRect().top; return a.matches('tr.sel') && t > 0 && t < innerHeight; })()"), "back to the row it came from"
+    # Every report opens, the broken applicants' too.
+    g.on("pageerror", lambda e: errors.append(str(e))); errors.clear()
+    for i in range(30):
+        g.evaluate(f"document.querySelectorAll('#result2 tbody tr')[{i}].click()"); assert g.evaluate("document.querySelector('#batchDetail h3').textContent === document.querySelector('#result2 tr.sel').dataset.id && !!document.querySelector('#batchDetail [data-verdict]')"), f"report {i} should open"
+    assert not errors, errors
+    g.locator("#result2 tbody tr").nth(2).click()
+    # Nothing in that report is a dead end: what needs the full check opens it, with the same verdict and settings.
+    row = g.inner_text("#result2 tr.sel td:nth-child(3)"); assert g.locator("#batchDetail [data-act], #batchDetail input").count() == 0
+    g.click("[data-bact=full]"); wait(g, f"document.querySelector('#result1 .verdict')?.innerText.includes({json.dumps(name)})", 30000)
+    assert "simulated" in g.inner_text("#result1 .verdict") and g.input_value("#mTrials") == "10", "a sample stays labelled, with the versions it was screened with"
+    assert g.get_attribute("#result1 .gauge", "aria-label") == f"Skill score {row.strip()} out of 100" and g.locator("#result1 [data-act=register]").count(), "the full check agrees with the list"
     g.fill("#thresholds [name=minScore]", "100"); g.press("#thresholds [name=minScore]", "Tab"); assert g.inner_text("#bWhy") != why, "the reasons follow the rules"
     for u in ("/privacy.html", "/terms.html", "/report.html"):
         g.goto(BASE + u, wait_until="networkidle"); assert g.locator("#top nav").count() == 0 and g.is_visible("#top .brand"), f"{u} has the plain frame"

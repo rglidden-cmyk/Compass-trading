@@ -118,7 +118,7 @@ export function parseReturnsCsv(text, opt = {}) {
     return { ...parsed, trades: t.list, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns } };
   }
   const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  if (lines.length < 3) throw new Error('Need a header row and at least two rows of data.');
+  if (lines.length < 3) throw new Error('This does not read as returns yet: it needs a date and a return on each line, two lines or more.');
   if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}); the limit is ${MAX_ROWS}.`);
   const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));

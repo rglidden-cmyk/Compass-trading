@@ -37,7 +37,7 @@ test('parseReturnsCsv handles semicolons, tabs, US dates, BOM and comments; reje
   const p = parseReturnsCsv('﻿# exported from pandas\nDate;ret\n01/02/2020;0.01\n01/03/2020;-0.02\n');
   assert.deepEqual(p.dates, ['2020-01-02', '2020-01-03']);
   assert.equal(parseReturnsCsv('date\tr\n2020-01-02\t0.1\n2020-01-03\t0.2').delimiter, '\t');
-  assert.throws(() => parseReturnsCsv('date,r\n2020-01-02,0.1'), /at least two rows/);
+  assert.throws(() => parseReturnsCsv('date,r\n2020-01-02,0.1'), /two lines or more/);
   assert.throws(() => parseReturnsCsv('date,r\nyesterday,0.1\n2020-01-03,0.2'), /not a date/);
   assert.throws(() => parseReturnsCsv('date,benchmark\n2020-01-02,0.1\n2020-01-03,0.2'), /only a benchmark/i);
   assert.throws(() => parseReturnsCsv('date,name\n2020-01-02,abc\n2020-01-03,def'), /No numeric/);

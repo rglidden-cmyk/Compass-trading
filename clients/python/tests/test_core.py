@@ -133,5 +133,5 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         mine = verify(r, trials=t, benchmark=b)
         assert mine["verdict"]["key"] == theirs["verdict"]["key"]
         assert mine["score"]["score"] == theirs["score"]["score"]
-        assert [(f["id"], f["level"]) for f in mine["flags"]] == [(f["id"], f["level"]) for f in theirs["flags"]]
+        assert [(f["id"], f["level"], f["text"]) for f in mine["flags"]] == [(f["id"], f["level"], f["text"]) for f in theirs["flags"]]
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
