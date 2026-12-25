@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (08:25 checkpoint): a shortlist for prop firms
+
+- **Why was the screening table hard to use?** It showed 11 columns at once in a page 720 px wide, so about half were cut off,
+  and on a phone the reason for failing was off screen. It answered "what are the numbers?" before "who should I fund?".
+- **Looked at:** general guidance on data tables, from search summaries: order columns by importance, keep the name fixed,
+  and let the default view hide columns that people can bring back. Nothing found was specific to screening traders.
+- **Rule wording lives in two places:** `screen` in `verify.js` and in `clients/python/compass_verify/core.py`.
+- **Still open:** the warning texts (`dataFlags`) contain jargon such as "skew" and "autocorrelated".
+
 ## 2026-12-25 (07:25 checkpoint): reasons in plain words
 
 - **How it was found:** print every sentence of the report for 13 kinds of file and read them. Worth repeating after any copy

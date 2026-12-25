@@ -1,6 +1,6 @@
 """The one-page site: everything on /, nothing else to find. A trade log gives a verdict and the trades' own figures,
 the examples run, links open the part they name, and the older pages' addresses lead home."""
-import datetime, json, os, random, sys, time
+import datetime, json, os, random, re, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
@@ -82,6 +82,17 @@ with sync_playwright() as p:
 
     g.goto(BASE + "/privacy.html"); g.goto(BASE + "/#batch", wait_until="networkidle"); wait(g, "document.querySelector('#batchBox').open")
     g.click("#sampleBatch"); wait(g, "/pass your rules/.test(document.querySelector('#result2').innerText)", 60000); assert g.evaluate(SIDE)
+    # The shortlist fits without sideways scrolling and shows why each one failed; every other column is one press away.
+    heads = "[...document.querySelectorAll('#result2 thead th')].filter((t) => t.offsetParent).map((t) => t.dataset.sort).join()"
+    fits = "(() => { const w = document.querySelector('#result2 .tablewrap'); return w.scrollWidth <= w.clientWidth + 1; })()"
+    for w, cols in ((390, "id,score,pass"), (320, "id,score,pass"), (640, "id,verdict,score,pass"), (1280, "id,verdict,score,pass,total")):
+        g.set_viewport_size({"width": w, "height": 900}); assert g.evaluate(heads) == cols and g.evaluate(fits) and g.evaluate(SIDE), (w, g.evaluate(heads))
+    why = g.inner_text("#bWhy"); fails = g.locator("#result2 tbody .fail").count()
+    assert fails and sum(int(x) for x in re.findall(r"\((\d+)\)", why)) == fails, f"the reasons should add up to every failure: {why}"
+    g.fill("#bFilter", "luck check"); assert 0 < g.locator("#result2 tbody tr").count() < 30; g.fill("#bFilter", "")
+    g.click("#result2 [data-bact=cols]"); assert "sharpe" in g.evaluate(heads) and "verdict" in g.evaluate(heads); assert g.evaluate(SIDE)
+    g.click("#result2 [data-bact=cols]"); assert "sharpe" not in g.evaluate(heads)
+    g.fill("#thresholds [name=minScore]", "100"); g.press("#thresholds [name=minScore]", "Tab"); assert g.inner_text("#bWhy") != why, "the reasons follow the rules"
     for u in ("/privacy.html", "/terms.html", "/report.html"):
         g.goto(BASE + u, wait_until="networkidle"); assert g.locator("#top nav").count() == 0 and g.is_visible("#top .brand"), f"{u} has the plain frame"
     b.close()
