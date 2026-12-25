@@ -20,6 +20,17 @@ export const isGap = (entry) => (entry?.days ?? 1) > 1;
 export const bookedDays = (entries, id) => (entries ?? []).filter((e) => !id || e.books?.[id]).slice(1).filter((e) => !isGap(e)).length;
 
 /**
+ * Do all funds have a price for the same latest day? series = { SYM: bars }, symbols = every fund that must be there.
+ * Returns { day, late }: the latest day any fund has, and [{ symbol, last }] for each fund that stops before it (last is
+ * null when the fund is missing). A late fund would be booked at 0% and its real move never counted.
+ */
+export function latestDay(series, symbols = Object.keys(series)) {
+  const ends = symbols.map((symbol) => ({ symbol, last: series[symbol]?.at(-1)?.t.slice(0, 10) ?? null }));
+  const day = ends.map((e) => e.last ?? '').sort().at(-1) || null;
+  return { day, late: ends.filter((e) => e.last !== day || !day) };
+}
+
+/**
  * Book one day.
  *   prev    the book's last entry ({ weights, equity }), or null on its first day (nothing to earn or trade yet).
  *   weights the weights set at today's close ({ SYM: share of the book }).

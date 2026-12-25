@@ -248,6 +248,12 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### No booking while a fund's price is late
+
+- **Fixed:** if one fund's latest price had not arrived, the paper record still booked the day. That fund counted as 0% and its
+  real move was lost for good; if it was the first fund in the list, the whole entry got the wrong date. The daily run and
+  the quarterly retrain now stop, name the fund and try again on the next run.
+
 ### Missed days in the paper record are not one big day
 
 - **Fixed:** when the daily run is down, the next entry covers the whole gap. It was then read as a single day's return, which

@@ -18,7 +18,7 @@ import { ROOT, fetchUniverse, fetchTiingo, hasTiingo, loadJson } from './_data.m
 import { trendPortfolio, etfCarry } from '../portfolio-trend.js';
 import { fnv1a } from '../verify.js';
 import { earlyBooks, lateBooks } from './_books.mjs';
-import { bookDay, bookedDays, isGap, PAPER_ACCOUNTING } from '../paper-book.js';
+import { bookDay, bookedDays, isGap, latestDay, PAPER_ACCOUNTING } from '../paper-book.js';
 
 const FILE = join(ROOT, 'research/paper.json');
 const universe = loadJson('research/universe.json', null);
@@ -102,6 +102,16 @@ function cannotLoad(errors, got, todo) {
   process.exit(2);
 }
 
+// Every fund must have a price for the same latest day; a fund that stops early would be booked at 0% for good.
+const symbolsOf = universe.symbols.map((s) => (typeof s === 'string' ? s : s.symbol));
+function sameDay(series, todo) {
+  const { day, late } = latestDay(series, symbolsOf);
+  if (!late.length) return day;
+  const why = `${late.length} of ${symbolsOf.length} funds have no price for ${day} (${late.slice(0, 5).map((x) => `${x.symbol}: ${x.last ? `last ${x.last}` : 'too little history'}`).join(', ')}${late.length > 5 ? ', …' : ''}); nothing was ${todo} on partial data. It will retry on the next run.`;
+  console.error(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Paper record not updated::${why}` : why);
+  process.exit(2);
+}
+
 // Quarterly retrain: choose settings on ALL data up to today, freeze them, and register them as a NEW book that is
 // judged only on days after today. Old books are never changed. Every candidate counts in research/trials.json.
 if (process.argv.includes('--retrain')) {
@@ -114,7 +124,7 @@ if (process.argv.includes('--retrain')) {
   // A retrain registers a book and counts its tries for good, so never on part of the universe.
   if (dd.length < universe.symbols.length) cannotLoad(de, dd.length, 'retrained');
   const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
-  const day = S[Object.keys(S)[0]].at(-1).t.slice(0, 10), id = `retrain-${quarter(day)}`;
+  const day = sameDay(S, 'retrained'), id = `retrain-${quarter(day)}`;
   if (record.books[id]) { console.log(`${id} is already registered (since ${record.books[id].since}). Nothing to do.`); process.exit(0); }
   const { summarize } = await import('../portfolio-trend.js');
   const trials = loadJson('research/trials.json', { families: {}, log: [] });
@@ -163,7 +173,8 @@ const cashBars = closedOnly((await fetchUniverse(['BIL'], { since: DATA_FROM, lo
 const cashCloseOn = (day) => { const b = cashBars?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 // Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
-const today = series[Object.keys(series)[0]].at(-1).t.slice(0, 10);
+// The live look writes nothing, so it may show a fund that has not traded yet today; a booked day may not.
+const today = LIVE ? series[Object.keys(series)[0]].at(-1).t.slice(0, 10) : sameDay(series, 'booked');
 
 const rec = record ?? { version: 'paper-2', started: today, genesis: fnv1a(`compass-paper:${today}:${judged.configId}`), champion: champ, books: BOOKS, entries: [] };
 rec.dataFrom ??= DATA_FROM;

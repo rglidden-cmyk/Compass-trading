@@ -25,6 +25,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
   GitHub secrets. No challenger can be judged until the owner replaces the two keys.
 
+## 2026-12-25 (22:23, hourly): a late price is not a flat day
+
+- **How it was found:** the T-bill fund had a "price for today" check and the 25 traded funds did not. The simulated feed with one
+  fund cut two days short booked the day anyway. `latestDay` in `paper-book.js` now decides the day for booking and retraining.
+- **Consequence:** a fund that stops trading for good blocks booking until a person decides. That is intended: books cannot change alone.
+
 ## 2026-12-25 (late): what happens when the paper record restarts
 
 - **Why it mattered:** nothing has been booked since 2026-12-03, so the first entry after the keys are replaced covers weeks. Every

@@ -47,6 +47,16 @@ test('a T-bill book is not booked when the T-bill fund failed to load (its cash 
   }
 });
 
+test('one fund without the latest price: nothing is booked or retrained, whichever fund it is', (t) => {
+  const s = sandbox(t), [rec, trials] = seed(s), first = JSON.parse(s.read('research/universe.json')).symbols[0], id = first.symbol ?? first;
+  for (const [sym, args] of [['XLE', []], [id, []], ['XLE', ['--retrain']]]) {
+    const r = s.run('scripts/paper.mjs', args, { fake: { short: { [sym]: '2026-12-16' } } });
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, new RegExp(`1 of 25 funds have no price for 2026-12-18 \\(${sym}: last 2026-12-16\\)`));
+    assert.deepEqual([s.read(REC), s.read(TRIALS)], [rec, trials]);
+  }
+});
+
 test('after a gap, the booked entry says how many trading days it covers', (t) => {
   const s = sandbox(t); seed(s);
   const r = s.run('scripts/paper.mjs');
