@@ -2638,6 +2638,9 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .paste-go { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .rep-read { margin-top: var(--s3); padding-left: var(--s4); border-left: 2px solid var(--line2); font-size: var(--fs-md); color: var(--text2); }
 .rep-read b { color: var(--text); font-weight: 500; }
+/* A likely wrong unit, with the way to put it right. */
+.rep-fix { border-left-color: var(--blue); }
+.rep-fix p { margin: var(--s1) 0 var(--s3); max-width: 60ch; }
 .rep-read ul { margin: var(--s1) 0 0; padding-left: 1.2em; }
 
 /* How many tries a result can survive: one scale, three stretches, and the reader's own count on it. */

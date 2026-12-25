@@ -114,6 +114,28 @@ with sync_playwright() as p:
         g.goto(BASE + u, wait_until="networkidle"); assert g.locator("#top nav").count() == 0 and g.is_visible("#top .brand"), f"{u} has the plain frame"
     b.close()
 
+# A file in percent that does not say so: one press puts it right, and the answer is the one the decimals give.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+    day, pairs = datetime.date(2019, 1, 1), []
+    while len(pairs) < 700:
+        if day.weekday() < 5: pairs.append((day, random.gauss(.05, .9)))
+        day += datetime.timedelta(days=1)
+    def run(scale):
+        g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+        g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{x * scale:.6f}" for d, x in pairs)).encode()})
+        wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    seen = "[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]"
+    run(.01); right = g.evaluate(seen); assert g.locator(".rep-fix").count() == 0, "decimals are not questioned"
+    run(1); assert g.inner_text("#result1 [data-verdict]") == "Data problem" and g.evaluate(SIDE)
+    g.locator(".rep-fix").screenshot(path=os.path.join(OUT, "fix.png")); g.click("[data-act=percents]")
+    wait(g, "document.querySelector('#result1 [data-verdict]')?.textContent !== 'Data problem' && !!document.querySelector('#result1 .verdict')", 30000)
+    assert g.evaluate(seen) == right, f"percents should end where decimals do: {g.evaluate(seen)} {right}"
+    assert "read as percents, as you asked" in g.inner_text("#result1") and g.locator(".rep-fix").count() == 0
+    wait(g, "document.activeElement.matches('#result1 .verdict')"); assert not errors, errors
+    b.close()
+
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}
 for page in ("classic", "overview", "lab", "backtest", "evidence", "screen"): assert to_home.get(f"/{page}.html") == "/", f"{page} should lead home"
 print("ui_home ok")

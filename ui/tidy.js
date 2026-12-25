@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { columnRole, isTradeLog } from '../validate.js';
+import { columnKind, columnRole, isTradeLog } from '../validate.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -176,6 +176,26 @@ export function tidyMany(text) {
   const { head, body } = clean(rest(first), rows.map(rest), false, notes);
   body.forEach((r, i) => { const id = (rows[i][k] || '').trim(); if (id) groups.has(id) ? groups.get(id).push(r) : groups.set(id, [r]); });
   return { items: [...groups].map(([id, b]) => ({ id, csv: toCsv(head, b, notes) })), notes: [...new Set(notes)] };
+}
+
+/**
+ * Were these returns written in percent, with nothing in the file to say so? Half of all daily moves being over 5% (or
+ * weekly and monthly ones over 30%) is not how real accounts move. Gives the same table with those columns marked as
+ * percents, for the page to offer: { csv, names, typical }. Null when the figures read normally. Never applied unasked.
+ */
+export function asPercents(csv, daily = true) {
+  const [head, ...body] = table(csv); if (!head || !body.length) return null;
+  const names = []; let typical = 0;
+  const marked = head.map((name, j) => {
+    if (!j || columnRole(name) === 'factor') return name;
+    const v = body.map((r) => (r[j] === '' || r[j] == null ? NaN : Number(r[j]))).filter(Number.isFinite);
+    const size = v.filter((x) => x !== 0).map(Math.abs).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0;
+    if (columnKind(name, v) !== 'returns' || mid <= (daily ? 0.05 : 0.3)) return name;
+    names.push(name); typical ||= mid; return `${name} %`;
+  });
+  if (!names.length) return null;
+  const quote = (c) => (/[",]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+  return { csv: [marked, ...body].map((r) => r.map((c) => quote(String(c ?? ''))).join(',')).join('\n'), names, typical };
 }
 
 /** { csv, notes, account? } when the text can be read, or { error: { what, how } }. `percent` says that 0.5 means 0.5%. */
