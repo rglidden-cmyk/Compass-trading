@@ -890,7 +890,8 @@ with sync_playwright() as p:
     def drop_one(name, data):
         sp.evaluate("document.querySelector('#result1').innerHTML = ''")
         sp.set_input_files("#file1", files=[{"name": name, "mimeType": "application/octet-stream", "buffer": data}])
-        wait(sp, "(() => { const t = document.querySelector('#result1').innerText.trim(); return !!t && t !== 'Checking…'; })()")
+        # The score counts up when the report opens; aria-busy is off once the figures have settled.
+        wait(sp, "(() => { const e = document.querySelector('#result1'), t = e.innerText.trim(); return !!t && t !== 'Checking…' && !e.hasAttribute('aria-busy'); })()")
         return " ".join(sp.inner_text("#result1").split())
 
     t = drop_one("Unicode text.txt", b"\xff\xfe" + "\r\n".join(l.replace(",", "\t") for l in ex1.strip().splitlines()).encode("utf-16-le"))
