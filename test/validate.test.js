@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReturnsCsv, evidenceReport, checkSeries, columnKind, formatReport, periodicity, minBacktestYears, holdoutNeeded, ols } from '../validate.js';
+import { parseReturnsCsv, evidenceReport, checkSeries, shortfall, columnKind, formatReport, periodicity, minBacktestYears, holdoutNeeded, ols } from '../validate.js';
 import { PERIODS, mean } from '../risk.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -50,6 +50,9 @@ test('checkSeries catches unsorted dates, gaps, non-numbers and non-daily data',
   assert.match(checkSeries([...d.slice(0, 79), d[0]], series(80, 1, 0, 0.01)).errors.join(), /increase/);
   assert.match(checkSeries(d, [...series(79, 1, 0, 0.01), NaN]).errors.join(), /not a number/);
   assert.match(checkSeries(d.slice(0, 30), series(30, 1, 0, 0.01)).errors.join(), /at least 60/);
+  // The shortfall the page explains agrees with the check that refuses the file.
+  assert.deepEqual(shortfall(d.slice(0, 59)), { have: 59, need: 60, freq: 'daily' });
+  assert.equal(shortfall(d.slice(0, 60)), null); assert.equal(shortfall(d.slice(0, 1)), null);
   const weekly = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 7 * i)).toISOString().slice(0, 10));
   assert.deepEqual(checkSeries(weekly, series(80, 1, 0, 0.01)).errors, []); // weekly is supported
   const irregular = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 15 * i)).toISOString().slice(0, 10));

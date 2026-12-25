@@ -251,6 +251,22 @@ with sync_playwright() as p:
     put("#file1", copy); wait(g, "/are the same/.test(document.querySelector('#vtoast').textContent)"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-back.png"))
     assert not errors, errors; b.close()
 
+# A good file that is only too short is not called a data problem: it says how far there is to go, and how to get there.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"]); g = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); dt = __import__("datetime")
+    days = [d for d in (dt.date(2026, 3, 2) + dt.timedelta(i) for i in range(99)) if d.weekday() < 5]
+    line = lambda ds: "date,return\n" + "\n".join(f"{d},{0.004 if i % 3 else -0.005}" for i, d in enumerate(ds))
+    def short(csv):
+        g.set_input_files("#file1", {"name": "s.csv", "mimeType": "text/csv", "buffer": csv.encode()}); wait(g, "!!document.querySelector('#result1 .verdict')"); g.wait_for_timeout(400); return g.inner_text("#result1")
+    t = short(line(days[:40])); assert "Not enough results yet" in t and "This file has 40" in t and "20 trading days to go (about 4 weeks)" in t and "Data problem" not in t and "What Compass reads" not in t, t
+    assert g.evaluate(SIDE) and g.evaluate("(() => { const r = (s) => document.querySelector('#result1 .short ' + s).getBoundingClientRect(); return Math.abs(r('.vlabel').left - r('p').left) < 1 && Math.abs(r('.on').width / r('.short-bar').width - 2 / 3) < .02; })()")
+    g.locator("#result1").screenshot(path=os.path.join(OUT, "short.png"))
+    assert "is 1 trading day to go." in short(line(days[:59]))
+    t = short(line([dt.date(2025, m, 28) for m in range(1, 10)])); assert "Export daily returns" in t and "27 months to go" in t, t
+    t = short(line(days[:39] + [days[38]])); assert "Data problem" in t and "Not enough" not in t, t  # a real fault still says so
+    t = short(line(days[:60])); assert "Not enough results yet" not in t and "Data problem" not in t, t; b.close()
+
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
