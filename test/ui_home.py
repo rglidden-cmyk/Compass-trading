@@ -158,6 +158,24 @@ with sync_playwright() as p:
     g.click("[data-sample=overfit]"); wait(g, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Likely overfit' && !document.querySelector('.ask-tries')", 30000)
     assert not errors, errors; b.close()
 
+# The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for refuse in (False, True):
+        cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.add_init_script("navigator.clipboard.writeText = (t) => %s" % ("Promise.reject(new Error('no'))" if refuse else "{ window.__took = t; return Promise.resolve(); }"))
+        g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); g.click("[data-sample=martingale]")
+        wait(g, "!!document.querySelector('#result1 [data-act=copy]')", 30000); assert g.is_visible("#result1 [data-act=copy]"), "not folded away"
+        g.click("#result1 [data-act=copy]"); wait(g, "!document.getElementById('vtoast').hidden")
+        if refuse:
+            took = g.input_value("#copyText"); assert g.evaluate("(() => { const t = document.getElementById('copyText'); return document.activeElement === t && t.selectionEnd === t.value.length && t.selectionStart === 0; })()")
+            assert "blocked" in g.inner_text("#vtoast"); g.locator("#copyText").scroll_into_view_if_needed(); g.screenshot(path=os.path.join(OUT, "copy.png"))
+            g.click("#result1 [data-act=copy]"); assert g.locator("#copyText").count() == 1
+        else: took = g.evaluate("window.__took"); assert "copied" in g.inner_text("#vtoast") and g.locator("#copyText").count() == 0
+        assert took.startswith("Martingale bot (simulated example): Underperforming") and took.endswith("Checked with Compass: " + BASE), took
+        assert g.evaluate(SIDE) and not errors, errors; cx.close()
+    b.close()
+
 # While the script is still loading, a press or a dropped file is kept and done as soon as it can be; it used to be lost.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])

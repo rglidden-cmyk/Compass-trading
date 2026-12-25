@@ -2638,6 +2638,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .paste-go { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .rep-read { margin-top: var(--s3); padding-left: var(--s4); border-left: 2px solid var(--line2); font-size: var(--fs-md); color: var(--text2); }
 .rep-read b { color: var(--text); font-weight: 500; }
+#copyText { display: block; width: 100%; margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--line2); border-radius: var(--r2); background: var(--bg2); color: var(--text); font: 400 var(--fs-md)/1.5 var(--sans); }
 /* The one question only the person can answer, under the verdict it changes. */
 .ask-tries { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line2); border-radius: var(--r2); }
 .ask-tries b { font-weight: 500; }

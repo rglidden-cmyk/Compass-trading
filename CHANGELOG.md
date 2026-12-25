@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Take the result with you
+
+- **Added:** "Copy the result" under every report. It copies four plain lines for a message or a post: the verdict, the main
+  reason, the period and number of versions it was judged on, and a link. Simulated examples say so.
+- **Changed:** the downloaded summary is in plain words. It used to say things like "PBO: n/a" and "1 versions tried".
+
 ### The question that decides luck is asked where you see it
 
 - **Added:** under the verdict, the report asks "How many versions did you try?". One press judges the result again and

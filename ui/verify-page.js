@@ -10,7 +10,8 @@ import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
-import { tradesHtml, tradesMarkdown, spendRoom } from './trades-view.js';
+import { tradesHtml, spendRoom } from './trades-view.js';
+import { markdown, shareText } from './summary.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -297,7 +298,7 @@ function reportHtml(rep, { ask = false } = {}) {
     ${ONE ? '' : track}
     <button type="button" data-act="badge">Get a signed certificate</button>
   </div>`)}
-  ${ONE ? `<div class="actions">${track}</div>` : ''}
+  ${ONE ? `<div class="actions">${track}<button type="button" data-act="copy">Copy the result</button></div>` : ''}
   <p class="muted" style="font-size:.85rem;margin-top:12px">${esc(rep.disclaimer)}</p>`;
 }
 // On a phone the long tables sit behind one button each, so the answer and what to do about it come first. Only the
@@ -344,18 +345,6 @@ function redrawBatch(fadeNew) {
   const key = (tr) => tr.dataset.id, before = positions($$('#result2 tbody tr[data-id]'), key);
   $('#result2 tbody').innerHTML = batchTbody(lastBatch);
   glide($$('#result2 tbody tr[data-id]'), key, before, { fadeNew });
-}
-function markdown(rep) {
-  const s = rep.stats, m = rep.meta;
-  return [`# Compass Verify: ${m.name}`, '', `**${rep.verdict.label}**, skill score **${rep.score.score}/100** (report \`${rep.id}\`, ${rep.engine})`, '',
-    `${m.from} → ${m.to}, ${m.returns} ${m.frequency} returns, ${m.trials} versions tried, holdout from ${m.holdoutStart}${m.holdoutDeclared ? '' : ' (not declared)'}.`, '',
-    '## Why', ...rep.reasons.map((x) => `- ${x}`), '', '## Flags', ...(rep.flags.length ? rep.flags.map((f) => `- ${f.level}: ${f.text}`) : ['- none']), '',
-    '## Key numbers', `- Sharpe before → after holdout: ${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}`, `- Deflated Sharpe: ${pct(s.dsr, 0)}`, `- PBO: ${s.pbo == null ? 'n/a' : pct(s.pbo, 0)}`, `- Worst drawdown: ${pct(s.fullMaxDrawdown)}`,
-    ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
-    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active}${s.concentration.even == null ? '' : ` (evenly spread returns: about ${s.concentration.even})`}`] : []),
-    ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
-    ...(s.trades ? [...tradesMarkdown(s.trades), ''] : []),
-    '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${x.text}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
 /**
  * Growth of 1 and the drawdown below it, drawn from the returns that were checked (nothing added). The period after
@@ -513,6 +502,14 @@ async function onReportAction(act) {
   const slug = (rep.meta.name || 'strategy').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); }
   if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); }
+  if (act === 'copy') {
+    const text = shareText(rep, { simulated: last.source === 'sample', url: location.origin });
+    if (await navigator.clipboard?.writeText(text).then(() => true, () => false)) return toast('Result copied. Paste it anywhere.');
+    // Refused (no permission, or an old browser): show the words, selected, so they can still be taken.
+    let box = $('#copyText');
+    if (!box) { box = Object.assign(document.createElement('textarea'), { id: 'copyText', rows: 7, readOnly: true }); box.setAttribute('aria-label', 'The result, to copy'); $('#result1 [data-act=copy]').closest('.actions').after(box); }
+    box.value = text; box.focus(); box.select(); return toast('Copying was blocked. The text is selected for you.');
+  }
   if (act === 'print') {
     // Print only this report, on white paper: the rest of the Screening page stays on screen.
     document.body.classList.add('print-report');

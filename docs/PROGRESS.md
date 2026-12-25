@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (12:25 checkpoint): a result you can paste
+
+- **Why did nobody have an easy way to pass on a verdict?** The ways out were built for records (JSON, Markdown, PDF, a
+  signed page) and folded under "Save or share". None suits a message. `shareText` in `ui/summary.js` gives four lines, and
+  the button sits beside "Track this strategy forward".
+- **The words stay honest:** the text always says how many versions it was judged on, leaves out the score of a data problem,
+  and marks simulated examples. It is not signed; the certificate is for proof.
+- **Why was the saved summary full of jargon?** It was written before the report's wording was reworked, and no test read it.
+  `test/summary.test.js` now does. The printed report was read too; its content is complete.
+- **Looked at:** guides on copy buttons, from search summaries: name what is copied, confirm it, and never fail silently.
+
 ## 2026-12-25 (11:25 checkpoint): the report asks how many versions were tried
 
 - **Why could a lucky pick be told "It passes the luck check"?** The count was 1 unless someone opened "Add details". The
