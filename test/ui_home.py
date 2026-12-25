@@ -38,6 +38,8 @@ with sync_playwright() as p:
         # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
         shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")
         assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (1950 if w > 600 else 2600), f"the page should stay three short parts: {shape}"
+        g.click(".fan button"); g.click(".fan button")
+        assert g.inner_text(".fan-say").startswith("Drawn 3 times") and g.inner_text("#vSay").startswith("Drawn 3") and g.locator(".fan svg").count() == 1 and g.is_visible(".fan .sim-stamp")
         look = g.evaluate("(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('#pick1'), b = r('#paste1'), f = r('.fan svg'); return [a.height >= 44, b.height >= 44, f.height >= 80, f.right <= innerWidth + 1, getComputedStyle(document.querySelector('#pick1')).textTransform]; })()")
         assert look == [True, True, True, True, "none"], f"one clear button and the picture, inside the screen: {look}"
         tops = g.evaluate("[...document.querySelectorAll('.ex')].map((e) => e.getBoundingClientRect().top - e.querySelector('svg').getBoundingClientRect().top)")

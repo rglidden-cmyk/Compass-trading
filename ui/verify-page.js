@@ -8,6 +8,7 @@ import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
+import { mountFan } from './fan.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
@@ -225,6 +226,7 @@ function gauge(score, tone) {
 // On the one-page site a report opens on the answer: the verdict, why, what to do and the chart. Every other part waits
 // behind a button that says what is in it (part), and is always there in print. The older pages show it all.
 const ONE = document.body.classList.contains('one');
+if (ONE) mountFan($('.fan'), (t) => { $('#vSay').textContent = t; });
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
 /**
