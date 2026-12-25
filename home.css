@@ -779,6 +779,19 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 .footer-in { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 table.batch.no-trades .c-tl { display: none; }
+table.batch.lite .c-x { display: none; }
+.btn[data-bact="cols"][aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
+@media (max-width: 760px) {
+table.batch.lite .c-r { display: none; }
+}
+@media (max-width: 600px) {
+table.batch.lite .c-v { display: none; }
+table.batch.lite td { white-space: normal; }
+table.batch.lite :is(th, td) { padding-inline: 8px; }
+table.batch.lite td:first-child { min-width: 96px; max-width: 36vw; overflow-wrap: anywhere; }
+.one .tbl-tools input[type="search"] { flex: 1 0 100%; }
+.one .tbl-tools > span { display: none; }
+}
 table.batch th:first-child, table.batch td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
 table.batch thead th:first-child { z-index: 3; background: #111216; }
 table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td:first-child { background: var(--raised); }

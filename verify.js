@@ -535,7 +535,7 @@ export function screen(report, t = DEFAULT_THRESHOLDS) {
   if (report.verdict.key === 'data' || report.verdict.key === 'overfit') failed.push(report.verdict.label);
   if (report.stats.haveYears < t.minYears) failed.push(`Under ${t.minYears} years of data`);
   if (report.score.score < t.minScore) failed.push(`Skill score below ${t.minScore}`);
-  if (!(report.stats.dsr >= t.minDsr)) failed.push(`Deflated Sharpe below ${Math.round(t.minDsr * 100)}%`);
+  if (!(report.stats.dsr >= t.minDsr)) failed.push(`Luck check below ${Math.round(t.minDsr * 100)}%`);
   if (report.stats.fullMaxDrawdown > t.maxDrawdown) failed.push(`Drawdown above ${Math.round(t.maxDrawdown * 100)}%`);
   if (report.stats.pbo != null && report.stats.pbo > t.maxPbo) failed.push(`Overfitting probability above ${Math.round(t.maxPbo * 100)}%`);
   return { pass: failed.length === 0, failed };

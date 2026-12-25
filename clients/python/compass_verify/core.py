@@ -512,7 +512,7 @@ def screen(report: dict, t: dict = DEFAULT_THRESHOLDS) -> dict:
     if report["verdict"]["key"] in ("data", "overfit"): failed.append(report["verdict"]["label"])
     if st["haveYears"] < t["minYears"]: failed.append(f"Under {t['minYears']} years of data")
     if report["score"]["score"] < t["minScore"]: failed.append(f"Skill score below {t['minScore']}")
-    if not st["dsr"] >= t["minDsr"]: failed.append(f"Deflated Sharpe below {t['minDsr']:.0%}")
+    if not st["dsr"] >= t["minDsr"]: failed.append(f"Luck check below {t['minDsr']:.0%}")
     if st["fullMaxDrawdown"] > t["maxDrawdown"]: failed.append(f"Drawdown above {t['maxDrawdown']:.0%}")
     if st["pbo"] is not None and st["pbo"] > t["maxPbo"]: failed.append(f"Overfitting probability above {t['maxPbo']:.0%}")
     return {"pass": not failed, "failed": failed}

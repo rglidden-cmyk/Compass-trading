@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A shortlist for prop firms
+
+- **Screening opens on the decision:** name, verdict, score, your rules and return, all in view without sideways scrolling.
+  On a phone each row shows the name, the score and the rule it missed. Every other figure is behind "All columns".
+- **Added:** one line above the table counts why the others failed, such as "likely overfit (20), luck check below 80% (7)". It
+  follows your rules as you change them, and you can filter by a reason.
+- **Plain words:** the rule "Deflated Sharpe below 80%" is now "Luck check below 80%", also in the API and the Python client.
+- **Fixed:** a fall of nothing read "−0%", and losses used a hyphen instead of a minus sign.
+
 ### Reasons in plain words
 
 - **"Why" reads without statistics:** each reason says what happened and what was needed, such as "It scores 87% on the luck

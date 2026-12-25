@@ -549,7 +549,7 @@ function batchVal(r, k) {
 function batchRows(res) {
   let rows = [...res.rows];
   const q = batchFilter.trim().toLowerCase();
-  if (q) rows = rows.filter((r) => `${r.id} ${r.report.verdict.label} ${r.screen.pass ? 'pass' : 'fail'}`.toLowerCase().includes(q));
+  if (q) rows = rows.filter((r) => `${r.id} ${r.report.verdict.label} ${r.screen.pass ? 'pass' : `fail ${r.screen.failed.join(' ')}`}`.toLowerCase().includes(q));
   if (sortKey) rows.sort(sortKey);
   return rows;
 }
@@ -558,29 +558,35 @@ function batchTbody(res) {
     const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
     return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
-      <td><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td>
-      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1}` : ''}</span>`}</td>
-      <td class="n ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0)}`}</td>
-      <td class="n">${num(s.reportedSharpe)}</td><td class="n"><b>${num(s.haircut?.sharpe)}</b></td><td class="n">${num(s.sortino)}</td><td class="n">${s.fullMaxDrawdown == null ? '—' : `−${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n">${num(s.profitFactor)}</td>
-      <td class="n">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
+      <td class="c-v"><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td>
+      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
+      <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
+      <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
+      <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
   }).join('');
 }
 function batchHtml(res) {
   return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
-  <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" /><span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span><span style="margin-left:auto"></span><button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
-  <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}"><thead><tr><th data-sort="id">Strategy</th><th data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n" data-sort="total">Total return</th><th class="n" data-sort="sharpe">Sharpe</th><th class="n" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n" data-sort="sortino">Sortino</th><th class="n" data-sort="dd">Max DD</th><th class="n" data-sort="pf">Profit factor</th><th class="n" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-tl" data-sort="acct">Account</th><th class="n c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
+  ${ONE ? `<p id="bWhy" class="muted small-note">${whyFailed(res)}</p>` : ''}
+  <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" />${ONE ? '' : `<span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span>`}<span style="margin-left:auto"></span>${ONE ? '<button type="button" class="btn sm" data-bact="cols" aria-pressed="false">All columns</button>' : ''}<button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
+  <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}${ONE ? ' lite' : ''}"><thead><tr><th data-sort="id">Strategy</th><th class="c-v" data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n c-r" data-sort="total">Total return</th><th class="n c-x" data-sort="sharpe">Sharpe</th><th class="n c-x" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n c-x" data-sort="sortino">Sortino</th><th class="n c-x" data-sort="dd">Max DD</th><th class="n c-x" data-sort="pf">Profit factor</th><th class="n c-x" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-x c-tl" data-sort="acct">Account</th><th class="n c-x c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}
   </tbody></table></div>
   <details class="rd-gloss"><summary>What do these columns mean?</summary><dl>
     <dt>Verdict</dt><dd>Compass's plain call on the strategy: passes, promising, unproven, under-performing or likely overfit.</dd>
     <dt>Score</dt><dd>A 0 to 100 skill score. Higher means more of the result looks like skill rather than luck.</dd>
-    <dt>Your rules</dt><dd>Whether the strategy met the limits you set above. "Likely overfit +2" means the first flag plus two more.</dd>
-    <dt>Luck-adj. Sharpe</dt><dd>Sharpe (return for the risk taken) after shrinking it for how many versions were tried. Trying many versions makes a lucky one look good, so this number is the fairer one.</dd>
+    <dt>Your rules</dt><dd>Whether the strategy met the limits you set above. "Likely overfit +2 more" means that rule and two others were not met.</dd>
+    <dt>Luck-adj. Sharpe</dt><dd>Sharpe (return for the risk taken) after shrinking it for how many versions were tried (the Harvey and Liu method). Trying many versions makes a lucky one look good, so this number is the fairer one.</dd>
     <dt>Max DD</dt><dd>Maximum drawdown: the biggest fall from a high point to a later low.</dd>
-    <dt>Profit factor</dt><dd>Total winnings divided by total losses. Above 1 means winners outweighed losers.</dd>
+    <dt>Profit factor</dt><dd>Total winnings divided by total losses, from daily returns. Above 1 means winners outweighed losers.</dd>
     <dt>Challenge</dt><dd>How often resampled histories of this strategy would have passed a typical prop-firm challenge. A simulation, not a promise.</dd>
   </dl></details>
   <div id="batchDetail"></div>`;
+}
+/** One line on why the rest failed: how many stopped at each rule, counting the first rule each one missed. */
+function whyFailed(res) {
+  const n = new Map(); for (const r of res.rows) if (!r.screen.pass) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
+  return n.size ? `Main reasons for failing: ${[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${esc(k[0].toLowerCase() + k.slice(1))} (${c})`).join(', ')}.` : '';
 }
 const summaryHtml = (res, was = null) => `<strong>${res.passed}</strong> of ${res.total} strategies pass your rules${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.`;
 let batchJob = null, batchSeq = 0; // the strategies on screen, so that changed rules can judge them again
@@ -593,7 +599,7 @@ function showAgain(rows) {
     [...$$('#result2 tr[data-id]')].find((tr) => tr.dataset.id === open)?.classList.add('sel');
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
-  $('#bSum').innerHTML = summaryHtml(lastBatch, was);
+  $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) $('#bWhy').innerHTML = whyFailed(lastBatch);
   say(`${lastBatch.passed} of ${lastBatch.total} strategies pass your rules, was ${was}.`);
 }
 function openRow(id, animate = true) {
@@ -947,6 +953,7 @@ function init() {
       return;
     }
     const b = e.target.closest('[data-bact]');
+    if (b?.dataset.bact === 'cols') { const lite = $('#result2 .batch').classList.toggle('lite'); b.setAttribute('aria-pressed', String(!lite)); return; }
     if (b && lastBatch) {
       const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
       const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
