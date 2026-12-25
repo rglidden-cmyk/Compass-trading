@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSteps, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
+import { nextSteps, whyText, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
 import { pbo, normInv } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
@@ -305,7 +305,7 @@ test('next steps: the first one answers the verdict, and only sound results are 
   assert.equal(ids({ key: 'data', flags: [{ id: 'win-rate', level: 'critical' }] })[0], 'lookahead');
   assert.equal(ids({ key: 'data', flags: [{ id: 'blanks', level: 'critical' }, { id: 'win-rate-high', level: 'warning' }] })[0], 'fill');
   assert.equal(ids({ key: 'data', flags: [{ id: 'new-flag', level: 'critical' }] })[0], 'data');
-  assert.equal(ids({ key: 'under' })[0], 'compare'); assert.ok(!ids({ key: 'under' }).includes('track'));
+  assert.equal(ids({ key: 'under', benchmark: true })[0], 'compare'); assert.equal(ids({ key: 'under' })[0], 'when'); assert.ok(!ids({ key: 'under' }).includes('track'));
   assert.equal(ids({ key: 'under', flags: [{ id: 'pennies', level: 'warning' }] })[0], 'tail');
   assert.equal(ids({ key: 'unproven' })[0], 'wait');
   assert.equal(ids({ key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: 7 } })[0], 'months');
@@ -387,4 +387,24 @@ test('a benchmark written in percent is called out instead of beating every stra
   assert.equal(rep.verdict.key, 'data');
   assert.ok(rep.flags.some((f) => f.id === 'benchmark-units' && f.level === 'critical'));
   assert.ok(rep.steps.some((s) => s.id === 'units'));
+});
+
+test('reasons: a benchmark is only spoken of when there is one, and a missed limit never reads as met', () => {
+  const u = lcg(5), g = () => gauss(u), dates = [], r = [];
+  for (let t = Date.UTC(2015, 0, 1); dates.length < 1500; t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) { dates.push(d.toISOString().slice(0, 10)); r.push(-0.0008 + 0.01 * g()); } }
+  const alone = verify({ dates, returns: r }), beside = verify({ dates, returns: r, benchmark: r.map(() => 0.0004) });
+  assert.equal(alone.verdict.key, 'under'); assert.equal(beside.verdict.key, 'under');
+  const said = (x) => [x.verdict.blurb, ...x.reasons, ...x.steps.filter((y) => y.id !== 'benchmark').map((y) => y.text)].join(' ');
+  assert.doesNotMatch(said(alone), /benchmark/i); assert.match(said(alone), /lost \d+\.\d% a year/);
+  assert.match(said(beside), /a year less than the benchmark/);
+
+  const base = { key: 'promising', benchmark: true, declared: true, trials: 1, dsr: 0.9499, score: 80, years: 3, excess: 0.1, ci: { lo: 0.02, hi: 0.2 }, share: 0.6999 };
+  const near = whyText(base).join(' ');
+  assert.match(near, /scores 94% on the luck check, counting 1 version tried\. It needs 95%/); assert.match(near, /only 69% of full calendar years\. It needs 70%/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 0\.9 years/);
+  // Whatever keeps a sound result from "Verified" is named.
+  const sound = { ...base, dsr: 0.99, share: 0.9 };
+  assert.match(whyText({ ...sound, declared: false }).at(-1), /needs that date/); assert.match(whyText({ ...sound, pbo: 0.35 }).at(-1), /needs under 30%/); assert.match(whyText({ ...sound, score: 66 }).at(-1), /needs 70\.$/);
+  // No statistics terms without an explanation.
+  for (const key of ['promising', 'verified', 'unproven', 'overfit', 'under']) assert.doesNotMatch(whyText({ ...base, key, trials: 40, dsr: 0.2, pbo: 0.6, decay: true, isSharpe: 2, oosSharpe: 0.1 }).join(' '), /deflated|out.of.sample|holdout|in.sample|interval/i, key);
 });

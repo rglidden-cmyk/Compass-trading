@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Reasons in plain words
+
+- **"Why" reads without statistics:** each reason says what happened and what was needed, such as "It scores 87% on the luck
+  check, counting 1 version tried. It needs 95%." The terms behind them stay in the key numbers.
+- **Fixed, no benchmark:** a losing file without one was told it "did worse than the benchmark". It now says how much it lost.
+- **Fixed:** "only 70% (need 70%)" from rounding, "1 trials", and a data problem listed twice.
+- **Added:** when an otherwise sound result is not "Verified", the report says what is missing.
+- The Python client says exactly the same, now also tested without a benchmark. Verdicts and scores have not changed.
+
 ### A report that opens on the answer
 
 - **Shorter report:** on the one-page site a check now shows the verdict, any warnings, why, the first three steps, the

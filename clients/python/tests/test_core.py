@@ -123,10 +123,11 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         r = g.standard_normal(72)
         r = np.where(g.random(72) < [0, 0.6][k % 2], np.abs(r), r + [0.9, 1.2, 0.3, 0.7][k // 2]) * 0.01
         cases.append((pd.Series(r, index=d), pd.Series(0.01 * g.standard_normal(72), index=d), 1))
+    cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
           "console.log(JSON.stringify(JSON.parse(t).map((c)=>verify(c,{trials:c.trials})))))") % json.dumps(engine.as_uri())
-    body = [{"dates": [str(x.date()) for x in r.index], "returns": r.tolist(), "benchmark": b.tolist(), "trials": t} for r, b, t in cases]
+    body = [{"dates": [str(x.date()) for x in r.index], "returns": r.tolist(), "benchmark": None if b is None else b.tolist(), "trials": t} for r, b, t in cases]
     out = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(body), capture_output=True, text=True, check=True).stdout)
     for (r, b, t), theirs in zip(cases, out):
         mine = verify(r, trials=t, benchmark=b)

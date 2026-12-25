@@ -295,6 +295,35 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
     return flags
 
 
+def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_sharpe, oos_sharpe, score, years, excess, ci, share) -> list[str]:
+    """Why the verdict is what it is, in plain words (whyText in verify.js, word for word)."""
+    near = lambda x: f"{_js_round(x * 100)}%"; down = lambda x: f"{math.floor(x * 100)}%"
+    tried = f"{trials} version{'' if trials == 1 else 's'} tried"; out = []
+    if key == "data": return [f["text"] for f in critical]
+    if key == "overfit":
+        if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
+        if trials >= 10 and dsr < 0.5: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
+        if decay: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
+        return out
+    if years < 1: return [f"Only {math.floor(years * 10) / 10:.1f} years of results after tuning stopped. It needs at least 1."]
+    if excess < 0: return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
+    if key == "under": return ["After tuning stopped, it fell further than the benchmark and made less for the risk taken."]
+    what = "lead over the benchmark" if benchmark else "return"; span = f"{ci[0]:.1%} to {ci[1]:.1%}"
+    if not ci[0] > 0: return [f"The likely range for its {what} is {span} a year. That includes zero, so there may be no edge at all."]
+    out.append(f"The likely range for its {what} is {span} a year, all of it above zero.")
+    out.append(f"It passes the luck check, counting {tried}." if dsr >= 0.95 else f"It scores {down(dsr)} on the luck check, counting {tried}. It needs 95%.")
+    did = "beat the benchmark" if benchmark else "made money"
+    if share is None: out.append("It has fewer than 3 full calendar years, so it cannot be checked year by year.")
+    elif share >= 0.7: out.append(f"It {did} in {near(share)} of full calendar years.")
+    else: out.append(f"It {did} in only {down(share)} of full calendar years. It needs 70%.")
+    if key == "promising":
+        if pbo_v is not None and pbo_v >= 0.3: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time. “Verified” needs under 30%.")
+        passes = dsr >= 0.95 and share is not None and share >= 0.7
+        if passes and score < 70: out.append(f"Its skill score is {score}. “Verified” needs 70.")
+        if passes and not declared: out.append("You have not said when you stopped tuning, so the newest results may not be truly unseen. “Verified” needs that date.")
+    return out
+
+
 def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover) -> list[dict]:
     """What to do next, the step that matters most first (nextSteps in verify.js)."""
     out = []; add = lambda i, text: out.append({"id": i, "text": text})
@@ -311,6 +340,8 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("stop", "Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.")
         add("unseen", "Test it, unchanged, on data it has never seen: other markets, or earlier years.")
         add("simpler", "If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.")
+    elif key == "under" and not benchmark:
+        add("when", "Find out when it started losing. One bad spell and a slow loss the whole time have different causes.")
     elif key == "under":
         add("compare", "Compare it with simply holding the benchmark, which did better after tuning stopped.")
         add("purpose", "If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.")
@@ -443,35 +474,21 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     decay = is_sh is not None and is_sh > 1 and oos_sh < 0.3 * is_sh
 
     # The evidence ladder (classifyEvidence in stats.js).
-    why, strong = [], None
-    dd, bdd = _max_dd(oos), _max_dd(oos_b)
-    if len(oos) / ppy < 1: why.append(f"Only {len(oos) / ppy:.1f} years of unseen data (need 1+)."); level = "unproven"
-    elif ex_ann < 0: why.append(f"Lagged the benchmark by {-ex_ann:.1%} a year out of sample."); level = "under"
-    elif dd > bdd and oos_sh < _sharpe(oos_b, ppy): why.append("Deeper drawdown and lower Sharpe than the benchmark out of sample."); level = "under"
-    elif not ci[0] > 0: why.append(f"95% interval for annual excess return is {ci[0]:.1%} to {ci[1]:.1%}, which includes zero."); level = "unproven"
+    strong, dd, bdd, years = False, _max_dd(oos), _max_dd(oos_b), len(oos) / ppy
+    if years < 1: level = "unproven"
+    elif ex_ann < 0 or (dd > bdd and oos_sh < _sharpe(oos_b, ppy)): level = "under"
+    elif not ci[0] > 0: level = "unproven"
     else:
-        why.append(f"95% interval for annual excess return is above zero ({ci[0]:.1%} to {ci[1]:.1%}).")
-        if dsr >= 0.95 and robust is not None and robust >= 0.7:
-            why.append(f"Deflated Sharpe {dsr:.0%} after {trials} trials; beat the benchmark in {_js_round(robust * 10) * 10}% of complete calendar years.")
-            level, strong = "promising", bool(holdout_start)
-            if not holdout_start: why.append("No holdout date was declared, so we can't rule out that the last 30% was used for tuning. Enter the first date you did not tune on to allow a \"Robust\" verdict.")
-        else:
-            if not dsr >= 0.95: why.append(f"Deflated Sharpe {dsr:.0%} after {trials} trials (need 95%).")
-            if robust is None: why.append("Fewer than 3 complete calendar years, so year-by-year robustness is unknown.")
-            elif robust < 0.7: why.append(f"Beat the benchmark in only {_js_round(robust * 10) * 10}% of complete calendar years (need 70%).")
-            level = "promising"
+        level = "promising"
+        strong = bool(dsr >= 0.95 and robust is not None and robust >= 0.7 and holdout_start)
 
-    if critical: key, reasons = "data", [f["text"] for f in critical]
-    elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or decay:
-        key, reasons = "overfit", []
-        if pbo_v is not None and pbo_v > 0.5: reasons.append(f"Probability of backtest overfitting is {pbo_v:.0%}: the best version in-sample usually lands in the bottom half out of sample.")
-        if trials >= 10 and dsr < 0.5: reasons.append(f"After {trials} tries, the Deflated Sharpe is only {dsr:.0%}: the result is consistent with picking the luckiest of many versions.")
-        if decay: reasons.append(f"Sharpe fell from {is_sh:.2f} before the holdout to {oos_sh:.2f} after it, the typical signature of overfitting.")
-    elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key, reasons = "verified", why
-    else: key, reasons = level, why
+    if critical: key = "data"
+    elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or decay: key = "overfit"
+    elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key = "verified"
+    else: key = level
+    reasons = why_text(key, critical, bs is not None, bool(holdout_start), trials, dsr, pbo_v, decay, is_sh, oos_sh, score["score"], years, ex_ann, ci, robust)
 
     holdout_shown = str(s.index[min(m, n - 1)].date())
-    if not holdout_start: reasons = reasons + ["No holdout date was declared, so the last 30% was used as the out-of-sample period; declare the date you stopped tuning for a stronger check."]
     mean_a = active.mean(); sd_a = active.std(ddof=1)
     needed = math.ceil((1.96 * sd_a / mean_a) ** 2) if mean_a > 0 and sd_a > 0 else None
     sufficiency = {"minBacktestYears": need, "haveYears": have, "enough": need <= have,

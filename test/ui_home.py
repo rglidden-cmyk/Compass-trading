@@ -73,6 +73,7 @@ with sync_playwright() as p:
         g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.click(f".ex[data-sample={name}]"); g.wait_for_selector("#result1 [data-verdict]")
         v = g.inner_text("#result1 [data-verdict]"); print(name, v)
         assert v not in ("Verified", "Promising") if ok is None else v in ok, f"{name}: {v}"
+        said = g.evaluate("[...document.querySelectorAll('#result1 :is(.flag, .reasons li)')].map((e) => e.textContent.replace(/^(Problem|Check): /, ''))"); assert said and len(said) == len(set(said)), f"{name} says a thing twice: {said}"
     g.evaluate("document.querySelector('.ex[data-sample=honest]').click()"); g.locator("#result1 .next [data-act=register]").wait_for()
     g.click("#result1 .next [data-act=register]"); wait(g, "document.querySelector('#track').open && !!document.querySelector('#trackList').innerText.trim()")
     # Printing keeps the whole report and nothing else.

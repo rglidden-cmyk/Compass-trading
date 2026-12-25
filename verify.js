@@ -15,12 +15,12 @@ import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesR
 export const ENGINE_VERSION = 'verify-1.0';
 
 export const VERDICTS = {
-  verified: { label: 'Verified', tone: 'good', blurb: 'Out-of-sample results beat the benchmark with statistical confidence after accounting for the number of versions tried.' },
-  promising: { label: 'Promising', tone: 'ok', blurb: 'Ahead out of sample, but the evidence is not yet strong enough to rule out luck.' },
-  unproven: { label: 'Unproven', tone: 'neutral', blurb: 'Not enough evidence either way: too short, too few independent results, or no clear lead.' },
-  overfit: { label: 'Likely overfit', tone: 'bad', blurb: 'The pattern of results looks like a lucky pick from many tries rather than a real edge.' },
-  data: { label: 'Data problem', tone: 'bad', blurb: 'The returns have problems that must be fixed before any verdict means anything.' },
-  under: { label: 'Underperforming', tone: 'bad', blurb: 'Out of sample, it did worse than the benchmark.' },
+  verified: { label: 'Verified', tone: 'good', blurb: 'Ahead after tuning stopped, by more than luck would explain, even counting every version you tried.' },
+  promising: { label: 'Promising', tone: 'ok', blurb: 'Ahead after tuning stopped, but not yet by enough to call it proven.' },
+  unproven: { label: 'Unproven', tone: 'neutral', blurb: 'Not enough evidence either way. It could be skill and it could be luck.' },
+  overfit: { label: 'Likely overfit', tone: 'bad', blurb: 'This looks like a lucky pick from many tries, not a real edge.' },
+  data: { label: 'Data problem', tone: 'bad', blurb: 'Something is wrong with these returns. Until it is fixed, no verdict means anything.' },
+  under: { label: 'Underperforming', tone: 'bad', blurb: 'After tuning stopped, it did worse than the benchmark.' },
 };
 
 /** Default pass thresholds a firm can override (batch screening). */
@@ -360,6 +360,38 @@ export function skillScore({ dsr, oosSharpe, robustShare, pboValue, haveYears, m
 }
 
 /**
+ * Why the verdict is what it is, in words a reader without statistics can follow; the statistics themselves are in the
+ * report's tables. A figure that misses a limit is rounded down, so that it never reads as having met it. The Python
+ * client says exactly the same (why_text).
+ */
+export function whyText({ key, critical = [], benchmark, declared, trials, dsr, pbo: overfit = null, decay, isSharpe, oosSharpe, score, years, excess, ci, share }) {
+  const p1 = (x) => `${(x * 100).toFixed(1)}%`, near = (x) => `${Math.round(x * 100)}%`, down = (x) => `${Math.floor(x * 100)}%`;
+  const tried = `${trials} version${trials === 1 ? '' : 's'} tried`, out = [];
+  if (key === 'data') return critical.map((f) => f.text);
+  if (key === 'overfit') {
+    if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
+    if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
+    if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
+    return out;
+  }
+  if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`];
+  if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
+  if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
+  const what = benchmark ? 'lead over the benchmark' : 'return', range = `${p1(ci.lo)} to ${p1(ci.hi)}`;
+  if (!(ci.lo > 0)) return [`The likely range for its ${what} is ${range} a year. That includes zero, so there may be no edge at all.`];
+  out.push(`The likely range for its ${what} is ${range} a year, all of it above zero.`);
+  out.push(dsr >= 0.95 ? `It passes the luck check, counting ${tried}.` : `It scores ${down(dsr)} on the luck check, counting ${tried}. It needs 95%.`);
+  const did = benchmark ? 'beat the benchmark' : 'made money';
+  out.push(share == null ? 'It has fewer than 3 full calendar years, so it cannot be checked year by year.' : share >= 0.7 ? `It ${did} in ${near(share)} of full calendar years.` : `It ${did} in only ${down(share)} of full calendar years. It needs 70%.`);
+  if (key === 'promising') {
+    if (overfit >= 0.3) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time. “Verified” needs under 30%.`);
+    if (dsr >= 0.95 && share >= 0.7 && score < 70) out.push(`Its skill score is ${score}. “Verified” needs 70.`);
+    if (dsr >= 0.95 && share >= 0.7 && !declared) out.push('You have not said when you stopped tuning, so the newest results may not be truly unseen. “Verified” needs that date.');
+  }
+  return out;
+}
+
+/**
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
  */
@@ -376,6 +408,8 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
     add('stop', 'Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.');
     add('unseen', 'Test it, unchanged, on data it has never seen: other markets, or earlier years.');
     add('simpler', 'If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.');
+  } else if (key === 'under' && !benchmark) {
+    add('when', 'Find out when it started losing. One bad spell and a slow loss the whole time have different causes.');
   } else if (key === 'under') {
     add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
     add('purpose', 'If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.');
@@ -444,21 +478,16 @@ export function verify(input, meta = {}) {
   });
 
   // Verdict: data problems first, then overfitting signs, then the evidence ladder.
-  const reasons = [];
-  let key;
+  const pboValue = pboRes?.pbo ?? null, trials = cleanMeta.trials, dsr = rep.stats.dsr, declared = rep.meta.holdoutDeclared;
   const critical = flags.filter((f) => f.level === 'critical');
   const decay = isSharpe != null && isSharpe > 1 && oosSharpe < 0.3 * isSharpe;
-  if (critical.length) { key = 'data'; reasons.push(...critical.map((f) => f.text)); }
-  else if ((pboRes && pboRes.pbo > 0.5) || (cleanMeta.trials >= 10 && rep.stats.dsr < 0.5) || decay) {
-    key = 'overfit';
-    if (pboRes && pboRes.pbo > 0.5) reasons.push(`Probability of backtest overfitting is ${Math.round(pboRes.pbo * 100)}%: the best version in-sample usually lands in the bottom half out of sample.`);
-    if (cleanMeta.trials >= 10 && rep.stats.dsr < 0.5) reasons.push(`After ${cleanMeta.trials} tries, the Deflated Sharpe is only ${Math.round(rep.stats.dsr * 100)}%: the result is consistent with picking the luckiest of many versions.`);
-    if (decay) reasons.push(`Sharpe fell from ${isSharpe.toFixed(2)} before the holdout to ${oosSharpe.toFixed(2)} after it, the typical signature of overfitting.`);
-  } else if (rep.evidence.key === 'under') { key = 'under'; reasons.push(...rep.evidence.why); }
-  else if (rep.evidence.key === 'robust' && rep.stats.dsr >= 0.95 && (!pboRes || pboRes.pbo < 0.3) && score.score >= 70) { key = 'verified'; reasons.push(...rep.evidence.why); }
-  else if (rep.evidence.key === 'robust' || rep.evidence.key === 'promising') { key = 'promising'; reasons.push(...rep.evidence.why); }
-  else { key = 'unproven'; reasons.push(...rep.evidence.why); }
-  if (!rep.meta.holdoutDeclared) reasons.push('No holdout date was declared, so the last 30% was used as the out-of-sample period; declare the date you stopped tuning for a stronger check.');
+  const key = critical.length ? 'data'
+    : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || decay ? 'overfit'
+    : rep.evidence.key === 'under' ? 'under'
+    : rep.evidence.key === 'robust' && dsr >= 0.95 && !(pboValue >= 0.3) && score.score >= 70 ? 'verified'
+    : rep.evidence.key === 'robust' || rep.evidence.key === 'promising' ? 'promising' : 'unproven';
+  const reasons = whyText({ key, critical, benchmark: !!parsed.benchmark, declared, trials, dsr, pbo: pboValue, decay, isSharpe, oosSharpe, score: score.score,
+    years: rep.meta.oosReturns / ppy, excess: rep.stats.excessAnnual, ci: rep.stats.excessCI, share: rep.robustShare });
 
   const steps = nextSteps({ key, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
@@ -466,7 +495,7 @@ export function verify(input, meta = {}) {
 
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null,
-    verdict: { key, ...VERDICTS[key] }, reasons, steps, improve: steps.map((x) => x.text), flags,
+    verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
     stats: {
