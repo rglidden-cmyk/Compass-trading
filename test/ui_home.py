@@ -267,6 +267,22 @@ with sync_playwright() as p:
     t = short(line(days[:39] + [days[38]])); assert "Data problem" in t and "Not enough" not in t, t  # a real fault still says so
     t = short(line(days[:60])); assert "Not enough results yet" not in t and "Data problem" not in t, t; b.close()
 
+# On paper: at most three sheets on white, tables side by side with nothing cut off, and a PDF named after the strategy.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"]); g = b.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); g.click("[data-sample=honest]"); wait(g, "!!document.querySelector('#result1 [data-act=print]') && !!document.querySelector('#result1 .growth svg')", 30000)
+    title = g.title(); g.evaluate("window.print = () => { window.__named = document.title; }")
+    if not g.is_visible("[data-act=print]"): g.click("#result1 [data-rfold=save]")
+    g.click("#result1 [data-act=print]"); assert g.evaluate("window.__named") == "Compass check - Steady edge (simulated)", g.evaluate("window.__named")
+    g.set_viewport_size({"width": 718, "height": 1046}); g.emulate_media(media="print", reduced_motion="reduce")  # A4 inside 10 mm margins
+    pr = g.evaluate("""() => { const q = (s) => [...document.querySelectorAll('#result1 ' + s)]; const [a, b] = q('.pairs > *').map((e) => e.getBoundingClientRect());
+      return { cut: q('table, .yrs ol').filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1).length, side: a.top === b.top && b.left > a.right,
+        ring: q('.gauge')[0].getBoundingClientRect().right < q('.vlabel')[0].getBoundingClientRect().left, scheme: getComputedStyle(document.documentElement).colorScheme, head: getComputedStyle(document.querySelector('#result1'), '::before').content }; }""")
+    assert pr["cut"] == 0 and pr["side"] and pr["ring"] and pr["scheme"] == "light" and "Printed" in pr["head"], pr
+    sheets = g.pdf(format="A4", margin={k: "10mm" for k in ("top", "bottom", "left", "right")}).count(b"/Type /Page\n"); assert 1 <= sheets <= 3, sheets
+    g.evaluate("window.dispatchEvent(new Event('afterprint'))"); assert g.title() == title and not g.evaluate("document.body.classList.contains('print-report')")
+    g.evaluate("window.dispatchEvent(new Event('beforeprint'))"); assert g.evaluate("document.body.classList.contains('print-report')"), "the browser's own Print gives the report too"; b.close()
+
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])

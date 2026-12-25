@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (18:25 checkpoint): the printed report
+
+- **Why was the PDF so long?** Paper is about as wide as a tablet, so it got the tablet's one-column layout, and whole groups
+  of tables were kept together, which left gaps. The last block in `verify.css` now lays paper out on its own terms.
+- **Why black margins?** The page declares a dark colour scheme and Chrome paints a sheet's margins with it. Print is now light.
+- **How to check:** `page.pdf()` with real margins, then look at the sheets. Emulating print on screen shows neither problem.
+  Checked in Chrome only, on A4.
+- **Looked at:** print guidance and one tearsheet library, from search summaries: set page geometry in one place, undo
+  scrolling boxes on paper, and check with a real print preview.
+
 ## 2026-12-25 (17:25 checkpoint): too few returns
 
 - **Why was a good file called a "Data problem"?** Every refusal used one label and one help text, about how files should

@@ -453,6 +453,19 @@ function whatMoved(was, now, wasMeta, meta) {
   return { what, moves };
 }
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
+// Print only the report, on white paper. A saved PDF is named after the strategy, and says when and where it was made.
+let titleWas = null;
+function setForPrint(rep) {
+  if (titleWas !== null) return;
+  titleWas = document.title;
+  document.title = `Compass check - ${(rep.meta.name || 'strategy').replace(/[\\/:*?"<>|]+/g, ' ').trim()}`;
+  $('#result1').dataset.printed = `Compass strategy check. Printed ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} from ${location.host}`;
+  document.body.classList.add('print-report');
+}
+addEventListener('afterprint', () => { if (titleWas === null) return; document.title = titleWas; titleWas = null; document.body.classList.remove('print-report'); });
+// The browser's own Print does the same once a report is open.
+if (ONE) addEventListener('beforeprint', () => { if (last?.report?.ok && $('#result1 .verdict')) setForPrint(last.report); });
+
 // Too few returns is not a fault in the file: say how it was read, how far there is to go, and the ways to get there.
 function shortHtml({ have, need, freq }, csv, dates) {
   const left = need - have, unit = { daily: 'trading day', weekly: 'week', monthly: 'month' }[freq], many = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
@@ -538,10 +551,7 @@ async function onReportAction(act) {
     box.value = text; box.focus(); box.select(); return toast('Copying was blocked. The text is selected for you.');
   }
   if (act === 'print') {
-    // Print only this report, on white paper: the rest of the Screening page stays on screen.
-    document.body.classList.add('print-report');
-    window.addEventListener('afterprint', () => document.body.classList.remove('print-report'), { once: true });
-    window.print();
+    setForPrint(rep); window.print();
   }
   if (act === 'register') {
     if (!last.returns) return toast('Registering needs the original returns.');

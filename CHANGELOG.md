@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### A report worth printing
+
+- **Better on paper:** the example reports now take three A4 pages, not four or five. The verdict, reasons, next steps
+  and chart come first; the tables follow side by side. Nothing is left out.
+- **Fixed:** the margins of a printed page could come out black.
+- **Added:** a saved PDF is named after the strategy, and says when and where it was printed. With a report open, the
+  browser's own Print now gives the report too, not the whole page.
+
 ### A short file is not a broken file
 
 - **Fixed:** a good file with too few returns was called a "Data problem", in red, and told how files should look. It now
