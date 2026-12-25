@@ -63,9 +63,31 @@ function splitCsv(line, delim) {
   out.push(cur);
   return out.map((x) => x.trim());
 }
-const PROFIT_RE = /^(net\s*)?(profit|p\s*&\s*l|p\/l|pnl|realized(\s*p&?l)?|net\s*p&?l|gain)(\s*\(.*\))?$/i;
-const CLOSE_RE = /^(close|exit|closing)\s*(time|date)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
-const COST_RE = /^(commission|commissions|fee|fees|swap|swaps)$/i;
+const PROFIT_RE = /^(net\s*)?(profit|p\s*&\s*l|p\/l|pnl|realized(\s*p&?l)?|net\s*p&?l|net\s*\(?(usd|eur|gbp|chf|jpy|aud|cad)\)?|gain)(\s*\(.*\))?$/i;
+const CLOSE_RE = /^(close|exit|closing)\s*(time|date|timestamp)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
+const COST_RE = /^((entry|exit|total)\s*)?(commissions?|fees?|swaps?)$/i;
+
+/**
+ * How a log's cost columns bear on its profit column. Platforms disagree twice: a cost is written as -2 (MetaTrader) or as 2
+ * (QuantConnect), and the profit is before costs (both of those) or after them (backtesting.py, vectorbt, NinjaTrader).
+ * Returns { included, signs }: whether the profit already has them off, and what to multiply each column by. Costs count as
+ * already off only when the name, the running total or the prices show it; otherwise they come off, which never flatters.
+ */
+function readCosts(h, rows, pi, costs, num) {
+  const col = (re) => h.findIndex((x) => re.test(x)), at = (f, i) => num(f[i]);
+  // Swap can be earned, so its sign is taken as written. A commission or fee written only as positive is still a cost.
+  const signs = costs.map((i) => (!/swap/i.test(h[i]) && !rows.some((f) => at(f, i) < 0) && rows.some((f) => at(f, i) > 0) ? -1 : 1));
+  if (!costs.length) return { included: false, signs };
+  if (/^net\b/i.test(h[pi])) return { included: true, signs };
+  const cost = (f) => costs.reduce((a, i, k) => a + (at(f, i) || 0) * signs[k], 0); // negative: money paid
+  const paid = rows.filter((f) => Number.isFinite(at(f, pi)) && Math.abs(cost(f)) > 0.005), most = (test) => paid.length > 0 && paid.filter(test).length >= 0.9 * paid.length;
+  const near = (a, b) => Math.abs(a - b) <= 0.011 + 1e-6 * Math.abs(b);
+  const ni = col(/^cum(\.|ulative)?\s*net\s*(profit|p\s*&\s*l|pnl)$/i);
+  if (ni >= 0) { let was = 0; const steps = new Map(rows.map((f) => { const d = at(f, ni) - was; was = at(f, ni); return [f, d]; })); if (most((f) => near(steps.get(f), at(f, pi)))) return { included: true, signs }; }
+  const [a, b, q] = [/^(avg\.?\s*)?entry\s*price$/i, /^(avg\.?\s*)?exit\s*price$/i, /^(size|qty|quantity|shares)$/i].map(col);
+  const gross = (f) => Math.abs((at(f, b) - at(f, a)) * at(f, q)), after = (f) => near(Math.abs(at(f, pi) - cost(f)), gross(f)), before = (f) => near(Math.abs(at(f, pi)), gross(f));
+  return { included: a >= 0 && b >= 0 && q >= 0 && most(after) && !most(before), signs };
+}
 
 /** True when a CSV header looks like a list of trades (a profit column and a close-time column) rather than returns. */
 export function isTradeLog(text) {
@@ -77,7 +99,7 @@ export function isTradeLog(text) {
 
 /**
  * Turn a trade log (MetaTrader, NinjaTrader, broker exports: one row per closed trade with a close time and a profit)
- * into daily returns. Profit, plus commission and swap columns if present, is summed per close date; weekdays with no
+ * into daily returns. Profit, after commission, fee and swap columns if present (readCosts), is summed per close date; weekdays with no
  * closed trade count as 0%. Each day's return = that day's P&L ÷ equity at the start of the day, starting from
  * `accountSize`. Returns CSV text in the normal date,strategy format plus a note on what was assumed.
  */
@@ -92,30 +114,30 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
   const num = (v) => Number(String(v ?? '').replace(/[$€£\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(/^\((.*)\)$/, '-$1'));
-  const list = [];
-  for (const l of lines.slice(1)) {
-    const f = splitCsv(l, delim);
-    if (/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? '')) continue;
+  const list = [], rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
+  const { included, signs } = readCosts(h, rows, pi, costs, num);
+  for (const f of rows) {
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
     const pnl = num(f[pi]);
     // A trade whose date can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).
     if (!d && Number.isFinite(pnl) && /^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '')) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
     if (!d || !Number.isFinite(pnl)) continue; // balance rows, totals, cancelled orders
-    const extra = costs.reduce((a, i) => a + (Number.isFinite(num(f[i])) ? num(f[i]) : 0), 0);
+    const extra = included ? 0 : costs.reduce((a, i, k) => a + (num(f[i]) || 0) * signs[k], 0);
     list.push({ d, pnl: pnl + extra });
   }
   if (list.length < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
   const { days, r, wiped } = dailyReturns(list, accountSize);
   if (wiped) throw new Error(`The account would be wiped out on ${wiped} with a starting balance of ${accountSize}. Set the account size.`);
+  const named = costs.map((i) => `“${h[i]}”`).join(' and '), costNote = !costs.length ? '' : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
   const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
-  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]) };
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote };
 }
 
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
     const parsed = parseReturnsCsv(t.csv);
-    return { ...parsed, trades: t.list, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns } };
+    return { ...parsed, trades: t.list, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns, costNote: t.costNote } };
   }
   const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (lines.length < 3) throw new Error('This does not read as returns yet: it needs a date and a return on each line, two lines or more.');

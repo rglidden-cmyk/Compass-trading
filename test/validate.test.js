@@ -262,6 +262,26 @@ test('trade logs: detected, costs included, weekdays filled, returns compounded 
   assert.throws(() => tradesToReturnsCsv(loss, { accountSize: 500 }), /wiped out/);
 });
 
+test('trade logs: costs always come off once, however the platform writes them', async () => {
+  const { tradesToReturnsCsv } = await import('../validate.js');
+  const read = (...l) => { const t = tradesToReturnsCsv(l.join('\n')); return [t.list.map((x) => Math.round(x.pnl * 100) / 100), t.costNote]; };
+  // QuantConnect: fees are positive and the profit is before them. They used to be added, which made a costly strategy look better.
+  const qc = read('Entry Time,Symbols,Exit Time,Direction,Entry Price,Exit Price,Quantity,P&L,Fees', '2024-01-02T14:31:00Z,SPY,2024-01-03T15:00:00Z,Buy,470,471,10,10,2', '2024-01-04T14:31:00Z,SPY,2024-01-05T15:00:00Z,Buy,470,469,10,-10,2');
+  assert.deepEqual(qc[0], [8, -12]); assert.match(qc[1], /“Fees” was taken off/);
+  // backtesting.py and vectorbt: the profit is already after costs, as the prices show.
+  const bt = read('Size,EntryPrice,ExitPrice,PnL,Commission,EntryTime,ExitTime', '10,10,11,9,1,2024-01-02,2024-01-03', '-10,10,11,-11,1,2024-01-04,2024-01-05');
+  assert.deepEqual(bt[0], [9, -11]); assert.match(bt[1], /already after “Commission”/);
+  assert.deepEqual(read('Exit Trade Id,Size,Avg Entry Price,Entry Fees,Exit Timestamp,Avg Exit Price,Exit Fees,PnL', '0,1,10,0.1,2024-01-03,11,0.1,0.8', '1,1,10,0.1,2024-01-05,9,0.1,-1.2')[0], [0.8, -1.2]);
+  // NinjaTrader: a running total named "net" is the sum of the profits as they stand.
+  assert.deepEqual(read('Exit time,Profit,Cum. net profit,Commission', '1/2/2024 9:45:00 AM,$95.90,$95.90,$4.10', '1/16/2024 9:45:00 AM,($104.10),($8.20),$4.10')[0], [95.9, -104.1]);
+  // The name says so (and cTrader's "Net USD"); MetaTrader writes costs as negative and can earn swap.
+  assert.deepEqual(read('Exit Date,Net P&L,Commission', '2024-01-03,8,2', '2024-01-05,-12,2')[0], [8, -12]);
+  assert.deepEqual(read('Symbol,Closing time,Net USD', 'EURUSD,2024-01-03 10:00,8.5', 'EURUSD,2024-01-05 10:00,-11.5'), [[8.5, -11.5], '']);
+  assert.deepEqual(read('Close time,Commission,Swap,Profit', '2024.01.03 10:00,-2,-1,10', '2024.01.05 10:00,-2,0.5,-10'), [[7, -11.5], '']);
+  // Nothing in the file settles it: the cost comes off, which never flatters.
+  assert.deepEqual(read('Exit Date,Profit,Commission', '2024-01-03,10,2', '2024-01-05,-10,2')[0], [8, -12]);
+});
+
 test('parseReturnsCsv names a mostly-numeric column that has stray text, and the first bad row', () => {
   const rows = Array.from({ length: 30 }, (_, i) => `2020-01-${String(i + 1).padStart(2, '0')},${i % 3 === 0 && i > 0 ? 'n/a' : 0.001 * ((i % 5) - 2)}`);
   assert.throws(() => parseReturnsCsv(['date,ret', ...rows].join('\n')), /Column "ret" has 9 of 30 values that are not numbers \(first: row 5, "n\/a"\)/);

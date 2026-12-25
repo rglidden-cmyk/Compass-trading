@@ -4,6 +4,15 @@ Notable changes, newest first.
 
 ## 2026-12-25
 
+### Trading costs are taken off, not added on
+
+- **Fixed:** in a trade log that lists fees or commission as positive amounts, as QuantConnect does, Compass added them to
+  the profit. A $10 win with $2 of fees counted as $12, not $8. Reports made from such files looked better than they
+  should: check them again.
+- **Fixed:** where the profit is already after costs (backtesting.py, vectorbt, NinjaTrader, or a column named "Net"), they are
+  no longer counted a second time. If the file does not settle it, costs come off.
+- **Added:** the report says how costs were treated. vectorbt's "Exit Timestamp" and cTrader's "Net USD" are now read.
+
 ### A report worth printing
 
 - **Better on paper:** the example reports now take three A4 pages, not four or five. The verdict, reasons, next steps

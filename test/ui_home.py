@@ -283,6 +283,15 @@ with sync_playwright() as p:
     g.evaluate("window.dispatchEvent(new Event('afterprint'))"); assert g.title() == title and not g.evaluate("document.body.classList.contains('print-report')")
     g.evaluate("window.dispatchEvent(new Event('beforeprint'))"); assert g.evaluate("document.body.classList.contains('print-report')"), "the browser's own Print gives the report too"; b.close()
 
+# Costs written as positive amounts come off the profit, and the report says so.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"]); g = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true"); dt = __import__("datetime")
+    log = "Entry Time,Exit Time,P&L,Fees\n" + "\n".join(f"{d}T10:00:00Z,{d}T15:00:00Z,{150 if i % 3 else -180},20" for i, d in enumerate(d for d in (dt.date(2024, 1, 2) + dt.timedelta(i) for i in range(500)) if d.weekday() < 5))
+    g.set_input_files("#file1", {"name": "qc.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
+    assert "“Fees” was taken off each trade's profit." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read")
+    g.locator("#result1 .rep-read").screenshot(path=os.path.join(OUT, "costs.png")); b.close()
+
 # The result can be copied in a few plain lines; when the browser refuses, the same words are shown, selected.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
