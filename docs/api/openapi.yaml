@@ -59,7 +59,8 @@ components:
         engine: { type: string }
         verdict: { type: object, properties: { key: { enum: [verified, promising, unproven, overfit, data, under] }, label: { type: string }, blurb: { type: string } } }
         reasons: { type: array, items: { type: string } }
-        improve: { type: array, items: { type: string } }
+        steps: { type: array, description: "What to do next, most important first", items: { type: object, properties: { id: { type: string }, text: { type: string } } } }
+        improve: { type: array, description: "The text of each step", items: { type: string } }
         flags: { type: array, items: { type: object, properties: { id: { type: string }, level: { enum: [critical, warning] }, text: { type: string } } } }
         score: { type: object, properties: { score: { type: integer }, parts: { type: object }, penalty: { type: number } } }
         stats: { type: object }

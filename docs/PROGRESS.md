@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-25 (01:25 checkpoint): what to do next
+
+- **Looked at:** backtest checkers, from search summaries. They explain the statistics (Deflated Sharpe, PBO, minimum length).
+  None found says what to do after a bad result.
+- **Why did a failed strategy get hopeful advice?** The list was built from which form fields were empty and never looked at the
+  verdict. `nextSteps` in `verify.js` now starts from the verdict. A test checks that lucky-looking or broken results are never
+  told to track forward or add months.
+- The verdict, the score and the report id are unchanged.
+- **Left:** the Python client's local reports have no steps.
+
 ## 2026-12-25 (00:25 checkpoint): one source for the answers
 
 - **Looked at:** Cochrane's guidance on writing up results, from search summaries. It asks for consistent wording, and for results
