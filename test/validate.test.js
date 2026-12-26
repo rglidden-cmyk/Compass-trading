@@ -411,6 +411,9 @@ test('working columns are neither judged nor counted as versions tried, and the 
   const cases = [
     ['close,returns', 'close'], ['drawdown,returns', 'drawdown'], ['Open,High,Low,Close,Volume,Strategy Return', 'Open,High,Low,Close,Volume'], ['position,signal,my rule', 'position,signal'],
     ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
+    // The same result before and after costs: only what was kept is judged.
+    ['gross_return,net_return', 'gross_return'], ['Net,Gross,SPY', 'Gross'], ['strategy_gross,strategy', 'strategy_gross'], ['Return before costs (%),Return after costs (%)', 'Return before costs (%)'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'],
+    ['gross_return', ''], ['gross_return,strategy', ''], ['gross A,net B', ''],
     // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
     ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
   ];

@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (before and after costs)
+
+- `beforeCosts()` in `validate.js` (`_before_costs()` in the Python client): a "gross" or "before costs" column is left out when another column
+  has the same name without it, or with "net" or "after costs". Different names stay separate strategies.
+
 ## 2026-12-26 (cumulative returns)
 
 - `runningBalance()` in `validate.js` (`_balance()` in the Python client) turns the total into a balance, by its name. The first day only sets

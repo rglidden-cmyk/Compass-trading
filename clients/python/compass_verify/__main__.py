@@ -29,13 +29,23 @@ def market(names):
     return next((n for n in names if _MARKET.match(_plain(n))), None)
 
 
+_GROSS = re.compile(r"\bgross\b|\b(before|pre|excl(uding)?) (costs?|fees?|commissions?)\b")
+_NET = re.compile(r"\bnet\b|\b(after|incl(uding)?) (costs?|fees?|commissions?)\b")
+
+
+def _before_costs(n, plain):
+    """The same result before costs as another column holds after them (beforeCosts in validate.js)."""
+    base = lambda x: re.sub(r" +", " ", _NET.sub("", _GROSS.sub("", x, count=1), count=1)).strip()
+    return bool(_GROSS.search(n)) and any(not _GROSS.search(x) and base(x) == base(n) for x in plain)
+
+
 def helpers(names):
     """Columns that only support the others, by the same rule as helperColumns in validate.js."""
     plain = [_plain(n) for n in names]
     own = market(names) if any(BENCH.match(str(n)) for n in names) else None
     priced = any(_PRICE.match(n) for n in plain)
     returns = any(not _HELPER.match(n) and not BENCH.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
-    found = [n for n, p in zip(names, plain) if (own is not None and n == own) or _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
+    found = [n for n, p in zip(names, plain) if (own is not None and n == own) or _before_costs(p, plain) or _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
     left = [n for n in names if n not in found and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 

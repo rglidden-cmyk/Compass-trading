@@ -27,6 +27,10 @@ export function marketColumn(names) {
   const plain = names.map(plainName);
   return plain.some((n) => OWN_RE.test(n)) ? plain.findIndex((n) => MARKET_RE.test(n)) : -1;
 }
+const GROSS_RE = /\bgross\b|\b(before|pre|excl(uding)?) (costs?|fees?|commissions?)\b/, NET_RE = /\bnet\b|\b(after|incl(uding)?) (costs?|fees?|commissions?)\b/;
+const costless = (n) => n.replace(GROSS_RE, '').replace(NET_RE, '').replace(/ +/g, ' ').trim();
+/** Is column i the same result before costs as another column holds after them? What was kept is judged, never both. */
+const beforeCosts = (plain, i) => GROSS_RE.test(plain[i]) && plain.some((n) => !GROSS_RE.test(n) && costless(n) === costless(plain[i]));
 /**
  * Which columns only support the others and must not be judged, or counted as versions tried: a price, a position, a drawdown.
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
@@ -34,7 +38,7 @@ export function marketColumn(names) {
 export function helperColumns(names) {
   const plain = names.map(plainName), market = names.some((n) => BENCH_RE.test(n)) ? marketColumn(names) : -1;
   const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n, i) => i === market || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const helper = plain.map((n, i) => i === market || beforeCosts(plain, i) || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
   const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }

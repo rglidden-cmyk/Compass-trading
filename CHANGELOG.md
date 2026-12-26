@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Results are judged after costs
+
+- **Fixed:** in a file with both `gross_return` and `net_return`, the figures before costs were judged when they came first, which flatters the
+  strategy, and the others counted as a second version. The figures after costs are judged now, and the report says which column it left out.
+  **Check such a file again.**
+
 ### A cumulative return is read as a running total
 
 - **Fixed:** in a file with only a cumulative return column, each running total was judged as that day's return, so the verdict and every number
