@@ -526,7 +526,7 @@ async function check(input, meta, source, { stay = false } = {}) {
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
-    const notes = [...(input.notes || []), rep.fromTrades?.costNote].filter(Boolean);
+    const notes = [...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     if (!rep.ok && !sizes && !short) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
@@ -989,12 +989,13 @@ function wireDrop(zone, input, picker, onFiles) {
 }
 // Pasting: the same check without a file. The box says how the cells were read before anything is checked, so a wrong
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
+const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'is a working column and was' : 'are working columns and were'} not used.` : '');
 const blankNote = (p) => (p.blanks ? `${p.blanks} date${p.blanks === 1 ? ' has' : 's have'} no figure and will be left out.` : '');
 function readBack(csv) {
   const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const kind = { percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.kind];
   const lead = p.fromTrades ? `${p.fromTrades.trades} trades, turned into ${p.strategy.r.length} daily returns` : `${p.strategy.r.length} ${per ? `${per.name} ` : ''}returns, ${kind}`;
-  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
+  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
 }
 function wirePaste() {
   const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct');

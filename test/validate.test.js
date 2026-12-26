@@ -288,3 +288,85 @@ test('parseReturnsCsv names a mostly-numeric column that has stray text, and the
   // Nothing numeric at all keeps the plain message.
   assert.throws(() => parseReturnsCsv('date,ret\n2020-01-01,abc\n2020-01-02,def'), /No numeric column found/);
 });
+
+test('a money column is read as trades under any of its usual names, and a percent column never is', async () => {
+  const { isTradeLog } = await import('../validate.js');
+  const d = weekdays(80), pnl = series(80, 5, 20, 150).map((x) => Math.round(x * 100) / 100), file = (head) => [head, ...d.map((x, i) => `${x},${pnl[i]}`)].join('\n');
+  for (const head of ['Date,Profit', 'Date,Profit/Loss', 'Date,Profit & Loss', 'Date,Realized PnL', 'Date/Time,Realized P/L', 'Trade Date,P/L', 'Exit Date/Time,Net Profit', 'Date,Net P&L (USD)']) {
+    const p = parseReturnsCsv(file(head), { accountSize: 50000 });
+    assert.equal(p.fromTrades?.trades, 80, head);
+    assert.ok(Math.abs(p.strategy.r[0] - pnl[0] / 50000) < 1e-7, `${head}: ${p.strategy.r[0]}`);
+  }
+  for (const head of ['Date,Profit (%)', 'Date,P&L (%)', 'Date,Profit (percent)', 'Date,Net profit %']) {
+    const p = parseReturnsCsv(file(head));
+    assert.equal(p.fromTrades, undefined, head);
+    assert.equal(p.strategy.kind, 'percent', head);
+    assert.ok(Math.abs(p.strategy.r[0] - pnl[0] / 100) < 1e-12, head);
+  }
+  // Names that may be a currency, a ticker or a total are not taken for a trade's profit.
+  for (const head of ['Date,USD', 'Date,PL', 'Date,Unrealized P/L', 'Date,Profit factor', 'Date,strategy']) assert.equal(isTradeLog(file(head)), false, head);
+});
+
+test('the command line says how it read a trade log, and takes the account size', async () => {
+  const { spawnSync } = await import('node:child_process'), { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { join } = await import('node:path'), { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'compass-cli-')), f = join(dir, 'trades.csv'), pnl = series(300, 7, 20, 150);
+  writeFileSync(f, ['Date,Profit/Loss', ...weekdays(300).map((d, i) => `${d},${pnl[i].toFixed(2)}`)].join('\n'));
+  const run = (...a) => spawnSync(process.execPath, [new URL('../scripts/evidence.mjs', import.meta.url).pathname, f, ...a], { encoding: 'utf8' });
+  try {
+    assert.match(run().stdout, /300 trades over 300 trading days, from "Profit\/Loss", on a balance of 100,000 \(assumed; set it with --account\)/);
+    const sized = run('--account', '25000');
+    assert.match(sized.stdout, /on a balance of 25,000\./); assert.doesNotMatch(sized.stdout, /assumed;/);
+    const bad = run('--account', 'lots');
+    assert.equal(bad.status, 1); assert.match(bad.stderr, /--account needs a balance above zero/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a loss is never dropped, however it is written, and an amount that cannot be read is an error', async () => {
+  const { tradesToReturnsCsv, readAmount } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js');
+  const v = [100, -50, 80, -1250.5, 60, -20], log = (f, head = 'Date,Profit') => [head, ...v.map((x, i) => `2024-01-0${i + 2},${f(x)}`)].join('\n');
+  const total = (t) => { const r = tradesToReturnsCsv(t); return [r.trades, Math.round(r.list.reduce((a, x) => a + x.pnl, 0) * 100) / 100]; };
+  const styles = {
+    'real minus': (x) => String(x).replace('-', '−'), 'minus last': (x) => (x < 0 ? `${-x}-` : x), brackets: (x) => (x < 0 ? `($${-x})` : `$${x}`),
+    'code first': (x) => `CHF ${x}`, 'code last': (x) => `${x} USDT`, yen: (x) => `¥${x}`, 'sign before symbol': (x) => (x < 0 ? `-C$${-x}` : `C$${x}`),
+    apostrophe: (x) => (x < -999 ? "-1'250.5" : x), quoted: (x) => `"${x.toLocaleString('en-US')}"`,
+  };
+  for (const [name, f] of Object.entries(styles)) {
+    assert.deepEqual(total(log(f)), [6, -1080.5], name);
+    assert.deepEqual(total(tidy(log(f)).csv), [6, -1080.5], `${name}, on the page`);
+  }
+  assert.throws(() => total(log((x) => (x === -50 ? '5O.0' : x))), /profit "5O\.0" on 2024-01-03 can't be read/);
+  assert.throws(() => total(log((x) => `${x}%`)), /it is a percent/);
+  assert.throws(() => total(log((x) => (x > 70 ? `$${x}` : `€${x}`))), /more than one currency/);
+  assert.throws(() => total(log((x) => x).replace('2024-01-03', 'Jan 3rd')), /"Jan 3rd" is not a date/);
+  assert.throws(() => total(log((x) => `${x},${x === -50 ? '2..5' : 2}`, 'Date,Profit,Commission')), /cost "2\.\.5"/);
+  // Totals, and trades without a profit, are not trades; the second kind is counted aloud.
+  const r = tradesToReturnsCsv(`${log((x) => x)}\n2024-01-10,\n2024-01-11,cancelled\nTotal,-1080.5`);
+  assert.equal(r.trades, 6); assert.match(r.costNote, /^2 rows have no profit .* were left out\.$/);
+  assert.ok(Number.isNaN(readAmount('').value)); assert.equal(readAmount('1e-3').value, 0.001);
+  // MetaTrader's table of deals: an amount it can't read used to count as zero.
+  const deals = (f) => ['Time,Deal,Symbol,Type,Direction,Volume,Price,Commission,Swap,Profit,Balance', ...v.map((x, i) => `2024.01.0${i + 2} 11:00,${i},EURUSD,sell,out,1,1,0,0,${f(x)},1`)].join('\n');
+  assert.deepEqual(total(tidy(deals(styles['minus last'])).csv), [6, -1080.5]);
+  assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
+});
+
+test('working columns are neither judged nor counted as versions tried, and the Python client agrees', async () => {
+  const { helperColumns } = await import('../validate.js'), { tidy, tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
+  const cases = [
+    ['close,returns', 'close'], ['drawdown,returns', 'drawdown'], ['Open,High,Low,Close,Volume,Strategy Return', 'Open,High,Low,Close,Volume'], ['position,signal,my rule', 'position,signal'],
+    ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
+    // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
+    ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
+  ];
+  for (const [names, out] of cases) { const h = names.split(','), s = helperColumns(h); assert.equal(h.filter((_, i) => s.has(i)).join(','), out, names); }
+  const d = weekdays(300), r = series(300, 3, 0.0005, 0.01), price = r.map((_, i) => 100 + i / 10);
+  const file = csv(d, { close: price, drawdown: r.map((x) => -Math.abs(x)), returns: r });
+  for (const text of [file, tidy(file).csv]) {
+    const p = parseReturnsCsv(text);
+    assert.equal(p.strategy.name, 'returns'); assert.deepEqual(p.variants, []); assert.deepEqual(p.ignored, ['close', 'drawdown']); assert.deepEqual(p.strategy.r, r);
+  }
+  assert.equal(tidyColumns(file), null); // one strategy, so there is nothing to choose between
+  assert.match(formatReport(evidenceReport(parseReturnsCsv(file))), /Judged "returns"\. Not used: "close", "drawdown"/);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import helpers\nprint(json.dumps([",".join(helpers(c.split(","))) for c in json.loads(sys.argv[1])]))', JSON.stringify(cases.map((c) => c[0]))], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c[1])); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});

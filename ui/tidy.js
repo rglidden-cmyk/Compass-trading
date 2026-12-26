@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { columnKind, columnRole, isTradeLog } from '../validate.js';
+import { columnKind, columnRole, helperColumns, isTradeLog, readAmount } from '../validate.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -51,7 +51,7 @@ function table(text) {
   return lines.map((l) => split(l, delim));
 }
 // ---------- lists of trades from trading platforms ----------
-const money = (c) => { const s = String(c ?? '').replace(/[$€£¥₮₹\s\u00a0\u202f]/g, '').replace(/[−–]/g, '-').replace(/,(?=\d{3}(\D|$))/g, '').replace(/^\((.*)\)$/, '-$1'); return s === '' ? NaN : Number(s); };
+const money = (c) => readAmount(c).value;
 const WORTH = String.raw`(?:net\s+)?(?:p\s*&\s*l|pnl|profit)`, CCY = String.raw`(?:\s+\(?[a-z]{3,5}\)?)?`;
 const PNL = new RegExp(`^${WORTH}${CCY}$`, 'i'), CUM = new RegExp(`^cum(?:\\.|ulative)?\\s+${WORTH}${CCY}$`, 'i'), CUM_PCT = new RegExp(`^cum(?:\\.|ulative)?\\s+${WORTH}\\s*%$`, 'i');
 const n0 = (x) => x.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -104,6 +104,8 @@ function deals(rows) {
     const kind = (r[type] ?? '').toLowerCase(), p = money(r[pnl]) || 0;
     if (/^(balance|credit|deposit|withdrawal)/.test(kind)) { if (closed.length) later++; else paid += p; continue; }
     if (!/^(buy|sell)$/.test(kind)) continue;
+    const lost = [pnl, ...costs].find((j) => /\d/.test(r[j] ?? '') && !Number.isFinite(money(r[j])));
+    if (lost !== undefined) return { error: { what: `A deal on ${day} has an amount that can’t be read (“${r[lost]}”).`, how: 'Save the report again, or fix that row.' } };
     const cost = costs.reduce((a, j) => a + (money(r[j]) || 0), 0), k = r[sym];
     if (/out/i.test(r[dir] ?? '')) { closed.push([day, p + cost + (owed.get(k) || 0)]); owed.delete(k); } else owed.set(k, (owed.get(k) || 0) + p + cost); // what opening cost is counted when it closes
   }
@@ -232,9 +234,9 @@ export function tidyMany(text) {
  */
 export function asPercents(csv, daily = true) {
   const [head, ...body] = table(csv); if (!head || !body.length) return null;
-  const names = []; let typical = 0;
+  const names = [], aside = helperColumns(head.slice(1)); let typical = 0;
   const marked = head.map((name, j) => {
-    if (!j || columnRole(name) === 'factor') return name;
+    if (!j || aside.has(j - 1) || columnRole(name) === 'factor') return name;
     const v = body.map((r) => (r[j] === '' || r[j] == null ? NaN : Number(r[j]))).filter(Number.isFinite);
     const size = v.filter((x) => x !== 0).map(Math.abs).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0;
     if (columnKind(name, v) !== 'returns' || mid <= (daily ? 0.05 : 0.3)) return name;
@@ -289,9 +291,9 @@ export function tidyColumns(text) {
   const [first = [], ...rows] = table(text);
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);
-  let bench = -1; const shared = [], own = [];
+  let bench = -1; const shared = [], own = [], aside = helperColumns(head.slice(1));
   for (let j = 1; j < head.length; j++) {
-    if (!numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
+    if (aside.has(j - 1) || !numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
     const role = columnRole(head[j]);
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }
