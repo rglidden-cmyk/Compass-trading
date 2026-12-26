@@ -1,7 +1,8 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { columnKind, columnRole, helperColumns, isTradeLog, readAmount } from '../validate.js';
+import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, readAmount } from '../validate.js';
+import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -217,7 +218,7 @@ function toCsv(head, body, notes) {
  * one strategy. The table is cleaned before it is split, so every strategy's dates are read the same way.
  */
 export function tidyMany(text) {
-  if (platformTrades(table(text))) return null;
+  if (platformTrades(table(text)) || isOrderList(table(text)[0] ?? [])) return null;
   if (isTradeLog(text)) { const t = tidy(text), items = splitBatchCsv(t.csv); return items.length ? { items, notes: t.notes } : null; }
   const [first = [], ...rows] = table(text), k = rows.length ? strategyColumn(first, rows) : -1;
   if (k < 0) return null;
@@ -249,13 +250,16 @@ export function asPercents(csv, daily = true) {
 
 /** { csv, notes, account? } when the text can be read, or { error: { what, how } }. `percent` says that 0.5 means 0.5%. */
 export function tidy(text, { percent = false } = {}) {
+  if (/^\s*\{/.test(text)) return leanResult(text);
   let rows = table(text);
   if (!rows.length) return { error: { what: 'There is nothing to read yet.', how: 'Copy a date column and a returns column, then paste them.' } };
   const known = platformTrades(rows); if (known) return known;
+  if (isOrderList(rows[0])) return { error: ORDERS };
   const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
     const [head, ...body] = rows, commas = []; let turned = false;
+    if (['Entry Time', 'Exit Time', 'Symbols', 'Order Ids'].every((n) => head.includes(n))) notes.push('Read as QuantConnect’s closed trades. “Download Results” on its Overview tab gives a better check: it includes open positions, the benchmark and the real balance.');
     // A file saved with decimal commas ("95,90 $") comes from a place that also writes the day first.
     if (!text.split(/\r?\n/, 1)[0].includes(',')) head.forEach((name, j) => {
       const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber || !c.decimal) return;
@@ -287,7 +291,7 @@ const VERSION = /^((v|ver|version|variant|var|param|params|run|trial|config|sett
  * look like versions of one strategy instead (date,strategy,v1,v2); the page lets the person choose, since the text can't tell.
  */
 export function tidyColumns(text) {
-  if (isTradeLog(text) || platformTrades(table(text))) return null;
+  if (isTradeLog(text) || platformTrades(table(text)) || isOrderList(table(text)[0] ?? [])) return null;
   const [first = [], ...rows] = table(text);
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);

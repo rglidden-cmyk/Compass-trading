@@ -25,6 +25,16 @@ def helpers(names):
     return found if left else []
 
 
+_ORDER = [re.compile(p, re.I) for p in (r"^((filled?|order)\s*)?(quantity|qty)$|^shares$", r"price$", r"^((order\s*)?(type|status|side|action)|direction)$")]
+_MADE = re.compile(r"\b(rets?|returns?|strategy|equity|balance|nav|pnl|profit)\b|p\s*[&/]\s*l|%", re.I)
+
+
+def is_orders(names):
+    """A list of orders has share counts and prices but no result (isOrderList in validate.js)."""
+    h = [str(n).strip() for n in names]
+    return all(any(p.search(x) for x in h) for p in _ORDER) and not any(_MADE.search(x) for x in h)
+
+
 def _kind(col: pd.Series) -> str:
     if re.search(r"%|pct|percent", str(col.name), re.I): return "percent"
     v = col.dropna()
@@ -34,6 +44,7 @@ def _kind(col: pd.Series) -> str:
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
+    if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
     aside = helpers([c for c in df.columns if df[c].notna().any()])
     if aside:
         print(f"Not used (working columns, not strategies): {', '.join(map(str, aside))}", file=sys.stderr)

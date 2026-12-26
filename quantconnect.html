@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="color-scheme" content="dark" />
+  <title>Is your QuantConnect backtest skill or luck? · Compass</title>
+  <meta name="description" content="Built it in QuantConnect? Drop in the results file and find out if the backtest is skill, luck or a mistake. Free, and the file never leaves your browser." />
+  <link rel="canonical" href="https://compass-trading-kappa.vercel.app/quantconnect.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Compass" />
+  <meta property="og:title" content="Is your QuantConnect backtest skill or luck? · Compass" />
+  <meta property="og:description" content="Built it in QuantConnect? Drop in the results file and find out if the backtest is skill, luck or a mistake. Free, and the file never leaves your browser." />
+  <meta property="og:url" content="https://compass-trading-kappa.vercel.app/quantconnect.html" />
+  <meta property="og:image" content="https://compass-trading-kappa.vercel.app/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Is your backtest skill or luck? A simulated strategy, the best of 40 tries, with its verdict: Likely overfit." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/vendor/fonts/geist-latin-var.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/vendor/fonts/geist-mono-latin-var.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/home.css" />
+  <script src="/ui/early.js"></script>
+  <script type="module" src="/ui/static-page.js"></script>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main class="doc legal" id="main">
+  <div class="page-head">
+    <div>
+      <h1>Built it in QuantConnect? <em>Find out if it’s luck.</em></h1>
+      <p>Test twenty versions of a strategy and one will look brilliant by chance. Drop in your QuantConnect results and Compass tells you whether yours is that one.</p>
+      <p class="qc-go"><a class="btn primary" href="/#drop1">Check my backtest</a><a class="btn ghost" href="/#quantconnect-example">See an example</a></p>
+    </div>
+  </div>
+  <ul class="glance" aria-label="At a glance">
+    <li><b>No code</b><span>Drop in one file. The answer takes seconds.</span></li>
+    <li><b>Your file stays with you</b><span>It is read in your browser, never uploaded.</span></li>
+    <li><b>Free and open source</b><span>No account. Every formula is published.</span></li>
+    <li><b>The real account</b><span>Fees, open positions and your benchmark all count.</span></li>
+  </ul>
+  <h2>Download your results</h2>
+  <p>Open the backtest in QuantConnect, stay on the <strong>Overview</strong> tab and choose <strong>Download Results</strong>. You get one JSON file.</p>
+  <h2>Drop the file into Compass</h2>
+  <p>It reads the account’s value for each day and the benchmark you set. Nothing needs converting.</p>
+  <h2>Say how many versions you tried</h2>
+  <p>Count every backtest you ran, including the ones you threw away. This number changes the answer more than any other. QuantConnect’s research guide keeps a count for each project.</p>
+  <h2>What the answer looks like</h2>
+  <p>The example file turns 100,000 into 238,503 in under five years, with a Sharpe ratio of 1.28. It is the best of 30 made-up strategies with no skill at all. Told about the 30 tries, Compass cuts the Sharpe ratio to 0.68 and calls it <strong>Likely overfit</strong>. <span class="sim-stamp">SIMULATED</span></p>
+  <h2>If you only have the trades</h2>
+  <p><strong>Download Trades</strong> on the Trades tab works too. Enter your starting balance, because that file leaves it out, along with positions still open. <strong>Download Orders</strong> can’t be checked: it does not say what was made or lost.</p>
+  <p class="qc-note">Compass is independent and is not affiliated with or endorsed by QuantConnect. Research only, not investment advice.</p>
+</main>
+<footer class="footer" id="foot"></footer>
+</body>
+</html>

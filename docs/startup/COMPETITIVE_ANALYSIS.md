@@ -16,7 +16,7 @@ spreadsheet**. Any Compass pitch has to beat "I'll just try it with a small amou
 | Portfolio Visualizer | Asset-allocation and factor backtests, Monte Carlo | Basic $360/yr, Pro $660/yr (reported) | Portfolio-focused; limited rule logic; statistical honesty depends on the user |
 | Composer (SoFi) | No-code "symphonies", AI builder, auto-trading | Backtesting free; Trading Pass $32/month billed annually (https://www.composer.trade/pricing) | Built to get you trading; backtests are in-sample curves |
 | Open-source statistics (code it yourself) | PSR/DSR and bootstrap functions exist in Python libraries and papers | $0 | Pieces, not a verdict: the coder must handle the holdout, trial count, Reality Check, year robustness and interpretation |
-| QuantConnect | Code-first research and live trading, deep data | Free tier; Researcher about $60/month (https://www.newtrading.io/?p=13451) | Requires Python/C#; steep learning curve |
+| QuantConnect | Code-first research and live trading, deep data | Free tier; Researcher listed at $84/month (https://www.quantconnect.com/pricing) | Requires Python/C#; steep learning curve |
 | TrendSpider | Automated technical analysis, strategy lab, bots | From about $82/month (https://www.stockbrokers.com/review/tools/trendspider) | Expensive; technical-analysis focus |
 | Koyfin | Fundamentals, dashboards, charts | Free; paid from about $39/month (reported) | Research terminal, not a rule tester |
 
@@ -73,7 +73,7 @@ forums, not Compass user research (there is none yet).
 | Koyfin | Advisors, self-directed researchers | Fundamentals, dashboards, charts | Free; paid from roughly $39/month (reported) | Clean fundamentals and dashboards | Not a backtester | Strategy validation |
 | Finviz | Retail screeners | Screening, heat maps, quick research | Free; Elite $39.50/month or $299.50/year (https://finviz.com/api-and-exports) | Fast, simple screener; Elite adds real-time data and backtests | Backtesting basic; screen-and-refresh workflow | Statistical evidence for a strategy |
 | Portfolio Visualizer | Allocation researchers | Asset-allocation backtests, Monte Carlo | $360/yr Basic, $660/yr Pro (reported) | Allocation analytics | Limited rule logic | Validation of arbitrary returns from any tool |
-| QuantConnect | Quant coders | Code-first research and live trading | Free tier; Researcher about $60/month (2026 review) | Data depth, engine, community | Validation statistics are left to the user to build | Ready-made, plain-English evidence report on any returns |
+| QuantConnect | Quant coders | Code-first research and live trading | Free tier; Researcher listed at $84/month | Data depth, engine, community | Rough overfitting guidance from parameter and backtest counts; no verdict corrected for the tries | Ready-made, plain-English evidence report on any returns |
 
 ## Update 2026-12-03: the B2B verification angle (Compass Verify)
 
