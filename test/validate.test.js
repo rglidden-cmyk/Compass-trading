@@ -553,6 +553,9 @@ test('working columns are neither judged nor counted as versions tried, and the 
     ['rsi,close,strategy_returns', 'rsi,close'], ['sma_20,sma_50,close,position,returns', 'sma_20,sma_50,close,position'], ['returns,MACD,MACD Signal,Upper Band', 'MACD,MACD Signal,Upper Band'], ['cash,equity', 'cash'],
     ['num_trades,returns', 'num_trades'], ['returns,rolling_sharpe,Volatility', 'rolling_sharpe,Volatility'], ['daily_pnl,equity', 'daily_pnl'], ['ending_cash,ending_value,returns,pnl', 'ending_cash,ending_value,pnl'],
     ['starting_value,ending_value', 'starting_value'], ['returns,transaction_costs,max_drawdown', 'transaction_costs,max_drawdown'],
+    // The lead over the benchmark, wherever it stands. On its own it is the result, and Alpha can be the name of a strategy.
+    ['excess_return,returns,benchmark', 'excess_return'], ['returns,benchmark_returns,alpha,beta', 'alpha,beta'], ['strategy,market,strategy_minus_market', 'strategy_minus_market'], ['Strategy,SPY,Outperformance', 'Outperformance'], ['portfolio_return,Active Return', 'Active Return'],
+    ['excess_returns', ''], ['excess_returns,benchmark', ''], ['Alpha,Beta,Gamma', ''], ['momentum_returns,Alpha', ''], ['returns,Relative strength,alpha_returns', ''],
     // The same words as the names of strategies, or with nothing else to judge.
     ['RSI,MACD,SMA 50', ''], ['my rule,RSI,MACD', ''], ['Cash secured puts,Volatility targeting', ''], ['Trade war,Win rate booster', ''], ['daily_pnl', ''], ['cash', ''], ['Momentum,Long value,Volatility', ''],
     // The pandas tutorial: running totals beside the returns, and what is left when only the totals are there.

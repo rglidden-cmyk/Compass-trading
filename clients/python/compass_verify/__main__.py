@@ -15,6 +15,8 @@ _BAR = re.compile(r"^(open|high|low|last)$")
 _WORTH = re.compile(r"^((account|portfolio|total|ending|closing) )*(equity|balance|nav|value)( curve)?$")
 _SIDE = re.compile(r"^((starting|ending|available|free|idle) )?cash( balance)?$|^(starting|start|beginning|opening) (value|balance|equity)$|^(positions?|holdings?|invested) (value|exposure)|^(gross|net|long|short) exposure$|^((num(ber)?( of)?|n|no|#|total|open|daily) )?(trades|orders|positions held)$|^(trade|order) count$|^rolling .+|^.+ rolling( \d+d?)?$|^max( daily)? ?(draw ?down|dd)$|^win ?rate$|^((transaction|trading|total) )?(costs?|fees?|commissions?|slippage)$")
 _INDICATOR = re.compile(r"^(sma|ema|wma|ma|rsi|macd|atr|adx|cci|roc|obv|stoch|z ?score|bb|bollinger|upper|lower|middle)( ?\d+)*( (signal|line|hist(ogram)?|band|upper|lower|middle|k|d|fast|slow))*$|^(fast|slow|short|long) (sma|ema|ma)$|^(k|d) ?\d+$|^((annuali[sz]ed|realized|daily|\d+d) )?(volatility|vol|sharpe( ratio)?|sortino( ratio)?)$")
+_LEAD = re.compile(r"^((daily|cum(ulative)?) )?(excess|active|relative|abnormal)( strategy)?( (rets?|returns?))?( (vs|over) .+)?$|^(alpha|beta|outperformance|difference|diff|tracking (error|difference))$|^(strat(egy)?|returns?|portfolio) (minus|less|vs) (the )?(bench(mark)?|market|index|spy)$")
+_RESULT = re.compile(r"^((strat(egy)?|portfolio|fund|account|daily|net|log|simple) )*(rets?|returns?)( net)?$|^strat(egy)?( net)?$")
 _MADE_MONEY = re.compile(r"^((daily|net|gross|realized) )*(pnl|p ?& ?l|profit)( (usd|eur|gbp))?$")
 
 
@@ -66,8 +68,9 @@ def helpers(names):
     priced = any(_PRICE.match(n) for n in plain)
     returns = any(not _HELPER.match(n) and not _SIDE.match(n) and not BENCH.match(n) and not _HOLD.match(n) and not _MARKET_SUM.match(n) and not _OWN_SUM.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
     worth = any(_WORTH.match(n) for n in plain)
+    result = any(_RESULT.match(n) for n in plain)
     found = [n for n, p in zip(names, plain) if n in own or _before_costs(p, plain) or _OWN_SUM.match(p) or _HELPER.match(p) or _SIDE.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))
-             or ((priced or returns) and _INDICATOR.match(p)) or ((returns or worth) and _MADE_MONEY.match(p))]
+             or ((priced or returns) and _INDICATOR.match(p)) or ((returns or worth) and _MADE_MONEY.match(p)) or (result and _LEAD.match(p))]
     left = [n for n in names if n not in found and n not in every and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 

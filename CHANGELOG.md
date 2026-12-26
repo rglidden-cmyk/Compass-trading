@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The lead over the benchmark is not another version
+
+- **Fixed:** a column such as `excess_return`, `alpha` or "Outperformance" beside the strategy's returns was judged in their place when it came
+  first, and otherwise counted as a version tried. It is left out now, and the report names it. On its own it is still checked.
+
 ### Extra columns beside the result are left out
 
 - **Fixed:** indicators (RSI, moving averages), cash, trade counts, costs, rolling figures and the profit in money were judged when they came

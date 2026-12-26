@@ -22,6 +22,8 @@ const PRICE_RE = /^((adj(usted)?\.? )?close|price)$/;
 const SIDE_RE = /^((starting|ending|available|free|idle) )?cash( balance)?$|^(starting|start|beginning|opening) (value|balance|equity)$|^(positions?|holdings?|invested) (value|exposure)|^(gross|net|long|short) exposure$|^((num(ber)?( of)?|n|no|#|total|open|daily) )?(trades|orders|positions held)$|^(trade|order) count$|^rolling .+|^.+ rolling( \d+d?)?$|^max( daily)? ?(draw ?down|dd)$|^win ?rate$|^((transaction|trading|total) )?(costs?|fees?|commissions?|slippage)$/;
 /** Indicators, only beside a price or a column named as returns: "RSI, MACD, SMA" can also be three strategies. */
 const INDICATOR_RE = /^(sma|ema|wma|ma|rsi|macd|atr|adx|cci|roc|obv|stoch|z ?score|bb|bollinger|upper|lower|middle)( ?\d+)*( (signal|line|hist(ogram)?|band|upper|lower|middle|k|d|fast|slow))*$|^(fast|slow|short|long) (sma|ema|ma)$|^(k|d) ?\d+$|^((annuali[sz]ed|realized|daily|\d+d) )?(volatility|vol|sharpe( ratio)?|sortino( ratio)?)$/;
+/** The strategy's lead over its benchmark, or its alpha and beta: not another version, but only beside the strategy's own returns. */
+const LEAD_RE = /^((daily|cum(ulative)?) )?(excess|active|relative|abnormal)( strategy)?( (rets?|returns?))?( (vs|over) .+)?$|^(alpha|beta|outperformance|difference|diff|tracking (error|difference))$|^(strat(egy)?|returns?|portfolio) (minus|less|vs) (the )?(bench(mark)?|market|index|spy)$/, RESULT_RE = /^((strat(egy)?|portfolio|fund|account|daily|net|log|simple) )*(rets?|returns?)( net)?$|^strat(egy)?( net)?$/;
 /** A profit in money, only beside the returns or the balance that it belongs to. */
 const MADE_RE = /^((daily|net|gross|realized) )*(pnl|p ?& ?l|profit)( (usd|eur|gbp))?$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
@@ -53,9 +55,9 @@ const beforeCosts = (plain, i) => GROSS_RE.test(plain[i]) && plain.some((n) => !
 export function helperColumns(names) {
   const plain = names.map(plainName), markets = marketColumns(names), market = markets.slice(names.some((n) => BENCH_RE.test(n)) ? 0 : 1); // one benchmark is enough
   const priced = plain.some((n) => PRICE_RE.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !SIDE_RE.test(n) && !BENCH_RE.test(n) && !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !OWN_SUM_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const worth = plain.some((n) => WORTH_RE.test(n));
+  const worth = plain.some((n) => WORTH_RE.test(n)), result = plain.some((n) => RESULT_RE.test(n));
   const helper = plain.map((n, i) => market.includes(i) || beforeCosts(plain, i) || OWN_SUM_RE.test(n) || HELPER_RE.test(n) || SIDE_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n))
-    || ((priced || returns) && INDICATOR_RE.test(n)) || ((returns || worth) && MADE_RE.test(n)));
+    || ((priced || returns) && INDICATOR_RE.test(n)) || ((returns || worth) && MADE_RE.test(n)) || (result && LEAD_RE.test(n)));
   const left = names.some((n, i) => !helper[i] && !markets.includes(i) && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }

@@ -6,8 +6,8 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 ## 2026-12-26 (extra columns)
 
-- `SIDE_RE`, `INDICATOR_RE` and `MADE_RE` in `validate.js`, the same in the Python client. Still open: a row number before the date (`id,date,returns`),
-  and `alpha` or `excess_return` beside the returns, which count as versions.
+- `SIDE_RE`, `INDICATOR_RE` and `MADE_RE` in `validate.js`, the same in the Python client. `LEAD_RE` does it for `alpha` and
+  `excess_return`, only beside the strategy's own returns. A row number before the date is read by pull request 126, on the page only.
 
 ## 2026-12-26 (trade lists from code)
 
