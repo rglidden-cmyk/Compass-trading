@@ -317,6 +317,20 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### A fairer yearly review
+
+- **Fixed:** the test that decides whether a version may replace the champion was wrong both ways. On one year of data it let
+  through a version that was no better about 8% of the time instead of 2.5%, and from the third year on nothing could ever have
+  passed. The new test keeps to its limit on simulated records. The rule is now `promote-3`, declared before any forward day.
+- **Added:** the docs and the Evidence page say how large a lead the review can find. Small ones would take decades to prove.
+
+### Retraining waits for the close
+
+- **Fixed:** in winter the quarterly retrain ran seven minutes after the close and could use that day's unfinished price. It now runs
+  later and follows the same rule as the daily booking.
+- **Fixed:** the carry version could change its holdings when dividend data was missing for some funds. It now keeps them.
+- **Tested:** the published record's restart after its outage, from the first entry to the integrity check, on simulated prices.
+
 ### The paper record tries again the same night
 
 - **Better:** two retries before the next session, so one late price or a skipped run no longer costs a day. A retry never books twice.
