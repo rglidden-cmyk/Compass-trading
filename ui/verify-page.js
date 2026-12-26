@@ -1,7 +1,7 @@
 // Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
-import { bare, bareSheet, EVERY, monthTable, ofMonths, tidyFile, undated, withNotes } from './bare.js';
+import { bare, bareSheet, EVERY, monthTable, oneTable, tidyFile, undated, withNotes } from './bare.js';
 import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
@@ -816,9 +816,9 @@ function filesToItems({ files, as }) {
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
   const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}), ...(standIn ? { standIn } : {}) }); };
   files.forEach(({ name, text, notes = [], account }, i) => {
-    const months = ofMonths(text), cols = months ? null : tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
+    const whole = oneTable(text), cols = whole ? null : tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });
-    const many = how === 'many' ? cols : cols || months ? null : tidyMany(text), one = many ? null : tidyFile(text);
+    const many = how === 'many' ? cols : cols || whole ? null : tidyMany(text), one = many ? null : tidyFile(text);
     if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(`${bareName(name)}${one.standIn ? ' (stand-in dates)' : ''}`, one.csv ?? text, account ?? one.account, one.standIn);
     for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });

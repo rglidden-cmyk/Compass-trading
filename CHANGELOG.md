@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Columns side by side, without dates
+
+- Fixed: two columns of numbers with no dates and no names, such as a strategy beside its benchmark, were mixed into one list twice as long. Compass now asks for a name above each column.
+- With names, the columns are read together, and the report says which one it took for the strategy, what it was compared with, and how many count as other versions tried.
+
 ### Monthly returns, the way fact sheets print them
 
 - A table with a row for each year and a column for each month is now read, from CSV, Excel, a web page or a paste, alone or among several files. So is a file with the year and the month in columns of their own.

@@ -44,7 +44,7 @@ test('stand-in dates follow what each number covers', () => {
 test('row numbers beside the results are not results', () => {
   const ways = { pandas: `,returns\n${L.map((x, i) => `${i},${x}`).join('\n')}`, unnamed: `,0\n${L.map((x, i) => `${i},${x}`).join('\n')}`, tabs: `\tret\n${L.map((x, i) => `${i + 1}\t${x}`).join('\n')}`, semicolons: `n;ret\n${L.map((x, i) => `${i + 1};${x}`).join('\n')}`, quoted: `"","x"\n${L.map((x, i) => `"${i + 1}","${x}"`).join('\n')}` };
   for (const [k, v] of Object.entries(ways)) assert.deepEqual(bare(v)?.list.map(Number), R, k);
-  assert.equal(bare('n,a,b\n1,0.1,0.2\n2,0.1,0.3\n3,0.4,0.1'), null, 'two columns of results are not one');
+  assert.deepEqual(bare('n,a,b\n1,0.1,0.2\n2,0.1,0.3\n3,0.4,0.1'), { head: ['a', 'b'], list: ['0.1,0.2', '0.1,0.3', '0.4,0.1'] }, 'two columns of results are not one');
 });
 
 test('a file is read by its dates first, and as a plain list only without them', () => {
@@ -79,4 +79,18 @@ test('a table with a row for each year and a column for each month is read, and 
   for (const text of [table(' '), table(',').replace(/^2019,[^,]*/m, '2019,')]) { assert.match(tidyFile(text).error.what, /table of months and years/); assert.ok(!bare(text).list); }
   const full = table(' ').split('\n').filter((l) => !/^20(15|22)/.test(l)).join('\n'); assert.equal(parseReturnsCsv(tidyFile(full).csv).strategy.r.length, 72, 'spaces are enough when every month is there');
   assert.ok(monthTable(cells(`${table(',')}\nAverage,1\nPast results are no promise`))); assert.equal(monthTable(cells(table(',').replace(/^2019/m, '2019*'))), null, 'a year it cannot read is not skipped');
+});
+
+test('columns side by side without dates stay apart, and Compass says which one it took for the strategy', () => {
+  const N = 80, a = Array.from({ length: N }, (_, i) => ((i * 37) % 41 - 19) / 1000), b = a.map((_, i) => ((i * 53) % 37 - 17) / 1000), rows = (sep, show = String) => a.map((x, i) => `${show(x)}${sep}${show(b[i])}`).join('\n');
+  for (const text of [`strategy,SPY\n${rows(',')}`, `SPY\tstrategy\n${a.map((x, i) => `${b[i]}\t${x}`).join('\n')}`, `strategy;SPY\n${rows(';', (x) => x.toFixed(4).replace('.', ','))}`, `,strategy,SPY\n${rows(',').split('\n').map((l, i) => `${i},${l}`).join('\n')}`, `strategy,SPY\n${rows(',', (x) => `${(x * 100).toFixed(1)}%`)}`]) {
+    const t = tidyFile(text), p = parseReturnsCsv(t.csv), near = (x, y) => x.every((v, i) => Math.abs(v - y[i]) < 1e-9) && x.length === N;
+    assert.ok(near(p.strategy.r, a) && near(p.benchmark.r, b), text.slice(0, 40)); assert.ok(t.standIn); assert.match(t.notes[0], /each row counts as one trading day/); assert.equal(t.notes[1], '“strategy” was read as the strategy, compared with “SPY”.');
+    assert.equal(periodicity(parseReturnsCsv(undated(t.standIn.list, 'month').csv).dates).name, 'monthly', 'the period can be changed');
+  }
+  assert.match(tidyFile(`v1,v2,v3\n${rows(',').split('\n').map((l) => `${l},0.001`).join('\n')}`).notes[1], /“v1” was read as the strategy\. The other 2 columns count as other versions tried\./);
+  for (const sep of [',', '\t', ' ']) assert.match(tidyFile(rows(sep)).error.what, /2 columns of numbers here with no dates and no names/, 'never mixed into one list');
+  assert.equal(bare(`Trade,Profit,Size\n${a.map((x, i) => `${i * 3},${x * 1e4},2`).join('\n')}`), null, 'trades without dates are not returns');
+  // A list from code that wraps over several lines is still one list.
+  const four = Array.from({ length: 20 }, (_, i) => a.slice(i * 4, i * 4 + 4).join(', ')); for (const t of [four.join(',\n'), `[${four.join(',\n ')}]`, `[${four.join('\n ').replace(/,/g, '')}]`]) assert.deepEqual(bare(t).list.map(Number), a);
 });

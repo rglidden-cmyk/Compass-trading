@@ -68,6 +68,24 @@ function cellsOf(lines) {
 }
 const ODD_MONTHS = { what: 'This looks like a table of months and years, but not every month could be placed.', how: 'Give each year one row and each month one number, with no month missing in between. If you copied it from a page, copy it into a spreadsheet first, or save it as CSV, so that empty months stay empty.' };
 
+// Columns that describe a trade or a bar. Without dates they can't be put in order as returns.
+const NOT_RETURNS = /profit|p\s*&\s*l|\bpnl\b|price|size|qty|quantity|volume|lots?\b|^(open|high|low|close|symbol|side|type|id|no|#)$/i;
+const unnamed = (k) => ({ what: `There are ${k} columns of numbers here with no dates and no names, so Compass can't tell which one is the strategy.`, how: 'Write a name above each column, such as strategy and benchmark, or keep only the strategy.' });
+/**
+ * Several columns side by side with no dates: { head, list } with each row's cells joined, { error } when nothing says
+ * which column is which, or null when these are not columns. `read` turns cells into numbers. A list from code that was
+ * wrapped over several lines has brackets, a comma at the end of a line or a shorter last line, and is still one list.
+ */
+function columns(lines, read) {
+  if (lines.length < 4 || /[[\](){}]/.test(lines[0]) || lines.some((l) => /,$/.test(l))) return null;
+  const cut = ['\t', ';', ',', /\s+/].find((d) => lines.at(-1).split(d).length > 1); if (!cut) return null;
+  const rows = lines.map((l) => l.split(cut).map((c) => c.trim().replace(/^"(.*)"$/, '$1'))), k = rows.at(-1).length, named = rows[0].every((c) => /[a-z]/i.test(c) && value(c, false) == null), body = named ? rows.slice(1) : rows;
+  if (rows.some((r) => r.length !== k) || body.length <= k) return null;
+  const v = read(body.flat()); if (!v) return null;
+  if (!named) return { error: unnamed(k) };
+  return rows[0].some((c) => NOT_RETURNS.test(c)) ? null : { head: rows[0], list: body.map((_, i) => v.slice(i * k, (i + 1) * k).join(',')) };
+}
+
 /**
  * What was pasted: { error } when it is a table of months that can't be read, { text } when it is a table under other clothes, { title, list } when it is numbers without dates,
  * or null when it is neither and should be read as any other file.
@@ -88,6 +106,7 @@ export function bare(text) {
   // One to a line, with or without a title above.
   const title = /[a-z]/i.test(lines[0] || '') && value(lines[0].split(/\s/)[0], false) == null && !/[,;\t[(]/.test(lines[0]) ? lines[0] : '', rows = title ? lines.slice(1) : lines;
   const down = rows.length > 1 && read(rows); if (down) return { title: money(rows, down) ? 'Profit' : title, list: down };
+  const beside = columns(lines, read); if (beside) return beside;
   // Or several to a line: a list from code, or one row out of a spreadsheet.
   const flat = rows.join(' ').replace(/^[\w. ]*(array|Series)?\s*\(?\s*\[/, '').replace(/\][^\]]*$/, '');
   if (/\d{4}-\d\d-\d\d|\d\/\d/.test(flat)) return null;
@@ -96,22 +115,30 @@ export function bare(text) {
 
 export const EVERY = { day: 'trading day', week: 'week', month: 'month' };
 /** The list as a table, one result after another from 1 January 2001: weekdays, Fridays or month ends. */
-export function dated({ title, list }, every = 'day') {
+export function dated({ title, head, list }, every = 'day') {
   let t = Date.UTC(2001, 0, every === 'week' ? 5 : 1);
   const rows = list.map((x, i) => {
     if (every === 'month') return `${iso(Date.UTC(2001, i + 1, 0))},${x}`;
     const d = iso(t); t += every === 'week' ? 7 * DAY : DAY; while (every === 'day' && new Date(t).getUTCDay() % 6 === 0) t += DAY;
     return `${d},${x}`;
   });
+  if (head) return `Date,${head.map((h) => h.replace(/[",]/g, ' ')).join(',')}\n${rows.join('\n')}`;
   return title ? `Date,${title.replace(/[",]/g, ' ')}\n${rows.join('\n')}` : rows.join('\n');
 }
-const standIn = (every) => `No dates were given, so each number counts as one ${EVERY[every]}, in order. The dates shown are stand-ins that start in 2001.`;
+const standIn = (every, many) => `No dates were given, so each ${many ? 'row' : 'number'} counts as one ${EVERY[every]}, in order. The dates shown are stand-ins that start in 2001.`;
 
+/** Which of several columns was taken for what, so that a wrong one is seen. */
+function whichIsWhich(csv) {
+  try {
+    const p = parseReturnsCsv(csv), n = p.variants.length, name = (c) => c.name.replace(/ %$/, '');
+    return [`“${name(p.strategy)}” was read as the strategy${p.benchmark ? `, compared with “${name(p.benchmark)}”` : ''}.${n ? ` The other ${n === 1 ? 'column counts as another version' : `${n} columns count as other versions`} tried.` : ''}`];
+  } catch { return []; }
+}
 /** A list without dates, ready to check: `standIn` keeps what it was made from, so that it can be made again for another period. */
 export function undated(list, every = 'day', percent = false) {
   const t = tidy(dated(list, every), { percent });
   // Its own note says which column was read: with stand-in dates there was no first column to speak of.
-  return t.error ? t : { ...t, notes: [standIn(every), ...t.notes.filter((n) => !/first column was read as the date|^“strategy” was/.test(n))], standIn: { list, every, percent } };
+  return t.error ? t : { ...t, notes: [standIn(every, list.head), ...(list.head ? whichIsWhich(t.csv) : []), ...t.notes.filter((n) => !/first column was read as the date|^“strategy” was/.test(n))], standIn: { list, every, percent } };
 }
 /** What reading the table said, before what reading its columns said. A table of months has said that its figures are percents. */
 export const withNotes = (t, notes) => (t.error || !notes ? t : { ...t, notes: [...notes, ...t.notes] });
@@ -122,8 +149,8 @@ export function tidyFile(text) {
   const found = bare(text); if (!found) return t; if (found.error) return found;
   const u = found.list ? undated(found) : withNotes(tidy(found.text), found.notes); return u.error ? t : u;
 }
-/** Is this a table of months? Its columns are then months of one strategy, not strategies. */
-export const ofMonths = (text) => { const b = bare(text); return !!(b?.error || b?.notes); };
+/** Is this a table of months, or columns without dates? Its first column is then no date, and the file is read as one strategy. */
+export const oneTable = (text) => { const b = bare(text); return !!(b?.error || b?.notes || b?.head); };
 /** A workbook's sheet that holds one column of results and no dates, as text, or null. */
 export function bareSheet(sheets) {
   for (const s of sheets) { const m = monthTable(s.map((r) => Array.from(r, (c) => String(c ?? '').trim()))); if (m) return { ...m, account: null }; }

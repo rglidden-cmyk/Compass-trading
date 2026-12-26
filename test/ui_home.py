@@ -435,6 +435,12 @@ with sync_playwright() as p:
     raw = q.evaluate("(document.querySelector('#result1').textContent + [...document.querySelectorAll('#result1 [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ')).match(/.{0,40}\\d{4}-\\d\\d-\\d\\d.{0,20}/g)")
     assert not raw and "1 Jan 2015 to " in q.inner_text("#result1 .verdict"), raw
     q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => /1 Jun 2017 → not given/.test(document.querySelector('.rep-delta')?.textContent)")
+    # Two columns without dates: named, they are compared; unnamed, Compass asks which is which and never mixes them.
+    two = [f"{((i * 37) % 41 - 19) / 1000}\t{((i * 53) % 37 - 17) / 1000}" for i in range(90)]
+    if not q.is_visible("#pasteText"): q.click("#paste1")
+    q.fill("#pasteText", "\n".join(two)); q.wait_for_function("() => /no dates and no names/.test(document.querySelector('#pasteRead').textContent)"); assert q.is_disabled("#pasteGo")
+    q.fill("#pasteText", "My algo\tSPY\n" + "\n".join(two)); q.wait_for_function("() => /90 (daily|monthly) returns/.test(document.querySelector('#pasteRead').textContent)"); assert "“My algo” was read as the strategy, compared with “SPY”." in q.inner_text("#pasteRead")
+    q.click("#pasteGo"); q.wait_for_function("() => /compared with “SPY”/.test(document.querySelector('#result1').textContent)"); assert q.evaluate(SIDE)
     # Monthly returns as fact sheets print them: a row for each year. Among several files too, where a month is not a strategy.
     mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     sheet = {"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year," + ",".join(mon) + ",YTD\n" + "\n".join(f"{y}," + ",".join("" if y == 2023 and m > 7 else f"{(y * 7 + m * 13) % 90 / 10 - 3.15:.2f}" for m in range(12)) + ",5" for y in range(2023, 2011, -1))).encode()}
