@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (23:25 hourly run): tables straight from Python
+
+- **How:** saved one record with a known total in 38 layouts and compared what Compass read. Most were right; JSON, printed tables and joined files were refused, with a message about QuantConnect.
+- **Why?** JSON had been added for QuantConnect alone. `ui/code.js` now turns JSON tables and printed tables into CSV before anything else reads them, so every later check is shared.
+- **Kept strict:** a printed table that Python shortened is refused, by its “...” or by the size printed under it. Nested or uneven JSON is not guessed at.
+- **Left:** several results in one day (hourly returns or balances) are still refused; quarters too; a column named as log returns is read as plain returns (9.8% instead of 10.9% in the test record).
+- **Comparable products:** from general knowledge, not looked up this hour: notebook report tools such as QuantStats take a pandas series directly, so their users have one at hand and no CSV.
+
 ## 2026-12-26 (22:25 hourly run): NaN is an empty cell
 
 - **How:** put seven ways of writing “no figure” in four places in the same file, and compared each with an empty cell.

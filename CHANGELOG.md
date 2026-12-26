@@ -19,6 +19,12 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Tables straight from Python
+
+- JSON is now read in every layout pandas saves, and as lists of dates and values from charting tools. Before, Compass read JSON only from QuantConnect, or as the simplest lists.
+- A table that Python printed can be pasted or saved as text. If Python shortened it, Compass says that rows are missing and how to save them all, instead of judging a part.
+- Files joined end to end, with the column names repeated between them, are read.
+
 ### Empty cells, however they are written
 
 - Fixed: one “NaN” or “#N/A” refused a whole file, though an empty cell did not. Python and Excel often write it for the first day, which has no return yet. All of these are now read as empty; one before the first result is left out, and one in the middle is still counted, because it can hide a loss.

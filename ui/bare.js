@@ -1,6 +1,7 @@
 // Numbers as they come, pasted or in a file: one column out of a spreadsheet, a list from Python, JSON, or a Markdown table. Tables
 // that hold dates are put into rows; a list without dates gets stand-in dates, and everything that shows them says so.
 
+import { fromCode } from './code.js';
 import { BLANK, tidy } from './tidy.js';
 import { parseReturnsCsv } from '../validate.js';
 
@@ -17,15 +18,6 @@ function value(cell, comma) {
 
 /** Gains and losses with a currency sign, or far too large to be returns, are profits in money. A balance has no losses. */
 const money = (cells, list) => list.some((x) => x.startsWith('-')) && !list.some((x) => x.endsWith('%')) && (cells.some((x) => /[$€£¥]/.test(x)) || list.map((x) => Math.abs(x)).sort((a, b) => a - b)[list.length >> 1] >= 5);
-
-/** JSON made of numbers, of [date, number] pairs, or of { date: number }: { list } or { text }, or null. */
-function json(text) {
-  let v; try { v = JSON.parse(text); } catch { return null; }
-  const pairs = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.entries(v) : [];
-  if (pairs.length < 2) return null;
-  if (pairs.every((x) => typeof x === 'number')) return { list: pairs.map(String) };
-  return pairs.every((x) => Array.isArray(x) && x.length === 2 && /^\d{4}-\d\d-\d\d/.test(x[0]) && typeof x[1] === 'number') ? { text: pairs.map(([d, x]) => `${d.slice(0, 10)},${x}`).join('\n') } : null;
-}
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const monthOf = (s) => { const t = s.trim().toLowerCase(); return /^\d{1,2}$/.test(t) ? (+t >= 1 && +t <= 12 ? +t - 1 : -1) : /^[a-z]{3,9}\.?$/.test(t) ? MONTHS.indexOf(t.slice(0, 3)) : -1; };
@@ -92,7 +84,8 @@ function columns(lines, read) {
  * or null when it is neither and should be read as any other file.
  */
 export function bare(text) {
-  const t = String(text).trim(), j = /^[[{]/.test(t) ? json(t) : null; if (j) return j.text ? j : { title: money([], j.list) ? 'Profit' : '', list: j.list };
+  const code = fromCode(text); if (code) return code.error ? code : bare(code.text) || code;
+  const t = String(text).trim();
   const { rows: cells, spaced } = cellsOf(t.split(/\r?\n/).filter((l) => l.trim())), top = cells.findIndex(monthHead), full = !spaced || cells.slice(top + 1).every((r) => r.length === cells[top]?.length);
   // Its years would pass for results in a plain list, so a table of months is read as one or not at all.
   const table = full ? monthTable(cells) : null; if (table) return table; if (top >= 0) return { error: ODD_MONTHS };
@@ -146,6 +139,7 @@ export function undated(list, every = 'day', percent = false) {
 export const withNotes = (t, notes) => (t.error || !notes ? t : { ...t, notes: [...notes, ...t.notes] });
 /** A file's text: read as a table with dates if it can be, and only then as numbers without them. */
 export function tidyFile(text) {
+  const code = fromCode(text); if (code) return code.error ? code : tidyFile(code.text);
   const t = tidy(text);
   if (!t.error) try { parseReturnsCsv(t.csv); return t; } catch { /* the report says why, unless it is a list */ }
   const found = bare(text); if (!found) return t; if (found.error) return found;

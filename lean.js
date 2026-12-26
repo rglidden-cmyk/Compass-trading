@@ -28,7 +28,7 @@ const how = 'In QuantConnect, open the backtest, choose the Overview tab, then �
 export function leanResult(text) {
   let j; try { j = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch { return { error: { what: 'This looks like a JSON file, but it is damaged or cut short.', how: `Download it again. ${how}` } }; }
   const root = pick(j, 'backtest') ?? pick(j, 'live') ?? j, charts = pick(root, 'charts');
-  if (!charts) return { error: { what: 'This JSON file is not a QuantConnect result.', how: `Compass reads one kind of JSON: the results of a QuantConnect backtest. ${how}` } };
+  if (!charts) return { error: { what: 'This JSON file is not a QuantConnect result, or a table with a date and a return in each row.', how: `Save the returns as CSV instead. ${how}` } };
   const equity = lastOfDay(series(charts, 'Strategy Equity', 'Equity'));
   let days = [...equity.keys()];
   if (days.length < 3) return { error: { what: 'This QuantConnect file has no daily account values in it.', how: `It needs the “Strategy Equity” chart. ${how}` } };

@@ -440,6 +440,12 @@ with sync_playwright() as p:
     q.wait_for_function("() => /nan · 31 Jan 2015/.test(document.querySelector('#result1 .verdict')?.textContent)")
     q.set_input_files("#file1", [{"name": "trades.csv", "mimeType": "text/csv", "buffer": ("Trade,Profit,Size\n" + "\n".join(f"{i * 3},{i * 37 % 41 - 19},2" for i in range(80))).encode()}])
     q.wait_for_function("() => /The first column should hold dates, but it starts with “0”/.test(document.querySelector('#result1')?.textContent)"); assert "Put the date of each result first" in q.inner_text("#result1") and "YYYY" not in q.inner_text("#result1") and q.evaluate(SIDE)
+    # A table that Python saved as JSON, and one it printed: whole, it is read; shortened, it is refused with the reason.
+    days = [f"{2015 + i // 12}-{i % 12 + 1:02d}-28" for i in range(80)]; val = lambda i: ((i * 37) % 41 - 19) / 1000
+    q.set_input_files("#file1", [{"name": "frame.json", "mimeType": "application/json", "buffer": json.dumps({"strategy": {d: val(i) for i, d in enumerate(days)}, "SPY": {d: val(i) / 2 for i, d in enumerate(days)}}).encode()}])
+    q.wait_for_function("() => /frame · 28 Jan 2015/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "did worse than the benchmark" in q.text_content("#result1")
+    q.set_input_files("#file1", [{"name": "print.txt", "mimeType": "text/plain", "buffer": ("Date\n" + "\n".join(f"{d}   {val(i):.6f}" for i, d in enumerate(days)) + "\nName: returns, Length: 900, dtype: float64").encode()}])
+    q.wait_for_function("() => /Some rows or columns are missing/.test(document.querySelector('#result1')?.textContent)"); assert "to_csv('returns.csv')" in q.inner_text("#result1") and q.evaluate(SIDE)
     # Two columns without dates: named, they are compared; unnamed, Compass asks which is which and never mixes them.
     two = [f"{((i * 37) % 41 - 19) / 1000}\t{((i * 53) % 37 - 17) / 1000}" for i in range(90)]
     if not q.is_visible("#pasteText"): q.click("#paste1")

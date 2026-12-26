@@ -82,7 +82,9 @@ function table(text) {
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
   if (!lines.length) return [];
   const has = (d) => lines[0].includes(d), delim = has('\t') ? '\t' : has(';') ? ';' : has(',') && !/^\d{1,2}[./]\d{1,2}[./]\d{4}\s+-?\d+,\d+\s*%?$/.test(lines[0]) ? ',' : ' ';
-  return lines.map((l) => split(l, delim));
+  // Files joined end to end repeat the names between them.
+  const again = /[a-z]/i.test(lines[0]) && !/\d{2}/.test(lines[0]);
+  return lines.filter((l, i) => !i || !again || l !== lines[0]).map((l) => split(l, delim));
 }
 // ---------- lists of trades from trading platforms ----------
 const money = (c) => readAmount(c).value;
