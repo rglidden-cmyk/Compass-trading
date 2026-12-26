@@ -19,6 +19,13 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Files are read the way your tools write them
+
+- **Python files with row numbers** (what `df.to_csv()` writes) used to stop at `"0" is not a date`. They are read now. So are two-digit years (1/4/21), short Excel dates (4-Jan-21), weekday names, times as seconds since 1970, lines above the table, totals below it, and dates that are not in the first column.
+- **Closed trades** are found under more names: "Closed Date" with "Gain/Loss ($)", "Closing time (UTC+0)" with "Net USD", `close_date` with `profit_abs`, and "Daily P&L".
+- **Fixed:** in a file of prices (Date, Open, High, Low, Close, Adj Close) the opening price was judged and the others counted as versions tried. It is now judged as buying and holding, on the adjusted close, and the report says so.
+- What a file leaves open is still asked, not guessed, and every change is listed under "How your data was read".
+
 ### From the game to your own file
 
 - **"Now, what about yours?"** stands right under an example's answer, with the buttons to check a file or paste numbers. Before, the way on was at the very end of the report.

@@ -214,3 +214,64 @@ test('trade logs with decimal commas: "1.095,90 $" is money, and such a file put
   assert.deepEqual(t.csv.split('\n').slice(1), ['1,2024-01-02 09:45:00,1095.90,4.10', '2,2024-01-03 09:45:00,-104.10,4.10']);
   assert.match(t.notes.join(' '), /“Profit” and “Commission” use decimal commas/);
 });
+
+// ---------- layouts that people's own tools write ----------
+const days = []; for (let t = Date.UTC(2021, 0, 4); days.length < 300; t += 864e5) if (new Date(t).getUTCDay() % 6) days.push(new Date(t).toISOString().slice(0, 10));
+const ret = days.map((_, i) => ((i * 37) % 21 - 9) / 1000), won = days.map((_, i) => ((i * 37) % 21 - 9) * 20 + 0.5);
+const file = (head, row, above = '', below = '') => `${above}${head}\n${days.map((d, i) => row(d, i, d.split('-'))).join('\n')}${below}`;
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+test('returns laid out by other tools read as the same dates and returns', () => {
+  const same = {
+    'pandas row numbers': file(',date,returns', (d, i) => `${i},${d},${ret[i]}`),
+    'pandas row numbers, saved twice': file('Unnamed: 0,date,returns', (d, i) => `${i},${d},${ret[i]}`),
+    'two-digit years': file('Date,Return', (d, i, [y, m, a]) => `${+m}/${+a}/${y.slice(2)},${ret[i]}`),
+    'two-digit years, day first': file('Date,Return', (d, i, [y, m, a]) => `${a}.${m}.${y.slice(2)},${ret[i]}`),
+    'Excel short dates': file('Date,Return', (d, i, [y, m, a]) => `${a}-${SHORT[m - 1]}-${y.slice(2)},${ret[i]}`),
+    'weekday names': file('Date,Return', (d, i, [y, m, a]) => `"Mon, ${SHORT[m - 1]} ${+a}, ${y}",${ret[i]}`),
+    'seconds since 1970': file('time,returns', (d, i) => `${Date.parse(d) / 1000},${ret[i]}`),
+    'milliseconds since 1970': file('time,returns', (d, i) => `${Date.parse(d)},${ret[i]}`),
+    'lines above': file('Date,Return', (d, i) => `${d},${ret[i]}`, 'My report\nAccount: 12345\n\n'),
+    'lines above, with commas': file('Date,Return', (d, i) => `${d},${ret[i]}`, 'Account,12345\nPeriod,2021\n'),
+    'a total below': file('Date,Return', (d, i) => `${d},${ret[i]}`, '', '\nTotal,0.4\n'),
+    'dates last': file('returns,date', (d, i) => `${ret[i]},${d}`),
+    'dates in the middle': file('symbol,date,quantity,return', (d, i) => `SPY,${d},${i + 5},${ret[i]}`),
+  };
+  for (const [name, text] of Object.entries(same)) {
+    const t = tidy(text); assert.equal(t.error, undefined, name);
+    const p = parseReturnsCsv(t.csv); assert.deepEqual(p.dates, days, name); assert.deepEqual(p.strategy.r, ret, name); assert.equal(p.variants.length, 0, `${name}: nothing else is counted as a version`);
+  }
+  assert.match(tidy(same['pandas row numbers']).notes.join(' '), /only numbers the rows/);
+  assert.match(tidy(same['lines above']).notes.join(' '), /2 lines above the table were left out/);
+  assert.match(tidy(same['a total below']).notes.join(' '), /totals at the end/);
+});
+
+test('closed trades under a broker’s own names keep every profit and day', () => {
+  for (const [name, text] of Object.entries({
+    schwab: file('Symbol,Closed Date,Quantity,Gain/Loss ($),Gain/Loss (%)', (d, i, [y, m, a]) => `SPY,${m}/${a}/${y},1,"$${won[i]}",1%`, 'Realized gains\n'),
+    'closing time, day first': file('Symbol,Closing time (UTC+0),Net USD', (d, i, [y, m, a]) => `EURUSD,${a}/${m}/${y} 10:00:00.000,${won[i]}`),
+    freqtrade: file('pair,open_date,close_date,profit_ratio,profit_abs', (d, i) => `BTC/USDT,2020-12-31 01:00:00+00:00,${d} 10:00:00+00:00,0.01,${won[i]}`),
+    'two-digit years': file('Trade Date,Symbol,P/L', (d, i, [y, m, a]) => `${+m}/${+a}/${y.slice(2)},SPY,"$${won[i]}"`),
+    'money made each day': file('Date,Daily P&L', (d, i) => `${d},${won[i]}`),
+  })) {
+    const t = tidy(text); assert.equal(t.error, undefined, name);
+    assert.deepEqual(parseReturnsCsv(t.csv).trades.map((x) => [x.d, x.pnl]), days.map((d, i) => [d, won[i]]), name);
+  }
+});
+
+test('a file of prices is judged as buying and holding, on the adjusted close', () => {
+  const t = tidy(file('Date,Open,High,Low,Close,Adj Close,Volume', (d, i) => `${d},100,300,50,${200 + i},${100 + i},1000`)), p = parseReturnsCsv(t.csv);
+  assert.equal(p.strategy.name, 'Adj Close'); assert.equal(p.variants.length, 0); assert.ok(Math.abs(p.strategy.r[0] - 0.01) < 1e-12);
+  assert.match(t.notes.join(' '), /buying and holding/);
+});
+
+test('what a layout leaves open is asked, not guessed', () => {
+  assert.match(tidy(file('Symbol,Date Sold,Quantity,Proceeds,Cost', (d, i) => `SPY,${d},${i + 1},100,${90 + i}`)).error.what, /no column says/);
+  assert.match(tidy(file('Time(UTC),Symbol,Side,Price,Quantity,Fee,Realized Profit', (d, i) => `${d} 10:00:00,BTC,SELL,1,1,0.1,${i % 2 ? won[i] : 0}`)).error.what, /single fills/);
+  // 21-01-04 with the year first is not taken for 21 January 2004.
+  assert.throws(() => parseReturnsCsv(tidy(file('Date,Return', (d, i) => `${d.slice(2)},${ret[i]}`)).csv), /not a date/);
+  // A line that is no date inside the table is still pointed at; only totals at the very end are left out.
+  assert.throws(() => parseReturnsCsv(tidy(file('Date,Return', (d, i) => `${i === 9 ? 'Total' : d},${ret[i]}`)).csv), /Row 11/);
+  // A file that already reads well is not touched.
+  assert.deepEqual(tidy(file('date,returns', (d, i) => `${d},${ret[i]}`)).notes, []);
+});

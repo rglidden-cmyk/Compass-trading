@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (04:25 hourly run): 32 ways to write the same record
+
+- **How:** one made-up record was written out in 32 layouts and put through the page's own reader. 8 were read, 23 were refused and 1 (money made each day) was misread as returns. Now 30 are read and 2 are refused with a reason. `test/tidy.test.js` holds 18 of them to the exact dates and numbers.
+- **Why so many?** Every rule assumed that the table starts on line 1 with the date first. `straighten()` in `ui/tidy.js` now finds the table before any rule runs. A file that already reads well passes through untouched.
+- **Comparable products:** QuantStats takes a pandas series with a date index, and pyfolio does too, so people who use them save files just like the ones that failed here.
+- **Not checked:** the broker layouts are written from memory of their column names, not from real downloads. Lists of single fills (Binance) and separate short- and long-term gains (Fidelity) are refused on purpose.
+- **Left:** the API and the Python client do not have these rules; they still want the date first.
+
 ## 2026-12-26 (03:25 hourly run): from the game to your own file
 
 - Played the game, then checked a file of my own, which no test did. "Fooled. A was only lucky." stood right above the visitor's own verdict and read as if it were about their strategy. `endGame()` in `ui/verify-page.js` now takes those words away.

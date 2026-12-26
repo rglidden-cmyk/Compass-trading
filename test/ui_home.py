@@ -428,8 +428,9 @@ with sync_playwright() as p:
             # The report of an example leads on to the visitor's own file; their result then stands apart from the guess.
             assert q.evaluate("document.querySelector('.ask-own').getBoundingClientRect().top - document.querySelector('#result1 .verdict').getBoundingClientRect().bottom < 40") and q.evaluate("[...document.querySelectorAll('.ask-own button')].every((e) => e.offsetHeight >= 44)")
             with q.expect_file_chooser() as pick: q.click(".ask-own [data-act=own]")
-            pick.value.set_files(files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); wait(q, "/mine/.test(document.querySelector('#result1 .verdict')?.textContent) && !document.querySelector('.ask-own')")
+            pick.value.set_files(files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",date,return\n" + "\n".join(f"{i},{x}" for i, x in enumerate(rows.split()))).encode()}]); wait(q, "/mine/.test(document.querySelector('#result1 .verdict')?.textContent) && !document.querySelector('.ask-own')")
             assert q.inner_text(".ex-q") == "The real edge was C." and q.locator(".ex:is(.on, [aria-pressed])").count() == 0, "no words about the guess stand above their own answer"
+            assert "only numbers the rows" in q.inner_text("#result1 .rep-read"), "a pandas file with its row numbers is read, and the page says so"
             q.close()
     g.emulate_media(media="print"); paper = g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"); g.wait_for_timeout(500)
     assert paper == g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"), "printing does not catch the cards mid-fade"; g.emulate_media(media="screen")
