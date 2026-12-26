@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (buy and hold)
+
+- `marketColumns()` in `validate.js` (`markets()` in the Python client) finds buy and hold and the S&P 500 by whole name. A second benchmark is not
+  used. Single tickers other than SPY (QQQ, BTC) still count as strategies, because the name can't say which they are.
+
 ## 2026-12-26 (growth factors)
 
 - `factorReturns()` in `validate.js` (`_is_factors()` in the Python client): values near 1 whose day-to-day correlation is under 0.2. At 120 days,

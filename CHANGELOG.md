@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Buy and hold is the benchmark
+
+- **Fixed:** a buy-and-hold column (`buy_and_hold`, `B&H`, `HODL`, `S&P 500`) was counted as another version of the strategy, and judged in its
+  place when it came first. It is the benchmark now, so the strategy's lead over it is tested. **Check such a file again.** On its own, it can
+  still be checked like any other record.
+
 ### Growth factors are told apart from a balance
 
 - **Fixed:** a column of growth factors (1.002 for a gain of 0.2%) was taken for an account balance, so every number was wrong. It is read as

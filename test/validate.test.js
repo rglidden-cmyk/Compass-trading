@@ -368,6 +368,27 @@ test('growth factors are not taken for a balance, a balance never for growth fac
   else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
 });
 
+test('buy and hold is the benchmark in any order, never the strategy or a version of it', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const d = weekdays(300), s = series(300, 3, 0.0008, 0.01), m = series(300, 4, 0.0003, 0.01);
+  const rows = (a, b) => d.map((x, i) => `${x},${a[i]},${b[i]}`), want = verify({ csv: ['date,strategy,SPY', ...rows(s, m)].join('\n') });
+  for (const name of ['buy_and_hold', 'Buy & Hold', 'Buy and Hold Return', 'buyhold_return', 'buy-hold', 'BH', 'bh_ret', 'B&H', 'HODL', 'SP500', 'S&P 500', 'spx_close', '^GSPC']) {
+    if (/close/.test(name)) { assert.equal(parseReturnsCsv([`date,my rule,${name}`, ...rows(s, m)].join('\n')).benchmark?.name, name); continue; }
+    for (const text of [[`date,my rule,${name}`, ...rows(s, m)], [`date,${name},my rule`, ...rows(m, s)]].map((x) => x.join('\n'))) for (const t of [text, tidy(text).csv]) {
+      const v = verify({ csv: t }), p = parseReturnsCsv(t); assert.equal(p.strategy.name, 'my rule', name); assert.equal(p.variants.length, 0, name); assert.deepEqual(p.benchmark.r, m, name); assert.equal(v.verdict.key, want.verdict.key, name);
+    }
+  }
+  assert.equal(parseReturnsCsv(['date,buy_and_hold', ...d.map((x, i) => `${x},${m[i]}`)].join('\n')).strategy.name, 'buy_and_hold'); // alone, it can still be checked
+  for (const name of ['buy and hold filtered', 'BH momentum', 'hold']) assert.equal(parseReturnsCsv([`date,my rule,${name}`, ...rows(s, m)].join('\n')).variants.length, 1, name);
+  const several = tidyColumns(['date,buy_and_hold,rule A,rule B', ...d.map((x, i) => `${x},${m[i]},${s[i]},${s[i] / 2}`)].join('\n'));
+  assert.deepEqual(several.names, ['rule A', 'rule B']); for (const x of several.items) assert.deepEqual(parseReturnsCsv(x.csv).benchmark.r, m);
+  const sets = [['buy_and_hold', 'rule'], ['rule', 'S&P 500'], ['buy_and_hold'], ['BH momentum', 'rule'], ['returns', 'strategy', 'hodl']], want2 = ['buy_and_hold', 'S&P 500', null, null, 'hodl'];
+  const { marketColumn } = await import('../validate.js'); assert.deepEqual(sets.map((x) => x[marketColumn(x)] ?? null), want2);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import market\nprint(json.dumps([market(x) for x in json.loads(sys.argv[1])]))', JSON.stringify(sets)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), want2); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
 test('months without a day are read as the end of each month', async () => {
   const { monthEnd } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js');
   for (const s of ['2020-02', '2020/2', '202002', '02/2020', 'Feb 2020', 'February 2020', 'FEB-2020', '"Feb. 2020"']) assert.equal(monthEnd(s), '2020-02-29', s);
@@ -452,6 +473,8 @@ test('working columns are neither judged nor counted as versions tried, and the 
     // The same result before and after costs: only what was kept is judged.
     ['gross_return,net_return', 'gross_return'], ['Net,Gross,SPY', 'Gross'], ['strategy_gross,strategy', 'strategy_gross'], ['Return before costs (%),Return after costs (%)', 'Return before costs (%)'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'],
     ['gross_return', ''], ['gross_return,strategy', ''], ['gross A,net B', ''],
+    // Buy and hold is the benchmark, or not used when one is named. It is never a version.
+    ['strategy,buy_and_hold', ''], ['strategy,buy_and_hold,SPY', 'buy_and_hold'], ['buy_and_hold,returns,strategy', 'returns'], ['strategy,Buy & Hold,S&P 500', 'S&P 500'], ['buy_and_hold,close', 'close'],
     // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
     ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
   ];

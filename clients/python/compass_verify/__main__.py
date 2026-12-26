@@ -23,10 +23,22 @@ def _plain(n):
     return re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(n).lower())).strip()
 
 
+_HOLD = re.compile(r"^(daily )?(buy ?(and|&|n)? ?hold|b ?& ?h|bh|hodl|s ?& ?p ?500|sp ?500|spx|\^?gspc)( (strategy|index|log|daily))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$")
+
+
+def markets(names):
+    """The columns that hold what the market itself did, buy and hold first (marketColumns in validate.js)."""
+    plain = [_plain(n) for n in names]
+    priced = any(_PRICE.match(n) for n in plain)
+    other = any(not _HOLD.match(p) and not _HELPER.match(p) and not (priced and _BAR.match(p)) and not BENCH.match(str(n)) and not FACTOR.match(str(n)) for n, p in zip(names, plain))
+    held = [n for n, p in zip(names, plain) if _HOLD.match(p)] if other else []
+    own = [n for n, p in zip(names, plain) if _MARKET.match(p)][:1] if any(_OWN.match(p) for p in plain) else []
+    return held + own
+
+
 def market(names):
-    """Bare "returns" beside a "strategy" column are the market's own (marketColumn in validate.js); None if there are none."""
-    if not any(_OWN.match(_plain(n)) for n in names): return None
-    return next((n for n in names if _MARKET.match(_plain(n))), None)
+    """The column to use as the benchmark when none is named as one, or None."""
+    return next(iter(markets(names)), None)
 
 
 _GROSS = re.compile(r"\bgross\b|\b(before|pre|excl(uding)?) (costs?|fees?|commissions?)\b")
@@ -42,10 +54,10 @@ def _before_costs(n, plain):
 def helpers(names):
     """Columns that only support the others, by the same rule as helperColumns in validate.js."""
     plain = [_plain(n) for n in names]
-    own = market(names) if any(BENCH.match(str(n)) for n in names) else None
+    own = markets(names)[0 if any(BENCH.match(str(n)) for n in names) else 1:] # one benchmark is enough
     priced = any(_PRICE.match(n) for n in plain)
-    returns = any(not _HELPER.match(n) and not BENCH.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
-    found = [n for n, p in zip(names, plain) if (own is not None and n == own) or _before_costs(p, plain) or _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
+    returns = any(not _HELPER.match(n) and not BENCH.match(n) and not _HOLD.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
+    found = [n for n, p in zip(names, plain) if n in own or _before_costs(p, plain) or _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
     left = [n for n in names if n not in found and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 

@@ -17,16 +17,23 @@ const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\
 export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.test(name) ? 'benchmark' : 'strategy');
 /** Working columns a backtester writes beside its returns. Whole names only: "Position" is one, "Position trading" is a strategy. */
 const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$/;
+const PRICE_RE = /^((adj(usted)?\.? )?close|price)$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
 const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
 const plainName = (n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim();
 /** A tutorial's layout, date,returns,strategy: the strategy has its own column, so bare "returns" are what the market did. */
 const OWN_RE = /^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$/, MARKET_RE = /^((asset|stock|underlying|log|daily|simple) )*(rets?|returns?)$/;
-/** The place of the column that holds the traded market's own returns, or -1. It is the benchmark when none is named. */
-export function marketColumn(names) {
-  const plain = names.map(plainName);
-  return plain.some((n) => OWN_RE.test(n)) ? plain.findIndex((n) => MARKET_RE.test(n)) : -1;
+/** What simply holding would have made. A benchmark beside a strategy; alone, or beside a price only, it is what gets judged. */
+const HOLD_RE = /^(daily )?(buy ?(and|&|n)? ?hold|b ?& ?h|bh|hodl|s ?& ?p ?500|sp ?500|spx|\^?gspc)( (strategy|index|log|daily))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$/;
+/** The places of the columns that hold what the market itself did, buy and hold first. */
+function marketColumns(names) {
+  const plain = names.map(plainName), own = plain.some((n) => OWN_RE.test(n)), priced = plain.some((n) => PRICE_RE.test(n));
+  const other = plain.some((n, i) => !HOLD_RE.test(n) && !HELPER_RE.test(n) && !(priced && BAR_RE.test(n)) && columnRole(names[i]) === 'strategy');
+  const at = (re) => plain.flatMap((n, i) => (re.test(n) ? [i] : []));
+  return [...(other ? at(HOLD_RE) : []), ...(own ? at(MARKET_RE).slice(0, 1) : [])];
 }
+/** The place of the column to use as the benchmark when none is named as one, or -1. */
+export const marketColumn = (names) => marketColumns(names)[0] ?? -1;
 const GROSS_RE = /\bgross\b|\b(before|pre|excl(uding)?) (costs?|fees?|commissions?)\b/, NET_RE = /\bnet\b|\b(after|incl(uding)?) (costs?|fees?|commissions?)\b/;
 const costless = (n) => n.replace(GROSS_RE, '').replace(NET_RE, '').replace(/ +/g, ' ').trim();
 /** Is column i the same result before costs as another column holds after them? What was kept is judged, never both. */
@@ -36,9 +43,9 @@ const beforeCosts = (plain, i) => GROSS_RE.test(plain[i]) && plain.some((n) => !
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
  */
 export function helperColumns(names) {
-  const plain = names.map(plainName), market = names.some((n) => BENCH_RE.test(n)) ? marketColumn(names) : -1;
-  const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n, i) => i === market || beforeCosts(plain, i) || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const plain = names.map(plainName), market = marketColumns(names).slice(names.some((n) => BENCH_RE.test(n)) ? 0 : 1); // one benchmark is enough
+  const priced = plain.some((n) => PRICE_RE.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && !HOLD_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
+  const helper = plain.map((n, i) => market.includes(i) || beforeCosts(plain, i) || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
   const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }
