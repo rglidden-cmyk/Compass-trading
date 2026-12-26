@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### A wrong answer is explained, and the report stays
+
+- A mistyped "Stopped tuning on" date replaced the whole report with "Data problem" and help about file formats. The record is now checked without that date, and the page says why the date was not used. It says so too for numbers pasted without dates.
+- An impossible number, such as −5 versions tried, was ignored without a word. Each field now says what it needs, right underneath.
+
 ### Many strategies at once: every verdict, on every screen
 
 - On a phone the ranking left out the verdict, so "pass" could mean Verified or only Promising. It now stands beside the rules.

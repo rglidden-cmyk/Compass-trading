@@ -544,6 +544,29 @@ function offerJump(moved) {
   jumpWatch.observe(v);
 }
 let checkSeq = 0;
+/** Says what is wrong with an answer right under it, or clears that. An answer that can't be used never costs the report. */
+function fieldSays(el, text) {
+  let p = el.parentElement.querySelector('.fld-bad');
+  if (!text) { p?.remove(); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); return; }
+  if (!p) { p = document.createElement('p'); p.className = 'fld-bad'; p.id = `bad-${el.name}`; p.setAttribute('role', 'alert'); el.after(p); }
+  if (p.textContent !== text) p.textContent = text;
+  el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id);
+}
+function whatIsWrong(el) {
+  const v = el.validity; if (v.valid) return '';
+  if (v.rangeUnderflow) return `Enter ${el.min} or more.`;
+  if (v.rangeOverflow) return `Enter ${el.max} or less.`;
+  if (v.stepMismatch) return Number(el.step) === 1 ? 'Enter a whole number.' : 'Use fewer decimals.';
+  return el.type === 'date' ? 'Enter a full date.' : 'Enter a number.';
+}
+const sayAll = (form, more = {}) => { for (const el of form.elements) if (el.name && el.type !== 'checkbox') fieldSays(el, whatIsWrong(el) || more[el.id]?.() || ''); };
+/** The date tuning stopped can't come after the results end. It is set aside and said, and the record is still checked. */
+function dateNotUsed(input, meta) {
+  if (!meta.holdoutStart) return '';
+  if (input.standIn) return 'These numbers came without dates, so the date you stopped tuning was not used.';
+  let end; try { end = parseReturnsCsv(input.csv, { accountSize: meta.accountSize }).dates.at(-1); } catch { return ''; } // the report says why
+  return meta.holdoutStart > end ? `These results end on ${longDay(end)}, before the date you stopped tuning (${longDay(meta.holdoutStart)}), so that date was not used.` : '';
+}
 /** The four examples start without names. The first one picked is the visitor's guess: every card then says what it is. */
 function unmask(card) {
   const all = card.parentElement, letter = (c) => c.querySelector('.ex-ask').textContent.slice(-1), name = letter(card), real = letter(all.querySelector('.good'));
@@ -562,9 +585,12 @@ function endGame() {
   $('#exLead .ex-hint span').textContent = 'Press any of the four to see its report.';
 }
 async function check(input, meta, source, { stay = false, at = null } = {}) {
+  const late = dateNotUsed(input, meta);
   // Stand-in dates are named as such wherever the record goes, and no real date can be set against them.
   if (input.standIn) meta = { ...meta, holdoutStart: undefined, name: `${(meta.name || 'Pasted returns').replace(/ \(stand-in dates\)$/, '')} (stand-in dates)` };
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
+  if (late) meta = { ...meta, holdoutStart: undefined };
+  if (source !== 'sample') fieldSays($('#mHoldout'), late);
   if (!stay && !at) endGame();
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
@@ -588,7 +614,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
-    const notes = [...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
+    const notes = [late, ...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     if (!rep.ok && !sizes && !short) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
@@ -1144,8 +1170,10 @@ async function init() {
   }));
   $('#tryOwn')?.addEventListener('click', () => { $('#drop1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); $('#pick1').click(); });
   // Changing a setting checks the same returns again, in place: no need to choose the file a second time.
+  $('#thresholds')?.addEventListener('change', () => sayAll($('#thresholds')));
   $('#metaForm').addEventListener('change', (e) => {
     if (e.target.id === 'mTrials') triesSaid = true;
+    sayAll($('#metaForm'), { mHoldout: () => (last ? dateNotUsed(last.input, readMetaForm()) : '') });
     if (!last || !$('#metaForm').checkValidity()) return;
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });

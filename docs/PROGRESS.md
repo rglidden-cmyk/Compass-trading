@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (15:25 hourly run): wrong answers in the details form
+
+- **How:** checked a record, then typed answers a hurried person might: a year of 2030, minus five versions, zero versions.
+- **Why did a typo cost the report?** The checker has one way to refuse, so a wrong setting looked like a wrong file. The page now tests the setting against the record first. The API still refuses such a date, which is right for a program that can't see a message under a field.
+- **Why was −5 silent?** The page asked the browser whether the form was valid and stopped there. It now passes on what is wrong, tied to the field for screen readers.
+- **Seen, left:** a tuning date before the record begins counts every result as unseen. That is correct if true, but a mistyped year can raise the score.
+- **Comparable products:** from general knowledge, not looked up this hour: Stripe's forms put the message under the field and keep the rest of the page as it was.
+
 ## 2026-12-26 (14:25 hourly run): many strategies at once
 
 - **How:** dropped five made-up records and one unreadable file on the ranking, at 390px and 1280px, and read it as someone choosing between them.

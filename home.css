@@ -1105,6 +1105,8 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .paste textarea { width: 100%; min-height: 9.5em; resize: vertical; font-family: var(--mono); line-height: 1.5; }
 .paste textarea::placeholder { color: var(--muted); }
 .paste-read { margin: 0; padding-left: var(--s3); border-left: 2px solid var(--line2); color: var(--muted); font-size: var(--fs-md); line-height: 1.5; }
+.meta .fld-bad { flex: 1 0 100%; margin: 0; padding-left: var(--s2); border-left: 2px solid var(--warn); color: var(--text); font-size: var(--fs-md); line-height: 1.4; }
+.meta [aria-invalid="true"] { border-color: var(--warn); }
 .paste-read.good { border-color: var(--pos); color: var(--text); }
 .paste-read.bad { border-color: var(--warn); color: var(--text); }
 .paste-go { display: flex; flex-wrap: wrap; gap: var(--s2); }

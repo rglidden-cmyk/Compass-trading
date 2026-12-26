@@ -240,7 +240,7 @@ with sync_playwright() as p:
             g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
             g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
             t0 = g.evaluate("Date.now()"); g.clock.set_fixed_time(t0 / 1000 + 90 * 86400)
-            rows = [__import__("datetime").datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), __import__("datetime").timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
+            rows = [datetime.datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), datetime.timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
             g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
@@ -413,6 +413,20 @@ with sync_playwright() as p:
     # Many files at once: one without dates is ranked too, and called so.
     q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
     q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)")
+    # An answer that can't be right is explained under its field, and never costs the report.
+    q.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    q.fill("#mHoldout", "2010-01-01"); q.wait_for_selector("#bad-holdoutStart"); assert "came without dates" in q.inner_text("#bad-holdoutStart")
+    q.fill("#mHoldout", ""); rnd = random.Random(5); day0 = datetime.date(2015, 1, 1); days = [d for d in (day0 + datetime.timedelta(i) for i in range(1500)) if d.weekday() < 5]
+    q.set_input_files("#file1", [{"name": "dated.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{rnd.gauss(0.0005, 0.01):.5f}" for d in days)).encode()}])
+    q.wait_for_function("() => /dated/.test(document.querySelector('#result1 .verdict')?.textContent)"); was = q.inner_text("#result1 .vlabel")
+    q.fill("#mHoldout", "2090-01-01"); q.wait_for_selector("#bad-holdoutStart")
+    assert "These results end on" in q.inner_text("#bad-holdoutStart") and "1 Jan 2090" in q.inner_text("#bad-holdoutStart")
+    q.wait_for_function("() => /that date was not used/.test(document.querySelector('#result1 .rep-read')?.textContent)"); assert q.inner_text("#result1 .vlabel") == was != "Data problem"
+    q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); assert q.inner_text("#bad-trials") == "Enter 1 or more." and q.is_visible("#bad-holdoutStart") and q.inner_text("#result1 .vlabel") == was
+    assert q.get_attribute("#mTrials", "aria-describedby") == "bad-trials" and q.evaluate(SIDE)
+    q.fill("#mTrials", "1"); q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => !document.querySelector('.fld-bad') && !/that date was not used/.test(document.querySelector('#result1').textContent)")
+    q.fill("#thresholds [name=minScore]", "500"); q.press("#thresholds [name=minScore]", "Tab"); assert "or less" in q.inner_text("#bad-minScore")
+    q.fill("#thresholds [name=minScore]", "60"); q.press("#thresholds [name=minScore]", "Tab"); assert not q.query_selector(".fld-bad")
     # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
     q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
     q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")
