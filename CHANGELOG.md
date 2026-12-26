@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Trade lists written by your own code are read
+
+- **Fixed:** a list of trades with names like `exit_date` and `net_pnl` was refused, and so was a daily profit in money (`daily_pnl`). With profits
+  both before and after costs, the ones after costs count. With only `gross_pnl`, listed costs are taken off; without any, the report says
+  that the real result is lower.
+
 ### Running totals beside the returns are not versions
 
 - **Fixed:** a file laid out as in most pandas tutorials (`market_return`, `strategy_return`, `cumulative_market`, `cumulative_strategy`) had its

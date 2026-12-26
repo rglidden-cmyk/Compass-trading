@@ -4,10 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (trade lists from code)
+
+- In `validate.js`, so it also works where `ui/tidy.js` is not used; pull request 126 reads some of the same names there and the two do not clash.
+  `daily_pnl` is money only when half the days are above 5. Trades that give only a percent are still not read.
+
 ## 2026-12-26 (which hour is wrong)
 
 - An hourly file with one bad row names that row, not the first day. **For whoever continues:** trade lists with names like `exit_date` are read by
-  pull request 126, so they were left alone here. Neither branch reads `gross_pnl`/`net_pnl`, or trades that give only a percent.
+  pull request 126 too.
 
 ## 2026-12-26 (running totals)
 

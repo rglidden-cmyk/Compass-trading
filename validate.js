@@ -137,6 +137,7 @@ function splitCsv(line, delim) {
 }
 // A column of money made: "Profit", "P/L", "Realized PnL", "Profit/Loss", "Net P&L (USD)". Never one in percent: that is a return.
 const PROFIT_RE = /^(?!.*(%|\b(pct|percent)\b))((net\s*)?(realized\s*)?(profit(\s*(\/|&|and)\s*loss)?|p\s*[&/]\s*l|pnl)|(net|realized)\s*pl|(net\s*)?(realized|gain)|net\s*\(?(usd|eur|gbp|chf|jpy|aud|cad)\)?)(\s*\(.*\))?$/i;
+const DAILY_PROFIT_RE = /^(?!.*(%|\b(pct|percent)\b))(daily\s*)?((gross|net|realized)\s*)*(profit(\s*(\/|&|and)\s*loss)?|p\s*[&/]\s*l|pnl)(\s*\(.*\)|\s*(usd|eur|gbp|chf|jpy|aud|cad))?$/i;
 const CLOSE_RE = /^(close|exit|closing)\s*(time|date|timestamp|date\s*\/\s*time)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
 const DAY_RE = /^(date|time|date\s*\/\s*time|trade\s*date)$/i; // the last of these is the close when no column says so
 const COST_RE = /^((entry|exit|total)\s*)?(commissions?|fees?|swaps?)$/i;
@@ -165,7 +166,7 @@ function readCosts(h, rows, pi, costs, num) {
   // Swap can be earned, so its sign is taken as written. A commission or fee written only as positive is still a cost.
   const signs = costs.map((i) => (!/swap/i.test(h[i]) && !rows.some((f) => at(f, i) < 0) && rows.some((f) => at(f, i) > 0) ? -1 : 1));
   if (!costs.length) return { included: false, signs };
-  if (/^net\b/i.test(h[pi])) return { included: true, signs };
+  if (/^(daily )?net\b/i.test(h[pi])) return { included: true, signs };
   const cost = (f) => costs.reduce((a, i, k) => a + (at(f, i) || 0) * signs[k], 0); // negative: money paid
   const paid = rows.filter((f) => Number.isFinite(at(f, pi)) && Math.abs(cost(f)) > 0.005), most = (test) => paid.length > 0 && paid.filter(test).length >= 0.9 * paid.length;
   const near = (a, b) => Math.abs(a - b) <= 0.011 + 1e-6 * Math.abs(b);
@@ -177,11 +178,27 @@ function readCosts(h, rows, pi, costs, num) {
 }
 
 /** True when a CSV header looks like a list of trades (a profit column and a close-time column) rather than returns. */
+/** Column names as words, so that net_pnl and exit_date read like "net pnl" and "exit date". */
+const words = (h) => h.map((x) => x.replace(/_+/g, ' ').trim());
+/** The profit column: after costs when the file has both, else as its platform names it. -1 without one. */
+function profitColumn(h) {
+  const at = h.flatMap((x, i) => (PROFIT_RE.test(x) || DAILY_PROFIT_RE.test(x) ? [i] : []));
+  return at.find((i) => /^(daily )?net\b/i.test(h[i])) ?? at.find((i) => !/\bgross\b/i.test(h[i])) ?? at[0] ?? -1;
+}
 export function isTradeLog(text) {
   const first = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim() && !l.trim().startsWith('#')) || '';
   const delim = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const h = splitCsv(first, delim).map((x) => x.replace(/^"|"$/g, ''));
-  return h.some((x) => PROFIT_RE.test(x)) && (h.some((x) => CLOSE_RE.test(x)) || h.some((x) => DAY_RE.test(x)));
+  const w = words(h), pi = profitColumn(w);
+  if (pi < 0) return false;
+  if (w.some((x) => CLOSE_RE.test(x))) return true;
+  if (!w.some((x) => DAY_RE.test(x))) return false;
+  if (PROFIT_RE.test(h[pi])) return true;
+  // "Daily P&L" can also be a return. It is money when half the days are above 5, which no return is, in percent or not. Beside the
+  // returns or the balance themselves it is not used: those also know the size of the account.
+  if (w.some((x, i) => i !== pi && /\b(rets?|returns?|strategy|equity|balance|nav)\b/i.test(x))) return false;
+  const made = String(text).split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(1).map((l) => splitCsv(l, delim)[pi] ?? '').filter((c) => /\d/.test(c));
+  return made.length > 0 && !made.some((c) => /%/.test(c)) && median(made.map((c) => Math.abs(readAmount(c).value)).filter(Number.isFinite)) > 5;
 }
 
 /**
@@ -193,8 +210,7 @@ export function isTradeLog(text) {
 export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
   const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  const h = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, ''));
-  const pi = h.findIndex((x) => PROFIT_RE.test(x));
+  const raw = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, '')), h = words(raw), pi = profitColumn(h);
   let ci = h.findIndex((x) => CLOSE_RE.test(x));
   if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => DAY_RE.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
   const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
@@ -223,10 +239,10 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   if (list.length < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
   const { days, r, wiped } = dailyReturns(list, accountSize);
   if (wiped) throw new Error(`The account would be wiped out on ${wiped} with a starting balance of ${accountSize}. Set the account size.`);
-  const named = costs.map((i) => `“${h[i]}”`).join(' and '), costNote = !costs.length ? '' : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
+  const named = costs.map((i) => `“${raw[i]}”`).join(' and '), costNote = !costs.length ? (/\bgross\b/i.test(h[pi]) ? `“${raw[pi]}” is before costs and the file lists none, so the real result is lower.` : '') : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
   const emptyNote = empty ? `${empty} ${empty === 1 ? 'row has' : 'rows have'} no profit (an open or cancelled trade, for example) and ${empty === 1 ? 'was' : 'were'} left out.` : '';
   const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
-  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote: [costNote, emptyNote].filter(Boolean).join(' ') };
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: raw[pi], closeColumn: raw[ci], costColumns: costs.map((i) => raw[i]), costNote: [costNote, emptyNote].filter(Boolean).join(' ') };
 }
 
 /**

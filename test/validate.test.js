@@ -389,6 +389,21 @@ test('buy and hold is the benchmark in any order, never the strategy or a versio
   else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
 });
 
+test('trade lists named like net_pnl and exit_date are read, after costs when they can be, and a daily P&L in percent stays a return', async () => {
+  const { isTradeLog } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), d = weekdays(400), p = series(400, 21, 20, 300).map((x) => Number(x.toFixed(2)));
+  const file = (head, row) => [head, ...d.map((x, i) => row(x, p[i], i))].join('\n'), total = (t) => parseReturnsCsv(tidy(t).csv).trades.reduce((a, x) => a + x.pnl, 0), near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
+  const sum = p.reduce((a, x) => a + x, 0), fees = 400 * 2.5, from = (t) => parseReturnsCsv(tidy(t).csv).fromTrades;
+  near(total(file('entry_date,exit_date,pnl', (x, y) => `${x},${x},${y}`)), sum);
+  near(total(file('exit_date,gross_pnl,commission', (x, y) => `${x},${y},2.5`)), sum - fees);
+  for (const order of ['exit_date,gross_pnl,commission,net_pnl', 'Exit Date,Gross P&L,Commission,Net P&L']) { const t = file(order, (x, y) => `${x},${y},2.5,${(y - 2.5).toFixed(2)}`); near(total(t), sum - fees); assert.match(from(t).profitColumn, /net/i); assert.match(from(t).costNote, /already after “commission”/i); }
+  const gross = file('exit_date,gross_pnl', (x, y) => `${x},${y}`); near(total(gross), sum); assert.match(from(gross).costNote, /“gross_pnl” is before costs/);
+  for (const n of ['daily_pnl', 'Daily P&L', 'net_pnl', 'pnl_usd', 'daily net profit']) near(total(file(`date,${n}`, (x, y) => `${x},${y}`)), sum);
+  // A daily P&L written as a return, in decimals or percent, and one beside the balance, are not trades.
+  for (const f of [(y) => y / 1e5, (y) => `${(y / 1e3).toFixed(3)}%`, (y) => y / 1e3]) assert.equal(isTradeLog(file('date,daily_pnl', (x, y) => `${x},${f(y)}`)), false);
+  assert.equal(isTradeLog(file('date,daily_pnl,equity', (x, y, i) => `${x},${y},${1e5 + i}`)), false); assert.equal(isTradeLog('date,strategy_return,net_pnl\n2024-01-02,0.01,500'), false);
+  assert.equal(isTradeLog(file('exit_date,pnl_pct', (x, y) => `${x},${y / 100}`)), false); // a percent of what is not said
+});
+
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {
   const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const d = weekdays(500), r = series(500, 11, 0.0006, 0.008), m = series(500, 12, 0.0003, 0.01), grow = (x) => { let v = 1; return x.map((y) => (v *= 1 + y)); }, close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
