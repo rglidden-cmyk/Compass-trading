@@ -275,3 +275,40 @@ test('what a layout leaves open is asked, not guessed', () => {
   // A file that already reads well is not touched.
   assert.deepEqual(tidy(file('date,returns', (d, i) => `${d},${ret[i]}`)).notes, []);
 });
+
+// ---------- what a column's figures mean ----------
+const path = (r) => { let e = 1; return r.map((x) => (e *= 1 + x)); }, alike = (a, b, msg) => { assert.equal(a.length, b.length, msg); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 2e-5, `${msg}: ${i} ${x} ${b[i]}`)); };
+let seed = 11; const noisy = days.map(() => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 0.03 + 0.0009), grown = path(noisy);
+
+test('one record, given as a running total, as growth or in basis points, gives the same returns', () => {
+  const read = (name, f) => { const t = tidy(file(`date,${name}`, (d, i) => `${d},${f(i)}`)); assert.equal(t.error, undefined, name); return { notes: t.notes.join(' '), r: parseReturnsCsv(t.csv).strategy.r }; };
+  for (const name of ['cumulative_return', 'Cum. Returns', 'total return', 'return']) { const x = read(name, (i) => (grown[i] - 1).toFixed(7)); alike(x.r, noisy.slice(1), name); assert.match(x.notes, /running total/, name); }
+  const pc = read('Cumulative Return %', (i) => ((grown[i] - 1) * 100).toFixed(5)); alike(pc.r, noisy.slice(1), 'percent'); assert.match(pc.notes, /running total/);
+  const g = read('returns', (i) => (1 + noisy[i]).toFixed(7)); alike(g.r, noisy, 'growth'); assert.match(g.notes, /1\.004 is a gain of 0\.4%/);
+  const b = read('return_bps', (i) => (noisy[i] * 1e4).toFixed(3)); alike(b.r, noisy, 'basis points'); assert.match(b.notes, /basis points/);
+  // A total that has passed 50% is still a total, and one that counts from 1 is a balance.
+  const strong = noisy.map((x) => x + 0.006), far = path(strong); for (const name of ['cumulative_return', 'returns']) alike(read(name, (i) => (far[i] - 1).toFixed(7)).r, strong.slice(1), name);
+  alike(read('cumulative_return', (i) => far[i].toFixed(7)).r, strong.slice(1), 'counted from 1');
+  // The newest row first: a running total is still read in the order it was built.
+  const turned = tidy(`date,cumulative_return\n${days.map((d, i) => `${d},${(grown[i] - 1).toFixed(7)}`).reverse().join('\n')}`); alike(parseReturnsCsv(turned.csv).strategy.r, noisy.slice(1), 'newest first');
+});
+
+test('a running total of money becomes each day’s profit', () => {
+  let s = 0; const t = tidy(file('date,cumulative_pnl', (d, i) => `${d},${(s += won[i]).toFixed(2)}`));
+  assert.deepEqual(parseReturnsCsv(t.csv).trades.map((x) => x.pnl), won); assert.match(t.notes.join(' '), /running total of money/);
+});
+
+test('figures that only look like a running total are left alone', () => {
+  const same = (name, v) => { const t = tidy(file(`date,${name}`, (d, i) => `${d},${v[i]}`)); assert.deepEqual(t.notes, [], name); return parseReturnsCsv(t.csv).strategy; };
+  const interest = days.map((_, i) => +(0.00001 + i * 6e-7).toFixed(8)); // a savings rate that rises slowly
+  for (const name of ['return', 'total return']) assert.deepEqual(same(name, interest).r, interest);
+  const trend = noisy.map((_, i) => +(0.002 + 0.0005 * Math.sin(i / 40)).toFixed(6)); assert.deepEqual(same('return', trend).r, trend); // smooth returns
+  assert.equal(same('balance', grown.map((x) => +(x * 1e5).toFixed(2))).kind, 'equity');
+  const rate = grown.map((x) => +(1 + (x - 1) / 9).toFixed(5)); assert.equal(same('equity', rate).kind, 'equity'); // a balance or exchange rate that stays near 1
+  // Beside a column of returns, the running total is only a helper, as before.
+  assert.deepEqual(parseReturnsCsv(tidy(file('date,return,cumulative_return', (d, i) => `${d},${ret[i]},${(grown[i] - 1).toFixed(6)}`)).csv).strategy.r, ret);
+});
+
+test('a column that holds no results is asked about', () => {
+  for (const name of ['drawdown', 'Max Drawdown', 'position', 'signal']) assert.match(tidy(file(`date,${name}`, (d, i) => `${d},${-(i % 9) / 100}`)).error.what, /does not say what was made or lost/, name);
+});

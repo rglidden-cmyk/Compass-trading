@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (06:25 hourly run): what the figures mean
+
+- **How:** one record was given with 18 different meanings. The layouts were right, but 9 were misread or refused with a wrong reason; the worst, growth written as 1.004, got a wrong verdict without a word.
+- **Why?** The kind of a column was settled from its name and its middle value alone. How each value follows from the last says much more: `meaning()` in `ui/tidy.js` uses that.
+- **The danger is the other way round**, changing a file that was right. 3,000 seeded ordinary files (5 sizes, smooth and jumpy, 6 names) were all left unchanged. A savings rate that drifts slowly is a test of its own.
+- **Comparable products:** QuantStats guesses in the same way whether it was given prices or returns, but does not say what it chose. Here every reading is listed in the report.
+- **Seen, not changed:** the same record can score 12 points less as a balance than as returns, because it has no return for its first day and one part of the score drops to 0 when the unseen Sharpe goes from just above 0 to just below. That is a change to the score, for the owner to decide.
+- **Left:** a total with no name to say so, still under about 5% on average, is a data problem as before. The API and the Python client do not have these rules.
+
 ## 2026-12-26 (05:25 hourly run): "Likely overfit" says what was found
 
 - **Found** on the first made-up file with a real edge: "a lucky pick from many tries" stood right above "Judged as your only try so far". One sentence was used for three different findings.

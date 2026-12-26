@@ -253,6 +253,35 @@ export function fromTables(tables) {
   return { text: csv(best.map((r) => Array.from({ length: wide }, (_, j) => r[j] ?? ''))), notes: [], account: null };
 }
 
+const CUMULATIVE = /^(cum(\.|ulative|ulated)?|total)[ _]*(strategy[ _]*)?(rets?|returns?)\b/i, CUM_MONEY = /^cum(\.|ulative|ulated)?[ _]*(net[ _]*)?(pnl|p\s*[&/]\s*l|profit)\b/i;
+const NOT_RESULTS = /^(max[ _]*)?draw ?downs?\b|^dd$|^(positions?|signals?|exposure|weights?|leverage|turnover|volume)$/i;
+const variance = (v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length; };
+/**
+ * What a column's figures are, where the figures themselves settle it. In a running total each value builds on the one before,
+ * so the steps are tiny beside the whole. In returns the steps are as large as the values. Changes `body`, and says so.
+ *   basis points -> percent; 1.004 for a gain of 0.4% -> 0.004; a running total of returns -> the balance it describes
+ */
+function meaning(head, body, notes) {
+  const aside = helperColumns(head.slice(1)), tidyNumber = (x) => String(Number(x.toPrecision(12)));
+  for (let j = 1; j < head.length; j++) {
+    if (aside.has(j - 1) || columnRole(head[j]) === 'factor') continue;
+    const at = body.map((r, i) => (r[j] !== '' && r[j] != null && Number.isFinite(Number(r[j])) ? i : -1)).filter((i) => i >= 0), v = at.map((i) => Number(body[i][j])), name = head[j];
+    if (v.length < 20) continue;
+    const write = (f) => at.forEach((i, k) => { body[i][j] = tidyNumber(f(v[k])); });
+    if (/(^|[ _(])(bps?|basis points?)\)?$/i.test(name)) { write((x) => x / 100); head[j] += ' %'; notes.push(`“${name}” was read as basis points: 100 is 1%.`); continue; }
+    const steps = v.slice(1).map((x, i) => x - v[i]), all = variance(v), moves = variance(steps), kind = columnKind(name, v), mid = [...v].sort((a, b) => a - b)[v.length >> 1];
+    if (kind === 'equity' && Math.abs(mid - 1) < 0.05 && moves > all && (v.length >= 60 || /ret|growth|factor/i.test(name))) { write((x) => x - 1); notes.push(`“${name}” was read as growth for each period: 1.004 is a gain of 0.4%.`); continue; }
+    const percent = kind === 'percent', named = CUMULATIVE.test(name), scale = percent ? 100 : 1, typical = steps.map((x) => Math.abs(x) / scale).sort((a, b) => a - b)[steps.length >> 1];
+    // An interest rate drifts slowly too, but no account makes 5% every single period: only a total gets that large.
+    const size = v.reduce((a, x) => a + Math.abs(x), 0) / v.length / scale;
+    // Once a total has passed 50% it has the size of a balance. But a total starts near 0, and a balance does not.
+    const balance = kind === 'equity' && !(v[0] < 0.2 && /cum|total|ret/i.test(name));
+    if (balance || !(all > 0) || !(moves < (named ? 0.1 : 0.05) * all) || (!named && v.length < 100) || typical > 0.05 || size < (/^cum/i.test(name) ? 0 : 0.05) || v.some((x) => x / scale <= -1)) continue;
+    write((x) => 1 + x / scale); if (percent) head[j] = name.replace(/\s*\(?%\)?|[ _]*\b(pct|percent)\b/gi, '') || 'strategy';
+    notes.push(`“${name}” was read as a running total${named ? '' : ', because each value builds on the one before'}. Each period’s return was worked out from it.`);
+  }
+}
+
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
@@ -269,6 +298,9 @@ function clean(head, rows, percent, notes) {
     if ((c.pct || percent) && !named) head[j] += ' %';
     body.forEach((r, i) => { r[j] = c.plain[i]; });
   }
+  // Read oldest first, which is the order a running total was built in.
+  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : ''), falling = body.length > 1 && day(body[0]) > day(body.at(-1));
+  meaning(head, falling ? [...body].reverse() : body, notes);
   return { head, body };
 }
 /** One strategy's rows as CSV, oldest first. */
@@ -347,7 +379,14 @@ export function tidy(raw, { percent = false } = {}) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
+  if (rows[0].length === 2 && NOT_RESULTS.test(rows[0][1])) return { error: { what: `“${rows[0][1]}” does not say what was made or lost each day.`, how: 'Export the returns, the balance or the closed trades instead.' } };
   const { head, body } = clean(rows[0], rows.slice(1), percent, notes);
+  // A running total of money: each day's profit is the step from the day before.
+  if (head.length === 2 && CUM_MONEY.test(head[1]) && !/%|pct|percent/i.test(head[1]) && body.every((r) => Number.isFinite(Number(r[1])) && r[1] !== '')) {
+    const rising = [...body].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); let was = 0;
+    const each = rising.map((r) => { const x = Number(r[1]) - was; was = Number(r[1]); return [r[0], String(Number(x.toFixed(6)))]; });
+    if (rising.every((r) => first.read(r[0]))) { notes.push(`“${head[1]}” was read as a running total of money, so each day’s profit is the step from the day before.`); return { csv: ['Date,Profit', ...each.map((r) => r.join(','))].join('\n'), notes }; }
+  }
   return { csv: toCsv(head, body, notes), notes };
 }
 

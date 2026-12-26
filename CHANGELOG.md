@@ -19,6 +19,13 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Running totals are not mistaken for returns
+
+- **Fixed:** returns written as growth (1.004 for a gain of 0.4%) were read as a balance and got the wrong verdict. They are read as returns now.
+- **Running totals** ("cumulative_return", "total return", "cumulative_pnl") were called a data problem and blamed on tomorrow's prices. Each day's result is now worked out from them. Returns in basis points are read too.
+- **Fixed:** a file with only a drawdown or a position was judged as if it held returns. The page now asks for the returns, the balance or the trades.
+- The report says how the figures were read. Ordinary returns are left exactly as they are.
+
 ### "Likely overfit" says what was found
 
 - **Fixed:** someone who had tried one version could be told "This looks like a lucky pick from many tries". That sentence now appears only when many tries were counted. Otherwise the report says what happened: it did well at first, then the edge mostly faded.
