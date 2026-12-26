@@ -528,14 +528,14 @@ pre.code .k { color: var(--cyan); } pre.code .s { color: #A5D6A7; } pre.code .c 
 #cert { display: flow-root; }
 .cert { border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s6); background: var(--surface); }
 .cert-bad { border-color: rgba(240,100,100,.5); }
-.cert-sig { font: 500 var(--fs-sm) var(--mono); color: var(--muted); }
+.cert-sig { font: 500 var(--fs-sm) var(--sans); color: var(--muted); }
 .cert-name { font-size: var(--fs-2xl); margin: var(--s3) 0; }
 .cert-verdict { display: flex; gap: var(--s4); align-items: baseline; }
 .cert-score { font-size: var(--fs-xl); color: var(--text); }
 .cert-score small { color: var(--muted); }
 .cert-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r2); overflow: hidden; margin: var(--s5) 0; }
 .cert-grid div { background: var(--surface); padding: 10px var(--s3); }
-.cert-grid dt { font-size: var(--fs-xs); color: var(--muted); }
+.cert-grid dt { font-size: var(--fs-sm); color: var(--muted); }
 .cert-grid dd { margin: 2px 0 0; color: var(--text); }
 .doc h1 { margin-bottom: var(--s4); }
 .doc h2 { margin: var(--s6) 0 var(--s2); font-size: var(--fs-lg); }
@@ -1669,6 +1669,7 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .growth .g-lbl { font: 600 11px var(--mono); fill: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
 .growth .g-hold { fill: rgba(159,215,255,.06); stroke: rgba(159,215,255,.25); stroke-dasharray: 3 4; }
 .growth .g-line { fill: none; stroke: var(--violet, #9FD7FF); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+.growth .g-under { fill: var(--violet, #9FD7FF); fill-opacity: .13; }
 .growth .g-bench { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .growth .g-dd { fill: rgba(255,107,91,.28); stroke: #FF6B5B; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .growth .g-x { stroke: rgba(255,255,255,.35); stroke-dasharray: 3 3; }
@@ -2108,8 +2109,11 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
 .cert.t-good .cert-seal { stroke: rgba(32,201,151,.6); }
 .cert.t-ok .cert-seal { stroke: rgba(159,215,255,.6); }
 .cert.t-bad .cert-seal { stroke: rgba(240,100,100,.6); }
-.cert-grid dd { font: 500 var(--fs-md) var(--mono); font-variant-numeric: tabular-nums; }
+.cert-grid dd { font: 500 var(--fs-md) var(--sans); font-variant-numeric: tabular-nums; }
 .cert-grid dd .muted { font-weight: 400; }
+.cert-act .btn { min-height: 44px; border-radius: 10px; font: 500 1rem/1.2 var(--sans); letter-spacing: 0; text-transform: none; }
+.cert-says { margin: var(--s2) 0 0; color: var(--text2, var(--text)); font-size: var(--fs-lg); line-height: 1.5; max-width: 56ch; }
+.cert-grid div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .cert-act { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
 @media (max-width: 35em) {
   .cert { padding: 22px 18px; }

@@ -1,6 +1,6 @@
 """Compass Verify page: hero cloud, single checks on the three samples, register + track, batch screen of 30,
 sorting and detail, mobile layout, CSP intact (no bypass), and no upload of the user's data."""
-import base64, datetime, json, math, os, sys, time, urllib.parse
+import base64, datetime, json, math, os, re, sys, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
@@ -245,11 +245,15 @@ with sync_playwright() as p:
         assert "Steady edge" in cert.title() and cert.title().endswith("· Certificate · Compass"), cert.title()
         assert cert.query_selector(".cert .cert-seal") and cert.is_visible("#certPrint")
         assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1, "certificate overflows a phone"
+        # Whoever was sent the link reads what the verdict means, in the report's own words, with nothing left blank.
+        said = cert.inner_text(".cert"); assert len(cert.inner_text(".cert-says")) > 40 and "Worst fall" in said and "Luck check" in said, said
+        assert not re.search(r"Holdout|Out-of-sample|null|undefined|NaN|\d{4}-\d\d-\d\d|–", said), said
         tok = urllib.parse.unquote(cert.url.split("t=", 1)[1]); body, sig = tok.split(".", 1)
         data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))); data["score"] = 99
         forged = base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=") + "." + sig
         cert.goto(BASE + "/report.html?t=" + urllib.parse.quote(forged), wait_until="networkidle"); cert.wait_for_selector(".cert")
         assert "NOT verified" in cert.inner_text(".cert-sig") and not cert.query_selector(".cert-seal"), "an edited certificate must not carry the seal"
+        assert not cert.query_selector(".cert-says"), "nor say what its verdict means"
     # A refused clipboard must not be reported as "copied" (the server is stubbed to return a token).
     cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     c2 = cx2.new_page(); c2.route("**/api/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"token":"a.b"}') if r.request.method == "POST" else r.continue_())

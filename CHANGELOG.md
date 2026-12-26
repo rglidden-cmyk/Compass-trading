@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### A certificate anyone can read, and a chart that prints
+
+- The certificate page now says what its verdict means, uses the report's words and ordinary dates, and leaves out figures that were not measured. It was written for the person who ran the check, but read by the person they sent it to.
+- In a printed or saved PDF report, the growth chart was a solid black shape. It now prints as a line over a light area.
+
 ### A wrong answer is explained, and the report stays
 
 - A mistyped "Stopped tuning on" date replaced the whole report with "Data problem" and help about file formats. The record is now checked without that date, and the page says why the date was not used. It says so too for numbers pasted without dates.

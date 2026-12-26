@@ -91,6 +91,9 @@ with sync_playwright() as p:
     g.click("#result1 .next [data-act=register]"); wait(g, "document.querySelector('#track').open && !!document.querySelector('#trackList').innerText.trim()")
     # Printing keeps the whole report and nothing else.
     g.evaluate("document.body.classList.add('print-report')"); g.emulate_media(media="print")
+    # A shape with no fill of its own prints solid black: the area under the growth line did.
+    black = g.evaluate("[...document.querySelectorAll('#result1 .growth path, #result1 .growth polygon')].filter((e) => { const c = getComputedStyle(e); return c.fill === 'rgb(0, 0, 0)' && c.fillOpacity > .5; }).map((e) => e.getAttribute('class'))")
+    assert g.query_selector("#result1 .growth .g-under") and not black, f"printed solid black: {black}"
     assert g.is_visible("#result1 .pairs") and not g.is_visible("#batch") and not g.is_visible("#oneTitle"); g.emulate_media(media="screen")
 
     g.goto(BASE + "/privacy.html"); g.goto(BASE + "/#batch", wait_until="networkidle"); wait(g, "document.querySelector('#batchBox').open")

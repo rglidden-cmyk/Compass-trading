@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (16:25 hourly run): what leaves the page
+
+- **How:** pressed every button under "Save", opened what came out, and read it as the person who receives it.
+- **The certificate** showed "Unproven 91/100" with no reason, "Deflated Sharpe", "Holdout start (not declared)" and a dash for anything unmeasured. It now opens with one sentence on the verdict, written for a third person ("every version tried", not "you tried"). An edited certificate gets no such sentence. The signed data is unchanged, so old links still open.
+- **The PDF's growth chart was black.** Why? The area's colour sat inside a screen-only block, and a shape with no fill prints black. Its base colour now applies everywhere, and a test looks for black shapes in print.
+- **Comparable products:** from general knowledge, not looked up this hour: Credly and Coursera certificates put a plain sentence on what was shown first, and the proof of authenticity beside it.
+
 ## 2026-12-26 (15:25 hourly run): wrong answers in the details form
 
 - **How:** checked a record, then typed answers a hurried person might: a year of 2030, minus five versions, zero versions.
