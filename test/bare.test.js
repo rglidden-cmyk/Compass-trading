@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { bare, bareSheet, dated, monthTable, tidyFile, undated } from '../ui/bare.js';
 import { tidy } from '../ui/tidy.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
+import { plainProblem } from '../ui/fmt.js';
+import { verify } from '../verify.js';
 
 const R = [0.0123, -0.004, 0.0007, -0.0151, 0.02, 0.00001, -0.0062, 0.0031], L = R.map(String);
 
@@ -108,4 +110,25 @@ test('dates that give only the month, and Excel day numbers, are read as dates a
   assert.equal(p.dates[0], '2020-01-01'); assert.deepEqual(p.strategy.r, r); assert.match(serial.notes[0], /Excel’s day numbers/);
   const bad = `Date,Return\n${r.map((x, i) => `${i * 7 % 100},${x}`).join('\n')}`; assert.equal(bare(bad), null, 'a date column that can not be read is not a strategy'); assert.ok(!tidyFile(bad).standIn);
   assert.equal(parseReturnsCsv(tidyFile(`equity,spy\n${r.map((x, i) => `${25000 + i * 13 + (i % 3) * 40},${40000 + i * 11}`).join('\n')}`).csv).dates[0].slice(0, 4), '2001', 'a balance is no date');
+});
+
+test('an empty cell is the same however a program writes it, and only the first may go unsaid', () => {
+  const N = 80, r = Array.from({ length: N }, (_, i) => ((i * 37) % 41 - 19) / 1000), D = r.map((_, i) => new Date(Date.UTC(2021, 0, 1 + i)).toISOString().slice(0, 10)), file = (k, mark) => parseReturnsCsv(tidyFile(`date,return\n${r.map((x, i) => `${D[i]},${i === k ? mark : x}`).join('\n')}`).csv);
+  for (const mark of ['', 'NaN', 'nan', '#N/A', 'n/a', '<NA>', 'None', '-', '--', '#DIV/0!']) {
+    const first = file(0, mark), mid = file(40, mark);
+    assert.deepEqual(first.strategy.r, r.slice(1), mark); assert.equal(first.blanks, 0); assert.equal(mid.strategy.r.length, N - 1, mark); assert.equal(mid.blanks, 1, 'one in the middle is counted, because it can hide a loss');
+  }
+  for (const t of [`nan\n${r.join('\n')}`, `[nan, ${r.join(', ')}]`, `returns\nNaN\n${r.join('\n')}`]) assert.deepEqual(bare(t).list.map(Number), r);
+  assert.deepEqual(parseReturnsCsv(tidyFile(`strategy,SPY\nNaN,NaN\n${r.map((x) => `${x},${x / 2}`).join('\n')}`).csv).strategy.r, r);
+  assert.equal(bare(`${r.slice(0, 40).join('\n')}\nnan\n${r.slice(40).join('\n')}`), null, 'a gap inside a list is not closed up');
+});
+
+test('a refusal says what was found and what to do', () => {
+  assert.deepEqual(plainProblem('Row 2: "0.0012" is not a date (use YYYY-MM-DD).')[0], 'The first column should hold dates, but it starts with “0.0012”.');
+  assert.match(plainProblem('Row 9: "x" is not a date (use YYYY-MM-DD).').join(' '), /^Row 9 has “x” where its date should be\. Correct that row/);
+  assert.match(plainProblem('Dates must increase with no duplicates (row with 2021-03-04).').join(' '), /repeat or go back at 4 Mar 2021\. Keep one row for each date/);
+  assert.deepEqual(plainProblem('Something else on 2021-03-04.'), ['Something else on 4 Mar 2021.']);
+  // The checker still says these in the words the page looks for.
+  assert.throws(() => parseReturnsCsv('date,return\nx1,0.1\nx2,0.2\nx3,0.1'), (e) => plainProblem(e.message).length === 2);
+  assert.equal(plainProblem(verify({ dates: ['2021-01-04', '2021-01-04', '2021-01-05'], returns: [0.1, 0.1, 0.1] }, {}).reasons[0]).length, 2);
 });

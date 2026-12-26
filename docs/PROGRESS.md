@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (22:25 hourly run): NaN is an empty cell
+
+- **How:** put seven ways of writing “no figure” in four places in the same file, and compared each with an empty cell.
+- **Why refused?** The page already knew these marks when it decided whether a column holds numbers, but passed them on as they were, and the checker only knows an empty cell as empty.
+- **Kept strict:** a gap in the middle is still counted and shown, and inside a list without dates it is still refused, since closing it up would hide a day.
+- **Left:** the API and the Python client take numbers as they are given.
+- **Comparable products:** from general knowledge, not looked up this hour: pandas reads all of these as missing by default.
+
 ## 2026-12-26 (21:25 hourly run): a month is not a day
 
 - **How:** read a whole report for a monthly and a weekly record, and listed each sentence that spoke of days.

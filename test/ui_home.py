@@ -435,6 +435,11 @@ with sync_playwright() as p:
     raw = q.evaluate("(document.querySelector('#result1').textContent + [...document.querySelectorAll('#result1 [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ')).match(/.{0,40}\\d{4}-\\d\\d-\\d\\d.{0,20}/g)")
     assert not raw and "1 Jan 2015 to " in q.inner_text("#result1 .verdict"), raw
     q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => /1 Jun 2017 → not given/.test(document.querySelector('.rep-delta')?.textContent)")
+    # Python writes NaN for the first day's return; a trade list without its dates is told what is missing.
+    q.set_input_files("#file1", [{"name": "nan.csv", "mimeType": "text/csv", "buffer": ("Month,Return\n2014-12,NaN\n" + "\n".join(f"{2015 + i // 12}-{i % 12 + 1:02d},{((i * 37) % 41 - 19) / 1000}" for i in range(80))).encode()}])
+    q.wait_for_function("() => /nan · 31 Jan 2015/.test(document.querySelector('#result1 .verdict')?.textContent)")
+    q.set_input_files("#file1", [{"name": "trades.csv", "mimeType": "text/csv", "buffer": ("Trade,Profit,Size\n" + "\n".join(f"{i * 3},{i * 37 % 41 - 19},2" for i in range(80))).encode()}])
+    q.wait_for_function("() => /The first column should hold dates, but it starts with “0”/.test(document.querySelector('#result1')?.textContent)"); assert "Put the date of each result first" in q.inner_text("#result1") and "YYYY" not in q.inner_text("#result1") and q.evaluate(SIDE)
     # Two columns without dates: named, they are compared; unnamed, Compass asks which is which and never mixes them.
     two = [f"{((i * 37) % 41 - 19) / 1000}\t{((i * 53) % 37 - 17) / 1000}" for i in range(90)]
     if not q.is_visible("#pasteText"): q.click("#paste1")
@@ -486,7 +491,9 @@ with sync_playwright() as p:
     g.click(".ex[data-sample=peek]"); g.wait_for_timeout(1500); assert not g.locator("#result1 .race, #result1 .rival").count(), "returns with a data problem are not raced"
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
     g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
-    assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
+    for w in (1280, 390):  # the heading comes before its explanation, on a phone too
+        g.set_viewport_size({"width": w, "height": 844}); assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"), w
+    g.close()
     # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.
     # This machine only imitates a chip, so its name is hidden to see that drawing.
     CHIP = "const o = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return n === 'WEBGL_debug_renderer_info' ? null : o.call(this, n); };"

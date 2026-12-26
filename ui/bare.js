@@ -1,7 +1,7 @@
 // Numbers as they come, pasted or in a file: one column out of a spreadsheet, a list from Python, JSON, or a Markdown table. Tables
 // that hold dates are put into rows; a list without dates gets stand-in dates, and everything that shows them says so.
 
-import { tidy } from './tidy.js';
+import { BLANK, tidy } from './tidy.js';
 import { parseReturnsCsv } from '../validate.js';
 
 // A sign, a currency, digits with or without thousands marks, a percent; or a loss in brackets, as accountants write it.
@@ -79,9 +79,10 @@ const unnamed = (k) => ({ what: `There are ${k} columns of numbers here with no 
 function columns(lines, read) {
   if (lines.length < 4 || /[[\](){}]/.test(lines[0]) || lines.some((l) => /,$/.test(l))) return null;
   const cut = ['\t', ';', ',', /\s+/].find((d) => lines.at(-1).split(d).length > 1); if (!cut) return null;
-  const rows = lines.map((l) => l.split(cut).map((c) => c.trim().replace(/^"(.*)"$/, '$1'))), k = rows.at(-1).length, named = rows[0].every((c) => /[a-z]/i.test(c) && value(c, false) == null), body = named ? rows.slice(1) : rows;
+  const rows = lines.map((l) => l.split(cut).map((c) => c.trim().replace(/^"(.*)"$/, '$1'))), k = rows.at(-1).length, named = rows[0].every((c) => /[a-z]/i.test(c) && value(c, false) == null), body = rows.slice(named ? 1 : 0);
   if (rows.some((r) => r.length !== k) || body.length <= k) return null;
-  const v = read(body.flat()); if (!v) return null;
+  while (body.length > k && body[0].some((c) => BLANK.test(c))) body.shift();
+  const v = read(body.flat()); if (!v || v.length !== body.length * k) return null;
   if (!named) return { error: unnamed(k) };
   return rows[0].some((c) => NOT_RETURNS.test(c)) ? null : { head: rows[0], list: body.map((_, i) => v.slice(i * k, (i + 1) * k).join(',')) };
 }
@@ -102,7 +103,8 @@ export function bare(text) {
   if (from >= 0 && from < 2 && lines.length - from > 2 && num.slice(from).every((m, i) => m && +m[1] === +num[from][1] + i)) lines = lines.map((l, i) => (num[i] ? num[i][2] : l.replace(/^[^,;\t]*[,;\t]\s*/, ''))).filter((l, i) => num[i] || /[a-z]/i.test(l));
   lines = lines.map((l) => l.replace(/^"([^"]*)"$/, '$1'));
   const comma = (cells) => { const c = cells.filter((x) => /\d,\d/.test(x)); return c.length > 0 && !cells.some((x) => /\d,\d.*\./.test(x)) && c.some((x) => !/\d,\d{3}(\D|$)/.test(x) || /(^|\D)0,\d/.test(x)); };
-  const read = (cells) => { const k = comma(cells), v = cells.map((x) => value(x, k)); return v.every((x) => x != null) && v.length > 1 ? v : null; };
+  // The first day has no return yet, and code writes nan there. Anywhere else a missing number could hide a loss.
+  const read = (all) => { const cells = all.slice(Math.max(0, all.findIndex((x) => !BLANK.test(x.trim())))), k = comma(cells), v = cells.map((x) => value(x, k)); return v.every((x) => x != null) && v.length > 1 ? v : null; };
   // One to a line, with or without a title above.
   const title = /[a-z]/i.test(lines[0] || '') && value(lines[0].split(/\s/)[0], false) == null && !/[,;\t[(]/.test(lines[0]) ? lines[0] : '', rows = title ? lines.slice(1) : lines;
   const down = rows.length > 1 && read(rows); if (down) return { title: money(rows, down) ? 'Profit' : title, list: down };

@@ -64,7 +64,8 @@ function dateReader(cells, likelyDayFirst = false) {
   };
   return { read, dayFirst, unsure, numeric: parts.length > 0 };
 }
-const BLANK = /^(|-|n\/?a|#n\/a|nan|null|none)$/i;
+/** No figure: an empty cell, or what Python, Excel and people write in one. The first day of a list of returns often has it. */
+export const BLANK = /^(|[-–—]{1,3}|\.|n\/?a|<na>|nan|null|none|#(n\/a|div\/0!|value!|num!|ref!|null!|name\?))$/i;
 /** Read a column of numbers: "1.234,5", "$1,234.50", "(0.4)", "−0.5 %". Returns plain numbers as text. */
 function numberReader(cells) {
   const bare = cells.map((c) => c.replace(/[$€£%\s\u00a0\u202f]/g, '').replace(/[−–]/g, '-').replace(/^\((.*)\)$/, '-$1'));
@@ -323,7 +324,7 @@ function clean(head, rows, percent, notes) {
     if (c.decimal) notes.push(`“${head[j]}” uses decimal commas.`);
     if (c.pct && !named) notes.push(`“${head[j]}” was read as percents.`);
     if ((c.pct || percent) && !named) head[j] += ' %';
-    body.forEach((r, i) => { r[j] = c.plain[i]; });
+    body.forEach((r, i) => { r[j] = BLANK.test(c.plain[i]) ? '' : c.plain[i]; });
   }
   // Read oldest first, which is the order a running total was built in.
   const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : ''), falling = body.length > 1 && day(body[0]) > day(body.at(-1));

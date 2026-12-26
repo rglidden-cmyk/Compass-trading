@@ -12,7 +12,7 @@ import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
-import { scrub, touchFirst, reduced, longDay, plainDays } from './fmt.js';
+import { scrub, touchFirst, reduced, longDay, plainDays, plainProblem } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml, unitOf } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
 import { markdown, shareText } from './summary.js';
@@ -266,7 +266,7 @@ const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-
     <div>${Object.entries(EVERY).map(([k, l]) => `<button type="button" class="chip" data-act="every" data-n="${k}" aria-pressed="${k === every}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div></div>`;
 function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
-    return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
+    return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.flatMap(plainProblem).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
   }
   const s = rep.stats, m = rep.meta;
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
@@ -1118,7 +1118,7 @@ function wirePaste() {
         kind = readBack(auto.csv).kind;
         const t = pc.checked && kind === 'returns' ? as(true) : auto, b = readBack(t.csv, !found?.list);
         ready = t; msg = [`Found ${b.text}`, ...t.notes].join(' '); out.classList.add('good');
-      } catch (e) { msg = e.message; out.classList.add('bad'); }
+      } catch (e) { msg = plainProblem(e.message).join(' '); out.classList.add('bad'); }
     }
     pc.closest('label').hidden = kind !== 'returns'; every.closest('label').hidden = !found?.list; go.disabled = !ready;
     if (out.textContent !== msg) out.textContent = msg;

@@ -19,6 +19,12 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Empty cells, however they are written
+
+- Fixed: one “NaN” or “#N/A” refused a whole file, though an empty cell did not. Python and Excel often write it for the first day, which has no return yet. All of these are now read as empty; one before the first result is left out, and one in the middle is still counted, because it can hide a loss.
+- When dates are missing or repeat, Compass now says what it found and what to do, instead of “use YYYY-MM-DD”.
+- Fixed: on a phone, the heading “Data problem” stood below its own explanation.
+
 ### Monthly records are judged, and described, as monthly
 
 - Fixed a false alarm: a good monthly record was told that its share of gains is “unusually high”. A strategy with a yearly Sharpe of 2 gains on about 55% of days but in 72% of months, and one limit was used for both. In simulations the warning now appears for about 6% of such records, down from 83%. It also catches somewhat fewer records with losses turned into gains: 78% instead of 92% when 40% of the losses were changed.
