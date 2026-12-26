@@ -11,6 +11,36 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - **Claims:** versions tried (`trials`), holdout start (the first date not used for tuning), turnover per year,
   and live or forward-tracked yes/no.
 
+## Which column is used for what
+The first column is the date; the names of the others decide their part. One is judged, one can be the benchmark, columns that only support them
+are left out, and the rest count as versions tried. The report names what it left out. These examples are run by the tests (`test/method.test.js`).
+
+| Columns after the date | Judged | Benchmark | Left out | Versions |
+| --- | --- | --- | --- | --- |
+| `strategy, benchmark` | `strategy` | `benchmark` | | |
+| `returns, SPY, v2, v3` | `returns` | `SPY` | | `v2, v3` |
+| `strategy, QQQ` | `strategy` | `QQQ` | | |
+| `QQQ, IWM, BTC` | `QQQ` | | | `IWM, BTC` |
+| `returns, strategy` | `strategy` | `returns` | | |
+| `strategy, buy_hold` | `strategy` | `buy_hold` | | |
+| `gross_returns, net_returns` | `net_returns` | | `gross_returns` | |
+| `equity, cash, num_trades` | `equity` | | `cash, num_trades` | |
+| `rsi, close, position, returns` | `returns` | | `rsi, close, position` | |
+| `RSI, MACD, SMA 50` | `RSI` | | | `MACD, SMA 50` |
+| `returns, benchmark, excess_return, alpha` | `returns` | `benchmark` | `excess_return, alpha` | |
+| `returns, drawdown, rolling_sharpe` | `returns` | | `drawdown, rolling_sharpe` | |
+| `returns, strategy, cumulative_market, cumulative_strategy` | `strategy` | `returns` | `cumulative_market, cumulative_strategy` | |
+
+A name that can also be a strategy (QQQ, RSI, alpha) only counts as something else beside a column that is clearly the result.
+
+How the figures are read:
+- **A balance or a running total** is turned into the return of each period. **Growth factors** (1.002 for a gain of 0.2%) are read
+  as returns from 120 rows on; a shorter file can't be told from a balance, and is read as one.
+- **Months** written as `2024-01`, `Jan 2024` or `202401` are dated at the end of the month.
+- **`NaN`, `NA`, `null` and `#N/A`** are blank cells. `inf`, `-` and other text stop the check, with the row named.
+- **A list of trades** is added up by closing date and divided by the starting balance. Profits after costs are used when the file has both;
+  otherwise the costs it lists come off, unless they already are.
+
 ## Steps
 1. **Evidence report** (`validate.js`): splits at the declared holdout (or the last 30%) and computes:
    - out-of-sample excess return with a block-bootstrap 95% interval;

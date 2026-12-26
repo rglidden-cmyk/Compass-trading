@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (the method page)
+
+- `docs/VERIFY_METHOD.md` now says which column is judged, compared with, left out or counted as a version. `test/method.test.js` runs every example,
+  so a change to the rules in `validate.js` fails until the page is changed too.
+- **Left:** the README's pictures and demo show the old design. Pull request 126 changes the same screens, so retake them after it.
+
 ## 2026-12-26 (other benchmarks)
 
 - `INDEX_RE` in `validate.js`, the same in the Python client. It needs a column named as the strategy, returns or a balance: `momentum,QQQ` still counts as
