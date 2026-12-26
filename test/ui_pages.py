@@ -938,7 +938,7 @@ with sync_playwright() as p:
     def drop_many(files):
         sp.evaluate("document.querySelector('#result2').innerHTML = ''")
         sp.set_input_files("#file2", files=files)
-        wait(sp, "/pass your rules|Data problem/.test(document.querySelector('#result2').innerText)")
+        wait(sp, "/pass(es)? your rules|could (not )?be checked/.test(document.querySelector('#result2').innerText)")
         return sp.evaluate("[...document.querySelectorAll('#result2 tbody tr[data-id]')].map((r) => r.dataset.id)"), " ".join(sp.inner_text("#result2").split())
 
     csv = lambda name, text: {"name": name, "mimeType": "text/csv", "buffer": text.encode()}

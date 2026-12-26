@@ -1,6 +1,8 @@
 // Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
+import { bare, bareSheet, EVERY, tidyFile, undated } from './bare.js';
+import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
@@ -186,13 +188,13 @@ function conditionsHtml(c) {
 function yearsHtml(years, benchmark) {
   if (!(years?.length >= 2)) return '';
   const vals = years.flatMap((y) => [y.ret, y.bench]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), H = 84, span = hi - lo || 1;
-  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(0)}%`, vs = benchmark ? 'the benchmark' : 'zero';
+  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => { const t = (v * 100).toFixed(Math.abs(v) < 0.01 ? 1 : 0); return Number(t) ? `${v > 0 ? '+' : ''}${t}%` : '0%'; }, vs = benchmark ? 'the benchmark' : 'zero';
   const done = years.filter((y) => y.complete), won = done.filter((y) => y.ret > y.bench).length, part = years.length - done.length;
   return `<div class="yrs"><h3>Year by year</h3><ol style="--h:${H}px">${years.map((y) => {
     const up = y.ret >= 0, h = Math.max(1, Math.abs(px(y.ret))), end = up ? zero - h : zero + h, bm = zero - px(y.bench);
     // The figure sits past the bar's end; when the benchmark line would cross it there, it moves past the line too.
     const near = benchmark && (up ? bm > end - 21 && bm < end : bm < end + 21 && bm > end), at = near ? bm : end;
-    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${y.ret > y.bench ? 'ahead' : 'behind'}.</span>
+    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${Math.abs(y.ret - y.bench) < 1e-9 ? 'level' : y.ret > y.bench ? 'ahead' : 'behind'}.</span>
       <span class="y-plot" aria-hidden="true"><i class="y-bar" style="top:${(up ? zero - h : zero).toFixed(1)}px;height:${h.toFixed(1)}px"></i><i class="y-zero" style="top:${zero.toFixed(1)}px"></i>${benchmark ? `<i class="y-bm" style="top:${bm.toFixed(1)}px"></i>` : ''}<b style="top:${(up ? at - 18 : at + 3).toFixed(1)}px">${s(y.ret)}</b></span>
       <span class="y-yr" aria-hidden="true">${esc(y.year)}${y.complete ? '' : '*'}</span></li>`; }).join('')}</ol>
     <p class="muted small-note">${done.length ? `Ahead of ${vs} in <strong>${won} of ${done.length}</strong> complete years. ` : ''}Blue years were ahead, grey years were not.${benchmark ? ' The line across each year is the benchmark.' : ''}${part ? ' * Part of a year: not counted.' : ''}</p></div>`;
@@ -207,11 +209,13 @@ function costRoomHtml(c) {
 }
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
-  const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
+  // The four shares are parts of one whole, so the last is what the rounded others leave.
+  const rest = `${Math.max(0, 100 - [c.pass, c.breach, c.inconsistent || 0].reduce((t, x) => t + Math.round(x * 100), 0))}%`;
+  const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${k === 'time' ? rest : p(v)}"></i>` : '');
   return `<div class="challenge"><h3>Prop-firm challenge, replayed from these returns</h3>
     <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
-    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
-    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div>
+    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${rest}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
+    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${rest}</strong></span></div>
     ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
 }
 function bestSize(sizes) {
@@ -243,6 +247,8 @@ const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.co
  */
 const TRIES = [[1, 'Only this one'], [10, 'About 10'], [50, 'About 50'], [200, '200+']];
 let triesSaid = false; // answered for the file on show
+/** An example's report leads on to the visitor's own file, right under the answer. */
+const ASK_OWN = '<div class="ask-own" role="group" aria-labelledby="askO"><b id="askO">Now, what about yours?</b><p>The same checks, in seconds. Your file never leaves your browser.</p><div class="actions"><button type="button" data-act="own" class="primary">Check your own file</button><button type="button" data-act="paste">Paste numbers</button></div></div>';
 const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="askT"><b id="askT">How many versions did you try?</b>
     <p>${n > 1 ? `Judged as the best of ${n.toLocaleString('en-US')}. More tries, more luck to rule out.` : triesSaid ? 'Judged as your only try.' : 'Judged as your only try so far. Count the ones you dropped too.'}</p>
     <div>${TRIES.map(([v, l]) => `<button type="button" class="chip" data-act="tries" data-n="${v}" aria-pressed="${v === n && (n > 1 || triesSaid)}">${l}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mTrials" aria-label="Other number">Other</button></div></div>`;
@@ -254,6 +260,10 @@ const SIZES = [1000, 10000, 50000, 100000];
 const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
     <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
     <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
+/** Numbers without dates: how often they come is the one thing only the person knows. */
+const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-labelledby="askE"><b id="askE">What does each number cover?</b>
+    <p>There were no dates, so each is counted as one ${EVERY[every]}.</p>
+    <div>${Object.entries(EVERY).map(([k, l]) => `<button type="button" class="chip" data-act="every" data-n="${k}" aria-pressed="${k === every}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div></div>`;
 function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
@@ -277,7 +287,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
-  ${size || ask ? `<div class="asks">${size}${ask ? askTries(m.trials) : ''}</div>` : ''}
+  ${ONE && sample ? ASK_OWN : ''}${size || ask ? `<div class="asks">${size}${ask ? askTries(m.trials) : ''}</div>` : ''}
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols why">
     ${ONE ? '' : tradenote}
@@ -295,7 +305,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       ${s.minTrackYears != null ? `<tr><td>Track record needed to be 95% sure the edge is above zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? `${num(s.minTrackYears, 1)} yrs` : 'never (no edge)'}</td></tr>` : ''}
-      <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${Number.isFinite(s.minBacktestYears) ? num(s.minBacktestYears, 1) : '∞'}</td></tr>
+      <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${!Number.isFinite(s.minBacktestYears) ? 'no edge' : s.minBacktestYears < 0.05 ? 'no minimum' : num(s.minBacktestYears, 1)}</td></tr>
       ${s.realityCheckP != null ? `<tr><td>Reality Check p (best of the versions)</td><td class="n">${num(s.realityCheckP, 3)}</td></tr>` : ''}
       ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}
       ${rep.evidence?.meta?.periodsPerYear === 365 ? '<tr><td>Days counted as a year (weekends are in this record)</td><td class="n">365</td></tr>' : ''}
@@ -336,7 +346,7 @@ function toggleFold(b) {
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
 function stepsHtml(rep, ask, size, sample) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text).replace(/\d{4}-\d\d-\d\d/g, '<span class="day">$&</span>')} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
   return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
@@ -441,17 +451,26 @@ function wireGrowth(host, dates, r, b) {
 /** Puts the growth chart under the verdict, and draws it again when the report's width changes (a turned phone). */
 let growthResize = null;
 /** The strategy's own growth along the foot of the answer: pale while it was being tuned, in the answer's colour once it met data it had not seen. */
-function courseHtml(dates, r, holdout, declared) {
+function courseHtml(dates, r, holdout, declared, field = null) {
   if (!r?.length || r.length < 5) return '';
   let v = 1; const g = [1, ...r.map((x) => (v *= 1 + (Number.isFinite(x) ? x : 0)))], n = g.length, cut = holdout ? dates.findIndex((x) => x >= holdout) + 1 : 0;
   const every = Math.max(1, Math.ceil(n / 260)), pick = [...Array(n).keys()].filter((i) => i % every === 0 || i === n - 1 || i === cut);
-  const lo = Math.min(...g), hi = Math.max(...g), X = (i) => (i / (n - 1) * 1000).toFixed(1), Y = (i) => (6 + (1 - (g[i] - lo) / (hi - lo || 1)) * 74).toFixed(1);
+  // Strategies with no edge leave from the same point, the balance on the last day of tuning.
+  const from = cut - 1, runs = field && cut ? field.paths.map((p) => p.map((x) => x * g[from])) : [], all = [...g, ...runs.flat()];
+  const lo = all.reduce((a, x) => Math.min(a, x), Infinity), hi = all.reduce((a, x) => Math.max(a, x), -Infinity), X = (i) => (i / (n - 1) * 1000).toFixed(1), V = (x) => (6 + (1 - (x - lo) / (hi - lo || 1)) * 74).toFixed(1), Y = (i) => V(g[i]);
+  const rivals = runs.length ? `<path class="rival" d="${runs.map((p) => p.map((x, k) => `${k ? 'L' : 'M'}${X(from + field.at[k])} ${V(x)}`).join('')).join('')}"/>` : '';
   const path = (ks) => ks.map((i, k) => `${k ? 'L' : 'M'}${X(i)} ${Y(i)}`).join(''), under = (ks) => `${path(ks)}L${X(ks.at(-1))} 100L${X(ks[0])} 100Z`;
   const before = pick.filter((i) => i <= cut), after = pick.filter((i) => i >= cut), at = cut / (n - 1) * 100;
-  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/><path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
+  // The words stand at the foot, or at the top when the line itself runs along the foot there.
+  const beside = before.filter((i) => i >= cut * .4).map((i) => +Y(i)), top = at > 60 && Math.max(...beside) > 58 && Math.min(...beside) > 34;
+  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/>${rivals}<path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}${top ? ' t' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
 }
-function drawGrowth(out, dates, r, b, holdout, declared) {
-  if (ONE) out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout, declared));
+function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
+  if (ONE) {
+    const cut = tries && holdout ? dates.findIndex((x) => x >= holdout) : -1, bench = b?.length === r.length ? b.slice(cut) : null, field = cut >= 0 ? race(r.slice(cut), bench, tries) : null;
+    out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout, declared, field));
+    if (field) { const s = raceSays(field); out.querySelector('.verdict > div')?.insertAdjacentHTML('beforeend', `<p class="race"><b>${s.result}</b> ${s.what} <span class="sim-stamp">SIMULATED</span></p>`); }
+  }
   const inner = () => out.clientWidth - 34; // the figure's padding and border
   let w = inner();
   out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w, declared)); wireGrowth(out, dates, r, b);
@@ -466,7 +485,7 @@ function drawGrowth(out, dates, r, b, holdout, declared) {
 }
 /** One short line for screen readers: the whole report is too much to read out each time it changes. */
 function say(msg) { const el = $('#vSay'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 60); }
-const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped tuning on', turnoverPerYear: 'Turnover', accountSize: 'Account size', live: 'Live returns', challenge: 'Challenge rules' };
+const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped tuning on', turnoverPerYear: 'Turnover', accountSize: 'Account size', live: 'Live returns', challenge: 'Challenge rules', every: 'Each number covers one' };
 /** What a changed setting did to the result, against the report shown just before it. Returns { what, moves: [[label, before, after]] }. */
 function whatMoved(was, now, wasMeta, meta) {
   const changed = Object.keys(SETTING).filter((k) => JSON.stringify(wasMeta[k] || null) !== JSON.stringify(meta[k] || null));
@@ -509,7 +528,7 @@ function shortHtml({ have, need, freq }, csv, dates) {
     <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 }
 // A file that can't be checked ends with what would work and two ways to try again.
-const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, a plain list of returns, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
   <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 // A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
@@ -525,6 +544,29 @@ function offerJump(moved) {
   jumpWatch.observe(v);
 }
 let checkSeq = 0;
+/** Says what is wrong with an answer right under it, or clears that. An answer that can't be used never costs the report. */
+function fieldSays(el, text) {
+  let p = el.parentElement.querySelector('.fld-bad');
+  if (!text) { p?.remove(); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); return; }
+  if (!p) { p = document.createElement('p'); p.className = 'fld-bad'; p.id = `bad-${el.name}`; p.setAttribute('role', 'alert'); el.after(p); }
+  if (p.textContent !== text) p.textContent = text;
+  el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', p.id);
+}
+function whatIsWrong(el) {
+  const v = el.validity; if (v.valid) return '';
+  if (v.rangeUnderflow) return `Enter ${el.min} or more.`;
+  if (v.rangeOverflow) return `Enter ${el.max} or less.`;
+  if (v.stepMismatch) return Number(el.step) === 1 ? 'Enter a whole number.' : 'Use fewer decimals.';
+  return el.type === 'date' ? 'Enter a full date.' : 'Enter a number.';
+}
+const sayAll = (form, more = {}) => { for (const el of form.elements) if (el.name && el.type !== 'checkbox') fieldSays(el, whatIsWrong(el) || more[el.id]?.() || ''); };
+/** The date tuning stopped can't come after the results end. It is set aside and said, and the record is still checked. */
+function dateNotUsed(input, meta) {
+  if (!meta.holdoutStart) return '';
+  if (input.standIn) return 'These numbers came without dates, so the date you stopped tuning was not used.';
+  let end; try { end = parseReturnsCsv(input.csv, { accountSize: meta.accountSize }).dates.at(-1); } catch { return ''; } // the report says why
+  return meta.holdoutStart > end ? `These results end on ${longDay(end)}, before the date you stopped tuning (${longDay(meta.holdoutStart)}), so that date was not used.` : '';
+}
 /** The four examples start without names. The first one picked is the visitor's guess: every card then says what it is. */
 function unmask(card) {
   const all = card.parentElement, letter = (c) => c.querySelector('.ex-ask').textContent.slice(-1), name = letter(card), real = letter(all.querySelector('.good'));
@@ -535,14 +577,29 @@ function unmask(card) {
   $('#exLead .ex-q').textContent = fooled ? `Fooled. ${name} ${fooled}.` : `You spotted it. ${name} is the real one.`;
   $('#exLead .ex-hint span').textContent = fooled ? `The real edge was ${real}.` : 'The other three only look good.';
 }
+/** A visitor's own result must not stand under the words about their guess. */
+function endGame() {
+  for (const x of document.querySelectorAll('.ex')) { x.classList.remove('on'); x.removeAttribute('aria-pressed'); }
+  const all = $('.exs.told'); if (!all) return;
+  $('#exLead .ex-q').textContent = `The real edge was ${all.querySelector('.good .ex-ask').textContent.slice(-1)}.`;
+  $('#exLead .ex-hint span').textContent = 'Press any of the four to see its report.';
+}
 async function check(input, meta, source, { stay = false, at = null } = {}) {
+  const late = dateNotUsed(input, meta);
+  // Stand-in dates are named as such wherever the record goes, and no real date can be set against them.
+  if (input.standIn) meta = { ...meta, holdoutStart: undefined, name: `${(meta.name || 'Pasted returns').replace(/ \(stand-in dates\)$/, '')} (stand-in dates)` };
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
+  if (late) meta = { ...meta, holdoutStart: undefined };
+  if (source !== 'sample') fieldSays($('#mHoldout'), late);
+  if (!stay && !at) endGame();
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
     const rep = await run({ type: 'verify', input, meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
-    const moved = stay && last ? whatMoved(last.report, rep, last.meta, meta) : null;
+    // No real date can be set against stand-in dates, so none is asked for.
+    if (input.standIn && rep.ok) { const no = rep.steps.find((x) => x.id === 'holdout'); rep.steps = rep.steps.filter((x) => x !== no); rep.improve = rep.improve?.filter((x) => x !== no?.text); }
+    const moved = stay && last ? whatMoved(last.report, rep, { ...last.meta, every: EVERY[last.input.standIn?.every] }, { ...meta, every: EVERY[input.standIn?.every] }) : null;
     let returns = null, bench = null;
     let dates = null;
     try { const p = parseReturnsCsv(input.csv, { accountSize: rep.fromTrades?.accountSize }); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
@@ -553,11 +610,11 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
-    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
+    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: (input.standIn && ONE ? askEvery(input.standIn.every) : '') + (sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '') });
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
-    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared); }
+    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
-    const notes = [...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
+    const notes = [late, ...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     if (!rep.ok && !sizes && !short) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
@@ -628,25 +685,29 @@ function readThresholds() {
   };
 }
 let batchFilter = '';
+// A file with nothing in it to judge is not a strategy that failed: it has no score, and is counted on its own.
+const unchecked = (r) => !r.report.ok, verdictOf = (r) => (unchecked(r) ? { label: 'Not checked', tone: '' } : r.report.verdict);
 const VERDICT_ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
 function batchVal(r, k) {
   const s = r.report.stats || {}, ft = r.report.fromTrades;
-  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
+  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: unchecked(r) ? 1 : -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
 }
 function batchRows(res) {
   let rows = [...res.rows];
   const q = batchFilter.trim().toLowerCase();
-  if (q) rows = rows.filter((r) => `${r.id} ${r.report.verdict.label} ${r.screen.pass ? 'pass' : `fail ${r.screen.failed.join(' ')}`}`.toLowerCase().includes(q));
+  if (q) rows = rows.filter((r) => `${r.id} ${verdictOf(r).label} ${r.screen.pass ? 'pass' : `fail ${r.screen.failed.join(' ')}`}`.toLowerCase().includes(q));
   if (sortKey) rows.sort(sortKey);
   return rows;
 }
 function batchTbody(res) {
   return batchRows(res).map((r) => {
-    const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades;
+    const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades, v = verdictOf(r);
+    // A phone has no room for the verdict column, so it is said beside the rules, unless the reason there already says it.
+    const said = r.screen.failed[0] === v.label ? '' : `<span class="v-in">${esc(v.label)}</span>`;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
     return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
-      <td class="c-v"><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td>
-      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
+      <td class="c-v"><span class="pill ${v.tone}">${esc(v.label)}</span></td><td class="n">${unchecked(r) ? '—' : rep.score.score}</td>
+      <td>${said}${unchecked(r) ? '<span class="muted">Open to see why</span>' : r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
       <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
       <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
@@ -672,10 +733,16 @@ function batchHtml(res) {
 }
 /** One line on why the rest failed: how many stopped at each rule, counting the first rule each one missed. */
 function whyFailed(res) {
-  const n = new Map(); for (const r of res.rows) if (!r.screen.pass) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
+  const n = new Map(); for (const r of res.rows) if (!r.screen.pass && !unchecked(r)) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
   return n.size ? `Main reasons for failing: ${[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${esc(k[0].toLowerCase() + k.slice(1))} (${c})`).join(', ')}.` : '';
 }
-const summaryHtml = (res, was = null) => `<strong>${res.passed}</strong> of ${res.total} strategies pass your rules${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.`;
+function tally(res, was = null) {
+  const bad = res.rows.filter(unchecked).length, n = res.total - bad;
+  if (!n) return [bad === 1 ? 'This file could not be checked.' : 'None of these files could be checked.'];
+  return [`${res.passed}`, ` of ${n} ${n === 1 ? 'strategy passes' : 'strategies pass'} your rules`, was != null && was !== res.passed ? `(was ${was})` : '', bad ? `${bad} file${bad === 1 ? '' : 's'} could not be checked.` : ''];
+}
+const summaryHtml = (res, was = null) => { const [lead, of, before, bad] = tally(res, was); return `<strong>${lead}</strong>${of ? `${of}${before && ` <span class="rep-was">${before}</span>`}.${bad && ` ${bad}`}` : ''}`; };
+const summaryText = (res, was = null) => { const [lead, of, before, bad] = tally(res, was); return of ? `${lead}${of}${before && ` ${before}`}.${bad && ` ${bad}`}` : lead; };
 let batchJob = null, batchSeq = 0; // the strategies on screen, so that changed rules can judge them again
 /** Judge the batch on screen again, in place: the sort, the filter and the open report stay as they are. */
 function showAgain(rows) {
@@ -687,7 +754,7 @@ function showAgain(rows) {
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
   $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) $('#bWhy').innerHTML = whyFailed(lastBatch);
-  say(`${lastBatch.passed} of ${lastBatch.total} strategies pass your rules, was ${was}.`);
+  say(summaryText(lastBatch, was));
 }
 function openRow(id, animate = true) {
   const row = lastBatch.rows.find((r) => r.id === id); if (!row) return;
@@ -706,7 +773,7 @@ function openFull(id) {
   const { trials, accountSize } = batchJob.set, account = accountSize || it.meta?.accountSize;
   // Filled in as a sample's settings are, so the next file of your own gets your own settings back.
   fillFromSample({ name: batchJob.sample ? `${id} (simulated)` : id, trials: it.meta?.trials || trials });
-  check({ csv: it.csv, ...(account ? { account } : {}) }, readMetaForm(), batchJob.sample ? 'sample' : 'file');
+  check({ ...(it.standIn ? undated(it.standIn.list) : { csv: it.csv }), ...(account ? { account } : {}) }, readMetaForm(), batchJob.sample ? 'sample' : 'file');
 }
 const verifyItems = (items, { thresholds, trials, accountSize }) => run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, ...(it.meta || {}), ...(accountSize ? { accountSize } : {}) } })), thresholds });
 async function onRules() {
@@ -736,7 +803,7 @@ async function screenMany(items, sample = false) {
     lastBatch = res; sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
-    say(`${res.passed} of ${res.total} strategies pass your rules.`);
+    say(summaryText(res));
     return true;
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
@@ -747,12 +814,12 @@ let dropped = null; // the files on screen, kept so that a file's columns can be
 function filesToItems({ files, as }) {
   const items = [], reads = new Map(), names = new Set(), choices = [];
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
-  const add = (id, csv, account) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}) }); };
+  const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}), ...(standIn ? { standIn } : {}) }); };
   files.forEach(({ name, text, notes = [], account }, i) => {
     const cols = tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });
-    const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidy(text);
-    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(bareName(name), one.csv ?? text, account ?? one.account);
+    const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidyFile(text);
+    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(`${bareName(name)}${one.standIn ? ' (stand-in dates)' : ''}`, one.csv ?? text, account ?? one.account, one.standIn);
     for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });
   return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), reads, choices };
@@ -895,7 +962,8 @@ async function onTrackFile(e) {
   const got = readLive(text, rec, account); if (got.error) return toast(got.error);
   got.notes.unshift(...notes);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
-  if (!got.notes.length && !got.need) return addLive(rec.id, got.rows);
+  // Nor when nothing in it counts: a passing message is easily missed, and the reason is worth reading.
+  if (!got.notes.length && !got.need && append(rec, got.rows).added) return addLive(rec.id, got.rows);
   e.target.value = ''; askLive(card, rec, got);
 }
 /** A mistyped year can't be taken back once it is chained, and would shut out every later result. A day's grace covers time zones. */
@@ -933,6 +1001,13 @@ function onBalance(rec, list, balance, notes) {
     ...(x.quiet ? [`${n(x.quiet, rec.periodsPerYear === 365 ? 'day' : 'weekday')} without a trade before the first one here ${x.quiet === 1 ? 'counts' : 'count'} as 0%. If trades are missing, cancel and add them all in one file.`] : []),
     ...(x.old ? [`${n(x.old, 'trade')} from before then ${x.old === 1 ? 'is' : 'are'} left out.`] : [])] };
 }
+/** Why results are left out: a record only counts what came after it began. */
+function tooEarly(rec, skipped, added) {
+  const who = !added ? (skipped === 1 ? 'this result is' : 'all of these are') : `${skipped.toLocaleString('en-US')} ${skipped === 1 ? 'is' : 'are'}`, then = added ? ' and will be skipped' : '';
+  if (rec.rows.length) return `This record already runs to ${longDay(rec.rows.at(-1).date)}, and ${who} from that day or earlier${then}.`;
+  const began = rec.registeredAt > rec.lastDate;
+  return `${began ? 'This record began on' : 'The backtest ran to'} ${longDay(began ? rec.registeredAt : rec.lastDate)}, and ${who} from that day or earlier${then}. Only later results count, because earlier ones could have been seen while the strategy was built.`;
+}
 /** Shows what was read, and what would be skipped, before anything joins the chain. */
 function askLive(card, rec, { rows, notes, balance, need, list, account }) {
   if (need) {
@@ -949,9 +1024,9 @@ function askLive(card, rec, { rows, notes, balance, need, list, account }) {
   const { added, skipped } = append(rec, rows), dates = rows.map((r) => r.date).sort();
   const named = balance ? rows.filter((r) => r.r) : rows; // of trades, the days that had one
   const shown = named.slice(0, 3).map((r) => `${day(r.date)}: ${r.r > 0 ? '+' : ''}${pct(r.r, 2)}`).join(', ');
-  const all = [...(shown ? [`${shown}${named.length > 3 ? ` and ${named.length - 3} more` : ''}.`] : []), ...notes, ...(skipped ? [`${skipped} dated on or before the last recorded day will be skipped.`] : [])];
+  const all = [...(shown && added ? [`${shown}${named.length > 3 ? ` and ${named.length - 3} more` : ''}.`] : []), ...notes, ...(skipped ? [tooEarly(rec, skipped, added)] : [])];
   toAdd.set(rec.id, { rows, balance }); card.querySelector('.trackask')?.remove();
-  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(dates[0])}${rows.length === 1 ? '' : ` to ${day(dates.at(-1))}`}. ${added ? 'Is that right?' : 'Nothing new to add.'}</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${added ? "<p>Added results can't be changed later.</p>" : ''}<div class="actions">${added ? '<button type="button" class="primary" data-tadd>Add to the record</button>' : ''}<button type="button" data-tcancel>Cancel</button></div></div>`);
+  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(dates[0])}${rows.length === 1 ? '' : ` to ${day(dates.at(-1))}`}. ${added ? 'Is that right?' : 'Nothing new to add.'}</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${added ? "<p>Added results can't be changed later.</p>" : ''}<div class="actions">${added ? '<button type="button" class="primary" data-tadd>Add to the record</button>' : ''}<button type="button" data-tcancel>${added ? 'Cancel' : 'Close'}</button></div></div>`);
   card.querySelector('.trackask').focus();
 }
 const toAdd = new Map(); // live returns read from a file, until they are agreed to
@@ -980,7 +1055,7 @@ async function readText(file) {
   if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) {
     let sheets; try { sheets = await workbookSheets(b); } catch { return fail('is a workbook that could not be opened. It may be damaged, or too large.', 'Save the sheet as CSV (comma-separated) and drop that file.'); }
     if (!sheets) return fail('is a packed file, such as a ZIP archive, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
-    return fromTables(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
+    return fromTables(sheets) || bareSheet(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
   }
   if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
   if (starts(0x25, 0x50, 0x44, 0x46)) return fail('is a PDF, not text.', exportCsv);
@@ -1000,7 +1075,7 @@ async function readText(file) {
   if (enc !== 'utf-8') text = new TextDecoder(enc).decode(b);
   else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = new TextDecoder('windows-1252').decode(b).replace(/^\u00EF\u00BB\u00BF/, ''); } }
   if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fromTables([htmlRows(text)]) || fail('is a web page without a list of closed trades that Compass can read.', 'In MetaTrader, set the language to English and save the report with its table of deals, or export the trades as CSV.');
-  if (/^\s*\{/.test(text)) { const q = leanResult(text); return q.error ? { error: { what: `${name}: ${q.error.what}`, how: q.error.how } } : { text: q.csv, notes: q.notes }; }
+  if (/^\s*\{/.test(text)) { const q = leanResult(text); return q.error && bare(text) ? { text } : q.error ? { error: { what: `${name}: ${q.error.what}`, how: q.error.how } } : { text: q.csv, notes: q.notes }; }
   return { text };
 }
 /** Show why a file could not be read, in the same box as any other data problem. */
@@ -1023,39 +1098,41 @@ function wireDrop(zone, input, picker, onFiles) {
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
 const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'is a working column and was' : 'are working columns and were'} not used.` : '');
 const blankNote = (p) => (p.blanks ? `${p.blanks} date${p.blanks === 1 ? ' has' : 's have'} no figure and will be left out.` : '');
-function readBack(csv) {
+function readBack(csv, when = true) {
   const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const kind = { percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.kind];
   const lead = p.fromTrades ? `${p.fromTrades.trades} trades, turned into ${p.strategy.r.length} daily returns` : `${p.strategy.r.length} ${per ? `${per.name} ` : ''}returns, ${kind}`;
-  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
+  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}.${when ? ` ${day(p.dates[0])} to ${day(p.dates.at(-1))}.` : ''}${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
 }
 function wirePaste() {
-  const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct');
+  const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct'), every = $('#pasteEvery');
   let ready = null, timer;
   const open = (on) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) area.focus(); };
   const read = () => {
     clearTimeout(timer); ready = null; out.className = 'paste-read';
-    const auto = area.value.trim() ? tidy(area.value) : null;
+    // A list of numbers without dates is given stand-in dates; what each number covers is the person's to say.
+    const found = area.value.trim() ? bare(area.value) : null, text = found?.text ?? area.value, as = (percent) => (found?.list ? undated(found, every.value, percent) : tidy(text, { percent }));
+    const auto = area.value.trim() ? as(false) : null;
     let kind = null, msg = 'What was found appears here before you check it.';
     if (auto?.error) { msg = `${auto.error.what} ${auto.error.how}`; out.classList.add('bad'); } else if (auto) {
       try {
         kind = readBack(auto.csv).kind;
-        const t = pc.checked && kind === 'returns' ? tidy(area.value, { percent: true }) : auto, b = readBack(t.csv);
+        const t = pc.checked && kind === 'returns' ? as(true) : auto, b = readBack(t.csv, !found?.list);
         ready = t; msg = [`Found ${b.text}`, ...t.notes].join(' '); out.classList.add('good');
       } catch (e) { msg = e.message; out.classList.add('bad'); }
     }
-    pc.closest('label').hidden = kind !== 'returns'; go.disabled = !ready;
+    pc.closest('label').hidden = kind !== 'returns'; every.closest('label').hidden = !found?.list; go.disabled = !ready;
     if (out.textContent !== msg) out.textContent = msg;
   };
   const put = (text) => { area.value = text; pc.checked = false; open(true); read(); box.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); };
   btn.addEventListener('click', (e) => { e.stopPropagation(); open(box.hidden); });
   area.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(read, 250); });
-  pc.addEventListener('change', read);
+  pc.addEventListener('change', read); every.addEventListener('change', read);
   $('#pasteClear').addEventListener('click', () => { area.value = ''; pc.checked = false; read(); area.focus(); });
   go.addEventListener('click', () => {
     read(); if (!ready) return;
     dropSample(); const m = readMetaForm();
-    check({ csv: ready.csv, notes: ready.notes, account: ready.account }, { ...m, name: m.name || 'Pasted returns' }, 'file');
+    check({ csv: ready.csv, notes: ready.notes, account: ready.account, standIn: ready.standIn }, { ...m, name: m.name || 'Pasted returns' }, 'file');
   });
   // Ctrl+V anywhere on the page, outside a field, does the same with a table that has been copied.
   document.addEventListener('paste', (e) => {
@@ -1071,11 +1148,11 @@ async function init() {
   wireCloud();
   const checkFiles = async (files) => {
     if (/\.json$/i.test(files[0].name) && files[0].size < 20e6) { const t = await files[0].text(); if (/"v":\s*"track-/.test(t.slice(0, 200))) return restore(t); } // a saved record, dropped where returns go
-    const got = await readText(files[0]), { csv, notes, account, error } = got.error ? got : tidy(got.text);
+    const got = await readText(files[0]), { csv, notes, account, error, standIn } = got.error ? got : tidyFile(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
     const meta = { ...readMetaForm(), name: readMetaForm().name || bareName(files[0].name) };
-    check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account }, meta, 'file');
+    check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account, standIn }, meta, 'file');
   };
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), checkFiles);
   // A file that misses the box is checked all the same: left alone, the browser would open it in place of the page.
@@ -1093,8 +1170,10 @@ async function init() {
   }));
   $('#tryOwn')?.addEventListener('click', () => { $('#drop1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); $('#pick1').click(); });
   // Changing a setting checks the same returns again, in place: no need to choose the file a second time.
+  $('#thresholds')?.addEventListener('change', () => sayAll($('#thresholds')));
   $('#metaForm').addEventListener('change', (e) => {
     if (e.target.id === 'mTrials') triesSaid = true;
+    sayAll($('#metaForm'), { mHoldout: () => (last ? dateNotUsed(last.input, readMetaForm()) : '') });
     if (!last || !$('#metaForm').checkValidity()) return;
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });
@@ -1110,13 +1189,13 @@ async function init() {
     if (a.dataset.act === 'percents') {
       const { csv, names } = asPercents(last.input.csv, last.report.meta.frequency === 'daily');
       const said = `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'was' : 'were'} read as percents, as you asked.`;
-      return check({ ...last.input, csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
+      const s = last.input.standIn; return check({ ...last.input, ...(s ? { standIn: { ...s, percent: true } } : {}), csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
     }
-    if (a.dataset.act === 'tries' || a.dataset.act === 'size') {
-      const at = a.getBoundingClientRect().top, n = Number(a.dataset.n), act = a.dataset.act, tries = act === 'tries';
+    if (/^(tries|size|every)$/.test(a.dataset.act)) {
+      const at = a.getBoundingClientRect().top, act = a.dataset.act, tries = act === 'tries', n = act === 'every' ? a.dataset.n : Number(a.dataset.n), s = last.input.standIn;
       if (tries) triesSaid = true;
-      $(tries ? '#mTrials' : '#mAccount').value = n;
-      return check(last.input, { ...last.meta, [tries ? 'trials' : 'accountSize']: n }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
+      if (act !== 'every') $(tries ? '#mTrials' : '#mAccount').value = n;
+      return check(act === 'every' ? { ...last.input, ...undated(s.list, n, s.percent) } : last.input, act === 'every' ? last.meta : { ...last.meta, [tries ? 'trials' : 'accountSize']: n }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
         const b = $(`#result1 [data-act=${act}][data-n="${n}"]`); if (b) { scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' }); b.focus({ preventScroll: true }); }
       });
     }
@@ -1156,7 +1235,7 @@ async function init() {
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
       const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unchecked(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);

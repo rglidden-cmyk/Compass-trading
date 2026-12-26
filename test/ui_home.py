@@ -57,7 +57,8 @@ with sync_playwright() as p:
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
         assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
         assert "Days counted as a year" in g.text_content("#result1"), "trades that close on weekends too: a year is 365 days"
-        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (3020 if w < 360 else 2920 if w < 500 else 2190 if w < 900 else 2040), f"the closed report is {high}px long at {w}"
+        # At 320px the sentence about luck takes four lines (90px); every other width keeps its limit.
+        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (3110 if w < 360 else 2920 if w < 500 else 2190 if w < 900 else 2040), f"the closed report is {high}px long at {w}"
         # The strategy's own line runs along the foot of the answer, clear of its words, and is not read out twice.
         assert g.evaluate("(() => { const c = document.querySelector('#result1 .verdict > .course'), r = c.getBoundingClientRect(), v = c.parentElement.getBoundingClientRect(); return c.getAttribute('aria-hidden') === 'true' && Math.abs(r.width - v.width) < 2 && Math.abs(r.bottom - v.bottom) < 2 && [...c.parentElement.querySelectorAll('p, .vlabel, .gauge')].every((e) => e.getBoundingClientRect().bottom <= r.top + 1); })()"), f"the answer's line at {w}"
         g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
@@ -239,7 +240,7 @@ with sync_playwright() as p:
             g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
             g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
             t0 = g.evaluate("Date.now()"); g.clock.set_fixed_time(t0 / 1000 + 90 * 86400)
-            rows = [__import__("datetime").datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), __import__("datetime").timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
+            rows = [datetime.datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), datetime.timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
             g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
@@ -395,6 +396,72 @@ with sync_playwright() as p:
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    # Numbers copied without their dates are read; what each covers is asked, and the dates are called stand-ins throughout.
+    q = g.context.browser.new_page(viewport={"width": 390, "height": 844}); q.goto(g.url.split("#")[0], wait_until="networkidle"); q.click("#paste1")
+    assert not q.is_visible("#pasteEvery")
+    q.fill("#pasteText", "\n".join(f"{((i * 37) % 41 - 19) / 10:.1f}%" for i in range(72))); q.wait_for_selector("#pasteEvery", state="visible"); q.select_option("#pasteEvery", "month"); q.wait_for_timeout(300)
+    said = q.inner_text("#pasteRead"); assert "72 monthly returns" in said and "No dates were given" in said and "2001 to" not in said, said
+    assert q.evaluate(SIDE); q.click("#pasteGo"); q.wait_for_selector("#result1 .verdict"); t = q.inner_text("#result1")
+    assert "(stand-in dates)" in t and "each number counts as one month" in t, t[:400]
+    q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"
+    # The same column as a file, with row numbers as pandas saves them: read at once, and the period is asked in the report.
+    q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
+    q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t and "you stopped tuning" not in t.lower().split("what to do next")[1][:900], t[:400]
+    q.click("#result1 [data-act=every][data-n=month]"); q.wait_for_selector("#result1 [data-act=every][data-n=month][aria-pressed=true]"); t = q.inner_text("#result1")
+    assert "2001-01-31" in t and "Each number covers one: trading day → month" in t and q.evaluate("document.activeElement.dataset.n") == "month" and q.evaluate(SIDE), t[:600]
+    q.click("#result1 [data-act=tries][data-n='10']"); q.wait_for_selector("#result1 [data-act=tries][data-n='10'][aria-pressed=true]"); assert q.is_visible("#result1 [data-act=every][data-n=month][aria-pressed=true]"), "the period is kept"
+    # Many files at once: one without dates is ranked too, and called so.
+    q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
+    q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)")
+    # An answer that can't be right is explained under its field, and never costs the report.
+    q.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    q.fill("#mHoldout", "2010-01-01"); q.wait_for_selector("#bad-holdoutStart"); assert "came without dates" in q.inner_text("#bad-holdoutStart")
+    q.fill("#mHoldout", ""); rnd = random.Random(5); day0 = datetime.date(2015, 1, 1); days = [d for d in (day0 + datetime.timedelta(i) for i in range(1500)) if d.weekday() < 5]
+    q.set_input_files("#file1", [{"name": "dated.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{rnd.gauss(0.0005, 0.01):.5f}" for d in days)).encode()}])
+    q.wait_for_function("() => /dated/.test(document.querySelector('#result1 .verdict')?.textContent)"); was = q.inner_text("#result1 .vlabel")
+    q.fill("#mHoldout", "2090-01-01"); q.wait_for_selector("#bad-holdoutStart")
+    assert "These results end on" in q.inner_text("#bad-holdoutStart") and "1 Jan 2090" in q.inner_text("#bad-holdoutStart")
+    q.wait_for_function("() => /that date was not used/.test(document.querySelector('#result1 .rep-read')?.textContent)"); assert q.inner_text("#result1 .vlabel") == was != "Data problem"
+    q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); assert q.inner_text("#bad-trials") == "Enter 1 or more." and q.is_visible("#bad-holdoutStart") and q.inner_text("#result1 .vlabel") == was
+    assert q.get_attribute("#mTrials", "aria-describedby") == "bad-trials" and q.evaluate(SIDE)
+    q.fill("#mTrials", "1"); q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => !document.querySelector('.fld-bad') && !/that date was not used/.test(document.querySelector('#result1').textContent)")
+    q.fill("#thresholds [name=minScore]", "500"); q.press("#thresholds [name=minScore]", "Tab"); assert "or less" in q.inner_text("#bad-minScore")
+    q.fill("#thresholds [name=minScore]", "60"); q.press("#thresholds [name=minScore]", "Tab"); assert not q.query_selector(".fld-bad")
+    # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
+    q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
+    q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")
+    t = q.inner_text("#result2 tr[data-id=bad]"); assert "Not checked" in t and "Open to see why" in t and "—" in t and "0" not in t, t
+    assert q.evaluate("(() => { const r = document.querySelector('#result2 tr[data-id=good]'), v = r.querySelector('.c-v').textContent; return !r.querySelector('.c-v').offsetParent && r.lastElementChild.parentElement.innerText.includes(v); })()"), q.inner_text("#result2 tr[data-id=good]")
+    with q.expect_download() as d: q.click("#result2 [data-bact=csv]")
+    row = next(x for x in open(d.value.path(), encoding="utf-8-sig").read().splitlines() if x.startswith('"bad"')); assert ",Not checked,," in row, row
+    q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"} for n in ("one", "two")])
+    q.wait_for_function("() => document.querySelector('#bSum')?.textContent === 'None of these files could be checked.'")
+    # Following a strategy: results from before the record began don't count, and the card says why, not a passing message.
+    q.click("#result1 .actions [data-act=register] >> nth=-1"); q.wait_for_selector("#trackList [data-append]", state="attached")
+    q.set_input_files("#trackList [data-append]", [{"name": "old.csv", "mimeType": "text/csv", "buffer": b"date,return\n2002-01-02,0.01\n2002-01-03,0.02\n"}]); q.wait_for_selector("#trackList .trackask")
+    t = q.inner_text("#trackList .trackask"); assert "Nothing new to add" in t and "This record began on" in t and "Only later results count" in t and "Close" in t and "Cancel" not in t, t
+    q.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    small = q.evaluate("[...document.querySelectorAll('.meta input:not([type=checkbox]), .meta select, .paste-go .btn, #sampleBatch, #trackList .actions :is(button, .abtn)')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map((e) => e.name || e.innerText)")
+    assert not small, f"too small for a finger: {small}"; assert q.evaluate(SIDE); q.close()
+    # Nothing moves while the page loads: the script fills the header and shows the picture's buttons in room kept for them.
+    for w, h in ((390, 844), (1440, 900)):
+        q = g.context.browser.new_page(viewport={"width": w, "height": h})
+        q.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+        q.goto(g.url.split("#")[0], wait_until="networkidle"); q.wait_for_timeout(500); moved = q.evaluate("window.__cls"); assert moved < 0.002, f"the page moved {moved} while loading at {w}"; q.close()
+    # The words beside the dashed line never lie on the record's own line, which can run along the foot of the chart.
+    for k in ("overfit", "martingale", "honest"):
+        g.click(f".ex[data-sample={k}]"); g.wait_for_timeout(1500)
+        hit = g.evaluate('''(() => { const c = document.querySelector('#result1 .course'), box = c.getBoundingClientRect(), s = c.querySelector('span'), t = document.createRange(); t.selectNodeContents(s); const r = t.getBoundingClientRect();
+          return c.querySelector('path.was:not(.u)').getAttribute('d').split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number)).filter(([x, y]) => { const X = box.left + x / 1000 * box.width, Y = box.top + y / 100 * box.height; return X > r.left && X < r.right && Y > r.top + 3 && Y < r.bottom - 3; }).length; })()''')
+        assert hit == 0, f"{k}: {hit} points of the line run through the words"
+    small = g.evaluate('''[...document.querySelectorAll('#result1 *')].filter((e) => e.offsetParent !== null && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.matches('.sim-stamp') && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.className + e.textContent.slice(0, 20))''')
+    assert not small, f"text under 12px in the report: {small[:5]}"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
+    # Strategies with no edge race the record from the day tuning stopped; the words count the lines that are drawn.
+    race = g.evaluate("(() => { const d = document.querySelector('#result1 .rival').getAttribute('d'), x = d.match(/M[0-9.]+/g); return [x.length, new Set(x).size, document.querySelector('#result1 .race').textContent]; })()")
+    assert race[0] == 40 and race[1] == 1 and "40 strategies with no edge" in race[2] and "SIMULATED" in race[2], race
+    g.click(".ex[data-sample=peek]"); g.wait_for_timeout(1500); assert not g.locator("#result1 .race, #result1 .rival").count(), "returns with a data problem are not raced"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
     g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
     assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
     # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.
@@ -425,7 +492,15 @@ with sync_playwright() as p:
             assert q.evaluate(f"{cards}.every((e) => !e.innerText.includes('Strategy'))") and q.locator(".ex-you").count() == 1 and q.locator(".ex[aria-pressed=true]").count() == 1
             assert q.is_visible(".ex-hint .sim-stamp") and q.evaluate("(() => { const a = document.querySelector('.ex-q').getBoundingClientRect(), v = document.querySelector('#result1 .verdict').getBoundingClientRect(); return a.top >= 0 && v.top < innerHeight; })()"), "the unmasked cards and the answer are seen together"
             q.click(".ex[data-sample=honest]"); wait(q, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Verified'"); assert q.inner_text(".ex-q") == says and q.locator(".ex-you").count() == 1, "only the first pick is the guess"
+            # The report of an example leads on to the visitor's own file; their result then stands apart from the guess.
+            assert q.evaluate("document.querySelector('.ask-own').getBoundingClientRect().top - document.querySelector('#result1 .verdict').getBoundingClientRect().bottom < 40") and q.evaluate("[...document.querySelectorAll('.ask-own button')].every((e) => e.offsetHeight >= 44)")
+            with q.expect_file_chooser() as pick: q.click(".ask-own [data-act=own]")
+            pick.value.set_files(files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",date,return\n" + "\n".join(f"{i},{x}" for i, x in enumerate(rows.split()))).encode()}]); wait(q, "/mine/.test(document.querySelector('#result1 .verdict')?.textContent) && !document.querySelector('.ask-own')")
+            assert q.inner_text(".ex-q") == "The real edge was C." and q.locator(".ex:is(.on, [aria-pressed])").count() == 0, "no words about the guess stand above their own answer"
+            assert "only numbers the rows" in q.inner_text("#result1 .rep-read"), "a pandas file with its row numbers is read, and the page says so"
             q.close()
+    g.emulate_media(media="print"); paper = g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"); g.wait_for_timeout(500)
+    assert paper == g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"), "printing does not catch the cards mid-fade"; g.emulate_media(media="screen")
     with g.expect_file_chooser(): g.click("#tryOwn")  # the last button on the page opens the same file window
     g.evaluate("scrollTo(0, 0)"); g.wait_for_timeout(700)
     # The example cards lean towards the pointer, and stand straight again after it.

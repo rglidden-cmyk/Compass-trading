@@ -20,6 +20,111 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (15:25 hourly run): wrong answers in the details form
+
+- **How:** checked a record, then typed answers a hurried person might: a year of 2030, minus five versions, zero versions.
+- **Why did a typo cost the report?** The checker has one way to refuse, so a wrong setting looked like a wrong file. The page now tests the setting against the record first. The API still refuses such a date, which is right for a program that can't see a message under a field.
+- **Why was −5 silent?** The page asked the browser whether the form was valid and stopped there. It now passes on what is wrong, tied to the field for screen readers.
+- **Seen, left:** a tuning date before the record begins counts every result as unseen. That is correct if true, but a mistyped year can raise the score.
+- **Comparable products:** from general knowledge, not looked up this hour: Stripe's forms put the message under the field and keep the rest of the page as it was.
+
+## 2026-12-26 (14:25 hourly run): many strategies at once
+
+- **How:** dropped five made-up records and one unreadable file on the ranking, at 390px and 1280px, and read it as someone choosing between them.
+- **Verdict missing on phones.** The column was dropped for room because "the rule gives it", which is true only when the verdict is the rule that failed. It is now said in the rules column in every other case, so the table is no wider.
+- **An unreadable file scored 0.** The table drew every row as a judged strategy, so "1 of 6 pass" blamed a strategy for a file problem. Those rows are now counted apart. The API's answer is unchanged.
+- **Comparable products:** from general knowledge, not looked up this hour: bulk importers such as Stripe's and Airtable's report rows they could not read separately from the results.
+
+## 2026-12-26 (13:25 hourly run): following a strategy, on a phone
+
+- **How:** walked through "Track this strategy forward" as a first-time user, adding the results since the backtest ended. Nothing seemed to happen.
+- **Why?** The record starts on the day it is registered, on purpose: results from before could have been seen. The rule was right, but a result with nothing to add took the same path as success, a message that fades. It now takes the path that waits for the reader.
+- **Small controls:** every visible control was measured at 390px. The form fields were 35px, the sample button 26px, the record's buttons 30px and blue, left from the older design. These are 44px or more now and share the page's look. Links inside a sentence stay at text size, and the round "i" buttons already had a larger tap area.
+- **Comparable products:** from general knowledge, not looked up this hour: services that publish live track records separate results from before tracking began, and Apple's guidance for a touch target is 44pt.
+
+## 2026-12-26 (12:25 hourly run): reading every line of the report
+
+- **How:** 13 unusual but valid records (a rare trader, a flat one, 40 years, a few months, one that is its own benchmark…) checked on the page, every fold opened, and the whole text searched and read.
+- **Why did one report say 4% and 3% for the same challenge?** The table of position sizes replayed 1,000 times to save time and the headline 2,000. They share a seed, so with equal counts the two are the same replays and can't disagree. The extra replays take a few milliseconds.
+- **Why "0.1 years"?** Every length was in years because the limit is. Short records are the ones that see the sentence, so it counts months.
+- **Not changed:** verdicts, scores, limits. The Python client says the same words.
+- **Comparable products:** prop-firm challenge simulators usually show one pass rate for one size; where they show several, one run feeds all of them.
+
+## 2026-12-26 (11:25 hourly run): "wait about 249 more months"
+
+- **How it was found:** in the photo of last hour's report. In 300 made-up records, 63 were told to wait; 28 of those for more than two years, 19 for more than five, the longest 33,016 months.
+- **Why did it say that?** The sum is right: the time a lead that size needs to stand clear of luck. But it goes up with the square of how small the lead is, and the sentence was written for short waits. Past two years the honest reading is "waiting won't settle this", so the step now leads with what can: other markets, unchanged. Past thirty no figure is given, as none that long means anything.
+- **Not changed:** verdicts, scores and the sum itself (`moreMonthsNeeded`).
+- **Comparable products:** A/B test calculators meet the same problem; the good ones warn that a test would run too long and suggest looking for a larger effect, instead of only printing the days.
+
+## 2026-12-26 (10:25 hourly run): the same numbers, as a file
+
+- **How:** the list reader from 09:25 served only the paste box. Of 16 undated files dropped on the page (one column, pandas' and Excel's row numbers, JSON, workbooks), none was read; now 14. The other two are not lists: plain words, and two columns with nothing to say which is the strategy.
+- **Why not ask before checking, as the paste box does?** A dropped file is answered at once everywhere else. So it is read as trading days, and the report asks what each number covers beside its other two questions.
+- **Dates still come first:** the list reading is tried only when a file can't be read with dates.
+- **Many files at once:** undated files are ranked as trading days, named "(stand-in dates)", with the note above the ranking. Opening one asks for its period.
+- **Comparable products:** pandas-based report tools such as QuantStats need a date index and leave the fixing to the user; backtest import pages mostly ask people to map columns first. Here a guess is made, said, and one tap changes it.
+
+## 2026-12-26 (09:25 hourly run): "Paste numbers" takes numbers
+
+- **How:** 26 ways of pasting the same results. 2 were read; 24 were refused, most with "copy the date column together with the returns". Now 24 are read. Still refused: a sentence (rightly) and a pandas print with a stray year above it.
+- **Why did it need dates?** Only to know how often results come and to cut the record into years. One question answers the first; for the second, a year of results in a row does as well as a calendar year.
+- **Not invented:** the dates are called stand-ins in the paste box, in "How your data was read" and in the record's name, which goes along into copies, downloads and certificates. A "stopped tuning on" date is not used with them.
+- **Comparable products:** calculators for the Sharpe ratio take a bare list and ask for the period, as here; backtest report tools want a dated series.
+- **Left:** a dropped file with one column and no dates is still refused with a reason.
+
+## 2026-12-26 (nightly run): holding still
+
+- Audited at four sizes, closed and with every part of a report open: no errors, nothing too wide.
+- The load moved the page by 0.015 to 0.048 (layout shift), now 0. **Why?** The header is empty until the script fills it and took the older pages' 68px, not its 80px. Behind that jump hid a second one: the picture's buttons pushed its caption onto a second row.
+- Left: the small "i" buttons are 15px, with a larger area around them that takes the tap.
+
+## 2026-12-26 (08:25 hourly run): which one counts, the score or the verdict
+
+- **Seen:** the martingale example says "Underperforming" beside a score of 80. **How common?** Of 400 seeded records with one version each, 153 of 203 "Unproven", 36 of 155 "Likely overfit" and 20 of 31 "Underperforming" scored 60 or more; the highest reached 92.
+- **Why?** 60 of the 100 points look at the unseen returns alone (the luck check and their Sharpe) and 15 at the benchmark, year by year. The verdict goes by the lead over the benchmark. A strategy that simply rose with the market scores well.
+- **Done:** the answer says that the verdict outweighs the score (`overScore` in `verify.js`).
+- **For the owner:** the real cure is a score that cannot pass 60 unless the verdict does. That changes published scores in the site, the API and the Python client, so it needs a yes.
+- **Comparable products:** credit scores and Lighthouse give one number whose colour follows the number. Ours follows the verdict, so a nearly full ring can be red; that is why the words are needed.
+
+## 2026-12-26 (07:25 hourly run): the record races luck
+
+- **Why?** "Likely a lucky pick" had to be believed: the chart showed one line with nothing to compare it to. A line that rises looks good until 40 without any skill rise beside it.
+- **How:** `ui/race.js` redraws the unseen returns with their average replaced by the benchmark's (or by zero). Seeded, so a record always meets the same rivals. Returns with a data problem are not raced.
+- **Checked:** over 60 records with no edge, about half the rivals end higher, as they should; over 20 with a strong edge, under 5%. In the examples, "Verified" beats all 40 and "Likely overfit" loses to all 40.
+- **Comparable products:** Monte Carlo pictures in backtest tools mostly reshuffle a strategy's own trades, which shows how rough the ride could be, not whether there is an edge.
+- **Limit:** days are drawn one by one, so streaks in the record are not kept. The picture explains the verdict; it does not decide it.
+
+## 2026-12-26 (06:25 hourly run): what the figures mean
+
+- **How:** one record was given with 18 different meanings. The layouts were right, but 9 were misread or refused with a wrong reason; the worst, growth written as 1.004, got a wrong verdict without a word.
+- **Why?** The kind of a column was settled from its name and its middle value alone. How each value follows from the last says much more: `meaning()` in `ui/tidy.js` uses that.
+- **The danger is the other way round**, changing a file that was right. 3,000 seeded ordinary files (5 sizes, smooth and jumpy, 6 names) were all left unchanged. A savings rate that drifts slowly is a test of its own.
+- **Comparable products:** QuantStats guesses in the same way whether it was given prices or returns, but does not say what it chose. Here every reading is listed in the report.
+- **Seen, not changed:** the same record can score 12 points less as a balance than as returns, because it has no return for its first day and one part of the score drops to 0 when the unseen Sharpe goes from just above 0 to just below. That is a change to the score, for the owner to decide.
+- **Left:** a total with no name to say so, still under about 5% on average, is a data problem as before. The API and the Python client do not have these rules.
+
+## 2026-12-26 (05:25 hourly run): "Likely overfit" says what was found
+
+- **Found** on the first made-up file with a real edge: "a lucky pick from many tries" stood right above "Judged as your only try so far". One sentence was used for three different findings.
+- **Why did nobody see it?** The examples and most tests give 40 tries. The mistake only shows for someone who tried once, which is what the form assumes at first.
+- The fall-away rule was measured again (docs/VERIFY_METHOD.md). It was kept: earlier work found that every softer rule also misses more lucky picks. What was missing was telling the reader how sure it is.
+- **Comparable products:** medical test reports give a false-alarm rate beside a positive result. The report now does the same for its weakest ground.
+- **Waiting for the owner:** pull request 126 passed every check, but the permission system refused the merge.
+
+## 2026-12-26 (04:25 hourly run): 32 ways to write the same record
+
+- **How:** one made-up record was written out in 32 layouts and put through the page's own reader. 8 were read, 23 were refused and 1 (money made each day) was misread as returns. Now 30 are read and 2 are refused with a reason. `test/tidy.test.js` holds 18 of them to the exact dates and numbers.
+- **Why so many?** Every rule assumed that the table starts on line 1 with the date first. `straighten()` in `ui/tidy.js` now finds the table before any rule runs. A file that already reads well passes through untouched.
+- **Comparable products:** QuantStats takes a pandas series with a date index, and pyfolio does too, so people who use them save files just like the ones that failed here.
+- **Not checked:** the broker layouts are written from memory of their column names, not from real downloads. Lists of single fills (Binance) and separate short- and long-term gains (Fidelity) are refused on purpose.
+- **Left:** the API and the Python client do not have these rules; they still want the date first.
+
+## 2026-12-26 (03:25 hourly run): from the game to your own file
+
+- Played the game, then checked a file of my own, which no test did. "Fooled. A was only lucky." stood right above the visitor's own verdict and read as if it were about their strategy. `endGame()` in `ui/verify-page.js` now takes those words away.
+- **Why would a player stop there?** On a phone the next step was about 1,900px below the answer. In the gallery studied last run, 29 of 108 pages end on a button; here the moment of interest is the answer, so the button stands under it.
+
 ## 2026-12-26 (the best of 108 AI pages, asked for by the owner)
 
 - Looked at all 108 sites under onepagelove.com/tag/ai: pictures, reviews and features. The strongest have few and very large words, one scene, a product that shows itself without reading, tiles of mixed size (17 of 108) and a last button at the foot (29). The most memorable, Pre-stealth, asks visitors to spot the founder in a crowd.

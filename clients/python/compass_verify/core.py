@@ -312,8 +312,12 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
         if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
         if trials >= 10 and dsr < 0.5: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
         if decay: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
+        if decay and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
         return out
-    if years < 1: return [f"Only {math.floor(years * 10) / 10:.1f} years of results after tuning stopped. It needs at least 1."]
+    if years < 1:
+        m = math.floor(years * 12)
+        return [("Less than a month" if not m else f"Only {m} month{'' if m == 1 else 's'}") + " of results after tuning stopped. It needs at least 12 months."]
+    if benchmark and max(abs(ci[0]), abs(ci[1])) < 1e-9: return ["Its returns are the same as the benchmark’s, so there is no lead to judge."]
     if excess < 0: return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
     if key == "under": return ["After tuning stopped, it fell further than the benchmark and made less for the risk taken."]
     what = "lead over the benchmark" if benchmark else "return"; span = f"{ci[0]:.1%} to {ci[1]:.1%}"
@@ -330,6 +334,13 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
         if passes and score < 70: out.append(f"Its skill score is {score}. “Verified” needs 70.")
         if passes and not declared: out.append("You have not said when you stopped tuning, so the newest results may not be truly unseen. “Verified” needs that date.")
     return out
+
+
+def _wait_for(months) -> str:
+    """How long to wait, while waiting is something a person can do (waitFor in verify.js)."""
+    if months <= 24: return f"Leave the rules as they are for about {months} more month{'' if months == 1 else 's'}. If the lead continues, that is enough for it to be statistically clear."
+    years = math.floor(months / 12 + 0.5)
+    return f"Test it, unchanged, on other markets. Waiting would take {'more than 30' if years > 30 else f'about {years}'} years to settle it."
 
 
 def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover) -> list[dict]:
@@ -358,7 +369,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     if key != "data" and any(f["id"] == "pennies" for f in flags):
         out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
     opened = key not in ("data", "overfit")
-    if opened and more > 0: add("months", f"Leave the rules as they are for about {more} more month{'' if more == 1 else 's'}. If the lead continues, that is enough for it to be statistically clear.")
+    if opened and more > 0: add("months", _wait_for(more))
     if opened and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")

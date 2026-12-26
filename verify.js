@@ -23,6 +23,22 @@ export const VERDICTS = {
   under: { label: 'Underperforming', tone: 'bad', blurb: 'After tuning stopped, it did worse than the benchmark.' },
 };
 
+/** Falling away is weaker evidence than failing the luck check: said when it stands alone (measured in docs/VERIFY_METHOD.md). */
+const DECAY_ALONE = 'A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.';
+/** The sentence under "Likely overfit" names what was found. "Many tries" is only said of someone who had them. */
+const overfitBlurb = (trials, luck) => (!luck ? 'It did well at first, then the edge mostly faded. Rules fitted to the past often do this.' : trials < 10 ? 'This looks like a lucky pick, not a real edge.' : VERDICTS.overfit.blurb);
+
+/**
+ * The score adds up clues; the verdict goes by what happened after tuning stopped. A high score beside a verdict that is
+ * not good reads as a contradiction, so the answer says which of the two counts.
+ */
+const HIGH = 60;
+export function overScore(key, score, blurb) {
+  if (!(score >= HIGH)) return blurb;
+  if (key === 'unproven') return `Not enough evidence either way, even with a score of ${score}.`;
+  return key === 'under' || key === 'overfit' ? `${blurb.replace(' Rules fitted to the past often do this.', '')} That outweighs the score.` : blurb;
+}
+
 /** Default pass thresholds a firm can override (batch screening). */
 export const DEFAULT_THRESHOLDS = { minYears: 2, minScore: 60, minDsr: 0.8, maxDrawdown: 0.35, maxPbo: 0.4 };
 
@@ -374,9 +390,11 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
     if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
     if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
+    if (decay && out.length === 1) out.push(DECAY_ALONE);
     return out;
   }
-  if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`];
+  if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`]; }
+  if (benchmark && Math.max(Math.abs(ci.lo), Math.abs(ci.hi)) < 1e-9) return ['Its returns are the same as the benchmark’s, so there is no lead to judge.'];
   if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
   if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
   const what = benchmark ? 'lead over the benchmark' : 'return', range = `${p1(ci.lo)} to ${p1(ci.hi)}`;
@@ -393,6 +411,12 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
   return out;
 }
 
+/** How long to wait, while waiting is something a person can do. After two years of it, other data is the quicker test. */
+function waitFor(months) {
+  if (months <= 24) return `Leave the rules as they are for about ${months} more month${months === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`;
+  const years = Math.round(months / 12);
+  return `Test it, unchanged, on other markets. Waiting would take ${years > 30 ? 'more than 30' : `about ${years}`} years to settle it.`;
+}
 /**
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
@@ -420,7 +444,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   }
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
-  if (open && su.moreMonthsNeeded > 0) add('months', `Leave the rules as they are for about ${su.moreMonthsNeeded} more month${su.moreMonthsNeeded === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`);
+  if (open && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
   if (open && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
@@ -495,9 +519,12 @@ export function verify(input, meta = {}) {
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
+  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
+  verdict.blurb = overScore(key, score.score, verdict.blurb);
+
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],
-    verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
+    verdict, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
     stats: {

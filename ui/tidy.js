@@ -15,20 +15,26 @@ function split(line, delim) {
   out.push(cur);
   return out.map((x) => x.trim());
 }
-const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?=$|[\sT])/;
+const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[\sT,])/;
+const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, year = (y) => (y.length === 4 ? y : `${+y < 70 ? 20 : 19}${y}`);
+/** Seconds or milliseconds since 1970, between 2000 and 2040. */
+const unixDay = (c) => { const m = c.match(/^(\d{10}|\d{13})(\.\d+)?$/), t = m && +m[1] * (m[1].length === 10 ? 1000 : 1); return m && t > 946684800000 && t < 2208988800000 ? new Date(t).toISOString().slice(0, 10) : null; };
 /** How a column writes its dates: whether 03/04 is 3 April is decided by the whole column, not cell by cell. */
 function dateReader(cells, likelyDayFirst = false) {
-  const parts = cells.map((c) => c.match(NUMERIC_DATE)).filter(Boolean);
+  const parts = cells.map((c) => c.replace(WEEKDAY, '').match(NUMERIC_DATE)).filter(Boolean);
+  // 21-01-04 with the year first: the last part runs through the days while the first hardly changes. Not read, never guessed.
+  const spread = (k) => new Set(parts.map((m) => m[k])).size, yearFirst = parts.some((m) => m[4].length === 2) && parts.length > 9 && spread(4) > 12 && spread(1) < spread(4) && !parts.some((m) => +m[4] > 31);
   // With no day above 12 to go by: dots mean day first (as in Germany); slashes and dashes are read month first.
   const dayFirst = parts.some((m) => +m[1] > 12) || (!parts.some((m) => +m[3] > 12) && parts.length > 0 && (likelyDayFirst || parts.every((m) => m[2] === '.')));
   const unsure = parts.length > 0 && !parts.some((m) => +m[1] > 12 || +m[3] > 12);
-  const read = (c) => {
+  const read = (raw) => {
+    const c = raw.replace(WEEKDAY, '');
     let m = c.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return iso(m[1], +m[2], +m[3]);
     m = c.match(/^(\d{4})(\d{2})(\d{2})$/); if (m) return iso(m[1], +m[2], +m[3]);
-    m = c.match(NUMERIC_DATE); if (m) return dayFirst ? iso(m[4], +m[3], +m[1]) : iso(m[4], +m[1], +m[3]);
-    m = c.match(/^(\d{1,2})[\s-]([a-z]{3})[a-z]*\.?,?[\s-](\d{4})/i); if (m) return iso(m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
+    m = c.match(NUMERIC_DATE); if (m) return yearFirst ? null : dayFirst ? iso(year(m[4]), +m[3], +m[1]) : iso(year(m[4]), +m[1], +m[3]);
+    m = c.match(/^(\d{1,2})[\s-]([a-z]{3})[a-z]*\.?,?[\s-](\d{4}|\d{2})(?!\d)/i); if (m) return iso(year(m[3]), MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
     m = c.match(/^([a-z]{3})[a-z]*\.?\s(\d{1,2}),?\s(\d{4})/i); if (m) return iso(m[3], MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2]);
-    return null;
+    return unixDay(c);
   };
   return { read, dayFirst, unsure, numeric: parts.length > 0 };
 }
@@ -163,6 +169,64 @@ function tradovate(rows) {
   if (d.dayFirst) notes.push('Dates were read with the day first.'); else if (d.unsure) notes.push('Dates like 03/04 were read with the month first.');
   return { csv: asTrades(closed), notes, account: null };
 }
+// ---------- a table that is right, but not laid out the way the checker reads it ----------
+const COUNT = /^(|#|no\.?|row|index|unnamed: 0|level_0)$/i, PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$/i;
+const TOTAL = /^(|(grand |sub ?)?totals?|sum|average|mean|net)\b/i, quoteCell = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+// Names brokers use for a closed trade's profit and the day it closed. In money only: a percent is not an amount.
+const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i];
+const CLOSED = [/^close_date$/i, /^(closed?|closing|exit|sold)[ _](date|time)\s*(\(.*\))?$/i, /^date (sold|closed)$/i, /^trade time\s*\(.*\)$/i];
+const FILLS = { what: 'This is a list of single fills. Some open a position and hold no profit, so they can’t be counted as trades.', how: 'Export the closed positions instead: one row for each, with its profit and the day it closed.' };
+/**
+ * Finds the table in a file and puts its dates first: lines above the names, totals below, a column of row numbers, dates in a
+ * later column, a broker's own column names, a file of prices. Gives { text, notes }, or { error }. A file that already reads
+ * well comes back exactly as it was.
+ */
+function straighten(text) {
+  const same = { text, notes: [] }, notes = [];
+  if (/^\s*\{/.test(text) || platformTrades(table(text))) return same;
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+  const isDate = (c) => !!dateReader([c ?? '']).read(c ?? '') || /^\d{1,2}([./-])\d{1,2}\1(\d{4}|\d{2})(?=$|[\sT,])/.test(c ?? '');
+  let at = -1, delim = ',';
+  for (let i = 0; i < Math.min(40, lines.length - 2) && at < 0; i++) for (const d of ['\t', ';', ',']) {
+    const [h, a, b] = [0, 1, 2].map((k) => split(lines[i + k], d));
+    if (h.length > 1 && a.length === h.length && b.length === h.length && !h.some(isDate) && a.some((c, j) => isDate(c) && isDate(b[j]))) { at = i; delim = d; break; }
+  }
+  if (at < 0) return same;
+  if (at) notes.push(`${at === 1 ? 'One line' : `${at} lines`} above the table ${at === 1 ? 'was' : 'were'} left out.`);
+  let [head, ...rows] = lines.slice(at).map((l) => split(l, delim)), changed = at > 0;
+  const keep = (js) => { head = js.map((j) => head[j]); rows = rows.map((r) => js.map((j) => r[j] ?? '')); changed = true; };
+  const done = () => (changed ? { text: [head, ...rows].map((r) => r.map(quoteCell).join(',')).join('\n'), notes } : same);
+  if (isOrderList(head)) return done();
+  const csvHead = () => head.map(quoteCell).join(',');
+  if (!isTradeLog(csvHead())) {
+    if (head.some((h) => /^realized profit$/i.test(h)) && head.some((h) => /^side$/i.test(h))) return { error: FILLS };
+    const pick = (list) => list.map((re) => head.findIndex((h) => re.test(h))).find((j) => j >= 0) ?? -1;
+    const own = head.findIndex((h) => isTradeLog(`${quoteCell(h)},Close time`)), p = own >= 0 ? own : pick(GAIN), c = pick(CLOSED);
+    const dated = p >= 0 && c < 0 && isTradeLog(head.map((h, j) => quoteCell(j === p ? 'Profit' : h)).join(','));
+    if (dated) { notes.push(`“${head[p]}” was read as money made that day.`); head[p] = 'Profit'; changed = true; }
+    if (p >= 0 && c >= 0) { notes.push(`Each trade’s profit was read from “${head[p]}”, on the day in “${head[c]}”.`); head = head.map((h, j) => (j === p ? 'Profit' : j === c ? 'Close time' : h)); changed = true; }
+  }
+  if (isTradeLog(csvHead())) return done();
+  let k = head.findIndex((_, j) => rows.filter((r) => isDate(r[j])).length >= rows.length * 0.9); if (k < 0) return done();
+  while (rows.length > 2 && !isDate(rows.at(-1)[k]) && TOTAL.test(rows.at(-1)[k] ?? '')) { rows.pop(); changed = true; if (!notes.includes('The totals at the end were left out.')) notes.push('The totals at the end were left out.'); }
+  if (k > 0 && COUNT.test(head[0]) && rows.every((r, i) => +r[0] === +rows[0][0] + i)) { keep(head.map((_, j) => j).slice(1)); k--; notes.push('The first column only numbers the rows, so it was left out.'); }
+  if (k > 0) {
+    // With other figures beside it, a table like this could be judged on the wrong one. Only a column that says what it is counts.
+    const figures = head.map((_, j) => j).filter((j) => j !== k && numberReader(rows.map((r) => r[j] ?? '')).isNumber);
+    const named = figures.filter((j) => columnRole(head[j]) !== 'strategy' || /\b(rets?|returns?|strategy|equity|balance|nav)\b/i.test(head[j].replace(/_/g, ' ')));
+    const use = figures.length === 1 ? figures : named.some((j) => columnRole(head[j]) === 'strategy') ? named : [];
+    if (!use.length) return { error: { what: `The dates are in “${head[k]}”, but no column says that it holds returns, a balance or the profit of each trade.`, how: 'Keep the date column and the one to check, or name that column “returns”, “balance” or “profit”.' } };
+    // A column of names (a symbol, a strategy) means several records in one table: keep it, so that they are told apart.
+    const names = head.map((_, j) => j).filter((j) => j !== k && !figures.includes(j) && new Set(rows.map((r) => r[j])).size > 1);
+    keep([k, ...names, ...use]); notes.push(`The dates were read from “${head[0]}”.`);
+  }
+  const rest = head.slice(1);
+  if (rest.length > 1 && rest.every((h) => PRICES.test(h)) && rest.some((h) => /close$/i.test(h))) {
+    const adj = head.findIndex((h) => /^adj/i.test(h)), j = adj > 0 ? adj : head.findIndex((h) => /^close$/i.test(h));
+    keep([0, j]); notes.push(`This is a file of prices, so the check is of buying and holding, from “${head[1]}”.`);
+  }
+  return done();
+}
 const platformTrades = (rows) => tradingView(rows) || deals(rows) || ibkr(rows) || tradovate(rows);
 
 /**
@@ -189,6 +253,35 @@ export function fromTables(tables) {
   return { text: csv(best.map((r) => Array.from({ length: wide }, (_, j) => r[j] ?? ''))), notes: [], account: null };
 }
 
+const CUMULATIVE = /^(cum(\.|ulative|ulated)?|total)[ _]*(strategy[ _]*)?(rets?|returns?)\b/i, CUM_MONEY = /^cum(\.|ulative|ulated)?[ _]*(net[ _]*)?(pnl|p\s*[&/]\s*l|profit)\b/i;
+const NOT_RESULTS = /^(max[ _]*)?draw ?downs?\b|^dd$|^(positions?|signals?|exposure|weights?|leverage|turnover|volume)$/i;
+const variance = (v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length; };
+/**
+ * What a column's figures are, where the figures themselves settle it. In a running total each value builds on the one before,
+ * so the steps are tiny beside the whole. In returns the steps are as large as the values. Changes `body`, and says so.
+ *   basis points -> percent; 1.004 for a gain of 0.4% -> 0.004; a running total of returns -> the balance it describes
+ */
+function meaning(head, body, notes) {
+  const aside = helperColumns(head.slice(1)), tidyNumber = (x) => String(Number(x.toPrecision(12)));
+  for (let j = 1; j < head.length; j++) {
+    if (aside.has(j - 1) || columnRole(head[j]) === 'factor') continue;
+    const at = body.map((r, i) => (r[j] !== '' && r[j] != null && Number.isFinite(Number(r[j])) ? i : -1)).filter((i) => i >= 0), v = at.map((i) => Number(body[i][j])), name = head[j];
+    if (v.length < 20) continue;
+    const write = (f) => at.forEach((i, k) => { body[i][j] = tidyNumber(f(v[k])); });
+    if (/(^|[ _(])(bps?|basis points?)\)?$/i.test(name)) { write((x) => x / 100); head[j] += ' %'; notes.push(`“${name}” was read as basis points: 100 is 1%.`); continue; }
+    const steps = v.slice(1).map((x, i) => x - v[i]), all = variance(v), moves = variance(steps), kind = columnKind(name, v), mid = [...v].sort((a, b) => a - b)[v.length >> 1];
+    if (kind === 'equity' && Math.abs(mid - 1) < 0.05 && moves > all && (v.length >= 60 || /ret|growth|factor/i.test(name))) { write((x) => x - 1); notes.push(`“${name}” was read as growth for each period: 1.004 is a gain of 0.4%.`); continue; }
+    const percent = kind === 'percent', named = CUMULATIVE.test(name), scale = percent ? 100 : 1, typical = steps.map((x) => Math.abs(x) / scale).sort((a, b) => a - b)[steps.length >> 1];
+    // An interest rate drifts slowly too, but no account makes 5% every single period: only a total gets that large.
+    const size = v.reduce((a, x) => a + Math.abs(x), 0) / v.length / scale;
+    // Once a total has passed 50% it has the size of a balance. But a total starts near 0, and a balance does not.
+    const balance = kind === 'equity' && !(v[0] < 0.2 && /cum|total|ret/i.test(name));
+    if (balance || !(all > 0) || !(moves < (named ? 0.1 : 0.05) * all) || (!named && v.length < 100) || typical > 0.05 || size < (/^cum/i.test(name) ? 0 : 0.05) || v.some((x) => x / scale <= -1)) continue;
+    write((x) => 1 + x / scale); if (percent) head[j] = name.replace(/\s*\(?%\)?|[ _]*\b(pct|percent)\b/gi, '') || 'strategy';
+    notes.push(`“${name}” was read as a running total${named ? '' : ', because each value builds on the one before'}. Each period’s return was worked out from it.`);
+  }
+}
+
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
@@ -205,6 +298,9 @@ function clean(head, rows, percent, notes) {
     if ((c.pct || percent) && !named) head[j] += ' %';
     body.forEach((r, i) => { r[j] = c.plain[i]; });
   }
+  // Read oldest first, which is the order a running total was built in.
+  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : ''), falling = body.length > 1 && day(body[0]) > day(body.at(-1));
+  meaning(head, falling ? [...body].reverse() : body, notes);
   return { head, body };
 }
 /** One strategy's rows as CSV, oldest first. */
@@ -217,15 +313,16 @@ function toCsv(head, body, notes) {
  * Many strategies in one table, named by a strategy_id column: { items: [{ id, csv }], notes }, or null when the text holds
  * one strategy. The table is cleaned before it is split, so every strategy's dates are read the same way.
  */
-export function tidyMany(text) {
+export function tidyMany(raw) {
+  const { text, notes: read, error } = straighten(raw); if (error) return null;
   if (platformTrades(table(text)) || isOrderList(table(text)[0] ?? [])) return null;
-  if (isTradeLog(text)) { const t = tidy(text), items = splitBatchCsv(t.csv); return items.length ? { items, notes: t.notes } : null; }
+  if (isTradeLog(text)) { const t = tidy(text), items = splitBatchCsv(t.csv); return items.length ? { items, notes: [...read, ...t.notes] } : null; }
   const [first = [], ...rows] = table(text), k = rows.length ? strategyColumn(first, rows) : -1;
   if (k < 0) return null;
   const rest = (r) => r.filter((_, j) => j !== k), notes = [], groups = new Map();
   const { head, body } = clean(rest(first), rows.map(rest), false, notes);
   body.forEach((r, i) => { const id = (rows[i][k] || '').trim(); if (id) groups.has(id) ? groups.get(id).push(r) : groups.set(id, [r]); });
-  return { items: [...groups].map(([id, b]) => ({ id, csv: toCsv(head, b, notes) })), notes: [...new Set(notes)] };
+  return { items: [...groups].map(([id, b]) => ({ id, csv: toCsv(head, b, notes) })), notes: [...new Set([...read, ...notes])] };
 }
 
 /**
@@ -249,13 +346,14 @@ export function asPercents(csv, daily = true) {
 }
 
 /** { csv, notes, account? } when the text can be read, or { error: { what, how } }. `percent` says that 0.5 means 0.5%. */
-export function tidy(text, { percent = false } = {}) {
-  if (/^\s*\{/.test(text)) return leanResult(text);
+export function tidy(raw, { percent = false } = {}) {
+  if (/^\s*\{/.test(raw)) return leanResult(raw);
+  const { text, notes: read, error } = straighten(raw); if (error) return { error };
   let rows = table(text);
   if (!rows.length) return { error: { what: 'There is nothing to read yet.', how: 'Copy a date column and a returns column, then paste them.' } };
   const known = platformTrades(rows); if (known) return known;
   if (isOrderList(rows[0])) return { error: ORDERS };
-  const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+  const notes = [...read], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
     const [head, ...body] = rows, commas = []; let turned = false;
@@ -268,10 +366,11 @@ export function tidy(text, { percent = false } = {}) {
     if (commas.length) notes.push(`${commas.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${commas.length === 1 ? 'uses' : 'use'} decimal commas.`);
     head.forEach((_, j) => {
       const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0);
-      if (!d.numeric || !d.dayFirst) return;
-      body.forEach((r) => { const to = d.read(r[j] ?? ''); if (to) r[j] = r[j].replace(NUMERIC_DATE, to); }); turned = true;
+      const short = d.numeric && cells.some((c) => c.match(NUMERIC_DATE)?.[4].length === 2), words = !d.numeric && /date|time|close|exit/i.test(head[j]) && cells.some((c) => /[a-z]{3}/i.test(c) && d.read(c));
+      if (!words && (!d.numeric || !(d.dayFirst || short))) return;
+      body.forEach((r) => { const to = d.read(r[j] ?? ''); if (to) r[j] = NUMERIC_DATE.test(r[j]) ? r[j].replace(NUMERIC_DATE, to) : to; });
+      turned = true; if (d.numeric) { const how = d.dayFirst ? 'Dates were read with the day first.' : d.unsure ? 'Dates like 03/04 were read with the month first.' : ''; if (how && !notes.includes(how)) notes.push(how); }
     });
-    if (turned) notes.push('Dates were read with the day first.');
     return turned || commas.length ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes } : { csv: text, notes };
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
@@ -280,7 +379,14 @@ export function tidy(text, { percent = false } = {}) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
+  if (rows[0].length === 2 && NOT_RESULTS.test(rows[0][1])) return { error: { what: `“${rows[0][1]}” does not say what was made or lost each day.`, how: 'Export the returns, the balance or the closed trades instead.' } };
   const { head, body } = clean(rows[0], rows.slice(1), percent, notes);
+  // A running total of money: each day's profit is the step from the day before.
+  if (head.length === 2 && CUM_MONEY.test(head[1]) && !/%|pct|percent/i.test(head[1]) && body.every((r) => Number.isFinite(Number(r[1])) && r[1] !== '')) {
+    const rising = [...body].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); let was = 0;
+    const each = rising.map((r) => { const x = Number(r[1]) - was; was = Number(r[1]); return [r[0], String(Number(x.toFixed(6)))]; });
+    if (rising.every((r) => first.read(r[0]))) { notes.push(`“${head[1]}” was read as a running total of money, so each day’s profit is the step from the day before.`); return { csv: ['Date,Profit', ...each.map((r) => r.join(','))].join('\n'), notes }; }
+  }
   return { csv: toCsv(head, body, notes), notes };
 }
 
@@ -290,7 +396,8 @@ const VERSION = /^((v|ver|version|variant|var|param|params|run|trial|config|sett
  * Each column becomes a strategy of its own, with the benchmark and factor columns beside it. `versions` says that the names
  * look like versions of one strategy instead (date,strategy,v1,v2); the page lets the person choose, since the text can't tell.
  */
-export function tidyColumns(text) {
+export function tidyColumns(raw) {
+  const { text, notes: read, error } = straighten(raw); if (error) return null;
   if (isTradeLog(text) || platformTrades(table(text)) || isOrderList(table(text)[0] ?? [])) return null;
   const [first = [], ...rows] = table(text);
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
@@ -306,5 +413,5 @@ export function tidyColumns(text) {
   const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
   const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));
   const names = items.map((x) => x.id);
-  return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set(notes)] };
+  return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set([...read, ...notes])] };
 }

@@ -19,6 +19,82 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### A wrong answer is explained, and the report stays
+
+- A mistyped "Stopped tuning on" date replaced the whole report with "Data problem" and help about file formats. The record is now checked without that date, and the page says why the date was not used. It says so too for numbers pasted without dates.
+- An impossible number, such as −5 versions tried, was ignored without a word. Each field now says what it needs, right underneath.
+
+### Many strategies at once: every verdict, on every screen
+
+- On a phone the ranking left out the verdict, so "pass" could mean Verified or only Promising. It now stands beside the rules.
+- A file that could not be checked was ranked as a failed strategy with a score of 0. It now has no score, is counted on its own ("1 file could not be checked"), and says to open it for the reason. The exported file matches.
+
+### Following a strategy: say why, and room for a finger
+
+- Adding results from before a record began showed "Added 0 new periods" for a moment and nothing else. The card now says when the record began and why only later results count.
+- Its buttons look like the rest of the page. On phones, the fields and buttons in the forms are at least 44px tall.
+
+### Figures that agree with each other
+
+- The challenge table's "as given" row now matches the challenge result above it; one record showed 4% and 3% for the same thing. The shares add up to 100%.
+- "Only 0.1 years of results" is now "Only 1 month". "Years needed: 0.0" and "∞" are said in words, a small year reads "-0.3%" instead of "-0%", and a record that is the same as its benchmark is told so.
+
+### Advice a person can act on
+
+- "What to do next" could say to wait "about 249 more months", and in one test 33,016. When waiting would take more than two years, it now says to test the strategy on other markets first, with the wait in years, or simply "more than 30 years". The Python client says the same.
+- A file without dates is no longer asked for the date tuning stopped, which could not be used, and a date in the advice stays on one line.
+
+### Files without dates are read too
+
+- A file with one column of results and no dates, or with row numbers beside it as pandas and Excel save them, was refused. It is checked now, as CSV, Excel or JSON, one file or many.
+- The report asks what each number covers, a trading day, a week or a month, and changes at once with the answer.
+
+### Paste numbers, just the numbers
+
+- "Paste numbers" needed a date beside every number. A plain list works now: one column from a spreadsheet, a list from Python, JSON or a Markdown table, as returns, percents, a balance or profits in money.
+- Without dates, the page asks whether each number covers a trading day, a week or a month. The report shows stand-in dates and says so beside the name, wherever the result is copied or saved.
+
+### Nightly polish: steadier and easier to read
+
+- **Fixed:** the page moved down a little while it loaded. The header and the picture's buttons now have their room from the start, so nothing moves.
+- **Fixed:** "Assumed end of tuning" was printed over the chart's own line. It moves to the top when the line runs low.
+- Labels in the report and its charts are at least 12px (they were 11px).
+- No word is left alone on a last line, and the report's id is no longer cut in two.
+
+### When the score and the verdict disagree
+
+- A strategy could be called "Underperforming" next to a score of 80, with no word on which to believe. The answer now says it: "That outweighs the score." An "Unproven" record with a high score says so too. No score or verdict changed.
+
+### See your record race luck
+
+- The chart on the answer now shows strategies with no edge, as faint lines leaving from the day tuning stopped. They move as much as yours did: 40 of them, or one for each version you tried, up to 200.
+- One sentence counts how many ended higher. They are simulated, and labelled so. The score and the verdict are unchanged.
+
+### Running totals are not mistaken for returns
+
+- **Fixed:** returns written as growth (1.004 for a gain of 0.4%) were read as a balance and got the wrong verdict. They are read as returns now.
+- **Running totals** ("cumulative_return", "total return", "cumulative_pnl") were called a data problem and blamed on tomorrow's prices. Each day's result is now worked out from them. Returns in basis points are read too.
+- **Fixed:** a file with only a drawdown or a position was judged as if it held returns. The page now asks for the returns, the balance or the trades.
+- The report says how the figures were read. Ordinary returns are left exactly as they are.
+
+### "Likely overfit" says what was found
+
+- **Fixed:** someone who had tried one version could be told "This looks like a lucky pick from many tries". That sentence now appears only when many tries were counted. Otherwise the report says what happened: it did well at first, then the edge mostly faded.
+- **Honest about its limits:** when that fall is the only evidence, the report adds that a real edge can do this too, up to about 1 in 6 times in our simulations. The rule for the verdict is unchanged. The Python client says the same.
+
+### Files are read the way your tools write them
+
+- **Python files with row numbers** (what `df.to_csv()` writes) used to stop at `"0" is not a date`. They are read now. So are two-digit years (1/4/21), short Excel dates (4-Jan-21), weekday names, times as seconds since 1970, lines above the table, totals below it, and dates that are not in the first column.
+- **Closed trades** are found under more names: "Closed Date" with "Gain/Loss ($)", "Closing time (UTC+0)" with "Net USD", `close_date` with `profit_abs`, and "Daily P&L".
+- **Fixed:** in a file of prices (Date, Open, High, Low, Close, Adj Close) the opening price was judged and the others counted as versions tried. It is now judged as buying and holding, on the adjusted close, and the report says so.
+- What a file leaves open is still asked, not guessed, and every change is listed under "How your data was read".
+
+### From the game to your own file
+
+- **"Now, what about yours?"** stands right under an example's answer, with the buttons to check a file or paste numbers. Before, the way on was at the very end of the report.
+- **Fixed:** after you checked your own file, the words about your guess ("Fooled. A was only lucky.") still stood above your own answer, and the example was still marked as chosen.
+- **Fixed:** a printed page could catch the example cards halfway between their screen and paper colours.
+
 ### Can you spot the real one?
 
 - **The examples are a guessing game.** Four charts that give nothing away, one with a real edge. Pick one: Compass checks it, says whether you were fooled, and names all four. The lucky one shows the tries it was hiding.

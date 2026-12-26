@@ -55,6 +55,10 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    5. **Promising:** the evidence report rates it promising or robust.
    6. **Unproven:** everything else.
 
+   The verdict has the last word. Only 15 of the score's points look at the benchmark (year by year), while 60
+   look at the unseen returns alone, so it can be high beside a poor verdict: of 400 seeded records with one version each, 153 of 203 "Unproven" and 20 of 31
+   "Underperforming" scored 60 or more. From 60 up, the answer says that the verdict outweighs the score.
+
 ## Determinism and records
 - **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10) and the claims. The same
   inputs always give the same id and report.
@@ -74,6 +78,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - **Honest strategies called "Likely overfit":** the fall-after-the-holdout rule does this to 7–17% of simulated
   records with a true Sharpe of 0.5 to 2 (normal daily returns, 3 and 7 years, 300 each), because a Sharpe measured
   over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
+  Measured again on 2026-12-26 (seeded, 4,000 each, last 30% unseen): 9–16% over 3 years, 4–12% over 5, 3–10% over 7 and 1–8% over 10.
+  It catches the best of 40 without an edge 66%, 51%, 30% and 10% of the time (400 each). Where it is the only ground, the report says that a real edge can do this too.
 - **Honest monthly strategies called "Data problem":** under the plain 80% limit, simulated records of 3 to 10 years
   with a true Sharpe of 2.5 were flagged as look-ahead 15% of the time (11% at Sharpe 2 with fat tails). Asking the
   share to also exceed what the record's average and swings explain brings that to 2% and 6%. Simulated records that

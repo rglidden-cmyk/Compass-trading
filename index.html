@@ -45,6 +45,8 @@
   <link rel="modulepreload" fetchpriority="low" href="/ui/trades-view.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/summary.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/motion.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/race.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/ui/bare.js" />
   <script type="module" src="/ui/verify-page.js"></script>
 </head>
 <body class="one">
@@ -67,10 +69,11 @@
               <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" hidden />
             </div>
       <div class="paste" id="pasteBox" hidden>
-              <label for="pasteText">Paste a date column and a returns column</label>
+              <label for="pasteText">Paste your returns, with their dates if you have them</label>
               <textarea id="pasteText" rows="7" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="pasteRead" placeholder="2024-01-02   0.4%&#10;2024-01-03   -0.2%&#10;2024-01-04   0.1%"></textarea>
               <p class="paste-read" id="pasteRead" role="status"></p>
               <label class="chk" hidden><input type="checkbox" id="pastePct" /> These are percents (0.5 means 0.5%)</label>
+              <label class="chk" hidden>Each number covers one <select id="pasteEvery"><option value="day">trading day</option><option value="week">week</option><option value="month">month</option></select></label>
               <div class="paste-go"><button type="button" class="btn primary" id="pasteGo" disabled>Check these numbers</button><button type="button" class="btn ghost" id="pasteClear">Clear</button></div>
             </div>
       <div class="one-more">
@@ -146,7 +149,7 @@
                 <li><strong>QuantConnect:</strong> on the backtest’s Overview tab, choose “Download Results”. Drop the JSON file. <a href="/quantconnect.html">See how it works</a>.</li>
                 <li><strong>MetaTrader 5:</strong> after a test, right-click its results and save the report as a web page or for Excel. Drop that file.</li>
                 <li><strong>Interactive Brokers:</strong> download an activity statement as CSV. Drop the whole file.</li>
-                <li><strong>Anywhere else:</strong> a column of dates and a column of returns or balances, as CSV, Excel or pasted.</li>
+                <li><strong>Anywhere else:</strong> a column of returns or balances, with dates beside it if you have them, as CSV, Excel or pasted.</li>
               </ul>
             </details>
       <details class="rules"><summary>Is my data uploaded?</summary><p>No. Checks run in your browser. Nothing is sent unless you ask for a signed certificate, and even then nothing is stored.</p></details>
