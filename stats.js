@@ -144,9 +144,10 @@ export function challengeSim(r, opt = {}) {
     medianDaysToPass: passDays.length ? passDays[passDays.length >> 1] : null, rules: { target, maxDaily, maxLoss, days, drawdown, consistency, size }, samples: B };
 }
 
-/** The same challenge at several position sizes: shows the size at which pass odds stop rising and breaches take over. */
+/** The same challenge at several position sizes: shows the size at which pass odds stop rising and breaches take over.
+ *  The same replays as challengeSim, so the row for size 1 says exactly what the main result says. */
 export function challengeSizes(r, opt = {}, sizes = [0.5, 1, 1.5, 2]) {
-  return sizes.map((size) => { const c = challengeSim(r, { ...opt, size, B: 1000 }); return c && { size, pass: c.pass, breach: c.breach }; }).filter(Boolean);
+  return sizes.map((size) => { const c = challengeSim(r, { ...opt, size }); return c && { size, pass: c.pass, breach: c.breach }; }).filter(Boolean);
 }
 
 /**

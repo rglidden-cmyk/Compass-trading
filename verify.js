@@ -393,7 +393,8 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
     if (decay && out.length === 1) out.push(DECAY_ALONE);
     return out;
   }
-  if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`];
+  if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`]; }
+  if (benchmark && Math.max(Math.abs(ci.lo), Math.abs(ci.hi)) < 1e-9) return ['Its returns are the same as the benchmark’s, so there is no lead to judge.'];
   if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
   if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
   const what = benchmark ? 'lead over the benchmark' : 'return', range = `${p1(ci.lo)} to ${p1(ci.hi)}`;

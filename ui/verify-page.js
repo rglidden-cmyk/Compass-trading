@@ -188,13 +188,13 @@ function conditionsHtml(c) {
 function yearsHtml(years, benchmark) {
   if (!(years?.length >= 2)) return '';
   const vals = years.flatMap((y) => [y.ret, y.bench]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), H = 84, span = hi - lo || 1;
-  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(0)}%`, vs = benchmark ? 'the benchmark' : 'zero';
+  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => { const t = (v * 100).toFixed(Math.abs(v) < 0.01 ? 1 : 0); return Number(t) ? `${v > 0 ? '+' : ''}${t}%` : '0%'; }, vs = benchmark ? 'the benchmark' : 'zero';
   const done = years.filter((y) => y.complete), won = done.filter((y) => y.ret > y.bench).length, part = years.length - done.length;
   return `<div class="yrs"><h3>Year by year</h3><ol style="--h:${H}px">${years.map((y) => {
     const up = y.ret >= 0, h = Math.max(1, Math.abs(px(y.ret))), end = up ? zero - h : zero + h, bm = zero - px(y.bench);
     // The figure sits past the bar's end; when the benchmark line would cross it there, it moves past the line too.
     const near = benchmark && (up ? bm > end - 21 && bm < end : bm < end + 21 && bm > end), at = near ? bm : end;
-    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${y.ret > y.bench ? 'ahead' : 'behind'}.</span>
+    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${Math.abs(y.ret - y.bench) < 1e-9 ? 'level' : y.ret > y.bench ? 'ahead' : 'behind'}.</span>
       <span class="y-plot" aria-hidden="true"><i class="y-bar" style="top:${(up ? zero - h : zero).toFixed(1)}px;height:${h.toFixed(1)}px"></i><i class="y-zero" style="top:${zero.toFixed(1)}px"></i>${benchmark ? `<i class="y-bm" style="top:${bm.toFixed(1)}px"></i>` : ''}<b style="top:${(up ? at - 18 : at + 3).toFixed(1)}px">${s(y.ret)}</b></span>
       <span class="y-yr" aria-hidden="true">${esc(y.year)}${y.complete ? '' : '*'}</span></li>`; }).join('')}</ol>
     <p class="muted small-note">${done.length ? `Ahead of ${vs} in <strong>${won} of ${done.length}</strong> complete years. ` : ''}Blue years were ahead, grey years were not.${benchmark ? ' The line across each year is the benchmark.' : ''}${part ? ' * Part of a year: not counted.' : ''}</p></div>`;
@@ -209,11 +209,13 @@ function costRoomHtml(c) {
 }
 function challengeHtml(c, sizes) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
-  const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${p(v)}"></i>` : '');
+  // The four shares are parts of one whole, so the last is what the rounded others leave.
+  const rest = `${Math.max(0, 100 - [c.pass, c.breach, c.inconsistent || 0].reduce((t, x) => t + Math.round(x * 100), 0))}%`;
+  const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${k === 'time' ? rest : p(v)}"></i>` : '');
   return `<div class="challenge"><h3>Prop-firm challenge, replayed from these returns</h3>
     <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
-    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
-    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div>
+    <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${rest}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
+    <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${rest}</strong></span></div>
     ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
 }
 function bestSize(sizes) {
@@ -303,7 +305,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       ${s.minTrackYears != null ? `<tr><td>Track record needed to be 95% sure the edge is above zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? `${num(s.minTrackYears, 1)} yrs` : 'never (no edge)'}</td></tr>` : ''}
-      <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${Number.isFinite(s.minBacktestYears) ? num(s.minBacktestYears, 1) : '∞'}</td></tr>
+      <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${!Number.isFinite(s.minBacktestYears) ? 'no edge' : s.minBacktestYears < 0.05 ? 'no minimum' : num(s.minBacktestYears, 1)}</td></tr>
       ${s.realityCheckP != null ? `<tr><td>Reality Check p (best of the versions)</td><td class="n">${num(s.realityCheckP, 3)}</td></tr>` : ''}
       ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}
       ${rep.evidence?.meta?.periodsPerYear === 365 ? '<tr><td>Days counted as a year (weekends are in this record)</td><td class="n">365</td></tr>' : ''}

@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Figures that agree with each other
+
+- The challenge table's "as given" row now matches the challenge result above it; one record showed 4% and 3% for the same thing. The shares add up to 100%.
+- "Only 0.1 years of results" is now "Only 1 month". "Years needed: 0.0" and "∞" are said in words, a small year reads "-0.3%" instead of "-0%", and a record that is the same as its benchmark is told so.
+
 ### Advice a person can act on
 
 - "What to do next" could say to wait "about 249 more months", and in one test 33,016. When waiting would take more than two years, it now says to test the strategy on other markets first, with the wait in years, or simply "more than 30 years". The Python client says the same.

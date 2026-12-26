@@ -174,7 +174,8 @@ test('challenge rules: trailing limits breach at least as often; consistency onl
   assert.ok(tr.breach >= st.breach);
   assert.ok(co.pass <= st.pass && co.inconsistent > 0);
   assert.ok(Math.abs(co.pass + co.breach + co.inconsistent + co.timeout - 1) < 1e-9);
-  const z = challengeSizes(r);
+  const z = challengeSizes(r), whole = challengeSim(r), given = z.find((x) => x.size === 1);
+  assert.deepEqual([given.pass, given.breach], [whole.pass, whole.breach], 'the size as given says what the main result says');
   assert.ok(z[0].breach <= z.at(-1).breach && z[0].pass <= z.at(-1).pass);
 });
 
@@ -416,7 +417,9 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   const base = { key: 'promising', benchmark: true, declared: true, trials: 1, dsr: 0.9499, score: 80, years: 3, excess: 0.1, ci: { lo: 0.02, hi: 0.2 }, share: 0.6999 };
   const near = whyText(base).join(' ');
   assert.match(near, /scores 94% on the luck check, counting 1 version tried\. It needs 95%/); assert.match(near, /only 69% of full calendar years\. It needs 70%/);
-  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 0\.9 years/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 11 months of results/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 0.1 })[0], /^Only 1 month of/); assert.match(whyText({ ...base, key: 'unproven', years: 0.05 })[0], /^Less than a month of/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 3, benchmark: true, excess: 0, ci: { lo: 0, hi: 0 } })[0], /same as the benchmark/);
   // Whatever keeps a sound result from "Verified" is named.
   const sound = { ...base, dsr: 0.99, share: 0.9 };
   assert.match(whyText({ ...sound, declared: false }).at(-1), /needs that date/); assert.match(whyText({ ...sound, pbo: 0.35 }).at(-1), /needs under 30%/); assert.match(whyText({ ...sound, score: 66 }).at(-1), /needs 70\.$/);

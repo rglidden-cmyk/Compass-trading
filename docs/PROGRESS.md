@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (12:25 hourly run): reading every line of the report
+
+- **How:** 13 unusual but valid records (a rare trader, a flat one, 40 years, a few months, one that is its own benchmark…) checked on the page, every fold opened, and the whole text searched and read.
+- **Why did one report say 4% and 3% for the same challenge?** The table of position sizes replayed 1,000 times to save time and the headline 2,000. They share a seed, so with equal counts the two are the same replays and can't disagree. The extra replays take a few milliseconds.
+- **Why "0.1 years"?** Every length was in years because the limit is. Short records are the ones that see the sentence, so it counts months.
+- **Not changed:** verdicts, scores, limits. The Python client says the same words.
+- **Comparable products:** prop-firm challenge simulators usually show one pass rate for one size; where they show several, one run feeds all of them.
+
 ## 2026-12-26 (11:25 hourly run): "wait about 249 more months"
 
 - **How it was found:** in the photo of last hour's report. In 300 made-up records, 63 were told to wait; 28 of those for more than two years, 19 for more than five, the longest 33,016 months.
