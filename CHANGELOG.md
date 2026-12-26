@@ -12,6 +12,13 @@ Notable changes, newest first.
 - **Fixed:** missing days were not looked for in such records, so deleted losing days went unnoticed. Every missing day now counts.
 - **Fixed:** in a list of crypto trades, weekends without a trade count as flat days, as weekdays already did.
 
+### Can you spot the real one?
+
+- **The examples are a guessing game.** Four charts that give nothing away, one with a real edge. Pick one: Compass checks it, says whether you were fooled, and names all four. The lucky one shows the tries it was hiding.
+- **The charts are drawn from the returns that are checked.** Some were sketches before.
+- **"What it checks" is a set of tiles**, with luck, the question the page asks, as the large one.
+- **One last button beside the questions**, "Check my backtest", opens the file window.
+
 ### The sea in full 3D
 
 - **The picture beside the headline is now real 3D**: smooth water with light, shadows, hollows and distance, drawn on the graphics chip. The lantern lights the waves it passes and sparks rise from the lucky line.
