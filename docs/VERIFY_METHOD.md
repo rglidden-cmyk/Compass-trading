@@ -4,7 +4,7 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 
 ## Inputs
 - **Returns:** periodic returns (daily, weekly or monthly), as decimals, a % column, or an equity curve.
-- **Optional benchmark column:** cash (0%) is used if it's missing.
+- **Optional benchmark column:** cash (0%) is used if it's missing. In a file with `returns` and `strategy`, `returns` is read as the market and used.
 - **Optional variant columns:** the other versions tried.
 - **Claims:** versions tried (`trials`), holdout start (the first date not used for tuning), turnover per year,
   and live or forward-tracked yes/no.

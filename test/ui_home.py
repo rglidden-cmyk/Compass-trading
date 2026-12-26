@@ -152,6 +152,11 @@ with sync_playwright() as p:
     wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
     assert g.evaluate(seen) == right, f"the price must not be judged: {g.evaluate(seen)} {right}"
     assert "“returns” was judged. “close” is a working column and was not used." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    # A tutorial's layout: "returns" is what the market did, so the strategy beside it is judged, and the page says so.
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,returns,strategy\n" + "\n".join(f"{d},{(k % 7 - 3) / 400:.6f},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert "“strategy” was judged. “returns” was read as the market’s own returns, so it is the benchmark." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
     b.close()
 
 # "What it checks" can be tried: a tile picks a check, the slider changes the answer, and the keyboard does both.

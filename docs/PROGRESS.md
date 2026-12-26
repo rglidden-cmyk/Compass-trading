@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (which column is the strategy)
+
+- `marketColumn()` in `validate.js` (`market()` in the Python client): bare "returns" beside a column called strategy are the market's own.
+  They become the benchmark, or are left out when one is named. Without a column called strategy nothing is guessed.
+- **Not covered:** "buy_and_hold" or "bh_ret" still count as a version; the names are too often strategies.
+
 ## 2026-12-26 (sliders under "What it checks", asked for by the owner)
 
 - `ui/try-checks.js`: `demo(id, position)` is pure and calls `deflatedSharpe`, `dataFlags`, `costRoom` and `longestLosing`, so the page cannot

@@ -349,6 +349,39 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
 
+test('bare returns beside a strategy column are the market, not the strategy, and the Python client agrees', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { publicSummary, verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  // columns => judged, benchmark, versions, not used
+  const cases = [
+    ['returns,strategy', 'strategy', 'returns', '', ''], ['strategy,returns', 'strategy', 'returns', '', ''], ['close,Returns,position,Strategy', 'Strategy', 'Returns', '', 'close,position'],
+    ['log_returns,strategy_returns', 'strategy_returns', 'log_returns', '', ''], ['returns,strategy,benchmark', 'strategy', 'benchmark', '', 'returns'], ['returns,strategy,v1', 'strategy', 'returns', 'v1', ''],
+    ['market_returns,strategy_returns', 'strategy_returns', 'market_returns', '', ''], ['ret,SPY_return', 'ret', 'SPY_return', '', ''],
+    // Left alone: no column says it is the strategy, or the name only starts like a market's.
+    ['returns,version_2', 'returns', null, 'version_2', ''], ['strategy,v1', 'strategy', null, 'v1', ''], ['market_neutral,v1', 'market_neutral', null, 'v1', ''], ['spy_momentum,v1', 'spy_momentum', null, 'v1', ''],
+  ];
+  const d = weekdays(300), dir = mkdtempSync(join(tmpdir(), 'cols-'));
+  const files = cases.map(([names], i) => {
+    const cols = Object.fromEntries(names.split(',').map((n, k) => [n, series(300, 3 + k, 0.0005, 0.01).map((x, j) => (n === 'close' ? 100 + j / 10 : x))]));
+    const text = csv(d, cols), file = join(dir, `${i}.csv`); writeFileSync(file, text); return { text, file, cols };
+  });
+  cases.forEach(([names, judged, bench, versions, unused], i) => {
+    for (const text of [files[i].text, tidy(files[i].text).csv]) {
+      const p = parseReturnsCsv(text);
+      assert.deepEqual([p.strategy.name, p.benchmark?.name ?? null, p.variants.map((v) => v.name).join(), p.ignored.join()], [judged, bench, versions, unused], names);
+      assert.deepEqual(p.strategy.r, files[i].cols[judged], names);
+    }
+  });
+  assert.equal(tidyColumns(files[0].text), null); // one strategy, so there is nothing to choose between
+  for (const { csv: one } of tidyColumns(files[5].text).items) assert.match(parseReturnsCsv(one).benchmark.name, /returns/); // each strategy keeps the market beside it
+  assert.equal(verify({ csv: files[0].text }).market, 'returns');
+  assert.match(formatReport(evidenceReport(parseReturnsCsv(files[0].text))), /"returns" was read as the market's own returns/);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor f in sys.argv[1:]:\n    n,s,b,v,_=read(f)\n    out.append([n,None if b is None else b.name,"" if v is None else ",".join(v.columns)])\nprint(json.dumps(out))', ...files.map((f) => f.file)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c.slice(1, 4))); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
 test('working columns are neither judged nor counted as versions tried, and the Python client agrees', async () => {
   const { helperColumns } = await import('../validate.js'), { tidy, tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
   const cases = [

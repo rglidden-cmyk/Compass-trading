@@ -9,7 +9,8 @@ import { normInv } from './stats.js';
 import { dailyReturns, everyDay } from './trades.js';
 
 export const MAX_ROWS = 20000;
-const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)\b/i;
+// \b does not end a word at an underscore, so "market_returns" needs its own branch. "market_neutral" stays a strategy.
+const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)(\b|_((log|daily|adj)_)?(rets?|returns?|close|price|equity|nav|value)(\b|_))/i;
 /** Fama-French / Carhart factor columns (e.g. pasted from Ken French's data library), matched by name. */
 const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$/i;
 /** What a column holds, going by its name: 'benchmark', 'factor' or 'strategy'. */
@@ -18,14 +19,22 @@ export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.
 const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
 const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
+const plainName = (n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim();
+/** A tutorial's layout, date,returns,strategy: the strategy has its own column, so bare "returns" are what the market did. */
+const OWN_RE = /^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$/, MARKET_RE = /^((asset|stock|underlying|log|daily|simple) )*(rets?|returns?)$/;
+/** The place of the column that holds the traded market's own returns, or -1. It is the benchmark when none is named. */
+export function marketColumn(names) {
+  const plain = names.map(plainName);
+  return plain.some((n) => OWN_RE.test(n)) ? plain.findIndex((n) => MARKET_RE.test(n)) : -1;
+}
 /**
  * Which columns only support the others and must not be judged, or counted as versions tried: a price, a position, a drawdown.
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
  */
 export function helperColumns(names) {
-  const plain = names.map((n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
+  const plain = names.map(plainName), market = names.some((n) => BENCH_RE.test(n)) ? marketColumn(names) : -1;
   const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n) => HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const helper = plain.map((n, i) => i === market || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
   const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }
@@ -63,7 +72,7 @@ function toReturns(kind, values) {
 
 /**
  * Parse CSV text: first column dates, a header row, then numeric columns. The strategy is the first numeric column
- * not named like a benchmark or a working column (helperColumns; those are left out and listed in `ignored`); a column named benchmark / spy / market / index is the benchmark; any other numeric
+ * not named like a benchmark or a working column (helperColumns; those are left out and listed in `ignored`); a column named benchmark / spy / market / index is the benchmark, or else bare "returns" beside a "strategy" (marketColumn); any other numeric
  * columns are variants you also tried (they feed the Reality Check and the trial count). Comma, semicolon or tab.
  */
 /** Split one CSV line, honouring double quotes (so "1,234.50" stays one field). */
@@ -219,7 +228,8 @@ export function parseReturnsCsv(text, opt = {}) {
   const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
-  const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
+  const named = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)), market = named ? null : numeric[marketColumn(numeric.map((c) => c.name))] ?? null;
+  const bench = named || market;
   const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
   if (!others.length) throw new Error('Only a benchmark column was found; add your strategy returns.');
   // Dates without a figure for the strategy or its benchmark are left out. Blanks before the first or after the last figure
@@ -253,7 +263,7 @@ export function parseReturnsCsv(text, opt = {}) {
   const tail = (x) => x.slice(x.length - n);
   return {
     dates: tail(dates), strategy: { ...strat, r: tail(strat.r) }, benchmark: b && { ...b, r: tail(b.r) },
-    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim, blanks, ignored,
+    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim, blanks, ignored, market: market?.name ?? null,
   };
 }
 
@@ -408,6 +418,7 @@ export function evidenceReport(parsed, opt = {}) {
   if (trialsIn < 1 + variants.length) warnings.push(`You listed ${variants.length} variant column(s), so trials is at least ${1 + variants.length}.`);
   if (trialsIn === 1 && !variants.length) warnings.push('Trials is 1: the Deflated Sharpe assumes this was the only version you ever tried. If you tried others, enter how many.');
   if (parsed.ignored?.length) warnings.push(`Judged "${strategy.name}". Not used: ${parsed.ignored.map((x) => `"${x}"`).join(', ')} (working columns, not strategies).`);
+  if (parsed.market) warnings.push(`Judged "${strategy.name}". "${parsed.market}" was read as the market's own returns and used as the benchmark.`);
   if (!benchmark) warnings.push('No benchmark column, so excess return is measured against cash (0%). Add a "benchmark" column (e.g. SPY daily returns) for a fair comparison.');
 
   // Curves have one more point than returns; point i+1 is the value after dates[i].

@@ -6,7 +6,7 @@ import argparse, json, math, re, sys
 import pandas as pd
 from .core import verify
 
-BENCH = re.compile(r"^(bench(mark)?|spy|market|index|bm)\b", re.I) # as in validate.js
+BENCH = re.compile(r"^(bench(mark)?|spy|market|index|bm)(\b|_((log|daily|adj)_)?(rets?|returns?|close|price|equity|nav|value)(\b|_))", re.I) # as in validate.js
 FACTOR = re.compile(r"^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$", re.I)
 
 _PRICE = re.compile(r"^((adj(usted)?\.? )?close|price)$")
@@ -15,12 +15,27 @@ _BAR = re.compile(r"^(open|high|low|last)$")
 _WORTH = re.compile(r"^((account|portfolio) )?(equity|balance|nav|value)( curve)?$")
 
 
+_OWN = re.compile(r"^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$")
+_MARKET = re.compile(r"^((asset|stock|underlying|log|daily|simple) )*(rets?|returns?)$")
+
+
+def _plain(n):
+    return re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(n).lower())).strip()
+
+
+def market(names):
+    """Bare "returns" beside a "strategy" column are the market's own (marketColumn in validate.js); None if there are none."""
+    if not any(_OWN.match(_plain(n)) for n in names): return None
+    return next((n for n in names if _MARKET.match(_plain(n))), None)
+
+
 def helpers(names):
     """Columns that only support the others, by the same rule as helperColumns in validate.js."""
-    plain = [re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(n).lower())).strip() for n in names]
+    plain = [_plain(n) for n in names]
+    own = market(names) if any(BENCH.match(str(n)) for n in names) else None
     priced = any(_PRICE.match(n) for n in plain)
     returns = any(not _HELPER.match(n) and not BENCH.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
-    found = [n for n, p in zip(names, plain) if _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
+    found = [n for n, p in zip(names, plain) if (own is not None and n == own) or _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
     left = [n for n in names if n not in found and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 
@@ -59,6 +74,8 @@ def read(path):
             df[c] = num
     cols = [c for c in df.columns if df[c].notna().any() and not FACTOR.match(str(c))]
     bench = next((c for c in cols if BENCH.match(str(c))), None)
+    if bench is None and (bench := market(cols)) is not None:
+        print(f'"{bench}" was read as the market\'s own returns and used as the benchmark.', file=sys.stderr)
     others = [c for c in cols if c != bench]
     if not others: raise ValueError("Only a benchmark column was found; add your strategy returns.")
     kinds = {c: _kind(df[c]) for c in cols}

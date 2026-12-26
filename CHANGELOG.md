@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The strategy is judged, not the market
+
+- **Fixed:** in a file with the columns `date,returns,strategy`, the layout many Python tutorials end with, the market's returns were judged
+  and the strategy counted as a second version. The strategy is judged now, against those returns, and the report says so. **Check such a
+  file again: its earlier verdict was about the wrong column.**
+- **Fixed:** `market_returns`, `benchmark_returns` or `spy_return`, written with an underscore, is the benchmark, no longer another version.
+
 ### Try the checks yourself
 
 - **New:** "What it checks" can be tried. Pick luck, mistakes, costs or bad runs, move one slider and see what Compass says. The answers come
