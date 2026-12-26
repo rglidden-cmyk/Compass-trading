@@ -11,6 +11,17 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Absent days:** no holidays there, so the weekly rule applies (over 1% missing is a data problem).
 - **Records already tracked** keep the days a year they were registered with.
 
+## 2026-12-26 (the sea in full 3D, asked for by the owner)
+
+- The owner said yes on 26 December to putting pull request 119 live once every test passes.
+- New `ui/sea.js` paints the shape that `ui/fan.js` works out, with WebGL 2 and no library. One smooth surface goes through every point of all 40 strategies. Shadows are found by walking from each spot towards the light.
+- `ui/fan.js` keeps its plain drawing for browsers without a real chip and for when the chip's drawing fails. That second case showed an empty space at first: a canvas keeps its first kind, so a fresh one is put in its place.
+- Not measured on a real graphics chip: this machine only imitates one (4 to 12 pictures a second at full sharpness), and such machines get the plain drawing.
+
+## 2026-12-26 (honest about what was assumed, hourly run)
+
+- Looked at the new design where the tests had not: sideways phones, 900 and 2,560 px windows, a real visitor's file with no date, a short file and an unreadable one. The worst find: without a date Compass assumes the last 30% was unseen, but the new line said "Tuning stopped". Fixed, with a test. The sideways phone, the squashed error heading and the small buttons under the main question are fixed too.
+
 ## 2026-12-26 (00:16 hourly run): the right column
 
 - **Why was a price judged as a strategy?** The first number column was always the strategy. `helperColumns()` in `validate.js`
@@ -19,6 +30,28 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   nothing else is left, nothing is left out.
 - **Left:** `date,returns,strategy`, where "returns" is the market's: the first one is still judged. Seven-day (crypto) records
   are annualised with 252 days, which makes their Sharpe about 17% too low. Running totals alone end in "Data problem".
+
+## 2026-12-25 (a sea slower devices can keep up with, hourly run)
+
+- Measured in a browser slowed 4 to 6 times, with other tests running beside it: 5 to 6 pictures a second on a phone screen and 3 on a laptop. Why: every patch of water was filled and outlined on its own, over 4,000 pieces a picture. Neighbours of one colour are now painted as one piece, and the picture softens when it falls behind: 17 to 20 and 16 pictures a second. Not yet tried on a real phone.
+
+## 2026-12-25 (the sea is the whole scene)
+
+- The owner asked for more wow. The picture stood beside the headline like an illustration; it now spans the screen and answers the visitor (touch, pointer, scroll). No new section, text or library. On large screens it is drawn at 1.5 dots a pixel so it keeps up its 30 pictures a second.
+
+## 2026-12-25 (the answer shows its own line)
+
+- The answer panel had an empty right side and said nothing about when a strategy failed. Its own growth now runs along the foot, split at the date tuning stopped. It comes from the checked returns, never from made-up ones, and is left out when there are none.
+- This makes the closed report about 120px longer, so the limits in `test/ui_home.py` were raised by that much.
+
+## 2026-12-25 (one look everywhere, hourly run)
+
+- The front page changed its colours, but the smaller pages and the picture shown with a shared link still had the black look. All now match, and `test/one-look.test.js` keeps them together.
+
+## 2026-12-25 (a bolder look)
+
+- The owner said the page looked horrible. Looking again: thin grey lines on flat black, small type in the report, and the verdict, the moment that matters, was one of the smallest things on it.
+- Changed the colours, put the tool beside a much larger scene, made the verdict a panel in its own colour and drew the four checks. Still one page with three parts. The page may now be 2,200 px tall on wide screens and 2,700 on phones (was 2,050 and 2,600), and a closed report 1,900 (2,060 on tablets) and 2,800 on phones, 2,900 on the smallest (was 1,760 and 2,460), to make room for larger words.
 
 ## 2026-12-25 (23:16 hourly run): losing trades went missing
 
