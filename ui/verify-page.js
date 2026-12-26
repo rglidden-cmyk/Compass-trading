@@ -13,7 +13,7 @@ import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
 import { scrub, touchFirst, reduced, longDay, plainDays } from './fmt.js';
-import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
+import { concentrationHtml, drawdownHtml, triesHtml, unitOf } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
 import { markdown, shareText } from './summary.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
@@ -314,10 +314,10 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>
       ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
-  ${foldButton('more', 'Market, best days, falls and costs')}
+  ${foldButton('more', `Market, best ${unitOf(m.frequency)}s, falls and costs`)}
   <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
-  ${s.concentration ? concentrationHtml(s.concentration, 'Every record looks worse without its best days, so this does not change the score.') : ''}
+  ${s.concentration ? concentrationHtml(s.concentration, ', so this does not change the score', m.frequency) : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>

@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (21:25 hourly run): a month is not a day
+
+- **How:** read a whole report for a monthly and a weekly record, and listed each sentence that spoke of days.
+- **Why the false alarm?** The limit of 68% gains was set for daily results. The stronger check beside it already allowed for months; the warning did not. It now asks whether the average and the swings explain the share, within 4 points.
+- **What it costs:** 1,500 simulated monthly records of 120 months each. False alarms fall from 83% to 6% at a Sharpe of 2, and from 39% to 5% at 1.5. With 40% of losses turned into gains, 78% are caught instead of 92%; with 25%, 31% instead of 44%. Limits of 2, 3 and 5 points were tried too; 4 kept false alarms near 5%.
+- **Left:** weekly records keep the daily limit (6% false alarms at a Sharpe of 2).
+- **Comparable products:** from general knowledge, not looked up this hour: fund databases such as Morningstar list the share of positive months as an ordinary figure.
+
 ## 2026-12-26 (20:25 hourly run): dates without a day
 
 - **How:** ran 35 made-up files through the reader and read what a person would see for each.

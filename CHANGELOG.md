@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Monthly records are judged, and described, as monthly
+
+- Fixed a false alarm: a good monthly record was told that its share of gains is “unusually high”. A strategy with a yearly Sharpe of 2 gains on about 55% of days but in 72% of months, and one limit was used for both. In simulations the warning now appears for about 6% of such records, down from 83%. It also catches somewhat fewer records with losses turned into gains: 78% instead of 92% when 40% of the losses were changed.
+- The report and the saved summary speak of months or weeks when that is what the record holds. The Python client matches.
+
 ### More ways to write a date
 
 - Dates that give only the month are read: 2015-01, 01/2015, Jan 2015, Jan-15 and similar. Each result is put at the month's end, and the report says so.

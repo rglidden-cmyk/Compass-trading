@@ -26,7 +26,7 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
      benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
      the file (more than 1% of weeks or months; in daily data, see below).
-   - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
+   - **Warnings:** Sharpe over 2.5; more than 68% winning periods (for monthly records, only when the average and swings do not explain it); return autocorrelation over 0.4; calendar gaps of
      more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.

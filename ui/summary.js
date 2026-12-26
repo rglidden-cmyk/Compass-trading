@@ -1,5 +1,6 @@
 // A report in words, to take away: a few lines to paste into a message, or the whole report as Markdown.
 import { num, pct, longDay, plainDays } from './fmt.js';
+import { unitOf } from './robust.js';
 import { tradesMarkdown } from './trades-view.js';
 
 const versions = (n) => `${n.toLocaleString('en-US')} version${n === 1 ? '' : 's'}`;
@@ -23,7 +24,7 @@ export function markdown(rep) {
     '## Why', ...rep.reasons.map((x) => `- ${plainDays(x)}`), '', ...(rep.flags.length ? ['## Warnings', ...rep.flags.map((f) => `- ${f.level === 'critical' ? 'Problem' : 'Check'}: ${plainDays(f.text)}`), ''] : []),
     '## Key numbers', `- Sharpe (return for the risk taken), before and after tuning stopped: ${num(s.inSampleSharpe)}, ${num(s.oosSharpe)}`, `- Luck check (Deflated Sharpe): ${pct(s.dsr, 0)}, needs 95%`, ...(s.pbo == null ? [] : [`- Chance the best version was overfitted (PBO): ${pct(s.pbo, 0)}`]), `- Worst fall from a high: ${pct(s.fullMaxDrawdown)}`,
     ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
-    ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active}${s.concentration.even == null ? '' : ` (evenly spread returns: about ${s.concentration.even})`}`] : []),
+    ...(s.concentration?.toErase != null ? [`- Without its best ${s.concentration.toErase} ${unitOf(m.frequency)}s of ${s.concentration.active}, the whole gain is gone${s.concentration.even == null ? '' : ` (evenly spread returns: about ${s.concentration.even})`}`] : []),
     ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
     ...(s.trades ? [...tradesMarkdown(s.trades), ''] : []),
     '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${plainDays(x.text)}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');

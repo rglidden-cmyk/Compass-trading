@@ -244,21 +244,23 @@ export function dataFlags(dates, r, opts = {}) {
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.` });
   else if (s > 2.5) flags.push({ id: 'sharpe-high', level: 'warning', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is unusually high. Before trusting it, make sure no price was used before it was known.` });
   // 3. Too-good hit rate: almost never losing is a classic sign of peeking at the answer.
-  // A good month-by-month record can win over 80% of months honestly, so there the share also has to be higher than its
+  // A month adds up many days, so a good record honestly wins far more months than days: a yearly Sharpe of 2 wins about
+  // 55% of days but 72% of months, and over 80% happens. For monthly records the share also has to be higher than its
   // own average and swings explain (peeking turns losses into gains, which lifts the share above that), or above 90%.
   const active = r.filter((x) => x !== 0);
   if (active.length >= 50) {
-    const win = active.filter((x) => x > 0).length / active.length;
+    const win = active.filter((x) => x > 0).length / active.length, unit = { daily: 'days', weekly: 'weeks', monthly: 'months' }[per?.name] ?? 'periods';
     // 3b. "Picking up pennies": many small wins, rare large losses (martingale, grid, averaging down, short options).
     // A high win rate with strongly negative skew is a tail-risk profile, not look-ahead: say that instead.
     const g = active.filter((x) => x > 0), l = active.filter((x) => x < 0);
     const am = mean(active), asd = sd(active);
     const skew = asd > 0 ? active.reduce((a, x) => a + ((x - am) / asd) ** 3, 0) / active.length : 0;
     const ratio = g.length && l.length ? -mean(l) / mean(g) : 0, worst = l.length ? -Math.min(...l) : 0;
+    const explained = (by) => per?.name === 'monthly' && win <= 0.9 && asd > 0 && win - normCdf(am / asd) <= by;
     if (win > 0.6 && skew < -1 && ratio > 2.5) {
       flags.push({ id: 'pennies', level: 'warning', text: `${Math.round(win * 100)}% of periods are gains, but the average loss is ${ratio.toFixed(1)} times the average gain. Small steady wins until one large loss is the pattern of martingale, grid and option-selling systems. The worst single period lost ${(worst * 100).toFixed(1)}%. The Sharpe hides this risk, so plan for the worst loss, not the usual swings.` });
-    } else if (win > 0.8 && (per?.name !== 'monthly' || win > 0.9 || !(asd > 0) || win - normCdf(am / asd) > 0.05)) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of the periods that moved are gains. Real strategies rarely pass 65%. It probably uses prices before they were known, or the prices are wrong.` });
-    else if (win > 0.68) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of the periods that moved are gains, which is unusually high.` });
+    } else if (win > 0.8 && !explained(0.05)) flags.push({ id: 'win-rate', level: 'critical', text: `${Math.round(win * 100)}% of the ${unit} that moved are gains. ${per?.name === 'monthly' ? 'That is more than its average and its swings explain.' : 'Real strategies rarely pass 65%.'} It probably uses prices before they were known, or the prices are wrong.` });
+    else if (win > 0.68 && !explained(0.04)) flags.push({ id: 'win-rate-high', level: 'warning', text: `${Math.round(win * 100)}% of the ${unit} that moved are gains, which is unusually high.` });
   }
   // 4. Smoothed returns: strong positive autocorrelation suggests stale marks or smoothing, which flatters Sharpe.
   if (r.length >= 60) {
@@ -449,7 +451,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
   if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
-  if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s daily returns, so it is compared with something fair.');
+  if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s returns, so it is compared with something fair.');
   if (turnover == null && !perTrade) add('turnover', 'Enter the turnover per year, to see what trading costs would take.');
   if (open && key !== 'under' && !live) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
   return out;

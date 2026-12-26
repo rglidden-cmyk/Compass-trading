@@ -442,8 +442,8 @@ with sync_playwright() as p:
     q.fill("#pasteText", "My algo\tSPY\n" + "\n".join(two)); q.wait_for_function("() => /90 (daily|monthly) returns/.test(document.querySelector('#pasteRead').textContent)"); assert "“My algo” was read as the strategy, compared with “SPY”." in q.inner_text("#pasteRead")
     q.click("#pasteGo"); q.wait_for_function("() => /compared with “SPY”/.test(document.querySelector('#result1').textContent)"); assert q.evaluate(SIDE)
     # A date that gives only the month, as most monthly records do.
-    q.set_input_files("#file1", [{"name": "months.csv", "mimeType": "text/csv", "buffer": ("Month,Return\n" + "\n".join(f"{2015 + i // 12}-{i % 12 + 1:02d},{((i * 37) % 41 - 19) / 1000}" for i in range(90))).encode()}])
-    q.wait_for_function("() => /31 Jan 2015 to 30 Jun 2022/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "The dates give only the month" in q.inner_text("#result1")
+    q.set_input_files("#file1", [{"name": "months.csv", "mimeType": "text/csv", "buffer": ("Month,Return\n" + "\n".join(f"{2015 + i // 12}-{i % 12 + 1:02d},{((i * 37) % 41 - 19) / 1000}" for i in range(130))).encode()}])
+    q.wait_for_function("() => /31 Jan 2015 to 31 Oct 2025/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.text_content("#result1"); assert "The dates give only the month" in t and "Without its best months" in t and "best days" not in t and "daily returns" not in t.split("What Compass reads")[0], "a monthly record is spoken of in months"
     # Monthly returns as fact sheets print them: a row for each year. Among several files too, where a month is not a strategy.
     mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     sheet = {"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year," + ",".join(mon) + ",YTD\n" + "\n".join(f"{y}," + ",".join("" if y == 2023 and m > 7 else f"{(y * 7 + m * 13) % 90 / 10 - 3.15:.2f}" for m in range(12)) + ",5" for y in range(2023, 2011, -1))).encode()}

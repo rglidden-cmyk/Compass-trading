@@ -340,6 +340,12 @@ test('a good monthly record may win most months; one that wins more than its ret
   // 85% of months up, with an average that explains it (evenly spread around it).
   const honest = months.map((_, i) => 0.01 * (1.05 + Math.sqrt(2) * erfInv(2 * ((i * 37) % 60 + 0.5) / 60 - 1)));
   assert.equal(win(honest), undefined);
+  // An ordinary good month-by-month record (75% of months up, as its average and swings give) is not called suspicious.
+  const good = months.map((_, i) => 0.03 * (0.6745 + Math.sqrt(2) * erfInv(2 * ((i * 37) % 60 + 0.5) / 60 - 1))), high = (d, r) => dataFlags(d, r).find((f) => f.id === 'win-rate-high');
+  assert.equal(high(months, good), undefined);
+  const weeks = months.map((_, i) => new Date(Date.UTC(2015, 0, 2 + 7 * i)).toISOString().slice(0, 10)); assert.match(high(weeks, good).text, /^75% of the weeks that moved are gains/);
+  // The same share of gains from an average too small to give it still is.
+  const lifted = months.map((_, i) => (i % 4 ? 0.01 : -0.024)); assert.match(high(months, lifted).text, /^75% of the months that moved are gains/);
   // Peeking: most losses turned into gains, so the average stays too small for the share of gains.
   const peeked = raw.map((x, i) => (i % 4 ? Math.abs((x - m) / s) : (x - m) / s) * 0.02);
   assert.equal(win(peeked), 'critical');

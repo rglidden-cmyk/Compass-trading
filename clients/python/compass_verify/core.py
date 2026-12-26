@@ -264,11 +264,13 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
         asd = active.std(ddof=1)
         skew = float((((active - active.mean()) / asd) ** 3).mean()) if asd > 0 else 0.0
         ratio = -l.mean() / g.mean() if len(g) and len(l) else 0.0
+        unit = "days" if daily else "weeks" if ppy == 52 else "months"
+        # A month adds up many days, so honest records win far more months: there the share must also beat what their average and swings explain.
+        explained = lambda by: ppy == 12 and win <= 0.9 and asd > 0 and win - _norm_cdf(active.mean() / asd) <= by
         if win > 0.6 and skew < -1 and ratio > 2.5:
             add("pennies", "warning", f"{_js_round(win * 100)}% of periods are gains, but the average loss is {ratio:.1f} times the average gain. Small steady wins until one large loss is the pattern of martingale, grid and option-selling systems. The worst single period lost {-l.min():.1%}. The Sharpe hides this risk, so plan for the worst loss, not the usual swings.")
-        # Monthly records can honestly win over 80% of months: there it must also beat what their average and swings explain.
-        elif win > 0.8 and (ppy != 12 or win > 0.9 or not asd > 0 or win - _norm_cdf(active.mean() / asd) > 0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of the periods that moved are gains. Real strategies rarely pass 65%. It probably uses prices before they were known, or the prices are wrong.")
-        elif win > 0.68: add("win-rate-high", "warning", f"{_js_round(win * 100)}% of the periods that moved are gains, which is unusually high.")
+        elif win > 0.8 and not explained(0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of the {unit} that moved are gains. {'That is more than its average and its swings explain.' if ppy == 12 else 'Real strategies rarely pass 65%.'} It probably uses prices before they were known, or the prices are wrong.")
+        elif win > 0.68 and not explained(0.04): add("win-rate-high", "warning", f"{_js_round(win * 100)}% of the {unit} that moved are gains, which is unusually high.")
     if len(r) >= 60:
         m = r.mean(); den = ((r - m) ** 2).sum(); ac = float(((r[1:] - m) * (r[:-1] - m)).sum() / den) if den > 0 else 0.0
         if ac > 0.4: add("autocorr", "warning", f"Each return is unusually like the one before it ({ac:.2f}, where 0 is normal and 1 is identical). That usually means old or smoothed prices, so the Sharpe is probably too high.")
@@ -373,7 +375,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     if opened and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
-    if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's daily returns, so it is compared with something fair.")
+    if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's returns, so it is compared with something fair.")
     if turnover is None: add("turnover", "Enter the turnover per year, to see what trading costs would take.")
     if opened and key != "under" and not live: add("track", "Track it forward from today. Results that did not exist when you built it are the strongest evidence.")
     return out
