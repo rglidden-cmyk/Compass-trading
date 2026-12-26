@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (the sea in full 3D, asked for by the owner)
+
+- New `ui/sea.js` paints the shape that `ui/fan.js` works out, with WebGL 2 and no library. One smooth surface goes through every point of all 40 strategies. Shadows are found by walking from each spot towards the light.
+- `ui/fan.js` keeps its plain drawing for browsers without a real chip and for when the chip's drawing fails. That second case showed an empty space at first: a canvas keeps its first kind, so a fresh one is put in its place.
+- Not measured on a real graphics chip: this machine only imitates one (4 to 12 pictures a second at full sharpness), and such machines get the plain drawing.
+
 ## 2026-12-26 (honest about what was assumed, hourly run)
 
 - Looked at the new design where the tests had not: sideways phones, 900 and 2,560 px windows, a real visitor's file with no date, a short file and an unreadable one. The worst find: without a date Compass assumes the last 30% was unseen, but the new line said "Tuning stopped". Fixed, with a test. The sideways phone, the squashed error heading and the small buttons under the main question are fixed too.

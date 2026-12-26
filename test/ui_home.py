@@ -390,6 +390,22 @@ with sync_playwright() as p:
     g.locator(".ex").nth(1).click(); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
     g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
     assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
+    # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.
+    # This machine only imitates a chip, so its name is hidden to see that drawing.
+    CHIP = "const o = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return n === 'WEBGL_debug_renderer_info' ? null : o.call(this, n); };"
+    BROKEN = CHIP + "WebGL2RenderingContext.prototype.linkProgram = () => {};"
+    PAINTED = "(() => { const c = document.createElement('canvas'), f = document.querySelector('.fan canvas'); c.width = 60; c.height = 40; const x = c.getContext('2d'); x.drawImage(f, 0, 0, 60, 40); const d = x.getImageData(0, 0, 60, 40).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 90) n++; return n; })()"
+    for script, kind in ((CHIP, "chip"), (BROKEN, "plain")):
+        g = b.new_page(viewport={"width": 1000, "height": 700}, reduced_motion="reduce"); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); g.add_init_script(script); g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_selector(".fan canvas[data-tip]")
+        assert g.get_attribute(".fan canvas", "data-paint") == kind and g.evaluate(PAINTED) > 150 and not errs, (kind, g.evaluate(PAINTED), errs); g.close()
+    g = b.new_page(viewport={"width": 1000, "height": 700}); g.add_init_script(CHIP); g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_timeout(4000)
+    spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
+    g.mouse.move(*spot); g.mouse.down(); g.mouse.move(spot[0] - 200, spot[1], steps=5)
+    assert float(g.get_attribute(".fan canvas", "data-spin") or 0) < -0.3 and g.evaluate("document.documentElement.classList.contains('turning')"), "the sea turns when it is dragged"
+    g.mouse.up(); assert not g.evaluate("document.documentElement.classList.contains('turning')")
+    # The example cards lean towards the pointer, and stand straight again after it.
+    card = g.locator(".ex").first; card.hover(position={"x": 8, "y": 8}); assert card.evaluate("(c) => parseFloat(c.style.getPropertyValue('--ry')) < -3")
+    g.mouse.move(2, 2); assert card.evaluate("(c) => c.style.getPropertyValue('--ry') === '0deg'"); g.close()
     # A device that manages 11 pictures a second gets a softer sea rather than a jerky one, and it keeps moving.
     g = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     g.add_init_script("window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 90)")

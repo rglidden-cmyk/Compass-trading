@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The sea in full 3D
+
+- **The picture beside the headline is now real 3D**: smooth water with light, shadows, hollows and distance, drawn on the graphics chip. The lantern lights the waves it passes and sparks rise from the lucky line.
+- **Drag it and it turns.** Let go and it finds its way back. Left alone, it turns slowly by itself.
+- **The four "What it checks" drawings are solid shapes**, and the example cards lean towards the pointer.
+- **No graphics chip?** The earlier drawing takes its place, so there is always a picture. Reduced motion still shows it at rest.
+- New share picture to match.
+
 ### Honest about what was assumed
 
 - **No date given?** The report's drawings now say the unseen part was assumed. They used to say "Tuning stopped", as if you had told it so.

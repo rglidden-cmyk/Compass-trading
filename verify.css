@@ -2964,6 +2964,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one h1 { font-size: clamp(2.625rem, 6.2vw, 5rem); line-height: .98; letter-spacing: -.05em; }
 .fan { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: flex-end; height: 600px; margin: 0; }
 .fan canvas { --out: max(0px, (100vw - 1040px) / 2); position: absolute; top: -120px; max-width: none; left: calc(-1 * var(--out)); width: calc(100% + 2 * var(--out)); height: 700px; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 190px), #000 calc(50% + 90px)); mask-image: linear-gradient(90deg, transparent calc(50% - 190px), #000 calc(50% + 90px)); }
+.turning, .turning * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 .fan figcaption { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); color: var(--text2); font-size: var(--fs-base); line-height: 1.5; }
 .fan-do { display: flex; gap: var(--s4); margin-left: auto; }
 .fan .link { min-height: 44px; padding: 0; color: var(--text); font-size: var(--fs-base); }
@@ -2990,7 +2991,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media (max-width: 53.7em) {
   .one-top { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; min-height: 0; }
   .fan { grid-column: 1; grid-row: auto; height: auto; }
-  .fan canvas { position: static; width: calc(100% + 2 * var(--s5)); height: 262px; margin: -12px calc(-1 * var(--s5)) -10px; -webkit-mask-image: none; mask-image: none; }
+  .fan canvas { position: static; width: calc(100% + 2 * var(--s5)); height: 262px; pointer-events: auto; touch-action: pan-y; margin: -12px calc(-1 * var(--s5)) -10px; -webkit-mask-image: none; mask-image: none; }
   .one-tool { margin-top: var(--s4); }
 }
 @media (max-width: 35em) { /* small phones: the tool stays in the first screen */
@@ -3112,21 +3113,31 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .ex .cut { stroke: var(--muted); stroke-dasharray: 4 4; }
 .ex :is(b, span) { padding-inline: var(--s4); }
 .ex b { display: block; color: var(--text); font-weight: 500; font-size: 1.125rem; letter-spacing: -.01em; }
+/* A card leans towards the pointer, and the light follows it (ui/verify-page.js). */
+html:not(.calm) .ex { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 260ms var(--ease-out), background 160ms, border-color 160ms, box-shadow 260ms; }
+html:not(.calm) .ex.lean { transition-duration: 90ms, 160ms, 160ms, 260ms; box-shadow: 0 26px 44px -20px rgba(0, 0, 0, .75); }
+.ex::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 240ms; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), rgba(159, 215, 255, .2), transparent 70%); }
+html:not(.calm) .ex.lean::after { opacity: 1; }
 html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
 @keyframes ex-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@media (prefers-reduced-motion: reduce) { .ex:hover svg { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html .ex { transform: none !important; } .ex:hover svg { animation: none !important; } }
 .one #main > .one-checks { display: block !important; }
 .one #main > section > h2 { font-size: clamp(1.875rem, 3.4vw, 2.5rem); letter-spacing: -.035em; line-height: 1.1; }
 .one-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--s5) 0 0 !important; border-block: 1px solid var(--line); }
 .one-list > div { padding: var(--s6) var(--s5); border-left: 1px solid var(--line); }
 .one-list > div:first-child { padding-left: 0; border-left: 0; }
 .one-list svg { display: block; width: 100%; height: 88px; margin-bottom: var(--s4); overflow: visible; }
-.one-list :is(circle, rect) { fill: #234C86; }
-.one-list path { fill: none; stroke: #5E9BE6; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.one-list .cut { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 5; }
-.one-list path.on { stroke: var(--lamp); }
-.one-list :is(circle, rect).on { fill: var(--lamp); }
-.one-list .fill { fill: var(--lamp); fill-opacity: .14; stroke: none; }
+
+/* Solid shapes, lit from above on the left. */
+.one-list .tp { fill: #4F9BFF; }
+.one-list .md { fill: #2F6FD6; }
+.one-list .fr { fill: #1B4694; }
+.one-list .sd { fill: #0F2B63; }
+.one-list .tp.on { fill: #FFD28A; }
+.one-list .md.on { fill: #F2AE52; }
+.one-list .fr.on { fill: #B9772B; }
+.one-list .sd.on { fill: #7A4A17; }
+.one-list .glass { fill: #CFE6FF; fill-opacity: .2; }
 .one-list dt { color: var(--text); font-weight: 500; font-size: 1.125rem; }
 .one-list dd { margin: 2px 0 0; color: var(--text2); font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
 @media (max-width: 43em) {

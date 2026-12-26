@@ -226,6 +226,13 @@ function gauge(score, tone) {
 // On the one-page site a report opens on the answer: the verdict, why, what to do and the chart. Every other part waits
 // behind a button that says what is in it (part), and is always there in print. The older pages show it all.
 const ONE = document.body.classList.contains('one');
+if (ONE && matchMedia('(hover: hover)').matches) for (const card of document.querySelectorAll('.ex')) { // the example cards lean towards the pointer
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, set = (k, v) => card.style.setProperty(k, v);
+    card.classList.add('lean'); set('--ry', `${((x - 0.5) * 13).toFixed(1)}deg`); set('--rx', `${((0.5 - y) * 11).toFixed(1)}deg`); set('--mx', `${(x * 100).toFixed()}%`); set('--my', `${(y * 100).toFixed()}%`);
+  }, { passive: true });
+  card.addEventListener('pointerleave', () => { card.classList.remove('lean'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+}
 if (ONE) mountFan($('.fan'), (t) => { $('#vSay').textContent = t; });
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
