@@ -14,7 +14,7 @@ on:
     - cron: '23 1 * * 2-6' # first retry, the same evening in New York
     - cron: '23 9 * * 2-6' # second retry, before the next session opens
     - cron: '37 14-20 * * 1-5' # hourly while the US market is open: live look only (writes nothing)
-    - cron: '7 21 3 1,4,7,10 *' # quarterly: retrain on all data to date and register the result as a new challenger
+    - cron: '37 21 3 1,4,7,10 *' # quarterly, after 16:15 in New York all year: retrain on all data to date and register the result as a new challenger
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -45,7 +45,7 @@ jobs:
           if [ "${{ github.event.schedule }}" = "37 14-20 * * 1-5" ]; then
             npm run paper -- --live
             exit 0
-          elif [ "${{ github.event.schedule }}" = "7 21 3 1,4,7,10 *" ]; then
+          elif [ "${{ github.event.schedule }}" = "37 21 3 1,4,7,10 *" ]; then
             npm run paper -- --retrain
           else
             npm run paper
@@ -57,7 +57,7 @@ jobs:
           git config user.email "compass-paper-bot@users.noreply.github.com"
           git add research/paper.json research/trials.json 2>/dev/null || exit 0
           git diff --cached --quiet && { echo "Nothing new."; exit 0; }
-          git commit -m "Paper record $(date -u +%F)${{ github.event.schedule == '7 21 3 1,4,7,10 *' && ' (quarterly retrain)' || '' }}"
+          git commit -m "Paper record $(date -u +%F)${{ github.event.schedule == '37 21 3 1,4,7,10 *' && ' (quarterly retrain)' || '' }}"
           # Someone may have pushed while this ran. If they changed the record itself, this stops instead of merging it.
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push

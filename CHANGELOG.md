@@ -11,6 +11,21 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### The sea in full 3D
+
+- **The picture beside the headline is now real 3D**: smooth water with light, shadows, hollows and distance, drawn on the graphics chip. The lantern lights the waves it passes and sparks rise from the lucky line.
+- **Drag it and it turns.** Let go and it finds its way back. Left alone, it turns slowly by itself. However far it is turned, all of it stays in view.
+- **The four "What it checks" drawings are solid shapes**, and the example cards lean towards the pointer.
+- **No graphics chip?** The earlier drawing takes its place, so there is always a picture. Reduced motion still shows it at rest.
+- New share picture to match.
+
+### Honest about what was assumed
+
+- **No date given?** The report's drawings now say the unseen part was assumed. They used to say "Tuning stopped", as if you had told it so.
+- **A phone held sideways** shows the tool on the first screen, before the picture.
+- **"How many versions did you try?"**, the question that most changes the answer, has large buttons and its own panel.
+- **A file that cannot be read** gives its reason under the heading, in words the same size as the rest.
+
 ### The right column is judged
 
 - **Fixed:** in a file such as `date,close,returns` or `date,drawdown,returns`, Compass judged the first column: the asset's price
@@ -20,6 +35,32 @@ Notable changes, newest first.
   command line and the Python client follow the same rule.
 
 ## 2026-12-25
+
+### The sea is the whole scene
+
+- **The sea fills the first screen, under a night sky.** It ripples where you touch it or move the pointer, and the view tilts down as you scroll.
+- **Draw 40 more** sends a wave through the water that leaves the new strategies behind it.
+- **Slower phones and laptops** get a sea that is three to five times smoother than the first version of this change: it is cheaper to draw, and softens itself when a device cannot keep up.
+- Pause stops all of it, and nothing moves for people who ask for less motion.
+
+### The answer shows the moment it was found out
+
+- **The strategy's own line runs along the foot of the answer.** It is pale while the strategy was being tuned and turns the answer's colour once it met data it had never seen.
+- **Phones and tablets:** the sea runs from edge to edge, the lantern's glow is never cut off, and the answer's words sit together.
+- **The growth chart** has a filled line and a tinted unseen period.
+
+### One look everywhere
+
+- **New picture for shared links:** posting the Compass link now shows the lit sea and its lucky line, marked SIMULATED, in place of the old black card.
+- **Privacy, Terms, shared reports and the "page not found" page** wear the front page's deep sea colours.
+
+### A bolder look
+
+- **New colours:** deep sea blue in place of plain black, amber for luck, and green or red for the answer.
+- **The picture is a landscape now:** 40 random strategies form a solid 3D sea beside the tool, and the lucky one runs across it as a glowing amber line. The water swells gently, and a lantern sails along the line, lights the water near it and follows the pointer. "Pause" stops it, and it never moves with reduced motion or the calm setting.
+- **The answer is the biggest thing on the page:** a wide panel in the verdict's own colour, with a large score and larger words throughout the report. It sweeps in when a check finishes.
+- **Examples are full cards** with filled charts, and the one you opened stays marked.
+- **"What it checks" is drawn,** one small picture for each check.
 
 ### Losing trades no longer go missing
 
@@ -282,6 +323,20 @@ Notable changes, newest first.
 - **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
+
+### A fairer yearly review
+
+- **Fixed:** the test that decides whether a version may replace the champion was wrong both ways. On one year of data it let
+  through a version that was no better about 8% of the time instead of 2.5%, and from the third year on nothing could ever have
+  passed. The new test keeps to its limit on simulated records. The rule is now `promote-3`, declared before any forward day.
+- **Added:** the docs and the Evidence page say how large a lead the review can find. Small ones would take decades to prove.
+
+### Retraining waits for the close
+
+- **Fixed:** in winter the quarterly retrain ran seven minutes after the close and could use that day's unfinished price. It now runs
+  later and follows the same rule as the daily booking.
+- **Fixed:** the carry version could change its holdings when dividend data was missing for some funds. It now keeps them.
+- **Tested:** the published record's restart after its outage, from the first entry to the integrity check, on simulated prices.
 
 ### The paper record tries again the same night
 
