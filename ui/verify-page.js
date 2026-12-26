@@ -460,7 +460,7 @@ function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
   if (ONE) {
     const cut = tries && holdout ? dates.findIndex((x) => x >= holdout) : -1, bench = b?.length === r.length ? b.slice(cut) : null, field = cut >= 0 ? race(r.slice(cut), bench, tries) : null;
     out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout, declared, field));
-    if (field) { const s = raceSays(field, tries, !!bench); out.querySelector('.verdict > div')?.insertAdjacentHTML('beforeend', `<p class="race"><b>${s.result}</b> ${s.what} <span class="sim-stamp">SIMULATED</span></p>`); }
+    if (field) { const s = raceSays(field); out.querySelector('.verdict > div')?.insertAdjacentHTML('beforeend', `<p class="race"><b>${s.result}</b> ${s.what} <span class="sim-stamp">SIMULATED</span></p>`); }
   }
   const inner = () => out.clientWidth - 34; // the figure's padding and border
   let w = inner();

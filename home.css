@@ -30,7 +30,6 @@ kbd { font-size: var(--fs-xs); border: 1px solid var(--line2); border-bottom-wid
 .skip { position: absolute; left: 8px; top: -60px; background: var(--blue-strong); color: #fff; padding: 8px 12px; border-radius: var(--r2); z-index: 100; }
 .skip:focus { top: 8px; }
 .muted { color: var(--muted); }
-.faint { color: var(--faint); }
 .small-note { font-size: var(--fs-sm); color: var(--muted); }
 .center { text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1400,7 +1399,7 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .course path { fill: none; stroke: var(--tone); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .course .was { stroke: var(--text2); stroke-width: 2; }
 .course .rival { stroke: var(--text2); stroke-width: 1; stroke-opacity: .3; }
-.one #result1 .race { margin: var(--s3) 0 0; font-size: .9375rem; line-height: 1.45; color: var(--text2); }
+.one #result1 .verdict p.race { margin: var(--s2) 0 0; font-size: 1rem; line-height: 1.45; color: var(--text2); }
 .one #result1 .race b { color: var(--text); }
 .race .sim-stamp { vertical-align: 1px; }
 .course .u { stroke: none; fill: var(--tone); fill-opacity: .3; }

@@ -21,7 +21,7 @@ Notable changes, newest first.
 
 ### See your record race luck
 
-- The chart on the answer now shows strategies with no edge, as faint lines leaving from the day tuning stopped. They move as much as yours did, and there is one for each version you tried (40 at least, 200 at most).
+- The chart on the answer now shows strategies with no edge, as faint lines leaving from the day tuning stopped. They move as much as yours did: 40 of them, or one for each version you tried, up to 200.
 - One sentence counts how many ended higher. They are simulated, and labelled so. The score and the verdict are unchanged.
 
 ### Running totals are not mistaken for returns

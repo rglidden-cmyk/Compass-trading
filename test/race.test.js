@@ -30,6 +30,5 @@ test('records it can say nothing about get no race', () => {
 
 test('the words fit the picture', () => {
   assert.equal(raceSays({ count: 40, higher: 0 }).result, 'None of 40 strategies with no edge ended higher.');
-  assert.equal(raceSays({ count: 40, higher: 40 }, 1, true).result, 'All 40 strategies with no edge over the benchmark ended higher.'); assert.match(raceSays({ count: 40, higher: 7 }).result, /^7 of 40 /);
-  assert.match(raceSays({ count: 50, higher: 3 }, 50).what, /one for each version you tried/); assert.doesNotMatch(raceSays({ count: 40, higher: 3 }, 1).what, /each version/); assert.doesNotMatch(raceSays({ count: 200, higher: 3 }, 900).what, /each version/);
+  assert.equal(raceSays({ count: 40, higher: 40 }).result, 'All 40 strategies with no edge ended higher.'); assert.match(raceSays({ count: 40, higher: 7 }).result, /^7 of 40 /);
 });

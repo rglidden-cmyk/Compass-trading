@@ -27,7 +27,6 @@ export function race(r, bench = null, tries = 1, points = 60) {
 }
 
 /** What the picture shows, in words. */
-export function raceSays({ count, higher }, tries = 1, benchmark = false) {
-  const each = tries >= FEWEST && tries <= MOST ? ', one for each version you tried' : '', who = `strategies with no edge${benchmark ? ' over the benchmark' : ''}`;
-  return { result: higher === count ? `All ${count} ${who} ended higher.` : higher ? `${higher} of ${count} ${who} ended higher.` : `None of ${count} ${who} ended higher.`, what: `They are the faint lines, as jumpy as yours${each}.` };
+export function raceSays({ count, higher }) {
+  return { result: `${higher === count ? `All ${count}` : higher ? `${higher} of ${count}` : `None of ${count}`} strategies with no edge ended higher.`, what: 'Faint lines, as jumpy as yours.' };
 }

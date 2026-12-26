@@ -3076,7 +3076,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .course path { fill: none; stroke: var(--tone); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .course .was { stroke: var(--text2); stroke-width: 2; }
   .course .rival { stroke: var(--text2); stroke-width: 1; stroke-opacity: .3; }
-  .one #result1 .race { margin: var(--s3) 0 0; font-size: .9375rem; line-height: 1.45; color: var(--text2); }
+  .one #result1 .verdict p.race { margin: var(--s2) 0 0; font-size: 1rem; line-height: 1.45; color: var(--text2); }
   .one #result1 .race b { color: var(--text); }
   .race .sim-stamp { vertical-align: 1px; }
   .course .u { stroke: none; fill: var(--tone); fill-opacity: .3; }
