@@ -4,6 +4,13 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (the best of 108 AI pages, asked for by the owner)
+
+- Looked at all 108 sites under onepagelove.com/tag/ai: pictures, reviews and features. The strongest have few and very large words, one scene, a product that shows itself without reading, tiles of mixed size (17 of 108) and a last button at the foot (29). The most memorable, Pre-stealth, asks visitors to spot the founder in a crowd.
+- **Why did our examples not pull anyone in?** They gave the answer away in colour and caption before anyone could wonder. The same four are now a guess, and the guess runs the real check. No section was added.
+- Nothing was copied: no pictures, words or code from those sites. Left out on purpose: logos of customers, quotes and prices, which Compass does not have.
+- The page grew by about 175px on wide screens and 290px on phones, so the limits in `test/ui_home.py` were raised.
+
 ## 2026-12-26 (the sea in full 3D, asked for by the owner)
 
 - The owner said yes on 26 December to putting pull request 119 live once every test passes.
