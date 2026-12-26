@@ -19,6 +19,12 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### More ways to write a date
+
+- Dates that give only the month are read: 2015-01, 01/2015, Jan 2015, Jan-15 and similar. Each result is put at the month's end, and the report says so.
+- Excel's day numbers, such as 43831 for 1 January 2020, are read as dates under a heading like “Date”.
+- Fixed: a date column that could not be read was, since the change below, taken for the strategy.
+
 ### Columns side by side, without dates
 
 - Fixed: two columns of numbers with no dates and no names, such as a strategy beside its benchmark, were mixed into one list twice as long. Compass now asks for a name above each column.

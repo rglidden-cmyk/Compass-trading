@@ -68,8 +68,8 @@ function cellsOf(lines) {
 }
 const ODD_MONTHS = { what: 'This looks like a table of months and years, but not every month could be placed.', how: 'Give each year one row and each month one number, with no month missing in between. If you copied it from a page, copy it into a spreadsheet first, or save it as CSV, so that empty months stay empty.' };
 
-// Columns that describe a trade or a bar. Without dates they can't be put in order as returns.
-const NOT_RETURNS = /profit|p\s*&\s*l|\bpnl\b|price|size|qty|quantity|volume|lots?\b|^(open|high|low|close|symbol|side|type|id|no|#)$/i;
+// Columns that describe a trade or a bar can't be put in order as returns without dates, and a column of dates that could not be read is no result.
+const NOT_RETURNS = /profit|p\s*&\s*l|\bpnl\b|price|size|qty|quantity|volume|lots?\b|^(open|high|low|close|symbol|side|type|id|no|#|date|time|timestamp|datetime|day|month|year|period|quarter|datum|fecha)$/i;
 const unnamed = (k) => ({ what: `There are ${k} columns of numbers here with no dates and no names, so Compass can't tell which one is the strategy.`, how: 'Write a name above each column, such as strategy and benchmark, or keep only the strategy.' });
 /**
  * Several columns side by side with no dates: { head, list } with each row's cells joined, { error } when nothing says

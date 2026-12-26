@@ -94,3 +94,18 @@ test('columns side by side without dates stay apart, and Compass says which one 
   // A list from code that wraps over several lines is still one list.
   const four = Array.from({ length: 20 }, (_, i) => a.slice(i * 4, i * 4 + 4).join(', ')); for (const t of [four.join(',\n'), `[${four.join(',\n ')}]`, `[${four.join('\n ').replace(/,/g, '')}]`]) assert.deepEqual(bare(t).list.map(Number), a);
 });
+
+test('dates that give only the month, and Excel day numbers, are read as dates and never as results', () => {
+  const N = 90, r = Array.from({ length: N }, (_, i) => ((i * 37) % 41 - 19) / 1000), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], y = (i) => 2015 + Math.floor(i / 12), mm = (i) => String(i % 12 + 1).padStart(2, '0');
+  const file = (head, show) => `${head}${r.map((x, i) => `${show(i)},${x}`).join('\n')}`;
+  const ways = [(i) => `${y(i)}-${mm(i)}`, (i) => `${y(i)}/${mm(i)}`, (i) => `${mm(i)}/${y(i)}`, (i) => `${M[i % 12]} ${y(i)}`, (i) => `${y(i)}M${mm(i)}`, (i) => `${M[i % 12]}-${y(i) % 100}`, (i) => `${M[i % 12]} '${y(i) % 100}`];
+  const ok = (text, note) => { const t = tidyFile(text), p = parseReturnsCsv(t.csv); assert.deepEqual(p.strategy.r, r, text.slice(0, 40)); assert.equal(p.dates[0], '2015-01-31'); assert.equal(p.dates[1], '2015-02-28'); assert.equal(periodicity(p.dates).name, 'monthly'); assert.ok(t.notes.some((n) => note.test(n)), t.notes.join()); assert.ok(!t.standIn); };
+  for (const w of ways) { ok(file('Month,Return\n', w), /only the month/); ok(file('', w), /only the month/); }
+  ok(file('Date,Return\n', (i) => `${y(i)}${mm(i)}`), /only the month/); ok(`${file('Month,Return\n', ways[0])}\nTotal,0.3`, /totals at the end/);
+  assert.throws(() => parseReturnsCsv(tidyFile(`Date,Return\n${r.slice(0, 28).map((x, i) => `Jan-${String(i + 1).padStart(2, '0')},${x}`).join('\n')}`).csv), /is not a date/, 'Jan-15 is a month only when the months run on');
+  // 43831 is 1 January 2020 in Excel.
+  const days = r.map((_, i) => 43831 + i + 2 * Math.floor((i + 2) / 5)), serial = tidyFile(`Date,Return\n${r.map((x, i) => `${days[i]},${x}`).join('\n')}`), p = parseReturnsCsv(serial.csv);
+  assert.equal(p.dates[0], '2020-01-01'); assert.deepEqual(p.strategy.r, r); assert.match(serial.notes[0], /Excel’s day numbers/);
+  const bad = `Date,Return\n${r.map((x, i) => `${i * 7 % 100},${x}`).join('\n')}`; assert.equal(bare(bad), null, 'a date column that can not be read is not a strategy'); assert.ok(!tidyFile(bad).standIn);
+  assert.equal(parseReturnsCsv(tidyFile(`equity,spy\n${r.map((x, i) => `${25000 + i * 13 + (i % 3) * 40},${40000 + i * 11}`).join('\n')}`).csv).dates[0].slice(0, 4), '2001', 'a balance is no date');
+});

@@ -19,6 +19,32 @@ const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[\sT,])/;
 const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, year = (y) => (y.length === 4 ? y : `${+y < 70 ? 20 : 19}${y}`);
 /** Seconds or milliseconds since 1970, between 2000 and 2040. */
 const unixDay = (c) => { const m = c.match(/^(\d{10}|\d{13})(\.\d+)?$/), t = m && +m[1] * (m[1].length === 10 ? 1000 : 1); return m && t > 946684800000 && t < 2208988800000 ? new Date(t).toISOString().slice(0, 10) : null; };
+const DATE_NAME = /date|time|month|period|datum|fecha|^day$/i, monthEnd = (y, m) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+/** A month without a day: 2015-01, 01/2015, Jan 2015, 2015 Jan, or Jan-15 (`short`, which could also be a day). */
+function monthCell(c) {
+  let m = c.match(/^(\d{4})[-/ ]?M?(\d{1,2})$/i); if (m && (/^\d{4}\D/.test(c) || m[2].length === 2)) return { y: +m[1], m: +m[2], bare: /^\d+$/.test(c) };
+  m = c.match(/^(\d{1,2})[-/](\d{4})$/); if (m) return { y: +m[2], m: +m[1] };
+  m = c.match(/^([a-z]{3})[a-z]*\.?[\s,-]*(\d{4}|'?\d{2})$/i); if (m) return { y: +year(m[2].replace("'", '')), m: MONTHS.indexOf(m[1].toLowerCase()) + 1, short: m[2].length < 4 };
+  m = c.match(/^(\d{4})[\s-]([a-z]{3})[a-z]*$/i); return m ? { y: +m[1], m: MONTHS.indexOf(m[2].toLowerCase()) + 1 } : null;
+}
+const sureMonth = (c) => { const x = monthCell(c); return !!x && !x.bare && !x.short && x.m >= 1 && x.m <= 12; };
+/**
+ * Dates that only a whole column can settle: months without a day, put at the month's end, and Excel's day numbers
+ * (43831 is 1 January 2020), which are taken for dates only under a heading that says so. { dates, kind } or null.
+ */
+function wholeColumn(cells, head = '') {
+  if (cells.length < 2) return null;
+  const months = cells.map(monthCell);
+  if (months.every((x) => x && x.m >= 1 && x.m <= 12 && x.y >= 1900 && x.y <= 2100)) {
+    const n = months.map((x) => x.y * 12 + x.m), step = n[1] - n[0];
+    if (months.some((x) => x.bare) && !DATE_NAME.test(head)) return null;
+    if (months.some((x) => x.short) && !(Math.abs(step) === 1 && n.every((x, i) => !i || x - n[i - 1] === step))) return null;
+    return { kind: 'month', dates: months.map((x) => monthEnd(x.y, x.m)) };
+  }
+  const v = cells.map((c) => (/^\d{5}([.,]\d+)?$/.test(c) ? parseInt(c, 10) : NaN)), way = Math.sign(v.at(-1) - v[0]);
+  if (!DATE_NAME.test(head) || !v.every((x, i) => x > 20000 && x < 60000 && (!i || Math.sign(x - v[i - 1]) !== -way))) return null;
+  return { kind: 'excel', dates: v.map((x) => new Date(Date.UTC(1899, 11, 30 + x)).toISOString().slice(0, 10)) };
+}
 /** How a column writes its dates: whether 03/04 is 3 April is decided by the whole column, not cell by cell. */
 function dateReader(cells, likelyDayFirst = false) {
   const parts = cells.map((c) => c.replace(WEEKDAY, '').match(NUMERIC_DATE)).filter(Boolean);
@@ -185,7 +211,7 @@ function straighten(text) {
   const same = { text, notes: [] }, notes = [];
   if (/^\s*\{/.test(text) || platformTrades(table(text))) return same;
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
-  const isDate = (c) => !!dateReader([c ?? '']).read(c ?? '') || /^\d{1,2}([./-])\d{1,2}\1(\d{4}|\d{2})(?=$|[\sT,])/.test(c ?? '');
+  const isDate = (c) => !!dateReader([c ?? '']).read(c ?? '') || /^\d{1,2}([./-])\d{1,2}\1(\d{4}|\d{2})(?=$|[\sT,])/.test(c ?? '') || sureMonth(c ?? '');
   let at = -1, delim = ',';
   for (let i = 0; i < Math.min(40, lines.length - 2) && at < 0; i++) for (const d of ['\t', ';', ',']) {
     const [h, a, b] = [0, 1, 2].map((k) => split(lines[i + k], d));
@@ -285,8 +311,9 @@ function meaning(head, body, notes) {
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
-  const d = dateReader(rows.map((r) => r[0])), dates = rows.map((r) => d.read(r[0]));
-  if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
+  const d = dateReader(rows.map((r) => r[0])), whole = wholeColumn(rows.map((r) => r[0]), head[0]), dates = whole?.dates ?? rows.map((r) => d.read(r[0]));
+  if (whole) notes.push(whole.kind === 'month' ? 'The dates give only the month, so each result was put at the month’s end.' : `“${head[0]}” was read as Excel’s day numbers.`);
+  else if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
   else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
   else if (dates.some((x, i) => x && !/^\d/.test(rows[i][0]))) notes.push('Dates written with month names were read.');
   const body = rows.map((r, i) => [dates[i] || r[0], ...r.slice(1)]);
@@ -375,7 +402,7 @@ export function tidy(raw, { percent = false } = {}) {
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
   const first = dateReader(rows.map((r) => r[0]));
-  if (first.read(rows[0][0])) {
+  if (first.read(rows[0][0]) || wholeColumn(rows.map((r) => r[0]))) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }

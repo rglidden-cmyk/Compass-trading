@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (20:25 hourly run): dates without a day
+
+- **How:** ran 35 made-up files through the reader and read what a person would see for each.
+- **A mistake from the hour before:** a file with Excel day numbers used to be refused, and then had its date column judged as the strategy. It never went live. A column named as a date is no longer taken for results.
+- **Why were months refused?** Dates were read one cell at a time, and “Jan-15” alone could be a day or a month. `wholeColumn` in ui/tidy.js looks at the column: it is a month only when the months run on without a gap.
+- **Still refused:** quarters (Q1 2000), and days without a year (Jan-15, Jan-16).
+- **Comparable products:** from general knowledge, not looked up this hour: Portfolio Visualizer's import and pandas both write monthly dates as year and month.
+
 ## 2026-12-26 (19:25 hourly run): two columns are not one list
 
 - **How:** followed up last hour's file shapes. 500 rows of strategy and benchmark without names were judged as 1,000 days of one strategy, with no warning.
