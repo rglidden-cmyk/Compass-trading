@@ -6,6 +6,7 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 ## 2026-12-26 (the sea in full 3D, asked for by the owner)
 
+- The owner said yes on 26 December to putting pull request 119 live once every test passes.
 - New `ui/sea.js` paints the shape that `ui/fan.js` works out, with WebGL 2 and no library. One smooth surface goes through every point of all 40 strategies. Shadows are found by walking from each spot towards the light.
 - `ui/fan.js` keeps its plain drawing for browsers without a real chip and for when the chip's drawing fails. That second case showed an empty space at first: a canvas keeps its first kind, so a fresh one is put in its place.
 - Not measured on a real graphics chip: this machine only imitates one (4 to 12 pictures a second at full sharpness), and such machines get the plain drawing.
@@ -13,12 +14,19 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 ## 2026-12-26 (honest about what was assumed, hourly run)
 
 - Looked at the new design where the tests had not: sideways phones, 900 and 2,560 px windows, a real visitor's file with no date, a short file and an unreadable one. The worst find: without a date Compass assumes the last 30% was unseen, but the new line said "Tuning stopped". Fixed, with a test. The sideways phone, the squashed error heading and the small buttons under the main question are fixed too.
-- Waiting on the owner: a clear yes to put pull request 119 live.
+
+## 2026-12-26 (00:16 hourly run): the right column
+
+- **Why was a price judged as a strategy?** The first number column was always the strategy. `helperColumns()` in `validate.js`
+  now names the working columns, by whole name only; `helpers()` in the Python client is the same rule, and a test compares them.
+- **Careful by design:** "low" and "high" count only beside a price (they can be risk levels), "equity" only beside returns. If
+  nothing else is left, nothing is left out.
+- **Left:** `date,returns,strategy`, where "returns" is the market's: the first one is still judged. Seven-day (crypto) records
+  are annualised with 252 days, which makes their Sharpe about 17% too low. Running totals alone end in "Data problem".
 
 ## 2026-12-25 (a sea slower devices can keep up with, hourly run)
 
 - Measured in a browser slowed 4 to 6 times, with other tests running beside it: 5 to 6 pictures a second on a phone screen and 3 on a laptop. Why: every patch of water was filled and outlined on its own, over 4,000 pieces a picture. Neighbours of one colour are now painted as one piece, and the picture softens when it falls behind: 17 to 20 and 16 pictures a second. Not yet tried on a real phone.
-- Waiting on the owner: a clear yes to put pull request 119 live. The permission system refused the merge.
 
 ## 2026-12-25 (the sea is the whole scene)
 
@@ -32,12 +40,35 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 ## 2026-12-25 (one look everywhere, hourly run)
 
 - The front page changed its colours, but the smaller pages and the picture shown with a shared link still had the black look. All now match, and `test/one-look.test.js` keeps them together.
-- Waiting on the owner: the OK to put the bolder look live.
 
 ## 2026-12-25 (a bolder look)
 
 - The owner said the page looked horrible. Looking again: thin grey lines on flat black, small type in the report, and the verdict, the moment that matters, was one of the smallest things on it.
 - Changed the colours, put the tool beside a much larger scene, made the verdict a panel in its own colour and drew the four checks. Still one page with three parts. The page may now be 2,200 px tall on wide screens and 2,700 on phones (was 2,050 and 2,600), and a closed report 1,900 (2,060 on tablets) and 2,800 on phones, 2,900 on the smallest (was 1,760 and 2,460), to make room for larger words.
+
+## 2026-12-25 (23:16 hourly run): losing trades went missing
+
+- **Why could a losing log look like a winner?** `tradesToReturnsCsv` skipped any row whose profit was not a plain number, meant
+  for totals and cancelled orders. "−50" was not a plain number to it, so exactly the losses went. `readAmount()` in
+  `validate.js` now reads every style in one place, also for the platform readers in `ui/tidy.js`.
+- **The rule now:** a cell with digits that can't be read is an error; only a cell without digits counts as "no profit".
+- **How it was found:** six trades written in 18 styles, comparing the sum. Worth repeating for any new reader.
+
+## 2026-12-25 (22:16 hourly run): money is not returns
+
+- `PROFIT_RE`, `CLOSE_RE` and the new `DAY_RE` in `validate.js` decide whether a file lists trades. They missed "Profit/Loss",
+  "Realized P/L" and "Trade Date", and took "Profit (%)" for money. Bare "USD" and "PL" stay out: they may be a currency or a ticker.
+- An Interactive Brokers list of trades is now read by the API and the command line. **Left:** a whole IBKR statement and
+  Tradovate's report still give those two an error, not a wrong answer. "Daily P&L" is still read as returns.
+
+## 2026-12-25 (README): the check process as it is now
+
+- "How a check works" in `README.md` now covers costs, the two questions under the verdict, short files, and saving and
+  restoring a tracked record. Stale page and test counts were replaced by wording that doesn't need updating.
+- The landing, verdict and screening pictures and the demo GIF now show the one-page site.
+- **Fixed:** 60/40's worst backcast fall is 46.499%, so 46%, not 47%.
+- **The paper record is not being booked.** Only 3 December is in `research/paper.json`; Alpaca answers 401 to every run. The
+  README said "booked daily". The owner has to replace both Actions secrets.
 
 ## 2026-12-25 (a live picture of luck)
 
@@ -59,6 +90,34 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - App: `dd-brake` in the catalog, "New ideas" on Evidence. New engine options are off by default; every pin is unchanged.
 - **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
   GitHub secrets. No challenger can be judged until the owner replaces the two keys.
+
+## 2026-12-25 (23:23, hourly): one missed night should not cost a day
+
+- **Looked at:** the 37 latest runs of `paper.yml`. GitHub started many of them hours after their time, some the next morning, and there was one
+  booking attempt a day. Since a late price now stops booking, two retries were added. `PAPER_RETRY` marks them.
+- **Not tested on GitHub itself:** the schedule only runs from main. The booking was tested in the sandbox, and the save step in throwaway
+  repositories: a push in between is fine, a changed record stops the save.
+
+## 2026-12-25 (22:50): every version checked for peeking at the future
+
+- **Result:** none of the registered versions looks ahead, and booking each one day by day matches its backtest.
+- **Why a new test:** nine look-ahead bugs were planted in copies of `portfolio-trend.js`. The older mechanism tests caught two; the pin
+  test would flag any change, but not say that it is a leak. `test/no-lookahead.test.js` catches all nine, and reads its list
+  from `scripts/_books.mjs`, so later versions are covered too.
+- **Lesson:** cut the data ON a decision day. The engine decides every 21 days, so a one-day leak is invisible at any other cut. The first
+  draft of this test missed eight of the nine for that reason.
+
+## 2026-12-25 (22:23, hourly): a late price is not a flat day
+
+- **How it was found:** the T-bill fund had a "price for today" check and the 25 traded funds did not. The simulated feed with one
+  fund cut two days short booked the day anyway. `latestDay` in `paper-book.js` now decides the day for booking and retraining.
+- **Consequence:** a fund that stops trading for good blocks booking until a person decides. That is intended: books cannot change alone.
+
+## 2026-12-25 (late): what happens when the paper record restarts
+
+- **Why it mattered:** nothing has been booked since 2026-12-03, so the first entry after the keys are replaced covers weeks. Every
+  reader took one entry as one day. `isGap` and `bookedDays` in `paper-book.js` are now the only way to count days.
+- **Why now:** the promotion rule may only change while no forward day exists. After the restart this would be too late.
 
 ## 2026-12-25 (plainer report): the owner said "go" after the three-part page
 

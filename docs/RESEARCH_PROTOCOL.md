@@ -100,14 +100,14 @@ corrected book under a new name.
 ### 6. The forward record books it
 
 The paper Action ([`.github/workflows/paper.yml`](../.github/workflows/paper.yml)) runs every weekday at 22:23 UTC,
-after the US close. It books one entry for every book: the day's return and the new weights, hash-chained to the
+after the US close, and tries again at 01:23 and 09:23 UTC; a retry after a booked day adds nothing. It books one entry for every book: the day's return and the new weights, hash-chained to the
 previous entry and committed to [`research/paper.json`](../research/paper.json). A late book starts on its first booking day and is
 judged only on days from then on. Nothing is traded.
 
 ### 7. The yearly review
 
-After every 252 booked days, `npm run paper -- --promote` applies the promotion rule (version `promote-1`, declared
-2026-12-07, before the record had any forward days):
+After every 252 booked days, `npm run paper -- --promote` applies the promotion rule (version `promote-2`, declared
+2026-12-25, before the record had any forward days; `promote-1` of 2026-12-07 lacked only the missed-days rule):
 
 - **Candidates:** every trend book except the champion, the ablation and books that borrow.
 - **Test:** a paired block-bootstrap test of the Sharpe difference on common days, with Holm's correction across all
@@ -116,6 +116,8 @@ After every 252 booked days, `npm run paper -- --promote` applies the promotion 
 - **Guards:** at most 5 points more drawdown than the champion, and Compass Verify must not call the record "Data
   problem" or "Likely overfit".
 - **Fixed cut-offs:** review *k* reads only the first *k* × 252 days, so re-running it later gives the same answer.
+- **Missed days:** when the daily run is down, the next entry covers the whole gap and records how many days (`days`).
+  It counts toward totals and drawdowns. It is not one day's return, so it adds nothing to the Sharpe or the 252 days.
 - **It recommends; a person decides.** The decision is recorded in git, in [PROGRESS.md](PROGRESS.md) and in a new
   EXPERIMENTS entry.
 

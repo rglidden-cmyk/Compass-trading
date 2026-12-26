@@ -18,7 +18,7 @@ import { ROOT, fetchUniverse, fetchTiingo, hasTiingo, loadJson } from './_data.m
 import { trendPortfolio, etfCarry } from '../portfolio-trend.js';
 import { fnv1a } from '../verify.js';
 import { earlyBooks, lateBooks } from './_books.mjs';
-import { bookDay, PAPER_ACCOUNTING } from '../paper-book.js';
+import { bookDay, bookedDays, isGap, latestDay, PAPER_ACCOUNTING } from '../paper-book.js';
 
 const FILE = join(ROOT, 'research/paper.json');
 const universe = loadJson('research/universe.json', null);
@@ -41,13 +41,14 @@ if (process.argv.includes('--check')) {
 }
 
 if (process.argv.includes('--report')) {
-  if (!record || record.entries.length < 61) { console.log(`Compass Verify needs at least 60 forward trading days; the record has ${Math.max(0, (record?.entries.length ?? 1) - 1)}.`); process.exit(0); }
+  const booked = bookedDays(record?.entries);
+  if (booked < 60) { console.log(`Compass Verify needs at least 60 forward trading days; the record has ${booked}.`); process.exit(0); }
   const { verify } = await import('../verify.js');
   const E = record.entries.slice(1), trend = Object.values(record.books).filter((b) => b.kind === 'trend').length;
-  console.log(`Forward record ${record.started} → ${E.at(-1).date} (${E.length} days). Each trend book is judged as one of ${trend} tries, against SPY.\n`);
+  console.log(`Forward record ${record.started} → ${E.at(-1).date} (${booked} days). Each trend book is judged as one of ${trend} tries, against SPY.\n`);
   for (const [id, def] of Object.entries(record.books)) {
     if (id === 'spy') continue;
-    const Eb = E.filter((e, i) => e.books[id] && (i > 0 ? E[i - 1].books[id] : record.entries[0].books[id])); // days this book was live
+    const Eb = E.filter((e, i) => e.books[id] && (i > 0 ? E[i - 1].books[id] : record.entries[0].books[id]) && !isGap(e)); // days this book was live, without entries that cover several
     if (Eb.length < 60) { console.log(`${id.padEnd(16)} needs 60 days (has ${Eb.length}; started ${def.since ?? record.started})`); continue; }
     const csv = ['date,strategy,benchmark', ...Eb.map((e) => `${e.date},${e.books[id].ret},${e.books.spy?.ret ?? 0}`)].join('\n');
     const rep = verify({ csv }, { name: def.label, trials: def.kind === 'trend' ? trend + (def.retrainTrials ?? 0) : 1, holdoutStart: Eb[0].date, live: true });
@@ -61,17 +62,17 @@ if (process.argv.includes('--report')) {
 // Promotion review (rule declared 2026-12-07 in promotion.js and docs/RESEARCH_PROTOCOL.md): once a trading year, may
 // a challenger replace the champion? Writes nothing and changes nothing; a person decides and records the decision.
 if (process.argv.includes('--promote')) {
-  const { promotionReview, reviewPoint, isCandidate, PROMOTION_RULE: rule } = await import('../promotion.js');
+  const { promotionReview, reviewCut, isCandidate, PROMOTION_RULE: rule } = await import('../promotion.js');
   if (!record) { console.log('No paper record yet.'); process.exit(0); }
-  const at = reviewPoint(record.entries.length - 1, rule);
+  const { at, entries: E } = reviewCut(record, rule);
   // Compass Verify verdicts on each candidate's own forward days, using only the days this review may see.
   const verdicts = {};
   if (at.review) {
     const { verify } = await import('../verify.js');
-    const E = record.entries.slice(0, at.cutDays + 1), trend = Object.values(record.books).filter((b) => b.kind === 'trend').length;
+    const trend = Object.values(record.books).filter((b) => b.kind === 'trend').length;
     for (const [id, def] of Object.entries(record.books)) {
       if (!isCandidate(id, def)) continue;
-      const Eb = E.filter((e, i) => i > 0 && e.books[id] && E[i - 1].books[id]);
+      const Eb = E.filter((e, i) => i > 0 && e.books[id] && E[i - 1].books[id] && !isGap(e));
       if (Eb.length < 60) continue;
       const csv = ['date,strategy,benchmark', ...Eb.map((e) => `${e.date},${e.books[id].ret},${e.books.spy?.ret ?? 0}`)].join('\n');
       const rep = verify({ csv }, { name: def.label, trials: trend + (def.retrainTrials ?? 0), holdoutStart: Eb[0].date, live: true });
@@ -97,7 +98,19 @@ function cannotLoad(errors, got, todo) {
   const why = rejected
     ? `Alpaca rejected the keys, so nothing was ${todo}${since ? ` (nothing booked since ${since})` : ''}. Retrying will not help: replace ALPACA_KEY_ID and ALPACA_SECRET_KEY in .env, or in the repository's Actions secrets.`
     : `Only ${got} of ${universe.symbols.length} symbols loaded; nothing was ${todo} on partial data. It will retry on the next run.`;
+  // The nightly run already failed over the keys; the live look and the retries say so without failing again.
+  if (rejected && process.env.GITHUB_ACTIONS === 'true' && (process.env.PAPER_RETRY || process.argv.includes('--live'))) { console.log(`::notice title=Paper record stuck::${why}`); process.exit(0); }
   console.error(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Paper record ${rejected ? 'stuck' : 'not updated'}::${why}` : why);
+  process.exit(2);
+}
+
+// Every fund must have a price for the same latest day; a fund that stops early would be booked at 0% for good.
+const symbolsOf = universe.symbols.map((s) => (typeof s === 'string' ? s : s.symbol));
+function sameDay(series, todo) {
+  const { day, late } = latestDay(series, symbolsOf);
+  if (!late.length) return day;
+  const why = `${late.length} of ${symbolsOf.length} funds have no price for ${day} (${late.slice(0, 5).map((x) => `${x.symbol}: ${x.last ? `last ${x.last}` : 'too little history'}`).join(', ')}${late.length > 5 ? ', …' : ''}); nothing was ${todo} on partial data. It will retry on the next run.`;
+  console.error(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Paper record not updated::${why}` : why);
   process.exit(2);
 }
 
@@ -113,7 +126,7 @@ if (process.argv.includes('--retrain')) {
   // A retrain registers a book and counts its tries for good, so never on part of the universe.
   if (dd.length < universe.symbols.length) cannotLoad(de, dd.length, 'retrained');
   const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
-  const day = S[Object.keys(S)[0]].at(-1).t.slice(0, 10), id = `retrain-${quarter(day)}`;
+  const day = sameDay(S, 'retrained'), id = `retrain-${quarter(day)}`;
   if (record.books[id]) { console.log(`${id} is already registered (since ${record.books[id].since}). Nothing to do.`); process.exit(0); }
   const { summarize } = await import('../portfolio-trend.js');
   const trials = loadJson('research/trials.json', { families: {}, log: [] });
@@ -162,7 +175,8 @@ const cashBars = closedOnly((await fetchUniverse(['BIL'], { since: DATA_FROM, lo
 const cashCloseOn = (day) => { const b = cashBars?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
 // Prices are looked up again on each run and never stored: the Alpaca licence restricts redistribution.
 const closeOn = (id, day) => { const b = series[id]?.findLast((x) => x.t.slice(0, 10) <= day); return b?.c ?? null; };
-const today = series[Object.keys(series)[0]].at(-1).t.slice(0, 10);
+// The live look writes nothing, so it may show a fund that has not traded yet today; a booked day may not.
+const today = LIVE ? series[Object.keys(series)[0]].at(-1).t.slice(0, 10) : sameDay(series, 'booked');
 
 const rec = record ?? { version: 'paper-2', started: today, genesis: fnv1a(`compass-paper:${today}:${judged.configId}`), champion: champ, books: BOOKS, entries: [] };
 rec.dataFrom ??= DATA_FROM;
@@ -192,7 +206,7 @@ if (Object.entries(rec.books).some(([id, def]) => def.cash && last?.books?.[id])
 }
 // One entry covers everything since the last booked close, however long that was; say so when days were missed.
 const covered = last ? series[Object.keys(series)[0]].filter((b) => b.t.slice(0, 10) > last.date).length : 0;
-if (covered > 1) console.log(`Note: this entry covers ${covered} trading days (${last.date} to ${today}). Earlier days were not booked; the last weights were held over the whole gap.`);
+if (covered > 1) console.log(`Note: this entry covers ${covered} trading days (${last.date} to ${today}). Earlier days were not booked; the last weights were held over the whole gap. It counts in totals and falls, but not as a daily return.`);
 // Challengers registered after the record started. Each joins on the first run after it was added (its `since`
 // date), is judged only on later days, and counts as a try like every other trend book.
 const LATE_BOOKS = lateBooks(rec.champion ?? champ, { withCarry: hasTiingo() });
@@ -225,7 +239,7 @@ for (const [id, def] of Object.entries(rec.books)) {
     years, financing: FINANCING, costBps: def.opt?.costBps ?? PAPER_ACCOUNTING.costBps,
   });
 }
-const entry = { date: today, books };
+const entry = { date: today, ...(covered > 1 ? { days: covered } : {}), books };
 entry.hash = hashOf(last?.hash ?? rec.genesis, entry);
 rec.entries.push(entry);
 writeFileSync(FILE, JSON.stringify(rec, null, 2));

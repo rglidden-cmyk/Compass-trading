@@ -4,6 +4,7 @@ import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, price, records, marketStatus, getJSON, bars } from './fmt.js';
 import { paperLagNotice, foldBtn, wireFolds } from './render.js';
 import { marker, texts, rollAll } from './motion.js';
+import { bookedDays, isGap } from '../paper-book.js';
 import { healthCheck } from '../health.js';
 import { whereItStands } from './standing.js';
 import { TESTS, answers } from './answers.js';
@@ -57,15 +58,18 @@ async function quotes() {
 const P = rec.paper, E = P?.entries || [];
 // If the record file did not arrive, say so: empty tiles reading "Needs 1 day" would suggest nothing has been booked yet.
 const NO_RECORD = '<b>The paper record could not be loaded.</b> The empty numbers above mean the file did not arrive, not that nothing has been booked. Reload the page to try again.';
-const series = (id) => E.slice(1).map((e) => ({ d: e.date, r: e.books?.[id]?.ret ?? null })).filter((x) => x.r != null);
+const series = (id) => E.slice(1).map((e) => ({ d: e.date, r: e.books?.[id]?.ret ?? null, days: isGap(e) ? e.days : 1 })).filter((x) => x.r != null);
 const champ = series('champion'), bench = series('60-40');
 const MIN = { sharpe: 20, sortino: 20, vol: 20, ann: 60, calmar: 60, dd: 2, cum: 1 };
-function stats(rs) {
-  const n = rs.length; if (!n) return { n };
-  let eq = 1, peak = 1, mdd = 0, m = 0, down = 0;
-  for (const r of rs) { eq *= 1 + r; peak = Math.max(peak, eq); mdd = Math.max(mdd, 1 - eq / peak); m += r; if (r < 0) down += r * r; }
+// Entries that cover several trading days count in the total and the fall, not as one daily return.
+function stats(xs) {
+  const rs = xs.filter((x) => x.days === 1).map((x) => x.r), n = rs.length; if (!xs.length) return { n };
+  let eq = 1, peak = 1, mdd = 0, m = 0, down = 0, span = 0;
+  for (const x of xs) { eq *= 1 + x.r; peak = Math.max(peak, eq); mdd = Math.max(mdd, 1 - eq / peak); span += x.days; }
+  if (!n) return { n, cum: eq - 1, dd: mdd };
+  for (const r of rs) { m += r; if (r < 0) down += r * r; }
   m /= n; const sd = n > 1 ? Math.sqrt(rs.reduce((a, r) => a + (r - m) ** 2, 0) / (n - 1)) : 0, dd = Math.sqrt(down / n);
-  const ann = eq ** (252 / n) - 1;
+  const ann = eq ** (252 / span) - 1;
   return { n, cum: eq - 1, ann, vol: sd * Math.sqrt(252), sharpe: sd > 0 ? (m / sd) * Math.sqrt(252) : null, sortino: dd > 0 ? (m / dd) * Math.sqrt(252) : null, dd: mdd, calmar: mdd > 0 ? ann / mdd : null };
 }
 function sliceBy(rs, key) {
@@ -77,7 +81,7 @@ function sliceBy(rs, key) {
 const holdout = rec.portfolio?.holdout?.portfolio;
 const exposure = () => { const w = E.at(-1)?.books?.champion?.weights || {}; return Object.values(w).reduce((a, b) => a + Math.abs(b), 0); };
 function perf(key) {
-  const a = stats(sliceBy(champ, key).map((x) => x.r)), b = stats(sliceBy(bench, key).map((x) => x.r));
+  const a = stats(sliceBy(champ, key)), b = stats(sliceBy(bench, key));
   const cell = (k, label, fmt, tip, ctx) => {
     const need = MIN[k], have = a.n || 0, ok = have >= need && a[k] != null;
     return `<div class="metric${open()}"${later(label)}><div class="m-l">${label} <button type="button" class="i-tip" data-tip="${esc(tip)}" aria-label="${esc(`i: how ${label.toLowerCase()} is calculated. ${tip}`)}">i</button></div>
@@ -94,7 +98,7 @@ function perf(key) {
     cell('calmar', 'Calmar ratio', (v) => num(v), 'Yearly return compared with the worst fall.'),
     `<div class="metric"><div class="m-l">Current exposure <button type="button" class="i-tip" data-tip="Sum of absolute weights in the latest paper book. The rest is uninvested cash." aria-label="i: how current exposure is calculated. Sum of absolute weights; the rest is cash.">i</button></div><div class="m-v">${E.length ? pct(exposure(), 0) : '—'}</div><div class="m-s">cash <b>${E.length ? pct(1 - exposure(), 0) : '—'}</b> · max 100%</div></div>`,
   ].join('');
-  $('#perfNote').innerHTML = !P ? NO_RECORD : `Forward paper record since ${esc(P?.started || '—')}: ${champ.length} trading day${champ.length === 1 ? '' : 's'} booked. Metrics appear only once there are enough observations; "holdout" values are the one-shot out-of-sample test, for context.`;
+  $('#perfNote').innerHTML = !P ? NO_RECORD : `Forward paper record since ${esc(P?.started || '—')}: ${bookedDays(E, 'champion')} trading day${bookedDays(E, 'champion') === 1 ? '' : 's'} booked. Metrics appear only once there are enough observations; "holdout" values are the one-shot out-of-sample test, for context.`;
 }
 const periods = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 $('#period').innerHTML = periods.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === 'MAX'}">${k}</button>`).join('');

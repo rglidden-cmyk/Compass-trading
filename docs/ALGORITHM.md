@@ -340,6 +340,8 @@ These reuse data the settings were chosen on. They are good for finding problems
   backcast and the training era. The holdout lead covers about two years, and the cross-market lead is within noise.
 - **Small differences between versions mean nothing.** The rebalance calendar alone moves the Sharpe by up to 0.17,
   and with it averaged out most versions land within ±0.05 of the champion.
+- **No version looks ahead.** A test changes every price after a decision day and checks that nothing before it moves, for
+  every registered version ([`test/no-lookahead.test.js`](../test/no-lookahead.test.js)). It runs on every push.
 - **The backtests do not lean on their shortcuts.** Real holdings and next-day trading together cost 0.02 Sharpe
   on average (A-003). Higher trading costs would cost more.
 - **Trading less looks like the most promising improvement so far.** Moving half way to each target cut turnover by
@@ -372,8 +374,8 @@ These reuse data the settings were chosen on. They are good for finding problems
 
 ## 10. How a challenger can replace the champion
 
-The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-1`,
-declared 2026-12-07). In short:
+The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-2`,
+declared 2026-12-25, still before any forward day; it added only the missed-days rule to `promote-1`). In short:
 
 - **When:** after every 252 booked days of the forward record. The first review is after 252 days, the next after
   504, and so on.
@@ -385,6 +387,8 @@ declared 2026-12-07). In short:
   chance of a false promotion.
 - **Guards:** its worst drawdown may be at most 5 points deeper than the champion's over the same days, and Compass
   Verify must not call its record "Data problem" or "Likely overfit".
+- **Missed days:** an entry that covers several trading days, because the daily run was down, counts toward totals and
+  drawdowns, but not toward the Sharpe or the 252 days.
 - **Outcome:** the rule only recommends. The candidate with the strongest evidence (lowest corrected p-value) is
   named, and replacing the champion stays a person's decision, recorded in git. Books are never removed from the
   record, so the old champion would keep booking beside the new one. If no candidate qualifies, the champion stays.

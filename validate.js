@@ -14,6 +14,21 @@ const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)\b/i;
 const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$/i;
 /** What a column holds, going by its name: 'benchmark', 'factor' or 'strategy'. */
 export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.test(name) ? 'benchmark' : 'strategy');
+/** Working columns a backtester writes beside its returns. Whole names only: "Position" is one, "Position trading" is a strategy. */
+const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$/;
+const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
+const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
+/**
+ * Which columns only support the others and must not be judged, or counted as versions tried: a price, a position, a drawdown.
+ * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
+ */
+export function helperColumns(names) {
+  const plain = names.map((n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
+  const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
+  const helper = plain.map((n) => HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
+  return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
+}
 const factorKey = (name) => name.toLowerCase().replace(/\s*(%|\(%\))$/, '').replace(/[-_ ]/g, '').replace('mktrf', 'mkt_rf').replace('umd', 'mom').replace('wml', 'mom');
 const GAMMA = 0.5772156649;
 
@@ -48,7 +63,7 @@ function toReturns(kind, values) {
 
 /**
  * Parse CSV text: first column dates, a header row, then numeric columns. The strategy is the first numeric column
- * not named like a benchmark; a column named benchmark / spy / market / index is the benchmark; any other numeric
+ * not named like a benchmark or a working column (helperColumns; those are left out and listed in `ignored`); a column named benchmark / spy / market / index is the benchmark; any other numeric
  * columns are variants you also tried (they feed the Reality Check and the trial count). Comma, semicolon or tab.
  */
 /** Split one CSV line, honouring double quotes (so "1,234.50" stays one field). */
@@ -63,9 +78,24 @@ function splitCsv(line, delim) {
   out.push(cur);
   return out.map((x) => x.trim());
 }
-const PROFIT_RE = /^(net\s*)?(profit|p\s*&\s*l|p\/l|pnl|realized(\s*p&?l)?|net\s*p&?l|net\s*\(?(usd|eur|gbp|chf|jpy|aud|cad)\)?|gain)(\s*\(.*\))?$/i;
-const CLOSE_RE = /^(close|exit|closing)\s*(time|date|timestamp)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
+// A column of money made: "Profit", "P/L", "Realized PnL", "Profit/Loss", "Net P&L (USD)". Never one in percent: that is a return.
+const PROFIT_RE = /^(?!.*(%|\b(pct|percent)\b))((net\s*)?(realized\s*)?(profit(\s*(\/|&|and)\s*loss)?|p\s*[&/]\s*l|pnl)|(net|realized)\s*pl|(net\s*)?(realized|gain)|net\s*\(?(usd|eur|gbp|chf|jpy|aud|cad)\)?)(\s*\(.*\))?$/i;
+const CLOSE_RE = /^(close|exit|closing)\s*(time|date|timestamp|date\s*\/\s*time)?$|^(time|date)\s*(closed|of\s*close)$|^closed$/i;
+const DAY_RE = /^(date|time|date\s*\/\s*time|trade\s*date)$/i; // the last of these is the close when no column says so
 const COST_RE = /^((entry|exit|total)\s*)?(commissions?|fees?|swaps?)$/i;
+
+/**
+ * An amount of money as written: "-50", "−50" (a real minus sign), "50-", "(50)", "$1,234.50", "CHF 1'234.50", "50 USD".
+ * Returns { value, unit }; value is NaN when it can't be read. A loss that can't be read must never pass for no trade.
+ */
+export function readAmount(cell) {
+  let t = String(cell ?? '').replace(/[\s\u00a0\u202f'’]/g, '').replace(/[−–—]/g, '-'), unit = '';
+  const take = (re) => { t = t.replace(re, (_, a, b) => { unit += b; return a; }); };
+  take(/^([-+(]*)([A-Za-z]{0,3}\p{Sc}|[A-Za-z]{2,3}\.?)(?=[-+(]?[\d.])/u); take(/([\d.)-])(\p{Sc}|[A-Za-z]{3,5})$/u);
+  t = t.replace(/,(?=\d{3}(\D|$))/g, '').replace(/^\((.*)\)$/, '-$1').replace(/^([\d.]+)-$/, '-$1');
+  return { value: t === '' ? NaN : Number(t), unit: unit.toUpperCase() };
+}
+const DATE_LIKE = /\b(19|20)\d\d\b|^\d{1,2}[/-]\d{1,2}\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d(st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
 
 /**
  * How a log's cost columns bear on its profit column. Platforms disagree twice: a cost is written as -2 (MetaTrader) or as 2
@@ -94,7 +124,7 @@ export function isTradeLog(text) {
   const first = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim() && !l.trim().startsWith('#')) || '';
   const delim = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const h = splitCsv(first, delim).map((x) => x.replace(/^"|"$/g, ''));
-  return h.some((x) => PROFIT_RE.test(x)) && (h.some((x) => CLOSE_RE.test(x)) || h.some((x) => /^(date|time)$/i.test(x)));
+  return h.some((x) => PROFIT_RE.test(x)) && (h.some((x) => CLOSE_RE.test(x)) || h.some((x) => DAY_RE.test(x)));
 }
 
 /**
@@ -109,28 +139,37 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   const h = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, ''));
   const pi = h.findIndex((x) => PROFIT_RE.test(x));
   let ci = h.findIndex((x) => CLOSE_RE.test(x));
-  if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => /^(date|time)$/i.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
+  if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => DAY_RE.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
   const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
-  const num = (v) => Number(String(v ?? '').replace(/[$€£\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(/^\((.*)\)$/, '-$1'));
+  const num = (v) => readAmount(v).value, units = new Set(); let empty = 0;
   const list = [], rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
   const { included, signs } = readCosts(h, rows, pi, costs, num);
   for (const f of rows) {
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
-    const pnl = num(f[pi]);
-    // A trade whose date can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).
-    if (!d && Number.isFinite(pnl) && /^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '')) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
-    if (!d || !Number.isFinite(pnl)) continue; // balance rows, totals, cancelled orders
+    const cell = String(f[pi] ?? '').trim(), { value: pnl, unit } = readAmount(cell);
+    // A trade that can't be read must not vanish from the totals: say so (31/12/2024 and 31.12.2024 are day first).
+    if (!d && Number.isFinite(pnl) && (/^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(f[ci] ?? '') || (DATE_LIKE.test(f[ci] ?? '') && !/total|sum|average/i.test(f[ci])))) throw new Error(`"${f[ci]}" is not a date this can read (use YYYY-MM-DD).`);
+    if (!d) continue; // totals and the headings of other tables
+    if (!Number.isFinite(pnl)) {
+      if (/\d/.test(cell)) throw new Error(`The profit "${cell.slice(0, 30)}" on ${d} can't be read${/%/.test(cell) ? ': it is a percent, and this column should be an amount of money' : ' (write it like -1234.50)'}.`);
+      empty++; continue; // open trades and cancelled orders have no profit
+    }
+    if (unit) units.add(unit);
+    const lost = included ? undefined : costs.find((i) => /\d/.test(f[i] ?? '') && !Number.isFinite(num(f[i])));
+    if (lost !== undefined) throw new Error(`The cost "${String(f[lost]).slice(0, 30)}" on ${d} can't be read (write it like 2.50).`);
     const extra = included ? 0 : costs.reduce((a, i, k) => a + (num(f[i]) || 0) * signs[k], 0);
     list.push({ d, pnl: pnl + extra });
   }
+  if (units.size > 1) throw new Error(`The profits are in more than one currency (${[...units].join(', ')}), so they can't be added up. Keep the trades of one.`);
   if (list.length < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
   const { days, r, wiped } = dailyReturns(list, accountSize);
   if (wiped) throw new Error(`The account would be wiped out on ${wiped} with a starting balance of ${accountSize}. Set the account size.`);
   const named = costs.map((i) => `“${h[i]}”`).join(' and '), costNote = !costs.length ? '' : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
+  const emptyNote = empty ? `${empty} ${empty === 1 ? 'row has' : 'rows have'} no profit (an open or cancelled trade, for example) and ${empty === 1 ? 'was' : 'were'} left out.` : '';
   const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
-  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote };
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote: [costNote, emptyNote].filter(Boolean).join(' ') };
 }
 
 export function parseReturnsCsv(text, opt = {}) {
@@ -164,6 +203,8 @@ export function parseReturnsCsv(text, opt = {}) {
     }
     throw new Error('No numeric column found after the date column.');
   }
+  const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
+  for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
   const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
@@ -199,7 +240,7 @@ export function parseReturnsCsv(text, opt = {}) {
   const tail = (x) => x.slice(x.length - n);
   return {
     dates: tail(dates), strategy: { ...strat, r: tail(strat.r) }, benchmark: b && { ...b, r: tail(b.r) },
-    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim, blanks,
+    variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim, blanks, ignored,
   };
 }
 
@@ -352,6 +393,7 @@ export function evidenceReport(parsed, opt = {}) {
   const trials = Math.max(trialsIn, 1 + variants.length);
   if (trialsIn < 1 + variants.length) warnings.push(`You listed ${variants.length} variant column(s), so trials is at least ${1 + variants.length}.`);
   if (trialsIn === 1 && !variants.length) warnings.push('Trials is 1: the Deflated Sharpe assumes this was the only version you ever tried. If you tried others, enter how many.');
+  if (parsed.ignored?.length) warnings.push(`Judged "${strategy.name}". Not used: ${parsed.ignored.map((x) => `"${x}"`).join(', ')} (working columns, not strategies).`);
   if (!benchmark) warnings.push('No benchmark column, so excess return is measured against cash (0%). Add a "benchmark" column (e.g. SPY daily returns) for a fair comparison.');
 
   // Curves have one more point than returns; point i+1 is the value after dates[i].

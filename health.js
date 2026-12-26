@@ -7,7 +7,9 @@
 //      the same measure in the training years.
 //   3. Fall from its high: the fall from the highest value of the last 252 booked days, against the 95th percentile
 //      of the same measure in the training years and the worst drawdown of those years.
+// An entry that covers several trading days (the daily run was down) counts for limits and falls, not for swings.
 // Pure: no DOM, no network, no clock.
+import { isGap } from './paper-book.js';
 
 export const HEALTH_RULE = Object.freeze({
   version: 'health-1',
@@ -27,10 +29,10 @@ export const HEALTH_RULE = Object.freeze({
 
 const YEAR = 252;
 
-/** The book's booked days in order: [{ date, ret, equity, weights }], its first day with ret 0. */
+/** The book's booked days in order: [{ date, ret, equity, weights, gap }], its first day with ret 0. */
 function daysOf(record, book) {
   const out = [];
-  for (const e of record?.entries || []) { const b = e.books?.[book]; if (b) out.push({ date: e.date, ret: out.length ? b.ret : 0, equity: b.equity, weights: b.weights || {} }); }
+  for (const e of record?.entries || []) { const b = e.books?.[book]; if (b) out.push({ date: e.date, ret: out.length ? b.ret : 0, equity: b.equity, weights: b.weights || {}, gap: isGap(e) }); }
   return out;
 }
 
@@ -40,7 +42,7 @@ function daysOf(record, book) {
  * badge tones (pos, info, neu, warn, neg).
  */
 export function healthCheck(record, { rule = HEALTH_RULE, book = 'champion' } = {}) {
-  const D = daysOf(record, book), rets = D.slice(1).map((d) => d.ret), n = rets.length;
+  const D = daysOf(record, book), rets = D.slice(1).filter((d) => !d.gap).map((d) => d.ret), n = rets.length;
   const pc = (x) => `${(x * 100).toFixed(1)}%`, pc0 = (x) => `${Math.round(x * 100)}%`;
   const checks = [];
 
@@ -61,11 +63,11 @@ export function healthCheck(record, { rule = HEALTH_RULE, book = 'champion' } = 
   }
 
   // 3. Fall from its high
-  if (!n) checks.push({ id: 'fall', title: 'Fall from its high', status: 'Not enough days yet', tone: 'info', text: `Needs at least one booked return. In its training years a fall from the one-year high was deeper than ${pc(rule.ddUsual)} on only 5% of days; the worst drawdown was ${pc(rule.ddWorst)}.` });
+  if (D.length < 2) checks.push({ id: 'fall', title: 'Fall from its high', status: 'Not enough days yet', tone: 'info', text: `Needs at least one booked return. In its training years a fall from the one-year high was deeper than ${pc(rule.ddUsual)} on only 5% of days; the worst drawdown was ${pc(rule.ddWorst)}.` });
   else {
     const eq = D.map((d) => d.equity), last = eq.at(-1), high = Math.max(...eq.slice(-(rule.ddWindow + 1))), fall = high > 0 ? Math.max(0, 1 - last / high) : 0;
     const where = fall > rule.ddWorst ? ['Deeper than any training year', 'neg'] : fall > rule.ddUsual ? ['Deeper than usual', 'warn'] : ['Within its usual range', 'pos'];
-    checks.push({ id: 'fall', title: 'Fall from its high', status: where[0], tone: where[1], value: fall, text: `${fall > 0 ? `${pc(fall)} below` : 'At'} its highest value of the last ${Math.min(rule.ddWindow, n)} booked days. In its training years this was deeper than ${pc(rule.ddUsual)} on only 5% of days; the worst drawdown was ${pc(rule.ddWorst)}.` });
+    checks.push({ id: 'fall', title: 'Fall from its high', status: where[0], tone: where[1], value: fall, text: `${fall > 0 ? `${pc(fall)} below` : 'At'} its highest value of the last ${Math.min(rule.ddWindow, D.length - 1)} booked days. In its training years this was deeper than ${pc(rule.ddUsual)} on only 5% of days; the worst drawdown was ${pc(rule.ddWorst)}.` });
   }
   return { rule: rule.version, declared: rule.declared, days: n, checks };
 }

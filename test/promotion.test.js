@@ -77,3 +77,23 @@ test('promotion: Holm correction across challengers; the strongest qualifying on
   for (const r of out.rows) assert.ok(r.pHolm >= r.p);
   assert.equal(out.promote, 'b');
 });
+
+/** Replace entry k by one that covers `days` trading days. */
+const gapAt = (rec, k, days, rets) => { rec.entries[k].days = days; for (const [id, ret] of Object.entries(rets)) rec.entries[k].books[id].ret = ret; return rec; };
+
+test('promotion: an entry covering several days is not a daily return, but its fall still counts', () => {
+  const mk = () => record(260, { x: { def: trend(), ret: (i, c) => c + 0.0002 } });
+  const plain = promotionReview(gapAt(mk(), 1, 15, { x: 0, champion: 0 })).rows[0];
+  const lucky = promotionReview(gapAt(mk(), 1, 15, { x: 0.12, champion: 0 })).rows[0];
+  assert.equal(lucky.days, 252, 'the review still has a full year of single days');
+  assert.deepEqual([lucky.sharpe, lucky.champSharpe, lucky.p], [plain.sharpe, plain.champSharpe, plain.p], 'a jump over the gap changes neither Sharpe nor the test');
+  const fell = promotionReview(gapAt(mk(), 1, 15, { x: -0.3, champion: 0 })).rows[0];
+  assert.equal(fell.sharpe, plain.sharpe); assert.ok(fell.maxDD >= 0.3); assert.match(fell.why, /drawdown/);
+});
+
+test('promotion: the year is counted in single days, so a gap moves the review later and never leaves it short', () => {
+  const books = { better: { def: trend(), ret: (i, c) => c + 0.0015 } };
+  assert.equal(promotionReview(gapAt(record(252, books), 10, 4, {})).review, 0);
+  const out = promotionReview(gapAt(record(253, books), 10, 4, {}));
+  assert.equal(out.review, 1); assert.equal(out.rows[0].tested, true); assert.equal(out.cutDate, 'd0253');
+});

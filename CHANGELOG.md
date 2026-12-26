@@ -19,6 +19,14 @@ Notable changes, newest first.
 - **"How many versions did you try?"**, the question that most changes the answer, has large buttons and its own panel.
 - **A file that cannot be read** gives its reason under the heading, in words the same size as the rest.
 
+### The right column is judged
+
+- **Fixed:** in a file such as `date,close,returns` or `date,drawdown,returns`, Compass judged the first column: the asset's price
+  or the drawdown, not the strategy. The real returns were counted as another version tried. Prices, positions, signals, weights,
+  drawdowns and running totals are now left out when there is a column of returns. **Check such files again.**
+- **Added:** the report says which column was judged and which were not used. The API gives them as `column` and `ignored`; the
+  command line and the Python client follow the same rule.
+
 ## 2026-12-25
 
 ### The sea is the whole scene
@@ -46,6 +54,24 @@ Notable changes, newest first.
 - **The answer is the biggest thing on the page:** a wide panel in the verdict's own colour, with a large score and larger words throughout the report. It sweeps in when a check finishes.
 - **Examples are full cards** with filled charts, and the one you opened stays marked.
 - **"What it checks" is drawn,** one small picture for each check.
+
+### Losing trades no longer go missing
+
+- **Fixed:** in a list of trades, losses written with a real minus sign (−50) or a minus at the end (50-) were left out without a
+  word, so only the winning trades counted and a losing strategy could look like a winner. **If your file writes losses that
+  way, check it again.** Reports from TradingView were not affected; MetaTrader's were only by a minus at the end.
+- **Fixed:** a trade with a profit, cost or date that can't be read is now an error that names it, not a missing trade.
+- **Added:** amounts like "CHF 1'234.50", "50 USD" and "¥5000" are read. Profits in more than one currency are refused.
+- **Added:** the report says how many rows had no profit, such as open or cancelled trades, and were left out.
+
+### Money is not mistaken for returns
+
+- **Fixed:** a list of trades whose columns are called "Profit/Loss", "Realized PnL" or "Trade Date" was read as daily
+  returns, so a $100 profit counted as 10,000%. On the website this ended in "Data problem"; the command line printed an
+  excess return of 459,200% a year. These lists are now read as trades, in the API too.
+- **Fixed:** a column called "Profit (%)" was read as money: a 0.5% gain counted as 50 cents on a balance of 100,000. It is
+  now read as a percent return. **Check such files again:** their returns and falls were far too small.
+- **Added:** `npm run evidence` takes `--account`, the starting balance of a trade log, and says how it read the file.
 
 ### A live picture of luck
 
@@ -290,6 +316,24 @@ Notable changes, newest first.
 - **Added:** one new challenger, "Loss brake" (`dd-brake`), on Strategies and Backtest. It joins the forward record on its next
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
+
+### The paper record tries again the same night
+
+- **Better:** two retries before the next session, so one late price or a skipped run no longer costs a day. A retry never books twice.
+- **Fixed:** a booked day was lost if anyone pushed to GitHub while it was being saved.
+- **Changed:** rejected keys fail the nightly run only. The hourly look and the retries report it without another failure.
+
+### No booking while a fund's price is late
+
+- **Fixed:** if one fund's latest price had not arrived, the paper record still booked the day. That fund counted as 0% and its
+  real move was lost for good; if it was the first fund in the list, the whole entry got the wrong date. The daily run and
+  the quarterly retrain now stop, name the fund and try again on the next run.
+
+### Missed days in the paper record are not one big day
+
+- **Fixed:** when the daily run is down, the next entry covers the whole gap. It was then read as a single day's return, which
+  could distort every Sharpe, the health checks and the yearly review. The entry now says how many days it covers. It counts in
+  totals and falls, but not as a daily return. The promotion rule is now `promote-2`, declared before any forward day.
 
 ### Algorithm studies and the paper record
 

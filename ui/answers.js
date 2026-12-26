@@ -1,6 +1,7 @@
 // What each published test found: a question, one plain line, the figures behind it and a word for the result. Evidence and
 // Overview both read it, so they can't describe one test in two ways. Everything is chosen by the records themselves
 // (test/ui-modules.test.js turns the records around and checks that the words turn too).
+import { bookedDays } from '../paper-book.js';
 import { byId, statusOf, MIN_PAPER_DAYS } from './catalog.js';
 
 const p0 = (x) => `${(x * 100).toFixed(0)}%`, n2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : 'not known');
@@ -50,7 +51,7 @@ export function answers(rec) {
       `${small ? 'Barely' : d > 0 ? 'Yes' : 'No'}. Trading realistically moves the Sharpe from ${n2(a.sharpe.mean)} to ${n2(r.sharpe.mean)}.`);
   }
   if (p?.entries) {
-    const days = Math.max(0, p.entries.length - 1), early = days < MIN_PAPER_DAYS, st = early ? null : statusOf(byId.champion, { paper: p });
+    const days = bookedDays(p.entries), early = days < MIN_PAPER_DAYS, st = early ? null : statusOf(byId.champion, { paper: p });
     put('paper', p.entries.at(-1)?.date, early ? 'Too early' : st.label, early ? 'info' : st.tone, `${days} trading day${days === 1 ? '' : 's'} booked`,
       early ? `Too early to say: ${days} of the ${MIN_PAPER_DAYS} trading days needed for a first verdict are booked.` : `${days} trading days are booked. The checker's verdict on them: ${st.label}.`);
   }

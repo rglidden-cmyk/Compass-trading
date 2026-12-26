@@ -145,6 +145,12 @@ with sync_playwright() as p:
     assert g.evaluate(seen) == right, f"percents should end where decimals do: {g.evaluate(seen)} {right}"
     assert "read as percents, as you asked" in g.inner_text("#result1") and g.locator(".rep-fix").count() == 0
     wait(g, "document.activeElement.matches('#result1 .verdict')"); assert not errors, errors
+    # A price beside the returns is not the strategy: the answer is the one the returns give alone, and the page says so.
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,close,returns\n" + "\n".join(f"{d},{100 + k / 10},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert g.evaluate(seen) == right, f"the price must not be judged: {g.evaluate(seen)} {right}"
+    assert "“returns” was judged. “close” is a working column and was not used." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
     b.close()
 
 # How many versions were tried is asked under the verdict: one press checks again, in place, and says what changed.

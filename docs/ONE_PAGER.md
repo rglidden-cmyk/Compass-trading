@@ -11,8 +11,8 @@ backtest overfitting has shown how to correct for this for over a decade, but fe
 
 ## What Compass does
 
-Drop in a strategy's daily returns or a raw trade log (TradingView, MetaTrader, NinjaTrader or a broker export). In a few seconds,
-in the browser, with nothing uploaded, Compass:
+Drop in a strategy's daily returns or a raw trade log (TradingView, MetaTrader, NinjaTrader or a broker
+export). In a few seconds, in the browser, with nothing uploaded, Compass:
 
 - **Corrects for luck:** counts every version tried and reports the Sharpe ratio that survives (for example, 0.75 as
   reported becomes 0.11 after 40 tries).
@@ -30,7 +30,7 @@ Compass's own trend-following portfolio was judged by the same rules, each test 
 | Test | Result |
 | --- | --- |
 | Holdout (last 30% of dates) | Sharpe 1.28 vs 1.17 for equal weight; worst drop 8% |
-| Backcast 1996–2018 | Worst drop 16% vs 47% for 60/40, but no risk-adjusted edge |
+| Backcast 1996–2018 | Worst drop 16% vs 46% for 60/40, but no risk-adjusted edge |
 | 25 never-used funds, 17 versions | Sharpe 0.52 vs 0.47; not proven once all 17 tries are counted |
 | 15 famous textbook strategies | 0 of 15 survive the luck correction |
 
@@ -38,11 +38,11 @@ It reports its own weaknesses as plainly as its strengths.
 
 ## Where it stands (December 2026)
 
-- Working beta: website, API and Python client; 110+ automated tests on every change; open source (MIT).
+- Working beta: website, API and Python client; automated tests on every change; open source (MIT).
 - No paying customers or users yet. Customer interviews with quant clubs, prop firms and platforms started in
   December 2026.
 - Live on Vercel; every change merged to main deploys automatically.
-- A forward paper record of the algorithm, booked daily by GitHub, began on 3 December 2026.
+- A forward paper record of the algorithm began on 3 December 2026. It is paused until its market-data keys are replaced.
 
 ## Built by
 

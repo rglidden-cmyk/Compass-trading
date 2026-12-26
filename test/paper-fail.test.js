@@ -29,6 +29,24 @@ test('rejected keys: the daily run and the retrain say retrying will not help, a
   }
 });
 
+test('rejected keys fail the nightly run, but not every retry and live look; any other problem still fails a retry', (t) => {
+  const s = sandbox(t), [rec, trials] = seed(s), env = { GITHUB_ACTIONS: 'true' };
+  for (const [args, extra] of [[['--live'], {}], [[], { PAPER_RETRY: '1' }]]) {
+    const r = s.run('scripts/paper.mjs', args, { fake: { status: 401 }, env: { ...env, ...extra } });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /::notice title=Paper record stuck::Alpaca rejected the keys/);
+  }
+  assert.equal(s.run('scripts/paper.mjs', [], { fake: { missing: ['XLY'] }, env: { ...env, PAPER_RETRY: '1' } }).code, 2);
+  assert.deepEqual([s.read(REC), s.read(TRIALS)], [rec, trials]);
+});
+
+test('a retry after the day is booked adds nothing', (t) => {
+  const s = sandbox(t); seed(s);
+  assert.equal(s.run('scripts/paper.mjs').code, 0);
+  const booked = s.read(REC), r = s.run('scripts/paper.mjs', [], { env: { PAPER_RETRY: '1' } });
+  assert.equal(r.code, 0, r.out); assert.match(r.out, /Already up to date/); assert.equal(s.read(REC), booked);
+});
+
 test('a retrain on a partial universe is refused: it would register a book and count tries for good', (t) => {
   const s = sandbox(t), [rec, trials] = seed(s);
   const r = s.run('scripts/paper.mjs', ['--retrain'], { fake: { missing: ['XLY'] } });
@@ -47,10 +65,22 @@ test('a T-bill book is not booked when the T-bill fund failed to load (its cash 
   }
 });
 
+test('one fund without the latest price: nothing is booked or retrained, whichever fund it is', (t) => {
+  const s = sandbox(t), [rec, trials] = seed(s), first = JSON.parse(s.read('research/universe.json')).symbols[0], id = first.symbol ?? first;
+  for (const [sym, args] of [['XLE', []], [id, []], ['XLE', ['--retrain']]]) {
+    const r = s.run('scripts/paper.mjs', args, { fake: { short: { [sym]: '2026-12-16' } } });
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, new RegExp(`1 of 25 funds have no price for 2026-12-18 \\(${sym}: last 2026-12-16\\)`));
+    assert.deepEqual([s.read(REC), s.read(TRIALS)], [rec, trials]);
+  }
+});
+
 test('after a gap, the booked entry says how many trading days it covers', (t) => {
   const s = sandbox(t); seed(s);
   const r = s.run('scripts/paper.mjs');
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /covers 5 trading days/);
-  assert.equal(JSON.parse(s.read(REC)).entries.length, 2);
+  const { entries } = JSON.parse(s.read(REC));
+  assert.equal(entries.length, 2);
+  assert.equal(entries[1].days, 5, 'the entry itself says so, so no one reads it as one day');
 });

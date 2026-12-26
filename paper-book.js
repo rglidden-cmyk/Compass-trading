@@ -6,9 +6,29 @@
 //      each unit traded unless the book sets its own.
 // Records booked before 2026-12-09 left out step 2. No forward return day had been booked by then (the record held
 // only its start day), so every booked return is net of costs. The record notes the first day it charged them.
+// When the daily run misses days, the next entry covers all of them at once and says so (`days`, set when above 1).
+// Such an entry is a real result, so it counts in totals and falls, but it is not one day's return: anything that
+// treats returns as daily (Sharpe, volatility, the count of booked days) leaves it out. See isGap below.
 // Pure: no network, no clock, no files.
 
 export const PAPER_ACCOUNTING = Object.freeze({ version: 'book-2', declared: '2026-12-09', costBps: 5, financing: 0.05 });
+
+/** Does this record entry cover more than one trading day? */
+export const isGap = (entry) => (entry?.days ?? 1) > 1;
+
+/** Single trading days booked: for one book (after its first entry), or for the whole record when no id is given. */
+export const bookedDays = (entries, id) => (entries ?? []).filter((e) => !id || e.books?.[id]).slice(1).filter((e) => !isGap(e)).length;
+
+/**
+ * Do all funds have a price for the same latest day? series = { SYM: bars }, symbols = every fund that must be there.
+ * Returns { day, late }: the latest day any fund has, and [{ symbol, last }] for each fund that stops before it (last is
+ * null when the fund is missing). A late fund would be booked at 0% and its real move never counted.
+ */
+export function latestDay(series, symbols = Object.keys(series)) {
+  const ends = symbols.map((symbol) => ({ symbol, last: series[symbol]?.at(-1)?.t.slice(0, 10) ?? null }));
+  const day = ends.map((e) => e.last ?? '').sort().at(-1) || null;
+  return { day, late: ends.filter((e) => e.last !== day || !day) };
+}
 
 /**
  * Book one day.

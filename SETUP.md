@@ -75,7 +75,7 @@ with Alpaca keys in `.env` gives real prices.
 | Workflow | When | What |
 | --- | --- | --- |
 | `test.yml` | Every push and pull request | Unit tests, browser tests, the Python client |
-| `paper.yml` | Weekdays 22:23 UTC; hourly in market hours; quarterly | Books the forward paper record and commits `research/paper.json`; a live look in the run summary; the quarterly retrain |
+| `paper.yml` | Weekdays 22:23 UTC, retries at 01:23 and 09:23; hourly in market hours; quarterly | Books the forward paper record and commits `research/paper.json`; a live look in the run summary; the quarterly retrain |
 
 The paper record needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
 `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY`. Without them the job skips itself.
