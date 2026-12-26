@@ -349,6 +349,30 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
 
+test('a cumulative return is a running total, never judged as daily returns, and the Python client agrees', async () => {
+  const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const d = weekdays(400), r = series(400, 9, 0.0006, 0.008); let v = 1; const worth = r.map((x) => (v *= 1 + x));
+  const cases = [
+    { cumulative_return: worth.map((x) => x - 1) }, { 'Cumulative Return %': worth.map((x) => (x - 1) * 100) }, { cum_returns: worth }, { 'Cumulative Strategy Returns (%)': worth.map((x) => x * 100) },
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'cum-')), close = (a, b, why) => { assert.equal(a.length, b.length, why); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9, why)); };
+  const files = cases.map((cols, i) => { const f = join(dir, `${i}.csv`); writeFileSync(f, csv(d, cols)); return f; });
+  cases.forEach((cols) => { for (const text of [csv(d, cols), tidy(csv(d, cols)).csv]) { const p = parseReturnsCsv(text); assert.equal(p.strategy.running, true); close(p.strategy.r, r.slice(1), Object.keys(cols)[0]); } });
+  // A total that has more than doubled is all positive and mostly over 0.5, but it still starts from nothing.
+  const big = r.map((x) => x + 0.004); let w = 1; const total = big.map((x) => (w *= 1 + x) - 1); assert.ok(total.at(-1) > 2);
+  close(parseReturnsCsv(csv(d, { cumulative_return: total })).strategy.r, big.slice(1), 'large gain');
+  // Beside daily returns it is only a working column; "total return" can be one day's, dividends included, so it is not touched.
+  assert.deepEqual(parseReturnsCsv(csv(d, { returns: r, cumulative_return: total })).strategy.r, r);
+  assert.deepEqual(parseReturnsCsv(csv(d, { 'total return': r })).strategy.r, r);
+  const rep = verify({ csv: csv(d, cases[0]) }); assert.equal(rep.running, true); assert.ok(Math.abs(rep.stats.reportedSharpe) < 5);
+  assert.match(formatReport(evidenceReport(parseReturnsCsv(csv(d, cases[0])))), /is a running total/);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nprint(json.dumps([list(map(float, read(f)[1])) for f in sys.argv[1:]]))', ...files], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) JSON.parse(py.stdout).forEach((x, i) => close(x, r.slice(1), `Python ${i}`)); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
 test('bare returns beside a strategy column are the market, not the strategy, and the Python client agrees', async () => {
   const { tidy, tidyColumns } = await import('../ui/tidy.js'), { publicSummary, verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');

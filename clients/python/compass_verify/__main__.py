@@ -50,6 +50,16 @@ def is_orders(names):
     return all(any(p.search(x) for x in h) for p in _ORDER) and not any(_MADE.search(x) for x in h)
 
 
+_RUNNING = re.compile(r"^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$")
+
+
+def _balance(col: pd.Series):
+    """A cumulative return as the balance it stands for (runningBalance in validate.js), or None."""
+    if not _RUNNING.match(_plain(col.name)) or col.dropna().empty: return None
+    unit = 100 if re.search(r"%|pct|percent", str(col.name), re.I) else 1
+    return (1 if abs(col.dropna().iloc[0]) < unit / 2 else 0) + col / unit
+
+
 def _kind(col: pd.Series) -> str:
     if re.search(r"%|pct|percent", str(col.name), re.I): return "percent"
     v = col.dropna()
@@ -78,7 +88,10 @@ def read(path):
         print(f'"{bench}" was read as the market\'s own returns and used as the benchmark.', file=sys.stderr)
     others = [c for c in cols if c != bench]
     if not others: raise ValueError("Only a benchmark column was found; add your strategy returns.")
-    kinds = {c: _kind(df[c]) for c in cols}
+    running = {c: b for c in cols if (b := _balance(df[c])) is not None}
+    for c, b in running.items(): df[c] = b
+    if others[0] in running: print(f'"{others[0]}" is a running total, so each period\'s return was worked out from it.', file=sys.stderr)
+    kinds = {c: "equity" if c in running else _kind(df[c]) for c in cols}
     need = [others[0]] + ([bench] if bench is not None else [])
     balances = all(kinds[c] == "equity" for c in need)
     if balances: df = df.dropna(subset=need) # the change carries over to the next figure

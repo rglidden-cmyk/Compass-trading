@@ -157,6 +157,13 @@ with sync_playwright() as p:
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,returns,strategy\n" + "\n".join(f"{d},{(k % 7 - 3) / 400:.6f},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
     wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
     assert "“strategy” was judged. “returns” was read as the market’s own returns, so it is the benchmark." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    # A cumulative return is a running total: each day is worked out from it, and the page says so.
+    run, tot = 1.0, []
+    for d, x in pairs: run *= 1 + x / 100; tot.append(f"{d},{run - 1:.8f}")
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,cumulative_return\n" + "\n".join(tot)).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert "“cumulative_return” is a running total, so each period’s return was worked out from it." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
     b.close()
 
 # "What it checks" can be tried: a tile picks a check, the slider changes the answer, and the keyboard does both.

@@ -64,6 +64,17 @@ export function columnKind(name, values) {
   return 'returns';
 }
 
+const RUNNING_RE = /^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$/;
+/**
+ * A cumulative return is a running total since the start, not a day's return. Gives the balance it stands for (1 = the start),
+ * or null when the name says something else. One that starts near 1 (or 100 in percent) already is a balance.
+ */
+function runningBalance(name, values) {
+  if (!RUNNING_RE.test(plainName(name))) return null;
+  const unit = columnKind(name, []) === 'percent' ? 100 : 1, first = values.find(Number.isFinite);
+  return values.map((x) => (Math.abs(first) < unit / 2 ? 1 : 0) + x / unit);
+}
+
 function toReturns(kind, values) {
   if (kind === 'percent') return values.map((x) => x / 100);
   if (kind === 'equity') return values.slice(1).map((x, i) => (values[i] > 0 ? x / values[i] - 1 : NaN));
@@ -227,6 +238,8 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
+  for (const c of numeric) { const b = runningBalance(c.name, c.raw); if (b) { c.raw = b; c.running = true; } }
+  const kindOf = (c) => (c.running ? 'equity' : columnKind(c.name, c.raw));
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const named = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)), market = named ? null : numeric[marketColumn(numeric.map((c) => c.name))] ?? null;
   const bench = named || market;
@@ -237,7 +250,7 @@ export function parseReturnsCsv(text, opt = {}) {
   const need = [others[0], ...(bench ? [bench] : [])], full = rows.map((_, i) => need.every((c) => !c.blank[i]));
   const from = full.indexOf(true), to = full.lastIndexOf(true);
   if (from < 0) throw new Error('No date has a figure for both the strategy and the benchmark.');
-  const balances = need.every((c) => columnKind(c.name, c.raw) === 'equity');
+  const balances = need.every((c) => kindOf(c) === 'equity');
   const blanks = balances ? 0 : full.slice(from, to).filter((x) => !x).length;
   if (full.includes(false)) {
     const keep = (x) => x.filter((_, i) => full[i]);
@@ -246,10 +259,10 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   // A version or factor with no figure for a day the strategy has: flat that day.
   for (const c of numeric) if (!need.includes(c) && c.blank.includes(true)) {
-    const equity = columnKind(c.name, c.raw) === 'equity'; let last = c.raw[c.blank.indexOf(false)] ?? 0;
+    const equity = kindOf(c) === 'equity'; let last = c.raw[c.blank.indexOf(false)] ?? 0;
     c.raw = c.raw.map((x, i) => (c.blank[i] ? (equity ? last : 0) : (last = x)));
   }
-  const conv = (c) => { const kind = columnKind(c.name, c.raw); return { name: c.name, kind, r: toReturns(kind, c.raw) }; };
+  const conv = (c) => { const kind = kindOf(c); return { name: c.name, kind, ...(c.running && { running: true }), r: toReturns(kind, c.raw) }; };
   const strat = conv(others[0]);
   const variants = others.slice(1).map(conv);
   const b = bench ? conv(bench) : null;
@@ -418,6 +431,7 @@ export function evidenceReport(parsed, opt = {}) {
   if (trialsIn < 1 + variants.length) warnings.push(`You listed ${variants.length} variant column(s), so trials is at least ${1 + variants.length}.`);
   if (trialsIn === 1 && !variants.length) warnings.push('Trials is 1: the Deflated Sharpe assumes this was the only version you ever tried. If you tried others, enter how many.');
   if (parsed.ignored?.length) warnings.push(`Judged "${strategy.name}". Not used: ${parsed.ignored.map((x) => `"${x}"`).join(', ')} (working columns, not strategies).`);
+  if (strategy.running) warnings.push(`"${strategy.name}" is a running total, so each period's return was worked out from it.`);
   if (parsed.market) warnings.push(`Judged "${strategy.name}". "${parsed.market}" was read as the market's own returns and used as the benchmark.`);
   if (!benchmark) warnings.push('No benchmark column, so excess return is measured against cash (0%). Add a "benchmark" column (e.g. SPY daily returns) for a fair comparison.');
 

@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (cumulative returns)
+
+- `runningBalance()` in `validate.js` (`_balance()` in the Python client) turns the total into a balance, by its name. The first day only sets
+  the start, as with any balance. "Total return" is left alone: it can be one day's return with dividends.
+- **Still open:** a column of growth factors (1.002, 0.998) is read as a balance, and a cumulative profit in money has no account size.
+
 ## 2026-12-26 (which column is the strategy)
 
 - `marketColumn()` in `validate.js` (`market()` in the Python client): bare "returns" beside a column called strategy are the market's own.

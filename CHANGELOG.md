@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### A cumulative return is read as a running total
+
+- **Fixed:** in a file with only a cumulative return column, each running total was judged as that day's return, so the verdict and every number
+  were wrong without a warning. Each day's return is worked out from the total now, and the report says so. **Check such a file again.**
+
 ### The strategy is judged, not the market
 
 - **Fixed:** in a file with the columns `date,returns,strategy`, the layout many Python tutorials end with, the market's returns were judged
