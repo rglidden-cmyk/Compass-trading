@@ -789,13 +789,14 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 .batch-head h3:focus { outline: none; }
 .one .batch-head h3 { scroll-margin-top: 24px; }
 table.batch.no-trades .c-tl { display: none; }
-table.batch.lite .c-x { display: none; }
+table.batch.lite .c-x, table.batch .v-in { display: none; }
 .btn[data-bact="cols"][aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
 @media (max-width: 760px) {
 table.batch.lite .c-r { display: none; }
 }
 @media (max-width: 600px) {
 table.batch.lite .c-v { display: none; }
+table.batch.lite .v-in { display: block; color: var(--text); }
 table.batch.lite td { white-space: normal; }
 table.batch.lite :is(th, td) { padding-inline: 8px; }
 table.batch.lite td:first-child { min-width: 96px; max-width: 36vw; overflow-wrap: anywhere; }

@@ -413,6 +413,13 @@ with sync_playwright() as p:
     # Many files at once: one without dates is ranked too, and called so.
     q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
     q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)")
+    # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
+    q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
+    q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")
+    t = q.inner_text("#result2 tr[data-id=bad]"); assert "Not checked" in t and "Open to see why" in t and "—" in t and "0" not in t, t
+    assert q.evaluate("(() => { const r = document.querySelector('#result2 tr[data-id=good]'), v = r.querySelector('.c-v').textContent; return !r.querySelector('.c-v').offsetParent && r.lastElementChild.parentElement.innerText.includes(v); })()"), q.inner_text("#result2 tr[data-id=good]")
+    with q.expect_download() as d: q.click("#result2 [data-bact=csv]")
+    row = next(x for x in open(d.value.path(), encoding="utf-8-sig").read().splitlines() if x.startswith('"bad"')); assert ",Not checked,," in row, row
     # Following a strategy: results from before the record began don't count, and the card says why, not a passing message.
     q.click("#result1 .actions [data-act=register] >> nth=-1"); q.wait_for_selector("#trackList [data-append]", state="attached")
     q.set_input_files("#trackList [data-append]", [{"name": "old.csv", "mimeType": "text/csv", "buffer": b"date,return\n2002-01-02,0.01\n2002-01-03,0.02\n"}]); q.wait_for_selector("#trackList .trackask")

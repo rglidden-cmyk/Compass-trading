@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (14:25 hourly run): many strategies at once
+
+- **How:** dropped five made-up records and one unreadable file on the ranking, at 390px and 1280px, and read it as someone choosing between them.
+- **Verdict missing on phones.** The column was dropped for room because "the rule gives it", which is true only when the verdict is the rule that failed. It is now said in the rules column in every other case, so the table is no wider.
+- **An unreadable file scored 0.** The table drew every row as a judged strategy, so "1 of 6 pass" blamed a strategy for a file problem. Those rows are now counted apart. The API's answer is unchanged.
+- **Comparable products:** from general knowledge, not looked up this hour: bulk importers such as Stripe's and Airtable's report rows they could not read separately from the results.
+
 ## 2026-12-26 (13:25 hourly run): following a strategy, on a phone
 
 - **How:** walked through "Track this strategy forward" as a first-time user, adding the results since the backtest ended. Nothing seemed to happen.

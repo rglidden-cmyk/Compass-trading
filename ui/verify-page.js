@@ -659,25 +659,29 @@ function readThresholds() {
   };
 }
 let batchFilter = '';
+// A file with nothing in it to judge is not a strategy that failed: it has no score, and is counted on its own.
+const unchecked = (r) => !r.report.ok, verdictOf = (r) => (unchecked(r) ? { label: 'Not checked', tone: '' } : r.report.verdict);
 const VERDICT_ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
 function batchVal(r, k) {
   const s = r.report.stats || {}, ft = r.report.fromTrades;
-  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
+  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: unchecked(r) ? 1 : -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
 }
 function batchRows(res) {
   let rows = [...res.rows];
   const q = batchFilter.trim().toLowerCase();
-  if (q) rows = rows.filter((r) => `${r.id} ${r.report.verdict.label} ${r.screen.pass ? 'pass' : `fail ${r.screen.failed.join(' ')}`}`.toLowerCase().includes(q));
+  if (q) rows = rows.filter((r) => `${r.id} ${verdictOf(r).label} ${r.screen.pass ? 'pass' : `fail ${r.screen.failed.join(' ')}`}`.toLowerCase().includes(q));
   if (sortKey) rows.sort(sortKey);
   return rows;
 }
 function batchTbody(res) {
   return batchRows(res).map((r) => {
-    const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades;
+    const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades, v = verdictOf(r);
+    // A phone has no room for the verdict column, so it is said beside the rules, unless the reason there already says it.
+    const said = r.screen.failed[0] === v.label ? '' : `<span class="v-in">${esc(v.label)}</span>`;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
     return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
-      <td class="c-v"><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td>
-      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
+      <td class="c-v"><span class="pill ${v.tone}">${esc(v.label)}</span></td><td class="n">${unchecked(r) ? '—' : rep.score.score}</td>
+      <td>${said}${unchecked(r) ? '<span class="muted">Open to see why</span>' : r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
       <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
       <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
@@ -703,10 +707,14 @@ function batchHtml(res) {
 }
 /** One line on why the rest failed: how many stopped at each rule, counting the first rule each one missed. */
 function whyFailed(res) {
-  const n = new Map(); for (const r of res.rows) if (!r.screen.pass) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
+  const n = new Map(); for (const r of res.rows) if (!r.screen.pass && !unchecked(r)) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
   return n.size ? `Main reasons for failing: ${[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${esc(k[0].toLowerCase() + k.slice(1))} (${c})`).join(', ')}.` : '';
 }
-const summaryHtml = (res, was = null) => `<strong>${res.passed}</strong> of ${res.total} strategies pass your rules${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.`;
+function tally(res) {
+  const bad = res.rows.filter(unchecked).length, n = res.total - bad;
+  return { of: ` of ${n} ${n === 1 ? 'strategy passes' : 'strategies pass'} your rules`, bad: bad ? ` ${bad} file${bad === 1 ? '' : 's'} could not be checked.` : '' };
+}
+const summaryHtml = (res, was = null) => { const t = tally(res); return `<strong>${res.passed}</strong>${t.of}${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.${t.bad}`; };
 let batchJob = null, batchSeq = 0; // the strategies on screen, so that changed rules can judge them again
 /** Judge the batch on screen again, in place: the sort, the filter and the open report stay as they are. */
 function showAgain(rows) {
@@ -718,7 +726,7 @@ function showAgain(rows) {
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
   $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) $('#bWhy').innerHTML = whyFailed(lastBatch);
-  say(`${lastBatch.passed} of ${lastBatch.total} strategies pass your rules, was ${was}.`);
+  say(`${lastBatch.passed}${tally(lastBatch).of}, was ${was}.`);
 }
 function openRow(id, animate = true) {
   const row = lastBatch.rows.find((r) => r.id === id); if (!row) return;
@@ -767,7 +775,7 @@ async function screenMany(items, sample = false) {
     lastBatch = res; sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
-    say(`${res.passed} of ${res.total} strategies pass your rules.`);
+    say(`${res.passed}${tally(res).of}.${tally(res).bad}`);
     return true;
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
@@ -1197,7 +1205,7 @@ async function init() {
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
       const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unchecked(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);

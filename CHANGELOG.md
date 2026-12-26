@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Many strategies at once: every verdict, on every screen
+
+- On a phone the ranking left out the verdict, so "pass" could mean Verified or only Promising. It now stands beside the rules.
+- A file that could not be checked was ranked as a failed strategy with a score of 0. It now has no score, is counted on its own ("1 file could not be checked"), and says to open it for the reason. The exported file matches.
+
 ### Following a strategy: say why, and room for a finger
 
 - Adding results from before a record began showed "Added 0 new periods" for a moment and nothing else. The card now says when the record began and why only later results count.
