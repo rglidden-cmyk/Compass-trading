@@ -56,7 +56,7 @@ test('checkSeries catches unsorted dates, gaps, non-numbers and non-daily data',
   const weekly = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 7 * i)).toISOString().slice(0, 10));
   assert.deepEqual(checkSeries(weekly, series(80, 1, 0, 0.01)).errors, []); // weekly is supported
   const irregular = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + 15 * i)).toISOString().slice(0, 10));
-  assert.match(checkSeries(irregular, series(80, 1, 0, 0.01)).errors.join(), /regular spacing/);
+  assert.match(checkSeries(irregular, series(80, 1, 0, 0.01)).errors.join(), /about 15 days apart\. The check needs daily, weekly or monthly/);
   assert.match(checkSeries(d, series(80, 1, 0, 0.01).map((x, i) => (i === 3 ? 2 : x))).warnings.join(), /percent/);
 });
 
@@ -449,6 +449,17 @@ test('the same returns in decimals, percent or logs are one version, and the sim
   assert.deepEqual(verify({ csv: file('return,return_pct', cases[0][1]) }).verdict, verify({ csv: file('return', (x) => [f(x)]) }).verdict); // it used to be a false "overfit"
   const py = spawnSync('python3', ['-c', 'import io,json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor x in json.load(sys.stdin):\n r=read(io.StringIO(x)); out.append([r[0],",".join(r[3].columns) if r[3] is not None else ""])\nprint(json.dumps(out))'], { cwd: new URL('../clients/python', import.meta.url), input: JSON.stringify(cases.map((c) => file(c[0], c[1]))), encoding: 'utf8' });
   if (!/No module named/.test(py.stderr)) assert.deepEqual(JSON.parse(py.stdout || `"${py.stderr.slice(-300)}"`), cases.map((c) => [c[2], c[4]]));
+});
+
+test('dates that are not daily, weekly or monthly say what is wrong and what to bring instead', async () => {
+  const { spacingText } = await import('../validate.js'), { verify } = await import('../verify.js'), { tidy } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
+  const day = (n) => new Date(Date.UTC(2015, 0, 5 + n)).toISOString().slice(0, 10), every = (n, k = 60) => Array.from({ length: k }, (_, i) => day(i * n)), quarters = Array.from({ length: 48 }, (_, i) => `${2010 + (i >> 2)}-${['03-31', '06-30', '09-30', '12-31'][i % 4]}`);
+  const traded = Array.from({ length: 200 }, (_, i) => i).reduce((all, i) => [...all, all.at(-1) + [1, 4, 3, 8, 2][i % 5]], [0]).map(day);
+  const cases = [[quarters, /three months apart.*Export daily, weekly or monthly/], [Array.from({ length: 30 }, (_, i) => `${1990 + i}-12-31`), /a year apart/], [every(14), /about 14 days apart/], [every(180), /about 180 days apart, which is too far/], [traded, /irregular: usually \d days apart.*profit in money.*return of 0/]];
+  for (const [dates, says] of cases) { const text = spacingText(dates); assert.match(text, says); assert.doesNotMatch(text, /median|NaN|undefined/); assert.deepEqual(verify({ csv: ['date,returns', ...dates.map((x, i) => `${x},${(i % 7) / 1000 - 0.002}`)].join('\n') }).reasons, [text]); }
+  const years = ['year,returns', ...Array.from({ length: 30 }, (_, i) => `${1990 + i},0.0${1 + i % 8}`)].join('\n'); assert.match(verify({ csv: tidy(years).csv }).reasons.join(), /a year apart/);
+  const py = spawnSync('python3', ['-c', 'import json,sys;import pandas as pd;from compass_verify.core import _spacing_text;print(json.dumps([_spacing_text(pd.DatetimeIndex(x)) for x in json.load(sys.stdin)]))'], { cwd: new URL('../clients/python', import.meta.url), input: JSON.stringify(cases.map((c) => c[0])), encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => spacingText(c[0])));
 });
 
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {

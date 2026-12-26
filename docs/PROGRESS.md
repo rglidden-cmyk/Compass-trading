@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (dates that can't be checked)
+
+- `spacingText()` in `validate.js`, the same words in the Python client. Quarterly and yearly returns are still refused: too few rows to judge.
+
 ## 2026-12-26 (versions that differ in size)
 
 - `candidates()` in `stats.js`, the same in the Python client: columns that match within 0.5% once scaled are one candidate in the overfitting test.

@@ -344,6 +344,7 @@ export function parseReturnsCsv(text, opt = {}) {
   let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
   if (dates.every((d) => !d)) { const months = rows.map((r) => monthEnd(r[0])); if (months.every(Boolean)) dates = months; }
   const bad = dates.findIndex((d) => !d);
+  if (bad >= 0 && rows.every((r) => /^"?(19|20)\d\d"?$/.test(r[0].trim()))) throw new Error(tooFar('a year'));
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
   // (a comma at the end of each line) is not a version tried.
@@ -423,6 +424,17 @@ export function periodicity(dates) {
   if (g >= 25 && g <= 35) return { name: 'monthly', ppy: 12 };
   return null;
 }
+const tooFar = (every) => `These returns are ${every} apart, which is too far to check. Export daily, weekly or monthly returns instead.`;
+/** Why dates that are not daily, weekly or monthly can't be checked, and what to bring instead. */
+export function spacingText(dates) {
+  const gaps = dates.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(dates[i])) / 86400000)).sort((a, b) => a - b), g = gaps[gaps.length >> 1];
+  if (!(g > 0)) return 'One row is not enough to check. Export daily, weekly or monthly returns.';
+  if (gaps.filter((x) => Math.abs(x - g) <= 0.2 * g).length >= 0.8 * gaps.length) {
+    if (g > 35) return tooFar(g >= 85 && g <= 95 ? 'three months' : g >= 360 && g <= 370 ? 'a year' : `about ${g} days`);
+    return `These returns are about ${g} days apart. The check needs daily, weekly or monthly returns.`;
+  }
+  return `The dates are irregular: usually ${g} days apart, but not always. If each row is a trade, use a list with each trade’s profit in money. If days without a trade were left out, add them with a return of 0.`;
+}
 const MIN_ROWS = { daily: 60, weekly: 52, monthly: 36 };
 
 /** How far a readable series is from the fewest returns a report needs: { have, need, freq }, or null when there are enough. */
@@ -441,7 +453,7 @@ export function checkSeries(dates, r, bench) {
   if (nonFinite >= 0) errors.push(`Return on ${dates[nonFinite]} is missing or not a number.`);
   if (bench && bench.some((x) => !Number.isFinite(x))) errors.push('The benchmark column has missing or non-numeric values.');
   const per = periodicity(dates);
-  if (!per) errors.push('Rows must be daily, weekly or monthly with regular spacing (the median gap between dates is neither).');
+  if (!per) errors.push(spacingText(dates));
   else if (r.length < MIN_ROWS[per.name]) errors.push(`Only ${r.length} ${per.name} returns; need at least ${MIN_ROWS[per.name]}.`);
   if (!errors.length) {
     const m = mean(r), s = Math.sqrt(mean(r.map((x) => (x - m) ** 2)));

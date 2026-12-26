@@ -434,6 +434,18 @@ def _periodicity(dates: pd.DatetimeIndex):
     return None
 
 
+def _spacing_text(dates: pd.DatetimeIndex) -> str:
+    """Why dates that are not daily, weekly or monthly can't be checked, and what to bring instead (spacingText in validate.js)."""
+    gaps = sorted((dates[i] - dates[i - 1]).days for i in range(1, len(dates)))
+    if not gaps: return "One row is not enough to check. Export daily, weekly or monthly returns."
+    g = gaps[len(gaps) // 2]
+    if sum(abs(x - g) <= 0.2 * g for x in gaps) >= 0.8 * len(gaps):
+        if g <= 35: return f"These returns are about {g} days apart. The check needs daily, weekly or monthly returns."
+        every = "three months" if 85 <= g <= 95 else "a year" if 360 <= g <= 370 else f"about {g} days"
+        return f"These returns are {every} apart, which is too far to check. Export daily, weekly or monthly returns instead."
+    return f"The dates are irregular: usually {g} days apart, but not always. If each row is a trade, use a list with each trade’s profit in money. If days without a trade were left out, add them with a return of 0."
+
+
 def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark=None, variants=None, name: str = "strategy",
            turnover_per_year: float | None = None, live: bool = False, dates=None, api_url: str | None = None, api_key: str | None = None,
            balances: bool = False) -> dict:
@@ -474,7 +486,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     rb = bs.to_numpy(float) if bs is not None else np.zeros(n)
     if not (np.isfinite(r).all() and np.isfinite(rb).all()): return _failure(["A return is not a number."])
     per = _periodicity(s.index.normalize())
-    if per is None: return _failure(["Rows must be daily, weekly or monthly with regular spacing (the median gap between dates is neither)."])
+    if per is None: return _failure([_spacing_text(s.index.normalize())])
     freq, ppy, min_rows = per
     if n < min_rows: return _failure([f"Only {n} {freq} returns; need at least {min_rows}."])
     if not r.std() > 0: return _failure(["Returns never change; nothing to test."])

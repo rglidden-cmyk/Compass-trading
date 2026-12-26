@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Files with other dates say what to bring instead
+
+- **Changed:** quarterly, yearly and irregular files all got "the median gap between dates is neither". The report now says how far apart the
+  returns are and what to export instead. For irregular dates it covers both usual causes: a list of trades, or days left out.
+
 ### Trying other position sizes is not overfitting
 
 - **Fixed:** the same strategy at two sizes, such as 1x and 2x, always has the same Sharpe, and the overfitting test read the tie as a bad pick. Two
