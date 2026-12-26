@@ -79,6 +79,8 @@ def _kind(col: pd.Series) -> str:
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
+    if len(df) and all(re.match(r"^(19|20)\d\d(0[1-9]|1[0-2])$", str(d)) for d in df.index): # 201801, as in Ken French's files
+        df.index = pd.to_datetime(df.index.astype(str), format="%Y%m") + pd.offsets.MonthEnd(0)
     if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
     aside = helpers([c for c in df.columns if df[c].notna().any()])
     if aside:

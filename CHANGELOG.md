@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Monthly returns are read as funds write them
+
+- **Fixed:** months without a day (`2018-01`, `Jan 2018`, `01/2018`, `201801`) were refused as "not a date". Each is read as the end of its
+  month. A mix of months and days is still refused, and so is `Jan-18`, which can also be a day.
+
 ### Results are judged after costs
 
 - **Fixed:** in a file with both `gross_return` and `net_return`, the figures before costs were judged when they came first, which flatters the

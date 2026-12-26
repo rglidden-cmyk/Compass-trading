@@ -349,6 +349,25 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
 
+test('months without a day are read as the end of each month', async () => {
+  const { monthEnd } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js');
+  for (const s of ['2020-02', '2020/2', '202002', '02/2020', 'Feb 2020', 'February 2020', 'FEB-2020', '"Feb. 2020"']) assert.equal(monthEnd(s), '2020-02-29', s);
+  for (const s of ['2020-13', 'Feb-20', '2020', '2020-02-03', 'Mayor 2020', '', 'Total']) assert.equal(monthEnd(s), null, s);
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], r = series(60, 4, 0.01, 0.03);
+  const ym = r.map((_, i) => [2018 + Math.floor(i / 12), i % 12]), ends = ym.map(([y, m]) => new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10));
+  const same = verify({ csv: csv(ends, { strategy: r }) }); assert.equal(same.meta.frequency, 'monthly');
+  for (const write of [([y, m]) => `${y}-${String(m + 1).padStart(2, '0')}`, ([y, m]) => `${names[m]} ${y}`, ([y, m]) => `${y}${String(m + 1).padStart(2, '0')}`]) {
+    const text = csv(ym.map(write), { strategy: r });
+    for (const t of [text, tidy(text).csv, tidy(text.split('\n').slice(1).join('\n')).csv]) {
+      const p = parseReturnsCsv(t), v = verify({ csv: t });
+      assert.deepEqual(p.dates, ends); assert.deepEqual(p.strategy.r, r); assert.equal(v.verdict.key, same.verdict.key); assert.equal(v.stats.reportedSharpe, same.stats.reportedSharpe);
+    }
+  }
+  const gap = csv(ym.map(([y, m]) => `${names[m]} ${y}`), { strategy: r }).split('\n'); gap.splice(20, 3);
+  assert.ok(verify({ csv: gap.join('\n') }).flags.some((f) => f.id === 'missing-rows'), 'absent months are still noticed');
+  assert.throws(() => parseReturnsCsv('date,strategy\n2020-01,0.01\n2020-02-15,0.02\n2020-03,0.01'), /is not a date/); // a mix is not guessed at
+});
+
 test('a cumulative return is a running total, never judged as daily returns, and the Python client agrees', async () => {
   const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');

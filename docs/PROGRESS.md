@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (months as dates)
+
+- `monthEnd()` in `validate.js`, used only when no date has a day. Lists of trades still need the full date.
+
 ## 2026-12-26 (before and after costs)
 
 - `beforeCosts()` in `validate.js` (`_before_costs()` in the Python client): a "gross" or "before costs" column is left out when another column

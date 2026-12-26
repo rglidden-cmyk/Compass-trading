@@ -58,6 +58,18 @@ function normDate(s) {
   return null;
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/**
+ * A month without a day, as funds publish their returns: 2018-01, 2018/01, 201801, 01/2018, Jan 2018, January-2018. Gives the last day
+ * of that month, when its return is known; null for anything else. "Jan-18" is not read: it can also be a day.
+ */
+export function monthEnd(s) {
+  const t = String(s ?? '').trim().replace(/^"|"$/g, '');
+  const a = t.match(/^((?:19|20)\d\d)[-/.]?(\d{1,2})$/), b = t.match(/^(\d{1,2})[-/.]((?:19|20)\d\d)$/), c = t.match(/^(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?,?[\s-]((?:19|20)\d\d)$/i);
+  const [y, m] = a ? [+a[1], +a[2]] : b ? [+b[2], +b[1]] : c ? [+c[2], MONTHS.indexOf(c[1].slice(0, 3).toLowerCase()) + 1] : [];
+  return m >= 1 && m <= 12 ? new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) : null;
+}
+
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
 
 /** How a numeric column is written: daily returns as decimals, as percents, or an equity / price curve. */
@@ -222,6 +234,7 @@ export function parseReturnsCsv(text, opt = {}) {
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
   if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
   let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
+  if (dates.every((d) => !d)) { const months = rows.map((r) => monthEnd(r[0])); if (months.every(Boolean)) dates = months; }
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it

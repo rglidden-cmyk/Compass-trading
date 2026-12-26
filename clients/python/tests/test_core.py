@@ -140,3 +140,9 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["score"]["score"] == theirs["score"]["score"]
         assert [(f["id"], f["level"], f["text"]) for f in mine["flags"]] == [(f["id"], f["level"], f["text"]) for f in theirs["flags"]]
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
+
+
+def test_months_written_as_numbers_are_dates(tmp_path):
+    from compass_verify.__main__ import read
+    f = tmp_path / "m.csv"; f.write_text("date,strategy\n201801,0.01\n201802,-0.02\n201803,0.03\n")
+    assert [str(d.date()) for d in read(f)[1].index] == ["2018-01-31", "2018-02-28", "2018-03-31"]
