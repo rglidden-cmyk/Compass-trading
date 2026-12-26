@@ -321,6 +321,9 @@ test('next steps: the first one answers the verdict, and only sound results are 
   assert.equal(ids({ key: 'under', flags: [{ id: 'pennies', level: 'warning' }] })[0], 'tail');
   assert.equal(ids({ key: 'unproven' })[0], 'wait');
   assert.equal(ids({ key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: 7 } })[0], 'months');
+  // Nobody can act on "249 more months": past two years the advice is other data, and past thirty no number is given.
+  const wait = (n) => nextSteps({ ...base, key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: n } })[0].text;
+  assert.match(wait(1), /about 1 more month\./); assert.match(wait(24), /about 24 more months\./); assert.match(wait(25), /^Test it, unchanged.*about 2 years/); assert.match(wait(249), /about 21 years/); assert.match(wait(33016), /more than 30 years/); assert.doesNotMatch(wait(33016), /2751|33016/);
   for (const key of ['data', 'overfit']) assert.ok(!ids({ key, sufficiency: { enough: false, minBacktestYears: 20, haveYears: 5, moreMonthsNeeded: 3 } }).some((x) => ['track', 'months', 'years'].includes(x)), key);
   const done = { declared: true, trials: 5, benchmark: true, turnover: 4 };
   assert.deepEqual(ids({ key: 'verified', ...done }), ['track']);

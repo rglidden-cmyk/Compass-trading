@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Advice a person can act on
+
+- "What to do next" could say to wait "about 249 more months", and in one test 33,016. When waiting would take more than two years, it now says to test the strategy on other markets first, with the wait in years, or simply "more than 30 years". The Python client says the same.
+- A file without dates is no longer asked for the date tuning stopped, which could not be used, and a date in the advice stays on one line.
+
 ### Files without dates are read too
 
 - A file with one column of results and no dates, or with row numbers beside it as pandas and Excel save them, was refused. It is checked now, as CSV, Excel or JSON, one file or many.

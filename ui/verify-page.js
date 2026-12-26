@@ -344,7 +344,7 @@ function toggleFold(b) {
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
 function stepsHtml(rep, ask, size, sample) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text).replace(/\d{4}-\d\d-\d\d/g, '<span class="day">$&</span>')} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
   return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
@@ -569,6 +569,8 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
   try {
     const rep = await run({ type: 'verify', input, meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
+    // No real date can be set against stand-in dates, so none is asked for.
+    if (input.standIn && rep.ok) { const no = rep.steps.find((x) => x.id === 'holdout'); rep.steps = rep.steps.filter((x) => x !== no); rep.improve = rep.improve?.filter((x) => x !== no?.text); }
     const moved = stay && last ? whatMoved(last.report, rep, { ...last.meta, every: EVERY[last.input.standIn?.every] }, { ...meta, every: EVERY[input.standIn?.every] }) : null;
     let returns = null, bench = null;
     let dates = null;

@@ -410,6 +410,12 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
   return out;
 }
 
+/** How long to wait, while waiting is something a person can do. After two years of it, other data is the quicker test. */
+function waitFor(months) {
+  if (months <= 24) return `Leave the rules as they are for about ${months} more month${months === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`;
+  const years = Math.round(months / 12);
+  return `Test it, unchanged, on other markets. Waiting would take ${years > 30 ? 'more than 30' : `about ${years}`} years to settle it.`;
+}
 /**
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
@@ -437,7 +443,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   }
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
-  if (open && su.moreMonthsNeeded > 0) add('months', `Leave the rules as they are for about ${su.moreMonthsNeeded} more month${su.moreMonthsNeeded === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`);
+  if (open && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
   if (open && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);

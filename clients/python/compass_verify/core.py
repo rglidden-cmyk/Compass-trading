@@ -333,6 +333,13 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
     return out
 
 
+def _wait_for(months) -> str:
+    """How long to wait, while waiting is something a person can do (waitFor in verify.js)."""
+    if months <= 24: return f"Leave the rules as they are for about {months} more month{'' if months == 1 else 's'}. If the lead continues, that is enough for it to be statistically clear."
+    years = math.floor(months / 12 + 0.5)
+    return f"Test it, unchanged, on other markets. Waiting would take {'more than 30' if years > 30 else f'about {years}'} years to settle it."
+
+
 def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover) -> list[dict]:
     """What to do next, the step that matters most first (nextSteps in verify.js)."""
     out = []; add = lambda i, text: out.append({"id": i, "text": text})
@@ -359,7 +366,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     if key != "data" and any(f["id"] == "pennies" for f in flags):
         out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
     opened = key not in ("data", "overfit")
-    if opened and more > 0: add("months", f"Leave the rules as they are for about {more} more month{'' if more == 1 else 's'}. If the lead continues, that is enough for it to be statistically clear.")
+    if opened and more > 0: add("months", _wait_for(more))
     if opened and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")

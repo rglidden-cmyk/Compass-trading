@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (11:25 hourly run): "wait about 249 more months"
+
+- **How it was found:** in the photo of last hour's report. In 300 made-up records, 63 were told to wait; 28 of those for more than two years, 19 for more than five, the longest 33,016 months.
+- **Why did it say that?** The sum is right: the time a lead that size needs to stand clear of luck. But it goes up with the square of how small the lead is, and the sentence was written for short waits. Past two years the honest reading is "waiting won't settle this", so the step now leads with what can: other markets, unchanged. Past thirty no figure is given, as none that long means anything.
+- **Not changed:** verdicts, scores and the sum itself (`moreMonthsNeeded`).
+- **Comparable products:** A/B test calculators meet the same problem; the good ones warn that a test would run too long and suggest looking for a larger effect, instead of only printing the days.
+
 ## 2026-12-26 (10:25 hourly run): the same numbers, as a file
 
 - **How:** the list reader from 09:25 served only the paste box. Of 16 undated files dropped on the page (one column, pandas' and Excel's row numbers, JSON, workbooks), none was read; now 14. The other two are not lists: plain words, and two columns with nothing to say which is the strategy.

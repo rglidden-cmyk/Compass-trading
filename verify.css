@@ -2639,6 +2639,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .paste-read.good { border-color: var(--pos); color: var(--text); }
 .paste-read.bad { border-color: var(--warn); color: var(--text); }
 .paste-go { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.day { white-space: nowrap; }
 .rep-read { margin-top: var(--s3); padding-left: var(--s4); border-left: 2px solid var(--line2); font-size: var(--fs-md); color: var(--text2); }
 .rep-read b { color: var(--text); font-weight: 500; }
 #copyText { display: block; width: 100%; margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--line2); border-radius: var(--r2); background: var(--bg2); color: var(--text); font: 400 var(--fs-md)/1.5 var(--sans); }
