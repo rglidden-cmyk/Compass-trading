@@ -1,6 +1,7 @@
 // Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
+import { bare, dated, standIn } from './bare.js';
 import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
@@ -555,6 +556,8 @@ function endGame() {
   $('#exLead .ex-hint span').textContent = 'Press any of the four to see its report.';
 }
 async function check(input, meta, source, { stay = false, at = null } = {}) {
+  // Stand-in dates are named as such wherever the record goes, and no real date can be set against them.
+  if (input.standIn) meta = { ...meta, holdoutStart: undefined, name: `${(meta.name || 'Pasted returns').replace(/ \(stand-in dates\)$/, '')} (stand-in dates)` };
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
   if (!stay && !at) endGame();
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
@@ -1043,39 +1046,43 @@ function wireDrop(zone, input, picker, onFiles) {
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
 const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'is a working column and was' : 'are working columns and were'} not used.` : '');
 const blankNote = (p) => (p.blanks ? `${p.blanks} date${p.blanks === 1 ? ' has' : 's have'} no figure and will be left out.` : '');
-function readBack(csv) {
+function readBack(csv, when = true) {
   const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const kind = { percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.kind];
   const lead = p.fromTrades ? `${p.fromTrades.trades} trades, turned into ${p.strategy.r.length} daily returns` : `${p.strategy.r.length} ${per ? `${per.name} ` : ''}returns, ${kind}`;
-  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}. ${day(p.dates[0])} to ${day(p.dates.at(-1))}.${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
+  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}.${when ? ` ${day(p.dates[0])} to ${day(p.dates.at(-1))}.` : ''}${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
 }
 function wirePaste() {
-  const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct');
+  const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct'), every = $('#pasteEvery');
   let ready = null, timer;
   const open = (on) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) area.focus(); };
   const read = () => {
     clearTimeout(timer); ready = null; out.className = 'paste-read';
-    const auto = area.value.trim() ? tidy(area.value) : null;
+    // A list of numbers without dates is given stand-in dates; what each number covers is the person's to say.
+    const found = area.value.trim() ? bare(area.value) : null, step = every.value, text = found?.list ? dated(found, step) : found?.text ?? area.value;
+    const auto = area.value.trim() ? tidy(text) : null;
     let kind = null, msg = 'What was found appears here before you check it.';
     if (auto?.error) { msg = `${auto.error.what} ${auto.error.how}`; out.classList.add('bad'); } else if (auto) {
       try {
         kind = readBack(auto.csv).kind;
-        const t = pc.checked && kind === 'returns' ? tidy(area.value, { percent: true }) : auto, b = readBack(t.csv);
-        ready = t; msg = [`Found ${b.text}`, ...t.notes].join(' '); out.classList.add('good');
+        const t = pc.checked && kind === 'returns' ? tidy(text, { percent: true }) : auto, b = readBack(t.csv, !found?.list);
+        // Its own note says which column was read: with stand-in dates there was no first column to speak of.
+        const notes = found?.list ? [standIn(step), ...t.notes.filter((n) => !/first column was read as the date|^“strategy” was/.test(n))] : t.notes;
+        ready = { ...t, notes, standIn: !!found?.list }; msg = [`Found ${b.text}`, ...notes].join(' '); out.classList.add('good');
       } catch (e) { msg = e.message; out.classList.add('bad'); }
     }
-    pc.closest('label').hidden = kind !== 'returns'; go.disabled = !ready;
+    pc.closest('label').hidden = kind !== 'returns'; every.closest('label').hidden = !found?.list; go.disabled = !ready;
     if (out.textContent !== msg) out.textContent = msg;
   };
   const put = (text) => { area.value = text; pc.checked = false; open(true); read(); box.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); };
   btn.addEventListener('click', (e) => { e.stopPropagation(); open(box.hidden); });
   area.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(read, 250); });
-  pc.addEventListener('change', read);
+  pc.addEventListener('change', read); every.addEventListener('change', read);
   $('#pasteClear').addEventListener('click', () => { area.value = ''; pc.checked = false; read(); area.focus(); });
   go.addEventListener('click', () => {
     read(); if (!ready) return;
     dropSample(); const m = readMetaForm();
-    check({ csv: ready.csv, notes: ready.notes, account: ready.account }, { ...m, name: m.name || 'Pasted returns' }, 'file');
+    check({ csv: ready.csv, notes: ready.notes, account: ready.account, ...(ready.standIn ? { standIn: true } : {}) }, { ...m, name: m.name || 'Pasted returns' }, 'file');
   });
   // Ctrl+V anywhere on the page, outside a field, does the same with a table that has been copied.
   document.addEventListener('paste', (e) => {

@@ -289,8 +289,9 @@ with sync_playwright() as p:
     rep = q.inner_text("#result1")
     assert "Pasted returns" in rep and "How your data was read" in rep and "decimal commas" in rep, rep[:600]
     q.fill("#mTrials", "9"); q.press("#mTrials", "Tab"); wait(q, "document.querySelector('#result1 .verdict').textContent.includes('9 versions tried') && !!document.querySelector('#result1 .rep-read')", 20000)
-    q.fill("#pasteText", "0.1\n0.2\n0.3"); wait(q, "/Only one column/.test(document.getElementById('pasteRead').textContent)")
-    assert q.is_disabled("#pasteGo"), "numbers without dates can't be checked"
+    q.fill("#pasteText", "0.1\n0.2\n0.3"); wait(q, "/No dates were given/.test(document.getElementById('pasteRead').textContent)")
+    assert not q.is_disabled("#pasteGo"), "numbers without dates can be checked, on stand-in dates"
+    q.fill("#pasteText", "it made 40% last year"); wait(q, "document.getElementById('pasteGo').disabled")
     q.click("#pasteClear"); q.click("#paste1"); assert not q.is_visible("#pasteBox")
     paste = "(t, on) => document.querySelector(on).dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: (() => { const d = new DataTransfer(); d.setData('text/plain', t); return d; })() }))"
     q.evaluate(f"([t, on]) => ({paste})(t, on)", ["a\nb", "#mTrials"]); assert not q.is_visible("#pasteBox"), "pasting into a field stays in the field"

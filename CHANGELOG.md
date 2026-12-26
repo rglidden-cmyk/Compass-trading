@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Paste numbers, just the numbers
+
+- "Paste numbers" needed a date beside every number. A plain list works now: one column from a spreadsheet, a list from Python, JSON or a Markdown table, as returns, percents, a balance or profits in money.
+- Without dates, the page asks whether each number covers a trading day, a week or a month. The report shows stand-in dates and says so beside the name, wherever the result is copied or saved.
+
 ### Nightly polish: steadier and easier to read
 
 - **Fixed:** the page moved down a little while it loaded. The header and the picture's buttons now have their room from the start, so nothing moves.

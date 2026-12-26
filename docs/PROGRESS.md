@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (09:25 hourly run): "Paste numbers" takes numbers
+
+- **How:** 26 ways of pasting the same results. 2 were read; 24 were refused, most with "copy the date column together with the returns". Now 24 are read. Still refused: a sentence (rightly) and a pandas print with a stray year above it.
+- **Why did it need dates?** Only to know how often results come and to cut the record into years. One question answers the first; for the second, a year of results in a row does as well as a calendar year.
+- **Not invented:** the dates are called stand-ins in the paste box, in "How your data was read" and in the record's name, which goes along into copies, downloads and certificates. A "stopped tuning on" date is not used with them.
+- **Comparable products:** calculators for the Sharpe ratio take a bare list and ask for the period, as here; backtest report tools want a dated series.
+- **Left:** a dropped file with one column and no dates is still refused with a reason.
+
 ## 2026-12-26 (nightly run): holding still
 
 - Audited at four sizes, closed and with every part of a report open: no errors, nothing too wide.

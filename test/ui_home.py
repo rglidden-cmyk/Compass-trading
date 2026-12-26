@@ -396,6 +396,14 @@ with sync_playwright() as p:
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    # Numbers copied without their dates are read; what each covers is asked, and the dates are called stand-ins throughout.
+    q = g.context.browser.new_page(viewport={"width": 390, "height": 844}); q.goto(g.url.split("#")[0], wait_until="networkidle"); q.click("#paste1")
+    assert not q.is_visible("#pasteEvery")
+    q.fill("#pasteText", "\n".join(f"{((i * 37) % 41 - 19) / 10:.1f}%" for i in range(72))); q.wait_for_selector("#pasteEvery", state="visible"); q.select_option("#pasteEvery", "month"); q.wait_for_timeout(300)
+    said = q.inner_text("#pasteRead"); assert "72 monthly returns" in said and "No dates were given" in said and "2001 to" not in said, said
+    assert q.evaluate(SIDE); q.click("#pasteGo"); q.wait_for_selector("#result1 .verdict"); t = q.inner_text("#result1")
+    assert "(stand-in dates)" in t and "each number counts as one month" in t, t[:400]
+    q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"; q.close()
     # Nothing moves while the page loads: the script fills the header and shows the picture's buttons in room kept for them.
     for w, h in ((390, 844), (1440, 900)):
         q = g.context.browser.new_page(viewport={"width": w, "height": h})
