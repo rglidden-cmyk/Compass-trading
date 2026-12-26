@@ -23,6 +23,7 @@ Notable changes, newest first.
 
 - **"Now, what about yours?"** stands right under an example's answer, with the buttons to check a file or paste numbers. Before, the way on was at the very end of the report.
 - **Fixed:** after you checked your own file, the words about your guess ("Fooled. A was only lucky.") still stood above your own answer, and the example was still marked as chosen.
+- **Fixed:** a printed page could catch the example cards halfway between their screen and paper colours.
 
 ### Can you spot the real one?
 

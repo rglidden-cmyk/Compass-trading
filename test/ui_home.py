@@ -431,6 +431,8 @@ with sync_playwright() as p:
             pick.value.set_files(files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); wait(q, "/mine/.test(document.querySelector('#result1 .verdict')?.textContent) && !document.querySelector('.ask-own')")
             assert q.inner_text(".ex-q") == "The real edge was C." and q.locator(".ex:is(.on, [aria-pressed])").count() == 0, "no words about the guess stand above their own answer"
             q.close()
+    g.emulate_media(media="print"); paper = g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"); g.wait_for_timeout(500)
+    assert paper == g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"), "printing does not catch the cards mid-fade"; g.emulate_media(media="screen")
     with g.expect_file_chooser(): g.click("#tryOwn")  # the last button on the page opens the same file window
     g.evaluate("scrollTo(0, 0)"); g.wait_for_timeout(700)
     # The example cards lean towards the pointer, and stand straight again after it.

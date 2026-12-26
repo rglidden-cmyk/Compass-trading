@@ -3150,7 +3150,8 @@ html:not(.calm) .ex.lean { transition-duration: 90ms, 160ms, 160ms, 260ms; box-s
 html:not(.calm) .ex.lean::after { opacity: 1; }
 html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
 @keyframes ex-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@media (prefers-reduced-motion: reduce) { .ex :is(path, line) { transition: none !important; } html .told .ex-is { animation: none !important; } html .ex { transform: none !important; } .ex:hover svg { animation: none !important; } }
+@media print { .ex, .ex :is(path, line) { transition: none !important; } } /* paper must not catch the cards halfway to its colours */
+@media (prefers-reduced-motion: reduce) { .ex, .ex :is(path, line) { transition: none !important; } html .told .ex-is { animation: none !important; } html .ex { transform: none !important; } .ex:hover svg { animation: none !important; } }
 .one #main > .one-checks { display: block !important; }
 .one #main > section > h2 { font-size: clamp(1.875rem, 3.4vw, 2.5rem); letter-spacing: -.035em; line-height: 1.1; }
 /* Luck leads: a tall tile, with the other three stacked beside it. */

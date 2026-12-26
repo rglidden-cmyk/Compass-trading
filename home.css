@@ -1472,8 +1472,11 @@ html:not(.calm) .ex.lean { transition-duration: 90ms, 160ms, 160ms, 260ms; box-s
 html:not(.calm) .ex.lean::after { opacity: 1; }
 html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
 @keyframes ex-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@media print {
+.ex, .ex :is(path, line) { transition: none !important; }
+}
 @media (prefers-reduced-motion: reduce) {
-.ex :is(path, line) { transition: none !important; }
+.ex, .ex :is(path, line) { transition: none !important; }
 html .told .ex-is { animation: none !important; }
 html .ex { transform: none !important; }
 .ex:hover svg { animation: none !important; }
