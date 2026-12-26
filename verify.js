@@ -209,6 +209,18 @@ export function lossFloor(r) {
 }
 
 /**
+ * Days on which an account balance moved so far that money was probably paid in or taken out: more than 5%, and more than
+ * 10 times a strong day (the 95th percentile of its moves). No three-year stretch of ten US funds and stocks, crashes
+ * included, has such a day. Gives their places. Smaller payments can't be told from results.
+ */
+export function moneyMoves(r) {
+  const a = r.filter((x) => x !== 0).map(Math.abs).sort((x, y) => x - y);
+  if (a.length < 60) return [];
+  const limit = Math.max(0.05, 10 * a[Math.floor(0.95 * (a.length - 1))]);
+  return r.flatMap((x, i) => (Math.abs(x) > limit ? [i] : []));
+}
+
+/**
  * Data-quality and look-ahead flags that statistics alone would miss.
  * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
  * opts.prices: optional aligned daily returns of the instrument traded (same dates), for the look-ahead check.
@@ -223,6 +235,12 @@ export function dataFlags(dates, r, opts = {}) {
   // 1. Impossible or extreme single-period returns.
   const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length;
   if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period. Either the file has errors, or it is in percent where decimals are expected.` });
+  // 1b. Money paid into or out of an account, which a balance shows as a gain or a loss.
+  const moved = opts.balances ? moneyMoves(r) : [];
+  if (moved.length) {
+    const top = moved.reduce((a, i) => (Math.abs(r[i]) > Math.abs(r[a]) ? i : a)), one = moved.length === 1;
+    flags.push({ id: 'money-moved', level: 'warning', text: `The balance ${r[top] > 0 ? 'rose' : 'fell'} ${(Math.abs(r[top]) * 100).toFixed(1)}% on ${dates[top]}${one ? '' : ` and moved as unusually on ${moved.length - 1} other date${moved.length === 2 ? '' : 's'}`}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.` });
+  }
   // 2. Suspiciously high Sharpe for the frequency: usually look-ahead, stale prices or a bug.
   const s = sharpe(r, ppy);
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.` });
@@ -418,6 +436,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
     add('wait', 'Leave the rules as they are and collect more results. Changing them starts the count again.');
   }
+  if (flags.some((f) => f.id === 'money-moved')) out.unshift({ id: 'money', text: 'Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those.' });
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
   if (open && su.moreMonthsNeeded > 0) add('months', `Leave the rules as they are for about ${su.moreMonthsNeeded} more month${su.moreMonthsNeeded === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`);

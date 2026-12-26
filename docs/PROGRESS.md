@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (deposits)
+
+- `moneyMoves()` in `verify.js`, same rule in the Python client. The limit was tried on real daily prices of ten US funds and stocks: none of 508
+  three-year stretches passed it. It only warns; the returns are not changed, because the file can't say how much was paid.
+
 ## 2026-12-26 (buy and hold)
 
 - `marketColumns()` in `validate.js` (`markets()` in the Python client) finds buy and hold and the S&P 500 by whole name. A second benchmark is not

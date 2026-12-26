@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Money paid into an account is pointed out
+
+- **Added:** in a file of account balances, a deposit looks like a gain and a withdrawal like a loss. The report now warns about a day that
+  moved more than 5% and more than 10 times a strong day, names the date and says what to do. Smaller payments can't be told from results.
+
 ### Buy and hold is the benchmark
 
 - **Fixed:** a buy-and-hold column (`buy_and_hold`, `B&H`, `HODL`, `S&P 500`) was counted as another version of the strategy, and judged in its

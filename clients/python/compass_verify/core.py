@@ -247,6 +247,14 @@ def _below_shuffles(r: np.ndarray, obs: float, B: int = 200) -> int:
     return below
 
 
+def _money_moves(r: np.ndarray) -> list[int]:
+    """Days a balance moved so far that money was probably paid in or taken out (moneyMoves in verify.js)."""
+    a = np.sort(np.abs(r[r != 0]))
+    if len(a) < 60: return []
+    limit = max(0.05, 10 * a[int(0.95 * (len(a) - 1))])
+    return [int(i) for i in np.flatnonzero(np.abs(r) > limit)]
+
+
 def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
@@ -254,6 +262,11 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
     add = lambda i, level, text: flags.append({"id": i, "level": level, "text": text})
     extreme = int((np.abs(r) > limit).sum())
     if extreme: add("extreme", "critical", f"{extreme} return{'' if extreme == 1 else 's'} of more than {limit:.0%} in a single period. Either the file has errors, or it is in percent where decimals are expected.")
+    moved = _money_moves(r) if balances else []
+    if moved:
+        top = max(moved, key=lambda i: abs(r[i]))
+        more = "" if len(moved) == 1 else f" and moved as unusually on {len(moved) - 1} other date{'' if len(moved) == 2 else 's'}"
+        add("money-moved", "warning", f"The balance {'rose' if r[top] > 0 else 'fell'} {abs(r[top]) * 100:.1f}% on {pd.Timestamp(dates[top]).date()}{more}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.")
     s = _sharpe(r, ppy)
     if s > 4: add("sharpe-too-high", "critical", f"A Sharpe of {s:.1f} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.")
     elif s > 2.5: add("sharpe-high", "warning", f"A Sharpe of {s:.1f} (return for the risk taken) is unusually high. Before trusting it, make sure no price was used before it was known.")
@@ -355,6 +368,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("purpose", "If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.")
     elif key == "unproven" and not more > 0:
         add("wait", "Leave the rules as they are and collect more results. Changing them starts the count again.")
+    if any(f["id"] == "money-moved" for f in flags): out.insert(0, {"id": "money", "text": "Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those."})
     if key != "data" and any(f["id"] == "pennies" for f in flags):
         out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
     opened = key not in ("data", "overfit")
