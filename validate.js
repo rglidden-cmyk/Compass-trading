@@ -25,12 +25,14 @@ const plainName = (n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').
 const OWN_RE = /^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$/, MARKET_RE = /^((asset|stock|underlying|log|daily|simple) )*(rets?|returns?)$/;
 /** What simply holding would have made. A benchmark beside a strategy; alone, or beside a price only, it is what gets judged. */
 const HOLD_RE = /^(daily )?(buy ?(and|&|n)? ?hold|b ?& ?h|bh|hodl|s ?& ?p ?500|sp ?500|spx|\^?gspc)( (strategy|index|log|daily))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$/;
-/** The places of the columns that hold what the market itself did, buy and hold first. */
+/** Running totals beside the returns, as in most pandas tutorials: cumulative_market and cumulative_strategy. */
+const MARKET_SUM_RE = /^(market )?(cum(ulative)? (market|bench(mark)?|buy ?(and|&|n)? ?hold|bh|spy|asset|stock)( (rets?|returns?))?|(market|bench(mark)?|buy ?(and|&|n)? ?hold|bh|spy|asset|stock) cum(ulative)?( (rets?|returns?))?)$/, OWN_SUM_RE = /^(cum(ulative)? strat(egy)?( (rets?|returns?))?|strat(egy)? cum(ulative)?( (rets?|returns?))?)$/;
+/** The places of the columns that hold what the market itself did, buy and hold first and a running total last. */
 function marketColumns(names) {
   const plain = names.map(plainName), own = plain.some((n) => OWN_RE.test(n)), priced = plain.some((n) => PRICE_RE.test(n));
-  const other = plain.some((n, i) => !HOLD_RE.test(n) && !HELPER_RE.test(n) && !(priced && BAR_RE.test(n)) && columnRole(names[i]) === 'strategy');
+  const other = plain.some((n, i) => OWN_SUM_RE.test(n) || RUNNING_RE.test(n) || !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !HELPER_RE.test(n) && !(priced && BAR_RE.test(n)) && columnRole(names[i]) === 'strategy');
   const at = (re) => plain.flatMap((n, i) => (re.test(n) ? [i] : []));
-  return [...(other ? at(HOLD_RE) : []), ...(own ? at(MARKET_RE).slice(0, 1) : [])];
+  return [...(other ? at(HOLD_RE) : []), ...(own ? at(MARKET_RE).slice(0, 1) : []), ...(other ? at(MARKET_SUM_RE) : [])];
 }
 /** The place of the column to use as the benchmark when none is named as one, or -1. */
 export const marketColumn = (names) => marketColumns(names)[0] ?? -1;
@@ -43,10 +45,10 @@ const beforeCosts = (plain, i) => GROSS_RE.test(plain[i]) && plain.some((n) => !
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
  */
 export function helperColumns(names) {
-  const plain = names.map(plainName), market = marketColumns(names).slice(names.some((n) => BENCH_RE.test(n)) ? 0 : 1); // one benchmark is enough
-  const priced = plain.some((n) => PRICE_RE.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && !HOLD_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n, i) => market.includes(i) || beforeCosts(plain, i) || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
-  const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
+  const plain = names.map(plainName), markets = marketColumns(names), market = markets.slice(names.some((n) => BENCH_RE.test(n)) ? 0 : 1); // one benchmark is enough
+  const priced = plain.some((n) => PRICE_RE.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !OWN_SUM_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
+  const helper = plain.map((n, i) => market.includes(i) || beforeCosts(plain, i) || OWN_SUM_RE.test(n) || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const left = names.some((n, i) => !helper[i] && !markets.includes(i) && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }
 const factorKey = (name) => name.toLowerCase().replace(/\s*(%|\(%\))$/, '').replace(/[-_ ]/g, '').replace('mktrf', 'mkt_rf').replace('umd', 'mom').replace('wml', 'mom');
@@ -93,7 +95,7 @@ const RUNNING_RE = /^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns
  * or null when the name says something else. One that starts near 1 (or 100 in percent) already is a balance.
  */
 function runningBalance(name, values) {
-  if (!RUNNING_RE.test(plainName(name))) return null;
+  if (![RUNNING_RE, OWN_SUM_RE, MARKET_SUM_RE].some((re) => re.test(plainName(name)))) return null;
   const unit = columnKind(name, []) === 'percent' ? 100 : 1, first = values.find(Number.isFinite);
   return values.map((x) => (Math.abs(first) < unit / 2 ? 1 : 0) + x / unit);
 }
@@ -247,11 +249,16 @@ export function daySeconds(s) {
 /**
  * Several rows a day with rising times (hourly bars): gives, for each day, the places of its rows. Null when every day has one row, or
  * when a row has no time or repeats one, since that is a different fault: two stocks in one column, or a row pasted twice.
+ * On the Sunday night the clocks go back, an hour does come twice.
  */
 function sameDay(dates, times) {
-  const days = [];
+  const days = []; let turned = null;
   for (let i = 0; i < dates.length; i++) {
-    if (i && dates[i] === dates[i - 1]) { if (!(times[i] > times[i - 1])) return null; days.at(-1).push(i); } else days.push([i]);
+    if (i && dates[i] === dates[i - 1]) {
+      const back = times[i] > times[i - 1] - 3600 && times[i] < 4 * 3600 && dates[i] !== turned && new Date(dates[i]).getUTCDay() === 0;
+      if (!(times[i] > times[i - 1])) { if (!back) return null; turned = dates[i]; }
+      days.at(-1).push(i);
+    } else days.push([i]);
   }
   return days.length < dates.length ? days : null;
 }

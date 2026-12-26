@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (running totals)
+
+- `MARKET_SUM_RE` and `OWN_SUM_RE` in `validate.js`, the same in the Python client. Also in hourly files: the hour that comes twice when the clocks go
+  back is accepted (Sunday, before 04:00), and blank hours are counted against the rows, not the days.
+
 ## 2026-12-26 (hourly files)
 
 - `sameDay()` in `validate.js`: hours are compounded by calendar date, in the file's own time zone. The limit of 20,000 rows still counts the rows

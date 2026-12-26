@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Running totals beside the returns are not versions
+
+- **Fixed:** a file laid out as in most pandas tutorials (`market_return`, `strategy_return`, `cumulative_market`, `cumulative_strategy`) had its
+  running totals counted as versions tried, and could be called overfit for it. They are left out now. With only the two totals, the strategy is
+  compared with the market. **Check such a file again.**
+
 ### Hourly files are read
 
 - **Added:** a file with several rows a day (hourly bars, or a Date and a Time column) is combined into daily returns, and the report says so.

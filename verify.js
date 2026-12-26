@@ -225,7 +225,8 @@ export function moneyMoves(r) {
  * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
  * opts.prices: optional aligned daily returns of the instrument traded (same dates), for the look-ahead check.
  * opts.benchmark: the benchmark's returns, checked for wrong units. opts.balances: the file held account balances,
- * where a missing row loses nothing because the change carries over to the next one.
+ * where a missing row loses nothing because the change carries over to the next one. opts.rows: how many rows were combined
+ * into these days, when the file had several a day; opts.blanks then counts rows, not days.
  */
 export function dataFlags(dates, r, opts = {}) {
   const flags = [];
@@ -292,7 +293,7 @@ export function dataFlags(dates, r, opts = {}) {
   }
   // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
-  const lost = absent ? absent.missing - (opts.blanks || 0) : 0;
+  const lost = absent ? absent.missing - (opts.rows ? 0 : opts.blanks || 0) : 0;
   if (lost > 0) {
     const share = lost / (dates.length + lost), seven = ppy === 365, unit = daily ? 'day' : per.name.replace('ly', '');
     if (daily && !seven && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
@@ -308,8 +309,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `The benchmark moved more than ${limit * 100}% in ${wild} single period${wild === 1 ? '' : 's'}. Either it has errors, or it is in percent where decimals are expected.` });
   // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
   if (opts.blanks > 0) {
-    const n = opts.blanks, many = n > 0.01 * (r.length + n), one = n === 1;
-    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} date${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
+    const n = opts.blanks, many = n > 0.01 * ((opts.rows || r.length) + n), one = n === 1;
+    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} ${opts.rows ? 'row' : 'date'}${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
   }
   // 7. Look-ahead against the traded instrument's own prices: a daily strategy's sign should not match the same
   //    day's price move far more often than chance allows.
@@ -481,7 +482,7 @@ export function verify(input, meta = {}) {
   const id = reportId(dates, r, cleanMeta);
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;
