@@ -420,6 +420,8 @@ with sync_playwright() as p:
     assert q.evaluate("(() => { const r = document.querySelector('#result2 tr[data-id=good]'), v = r.querySelector('.c-v').textContent; return !r.querySelector('.c-v').offsetParent && r.lastElementChild.parentElement.innerText.includes(v); })()"), q.inner_text("#result2 tr[data-id=good]")
     with q.expect_download() as d: q.click("#result2 [data-bact=csv]")
     row = next(x for x in open(d.value.path(), encoding="utf-8-sig").read().splitlines() if x.startswith('"bad"')); assert ",Not checked,," in row, row
+    q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"} for n in ("one", "two")])
+    q.wait_for_function("() => document.querySelector('#bSum')?.textContent === 'None of these files could be checked.'")
     # Following a strategy: results from before the record began don't count, and the card says why, not a passing message.
     q.click("#result1 .actions [data-act=register] >> nth=-1"); q.wait_for_selector("#trackList [data-append]", state="attached")
     q.set_input_files("#trackList [data-append]", [{"name": "old.csv", "mimeType": "text/csv", "buffer": b"date,return\n2002-01-02,0.01\n2002-01-03,0.02\n"}]); q.wait_for_selector("#trackList .trackask")

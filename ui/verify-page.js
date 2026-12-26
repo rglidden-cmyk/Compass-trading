@@ -710,11 +710,13 @@ function whyFailed(res) {
   const n = new Map(); for (const r of res.rows) if (!r.screen.pass && !unchecked(r)) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
   return n.size ? `Main reasons for failing: ${[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${esc(k[0].toLowerCase() + k.slice(1))} (${c})`).join(', ')}.` : '';
 }
-function tally(res) {
+function tally(res, was = null) {
   const bad = res.rows.filter(unchecked).length, n = res.total - bad;
-  return { of: ` of ${n} ${n === 1 ? 'strategy passes' : 'strategies pass'} your rules`, bad: bad ? ` ${bad} file${bad === 1 ? '' : 's'} could not be checked.` : '' };
+  if (!n) return [bad === 1 ? 'This file could not be checked.' : 'None of these files could be checked.'];
+  return [`${res.passed}`, ` of ${n} ${n === 1 ? 'strategy passes' : 'strategies pass'} your rules`, was != null && was !== res.passed ? `(was ${was})` : '', bad ? `${bad} file${bad === 1 ? '' : 's'} could not be checked.` : ''];
 }
-const summaryHtml = (res, was = null) => { const t = tally(res); return `<strong>${res.passed}</strong>${t.of}${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.${t.bad}`; };
+const summaryHtml = (res, was = null) => { const [lead, of, before, bad] = tally(res, was); return `<strong>${lead}</strong>${of ? `${of}${before && ` <span class="rep-was">${before}</span>`}.${bad && ` ${bad}`}` : ''}`; };
+const summaryText = (res, was = null) => { const [lead, of, before, bad] = tally(res, was); return of ? `${lead}${of}${before && ` ${before}`}.${bad && ` ${bad}`}` : lead; };
 let batchJob = null, batchSeq = 0; // the strategies on screen, so that changed rules can judge them again
 /** Judge the batch on screen again, in place: the sort, the filter and the open report stay as they are. */
 function showAgain(rows) {
@@ -726,7 +728,7 @@ function showAgain(rows) {
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
   $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) $('#bWhy').innerHTML = whyFailed(lastBatch);
-  say(`${lastBatch.passed}${tally(lastBatch).of}, was ${was}.`);
+  say(summaryText(lastBatch, was));
 }
 function openRow(id, animate = true) {
   const row = lastBatch.rows.find((r) => r.id === id); if (!row) return;
@@ -775,7 +777,7 @@ async function screenMany(items, sample = false) {
     lastBatch = res; sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
-    say(`${res.passed}${tally(res).of}.${tally(res).bad}`);
+    say(summaryText(res));
     return true;
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
