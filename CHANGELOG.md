@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### "Likely overfit" says what was found
+
+- **Fixed:** someone who had tried one version could be told "This looks like a lucky pick from many tries". That sentence now appears only when many tries were counted. Otherwise the report says what happened: it did well at first, then the edge mostly faded.
+- **Honest about its limits:** when that fall is the only evidence, the report adds that a real edge can do this too, up to about 1 in 6 times in our simulations. The rule for the verdict is unchanged. The Python client says the same.
+
 ### Files are read the way your tools write them
 
 - **Python files with row numbers** (what `df.to_csv()` writes) used to stop at `"0" is not a date`. They are read now. So are two-digit years (1/4/21), short Excel dates (4-Jan-21), weekday names, times as seconds since 1970, lines above the table, totals below it, and dates that are not in the first column.

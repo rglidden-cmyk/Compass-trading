@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (05:25 hourly run): "Likely overfit" says what was found
+
+- **Found** on the first made-up file with a real edge: "a lucky pick from many tries" stood right above "Judged as your only try so far". One sentence was used for three different findings.
+- **Why did nobody see it?** The examples and most tests give 40 tries. The mistake only shows for someone who tried once, which is what the form assumes at first.
+- The fall-away rule was measured again (docs/VERIFY_METHOD.md). It was kept: earlier work found that every softer rule also misses more lucky picks. What was missing was telling the reader how sure it is.
+- **Comparable products:** medical test reports give a false-alarm rate beside a positive result. The report now does the same for its weakest ground.
+- **Waiting for the owner:** pull request 126 passed every check, but the permission system refused the merge.
+
 ## 2026-12-26 (04:25 hourly run): 32 ways to write the same record
 
 - **How:** one made-up record was written out in 32 layouts and put through the page's own reader. 8 were read, 23 were refused and 1 (money made each day) was misread as returns. Now 30 are read and 2 are refused with a reason. `test/tidy.test.js` holds 18 of them to the exact dates and numbers.

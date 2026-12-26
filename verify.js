@@ -23,6 +23,11 @@ export const VERDICTS = {
   under: { label: 'Underperforming', tone: 'bad', blurb: 'After tuning stopped, it did worse than the benchmark.' },
 };
 
+/** Falling away is weaker evidence than failing the luck check: said when it stands alone (measured in docs/VERIFY_METHOD.md). */
+const DECAY_ALONE = 'A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.';
+/** The sentence under "Likely overfit" names what was found. "Many tries" is only said of someone who had them. */
+const overfitBlurb = (trials, luck) => (!luck ? 'It did well at first, then the edge mostly faded. Rules fitted to the past often do this.' : trials < 10 ? 'This looks like a lucky pick, not a real edge.' : VERDICTS.overfit.blurb);
+
 /** Default pass thresholds a firm can override (batch screening). */
 export const DEFAULT_THRESHOLDS = { minYears: 2, minScore: 60, minDsr: 0.8, maxDrawdown: 0.35, maxPbo: 0.4 };
 
@@ -374,6 +379,7 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
     if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
     if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
+    if (decay && out.length === 1) out.push(DECAY_ALONE);
     return out;
   }
   if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`];
@@ -497,7 +503,7 @@ export function verify(input, meta = {}) {
 
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],
-    verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
+    verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
     stats: {

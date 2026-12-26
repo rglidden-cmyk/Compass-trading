@@ -416,8 +416,19 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   // Whatever keeps a sound result from "Verified" is named.
   const sound = { ...base, dsr: 0.99, share: 0.9 };
   assert.match(whyText({ ...sound, declared: false }).at(-1), /needs that date/); assert.match(whyText({ ...sound, pbo: 0.35 }).at(-1), /needs under 30%/); assert.match(whyText({ ...sound, score: 66 }).at(-1), /needs 70\.$/);
+  // Falling away alone is weaker evidence, and the report says so; beside a failed luck check it is not softened.
+  const fell = { ...base, key: 'overfit', dsr: 0.7, decay: true, isSharpe: 2, oosSharpe: 0.1 };
+  assert.match(whyText(fell).at(-1), /real edge can do this too/); assert.doesNotMatch(whyText({ ...fell, trials: 40, dsr: 0.2 }).join(' '), /real edge can/);
   // No statistics terms without an explanation.
   for (const key of ['promising', 'verified', 'unproven', 'overfit', 'under']) assert.doesNotMatch(whyText({ ...base, key, trials: 40, dsr: 0.2, pbo: 0.6, decay: true, isSharpe: 2, oosSharpe: 0.1 }).join(' '), /deflated|out.of.sample|holdout|in.sample|interval/i, key);
+});
+
+test('"many tries" is only said of someone who had them', () => {
+  const g = g0(8), D = calendar(1260, 1), shape = Array.from({ length: 1260 }, g), r = shape.map((x, i) => 0.01 * x + (i < 880 ? 0.0012 : -0.0002));
+  const once = verify({ dates: D, returns: r }, { trials: 1 }), often = verify({ dates: D, returns: r }, { trials: 200 });
+  assert.equal(once.verdict.key, 'overfit'); assert.equal(often.verdict.key, 'overfit');
+  assert.doesNotMatch(once.verdict.blurb, /tries|lucky/); assert.match(once.verdict.blurb, /edge mostly faded/); assert.match(once.reasons.at(-1), /never seen would settle it/);
+  assert.match(often.verdict.blurb, /lucky pick from many tries/); assert.doesNotMatch(often.reasons.join(' '), /real edge can/);
 });
 
 test('a record that runs seven days a week has 365 days a year, and its missing days are seen', async () => {
