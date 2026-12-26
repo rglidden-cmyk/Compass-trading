@@ -125,3 +125,26 @@ test('promotion: with challengers no better than the champion, the first review 
   }
   assert.ok(wrong / runs < 0.035, `${wrong} of ${runs}`); // 2.5% plus 2.5 standard errors
 });
+
+test('promotion: interest on idle cash is not skill', () => {
+  const champOpt = { volTarget: 0.1, xsTilt: 0 }, r = lcg(4), rate = 0.035 / 252;
+  const bills = { def: { ...trend('Champion with idle cash in T-bills', { ...champOpt }), cash: 'BIL' }, ret: (i, c) => c + (0.2 + 0.1 * gauss(r)) * rate };
+  const core = (lift) => ({ def: { ...trend('Challenger: core', { ...champOpt, core: 0.5 }), cash: 'BIL' }, ret: (i, c) => c + 0.2 * rate + lift + 0.0003 * gauss(r) });
+  const run = (books) => { const rec = record(260, books); rec.books.champion.opt = champOpt; return promotionReview(rec); };
+  // The champion plus interest beat the champion almost every day, so the test called it proven. It is not a candidate.
+  const only = run({ 'tbill-cash': bills });
+  assert.equal(only.promote, null); assert.equal(only.rows.length, 0);
+  // Another book that earns interest is compared with the champion that earns it too, not with the one at 0%.
+  const same = run({ 'tbill-cash': bills, core: core(0) }), better = run({ 'tbill-cash': bills, core: core(0.0015) });
+  assert.equal(same.rows[0].against, 'tbill-cash'); assert.equal(same.promote, null, same.rows[0].why);
+  assert.equal(better.promote, 'core');
+  // Without that yardstick there is no fair comparison, so there is none.
+  assert.equal(run({ core: core(0.0015) }).rows.length, 0);
+});
+
+test('promotion: in the real list of books, only the interest-earning ones are compared with the T-bill champion', async () => {
+  const { earlyBooks, lateBooks } = await import('../scripts/_books.mjs'), champ = { volTarget: 0.1, xsTilt: 0 };
+  const books = { ...earlyBooks(champ, {}), ...lateBooks(champ, { withCarry: true }) }, vs = {};
+  for (const id of Object.keys(books)) { const y = P.yardstick(id, books); if (y !== 'champion') vs[id] = y; }
+  assert.deepEqual(vs, { champion: null, 'no-overlay': null, aggressive: null, '60-40': null, spy: null, 'tbill-cash': null, 'core-satellite': 'tbill-cash' });
+});

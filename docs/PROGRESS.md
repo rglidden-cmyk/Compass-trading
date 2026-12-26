@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (03:23 hourly run, algorithm): interest is not skill
+
+- Read `quant31.js` and `portfolio-trend.js` against ALGORITHM.md and QUANT_METHODOLOGY.md: no new mismatch. The known one stays: fund
+  grouping stops at two groups whatever their correlation (A-007).
+- **Found on the way:** `tbill-cash` was a promotion candidate. It passed the Sharpe test in 60 of 60 simulated first years.
+  `promote-4` compares like with like (`yardstick` in `promotion.js`).
+- League bootstrap measured (02:23 run): about 6% false wins against 5% (8 of 130 full leagues, 780 of 12,767 single tests). Left as it is.
+- Paper record: still nothing booked since 2026-12-03, Alpaca 401.
+
 ## 2026-12-26 (seven-day records)
 
 - **What counts as seven days a week?** `everyDay()` in `trades.js`: Saturdays and Sundays are each over 10% of the days. A Sunday

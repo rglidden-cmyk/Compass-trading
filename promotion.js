@@ -15,19 +15,23 @@
 // instead of 2.5%. And its 2,000 draws could not give a p-value small enough for the bar from about the third review on, so
 // nothing could ever have qualified. The bar itself (α, α_k, Holm) is unchanged.
 //
+// Amended again on 2026-12-26 (promote-4), still before any forward day was booked: interest is not skill. The champion's idle
+// cash earns 0%. The champion plus T-bill interest differs from it by a steady trickle, which the test calls proven in the
+// first year. That book is no longer a candidate, and other books that earn interest are compared with it (yardstick).
+//
 // At a review, a challenger qualifies only if all of these hold, on the days it and the champion were both live:
 //   1. at least `minDays` common days;
 //   2. its Sharpe beats the champion's: one-sided paired t-test of the Sharpe difference on 21-day blocks (leadTest), with
 //      Holm's correction across every challenger tested at that review, below α_k;
 //   3. its worst drawdown is at most `maxExtraDrawdown` (5 points) worse than the champion's on the same days;
 //   4. Compass Verify does not call its own forward record "Data problem" or "Likely overfit" (when a verdict is given).
-// Benchmarks, ablations (books that remove a part to measure it) and books allowed to borrow (maxGross > 1) are
-// never candidates: replacing the champion with them would change what Compass is, not how well it does it.
+// Benchmarks, ablations (books that remove a part to measure it), books allowed to borrow (maxGross > 1) and the champion
+// plus interest are never candidates: replacing the champion with them would change what Compass is, not how well it does it.
 // Pure: no DOM, no network, no clock. Deterministic.
 import { holm } from './league.js';
 import { isGap } from './paper-book.js';
 
-export const PROMOTION_RULE = Object.freeze({ version: 'promote-3', declared: '2026-12-26', reviewEvery: 252, minDays: 252, alpha: 0.05, maxExtraDrawdown: 0.05, block: 21 });
+export const PROMOTION_RULE = Object.freeze({ version: 'promote-4', declared: '2026-12-26', reviewEvery: 252, minDays: 252, alpha: 0.05, maxExtraDrawdown: 0.05, block: 21 });
 
 const YEAR = 252;
 const mean = (x) => x.reduce((s, v) => s + v, 0) / (x.length || 1);
@@ -76,6 +80,19 @@ export function isCandidate(id, def) {
   return !((def.opt?.maxGross ?? 1) > 1);
 }
 
+/**
+ * The book a candidate is compared with, or null when it is not a candidate: the champion, or for a book whose idle cash
+ * earns interest, the champion with the same interest. Without such a book in the record there is no fair comparison.
+ */
+export function yardstick(id, books) {
+  const def = books[id];
+  if (!isCandidate(id, def)) return null;
+  if (!def.cash) return 'champion';
+  const key = (opt) => JSON.stringify(Object.entries(opt ?? {}).sort()), champ = key(books.champion?.opt);
+  const base = Object.keys(books).find((k) => books[k].kind === 'trend' && books[k].cash === def.cash && key(books[k].opt) === champ);
+  return base && base !== id ? base : null;
+}
+
 /** Where a record of `days` booked days stands in the review schedule. */
 export function reviewPoint(days, rule = PROMOTION_RULE) {
   const k = Math.floor(Math.max(0, days) / rule.reviewEvery);
@@ -100,14 +117,15 @@ export function promotionReview(record, { verdicts = {}, rule = PROMOTION_RULE }
   const base = { rule: rule.version, days, review: at.review, alpha: at.alpha, nextAt: at.nextAt, rows: [], promote: null };
   if (!at.review) return { ...base, cutDate: null, reason: `No review yet: the first is due after ${rule.reviewEvery} booked days (the record has ${days}).` };
   const rows = [];
-  for (const [id, def] of Object.entries(record.books || {})) {
-    if (!isCandidate(id, def)) continue;
+  for (const id of Object.keys(record.books || {})) {
+    const against = yardstick(id, record.books);
+    if (!against) continue;
     const a = [], b = [], allA = [], allB = [];
     for (let i = 1; i < E.length; i++) {
-      const c = E[i].books?.[id], cp = E[i - 1].books?.[id], h = E[i].books?.champion, hp = E[i - 1].books?.champion;
+      const c = E[i].books?.[id], cp = E[i - 1].books?.[id], h = E[i].books?.[against], hp = E[i - 1].books?.[against];
       if (c && cp && h && hp) { allA.push(c.ret); allB.push(h.ret); if (!isGap(E[i])) { a.push(c.ret); b.push(h.ret); } }
     }
-    const row = { id, days: a.length, sharpe: sharpe(a), champSharpe: sharpe(b), maxDD: maxDD(allA), champMaxDD: maxDD(allB), verdict: verdicts[id] ?? null };
+    const row = { id, against, days: a.length, sharpe: sharpe(a), champSharpe: sharpe(b), maxDD: maxDD(allA), champMaxDD: maxDD(allB), verdict: verdicts[id] ?? null };
     if (a.length < rule.minDays) { rows.push({ ...row, tested: false, why: `${a.length} common days; needs ${rule.minDays}` }); continue; }
     rows.push({ ...row, tested: true, diff: row.sharpe - row.champSharpe, p: leadTest(a, b, { block: rule.block }).p });
   }
