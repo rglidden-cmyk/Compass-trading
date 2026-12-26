@@ -43,7 +43,7 @@ export function mountFan(el, say) {
     const dpr = sharp();
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
     for (const [sx, sy, r, p] of stars.slice(0, w / 9)) { // a night sky; the water hides whatever is behind it
-      c.fillStyle = `rgba(214,232,255,${(0.5 + 0.3 * Math.sin(time * 0.9 + p)).toFixed(3)})`; c.beginPath(); c.arc(sx * w, (w > 860 ? 0 : 26) + sy * h * 0.62, r, 0, 7); c.fill();
+      c.fillStyle = `rgba(214,232,255,${(0.5 + 0.3 * Math.sin(time * 0.9 + p)).toFixed(3)})`; c.beginPath(); c.arc(sx * w, (h > 400 ? 0 : 26) + sy * h * 0.62, r, 0, 7); c.fill();
     }
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), size = Math.min(w * 0.52, h * 0.8), ox = w * 0.5, oy = h * 0.6;
     for (let i = 0, k = 0; i < TRIES; i++) for (let j = 0; j < N; j++, k++) { // the best strategy stands in front
@@ -60,8 +60,8 @@ export function mountFan(el, say) {
     const top = Math.max(33, Math.min(64, w * 0.09) * 0.85); // room for the lantern's glow
     const fit = Math.min(1, (w - 34 - ox) / Math.max(1, px[tip] - ox), (h - 12 - top) / (hi - lo)), up = Math.min(0, h - 12 - (oy + (hi - oy) * fit)), down = Math.max(0, top - (oy + (lo - oy) * fit + up));
     for (let k = 0; k < px.length; k++) { px[k] = ox + (px[k] - ox) * fit; py[k] = oy + (py[k] - oy) * fit + up + down; }
-    if (w > 860 || w > h * 1.5) { // the picture is wide and low: spread the water from edge to edge, or from behind the words
-      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30 - (w > 860 ? w * 0.5 - 50 : 0)) / (right - left));
+    if (h > 400 || w > h * 1.5) { // the picture is wide and low: spread the water from edge to edge, or from behind the words
+      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30 - (h > 400 ? w * 0.5 - 50 : 0)) / (right - left));
       for (let k = 0; k < px.length; k++) px[k] = w - 30 + (px[k] - right) * k0;
     }
     cv.dataset.tip = `${Math.round(px[tip])},${Math.round(py[tip])}`;
@@ -126,7 +126,7 @@ export function mountFan(el, say) {
     draw(ease(grow));
     if (!paused || !grown || morph || Math.abs(aimYaw - yaw) + Math.abs(aimPitch + look - pitch) > 0.0008) loop();
   }
-  const sharp = () => Math.min(w > 860 ? 1.5 : 2, devicePixelRatio || 1) * SOFT[slow]; // the big picture needs fewer dots to look as sharp
+  const sharp = () => Math.min(h > 400 ? 1.5 : 2, devicePixelRatio || 1) * SOFT[slow]; // the big picture needs fewer dots to look as sharp
   const loop = () => { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(frame); };
   const rest = () => { grown = true; lamp = 1; morph = null; rings.length = 0; y.set(to); yaw = aimYaw; pitch = aimPitch; draw(1); };
   const go = () => (still() ? rest() : loop());

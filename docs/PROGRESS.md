@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (honest about what was assumed, hourly run)
+
+- Looked at the new design where the tests had not: sideways phones, 900 and 2,560 px windows, a real visitor's file with no date, a short file and an unreadable one. The worst find: without a date Compass assumes the last 30% was unseen, but the new line said "Tuning stopped". Fixed, with a test. The sideways phone, the squashed error heading and the small buttons under the main question are fixed too.
+- Waiting on the owner: a clear yes to put pull request 119 live.
+
 ## 2026-12-25 (a sea slower devices can keep up with, hourly run)
 
 - Measured in a browser slowed 4 to 6 times, with other tests running beside it: 5 to 6 pictures a second on a phone screen and 3 on a laptop. Why: every patch of water was filled and outlined on its own, over 4,000 pieces a picture. Neighbours of one colour are now painted as one piece, and the picture softens when it falls behind: 17 to 20 and 16 pictures a second. Not yet tried on a real phone.

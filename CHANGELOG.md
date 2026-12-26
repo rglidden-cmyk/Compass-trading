@@ -2,6 +2,15 @@
 
 Notable changes, newest first.
 
+## 2026-12-26
+
+### Honest about what was assumed
+
+- **No date given?** The report's drawings now say the unseen part was assumed. They used to say "Tuning stopped", as if you had told it so.
+- **A phone held sideways** shows the tool on the first screen, before the picture.
+- **"How many versions did you try?"**, the question that most changes the answer, has large buttons and its own panel.
+- **A file that cannot be read** gives its reason under the heading, in words the same size as the rest.
+
 ## 2026-12-25
 
 ### The sea is the whole scene

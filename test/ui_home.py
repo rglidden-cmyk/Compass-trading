@@ -377,6 +377,19 @@ with sync_playwright() as p:
             spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
             was = int(g.get_attribute(".fan canvas", "data-ripples") or 0); g.mouse.click(*spot); assert int(g.get_attribute(".fan canvas", "data-ripples") or 0) > was, "the water ripples where it is touched"
         assert not errors, errors; cx.close()
+    # A phone held sideways: the tool is in the first screen, before the picture.
+    for w, h in ((844, 390), (740, 360)):
+        g = b.new_page(viewport={"width": w, "height": h}); g.goto(BASE + "/", wait_until="networkidle")
+        assert g.evaluate("(() => { const r = document.querySelector('#pick1').getBoundingClientRect(); return r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; })()"), f"the tool at {w}x{h}"; g.close()
+    # Without a date, the unseen part is Compass's own guess, and the report says so in both drawings. A file that cannot be read says why under the heading.
+    g = b.new_page(viewport={"width": 1200, "height": 900}); g.goto(BASE + "/", wait_until="networkidle")
+    rows = "".join(f"{(datetime.date(2021, 1, 4) + datetime.timedelta(days=i + 2 * (i // 5))).isoformat()},{((i * 37) % 21 - 9) / 1000}\n" for i in range(600))
+    g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); g.wait_for_selector("#result1 .course span", state="attached")
+    assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
+    assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
+    g.locator(".ex").nth(1).click(); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
+    assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
     # A device that manages 11 pictures a second gets a softer sea rather than a jerky one, and it keeps moving.
     g = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     g.add_init_script("window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 90)")
