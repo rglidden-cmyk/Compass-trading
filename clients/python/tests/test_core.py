@@ -162,3 +162,11 @@ def test_money_paid_in_is_noticed_as_in_javascript(tmp_path):
         flag = lambda v: [(x["level"], x["text"]) for x in v["flags"] if x["id"] == "money-moved"]
         assert flag(mine) == flag(theirs) and len(flag(mine)) == (1 if days else 0) and mine["steps"] == theirs["steps"]
         if days: assert str(idx[days[0]].date()) in flag(mine)[0][1]
+
+
+def test_a_repeated_hour_is_named(tmp_path):
+    from compass_verify.__main__ import read
+    rows = [f"{t},0.001" for t in pd.date_range("2024-01-02", periods=96, freq="h")]
+    f = tmp_path / "h.csv"; f.write_text("\n".join(["time,strategy"] + rows)); assert len(read(f)[1]) == 4
+    f.write_text("\n".join(["time,strategy"] + rows[:50] + rows[49:]))
+    with pytest.raises(ValueError, match="2024-01-04 01:00 has more than one row"): read(f)

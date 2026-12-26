@@ -410,7 +410,11 @@ test('hours survive the night the clocks go back, and a few blank hours are not 
   const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), r = series(24 * 400, 13, 0.0001, 0.003), at = Date.UTC(2021, 5, 1, 4), back = Date.UTC(2021, 10, 7, 6), on = Date.UTC(2022, 2, 13, 7);
   const local = r.map((_, i) => { const t = at + i * 36e5, summer = t < back || t >= on; return new Date(t - (summer ? 4 : 5) * 36e5).toISOString().slice(0, 19).replace('T', ' '); });
   const text = csv(local, { strategy: r }); for (const t of [text, tidy(text).csv]) { const p = parseReturnsCsv(t); assert.equal(p.intraday, r.length); assert.equal(new Set(p.dates).size, p.dates.length); }
-  const twice = text.split('\n'); twice.splice(100, 0, twice[99]); assert.equal(parseReturnsCsv(twice.join('\n')).intraday, null); // any other repeated row is still a fault
+  const twice = text.split('\n'); twice.splice(100, 0, twice[99]); 
+  const at99 = local[98].slice(0, 16), wrong = local.slice(); [wrong[200], wrong[201]] = [wrong[201], wrong[200]];
+  for (const t of [twice.join('\n'), tidy(twice.join('\n')).csv]) assert.ok(verify({ csv: t }).reasons.join(' ').startsWith(`${at99} has more than one row`)); // any other repeated row is a fault, and is named
+  for (const t of [csv(wrong, { strategy: r })].flatMap((x) => [x, tidy(x).csv])) assert.match(verify({ csv: t }).reasons.join(' '), new RegExp(`^${local[200].slice(0, 16)} comes after a later time`));
+  const two = csv(local.slice(0, 2400).flatMap((x) => [x, x]), { strategy: r.slice(0, 4800) }); assert.match(verify({ csv: two }).reasons.join(' '), /each stock or strategy a column of its own/);
   const holes = verify({ csv: csv(local, { strategy: r.map((x, i) => (i % 300 === 5 ? '' : x)) }) }), f = holes.flags.find((x) => x.id === 'blanks');
   assert.equal(f.level, 'warning'); assert.match(f.text, /^3\d rows have no figure/);
 });

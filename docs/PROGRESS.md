@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (which hour is wrong)
+
+- An hourly file with one bad row names that row, not the first day. **For whoever continues:** trade lists with names like `exit_date` are read by
+  pull request 126, so they were left alone here. Neither branch reads `gross_pnl`/`net_pnl`, or trades that give only a percent.
+
 ## 2026-12-26 (running totals)
 
 - `MARKET_SUM_RE` and `OWN_SUM_RE` in `validate.js`, the same in the Python client. Also in hourly files: the hour that comes twice when the clocks go

@@ -256,7 +256,12 @@ function sameDay(dates, times) {
   for (let i = 0; i < dates.length; i++) {
     if (i && dates[i] === dates[i - 1]) {
       const back = times[i] > times[i - 1] - 3600 && times[i] < 4 * 3600 && dates[i] !== turned && new Date(dates[i]).getUTCDay() === 0;
-      if (!(times[i] > times[i - 1])) { if (!back) return null; turned = dates[i]; }
+      if (!(times[i] > times[i - 1])) {
+        // In a file of hours, name the row at fault. Otherwise the check of the dates says that the day has more than one row.
+        if (!back && times.every(Number.isFinite) && dates.some((d, k) => k && d === dates[k - 1] && times[k] > times[k - 1])) throw new Error(`${dates[i]} ${new Date(times[i] * 1000).toISOString().slice(11, 16)} ${times[i] === times[i - 1] ? 'has more than one row' : 'comes after a later time'}. Give each time one row, in order, and each stock or strategy a column of its own.`);
+        if (!back) return null;
+        turned = dates[i];
+      }
       days.at(-1).push(i);
     } else days.push([i]);
   }

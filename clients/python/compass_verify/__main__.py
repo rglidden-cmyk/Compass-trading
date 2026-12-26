@@ -104,10 +104,12 @@ def _is_factors(col: pd.Series) -> bool:
 def _has_hours(ix) -> bool:
     """Several rows a day with rising times (sameDay in validate.js). An hour may come twice on the Sunday night the clocks go back."""
     if not isinstance(ix, pd.DatetimeIndex) or not ix.normalize().is_monotonic_increasing or not ix.normalize().has_duplicates: return False
-    turned = None
+    turned = None; hours = any(b > a and b.date() == a.date() for a, b in zip(ix[:-1], ix[1:]))
     for a, b in zip(ix[:-1], ix[1:]):
         if b > a: continue
-        if (a - b).total_seconds() >= 3600 or b.hour >= 4 or b.weekday() != 6 or b.date() == turned: return False
+        if (a - b).total_seconds() >= 3600 or b.hour >= 4 or b.weekday() != 6 or b.date() == turned:
+            if hours: raise ValueError(f"{b:%Y-%m-%d %H:%M} {'has more than one row' if a == b else 'comes after a later time'}. Give each time one row, in order, and each stock or strategy a column of its own.")
+            return False
         turned = b.date()
     return True
 

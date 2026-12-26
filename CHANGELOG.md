@@ -13,7 +13,8 @@ Notable changes, newest first.
 ### Hourly files are read
 
 - **Added:** a file with several rows a day (hourly bars, or a Date and a Time column) is combined into daily returns, and the report says so.
-  It was refused with "Dates must increase with no duplicates". A day that repeats without a time is still refused, with a reason that helps.
+  It was refused with "Dates must increase with no duplicates". A day that repeats without a time is still refused, with a reason that helps,
+  and in an hourly file the row that repeats or is out of order is named.
 
 ### Money paid into an account is pointed out
 
