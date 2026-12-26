@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Extra columns beside the result are left out
+
+- **Fixed:** indicators (RSI, moving averages), cash, trade counts, costs, rolling figures and the profit in money were judged when they came
+  first, or counted as versions tried, which could end in a false "overfit" or "data problem". The report names what it left out. A name that can
+  also be a strategy, such as "RSI", is only left out beside a price or a column named as returns. **Check such a file again.**
+
 ### Trade lists written by your own code are read
 
 - **Fixed:** a list of trades with names like `exit_date` and `net_pnl` was refused, and so was a daily profit in money (`daily_pnl`). With profits

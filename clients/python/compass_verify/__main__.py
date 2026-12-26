@@ -12,7 +12,10 @@ FACTOR = re.compile(r"^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\
 _PRICE = re.compile(r"^((adj(usted)?\.? )?close|price)$")
 _HELPER = re.compile(r"^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$")
 _BAR = re.compile(r"^(open|high|low|last)$")
-_WORTH = re.compile(r"^((account|portfolio) )?(equity|balance|nav|value)( curve)?$")
+_WORTH = re.compile(r"^((account|portfolio|total|ending|closing) )*(equity|balance|nav|value)( curve)?$")
+_SIDE = re.compile(r"^((starting|ending|available|free|idle) )?cash( balance)?$|^(starting|start|beginning|opening) (value|balance|equity)$|^(positions?|holdings?|invested) (value|exposure)|^(gross|net|long|short) exposure$|^((num(ber)?( of)?|n|no|#|total|open|daily) )?(trades|orders|positions held)$|^(trade|order) count$|^rolling .+|^.+ rolling( \d+d?)?$|^max( daily)? ?(draw ?down|dd)$|^win ?rate$|^((transaction|trading|total) )?(costs?|fees?|commissions?|slippage)$")
+_INDICATOR = re.compile(r"^(sma|ema|wma|ma|rsi|macd|atr|adx|cci|roc|obv|stoch|z ?score|bb|bollinger|upper|lower|middle)( ?\d+)*( (signal|line|hist(ogram)?|band|upper|lower|middle|k|d|fast|slow))*$|^(fast|slow|short|long) (sma|ema|ma)$|^(k|d) ?\d+$|^((annuali[sz]ed|realized|daily|\d+d) )?(volatility|vol|sharpe( ratio)?|sortino( ratio)?)$")
+_MADE_MONEY = re.compile(r"^((daily|net|gross|realized) )*(pnl|p ?& ?l|profit)( (usd|eur|gbp))?$")
 
 
 _OWN = re.compile(r"^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$")
@@ -34,7 +37,7 @@ def markets(names):
     """The columns that hold what the market itself did, buy and hold first (marketColumns in validate.js)."""
     plain = [_plain(n) for n in names]
     priced = any(_PRICE.match(n) for n in plain)
-    other = any(_OWN_SUM.match(p) or _RUNNING.match(p) or not _HOLD.match(p) and not _MARKET_SUM.match(p) and not _HELPER.match(p) and not (priced and _BAR.match(p)) and not BENCH.match(str(n)) and not FACTOR.match(str(n)) for n, p in zip(names, plain))
+    other = any(_OWN_SUM.match(p) or _RUNNING.match(p) or not _HOLD.match(p) and not _MARKET_SUM.match(p) and not _HELPER.match(p) and not _SIDE.match(p) and not (priced and _BAR.match(p)) and not BENCH.match(str(n)) and not FACTOR.match(str(n)) for n, p in zip(names, plain))
     held = [n for n, p in zip(names, plain) if _HOLD.match(p)] if other else []
     own = [n for n, p in zip(names, plain) if _MARKET.match(p)][:1] if any(_OWN.match(p) for p in plain) else []
     return held + own + ([n for n, p in zip(names, plain) if _MARKET_SUM.match(p)] if other else [])
@@ -61,8 +64,10 @@ def helpers(names):
     every = markets(names)
     own = every[0 if any(BENCH.match(str(n)) for n in names) else 1:] # one benchmark is enough
     priced = any(_PRICE.match(n) for n in plain)
-    returns = any(not _HELPER.match(n) and not BENCH.match(n) and not _HOLD.match(n) and not _MARKET_SUM.match(n) and not _OWN_SUM.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
-    found = [n for n, p in zip(names, plain) if n in own or _before_costs(p, plain) or _OWN_SUM.match(p) or _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
+    returns = any(not _HELPER.match(n) and not _SIDE.match(n) and not BENCH.match(n) and not _HOLD.match(n) and not _MARKET_SUM.match(n) and not _OWN_SUM.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
+    worth = any(_WORTH.match(n) for n in plain)
+    found = [n for n, p in zip(names, plain) if n in own or _before_costs(p, plain) or _OWN_SUM.match(p) or _HELPER.match(p) or _SIDE.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))
+             or ((priced or returns) and _INDICATOR.match(p)) or ((returns or worth) and _MADE_MONEY.match(p))]
     left = [n for n in names if n not in found and n not in every and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 

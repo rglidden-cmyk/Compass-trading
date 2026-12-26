@@ -549,6 +549,12 @@ test('working columns are neither judged nor counted as versions tried, and the 
     ['gross_return', ''], ['gross_return,strategy', ''], ['gross A,net B', ''],
     // Buy and hold is the benchmark, or not used when one is named. It is never a version.
     ['strategy,buy_and_hold', ''], ['strategy,buy_and_hold,SPY', 'buy_and_hold'], ['buy_and_hold,returns,strategy', 'returns'], ['strategy,Buy & Hold,S&P 500', 'S&P 500'], ['buy_and_hold,close', 'close'],
+    // What backtesters write beside the result: indicators, cash, counts, costs, the profit in money, rolling figures.
+    ['rsi,close,strategy_returns', 'rsi,close'], ['sma_20,sma_50,close,position,returns', 'sma_20,sma_50,close,position'], ['returns,MACD,MACD Signal,Upper Band', 'MACD,MACD Signal,Upper Band'], ['cash,equity', 'cash'],
+    ['num_trades,returns', 'num_trades'], ['returns,rolling_sharpe,Volatility', 'rolling_sharpe,Volatility'], ['daily_pnl,equity', 'daily_pnl'], ['ending_cash,ending_value,returns,pnl', 'ending_cash,ending_value,pnl'],
+    ['starting_value,ending_value', 'starting_value'], ['returns,transaction_costs,max_drawdown', 'transaction_costs,max_drawdown'],
+    // The same words as the names of strategies, or with nothing else to judge.
+    ['RSI,MACD,SMA 50', ''], ['my rule,RSI,MACD', ''], ['Cash secured puts,Volatility targeting', ''], ['Trade war,Win rate booster', ''], ['daily_pnl', ''], ['cash', ''], ['Momentum,Long value,Volatility', ''],
     // The pandas tutorial: running totals beside the returns, and what is left when only the totals are there.
     ['market_return,strategy_return,cumulative_market,cumulative_strategy', 'cumulative_market,cumulative_strategy'], ['returns,strategy,cum_market,cum_strategy', 'cum_market,cum_strategy'],
     ['strategy_return,cumulative_market', ''], ['cumulative_market,cumulative_strategy', ''], ['cumulative_strategy', ''], ['cum_returns,buy_and_hold', ''], ['Cumulative Strategy Returns,Cumulative Market Returns', ''],

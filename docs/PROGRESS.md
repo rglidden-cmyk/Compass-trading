@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (extra columns)
+
+- `SIDE_RE`, `INDICATOR_RE` and `MADE_RE` in `validate.js`, the same in the Python client. Still open: a row number before the date (`id,date,returns`),
+  and `alpha` or `excess_return` beside the returns, which count as versions.
+
 ## 2026-12-26 (trade lists from code)
 
 - In `validate.js`, so it also works where `ui/tidy.js` is not used; pull request 126 reads some of the same names there and the two do not clash.

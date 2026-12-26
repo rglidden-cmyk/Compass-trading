@@ -18,8 +18,14 @@ export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.
 /** Working columns a backtester writes beside its returns. Whole names only: "Position" is one, "Position trading" is a strategy. */
 const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$/;
 const PRICE_RE = /^((adj(usted)?\.? )?close|price)$/;
+/** Never a result, whatever stands beside it: cash, counts, costs, and figures over a rolling window. */
+const SIDE_RE = /^((starting|ending|available|free|idle) )?cash( balance)?$|^(starting|start|beginning|opening) (value|balance|equity)$|^(positions?|holdings?|invested) (value|exposure)|^(gross|net|long|short) exposure$|^((num(ber)?( of)?|n|no|#|total|open|daily) )?(trades|orders|positions held)$|^(trade|order) count$|^rolling .+|^.+ rolling( \d+d?)?$|^max( daily)? ?(draw ?down|dd)$|^win ?rate$|^((transaction|trading|total) )?(costs?|fees?|commissions?|slippage)$/;
+/** Indicators, only beside a price or a column named as returns: "RSI, MACD, SMA" can also be three strategies. */
+const INDICATOR_RE = /^(sma|ema|wma|ma|rsi|macd|atr|adx|cci|roc|obv|stoch|z ?score|bb|bollinger|upper|lower|middle)( ?\d+)*( (signal|line|hist(ogram)?|band|upper|lower|middle|k|d|fast|slow))*$|^(fast|slow|short|long) (sma|ema|ma)$|^(k|d) ?\d+$|^((annuali[sz]ed|realized|daily|\d+d) )?(volatility|vol|sharpe( ratio)?|sortino( ratio)?)$/;
+/** A profit in money, only beside the returns or the balance that it belongs to. */
+const MADE_RE = /^((daily|net|gross|realized) )*(pnl|p ?& ?l|profit)( (usd|eur|gbp))?$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
-const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
+const WORTH_RE = /^((account|portfolio|total|ending|closing) )*(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
 const plainName = (n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim();
 /** A tutorial's layout, date,returns,strategy: the strategy has its own column, so bare "returns" are what the market did. */
 const OWN_RE = /^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$/, MARKET_RE = /^((asset|stock|underlying|log|daily|simple) )*(rets?|returns?)$/;
@@ -30,7 +36,7 @@ const MARKET_SUM_RE = /^(market )?(cum(ulative)? (market|bench(mark)?|buy ?(and|
 /** The places of the columns that hold what the market itself did, buy and hold first and a running total last. */
 function marketColumns(names) {
   const plain = names.map(plainName), own = plain.some((n) => OWN_RE.test(n)), priced = plain.some((n) => PRICE_RE.test(n));
-  const other = plain.some((n, i) => OWN_SUM_RE.test(n) || RUNNING_RE.test(n) || !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !HELPER_RE.test(n) && !(priced && BAR_RE.test(n)) && columnRole(names[i]) === 'strategy');
+  const other = plain.some((n, i) => OWN_SUM_RE.test(n) || RUNNING_RE.test(n) || !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !HELPER_RE.test(n) && !SIDE_RE.test(n) && !(priced && BAR_RE.test(n)) && columnRole(names[i]) === 'strategy');
   const at = (re) => plain.flatMap((n, i) => (re.test(n) ? [i] : []));
   return [...(other ? at(HOLD_RE) : []), ...(own ? at(MARKET_RE).slice(0, 1) : []), ...(other ? at(MARKET_SUM_RE) : [])];
 }
@@ -46,8 +52,10 @@ const beforeCosts = (plain, i) => GROSS_RE.test(plain[i]) && plain.some((n) => !
  */
 export function helperColumns(names) {
   const plain = names.map(plainName), markets = marketColumns(names), market = markets.slice(names.some((n) => BENCH_RE.test(n)) ? 0 : 1); // one benchmark is enough
-  const priced = plain.some((n) => PRICE_RE.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !OWN_SUM_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n, i) => market.includes(i) || beforeCosts(plain, i) || OWN_SUM_RE.test(n) || HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const priced = plain.some((n) => PRICE_RE.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !SIDE_RE.test(n) && !BENCH_RE.test(n) && !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !OWN_SUM_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
+  const worth = plain.some((n) => WORTH_RE.test(n));
+  const helper = plain.map((n, i) => market.includes(i) || beforeCosts(plain, i) || OWN_SUM_RE.test(n) || HELPER_RE.test(n) || SIDE_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n))
+    || ((priced || returns) && INDICATOR_RE.test(n)) || ((returns || worth) && MADE_RE.test(n)));
   const left = names.some((n, i) => !helper[i] && !markets.includes(i) && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }
