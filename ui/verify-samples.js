@@ -26,7 +26,7 @@ export function sampleCsv(kind, n = 2520) {
     const cut = Math.floor(n * 0.7), sum = (x) => x.slice(0, cut).reduce((s, v) => s + v, 0);
     vars.sort((a, b) => sum(b) - sum(a));
     const head = ['date', 'strategy', 'benchmark', ...vars.slice(1).map((_, i) => `version_${i + 2}`)].join(',');
-    return { csv: [head, ...D.map((d, i) => [d, f(vars[0][i]), f(bench[i]), ...vars.slice(1).map((v) => f(v[i]))].join(','))].join('\n'), meta: { name: 'Best of 40 tries (simulated)', trials: 40, turnoverPerYear: 12 } };
+    return { csv: [head, ...D.map((d, i) => [d, f(vars[0][i]), f(bench[i]), ...vars.slice(1).map((v) => f(v[i]))].join(','))].join('\n'), meta: { name: 'Best of 40 tries (simulated)', trials: 40, holdoutStart: D[cut], turnoverPerYear: 12 } };
   }
   if (kind === 'peek') {
     const px = series(n, 7, 0.0003, 0.012);
