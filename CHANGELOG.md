@@ -276,6 +276,13 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### Retraining waits for the close
+
+- **Fixed:** in winter the quarterly retrain ran seven minutes after the close and could use that day's unfinished price. It now runs
+  later and follows the same rule as the daily booking.
+- **Fixed:** the carry version could change its holdings when dividend data was missing for some funds. It now keeps them.
+- **Tested:** the published record's restart after its outage, from the first entry to the integrity check, on simulated prices.
+
 ### The paper record tries again the same night
 
 - **Better:** two retries before the next session, so one late price or a skipped run no longer costs a day. A retry never books twice.

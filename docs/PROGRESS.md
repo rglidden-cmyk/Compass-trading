@@ -4,6 +4,14 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (paper record rehearsed): the restart works, two holes closed
+
+- **How:** the published record was restarted on simulated prices in a throwaway copy: gap entry, retry, late fund, no Tiingo, retrain,
+  chain check. `test/paper-fail.test.js` now keeps the main part. `FAKE.now` in the test helpers sets the clock.
+- **Found:** the retrain did not drop an unfinished day, and the carry version accepted partial dividend data. The published record was never
+  affected: it has no retrain yet, and the Action has no Tiingo key.
+- **Why 21:37 UTC:** dropping the day at 21:07 would date a January retrain in the old quarter and skip it as already registered.
+
 ## 2026-12-26 (00:16 hourly run): the right column
 
 - **Why was a price judged as a strategy?** The first number column was always the strategy. `helperColumns()` in `validate.js`
