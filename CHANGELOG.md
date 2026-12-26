@@ -19,6 +19,12 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Monthly returns, the way fact sheets print them
+
+- A table with a row for each year and a column for each month is now read, from CSV, Excel, a web page or a paste, alone or among several files. So is a file with the year and the month in columns of their own.
+- Yearly totals are left out, and so are empty months before the first result and after the last. If a month is missing in between, a year appears twice or a cell is no number, Compass says so instead of guessing.
+- Fixed: such a table pasted with only spaces between its cells could be read as one long list, with the years counted as returns.
+
 ### Dates as people write them
 
 - The report, its chart, the saved summary and the copied result now write "16 Nov 2021", like the certificate, instead of "2021-11-16". Files, the exported table and the API keep the sortable form.

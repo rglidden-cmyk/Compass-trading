@@ -1,7 +1,7 @@
 // Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
-import { bare, bareSheet, EVERY, tidyFile, undated } from './bare.js';
+import { bare, bareSheet, EVERY, monthTable, ofMonths, tidyFile, undated, withNotes } from './bare.js';
 import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
@@ -528,7 +528,7 @@ function shortHtml({ have, need, freq }, csv, dates) {
     <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 }
 // A file that can't be checked ends with what would work and two ways to try again.
-const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, a plain list of returns, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, a table of months and years, a plain list of returns, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
   <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 // A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
@@ -816,9 +816,9 @@ function filesToItems({ files, as }) {
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
   const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}), ...(standIn ? { standIn } : {}) }); };
   files.forEach(({ name, text, notes = [], account }, i) => {
-    const cols = tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
+    const months = ofMonths(text), cols = months ? null : tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });
-    const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidyFile(text);
+    const many = how === 'many' ? cols : cols || months ? null : tidyMany(text), one = many ? null : tidyFile(text);
     if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(`${bareName(name)}${one.standIn ? ' (stand-in dates)' : ''}`, one.csv ?? text, account ?? one.account, one.standIn);
     for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });
@@ -1073,7 +1073,7 @@ async function readText(file) {
   let text;
   if (enc !== 'utf-8') text = new TextDecoder(enc).decode(b);
   else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = new TextDecoder('windows-1252').decode(b).replace(/^\u00EF\u00BB\u00BF/, ''); } }
-  if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fromTables([htmlRows(text)]) || fail('is a web page without a list of closed trades that Compass can read.', 'In MetaTrader, set the language to English and save the report with its table of deals, or export the trades as CSV.');
+  if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fromTables([htmlRows(text)]) || monthTable(htmlRows(text)) || fail('is a web page without a list of closed trades or a table of monthly returns that Compass can read.', 'In MetaTrader, set the language to English and save the report with its table of deals, or export the trades as CSV.');
   if (/^\s*\{/.test(text)) { const q = leanResult(text); return q.error && bare(text) ? { text } : q.error ? { error: { what: `${name}: ${q.error.what}`, how: q.error.how } } : { text: q.csv, notes: q.notes }; }
   return { text };
 }
@@ -1110,7 +1110,7 @@ function wirePaste() {
   const read = () => {
     clearTimeout(timer); ready = null; out.className = 'paste-read';
     // A list of numbers without dates is given stand-in dates; what each number covers is the person's to say.
-    const found = area.value.trim() ? bare(area.value) : null, text = found?.text ?? area.value, as = (percent) => (found?.list ? undated(found, every.value, percent) : tidy(text, { percent }));
+    const found = area.value.trim() ? bare(area.value) : null, text = found?.text ?? area.value, as = (percent) => (found?.error ? found : found?.list ? undated(found, every.value, percent) : withNotes(tidy(text, { percent }), found?.notes));
     const auto = area.value.trim() ? as(false) : null;
     let kind = null, msg = 'What was found appears here before you check it.';
     if (auto?.error) { msg = `${auto.error.what} ${auto.error.how}`; out.classList.add('bad'); } else if (auto) {

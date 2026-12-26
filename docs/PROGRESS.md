@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (18:25 hourly run): the table every fund fact sheet has
+
+- **How:** tried ten shapes of file people really have. The month-by-year table was refused with '"2010" is not a date', and worse, one pasted with spaces was read as a list with the years as returns.
+- **Why refused?** Every reader looked for one date to a row, and here the date is split between the row and the column. `monthTable` in ui/bare.js puts it together; the checker itself is unchanged.
+- **Percent or fraction?** Without a sign, figures are percents when a typical month is 0.2 or more, and the report says so.
+- **Still refused:** two or more columns with no dates at all. Yearly returns are read as a plain list, and are too few to judge.
+- **Comparable products:** from general knowledge, not looked up this hour: Morningstar, Portfolio Visualizer and most fund fact sheets print this table, so for many people it is the only record they can copy.
+
 ## 2026-12-26 (17:25 hourly run): dates, and the text people take away
 
 - **How:** read the saved summary and the copied result for three kinds of record, then listed every computer-style date a visitor can see.
