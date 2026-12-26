@@ -374,14 +374,15 @@ These reuse data the settings were chosen on. They are good for finding problems
 
 ## 10. How a challenger can replace the champion
 
-The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-3`,
-declared 2026-12-26, still before any forward day; `promote-2` added the missed-days rule and `promote-3` replaced the
-statistical test, for the reasons below). In short:
+The rule is fixed in code before any forward data exists ([`promotion.js`](../promotion.js), version `promote-4`,
+declared 2026-12-26, still before any forward day; `promote-2` added the missed-days rule, `promote-3` replaced the
+statistical test and `promote-4` took interest on cash out of the comparison, for the reasons below). In short:
 
 - **When:** after every 252 booked days of the forward record. The first review is after 252 days, the next after
   504, and so on.
 - **Who:** every trend book except the champion, the ablation and any book that borrows (`aggressive`). Benchmarks
-  are never candidates.
+  are never candidates, and neither is `tbill-cash`, the champion plus interest on idle cash. Another book that earns
+  interest (`core-satellite`) is compared with `tbill-cash` instead of the champion.
 - **Test:** for each candidate, a paired t-test on 21-day blocks of whether its Sharpe beats the champion's on the same
   days. All candidates are corrected together (Holm). The significance level is 2.5% at the first review, 1.25% at
   the second, and keeps halving, so all reviews together aim at under 5%. Looking every year does not raise the
@@ -401,6 +402,10 @@ both ways. With 19 challengers no better than the champion, it passed one at the
 And its smallest possible p-value was too large for the bar from about the third review on, so nothing could have qualified.
 The new test passed one 2.2% to 3.2% of the time at the first review, across four kinds of simulated market (plain,
 clustered swings, skewed, persistent). At the third review it was 0.5% to 1.0%, against 0.6%.
+
+**Why interest is taken out (2026-12-26).** `tbill-cash` trades exactly like the champion and adds a steady trickle of interest.
+On simulated first years (T-bills at 3.5%, about 30% idle) it passed the Sharpe test 60 times out of 60, without trading any
+better. Holding idle cash in T-bills can still be a sensible choice; it needs a decision, not a test.
 
 **What the rule can and cannot find.** Real differences are hard to prove in few years. This is the Sharpe lead a challenger
 needs for an 80% chance to pass the test, by its correlation with the champion (simulated, with four retrains added a year):

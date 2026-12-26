@@ -62,7 +62,7 @@ if (process.argv.includes('--report')) {
 // Promotion review (rule declared 2026-12-07 in promotion.js and docs/RESEARCH_PROTOCOL.md): once a trading year, may
 // a challenger replace the champion? Writes nothing and changes nothing; a person decides and records the decision.
 if (process.argv.includes('--promote')) {
-  const { promotionReview, reviewCut, isCandidate, PROMOTION_RULE: rule } = await import('../promotion.js');
+  const { promotionReview, reviewCut, yardstick, PROMOTION_RULE: rule } = await import('../promotion.js');
   if (!record) { console.log('No paper record yet.'); process.exit(0); }
   const { at, entries: E } = reviewCut(record, rule);
   // Compass Verify verdicts on each candidate's own forward days, using only the days this review may see.
@@ -71,7 +71,7 @@ if (process.argv.includes('--promote')) {
     const { verify } = await import('../verify.js');
     const trend = Object.values(record.books).filter((b) => b.kind === 'trend').length;
     for (const [id, def] of Object.entries(record.books)) {
-      if (!isCandidate(id, def)) continue;
+      if (!yardstick(id, record.books)) continue;
       const Eb = E.filter((e, i) => i > 0 && e.books[id] && E[i - 1].books[id] && !isGap(e));
       if (Eb.length < 60) continue;
       const csv = ['date,strategy,benchmark', ...Eb.map((e) => `${e.date},${e.books[id].ret},${e.books.spy?.ret ?? 0}`)].join('\n');
@@ -86,6 +86,7 @@ if (process.argv.includes('--promote')) {
   console.log(`Review ${out.review} uses the first ${out.review * rule.reviewEvery} days (to ${out.cutDate}) at α ${out.alpha.toFixed(4)}; the next is due at ${out.nextAt} days.\n`);
   console.log(`${'Book'.padEnd(16)}${'Days'.padStart(6)}${'Sharpe'.padStart(8)}${'Champ'.padStart(7)}${'Worst DD'.padStart(10)}${'Champ DD'.padStart(10)}${'Holm p'.padStart(8)}  Result`);
   for (const r of out.rows) console.log(`${r.id.padEnd(16)}${String(r.days).padStart(6)}${r.sharpe.toFixed(2).padStart(8)}${r.champSharpe.toFixed(2).padStart(7)}${pc(r.maxDD).padStart(10)}${pc(r.champMaxDD).padStart(10)}${(r.tested ? r.pHolm.toFixed(3) : '–').padStart(8)}  ${r.why}`);
+  for (const r of out.rows) if (r.against !== 'champion') console.log(`${r.id} earns interest on idle cash, so its "Champ" columns show ${r.against}: the champion with the same interest.`);
   console.log(`\n${out.reason}`);
   console.log('Nothing was changed. Promoting means freezing the new champion\'s settings in git; the old champion keeps running as a book.');
   process.exit(0);

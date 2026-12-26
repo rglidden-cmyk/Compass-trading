@@ -339,11 +339,17 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### Interest is not skill
+
+- **Fixed:** the version that is just the champion plus interest on idle cash would have been called "proven better" at the first
+  yearly review, without trading any better. It can no longer be promoted by the test, and the other version that earns
+  interest is now compared with the champion earning the same. The rule is `promote-4`, declared before any forward day.
+
 ### A fairer yearly review
 
 - **Fixed:** the test that decides whether a version may replace the champion was wrong both ways. On one year of data it let
   through a version that was no better about 8% of the time instead of 2.5%, and from the third year on nothing could ever have
-  passed. The new test keeps to its limit on simulated records. The rule is now `promote-3`, declared before any forward day.
+  passed. The new test keeps to its limit on simulated records. That rule was `promote-3`, declared before any forward day.
 - **Added:** the docs and the Evidence page say how large a lead the review can find. Small ones would take decades to prove.
 
 ### Retraining waits for the close
