@@ -34,6 +34,7 @@ are left out, and the rest count as versions tried. The report names what it lef
 A name that can also be a strategy (QQQ, RSI, alpha) only counts as something else beside a column that is clearly the result.
 
 How the figures are read:
+- **The same returns twice**, in decimals and in percent or simple and logarithmic, are one version. The simple ones are judged.
 - **A balance or a running total** is turned into the return of each period. **Growth factors** (1.002 for a gain of 0.2%) are read
   as returns from 120 rows on; a shorter file can't be told from a balance, and is read as one.
 - **Months** written as `2024-01`, `Jan 2024` or `202401` are dated at the end of the month.

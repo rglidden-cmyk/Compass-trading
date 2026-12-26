@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The same returns written twice are one version
+
+- **Fixed:** returns in both decimals and percent (`return, return_pct`), or both simple and log, counted as two versions tried, which could end in
+  a false "overfit". The second one is left out now, and simple returns are judged rather than log ones. **Check such a file again.**
+
 ### "NaN" in a cell no longer stops the check
 
 - **Fixed:** one cell with "NaN", "NA", "null" or "#N/A" stopped the whole check, even on the first day, where a calculated return has nothing

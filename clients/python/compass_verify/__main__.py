@@ -3,6 +3,7 @@ The CSV needs a date column first, then the strategy's returns (decimals, a "%" 
 named like a benchmark is the benchmark; working columns (a price, a position, a drawdown) are left out; other numeric
 columns are versions you also tried."""
 import argparse, json, math, re, sys
+import numpy as np
 import pandas as pd
 from .core import verify
 
@@ -114,6 +115,34 @@ def _is_factors(col: pd.Series) -> bool:
     return swing > 0 and float((x[1:] * x[:-1]).sum()) / swing < 0.2
 
 
+def _twin(a, b, x, y, pct):
+    """Which of two columns repeats the other in another unit or as log returns, or None (twin in validate.js)."""
+    lim = 6e-5
+    def close(f, g):
+        if (np.abs(f(x[:50]) - g(y[:50])) > lim).any(): return False # most pairs end here
+        u = f(x); d = u - g(y); ok = np.isfinite(d); k = int(ok.sum())
+        return bool(k >= 20 and k >= 0.9 * len(d) and np.abs(d[ok]).max() <= lim and (u[ok] ** 2).mean() > 1e-6 and abs(d[ok].mean()) <= 1.8 * lim / math.sqrt(k))
+    same, cent = lambda v: v, lambda v: v / 100
+    log = lambda v: np.log1p(np.where(v > -1, v, np.nan))
+    if close(same, same): return b if pct[a] != pct[b] else None
+    if close(same, cent): return b
+    if close(cent, same): return a
+    return b if close(log, same) else a if close(same, log) else None
+
+
+def repeats(df: pd.DataFrame, names):
+    """The columns left to judge, the strategy first, and the ones that only repeat another (repeats in validate.js)."""
+    out, pct = {}, {n: bool(re.search(r"%|pct|percent", str(n), re.I)) for n in names}
+    r = {n: df[n].to_numpy(dtype=float) / (100 if pct[n] else 1) for n in names}
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if a in out: break
+            if b not in out and (t := _twin(a, b, r[a], r[b], pct)) is not None: out[t] = b if t == a else a
+    first = names[0]
+    while first in out: first = out[first]
+    return [first] + [n for n in names if n != first and n not in out], [n for n in names if n in out]
+
+
 def _has_hours(ix) -> bool:
     """Several rows a day with rising times (sameDay in validate.js). An hour may come twice on the Sunday night the clocks go back."""
     if not isinstance(ix, pd.DatetimeIndex) or not ix.normalize().is_monotonic_increasing or not ix.normalize().has_duplicates: return False
@@ -160,6 +189,9 @@ def read(path):
     for c in factors: df[c] = df[c] - 1
     if others[0] in factors: print(f'"{others[0]}" was read as growth factors: 1.002 is a gain of 0.2%.', file=sys.stderr)
     kinds = {c: "equity" if c in running else "returns" if c in factors else _kind(df[c]) for c in cols}
+    if all(kinds[c] != "equity" for c in others):
+        others, again = repeats(df, others)
+        if again: print(f"Not used (the same returns in another unit): {', '.join(map(str, again))}", file=sys.stderr)
     need = [others[0]] + ([bench] if bench is not None else [])
     balances = all(kinds[c] == "equity" for c in need)
     if balances: df = df.dropna(subset=need) # the change carries over to the next figure

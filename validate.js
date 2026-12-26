@@ -96,6 +96,35 @@ export function monthEnd(s) {
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
 
+/**
+ * The same returns written twice are one version: in decimals and in percent, or simple and logarithmic. Compares two columns of returns
+ * ({ pct, r }, as decimals) and gives the one to leave out, or null. Rounding to 0.01% is allowed for, a steady difference such as a cost is not.
+ * Two equal columns in the same unit stay two versions: the owner tried both.
+ */
+function twin(a, b) {
+  const x = a.r, y = b.r, n = x.length;
+  const close = (f, g) => {
+    let k = 0, sum = 0, size = 0; const lim = 6e-5;
+    for (let i = 0; i < n; i++) { if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue; const u = f(x[i]), d = u - g(y[i]); if (!(Math.abs(d) <= lim)) return false; k++; sum += d; size += u * u; }
+    return k >= 20 && k >= 0.9 * n && size / k > 1e-6 && Math.abs(sum / k) <= (1.8 * lim) / Math.sqrt(k);
+  };
+  const same = (v) => v, cent = (v) => v / 100;
+  if (close(same, same)) return a.pct !== b.pct ? b : null;
+  if (close(same, cent)) return b;
+  if (close(cent, same)) return a;
+  return close(Math.log1p, same) ? b : close(same, Math.log1p) ? a : null;
+}
+/** The places of columns that repeat another one, and the place of the column that stands in for the first, when that is left out. */
+export function repeats(named) {
+  const out = new Map(), cols = named.map(({ name, raw }) => { const pct = /%|pct|percent/i.test(name); return { pct, r: pct ? raw.map((x) => x / 100) : raw }; });
+  for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length && !out.has(i); j++) {
+    if (out.has(j)) continue;
+    const t = twin(cols[i], cols[j]); if (t) t === cols[i] ? out.set(i, j) : out.set(j, i);
+  }
+  let first = 0; while (out.has(first)) first = out.get(first);
+  return { out: new Set(out.keys()), first };
+}
+
 /** How a numeric column is written: daily returns as decimals, as percents, or an equity / price curve. */
 export function columnKind(name, values) {
   if (/%|pct|percent/i.test(name)) return 'percent';
@@ -339,8 +368,13 @@ export function parseReturnsCsv(text, opt = {}) {
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const named = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)), market = named ? null : numeric[marketColumn(numeric.map((c) => c.name))] ?? null;
   const bench = named || market;
-  const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
+  let others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
   if (!others.length) throw new Error('Only a benchmark column was found; add your strategy returns.');
+  const again = others.every((c) => kindOf(c) !== 'equity') ? repeats(others) : { out: new Set() };
+  if (again.out.size) {
+    for (const i of again.out) ignored.push(others[i].name);
+    others = [others[again.first], ...others.filter((_, i) => i !== again.first && !again.out.has(i))];
+  }
   // Dates without a figure for the strategy or its benchmark are left out. Blanks before the first or after the last figure
   // only say when it ran; the ones in between are counted, because they can hide losses. In a balance the change carries over.
   const need = [others[0], ...(bench ? [bench] : [])], full = rows.map((_, i) => need.every((c) => !c.blank[i]));

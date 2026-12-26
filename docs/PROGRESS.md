@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (returns written twice)
+
+- `repeats()` in `validate.js` compares the figures, not the names, and works on the page and in the Python client. Two equal columns in the same unit stay
+  two versions. **Seen, not fixed:** versions that differ only in size (1x and 2x) have the same Sharpe, so the overfitting test ranks them by chance.
+
 ## 2026-12-26 (the method page)
 
 - `docs/VERIFY_METHOD.md` now says which column is judged, compared with, left out or counted as a version. `test/method.test.js` runs every example,

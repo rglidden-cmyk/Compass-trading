@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, daySeconds, helperColumns, marketColumn, isOrderList, isTradeLog, monthEnd, readAmount } from '../validate.js';
+import { ORDERS, columnKind, columnRole, daySeconds, helperColumns, marketColumn, isOrderList, isTradeLog, monthEnd, readAmount, repeats } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -305,6 +305,8 @@ export function tidyColumns(text) {
     const role = j === market ? 'benchmark' : columnRole(head[j]);
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }
+  const again = repeats(own.map((j) => ({ name: head[j], raw: body.map((r) => (r[j] ? Number(r[j]) : NaN)) }))).out;
+  for (let i = own.length - 1; i >= 0; i--) if (again.has(i)) own.splice(i, 1);
   if (own.length < 2) return null;
   if (market > 0) head[market] = `market ${head[market]}`; // apart from its strategy column, the name alone must say what it is
   // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.

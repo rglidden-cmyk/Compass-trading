@@ -433,6 +433,24 @@ test('a cell that says NaN, NA or null is an empty cell: the same answer, and st
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), words.map(() => 798));
 });
 
+test('the same returns in decimals, percent or logs are one version, and the simple ones are judged', async () => {
+  const { verify } = await import('../verify.js'), { tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
+  const d = weekdays(600), a = series(600, 5, 0.0006, 0.008), b = series(600, 9, 0.0002, 0.008), f = (x) => x.toFixed(6), file = (head, row) => [`date,${head}`, ...d.map((x, i) => [x, ...row(a[i], b[i])].join(','))].join('\n');
+  const pct = (x) => (x * 100).toFixed(2), log = (x) => f(Math.log1p(x)), cases = [
+    ['return,return_pct', (x) => [f(x), pct(x)], 'return', 'return_pct', ''], ['return_pct,return', (x) => [pct(x), f(x)], 'return_pct', 'return', ''], ['strategy,in hundreds', (x) => [f(x), (x * 100).toFixed(4)], 'strategy', 'in hundreds', ''],
+    ['returns,log_returns', (x) => [f(x), log(x)], 'returns', 'log_returns', ''], ['log_return,simple_return', (x) => [log(x), f(x)], 'simple_return', 'log_return', ''],
+    ['log_return,v2,simple_return', (x, y) => [log(x), f(y), f(x)], 'simple_return', 'log_return', 'v2'], ['v1,v1 log,v2,v2 log', (x, y) => [f(x), log(x), f(y), log(y)], 'v1', 'v1 log,v2 log', 'v2'],
+    // Versions that only look alike: the same result twice, one with a small cost, one with twice the money.
+    ['v1,v2', (x) => [f(x), f(x)], 'v1', '', 'v2'], ['v1,v2', (x) => [f(x), f(x - 0.00005)], 'v1', '', 'v2'], ['v1,v2', (x) => [f(x), f(2 * x)], 'v1', '', 'v2']];
+  for (const [head, row, judged, out, left] of cases) {
+    const p = parseReturnsCsv(file(head, row)); assert.deepEqual([p.strategy.name, p.ignored.join(), p.variants.map((v) => v.name).join()], [judged, out, left], head);
+    assert.equal(tidyColumns(file(head, row))?.items.length ?? 1, 1 + (left ? left.split(',').length : 0), head);
+  }
+  assert.deepEqual(verify({ csv: file('return,return_pct', cases[0][1]) }).verdict, verify({ csv: file('return', (x) => [f(x)]) }).verdict); // it used to be a false "overfit"
+  const py = spawnSync('python3', ['-c', 'import io,json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor x in json.load(sys.stdin):\n r=read(io.StringIO(x)); out.append([r[0],",".join(r[3].columns) if r[3] is not None else ""])\nprint(json.dumps(out))'], { cwd: new URL('../clients/python', import.meta.url), input: JSON.stringify(cases.map((c) => file(c[0], c[1]))), encoding: 'utf8' });
+  if (!/No module named/.test(py.stderr)) assert.deepEqual(JSON.parse(py.stdout || `"${py.stderr.slice(-300)}"`), cases.map((c) => [c[2], c[4]]));
+});
+
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {
   const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const d = weekdays(500), r = series(500, 11, 0.0006, 0.008), m = series(500, 12, 0.0003, 0.01), grow = (x) => { let v = 1; return x.map((y) => (v *= 1 + y)); }, close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
