@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### See your record race luck
+
+- The chart on the answer now shows strategies with no edge, as faint lines leaving from the day tuning stopped. They move as much as yours did, and there is one for each version you tried (40 at least, 200 at most).
+- One sentence counts how many ended higher. They are simulated, and labelled so. The score and the verdict are unchanged.
+
 ### Running totals are not mistaken for returns
 
 - **Fixed:** returns written as growth (1.004 for a gain of 0.4%) were read as a balance and got the wrong verdict. They are read as returns now.

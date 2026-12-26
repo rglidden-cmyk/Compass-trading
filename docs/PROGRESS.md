@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (07:25 hourly run): the record races luck
+
+- **Why?** "Likely a lucky pick" had to be believed: the chart showed one line with nothing to compare it to. A line that rises looks good until 40 without any skill rise beside it.
+- **How:** `ui/race.js` redraws the unseen returns with their average replaced by the benchmark's (or by zero). Seeded, so a record always meets the same rivals. Returns with a data problem are not raced.
+- **Checked:** over 60 records with no edge, about half the rivals end higher, as they should; over 20 with a strong edge, under 5%. In the examples, "Verified" beats all 40 and "Likely overfit" loses to all 40.
+- **Comparable products:** Monte Carlo pictures in backtest tools mostly reshuffle a strategy's own trades, which shows how rough the ride could be, not whether there is an edge.
+- **Limit:** days are drawn one by one, so streaks in the record are not kept. The picture explains the verdict; it does not decide it.
+
 ## 2026-12-26 (06:25 hourly run): what the figures mean
 
 - **How:** one record was given with 18 different meanings. The layouts were right, but 9 were misread or refused with a wrong reason; the worst, growth written as 1.004, got a wrong verdict without a word.

@@ -395,6 +395,11 @@ with sync_playwright() as p:
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    # Strategies with no edge race the record from the day tuning stopped; the words count the lines that are drawn.
+    race = g.evaluate("(() => { const d = document.querySelector('#result1 .rival').getAttribute('d'), x = d.match(/M[0-9.]+/g); return [x.length, new Set(x).size, document.querySelector('#result1 .race').textContent]; })()")
+    assert race[0] == 40 and race[1] == 1 and "40 strategies with no edge" in race[2] and "SIMULATED" in race[2], race
+    g.click(".ex[data-sample=peek]"); g.wait_for_timeout(1500); assert not g.locator("#result1 .race, #result1 .rival").count(), "returns with a data problem are not raced"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
     g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
     assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
     # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.

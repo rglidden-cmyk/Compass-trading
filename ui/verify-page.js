@@ -1,6 +1,7 @@
 // Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
+import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
@@ -443,17 +444,24 @@ function wireGrowth(host, dates, r, b) {
 /** Puts the growth chart under the verdict, and draws it again when the report's width changes (a turned phone). */
 let growthResize = null;
 /** The strategy's own growth along the foot of the answer: pale while it was being tuned, in the answer's colour once it met data it had not seen. */
-function courseHtml(dates, r, holdout, declared) {
+function courseHtml(dates, r, holdout, declared, field = null) {
   if (!r?.length || r.length < 5) return '';
   let v = 1; const g = [1, ...r.map((x) => (v *= 1 + (Number.isFinite(x) ? x : 0)))], n = g.length, cut = holdout ? dates.findIndex((x) => x >= holdout) + 1 : 0;
   const every = Math.max(1, Math.ceil(n / 260)), pick = [...Array(n).keys()].filter((i) => i % every === 0 || i === n - 1 || i === cut);
-  const lo = Math.min(...g), hi = Math.max(...g), X = (i) => (i / (n - 1) * 1000).toFixed(1), Y = (i) => (6 + (1 - (g[i] - lo) / (hi - lo || 1)) * 74).toFixed(1);
+  // Strategies with no edge leave from the same point, the balance on the last day of tuning.
+  const from = cut - 1, runs = field && cut ? field.paths.map((p) => p.map((x) => x * g[from])) : [], all = [...g, ...runs.flat()];
+  const lo = all.reduce((a, x) => Math.min(a, x), Infinity), hi = all.reduce((a, x) => Math.max(a, x), -Infinity), X = (i) => (i / (n - 1) * 1000).toFixed(1), V = (x) => (6 + (1 - (x - lo) / (hi - lo || 1)) * 74).toFixed(1), Y = (i) => V(g[i]);
+  const rivals = runs.length ? `<path class="rival" d="${runs.map((p) => p.map((x, k) => `${k ? 'L' : 'M'}${X(from + field.at[k])} ${V(x)}`).join('')).join('')}"/>` : '';
   const path = (ks) => ks.map((i, k) => `${k ? 'L' : 'M'}${X(i)} ${Y(i)}`).join(''), under = (ks) => `${path(ks)}L${X(ks.at(-1))} 100L${X(ks[0])} 100Z`;
   const before = pick.filter((i) => i <= cut), after = pick.filter((i) => i >= cut), at = cut / (n - 1) * 100;
-  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/><path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
+  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/>${rivals}<path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
 }
-function drawGrowth(out, dates, r, b, holdout, declared) {
-  if (ONE) out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout, declared));
+function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
+  if (ONE) {
+    const cut = tries && holdout ? dates.findIndex((x) => x >= holdout) : -1, bench = b?.length === r.length ? b.slice(cut) : null, field = cut >= 0 ? race(r.slice(cut), bench, tries) : null;
+    out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout, declared, field));
+    if (field) { const s = raceSays(field, tries, !!bench); out.querySelector('.verdict > div')?.insertAdjacentHTML('beforeend', `<p class="race"><b>${s.result}</b> ${s.what} <span class="sim-stamp">SIMULATED</span></p>`); }
+  }
   const inner = () => out.clientWidth - 34; // the figure's padding and border
   let w = inner();
   out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w, declared)); wireGrowth(out, dates, r, b);
@@ -565,7 +573,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
     out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
-    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared); }
+    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
     const notes = [...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
