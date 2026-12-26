@@ -56,7 +56,7 @@ def test_missing_returns_are_flagged_not_dropped_in_silence():
     r = pd.Series(0.0001 + 0.01 * np.random.default_rng(9).standard_normal(len(idx)), index=idx)
     hidden = r.copy(); hidden[r.iloc[1:-1].nsmallest(60).index] = np.nan
     rep = verify(hidden)
-    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
+    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 dates")
     few = r.copy(); few.iloc[100:103] = np.nan
     assert [f["level"] for f in verify(few)["flags"] if f["id"] == "blanks"] == ["warning"]
     late = r.copy(); late.iloc[:200] = np.nan
@@ -69,7 +69,7 @@ def test_blank_benchmark_dates_are_not_read_as_flat():
     r = pd.Series(0.0004 + 0.01 * np.random.default_rng(11).standard_normal(len(idx)), index=idx)
     holes = bench.copy(); holes.iloc[100:160] = np.nan
     rep = verify(r, benchmark=holes)
-    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
+    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 dates")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -170,3 +170,25 @@ def test_a_repeated_hour_is_named(tmp_path):
     f = tmp_path / "h.csv"; f.write_text("\n".join(["time,strategy"] + rows)); assert len(read(f)[1]) == 4
     f.write_text("\n".join(["time,strategy"] + rows[:50] + rows[49:]))
     with pytest.raises(ValueError, match="2024-01-04 01:00 has more than one row"): read(f)
+
+
+def test_returns_that_never_change_are_refused():
+    d = pd.bdate_range("2018-01-01", periods=700)
+    for c in (0.0, 0.0004, 0.0833, -0.01):
+        assert verify(pd.Series(c, index=d))["reasons"] == ["Returns never change; nothing to test."]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_a_blank_beside_a_balance_counts_once_as_on_the_page(tmp_path):
+    from compass_verify.__main__ import read
+    rng = np.random.default_rng(4); d = pd.bdate_range("2018-01-01", periods=700).strftime("%Y-%m-%d")
+    eq = 10000 * np.cumprod(1 + rng.normal(0.0005, 0.01, 700)); b = rng.normal(0.0003, 0.01, 700); gone = {50, 200, 201, 400, 555, 610, 640, 660, 680, 690}
+    f = tmp_path / "a.csv"; f.write_text("date,equity,QQQ\n" + "\n".join(f"{x},{'' if i in gone else f'{eq[i]:.2f}'},{b[i]:.6f}" for i, x in enumerate(d)))
+    name, s, bench, variants, balances = read(str(f))
+    py = verify(s, benchmark=bench, variants=variants, name=name, balances=balances)
+    root = pathlib.Path(__file__).resolve().parents[3]
+    js = json.loads(subprocess.run(["node", "--input-type=module", "-e", "import{readFileSync}from'node:fs';import{verify}from'./verify.js';console.log(JSON.stringify(verify({csv:readFileSync(process.argv[1],'utf8')})))", str(f)],
+                                   cwd=root, capture_output=True, text=True, check=True).stdout)
+    assert py["reasons"] == js["reasons"] and py["reasons"][0].startswith("10 dates have no figure")
+    assert py["score"]["score"] == js["score"]["score"]
+    assert abs(py["stats"]["dsr"] - js["stats"]["dsr"]) < 1e-3

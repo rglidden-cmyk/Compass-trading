@@ -408,7 +408,7 @@ def skill_score(dsr, oos_sharpe, robust_share, pbo_value, have_years, min_years,
 
 
 def _blank_text(n: int) -> str:
-    return f"{n} date(s) have no return and were left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest."
+    return f"{n} date{' has' if n == 1 else 's have'} no figure for the strategy or its benchmark and {'was' if n == 1 else 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest."
 
 
 def _to_series(returns, dates=None) -> pd.Series:
@@ -489,7 +489,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     if per is None: return _failure([_spacing_text(s.index.normalize())])
     freq, ppy, min_rows = per
     if n < min_rows: return _failure([f"Only {n} {freq} returns; need at least {min_rows}."])
-    if not r.std() > 0: return _failure(["Returns never change; nothing to test."])
+    if not r.std() > 1e-9 * abs(r.mean()): return _failure(["Returns never change; nothing to test."])
     trials = max(1, int(trials or 1), 1 + (len(columns) if columns else 0))
     if holdout_start:
         h = pd.Timestamp(holdout_start)

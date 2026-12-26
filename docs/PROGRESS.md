@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (page and Python client compared)
+
+- Ran 160 random files through both. After two fixes they agree, except that the client raises an error for a benchmark-only file where the
+  page returns a data problem (same words). The constant-returns check allows for rounding (`1e-9` of the average).
+
 ## 2026-12-26 (dates that can't be checked)
 
 - `spacingText()` in `validate.js`, the same words in the Python client. Quarterly and yearly returns are still refused: too few rows to judge.

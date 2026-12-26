@@ -194,10 +194,11 @@ def read(path):
         if again: print(f"Not used (the same returns in another unit): {', '.join(map(str, again))}", file=sys.stderr)
     need = [others[0]] + ([bench] if bench is not None else [])
     balances = all(kinds[c] == "equity" for c in need)
-    if balances: df = df.dropna(subset=need) # the change carries over to the next figure
+    full = df[need].notna().all(axis=1); dates = df.index; df = df[full] # a balance carries its change over to the next figure it has
     for c in cols:
         if kinds[c] == "percent": df[c] = df[c] / 100
-        elif kinds[c] == "equity": df[c] = df[c].ffill() / df[c].ffill().shift() - 1 if c not in need else df[c] / df[c].shift() - 1
+        elif kinds[c] == "equity": df[c] = df[c].ffill() / df[c].ffill().shift() - 1
+    if not balances: df = df[~df.index.duplicated()].reindex(dates) if df.index.is_unique and dates.is_unique else df # dates left out are counted
     if "equity" in kinds.values(): df = df.iloc[1:]
     if _has_hours(df.index):
         print(f"The file has several rows a day, so its {len(df):,} rows were combined into daily returns.", file=sys.stderr)

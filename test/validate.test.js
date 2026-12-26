@@ -462,6 +462,12 @@ test('dates that are not daily, weekly or monthly say what is wrong and what to 
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => spacingText(c[0])));
 });
 
+test('returns that never change are refused whatever the figure, not given an enormous Sharpe', () => {
+  const d = Array.from({ length: 700 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + i)).toISOString().slice(0, 10));
+  for (const c of [0, 0.0004, 0.0001, 0.0833, -0.01]) assert.deepEqual(checkSeries(d, d.map(() => c)).errors, ['Returns never change; nothing to test.'], String(c));
+  assert.deepEqual(checkSeries(d, d.map((_, i) => 0.0004 + (i % 2) * 1e-6)).errors, []); // very steady is not the same as constant
+});
+
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {
   const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const d = weekdays(500), r = series(500, 11, 0.0006, 0.008), m = series(500, 12, 0.0003, 0.01), grow = (x) => { let v = 1; return x.map((y) => (v *= 1 + y)); }, close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };

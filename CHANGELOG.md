@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Returns that never change, and blanks in the Python client
+
+- **Fixed:** a file with the same return in every row (0.0004, 0.0004, …) got a Sharpe in the quadrillions and advice about look-ahead, or
+  "unproven" when it was a loss. It now says the returns never change, as it already did for zeros.
+- **Fixed:** the Python client lost two returns for each blank in a balance column beside a benchmark, so its figures differed from the page.
+  It also now uses the page's words for dates with no figure.
+
 ### Files with other dates say what to bring instead
 
 - **Changed:** quarterly, yearly and irregular files all got "the median gap between dates is neither". The report now says how far apart the
