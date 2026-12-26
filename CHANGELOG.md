@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Crypto records get a full year
+
+- **Fixed:** records that run seven days a week were scaled as if a year had 252 days, like a stock market. Their Sharpe and yearly
+  return came out too low, and one real year counted as almost a year and a half of evidence. A year is 365 days there now, and
+  the key numbers say so. Weekday records are read as before.
+- **Fixed:** missing days were not looked for in such records, so deleted losing days went unnoticed. Every missing day now counts.
+- **Fixed:** in a list of crypto trades, weekends without a trade count as flat days, as weekdays already did.
+
 ### The right column is judged
 
 - **Fixed:** in a file such as `date,close,returns` or `date,drawdown,returns`, Compass judged the first column: the asset's price

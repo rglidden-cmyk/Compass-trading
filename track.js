@@ -50,7 +50,9 @@ export function tradesToLive(record, list, balance = record.balance) {
   const start = record.rows.length || record.registeredAt < last ? last : record.registeredAt;
   const fresh = list.filter((t) => t.d > last), first = fresh.reduce((m, t) => (!m || t.d < m ? t.d : m), '');
   if (!first) return { rows: [], from: balance, to: balance, old: list.length, quiet: 0 };
-  const open = nextWeekday(last), x = dailyReturns(open < first ? [{ d: open, pnl: 0 }, ...fresh] : fresh, balance);
+  const seven = record.periodsPerYear === 365; // the backtest ran seven days a week, so quiet weekends count as well
+  const open = seven ? new Date(Date.parse(last) + 864e5).toISOString().slice(0, 10) : nextWeekday(last);
+  const x = dailyReturns(open < first ? [{ d: open, pnl: 0 }, ...fresh] : fresh, balance, 0, seven);
   if (x.wiped) return { wiped: x.wiped };
   const rows = x.days.map((date, i) => ({ date, r: x.r[i] })).filter((r) => r.date > start), seen = fresh.filter((t) => t.d > start);
   const day1 = seen.reduce((m, t) => (!m || t.d < m ? t.d : m), '');

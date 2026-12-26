@@ -39,6 +39,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
        the worst period reaches under 1.5 times as far below the middle period as the 1-in-20 bad one, while the best
        gain reaches further on its side (needs 400 active periods; a stop-loss that fills at one exact level is not
        counted).
+   - A record that runs seven days a week (Saturdays and Sundays are each more than 10% of its rows, as in crypto) is
+     annualised with 365 days. It has no holidays, so every absent day counts, as for weekly data.
    - Weeks that run Sunday to Thursday, and balance columns, are not checked.
 4. **Skill score** (0–100):
    `40·DSR + 20·clip(OOS Sharpe/1, 0, 1) + 15·(share of complete years beating the benchmark; 7.5 if under 3)

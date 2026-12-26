@@ -4,6 +4,13 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (seven-day records)
+
+- **What counts as seven days a week?** `everyDay()` in `trades.js`: Saturdays and Sundays are each over 10% of the days. A Sunday
+  open alone (forex) stays at 252. `periodicity()` gives 365, and the Python client follows; the parity test has such records.
+- **Absent days:** no holidays there, so the weekly rule applies (over 1% missing is a data problem).
+- **Records already tracked** keep the days a year they were registered with.
+
 ## 2026-12-26 (00:16 hourly run): the right column
 
 - **Why was a price judged as a strategy?** The first number column was always the strategy. `helperColumns()` in `validate.js`

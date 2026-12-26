@@ -57,6 +57,7 @@ with sync_playwright() as p:
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
         assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
         high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2460 if w < 500 else 1760), f"the closed report is {high}px long at {w}"
+        assert "Days counted as a year" in g.text_content("#result1"), "trades that close on weekends too: a year is 365 days"
         g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
         for want in ("Each trade kept", "erase the whole profit", "Losing streaks", "does not change the score"): assert want in t, f"{want}: {t}"
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"

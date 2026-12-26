@@ -419,3 +419,23 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   // No statistics terms without an explanation.
   for (const key of ['promising', 'verified', 'unproven', 'overfit', 'under']) assert.doesNotMatch(whyText({ ...base, key, trials: 40, dsr: 0.2, pbo: 0.6, decay: true, isSharpe: 2, oosSharpe: 0.1 }).join(' '), /deflated|out.of.sample|holdout|in.sample|interval/i, key);
 });
+
+test('a record that runs seven days a week has 365 days a year, and its missing days are seen', async () => {
+  const { dailyReturns, everyDay } = await import('../trades.js'), { tradesToLive } = await import('../track.js');
+  const all = Array.from({ length: 800 }, (_, i) => new Date(Date.UTC(2021, 0, 1) + i * 864e5).toISOString().slice(0, 10)), g = g0(5), r = all.map(() => 0.001 + 0.02 * g());
+  const full = verify({ dates: all, returns: r }), m = full.evidence.meta;
+  assert.equal(m.periodsPerYear, 365); assert.equal(m.frequency, 'daily'); assert.equal(rowFlag(full), undefined); assert.ok(full.stats.challenge, 'the challenge replay still runs');
+  const mean = r.reduce((a, x) => a + x, 0) / 800, sd = Math.sqrt(r.reduce((a, x) => a + (x - mean) ** 2, 0) / 799);
+  assert.ok(Math.abs(full.stats.reportedSharpe - (mean / sd) * Math.sqrt(365)) < 0.01);
+  assert.equal(rowFlag(verify(without(all, r, 0.03))), 'critical', 'deleted worst days');
+  assert.equal(rowFlag(verify(without(all, r, 0.004))), 'warning');
+  // A Sunday open, or a stray weekend row, is still a market with 252 days.
+  const day = (d) => new Date(d).getUTCDay();
+  assert.equal(everyDay(all.filter((d) => day(d) !== 6)), false); assert.equal(everyDay(all.filter((d, i) => day(d) % 6 || i < 20)), false);
+  // Trades: quiet weekends count as flat days only where trades also close on weekends, and the live record goes on that way.
+  const pnl = (ds) => ds.map((d) => ({ d, pnl: 1 })), some = all.filter((_, i) => i % 3 === 0);
+  assert.equal(dailyReturns(pnl(some), 1000).days.length, Date.parse(some.at(-1)) / 864e5 - Date.parse(some[0]) / 864e5 + 1);
+  assert.ok(dailyReturns(pnl(some.filter((d) => day(d) % 6)), 1000).days.every((d) => day(d) % 6));
+  const rec = (periodsPerYear) => ({ rows: [], lastDate: '2024-01-05', registeredAt: '2024-01-05', balance: 1000, periodsPerYear }); // a Friday
+  assert.deepEqual([365, 252].map((p) => tradesToLive(rec(p), [{ d: '2024-01-09', pnl: 5 }]).rows.length), [4, 2]);
+});

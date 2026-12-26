@@ -6,7 +6,7 @@
 import { riskReport, PERIODS, mean } from './risk.js';
 import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck, spaTest, minTrackRecord } from './stats.js';
 import { normInv } from './stats.js';
-import { dailyReturns } from './trades.js';
+import { dailyReturns, everyDay } from './trades.js';
 
 export const MAX_ROWS = 20000;
 const BENCH_RE = /^(bench(mark)?|spy|market|index|bm)\b/i;
@@ -244,12 +244,12 @@ export function parseReturnsCsv(text, opt = {}) {
   };
 }
 
-/** Rows per year from the median gap between dates: daily 252, weekly 52, monthly 12; null if irregular. */
+/** Rows per year from the median gap between dates: daily 252 (365 when weekends are in it), weekly 52, monthly 12; null if irregular. */
 export function periodicity(dates) {
   if (dates.length < 2) return null;
   const gaps = dates.slice(1).map((d, i) => (Date.parse(d) - Date.parse(dates[i])) / 86400000).sort((a, b) => a - b);
   const g = gaps[gaps.length >> 1];
-  if (g <= 1.6) return { name: 'daily', ppy: 252 };
+  if (g <= 1.6) return { name: 'daily', ppy: everyDay(dates) ? 365 : 252 };
   if (g >= 5 && g <= 9) return { name: 'weekly', ppy: 52 };
   if (g >= 25 && g <= 35) return { name: 'monthly', ppy: 12 };
   return null;
@@ -279,6 +279,7 @@ export function checkSeries(dates, r, bench) {
     if (!(s > 0)) errors.push('Returns never change; nothing to test.');
     if (r.some((x) => Math.abs(x) > (per.name === 'daily' ? 0.5 : 1))) warnings.push(`Some ${per.name} returns are above ${per.name === 'daily' ? 50 : 100}%. If your column is in percent, name it with "%" or "pct".`);
     if (r.length < per.ppy) warnings.push('Less than a year of data: every statistic here is very uncertain.');
+    if (per.ppy === 365) warnings.push('This record includes weekends, so a year is 365 days here, not 252.');
     if (per.name !== 'daily') warnings.push(`${per.name[0].toUpperCase() + per.name.slice(1)} returns: annualised with ${per.ppy} periods a year; tail-risk figures are per ${per.name.replace('ly', '')}.`);
     const zeros = r.filter((x) => x === 0).length / r.length;
     if (zeros > 0.5) warnings.push(`${Math.round(zeros * 100)}% of days have a return of exactly zero (mostly in cash?). Statistics use every day, including flat ones.`);
