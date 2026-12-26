@@ -51,7 +51,8 @@ How the figures are read:
      clearly bad variants);
    - calendar-year robustness and minimum backtest length.
 2. **PBO** (`stats.js pbo`), when variant columns exist: combinatorially symmetric cross-validation over 16 blocks
-   (1,000 sampled splits, seeded).
+   (1,000 sampled splits, seeded). The same trades at another size are one candidate, since their Sharpe is always equal; when there is
+   nothing else to compare, this test is left out.
 3. **Data and look-ahead flags** (`dataFlags`):
    - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
      active periods are gains (in monthly data only if the share is also over 90%, or more than 5 points above what

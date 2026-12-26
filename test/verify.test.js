@@ -105,6 +105,19 @@ test('public summary and badge carry no return series and escape text', () => {
   assert.match(badgeSvg(null), /not verified/);
 });
 
+test('pbo: the same trades at another size are one candidate, not a rival that ties', () => {
+  const r = lcg(3), T = 1600, a = Array.from({ length: T }, () => 0.0004 + 0.01 * gauss(r)), b = Array.from({ length: T }, () => 0.01 * gauss(r)), c = Array.from({ length: T }, () => 0.01 * gauss(r));
+  const of = (...cols) => pbo(a.map((_, t) => cols.map((f) => +f(t).toFixed(6)))), x = (v, k = 1) => (t) => v[t] * k;
+  // Two equal columns used to give 100%, and 1x beside 2x whatever the rounding decided.
+  for (const only of [[x(a), x(a)], [x(a), x(a, 2)], [x(a, 0.5), x(a), x(a, 3)]]) assert.equal(of(...only), null);
+  assert.deepEqual([of(x(a), x(a, 2), x(b), x(c)).pbo, of(x(a), x(a, 2), x(b), x(c)).variants], [of(x(a), x(b), x(c)).pbo, 3]);
+  // Real versions stay apart: one that costs more, one that sits out a few days, one that takes the other side.
+  assert.equal(of(x(a), (t) => a[t] - 0.0001).variants, 2); assert.equal(of(x(a), (t) => (t % 100 ? a[t] : 0)).variants, 2); assert.equal(of(x(a), x(a, -1)).variants, 2);
+  // In a report: not "overfit" for trying two sizes, while both still count as tries.
+  const d = dates(T), v = (h, k) => verify({ csv: [`date,${h}`, ...d.map((y, t) => [y, a[t].toFixed(6), ...k.map((m) => (a[t] * m).toFixed(6))].join(','))].join('\n') });
+  const two = v('1x,2x', [2]); assert.equal(two.stats.pbo, null); assert.equal(two.verdict.key, v('1x', []).verdict.key);
+});
+
 test('pbo: noise is high, a dominant edge is near zero, deterministic', () => {
   const r = lcg(3); const noise = Array.from({ length: 1600 }, () => Array.from({ length: 12 }, () => 0.01 * gauss(r)));
   const a = pbo(noise), b = pbo(noise);

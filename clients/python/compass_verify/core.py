@@ -120,10 +120,21 @@ def _max_dd(x: np.ndarray) -> float:
     return float(np.max(1 - eq / np.maximum(peak, 1.0))) if len(eq) else 0.0
 
 
+def _candidates(M: np.ndarray) -> list[int]:
+    """The columns that are different candidates, not the same trades at another size (candidates in stats.js)."""
+    size = np.sqrt((M ** 2).sum(0)); U = M / np.where(size > 0, size, 1); kept: list[int] = []
+    for j in range(M.shape[1]):
+        if not any(((U[:, i] - U[:, j]) ** 2).sum() <= 2e-5 for i in kept): kept.append(j)
+    return kept
+
+
 def pbo(M: np.ndarray, S: int = 16, max_combos: int = 1000, seed: int = 7) -> float | None:
     """Probability of Backtest Overfitting (CSCV). M: T x N returns (rows = periods, columns = variants)."""
     M = np.asarray(M, float); T, N = M.shape
     if N < 2 or T < S * 5: return None
+    kept = _candidates(M)
+    if len(kept) < 2: return None # one strategy at several sizes: nothing was picked
+    M = M[:, kept]; N = len(kept)
     S -= S % 2
     size = T // S
     blocks = [M[b*size:(T if b == S-1 else (b+1)*size)] for b in range(S)]

@@ -4,10 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (versions that differ in size)
+
+- `candidates()` in `stats.js`, the same in the Python client: columns that match within 0.5% once scaled are one candidate in the overfitting test.
+  With nothing else to compare, the test is left out. The luck check still counts every column as a try.
+
 ## 2026-12-26 (returns written twice)
 
 - `repeats()` in `validate.js` compares the figures, not the names, and works on the page and in the Python client. Two equal columns in the same unit stay
-  two versions. **Seen, not fixed:** versions that differ only in size (1x and 2x) have the same Sharpe, so the overfitting test ranks them by chance.
+  two versions.
 
 ## 2026-12-26 (the method page)
 

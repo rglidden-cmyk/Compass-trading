@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Trying other position sizes is not overfitting
+
+- **Fixed:** the same strategy at two sizes, such as 1x and 2x, always has the same Sharpe, and the overfitting test read the tie as a bad pick. Two
+  equal versions got a 100% chance of overfitting. Sizes of one strategy now stand as one candidate in that test. **Check such a file again.**
+
 ### The same returns written twice are one version
 
 - **Fixed:** returns in both decimals and percent (`return, return_pct`), or both simple and log, counted as two versions tried, which could end in
