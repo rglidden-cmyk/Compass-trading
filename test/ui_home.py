@@ -402,6 +402,8 @@ with sync_playwright() as p:
     spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
     g.mouse.move(*spot); g.mouse.down(); g.mouse.move(spot[0] - 200, spot[1], steps=5)
     assert float(g.get_attribute(".fan canvas", "data-spin") or 0) < -0.3 and g.evaluate("document.documentElement.classList.contains('turning')"), "the sea turns when it is dragged"
+    g.mouse.move(spot[0] - 700, spot[1]); g.wait_for_timeout(2500); right = g.evaluate("(() => { const c = document.createElement('canvas'), f = document.querySelector('.fan canvas'); c.width = 200; c.height = 100; const x = c.getContext('2d'); x.drawImage(f, 0, 0, 200, 100); const d = x.getImageData(199, 0, 1, 100).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 90) n++; return n; })()")
+    assert right < 5, f"turned all the way, the sea still ends inside the picture: {right}"
     g.mouse.up(); assert not g.evaluate("document.documentElement.classList.contains('turning')")
     # The example cards lean towards the pointer, and stand straight again after it.
     card = g.locator(".ex").first; card.hover(position={"x": 8, "y": 8}); assert card.evaluate("(c) => parseFloat(c.style.getPropertyValue('--ry')) < -3")

@@ -61,14 +61,14 @@ export function mountFan(el, say) {
       px[k] = ox + X * D * size; py[k] = oy - Y * D * size;
     }
     // The whole surface always fits: made smaller when it is too tall or the winner's tip would leave, then moved into place.
-    const tip = TRIES * N - 1; let lo = Infinity, hi = -Infinity;
-    for (let k = 0; k < py.length; k++) { if (py[k] < lo) lo = py[k]; if (py[k] > hi) hi = py[k]; }
+    const tip = TRIES * N - 1; let lo = Infinity, hi = -Infinity, far = px[tip]; // turned far round, another corner reaches further right than the tip
+    for (let k = 0; k < py.length; k++) { if (py[k] < lo) lo = py[k]; if (py[k] > hi) hi = py[k]; if (px[k] > far) far = px[k]; }
     const foot = h > 400 ? 46 : 12, top = Math.max(33, Math.min(64, w * 0.09) * 0.85); // room for the lantern's glow
-    const fit = Math.min(1, (w - 34 - ox) / Math.max(1, px[tip] - ox), (h - foot - top) / (hi - lo)), up = Math.min(0, h - foot - (oy + (hi - oy) * fit)), down = Math.max(0, top - (oy + (lo - oy) * fit + up));
+    const fit = Math.min(1, (w - 34 - ox) / Math.max(1, far - ox), (h - foot - top) / (hi - lo)), up = Math.min(0, h - foot - (oy + (hi - oy) * fit)), down = Math.max(0, top - (oy + (lo - oy) * fit + up));
     for (let k = 0; k < px.length; k++) { px[k] = ox + (px[k] - ox) * fit; py[k] = oy + (py[k] - oy) * fit + up + down; }
     let ax = fit, bx = ox - ox * fit;
     if (h > 400 || w > h * 1.5) { // the picture is wide and low: spread the water from edge to edge, or from behind the words
-      const left = Math.min(...px), right = px[tip], k0 = Math.min(2, (w - 30 - (h > 400 ? w * 0.5 - 50 : 0)) / (right - left));
+      const left = Math.min(...px), right = Math.max(...px), k0 = Math.min(2, (w - 30 - (h > 400 ? w * 0.5 - 50 : 0)) / (right - left));
       for (let k = 0; k < px.length; k++) px[k] = w - 30 + (px[k] - right) * k0;
       ax *= k0; bx = w - 30 + (bx - right) * k0;
     }
