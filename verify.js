@@ -28,6 +28,17 @@ const DECAY_ALONE = 'A real edge can do this too. In our simulations, up to abou
 /** The sentence under "Likely overfit" names what was found. "Many tries" is only said of someone who had them. */
 const overfitBlurb = (trials, luck) => (!luck ? 'It did well at first, then the edge mostly faded. Rules fitted to the past often do this.' : trials < 10 ? 'This looks like a lucky pick, not a real edge.' : VERDICTS.overfit.blurb);
 
+/**
+ * The score adds up clues; the verdict goes by what happened after tuning stopped. A high score beside a verdict that is
+ * not good reads as a contradiction, so the answer says which of the two counts.
+ */
+const HIGH = 60;
+export function overScore(key, score, blurb) {
+  if (!(score >= HIGH)) return blurb;
+  if (key === 'unproven') return `Not enough evidence either way, even with a score of ${score}.`;
+  return key === 'under' || key === 'overfit' ? `${blurb.replace(' Rules fitted to the past often do this.', '')} That outweighs the score.` : blurb;
+}
+
 /** Default pass thresholds a firm can override (batch screening). */
 export const DEFAULT_THRESHOLDS = { minYears: 2, minScore: 60, minDsr: 0.8, maxDrawdown: 0.35, maxPbo: 0.4 };
 
@@ -501,9 +512,12 @@ export function verify(input, meta = {}) {
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
+  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
+  verdict.blurb = overScore(key, score.score, verdict.blurb);
+
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],
-    verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
+    verdict, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
     stats: {

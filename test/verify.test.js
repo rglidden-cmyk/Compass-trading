@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSteps, whyText, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
+import { overScore, nextSteps, whyText, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
+import { sampleCsv } from '../ui/verify-samples.js';
 import { pbo, normInv } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
@@ -449,4 +450,14 @@ test('a record that runs seven days a week has 365 days a year, and its missing 
   assert.ok(dailyReturns(pnl(some.filter((d) => day(d) % 6)), 1000).days.every((d) => day(d) % 6));
   const rec = (periodsPerYear) => ({ rows: [], lastDate: '2024-01-05', registeredAt: '2024-01-05', balance: 1000, periodsPerYear }); // a Friday
   assert.deepEqual([365, 252].map((p) => tradesToLive(rec(p), [{ d: '2024-01-09', pnl: 5 }]).rows.length), [4, 2]);
+});
+
+test('a high score beside a poor verdict says which of the two counts', () => {
+  const s = sampleCsv('martingale'), rep = verify({ csv: s.csv }, s.meta);
+  assert.equal(rep.verdict.key, 'under'); assert.ok(rep.score.score >= 60);
+  assert.equal(rep.verdict.blurb, 'After tuning stopped, it did worse than the benchmark. That outweighs the score.');
+  const good = sampleCsv('honest'), bad = sampleCsv('overfit');
+  for (const x of [verify({ csv: good.csv }, good.meta), verify({ csv: bad.csv }, bad.meta)]) assert.doesNotMatch(x.verdict.blurb, /score/, 'no contradiction, nothing to explain');
+  assert.match(overScore('unproven', 92, 'x'), /even with a score of 92/);
+  for (const [k, n] of [['verified', 92], ['promising', 92], ['data', 60], ['under', 59], ['unproven', 0]]) assert.equal(overScore(k, n, 'x'), 'x');
 });

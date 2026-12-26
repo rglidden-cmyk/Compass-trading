@@ -55,6 +55,10 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    5. **Promising:** the evidence report rates it promising or robust.
    6. **Unproven:** everything else.
 
+   The verdict has the last word. Only 15 of the score's points look at the benchmark (year by year), while 60
+   look at the unseen returns alone, so it can be high beside a poor verdict: of 400 seeded records with one version each, 153 of 203 "Unproven" and 20 of 31
+   "Underperforming" scored 60 or more. From 60 up, the answer says that the verdict outweighs the score.
+
 ## Determinism and records
 - **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10) and the claims. The same
   inputs always give the same id and report.

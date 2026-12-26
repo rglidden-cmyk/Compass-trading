@@ -19,6 +19,10 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### When the score and the verdict disagree
+
+- A strategy could be called "Underperforming" next to a score of 80, with no word on which to believe. The answer now says it: "That outweighs the score." An "Unproven" record with a high score says so too. No score or verdict changed.
+
 ### See your record race luck
 
 - The chart on the answer now shows strategies with no edge, as faint lines leaving from the day tuning stopped. They move as much as yours did: 40 of them, or one for each version you tried, up to 200.
