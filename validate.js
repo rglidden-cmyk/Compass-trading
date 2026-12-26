@@ -172,6 +172,18 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: h[pi], closeColumn: h[ci], costColumns: costs.map((i) => h[i]), costNote: [costNote, emptyNote].filter(Boolean).join(' ') };
 }
 
+/**
+ * True for a list of orders: what was bought and sold, with no profit or return. Its numbers are share counts and prices, and
+ * judging "Quantity" as if it were returns gives a confident answer about nothing.
+ */
+export function isOrderList(names) {
+  const h = names.map((n) => String(n).trim().replace(/^"|"$/g, '')), has = (re) => h.some((x) => re.test(x));
+  return has(/^((filled?|order)\s*)?(quantity|qty)$|^shares$/i) && has(/price$/i) && has(/^((order\s*)?(type|status|side|action)|direction)$/i)
+    && !has(PROFIT_RE) && !has(/\b(rets?|returns?|strategy|equity|balance|nav|pnl|profit)\b|p\s*[&/]\s*l|%/i);
+}
+export const ORDERS = { what: 'This is a list of orders. It shows what was bought and sold, but not what was made or lost.',
+  how: 'Export the closed trades, or the account’s daily value, instead. In QuantConnect that is “Download Results” on the Overview tab, or “Download Trades” on the Trades tab.' };
+
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
@@ -184,6 +196,7 @@ export function parseReturnsCsv(text, opt = {}) {
   const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
+  if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
   let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);

@@ -36,8 +36,8 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.txt', '.json', '.xml']);
-/** The only JSON files served: Compass's own published research records (shown on the page). */
-const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json', 'research/zoo.json', 'research/universe.json', 'research/universe-crosscheck.json', 'research/shortcuts.json', 'research/challengers.json', 'research/quantum.json']);
+/** The only JSON files served: Compass's own published research records (shown on the page) and the QuantConnect example. */
+const PUBLIC_JSON = new Set(['research/holdouts.json', 'research/paper.json', 'research/zoo.json', 'research/universe.json', 'research/universe-crosscheck.json', 'research/shortcuts.json', 'research/challengers.json', 'research/quantum.json', 'examples/quantconnect-results.json']);
 
 /**
  * Only these public files are ever served: known asset types, no dot-paths (.env, .git), and nothing from

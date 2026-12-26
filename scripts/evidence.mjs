@@ -7,9 +7,11 @@
 // returns.csv: a date column, then your strategy's daily returns (decimals, a "%" column, or an equity curve),
 // optionally a "benchmark" column (e.g. SPY daily returns) and any other variants you tried.
 // A trade log (a close date and a profit in money for each trade) also works; --account is the balance it started with.
+// A QuantConnect result (the JSON file from "Download Results") works as it is.
 // From pandas:  df[['strategy', 'benchmark']].to_csv('returns.csv', index_label='date')
 // Exit code: 0 report printed, 1 bad input, 2 usage.
 import { readFile } from 'node:fs/promises';
+import { leanResult } from '../lean.js';
 import { parseReturnsCsv, evidenceReport, formatReport } from '../validate.js';
 
 const args = process.argv.slice(2);
@@ -26,7 +28,12 @@ if (!file || args.includes('--help') || args.includes('-h')) {
 try {
   const account = flag('account') === undefined ? undefined : Number(flag('account'));
   if (account !== undefined && !(Number.isFinite(account) && account > 0)) throw new Error('--account needs a balance above zero, such as 25000.');
-  const parsed = parseReturnsCsv(await readFile(file, 'utf8'), { accountSize: account });
+  let text = await readFile(file, 'utf8');
+  if (/^\s*\{/.test(text)) {
+    const q = leanResult(text); if (q.error) throw new Error(`${q.error.what} ${q.error.how}`);
+    text = q.csv; console.error(`${q.notes.join(' ')}\n`);
+  }
+  const parsed = parseReturnsCsv(text, { accountSize: account });
   const rep = evidenceReport(parsed, { trials: flag('trials'), holdoutStart: flag('holdout') });
   if (args.includes('--json')) {
     const { curve, ...rest } = rep; // curves are large; leave them out of the JSON

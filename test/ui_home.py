@@ -33,7 +33,7 @@ with sync_playwright() as p:
         g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
         assert g.locator("h1").count() == 1 and g.locator("#top nav").count() == 0, "one page, no tabs"
         own = g.evaluate("[...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname)")
-        assert set(own) <= {"/", "/privacy.html", "/terms.html"}, f"no way out to the older pages: {own}"
+        assert set(own) <= {"/", "/quantconnect.html", "/privacy.html", "/terms.html"}, f"no way out to the older pages: {own}"
         assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
         # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
         shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")

@@ -8,6 +8,7 @@ All simulated (made-up) data, for trying the checker. Open the site (`npm start`
 | `2-best-of-40-tries.csv` | Check one strategy, with "Versions tried" set to 40 | **Likely overfit**: the best of 40 no-skill versions; the other 39 are columns, so PBO is computed |
 | `3-peeks-at-the-future.csv` | Check one strategy | **Data problem**: it wins almost every day, a look-ahead sign |
 | `4-thirty-applicants-batch.csv` | Screen many strategies | 30 ranked "applicants": a few real edges, many lucky ones, two broken |
+| `quantconnect-results.json` | Check one strategy, with "Versions tried" set to 30 | **Likely overfit**: the best of 30 no-skill strategies, in the layout of QuantConnect's "Download Results" |
 
 Format: `date,strategy[,benchmark][,other versions...]` with returns as decimals (0.01 = 1%). The batch file
 uses `date,strategy_id,return,benchmark`.

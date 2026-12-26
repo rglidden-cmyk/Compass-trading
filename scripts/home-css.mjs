@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (p) => readFileSync(join(root, p), 'utf8');
-export const HOME_PAGES = ['index.html', 'privacy.html', 'terms.html', 'report.html'];
+export const HOME_PAGES = ['index.html', 'privacy.html', 'terms.html', 'report.html', 'quantconnect.html'];
 
 /** Every word in the pages and in each script they load, followed through static imports. */
 function words() {

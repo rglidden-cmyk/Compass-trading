@@ -5,6 +5,7 @@ import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
+import { leanResult } from '../lean.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
@@ -508,7 +509,7 @@ function shortHtml({ have, need, freq }, csv, dates) {
     <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 }
 // A file that can't be checked ends with what would work and two ways to try again.
-const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, one row per closed trade with a close time and a profit, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
   <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 // A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
@@ -740,7 +741,7 @@ async function screenMany(items, sample = false) {
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
 const BATCH_MAX = 200;
-const bareName = (n) => n.replace(/\.(csv|txt|xlsx|html?|xlsx\.html?)$/i, '');
+const bareName = (n) => n.replace(/\.(csv|txt|json|xlsx|html?|xlsx\.html?)$/i, '');
 let dropped = null; // the files on screen, kept so that a file's columns can be read the other way
 /** `as` says, by file, whether its columns are 'many' strategies or versions of 'one'; without it the names decide. */
 function filesToItems({ files, as }) {
@@ -999,6 +1000,7 @@ async function readText(file) {
   if (enc !== 'utf-8') text = new TextDecoder(enc).decode(b);
   else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = new TextDecoder('windows-1252').decode(b).replace(/^\u00EF\u00BB\u00BF/, ''); } }
   if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fromTables([htmlRows(text)]) || fail('is a web page without a list of closed trades that Compass can read.', 'In MetaTrader, set the language to English and save the report with its table of deals, or export the trades as CSV.');
+  if (/^\s*\{/.test(text)) { const q = leanResult(text); return q.error ? { error: { what: `${name}: ${q.error.what}`, how: q.error.how } } : { text: q.csv, notes: q.notes }; }
   return { text };
 }
 /** Show why a file could not be read, in the same box as any other data problem. */
@@ -1168,7 +1170,17 @@ async function init() {
   renderTracks();
   loadOwnRecord();
 
+  // quantconnect.html links here: its example goes through the same reader as a person's own file.
+  const example = async () => {
+    try {
+      const res = await fetch('/examples/quantconnect-results.json'); if (!res.ok) throw new Error(String(res.status));
+      const q = leanResult(await res.text()), meta = { name: 'QuantConnect example (simulated)', trials: 30 };
+      fillFromSample(meta); await check({ csv: q.csv, notes: q.notes }, { ...meta, challenge: readMetaForm().challenge }, 'sample');
+      $('#result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    } catch { toast('The example could not be loaded. Try again in a moment.'); }
+  };
   const reach = () => {
+    if (one && location.hash === '#quantconnect-example') return example();
     const at = one && document.getElementById(location.hash.slice(1)); if (!at) return;
     (at.matches('details') ? at : at.querySelector('details'))?.setAttribute('open', '');
     at.scrollIntoView({ block: 'start' });

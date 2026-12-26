@@ -11,6 +11,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Absent days:** no holidays there, so the weekly rule applies (over 1% missing is a data problem).
 - **Records already tracked** keep the days a year they were registered with.
 
+## 2026-12-26 (QuantConnect)
+
+- The owner asked how Compass compares with QuantConnect, then to make it better. The aim is to sit after it, not to compete.
+- `lean.js` reads the results JSON. A day's value is stamped at the midnight that ends it, in New York or UTC, so five hours and a
+  second come off first; otherwise every Friday lands on a Saturday. Written from QuantConnect's documentation: **not yet tried on a
+  real download.** The example is made by `test/helpers/lean-result.mjs`.
+- **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
+- **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
+
 ## 2026-12-26 (the best of 108 AI pages, asked for by the owner)
 
 - Looked at all 108 sites under onepagelove.com/tag/ai: pictures, reviews and features. The strongest have few and very large words, one scene, a product that shows itself without reading, tiles of mixed size (17 of 108) and a last button at the foot (29). The most memorable, Pre-stealth, asks visitors to spot the founder in a crowd.
