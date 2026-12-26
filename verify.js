@@ -9,7 +9,7 @@
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
-import { tradeStats } from './trades.js';
+import { everyDay, tradeStats } from './trades.js';
 import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv, normCdf } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
@@ -133,12 +133,14 @@ const sharpe = (x, ppy) => { const s = sd(x); return s > 0 ? (mean(x) / s) * Mat
 /**
  * Rows that are not in the file at all. A deleted losing period hides as much as a blank one, and needs no blank cell.
  * Weekly and monthly data have no holidays, so every absent week or month counts. Daily data has holidays, so only the
- * share of absent Monday-to-Friday days can tell; a week that runs Sunday to Thursday is left alone.
+ * share of absent Monday-to-Friday days can tell; a week that runs Sunday to Thursday is left alone. A record that runs
+ * seven days a week has no holidays either, so there every absent day counts.
  */
 export function missingPeriods(dates, name) {
   const day = dates.map((d) => Date.parse(d) / 864e5);
   let missing = 0;
   if (name === 'daily') {
+    if (everyDay(dates)) { missing = day.at(-1) - day[0] + 1 - day.length; return { missing, share: missing / (missing + day.length) }; }
     const weekday = (t) => (((t + 4) % 7) + 7) % 7; // 0 = Sunday
     if (day.filter((t) => weekday(t) === 0).length > 0.1 * day.length) return null;
     let expected = 0;
@@ -274,14 +276,14 @@ export function dataFlags(dates, r, opts = {}) {
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
   const lost = absent ? absent.missing - (opts.blanks || 0) : 0;
   if (lost > 0) {
-    const share = lost / (dates.length + lost);
-    if (daily && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
+    const share = lost / (dates.length + lost), seven = ppy === 365, unit = daily ? 'day' : per.name.replace('ly', '');
+    if (daily && !seven && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
     // Between 3% and 5% it could still be honest (a stop-loss, on a market whose holidays move), so that only warns.
     else if (daily && absent.unusual > 0.03 && lossFloor(r)) {
       const sure = absent.unusual > 0.05;
       flags.push({ id: 'missing-rows', level: sure ? 'critical' : 'warning', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short${sure ? ' in a way real results rarely do. Losing days may have been removed.' : '. A stop-loss and moving holidays can explain that; so can losing days left out.'} Include every trading day, with 0 for a day with no change.` });
     }
-    else if (!daily) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${per.name.replace('ly', '')}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${per.name.replace('ly', '')}, with 0 when nothing changed.` });
+    else if (!daily || seven) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${unit}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${unit}${seven ? ', weekends too' : ''}, with 0 when nothing changed.` });
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
   const limit = daily ? 0.5 : 1, wild = (opts.benchmark || []).filter((x) => Math.abs(x) > limit).length;
@@ -511,8 +513,8 @@ export function verify(input, meta = {}) {
       costRoom: costRoom(r, ppy, cleanMeta.turnoverPerYear),
       tries: meta.batch ? null : triesRoom(r.slice(r.length - rep.meta.oosReturns)), // the unseen part, like dsr
       drawdowns: meta.batch ? null : drawdownRange(r),
-      challenge: ppy === 252 ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
-      challengeSizes: ppy === 252 && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
+      challenge: rep.meta.frequency === 'daily' ? challengeSim(r, sanitizeChallenge(meta.challenge)) : null,
+      challengeSizes: rep.meta.frequency === 'daily' && !meta.batch ? challengeSizes(r, sanitizeChallenge(meta.challenge)) : null,
       reportedSharpe: sharpe(r, ppy), haircut: haircutSharpe(sharpe(r, ppy), r.length / ppy, cleanMeta.trials),
       realityCheckP: rep.realityCheck?.p ?? null,
       spaP: rep.realityCheck?.spa?.p ?? null,

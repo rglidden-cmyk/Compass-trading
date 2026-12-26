@@ -27,6 +27,7 @@ test('every way of writing points gives back the same dates, returns and benchma
 test('a crypto result keeps its weekends', () => {
   const { json, dates } = leanJson(S, B, { week: 7 }), p = parseReturnsCsv(leanResult(JSON.stringify(json)).csv);
   assert.deepEqual(p.dates, dates); near(p.strategy.r, S);
+  assert.equal(periodicity(dates).ppy, 365, 'and a year of it is 365 days');
 });
 
 test('files that cannot be judged say why, and a chart that stops short is told', () => {

@@ -14,19 +14,26 @@ export function inOrder(rows) {
   return (falling ? [...rows].reverse() : [...rows]).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
 }
 
+/** Does this record run seven days a week (crypto)? Both weekend days have to be common: a Sunday open alone is not enough. */
+export function everyDay(dates) {
+  const on = [0, 0, 0, 0, 0, 0, 0];
+  for (const d of dates) on[new Date(d).getUTCDay()]++;
+  return on[0] > 0.1 * dates.length && on[6] > 0.1 * dates.length;
+}
+
 /**
  * Daily returns from closed trades: each day's profit over the equity it started with. Weekdays with no closed trade
- * count as 0%. `extra` is a further cost taken from every trade. Returns { days, r, wiped } (wiped: the date the
+ * count as 0%, and so do weekends when the trades themselves run seven days a week (`seven`). `extra` is a further cost taken from every trade. Returns { days, r, wiped } (wiped: the date the
  * account reached zero, when it did).
  */
-export function dailyReturns(rows, accountSize, extra = 0) {
+export function dailyReturns(rows, accountSize, extra = 0, seven = everyDay([...new Set(rows.map((t) => t.d))])) {
   const byDay = new Map();
   for (const t of rows) byDay.set(t.d, (byDay.get(t.d) || 0) + t.pnl - extra);
   const dates = [...byDay.keys()].sort(), days = [], r = [];
   let eq = accountSize;
   for (let t = Date.parse(dates[0]); t <= Date.parse(dates.at(-1)); t += DAY) {
     const dt = new Date(t), d = dt.toISOString().slice(0, 10), wd = dt.getUTCDay();
-    if ((wd === 0 || wd === 6) && !byDay.has(d)) continue;
+    if (!seven && (wd === 0 || wd === 6) && !byDay.has(d)) continue;
     const pnl = byDay.get(d) || 0;
     if (eq + pnl <= 0) return { days, r, wiped: d };
     days.push(d); r.push(pnl / eq); eq += pnl;

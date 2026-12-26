@@ -151,11 +151,18 @@ def pbo(M: np.ndarray, S: int = 16, max_combos: int = 1000, seed: int = 7) -> fl
 
 
 # ---------- flags, score, verdict (same rules as verify.js) ----------
+def _every_day(dates: pd.DatetimeIndex) -> bool:
+    """Does this record run seven days a week, as crypto does? (everyDay in trades.js)"""
+    week = [d.weekday() for d in dates]
+    return week.count(5) > 0.1 * len(week) and week.count(6) > 0.1 * len(week)
+
+
 def _missing_periods(dates: pd.DatetimeIndex, name: str) -> int | None:
     """Rows that are not in the file at all (missingPeriods in verify.js)."""
     day = [d.toordinal() for d in dates]
     if name == "daily":
         week = [d.weekday() for d in dates] # 0 = Monday, 6 = Sunday
+        if _every_day(dates): return day[-1] - day[0] + 1 - len(day) # no holidays: every absent day counts
         if week.count(6) > 0.1 * len(day): return None # a week that runs Sunday to Thursday
         expected = sum(1 for t in range(day[0], day[-1] + 1) if (t - 1) % 7 < 5)
         return expected - sum(1 for w in week if w < 5)
@@ -278,7 +285,8 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
     if lost > 0:
         share = lost / (len(dates) + lost)
         unit = "day" if daily else name[:-2]
-        if daily:
+        seven = ppy == 365
+        if daily and not seven:
             if share > 0.1: add("missing-rows", "critical", f"{lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.")
             else:
                 expected = absent + sum(1 for d in dates if d.weekday() < 5)
@@ -288,7 +296,7 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
                     why = " in a way real results rarely do. Losing days may have been removed." if sure else ". A stop-loss and moving holidays can explain that; so can losing days left out."
                     add("missing-rows", "critical" if sure else "warning", f"{lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short{why} Include every trading day, with 0 for a day with no change.")
         else:
-            add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}, with 0 when nothing changed.")
+            add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}{', weekends too' if seven else ''}, with 0 when nothing changed.")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
     if wild: add("benchmark-units", "critical", f"The benchmark moved more than {limit:.0%} in {wild} single period{'' if wild == 1 else 's'}. Either it has errors, or it is in percent where decimals are expected.")
     if blanks: add("blanks", "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", _blank_text(blanks))
@@ -395,7 +403,7 @@ def _periodicity(dates: pd.DatetimeIndex):
     if len(dates) < 2: return None
     gaps = sorted((dates[i] - dates[i - 1]).days for i in range(1, len(dates)))
     g = gaps[len(gaps) // 2]
-    if g <= 1.6: return "daily", 252, 60
+    if g <= 1.6: return "daily", 365 if _every_day(dates) else 252, 60
     if 5 <= g <= 9: return "weekly", 52, 52
     if 25 <= g <= 35: return "monthly", 12, 36
     return None

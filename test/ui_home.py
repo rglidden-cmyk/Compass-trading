@@ -56,6 +56,7 @@ with sync_playwright() as p:
         assert folds == ["trades", "tries", "numbers", "more", "challenge", "checked", "save"], folds
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
         assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
+        assert "Days counted as a year" in g.text_content("#result1"), "trades that close on weekends too: a year is 365 days"
         high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (3020 if w < 360 else 2920 if w < 500 else 2190 if w < 900 else 2040), f"the closed report is {high}px long at {w}"
         # The strategy's own line runs along the foot of the answer, clear of its words, and is not read out twice.
         assert g.evaluate("(() => { const c = document.querySelector('#result1 .verdict > .course'), r = c.getBoundingClientRect(), v = c.parentElement.getBoundingClientRect(); return c.getAttribute('aria-hidden') === 'true' && Math.abs(r.width - v.width) < 2 && Math.abs(r.bottom - v.bottom) < 2 && [...c.parentElement.querySelectorAll('p, .vlabel, .gauge')].every((e) => e.getBoundingClientRect().bottom <= r.top + 1); })()"), f"the answer's line at {w}"

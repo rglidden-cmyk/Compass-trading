@@ -73,7 +73,8 @@ with sync_playwright() as p:
     assert page.evaluate(crossed) == [], f"a year's figure is crossed by the benchmark line or leaves its box: {page.evaluate(crossed)}"
 
     # A file checked after a sample is judged by its own settings, not the sample's; and changing a setting checks it again.
-    csv = "date,ret\n" + "\n".join(f"{2019 + i // 252}-{(i % 252) // 21 + 1:02d}-{(i % 252) % 21 + 1:02d},{0.0006 + 0.008 * ((i * 7919 % 101) / 50 - 1):.5f}" for i in range(900))
+    # Real weekdays: a file with weekends in it is read as a seven-day record, where every absent day counts as missing.
+    csv = "date,ret\n" + "\n".join(f"{datetime.date(2019, 1, 7) + datetime.timedelta(days=i // 5 * 7 + i % 5)},{0.0006 + 0.008 * ((i * 7919 % 101) / 50 - 1):.5f}" for i in range(900))
     page.click(".samples [data-sample=overfit]"); page.wait_for_selector("#result1 .growth", timeout=20000)
     wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('40 versions tried')", 20000)
     assert page.evaluate(crossed) == [], f"a year's figure is crossed by the benchmark line or leaves its box: {page.evaluate(crossed)}"

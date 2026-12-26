@@ -123,6 +123,11 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         r = g.standard_normal(72)
         r = np.where(g.random(72) < [0, 0.6][k % 2], np.abs(r), r + [0.9, 1.2, 0.3, 0.7][k // 2]) * 0.01
         cases.append((pd.Series(r, index=d), pd.Series(0.01 * g.standard_normal(72), index=d), 1))
+    for k in range(4): # seven days a week, with days deleted
+        g = np.random.default_rng(300 + k)
+        d = pd.date_range("2021-01-01", periods=900); r = 0.0008 + 0.02 * g.standard_normal(900)
+        keep = r > np.quantile(r, [0, 0.005, 0.03, 0.2][k])
+        cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.02 * g.standard_normal(900)[keep], index=d[keep]), 1))
     cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
