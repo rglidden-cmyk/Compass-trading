@@ -48,6 +48,9 @@ with sync_playwright() as p:
     page.get_by_text("Stop adjusting it on these dates.").wait_for(timeout=20000)
     steps = page.locator("#result1 .next li").all_inner_texts()
     assert steps[0].startswith("Stop adjusting") and not any("Track it" in s for s in steps), steps
+    # The lucky pick gives its date, so it is not asked for one. The martingale bot gives none, so it is, and the step leads there.
+    assert page.locator("#result1 .next [data-field=mHoldout]").count() == 0, steps
+    page.click(".samples [data-sample=martingale]")
     page.click("#result1 .next [data-field=mHoldout]")
     assert page.evaluate("document.activeElement.id") == "mHoldout", "the step should lead to the date field"
     page.click(".samples [data-sample=honest]")

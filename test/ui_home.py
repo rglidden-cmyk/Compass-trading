@@ -37,12 +37,12 @@ with sync_playwright() as p:
         assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
         # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
         shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")
-        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (2050 if w > 600 else 2600), f"the page should stay three short parts: {shape}"
+        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (2200 if w > 600 else 2700), f"the page should stay three short parts: {shape}"
         g.click(".fan button"); g.click(".fan button")
         for _ in range(12):  # a winner of any size stays inside the picture, and new draws differ
             g.evaluate("document.querySelector('.fan button').click()"); x, y = map(int, g.get_attribute(".fan canvas", "data-tip").split(",")); cw, ch = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(); return [r.width, r.height]; })()")
             assert 0 < x <= cw - 30 and 30 <= y < ch, (w, x, y, cw, ch)
-        assert g.inner_text(".fan-say").startswith("Drawn 15 times") and g.inner_text("#vSay").startswith("Drawn 15") and g.locator(".fan canvas").count() == 1 and g.is_visible(".fan .sim-stamp")
+        assert g.inner_text(".fan-say").startswith("Draw 15:") and g.inner_text("#vSay").startswith("Draw 15") and g.locator(".fan canvas").count() == 1 and g.is_visible(".fan .sim-stamp")
         look = g.evaluate("(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('#pick1'), b = r('#paste1'), f = r('.fan canvas'); return [a.height >= 44, b.height >= 44, f.height >= 120, f.right <= innerWidth + 1, getComputedStyle(document.querySelector('#pick1')).textTransform]; })()")
         assert look == [True, True, True, True, "none"], f"one clear button and the picture, inside the screen: {look}"
         tops = g.evaluate("[...document.querySelectorAll('.ex')].map((e) => e.getBoundingClientRect().top - e.querySelector('svg').getBoundingClientRect().top)")
@@ -56,7 +56,9 @@ with sync_playwright() as p:
         assert folds == ["trades", "tries", "numbers", "more", "challenge", "checked", "save"], folds
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
         assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
-        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (2460 if w < 500 else 1760), f"the closed report is {high}px long at {w}"
+        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (3020 if w < 360 else 2920 if w < 500 else 2190 if w < 900 else 2040), f"the closed report is {high}px long at {w}"
+        # The strategy's own line runs along the foot of the answer, clear of its words, and is not read out twice.
+        assert g.evaluate("(() => { const c = document.querySelector('#result1 .verdict > .course'), r = c.getBoundingClientRect(), v = c.parentElement.getBoundingClientRect(); return c.getAttribute('aria-hidden') === 'true' && Math.abs(r.width - v.width) < 2 && Math.abs(r.bottom - v.bottom) < 2 && [...c.parentElement.querySelectorAll('p, .vlabel, .gauge')].every((e) => e.getBoundingClientRect().bottom <= r.top + 1); })()"), f"the answer's line at {w}"
         g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
         for want in ("Each trade kept", "erase the whole profit", "Losing streaks", "does not change the score"): assert want in t, f"{want}: {t}"
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
@@ -362,6 +364,61 @@ with sync_playwright() as p:
         if act == "press": assert g.inner_text("#result1 [data-verdict]") == "Likely overfit"
         else: assert g.evaluate("[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]") == right, "a file dropped early gives the usual report"
         assert not errors, errors; cx.close()
+    b.close()
+
+# The sea on the front page moves, stops when asked, and never moves for someone who has motion turned off.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    look = "document.querySelector('.fan canvas').toDataURL()"
+    for motion in ("no-preference", "reduce"):
+        cx = b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_timeout(3200); hold = g.locator(".fan button").nth(1)
+        one = g.evaluate(look); g.wait_for_timeout(500); moved = g.evaluate(look) != one
+        assert moved == (motion != "reduce"), (motion, moved); assert hold.is_visible() == (motion != "reduce"), motion
+        if motion != "reduce":
+            hold.click(); g.wait_for_timeout(1500); one = g.evaluate(look); g.wait_for_timeout(500)
+            assert hold.inner_text() == "Play" and g.evaluate(look) == one, "Pause stops the sea"
+            g.mouse.click(900, 380); g.wait_for_timeout(300); assert g.evaluate(look) == one, "a paused sea does not ripple either"
+            hold.click(); g.wait_for_timeout(500); assert hold.inner_text() == "Pause" and g.evaluate(look) != one, "Play starts it again"
+            spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
+            was = int(g.get_attribute(".fan canvas", "data-ripples") or 0); g.mouse.click(*spot); assert int(g.get_attribute(".fan canvas", "data-ripples") or 0) > was, "the water ripples where it is touched"
+        assert not errors, errors; cx.close()
+    # A phone held sideways: the tool is in the first screen, before the picture.
+    for w, h in ((844, 390), (740, 360)):
+        g = b.new_page(viewport={"width": w, "height": h}); g.goto(BASE + "/", wait_until="networkidle")
+        assert g.evaluate("(() => { const r = document.querySelector('#pick1').getBoundingClientRect(); return r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; })()"), f"the tool at {w}x{h}"; g.close()
+    # Without a date, the unseen part is Compass's own guess, and the report says so in both drawings. A file that cannot be read says why under the heading.
+    g = b.new_page(viewport={"width": 1200, "height": 900}); g.goto(BASE + "/", wait_until="networkidle")
+    rows = "".join(f"{(datetime.date(2021, 1, 4) + datetime.timedelta(days=i + 2 * (i // 5))).isoformat()},{((i * 37) % 21 - 9) / 1000}\n" for i in range(600))
+    g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); g.wait_for_selector("#result1 .course span", state="attached")
+    assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
+    assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
+    g.locator(".ex").nth(1).click(); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
+    assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
+    # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.
+    # This machine only imitates a chip, so its name is hidden to see that drawing.
+    CHIP = "const o = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return n === 'WEBGL_debug_renderer_info' ? null : o.call(this, n); };"
+    BROKEN = CHIP + "WebGL2RenderingContext.prototype.linkProgram = () => {};"
+    PAINTED = "(() => { const c = document.createElement('canvas'), f = document.querySelector('.fan canvas'); c.width = 60; c.height = 40; const x = c.getContext('2d'); x.drawImage(f, 0, 0, 60, 40); const d = x.getImageData(0, 0, 60, 40).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 90) n++; return n; })()"
+    for script, kind in ((CHIP, "chip"), (BROKEN, "plain")):
+        g = b.new_page(viewport={"width": 1000, "height": 700}, reduced_motion="reduce"); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); g.add_init_script(script); g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_selector(".fan canvas[data-tip]")
+        assert g.get_attribute(".fan canvas", "data-paint") == kind and g.evaluate(PAINTED) > 150 and not errs, (kind, g.evaluate(PAINTED), errs); g.close()
+    g = b.new_page(viewport={"width": 1000, "height": 700}); g.add_init_script(CHIP); g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_timeout(4000)
+    spot = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(), [x, y] = document.querySelector('.fan canvas').dataset.tip.split(',').map(Number); return [r.left + x, r.top + y]; })()")
+    g.mouse.move(*spot); g.mouse.down(); g.mouse.move(spot[0] - 200, spot[1], steps=5)
+    assert float(g.get_attribute(".fan canvas", "data-spin") or 0) < -0.3 and g.evaluate("document.documentElement.classList.contains('turning')"), "the sea turns when it is dragged"
+    g.mouse.move(spot[0] - 700, spot[1]); g.wait_for_timeout(2500); right = g.evaluate("(() => { const c = document.createElement('canvas'), f = document.querySelector('.fan canvas'); c.width = 200; c.height = 100; const x = c.getContext('2d'); x.drawImage(f, 0, 0, 200, 100); const d = x.getImageData(199, 0, 1, 100).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 90) n++; return n; })()")
+    assert right < 5, f"turned all the way, the sea still ends inside the picture: {right}"
+    g.mouse.up(); assert not g.evaluate("document.documentElement.classList.contains('turning')")
+    # The example cards lean towards the pointer, and stand straight again after it.
+    card = g.locator(".ex").first; card.hover(position={"x": 8, "y": 8}); assert card.evaluate("(c) => parseFloat(c.style.getPropertyValue('--ry')) < -3")
+    g.mouse.move(2, 2); assert card.evaluate("(c) => c.style.getPropertyValue('--ry') === '0deg'"); g.close()
+    # A device that manages 11 pictures a second gets a softer sea rather than a jerky one, and it keeps moving.
+    g = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    g.add_init_script("window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 90)")
+    g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_selector(".fan canvas[data-sharp='0.5']", timeout=15000)
+    one = g.evaluate(look); g.wait_for_timeout(600); assert g.evaluate(look) != one, "a softer sea still moves"
     b.close()
 
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}

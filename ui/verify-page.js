@@ -226,6 +226,13 @@ function gauge(score, tone) {
 // On the one-page site a report opens on the answer: the verdict, why, what to do and the chart. Every other part waits
 // behind a button that says what is in it (part), and is always there in print. The older pages show it all.
 const ONE = document.body.classList.contains('one');
+if (ONE && matchMedia('(hover: hover)').matches) for (const card of document.querySelectorAll('.ex')) { // the example cards lean towards the pointer
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, set = (k, v) => card.style.setProperty(k, v);
+    card.classList.add('lean'); set('--ry', `${((x - 0.5) * 13).toFixed(1)}deg`); set('--rx', `${((0.5 - y) * 11).toFixed(1)}deg`); set('--mx', `${(x * 100).toFixed()}%`); set('--my', `${(y * 100).toFixed()}%`);
+  }, { passive: true });
+  card.addEventListener('pointerleave', () => { card.classList.remove('lean'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+}
 if (ONE) mountFan($('.fan'), (t) => { $('#vSay').textContent = t; });
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
@@ -233,11 +240,11 @@ const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.co
  * How many versions were tried decides how much luck to allow for, and only the person knows it. Asked here, under the
  * verdict it changes; the field under “Add details” is easy to miss, and leaving it alone counts as a single try.
  */
-const TRIES = [[1, 'Only this one'], [10, 'About 10'], [50, 'About 50'], [200, '200 or more']];
+const TRIES = [[1, 'Only this one'], [10, 'About 10'], [50, 'About 50'], [200, '200+']];
 let triesSaid = false; // answered for the file on show
 const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="askT"><b id="askT">How many versions did you try?</b>
     <p>${n > 1 ? `Judged as the best of ${n.toLocaleString('en-US')}. More tries, more luck to rule out.` : triesSaid ? 'Judged as your only try.' : 'Judged as your only try so far. Count the ones you dropped too.'}</p>
-    <div>${TRIES.map(([v, l]) => `<button type="button" class="chip" data-act="tries" data-n="${v}" aria-pressed="${v === n && (n > 1 || triesSaid)}">${l}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mTrials">Another number</button></div></div>`;
+    <div>${TRIES.map(([v, l]) => `<button type="button" class="chip" data-act="tries" data-n="${v}" aria-pressed="${v === n && (n > 1 || triesSaid)}">${l}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mTrials" aria-label="Other number">Other</button></div></div>`;
 /**
  * A trade log gives profits in money, so every return, fall and challenge result depends on the balance it started from.
  * Most files don't say, and 100,000 is assumed. Asked here until the file or the person says.
@@ -245,10 +252,10 @@ const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="as
 const SIZES = [1000, 10000, 50000, 100000];
 const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
     <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
-    <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount">Another size</button></div></div>`;
+    <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
 function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
-    return `<div class="verdict t-bad"><div class="vlabel">Data problem</div><div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
+    return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
   }
   const s = rep.stats, m = rep.meta;
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
@@ -372,7 +379,7 @@ function niceTicks(lo, hi, want) {
   return { out, step };
 }
 /** Drawn at the width it is shown (no scaling), so its labels are the same readable size on a phone and a desktop. */
-function growthHtml(dates, r, b, holdout, width = 900) {
+function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
   if (!r?.length || r.length < 5) return '';
   const grow = (xs) => { let v = 1; return [1, ...xs.map((x) => (v *= 1 + (Number.isFinite(x) ? x : 0)))]; };
   const g = grow(r), gb = b?.length === r.length ? grow(b) : null;
@@ -390,13 +397,14 @@ function growthHtml(dates, r, b, holdout, width = 900) {
   const step = Math.max(1, Math.ceil(yrs.length / Math.max(2, Math.floor((W - L - R) / 72))));
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
-    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? ' Shaded: after tuning stopped.' : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`}</span></figcaption>
+    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? (declared ? ' Shaded: after tuning stopped.' : ' Shaded: the last 30%, treated as unseen because no date was given.') : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`}</span></figcaption>
     <svg viewBox="0 0 ${W} ${H + HD}" data-anim role="img" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; holdout from ${esc(holdout)}` : ''}.">
       ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">${ONE ? 'Unseen' : 'Holdout'}</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
       ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${X(i).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
       ${gb ? `<path d="${line(gb)}" class="g-bench ch-line"/>` : ''}
+      ${ONE ? `<path d="${line(g)}L${X(n - 1).toFixed(1)} ${H - 20}L${L} ${H - 20}Z" class="g-under ch-area"/>` : ''}
       <path d="${line(g)}" class="g-line ch-line"/>
       <path d="M${X(0)} ${YD(0)}${dd.map((v, i) => `L${X(i).toFixed(1)} ${YD(v).toFixed(1)}`).join('')}L${X(n - 1)} ${YD(0)}Z" class="g-dd ch-area"/>
       <text x="${L - 6}" y="${(YD(minDD) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${(minDD * 100).toFixed(0)}%</text>
@@ -430,16 +438,27 @@ function wireGrowth(host, dates, r, b) {
 }
 /** Puts the growth chart under the verdict, and draws it again when the report's width changes (a turned phone). */
 let growthResize = null;
-function drawGrowth(out, dates, r, b, holdout) {
+/** The strategy's own growth along the foot of the answer: pale while it was being tuned, in the answer's colour once it met data it had not seen. */
+function courseHtml(dates, r, holdout, declared) {
+  if (!r?.length || r.length < 5) return '';
+  let v = 1; const g = [1, ...r.map((x) => (v *= 1 + (Number.isFinite(x) ? x : 0)))], n = g.length, cut = holdout ? dates.findIndex((x) => x >= holdout) + 1 : 0;
+  const every = Math.max(1, Math.ceil(n / 260)), pick = [...Array(n).keys()].filter((i) => i % every === 0 || i === n - 1 || i === cut);
+  const lo = Math.min(...g), hi = Math.max(...g), X = (i) => (i / (n - 1) * 1000).toFixed(1), Y = (i) => (6 + (1 - (g[i] - lo) / (hi - lo || 1)) * 74).toFixed(1);
+  const path = (ks) => ks.map((i, k) => `${k ? 'L' : 'M'}${X(i)} ${Y(i)}`).join(''), under = (ks) => `${path(ks)}L${X(ks.at(-1))} 100L${X(ks[0])} 100Z`;
+  const before = pick.filter((i) => i <= cut), after = pick.filter((i) => i >= cut), at = cut / (n - 1) * 100;
+  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/><path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
+}
+function drawGrowth(out, dates, r, b, holdout, declared) {
+  if (ONE) out.querySelector('.verdict')?.insertAdjacentHTML('beforeend', courseHtml(dates, r, holdout, declared));
   const inner = () => out.clientWidth - 34; // the figure's padding and border
   let w = inner();
-  out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w)); wireGrowth(out, dates, r, b);
+  out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w, declared)); wireGrowth(out, dates, r, b);
   if (growthResize) window.removeEventListener('resize', growthResize);
   let timer;
   growthResize = () => { clearTimeout(timer); timer = setTimeout(() => {
     const fig = out.querySelector('.growth'), now = inner();
     if (!fig || now <= 0 || Math.abs(now - w) < 2) return;
-    w = now; fig.outerHTML = growthHtml(dates, r, b, holdout, w); wireGrowth(out, dates, r, b);
+    w = now; fig.outerHTML = growthHtml(dates, r, b, holdout, w, declared); wireGrowth(out, dates, r, b);
   }, 150); };
   window.addEventListener('resize', growthResize);
 }
@@ -506,7 +525,7 @@ function offerJump(moved) {
 let checkSeq = 0;
 async function check(input, meta, source, { stay = false } = {}) {
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
-  const out = $('#result1'), mine = ++checkSeq;
+  const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
     const rep = await run({ type: 'verify', input, meta });
@@ -524,7 +543,7 @@ async function check(input, meta, source, { stay = false } = {}) {
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
     out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
-    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart); }
+    if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
     const notes = [...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
@@ -1055,7 +1074,7 @@ async function init() {
     checkFiles(f);
   });
   wirePaste();
-  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.ex').forEach((x) => x.classList.toggle('on', x === b));
     const s = sampleCsv(b.dataset.sample); fillFromSample(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
