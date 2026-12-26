@@ -243,6 +243,8 @@ const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.co
  */
 const TRIES = [[1, 'Only this one'], [10, 'About 10'], [50, 'About 50'], [200, '200+']];
 let triesSaid = false; // answered for the file on show
+/** An example's report leads on to the visitor's own file, right under the answer. */
+const ASK_OWN = '<div class="ask-own" role="group" aria-labelledby="askO"><b id="askO">Now, what about yours?</b><p>The same checks, in seconds. Your file never leaves your browser.</p><div class="actions"><button type="button" data-act="own" class="primary">Check your own file</button><button type="button" data-act="paste">Paste numbers</button></div></div>';
 const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="askT"><b id="askT">How many versions did you try?</b>
     <p>${n > 1 ? `Judged as the best of ${n.toLocaleString('en-US')}. More tries, more luck to rule out.` : triesSaid ? 'Judged as your only try.' : 'Judged as your only try so far. Count the ones you dropped too.'}</p>
     <div>${TRIES.map(([v, l]) => `<button type="button" class="chip" data-act="tries" data-n="${v}" aria-pressed="${v === n && (n > 1 || triesSaid)}">${l}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mTrials" aria-label="Other number">Other</button></div></div>`;
@@ -277,7 +279,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(m.from)} → ${esc(m.to)}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
-  ${size || ask ? `<div class="asks">${size}${ask ? askTries(m.trials) : ''}</div>` : ''}
+  ${ONE && sample ? ASK_OWN : ''}${size || ask ? `<div class="asks">${size}${ask ? askTries(m.trials) : ''}</div>` : ''}
   ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(f.text)}</div>`).join('')}</div>` : ''}
   <div class="cols why">
     ${ONE ? '' : tradenote}
@@ -535,8 +537,16 @@ function unmask(card) {
   $('#exLead .ex-q').textContent = fooled ? `Fooled. ${name} ${fooled}.` : `You spotted it. ${name} is the real one.`;
   $('#exLead .ex-hint span').textContent = fooled ? `The real edge was ${real}.` : 'The other three only look good.';
 }
+/** A visitor's own result must not stand under the words about their guess. */
+function endGame() {
+  for (const x of document.querySelectorAll('.ex')) { x.classList.remove('on'); x.removeAttribute('aria-pressed'); }
+  const all = $('.exs.told'); if (!all) return;
+  $('#exLead .ex-q').textContent = `The real edge was ${all.querySelector('.good .ex-ask').textContent.slice(-1)}.`;
+  $('#exLead .ex-hint span').textContent = 'Press any of the four to see its report.';
+}
 async function check(input, meta, source, { stay = false, at = null } = {}) {
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
+  if (!stay && !at) endGame();
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {

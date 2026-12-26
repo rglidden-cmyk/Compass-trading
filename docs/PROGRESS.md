@@ -20,6 +20,11 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (03:25 hourly run): from the game to your own file
+
+- Played the game, then checked a file of my own, which no test did. "Fooled. A was only lucky." stood right above the visitor's own verdict and read as if it were about their strategy. `endGame()` in `ui/verify-page.js` now takes those words away.
+- **Why would a player stop there?** On a phone the next step was about 1,900px below the answer. In the gallery studied last run, 29 of 108 pages end on a button; here the moment of interest is the answer, so the button stands under it.
+
 ## 2026-12-26 (the best of 108 AI pages, asked for by the owner)
 
 - Looked at all 108 sites under onepagelove.com/tag/ai: pictures, reviews and features. The strongest have few and very large words, one scene, a product that shows itself without reading, tiles of mixed size (17 of 108) and a last button at the foot (29). The most memorable, Pre-stealth, asks visitors to spot the founder in a crowd.

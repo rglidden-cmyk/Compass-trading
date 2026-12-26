@@ -425,6 +425,11 @@ with sync_playwright() as p:
             assert q.evaluate(f"{cards}.every((e) => !e.innerText.includes('Strategy'))") and q.locator(".ex-you").count() == 1 and q.locator(".ex[aria-pressed=true]").count() == 1
             assert q.is_visible(".ex-hint .sim-stamp") and q.evaluate("(() => { const a = document.querySelector('.ex-q').getBoundingClientRect(), v = document.querySelector('#result1 .verdict').getBoundingClientRect(); return a.top >= 0 && v.top < innerHeight; })()"), "the unmasked cards and the answer are seen together"
             q.click(".ex[data-sample=honest]"); wait(q, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Verified'"); assert q.inner_text(".ex-q") == says and q.locator(".ex-you").count() == 1, "only the first pick is the guess"
+            # The report of an example leads on to the visitor's own file; their result then stands apart from the guess.
+            assert q.evaluate("document.querySelector('.ask-own').getBoundingClientRect().top - document.querySelector('#result1 .verdict').getBoundingClientRect().bottom < 40") and q.evaluate("[...document.querySelectorAll('.ask-own button')].every((e) => e.offsetHeight >= 44)")
+            with q.expect_file_chooser() as pick: q.click(".ask-own [data-act=own]")
+            pick.value.set_files(files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); wait(q, "/mine/.test(document.querySelector('#result1 .verdict')?.textContent) && !document.querySelector('.ask-own')")
+            assert q.inner_text(".ex-q") == "The real edge was C." and q.locator(".ex:is(.on, [aria-pressed])").count() == 0, "no words about the guess stand above their own answer"
             q.close()
     with g.expect_file_chooser(): g.click("#tryOwn")  # the last button on the page opens the same file window
     g.evaluate("scrollTo(0, 0)"); g.wait_for_timeout(700)

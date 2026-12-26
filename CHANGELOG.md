@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### From the game to your own file
+
+- **"Now, what about yours?"** stands right under an example's answer, with the buttons to check a file or paste numbers. Before, the way on was at the very end of the report.
+- **Fixed:** after you checked your own file, the words about your guess ("Fooled. A was only lucky.") still stood above your own answer, and the example was still marked as chosen.
+
 ### Can you spot the real one?
 
 - **The examples are a guessing game.** Four charts that give nothing away, one with a real edge. Pick one: Compass checks it, says whether you were fooled, and names all four. The lucky one shows the tries it was hiding.

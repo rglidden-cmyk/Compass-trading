@@ -2652,7 +2652,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .ask-tries .chip { min-height: 36px; }
 .ask-tries .chip[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
 .ask-tries .link { min-height: 36px; font-size: var(--fs-md); }
-@media print { .ask-tries { display: none; } }
+@media print { :is(.ask-tries, .ask-own) { display: none; } }
 /* A likely wrong unit, with the way to put it right. */
 .rep-fix { border-left-color: var(--blue); }
 .rep-fix p { margin: var(--s1) 0 var(--s3); max-width: 60ch; }
@@ -3053,9 +3053,19 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one #result1 .unread .reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
   .one #result1 .unread .reasons li { font-size: 1.125rem; color: var(--text2); }
   /* The one question that can change the answer is as easy to press as anything on the page. */
-  .one #result1 .ask-tries { padding: 14px var(--s4) 16px; border: 0; border-radius: 18px; background: var(--surface); }
-  .one #result1 .ask-tries b { font-size: 1.1875rem; }
-  .one #result1 .ask-tries p { font-size: 1rem; line-height: 1.45; }
+  .one #result1 :is(.ask-tries, .ask-own) { padding: 14px var(--s4) 16px; border: 0; border-radius: 18px; background: var(--surface); }
+  .one #result1 .ask-own { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); margin-top: var(--s3); }
+  .one #result1 .ask-own + * { margin-top: var(--s5); }
+  .one #result1 .ask-own b { align-self: end; color: var(--text); font-weight: 500; }
+  .one #result1 .ask-own p { margin: 2px 0 0; color: var(--text2); }
+  .one #result1 .ask-own .actions { grid-area: 1 / 2 / 3; flex-wrap: nowrap; margin: 0; }
+  @media (max-width: 43em) {
+    .one #result1 .ask-own { grid-template-columns: minmax(0, 1fr); }
+    .one #result1 .ask-own .actions { grid-area: auto; flex-wrap: wrap; margin-top: var(--s3); }
+    .one #result1 .ask-own .actions button { flex: 1 1 auto; justify-content: center; padding-inline: 11px; text-align: center; }
+  }
+  .one #result1 :is(.ask-tries, .ask-own) b { font-size: 1.1875rem; }
+  .one #result1 :is(.ask-tries, .ask-own) p { font-size: 1rem; line-height: 1.45; }
   .one #result1 .ask-tries :is(.chip, .link) { min-height: 44px; font-size: .9375rem; }
   .one #result1 .ask-tries .chip { padding-inline: 12px; border-radius: 10px; }
   .one #result1 .asks + * { margin-top: var(--s5); }
