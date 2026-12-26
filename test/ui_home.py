@@ -412,7 +412,14 @@ with sync_playwright() as p:
     q.click("#result1 [data-act=tries][data-n='10']"); q.wait_for_selector("#result1 [data-act=tries][data-n='10'][aria-pressed=true]"); assert q.is_visible("#result1 [data-act=every][data-n=month][aria-pressed=true]"), "the period is kept"
     # Many files at once: one without dates is ranked too, and called so.
     q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
-    q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)"); q.close()
+    q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)")
+    # Following a strategy: results from before the record began don't count, and the card says why, not a passing message.
+    q.click("#result1 .actions [data-act=register] >> nth=-1"); q.wait_for_selector("#trackList [data-append]", state="attached")
+    q.set_input_files("#trackList [data-append]", [{"name": "old.csv", "mimeType": "text/csv", "buffer": b"date,return\n2002-01-02,0.01\n2002-01-03,0.02\n"}]); q.wait_for_selector("#trackList .trackask")
+    t = q.inner_text("#trackList .trackask"); assert "Nothing new to add" in t and "This record began on" in t and "Only later results count" in t and "Close" in t and "Cancel" not in t, t
+    q.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    small = q.evaluate("[...document.querySelectorAll('.meta input:not([type=checkbox]), .meta select, .paste-go .btn, #sampleBatch, #trackList .actions :is(button, .abtn)')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map((e) => e.name || e.innerText)")
+    assert not small, f"too small for a finger: {small}"; assert q.evaluate(SIDE); q.close()
     # Nothing moves while the page loads: the script fills the header and shows the picture's buttons in room kept for them.
     for w, h in ((390, 844), (1440, 900)):
         q = g.context.browser.new_page(viewport={"width": w, "height": h})

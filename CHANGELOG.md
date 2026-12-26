@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Following a strategy: say why, and room for a finger
+
+- Adding results from before a record began showed "Added 0 new periods" for a moment and nothing else. The card now says when the record began and why only later results count.
+- Its buttons look like the rest of the page. On phones, the fields and buttons in the forms are at least 44px tall.
+
 ### Figures that agree with each other
 
 - The challenge table's "as given" row now matches the challenge result above it; one record showed 4% and 3% for the same thing. The shares add up to 100%.

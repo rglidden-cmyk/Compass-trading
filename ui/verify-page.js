@@ -926,7 +926,8 @@ async function onTrackFile(e) {
   const got = readLive(text, rec, account); if (got.error) return toast(got.error);
   got.notes.unshift(...notes);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
-  if (!got.notes.length && !got.need) return addLive(rec.id, got.rows);
+  // Nor when nothing in it counts: a passing message is easily missed, and the reason is worth reading.
+  if (!got.notes.length && !got.need && append(rec, got.rows).added) return addLive(rec.id, got.rows);
   e.target.value = ''; askLive(card, rec, got);
 }
 /** A mistyped year can't be taken back once it is chained, and would shut out every later result. A day's grace covers time zones. */
@@ -964,6 +965,13 @@ function onBalance(rec, list, balance, notes) {
     ...(x.quiet ? [`${n(x.quiet, rec.periodsPerYear === 365 ? 'day' : 'weekday')} without a trade before the first one here ${x.quiet === 1 ? 'counts' : 'count'} as 0%. If trades are missing, cancel and add them all in one file.`] : []),
     ...(x.old ? [`${n(x.old, 'trade')} from before then ${x.old === 1 ? 'is' : 'are'} left out.`] : [])] };
 }
+/** Why results are left out: a record only counts what came after it began. */
+function tooEarly(rec, skipped, added) {
+  const who = !added ? (skipped === 1 ? 'this result is' : 'all of these are') : `${skipped.toLocaleString('en-US')} ${skipped === 1 ? 'is' : 'are'}`, then = added ? ' and will be skipped' : '';
+  if (rec.rows.length) return `This record already runs to ${longDay(rec.rows.at(-1).date)}, and ${who} from that day or earlier${then}.`;
+  const began = rec.registeredAt > rec.lastDate;
+  return `${began ? 'This record began on' : 'The backtest ran to'} ${longDay(began ? rec.registeredAt : rec.lastDate)}, and ${who} from that day or earlier${then}. Only later results count, because earlier ones could have been seen while the strategy was built.`;
+}
 /** Shows what was read, and what would be skipped, before anything joins the chain. */
 function askLive(card, rec, { rows, notes, balance, need, list, account }) {
   if (need) {
@@ -980,9 +988,9 @@ function askLive(card, rec, { rows, notes, balance, need, list, account }) {
   const { added, skipped } = append(rec, rows), dates = rows.map((r) => r.date).sort();
   const named = balance ? rows.filter((r) => r.r) : rows; // of trades, the days that had one
   const shown = named.slice(0, 3).map((r) => `${day(r.date)}: ${r.r > 0 ? '+' : ''}${pct(r.r, 2)}`).join(', ');
-  const all = [...(shown ? [`${shown}${named.length > 3 ? ` and ${named.length - 3} more` : ''}.`] : []), ...notes, ...(skipped ? [`${skipped} dated on or before the last recorded day will be skipped.`] : [])];
+  const all = [...(shown && added ? [`${shown}${named.length > 3 ? ` and ${named.length - 3} more` : ''}.`] : []), ...notes, ...(skipped ? [tooEarly(rec, skipped, added)] : [])];
   toAdd.set(rec.id, { rows, balance }); card.querySelector('.trackask')?.remove();
-  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(dates[0])}${rows.length === 1 ? '' : ` to ${day(dates.at(-1))}`}. ${added ? 'Is that right?' : 'Nothing new to add.'}</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${added ? "<p>Added results can't be changed later.</p>" : ''}<div class="actions">${added ? '<button type="button" class="primary" data-tadd>Add to the record</button>' : ''}<button type="button" data-tcancel>Cancel</button></div></div>`);
+  card.insertAdjacentHTML('beforeend', `<div class="trackask rep-read" tabindex="-1" role="group" aria-label="Check before adding"><b>${rows.length} period${rows.length === 1 ? '' : 's'}, ${day(dates[0])}${rows.length === 1 ? '' : ` to ${day(dates.at(-1))}`}. ${added ? 'Is that right?' : 'Nothing new to add.'}</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${added ? "<p>Added results can't be changed later.</p>" : ''}<div class="actions">${added ? '<button type="button" class="primary" data-tadd>Add to the record</button>' : ''}<button type="button" data-tcancel>${added ? 'Cancel' : 'Close'}</button></div></div>`);
   card.querySelector('.trackask').focus();
 }
 const toAdd = new Map(); // live returns read from a file, until they are agreed to

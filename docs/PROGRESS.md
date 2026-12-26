@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (13:25 hourly run): following a strategy, on a phone
+
+- **How:** walked through "Track this strategy forward" as a first-time user, adding the results since the backtest ended. Nothing seemed to happen.
+- **Why?** The record starts on the day it is registered, on purpose: results from before could have been seen. The rule was right, but a result with nothing to add took the same path as success, a message that fades. It now takes the path that waits for the reader.
+- **Small controls:** every visible control was measured at 390px. The form fields were 35px, the sample button 26px, the record's buttons 30px and blue, left from the older design. These are 44px or more now and share the page's look. Links inside a sentence stay at text size, and the round "i" buttons already had a larger tap area.
+- **Comparable products:** from general knowledge, not looked up this hour: services that publish live track records separate results from before tracking began, and Apple's guidance for a touch target is 44pt.
+
 ## 2026-12-26 (12:25 hourly run): reading every line of the report
 
 - **How:** 13 unusual but valid records (a rare trader, a flat one, 40 years, a few months, one that is its own benchmark…) checked on the page, every fold opened, and the whole text searched and read.

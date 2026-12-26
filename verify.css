@@ -3106,11 +3106,15 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one #result1 .verdict :is(p, .blurb) { font-size: 1.125rem; line-height: 1.5; color: var(--text2); }
   .one #result1 :is(.reasons li, .next li, .next p) { font-size: 1rem; line-height: 1.5; }
   .one #result1 .rfold { min-height: 52px; font-size: 1.0625rem; font-weight: 500; }
-  .one #result1 .actions :is(button, .btn, .abtn) { height: auto; min-height: 48px; padding-inline: 18px; border-radius: 10px; font: 500 1rem/1.2 var(--sans); }
+  .one :is(#result1, #track) .actions :is(button, .btn, .abtn) { height: auto; min-height: 48px; padding-inline: 18px; border-radius: 10px; font: 500 1rem/1.2 var(--sans); }
   .one #result1 :is(.cols, .conditions, .challenge, .costs, .next) h3 { font-size: 1.375rem !important; }
   .one #result1 .verdict + * { margin-top: var(--s7); }
   .one #result1:not(:empty) { margin-top: var(--s8); }
-  .one #result1 .actions :is(button, .btn, .abtn).primary { border-color: #fff; background: #fff; color: #000; }
+  .one :is(#result1, #track) .actions :is(button, .btn, .abtn).primary { border-color: #fff; background: #fff; color: #000; }
+}
+/* A finger's height for the fields and buttons that were drawn for a mouse. */
+@media screen and (max-width: 40em) {
+  .one :is(.meta input:not([type=checkbox]), .meta select, .paste-go .btn, .samples .chip, .trackgone .btn) { min-height: 44px; }
 }
 @media screen and (max-width: 40em) {
   .one #result1 .verdict { gap: var(--s3) 0; }
