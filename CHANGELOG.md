@@ -4,6 +4,74 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Extra columns beside the result are left out
+
+- **Fixed:** indicators (RSI, moving averages), cash, trade counts, costs, rolling figures and the profit in money were judged when they came
+  first, or counted as versions tried, which could end in a false "overfit" or "data problem". The report names what it left out. A name that can
+  also be a strategy, such as "RSI", is only left out beside a price or a column named as returns. **Check such a file again.**
+
+### Trade lists written by your own code are read
+
+- **Fixed:** a list of trades with names like `exit_date` and `net_pnl` was refused, and so was a daily profit in money (`daily_pnl`). With profits
+  both before and after costs, the ones after costs count. With only `gross_pnl`, listed costs are taken off; without any, the report says
+  that the real result is lower.
+
+### Running totals beside the returns are not versions
+
+- **Fixed:** a file laid out as in most pandas tutorials (`market_return`, `strategy_return`, `cumulative_market`, `cumulative_strategy`) had its
+  running totals counted as versions tried, and could be called overfit for it. They are left out now. With only the two totals, the strategy is
+  compared with the market. **Check such a file again.**
+
+### Hourly files are read
+
+- **Added:** a file with several rows a day (hourly bars, or a Date and a Time column) is combined into daily returns, and the report says so.
+  It was refused with "Dates must increase with no duplicates". A day that repeats without a time is still refused, with a reason that helps,
+  and in an hourly file the row that repeats or is out of order is named.
+
+### Money paid into an account is pointed out
+
+- **Added:** in a file of account balances, a deposit looks like a gain and a withdrawal like a loss. The report now warns about a day that
+  moved more than 5% and more than 10 times a strong day, names the date and says what to do. Smaller payments can't be told from results.
+
+### Buy and hold is the benchmark
+
+- **Fixed:** a buy-and-hold column (`buy_and_hold`, `B&H`, `HODL`, `S&P 500`) was counted as another version of the strategy, and judged in its
+  place when it came first. It is the benchmark now, so the strategy's lead over it is tested. **Check such a file again.** On its own, it can
+  still be checked like any other record.
+
+### Growth factors are told apart from a balance
+
+- **Fixed:** a column of growth factors (1.002 for a gain of 0.2%) was taken for an account balance, so every number was wrong. It is read as
+  returns now, and the report says so. This needs 120 rows or more; a shorter column can't be told apart. **Check such a file again.**
+
+### Monthly returns are read as funds write them
+
+- **Fixed:** months without a day (`2018-01`, `Jan 2018`, `01/2018`, `201801`) were refused as "not a date". Each is read as the end of its
+  month. A mix of months and days is still refused, and so is `Jan-18`, which can also be a day.
+
+### Results are judged after costs
+
+- **Fixed:** in a file with both `gross_return` and `net_return`, the figures before costs were judged when they came first, which flatters the
+  strategy, and the others counted as a second version. The figures after costs are judged now, and the report says which column it left out.
+  **Check such a file again.**
+
+### A cumulative return is read as a running total
+
+- **Fixed:** in a file with only a cumulative return column, each running total was judged as that day's return, so the verdict and every number
+  were wrong without a warning. Each day's return is worked out from the total now, and the report says so. **Check such a file again.**
+
+### The strategy is judged, not the market
+
+- **Fixed:** in a file with the columns `date,returns,strategy`, the layout many Python tutorials end with, the market's returns were judged
+  and the strategy counted as a second version. The strategy is judged now, against those returns, and the report says so. **Check such a
+  file again: its earlier verdict was about the wrong column.**
+- **Fixed:** `market_returns`, `benchmark_returns` or `spy_return`, written with an underscore, is the benchmark, no longer another version.
+
+### Try the checks yourself
+
+- **New:** "What it checks" can be tried. Pick luck, mistakes, costs or bad runs, move one slider and see what Compass says. The answers come
+  from the same checks that judge a real file, on simulated records.
+
 ### Crypto records get a full year
 
 - **Fixed:** records that run seven days a week were scaled as if a year had 252 days, like a stock market. Their Sharpe and yearly

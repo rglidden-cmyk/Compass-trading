@@ -152,6 +152,36 @@ with sync_playwright() as p:
     wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
     assert g.evaluate(seen) == right, f"the price must not be judged: {g.evaluate(seen)} {right}"
     assert "“returns” was judged. “close” is a working column and was not used." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    # A tutorial's layout: "returns" is what the market did, so the strategy beside it is judged, and the page says so.
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,returns,strategy\n" + "\n".join(f"{d},{(k % 7 - 3) / 400:.6f},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert "“strategy” was judged. “returns” was read as the market’s own returns, so it is the benchmark." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    # A cumulative return is a running total: each day is worked out from it, and the page says so.
+    run, tot = 1.0, []
+    for d, x in pairs: run *= 1 + x / 100; tot.append(f"{d},{run - 1:.8f}")
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,cumulative_return\n" + "\n".join(tot)).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert "“cumulative_return” is a running total, so each period’s return was worked out from it." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    b.close()
+
+# "What it checks" can be tried: a tile picks a check, the slider changes the answer, and the keyboard does both.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for motion in ("reduce", "no-preference"):
+        cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.goto(BASE + "/", wait_until="networkidle"); g.locator("#tcStage").scroll_into_view_if_needed(); wait(g, "!!document.querySelector('.tc[data-ready]')")
+        wait(g, "document.querySelector('.tc-ask output').textContent === '40'") # where it starts, or where the first slide ends
+        first = g.inner_text(".tc-big b"); g.focus("#tcRange"); g.keyboard.press("End")
+        assert g.inner_text(".tc-ask output") == "1,000" and float(g.inner_text(".tc-big b")) > float(first), "more tries should look better"
+        wait(g, "document.querySelector('.tc-live').textContent.includes('Luck check')")
+        g.focus("#tc-luck"); g.keyboard.press("ArrowRight"); g.keyboard.press("ArrowRight")
+        assert g.evaluate("document.activeElement.id") == "tc-costs" and "after costs" in g.inner_text(".tc-big") and g.get_attribute("#tcStage", "aria-labelledby") == "tc-costs"
+        g.focus("#tcRange"); g.keyboard.press("End"); assert g.get_attribute("#tcStage", "data-tone") == "bad" and g.get_attribute("#tcRange", "aria-valuetext") == "0.30%"
+        g.click("#tc-luck"); assert g.inner_text(".tc-ask output") == "1,000", "a check should keep where its slider was left"
+        assert not errors, errors
+        cx.close()
     b.close()
 
 # How many versions were tried is asked under the verdict: one press checks again, in place, and says what changed.

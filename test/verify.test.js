@@ -439,3 +439,17 @@ test('a record that runs seven days a week has 365 days a year, and its missing 
   const rec = (periodsPerYear) => ({ rows: [], lastDate: '2024-01-05', registeredAt: '2024-01-05', balance: 1000, periodsPerYear }); // a Friday
   assert.deepEqual([365, 252].map((p) => tradesToLive(rec(p), [{ d: '2024-01-09', pnl: 5 }]).rows.length), [4, 2]);
 });
+
+test('money paid into an account is pointed out, and a market shock or a returns file is not', () => {
+  let seed = 7; const u = () => (seed = (seed * 48271) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+  const d = []; for (let t = Date.UTC(2015, 0, 1); d.length < 900; t += 864e5) if (new Date(t).getUTCDay() % 6) d.push(new Date(t).toISOString().slice(0, 10));
+  const r = d.map(() => 0.0004 + 0.01 * z()), wild = r.map((x, i) => (i === 500 ? -0.12 : Math.abs(i - 500) < 40 ? 4 * x : x)); // a crash, with wild days around it
+  const file = (rets, paid = 0) => { let b = 1e5; return ['date,balance', ...rets.map((x, i) => `${d[i]},${((b *= 1 + x) + (i >= 400 ? paid : 0)).toFixed(2)}`)].join('\n'); };
+  const find = (input) => verify(input).flags.find((f) => f.id === 'money-moved');
+  for (const [paid, word] of [[50000, 'rose'], [-40000, 'fell']]) {
+    const v = verify({ csv: file(r, paid) }), f = v.flags.find((x) => x.id === 'money-moved');
+    assert.equal(f.level, 'warning'); assert.ok(f.text.includes(`${word} `) && f.text.includes(d[400]), f.text); assert.equal(v.steps[0].id, 'money');
+  }
+  assert.equal(find({ csv: file(r) }), undefined); assert.equal(find({ csv: file(wild) }), undefined);
+  assert.equal(find({ csv: ['date,strategy', ...r.map((x, i) => `${d[i]},${i === 400 ? 0.33 : x}`)].join('\n') }), undefined); // returns hold no payments
+});

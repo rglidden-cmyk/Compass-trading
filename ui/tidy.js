@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, readAmount } from '../validate.js';
+import { ORDERS, columnKind, columnRole, daySeconds, helperColumns, marketColumn, isOrderList, isTradeLog, monthEnd, readAmount } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -196,7 +196,10 @@ function clean(head, rows, percent, notes) {
   if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
   else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
   else if (dates.some((x, i) => x && !/^\d/.test(rows[i][0]))) notes.push('Dates written with month names were read.');
-  const body = rows.map((r, i) => [dates[i] || r[0], ...r.slice(1)]);
+  // Several rows a day keep their time, which says that they are hours of one record and in which order they came.
+  const clock = /^time$/i.test(head[1] ?? '') ? 1 : 0, hours = dates.some((x, i) => i && x && x === dates[i - 1]) ? rows.map((r) => daySeconds(r[clock] ?? '')) : [];
+  const timed = hours.length > 0 && hours.every(Number.isFinite) && dates.every(Boolean), hms = (s) => new Date(s * 1000).toISOString().slice(11, 19);
+  const body = rows.map((r, i) => [timed ? `${dates[i]} ${hms(hours[i])}` : dates[i] || r[0], ...r.slice(1)]);
   for (let j = 1; j < head.length; j++) {
     const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber) continue;
     const named = /%|pct|percent/i.test(head[j]);
@@ -209,7 +212,7 @@ function clean(head, rows, percent, notes) {
 }
 /** One strategy's rows as CSV, oldest first. */
 function toCsv(head, body, notes) {
-  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : null);
+  const day = (r) => (/^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d)?$/.test(r[0]) ? r[0] : null);
   if (body.length > 1 && body.every((r, i) => day(r) && (!i || day(r) < day(body[i - 1])))) { body.reverse(); notes.push('The newest row came first, so the order was turned around.'); }
   return [head, ...body].map((r) => r.map((c) => c.replace(/[,\n]/g, ' ')).join(',')).join('\n');
 }
@@ -276,7 +279,7 @@ export function tidy(text, { percent = false } = {}) {
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
   const first = dateReader(rows.map((r) => r[0]));
-  if (first.read(rows[0][0])) {
+  if (first.read(rows[0][0]) || monthEnd(rows[0][0])) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
@@ -296,12 +299,14 @@ export function tidyColumns(text) {
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);
   let bench = -1; const shared = [], own = [], aside = helperColumns(head.slice(1));
+  const market = head.slice(1).some((n) => columnRole(n) === 'benchmark') ? -1 : marketColumn(head.slice(1)) + 1 || -1;
   for (let j = 1; j < head.length; j++) {
     if (aside.has(j - 1) || !numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
-    const role = columnRole(head[j]);
+    const role = j === market ? 'benchmark' : columnRole(head[j]);
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }
   if (own.length < 2) return null;
+  if (market > 0) head[market] = `market ${head[market]}`; // apart from its strategy column, the name alone must say what it is
   // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.
   const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
   const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));

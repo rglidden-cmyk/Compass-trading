@@ -4,6 +4,73 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (extra columns)
+
+- `SIDE_RE`, `INDICATOR_RE` and `MADE_RE` in `validate.js`, the same in the Python client. Still open: a row number before the date (`id,date,returns`),
+  and `alpha` or `excess_return` beside the returns, which count as versions.
+
+## 2026-12-26 (trade lists from code)
+
+- In `validate.js`, so it also works where `ui/tidy.js` is not used; pull request 126 reads some of the same names there and the two do not clash.
+  `daily_pnl` is money only when half the days are above 5. Trades that give only a percent are still not read.
+
+## 2026-12-26 (which hour is wrong)
+
+- An hourly file with one bad row names that row, not the first day. **For whoever continues:** trade lists with names like `exit_date` are read by
+  pull request 126 too.
+
+## 2026-12-26 (running totals)
+
+- `MARKET_SUM_RE` and `OWN_SUM_RE` in `validate.js`, the same in the Python client. Also in hourly files: the hour that comes twice when the clocks go
+  back is accepted (Sunday, before 04:00), and blank hours are counted against the rows, not the days.
+
+## 2026-12-26 (hourly files)
+
+- `sameDay()` in `validate.js`: hours are compounded by calendar date, in the file's own time zone. The limit of 20,000 rows still counts the rows
+  in the file, so a long record of minutes has to be shortened first.
+
+## 2026-12-26 (deposits)
+
+- `moneyMoves()` in `verify.js`, same rule in the Python client. The limit was tried on real daily prices of ten US funds and stocks: none of 508
+  three-year stretches passed it. It only warns; the returns are not changed, because the file can't say how much was paid.
+
+## 2026-12-26 (buy and hold)
+
+- `marketColumns()` in `validate.js` (`markets()` in the Python client) finds buy and hold and the S&P 500 by whole name. A second benchmark is not
+  used. Single tickers other than SPY (QQQ, BTC) still count as strategies, because the name can't say which they are.
+
+## 2026-12-26 (growth factors)
+
+- `factorReturns()` in `validate.js` (`_is_factors()` in the Python client): values near 1 whose day-to-day correlation is under 0.2. At 120 days,
+  4,000 simulated balances had 0.72 or more, and choppy ones 0.21 or more. In between it stays a balance, as before.
+
+## 2026-12-26 (months as dates)
+
+- `monthEnd()` in `validate.js`, used only when no date has a day. Lists of trades still need the full date.
+
+## 2026-12-26 (before and after costs)
+
+- `beforeCosts()` in `validate.js` (`_before_costs()` in the Python client): a "gross" or "before costs" column is left out when another column
+  has the same name without it, or with "net" or "after costs". Different names stay separate strategies.
+
+## 2026-12-26 (cumulative returns)
+
+- `runningBalance()` in `validate.js` (`_balance()` in the Python client) turns the total into a balance, by its name. The first day only sets
+  the start, as with any balance. "Total return" is left alone: it can be one day's return with dividends.
+- **Still open:** a cumulative profit in money has no account size.
+
+## 2026-12-26 (which column is the strategy)
+
+- `marketColumn()` in `validate.js` (`market()` in the Python client): bare "returns" beside a column called strategy are the market's own.
+  They become the benchmark, or are left out when one is named. Without a column called strategy nothing is guessed.
+- **Not covered:** "buy_and_hold" or "bh_ret" still count as a version; the names are too often strategies.
+
+## 2026-12-26 (sliders under "What it checks", asked for by the owner)
+
+- `ui/try-checks.js`: `demo(id, position)` is pure and calls `deflatedSharpe`, `dataFlags`, `costRoom` and `longestLosing`, so the page cannot
+  claim what the engine does not say (`test/try-checks.test.js`). The tiles are now tabs for one panel; the page height limits did not change.
+- Nothing is computed until the section is near. The first slide plays once, and not with reduced motion.
+
 ## 2026-12-26 (seven-day records)
 
 - **What counts as seven days a week?** `everyDay()` in `trades.js`: Saturdays and Sundays are each over 10% of the days. A Sunday

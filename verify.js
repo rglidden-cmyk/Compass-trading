@@ -209,11 +209,24 @@ export function lossFloor(r) {
 }
 
 /**
+ * Days on which an account balance moved so far that money was probably paid in or taken out: more than 5%, and more than
+ * 10 times a strong day (the 95th percentile of its moves). No three-year stretch of ten US funds and stocks, crashes
+ * included, has such a day. Gives their places. Smaller payments can't be told from results.
+ */
+export function moneyMoves(r) {
+  const a = r.filter((x) => x !== 0).map(Math.abs).sort((x, y) => x - y);
+  if (a.length < 60) return [];
+  const limit = Math.max(0.05, 10 * a[Math.floor(0.95 * (a.length - 1))]);
+  return r.flatMap((x, i) => (Math.abs(x) > limit ? [i] : []));
+}
+
+/**
  * Data-quality and look-ahead flags that statistics alone would miss.
  * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
  * opts.prices: optional aligned daily returns of the instrument traded (same dates), for the look-ahead check.
  * opts.benchmark: the benchmark's returns, checked for wrong units. opts.balances: the file held account balances,
- * where a missing row loses nothing because the change carries over to the next one.
+ * where a missing row loses nothing because the change carries over to the next one. opts.rows: how many rows were combined
+ * into these days, when the file had several a day; opts.blanks then counts rows, not days.
  */
 export function dataFlags(dates, r, opts = {}) {
   const flags = [];
@@ -223,6 +236,12 @@ export function dataFlags(dates, r, opts = {}) {
   // 1. Impossible or extreme single-period returns.
   const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length;
   if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period. Either the file has errors, or it is in percent where decimals are expected.` });
+  // 1b. Money paid into or out of an account, which a balance shows as a gain or a loss.
+  const moved = opts.balances ? moneyMoves(r) : [];
+  if (moved.length) {
+    const top = moved.reduce((a, i) => (Math.abs(r[i]) > Math.abs(r[a]) ? i : a)), one = moved.length === 1;
+    flags.push({ id: 'money-moved', level: 'warning', text: `The balance ${r[top] > 0 ? 'rose' : 'fell'} ${(Math.abs(r[top]) * 100).toFixed(1)}% on ${dates[top]}${one ? '' : ` and moved as unusually on ${moved.length - 1} other date${moved.length === 2 ? '' : 's'}`}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.` });
+  }
   // 2. Suspiciously high Sharpe for the frequency: usually look-ahead, stale prices or a bug.
   const s = sharpe(r, ppy);
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.` });
@@ -274,7 +293,7 @@ export function dataFlags(dates, r, opts = {}) {
   }
   // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
-  const lost = absent ? absent.missing - (opts.blanks || 0) : 0;
+  const lost = absent ? absent.missing - (opts.rows ? 0 : opts.blanks || 0) : 0;
   if (lost > 0) {
     const share = lost / (dates.length + lost), seven = ppy === 365, unit = daily ? 'day' : per.name.replace('ly', '');
     if (daily && !seven && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
@@ -290,8 +309,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `The benchmark moved more than ${limit * 100}% in ${wild} single period${wild === 1 ? '' : 's'}. Either it has errors, or it is in percent where decimals are expected.` });
   // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
   if (opts.blanks > 0) {
-    const n = opts.blanks, many = n > 0.01 * (r.length + n), one = n === 1;
-    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} date${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
+    const n = opts.blanks, many = n > 0.01 * ((opts.rows || r.length) + n), one = n === 1;
+    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} ${opts.rows ? 'row' : 'date'}${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
   }
   // 7. Look-ahead against the traded instrument's own prices: a daily strategy's sign should not match the same
   //    day's price move far more often than chance allows.
@@ -418,6 +437,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
     add('wait', 'Leave the rules as they are and collect more results. Changing them starts the count again.');
   }
+  if (flags.some((f) => f.id === 'money-moved')) out.unshift({ id: 'money', text: 'Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those.' });
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
   if (open && su.moreMonthsNeeded > 0) add('months', `Leave the rules as they are for about ${su.moreMonthsNeeded} more month${su.moreMonthsNeeded === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`);
@@ -462,7 +482,7 @@ export function verify(input, meta = {}) {
   const id = reportId(dates, r, cleanMeta);
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;
@@ -496,7 +516,7 @@ export function verify(input, meta = {}) {
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
   return {
-    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],
+    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [], market: parsed.market || null, running: !!parsed.strategy.running, factors: !!parsed.strategy.factors, intraday: parsed.intraday ?? null,
     verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },

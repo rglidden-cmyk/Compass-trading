@@ -140,3 +140,33 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["score"]["score"] == theirs["score"]["score"]
         assert [(f["id"], f["level"], f["text"]) for f in mine["flags"]] == [(f["id"], f["level"], f["text"]) for f in theirs["flags"]]
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
+
+
+def test_months_written_as_numbers_are_dates(tmp_path):
+    from compass_verify.__main__ import read
+    f = tmp_path / "m.csv"; f.write_text("date,strategy\n201801,0.01\n201802,-0.02\n201803,0.03\n")
+    assert [str(d.date()) for d in read(f)[1].index] == ["2018-01-31", "2018-02-28", "2018-03-31"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_money_paid_in_is_noticed_as_in_javascript(tmp_path):
+    from compass_verify.__main__ import read
+    engine = (pathlib.Path(__file__).resolve().parents[3] / "verify.js").as_uri()
+    for days in ([], [400], [250, 400, 600]):
+        bal = 1e5 * np.cumprod(1 + 0.0004 + 0.01 * np.random.default_rng(5).standard_normal(900))
+        for d in days: bal[d:] += 50000
+        f = tmp_path / "b.csv"; f.write_text("date,balance\n" + "\n".join(f"{d.date()},{b:.2f}" for d, b in zip(idx, bal)) + "\n")
+        name, r, _, _, balances = read(f); mine = verify(r, balances=balances)
+        js = f"import {{verify}} from {json.dumps(engine)};import {{readFileSync}} from 'node:fs';console.log(JSON.stringify(verify({{csv:readFileSync({json.dumps(str(f))},'utf8')}})))"
+        theirs = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, check=True).stdout)
+        flag = lambda v: [(x["level"], x["text"]) for x in v["flags"] if x["id"] == "money-moved"]
+        assert flag(mine) == flag(theirs) and len(flag(mine)) == (1 if days else 0) and mine["steps"] == theirs["steps"]
+        if days: assert str(idx[days[0]].date()) in flag(mine)[0][1]
+
+
+def test_a_repeated_hour_is_named(tmp_path):
+    from compass_verify.__main__ import read
+    rows = [f"{t},0.001" for t in pd.date_range("2024-01-02", periods=96, freq="h")]
+    f = tmp_path / "h.csv"; f.write_text("\n".join(["time,strategy"] + rows)); assert len(read(f)[1]) == 4
+    f.write_text("\n".join(["time,strategy"] + rows[:50] + rows[49:]))
+    with pytest.raises(ValueError, match="2024-01-04 01:00 has more than one row"): read(f)

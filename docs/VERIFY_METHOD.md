@@ -4,7 +4,9 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 
 ## Inputs
 - **Returns:** periodic returns (daily, weekly or monthly), as decimals, a % column, or an equity curve.
-- **Optional benchmark column:** cash (0%) is used if it's missing.
+- **Optional benchmark column:** cash (0%) is used if it's missing. In a file with `returns` and `strategy`, `returns` is read as the market and used.
+  A buy-and-hold or S&P 500 column is used the same way.
+- **Several rows a day** (hourly bars) are compounded into one return for each calendar date.
 - **Optional variant columns:** the other versions tried.
 - **Claims:** versions tried (`trials`), holdout start (the first date not used for tuning), turnover per year,
   and live or forward-tracked yes/no.
@@ -26,7 +28,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
      benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
      the file (more than 1% of weeks or months; in daily data, see below).
-   - **Warnings:** Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
+   - **Warnings:** a balance that moves more than 5% and more than 10 times a strong day (the 95th percentile of its
+     moves), which is usually money paid in or taken out; Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
      more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.

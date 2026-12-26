@@ -349,11 +349,215 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
 
+test('growth factors are not taken for a balance, a balance never for growth factors, and the Python client agrees', async () => {
+  const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const d = weekdays(300), r = series(300, 6, 0.0005, 0.01), text = csv(d, { strategy: r.map((x) => 1 + x) }), close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
+  for (const t of [text, tidy(text).csv]) { const p = parseReturnsCsv(t); assert.equal(p.strategy.kind, 'returns'); close(p.strategy.r, r); }
+  const v = verify({ csv: text }), same = verify({ csv: csv(d, { strategy: r }) }); assert.equal(v.factors, true); assert.equal(v.verdict.key, same.verdict.key); assert.ok(Math.abs(v.stats.reportedSharpe - same.stats.reportedSharpe) < 1e-6);
+  // Balances that start at 1, calm or choppy, stay balances; so does a short column, which cannot be told apart.
+  for (let seed = 1; seed <= 200; seed++) {
+    let w = 1, last = 0; const x = series(150, seed, 0.0002, 0.01), choppy = seed % 2;
+    assert.equal(parseReturnsCsv(csv(d.slice(0, 150), { balance: x.map((q) => { last = choppy ? q - 0.5 * last : q; return (w *= 1 + last); }) })).strategy.kind, 'equity', `seed ${seed}`);
+  }
+  assert.equal(parseReturnsCsv(csv(d.slice(0, 60), { strategy: r.slice(0, 60).map((x) => 1 + x) })).strategy.kind, 'equity');
+  const dir = mkdtempSync(join(tmpdir(), 'fac-')), f = join(dir, 'f.csv'); writeFileSync(f, text);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nprint(json.dumps(list(map(float, read(sys.argv[1])[1]))))', f], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) close(JSON.parse(py.stdout), r); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
+test('buy and hold is the benchmark in any order, never the strategy or a version of it', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const d = weekdays(300), s = series(300, 3, 0.0008, 0.01), m = series(300, 4, 0.0003, 0.01);
+  const rows = (a, b) => d.map((x, i) => `${x},${a[i]},${b[i]}`), want = verify({ csv: ['date,strategy,SPY', ...rows(s, m)].join('\n') });
+  for (const name of ['buy_and_hold', 'Buy & Hold', 'Buy and Hold Return', 'buyhold_return', 'buy-hold', 'BH', 'bh_ret', 'B&H', 'HODL', 'SP500', 'S&P 500', 'spx_close', '^GSPC']) {
+    if (/close/.test(name)) { assert.equal(parseReturnsCsv([`date,my rule,${name}`, ...rows(s, m)].join('\n')).benchmark?.name, name); continue; }
+    for (const text of [[`date,my rule,${name}`, ...rows(s, m)], [`date,${name},my rule`, ...rows(m, s)]].map((x) => x.join('\n'))) for (const t of [text, tidy(text).csv]) {
+      const v = verify({ csv: t }), p = parseReturnsCsv(t); assert.equal(p.strategy.name, 'my rule', name); assert.equal(p.variants.length, 0, name); assert.deepEqual(p.benchmark.r, m, name); assert.equal(v.verdict.key, want.verdict.key, name);
+    }
+  }
+  assert.equal(parseReturnsCsv(['date,buy_and_hold', ...d.map((x, i) => `${x},${m[i]}`)].join('\n')).strategy.name, 'buy_and_hold'); // alone, it can still be checked
+  for (const name of ['buy and hold filtered', 'BH momentum', 'hold']) assert.equal(parseReturnsCsv([`date,my rule,${name}`, ...rows(s, m)].join('\n')).variants.length, 1, name);
+  const several = tidyColumns(['date,buy_and_hold,rule A,rule B', ...d.map((x, i) => `${x},${m[i]},${s[i]},${s[i] / 2}`)].join('\n'));
+  assert.deepEqual(several.names, ['rule A', 'rule B']); for (const x of several.items) assert.deepEqual(parseReturnsCsv(x.csv).benchmark.r, m);
+  const sets = [['buy_and_hold', 'rule'], ['rule', 'S&P 500'], ['buy_and_hold'], ['BH momentum', 'rule'], ['returns', 'strategy', 'hodl']], want2 = ['buy_and_hold', 'S&P 500', null, null, 'hodl'];
+  const { marketColumn } = await import('../validate.js'); assert.deepEqual(sets.map((x) => x[marketColumn(x)] ?? null), want2);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import market\nprint(json.dumps([market(x) for x in json.loads(sys.argv[1])]))', JSON.stringify(sets)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), want2); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
+test('trade lists named like net_pnl and exit_date are read, after costs when they can be, and a daily P&L in percent stays a return', async () => {
+  const { isTradeLog } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), d = weekdays(400), p = series(400, 21, 20, 300).map((x) => Number(x.toFixed(2)));
+  const file = (head, row) => [head, ...d.map((x, i) => row(x, p[i], i))].join('\n'), total = (t) => parseReturnsCsv(tidy(t).csv).trades.reduce((a, x) => a + x.pnl, 0), near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
+  const sum = p.reduce((a, x) => a + x, 0), fees = 400 * 2.5, from = (t) => parseReturnsCsv(tidy(t).csv).fromTrades;
+  near(total(file('entry_date,exit_date,pnl', (x, y) => `${x},${x},${y}`)), sum);
+  near(total(file('exit_date,gross_pnl,commission', (x, y) => `${x},${y},2.5`)), sum - fees);
+  for (const order of ['exit_date,gross_pnl,commission,net_pnl', 'Exit Date,Gross P&L,Commission,Net P&L']) { const t = file(order, (x, y) => `${x},${y},2.5,${(y - 2.5).toFixed(2)}`); near(total(t), sum - fees); assert.match(from(t).profitColumn, /net/i); assert.match(from(t).costNote, /already after “commission”/i); }
+  const gross = file('exit_date,gross_pnl', (x, y) => `${x},${y}`); near(total(gross), sum); assert.match(from(gross).costNote, /“gross_pnl” is before costs/);
+  for (const n of ['daily_pnl', 'Daily P&L', 'net_pnl', 'pnl_usd', 'daily net profit']) near(total(file(`date,${n}`, (x, y) => `${x},${y}`)), sum);
+  // A daily P&L written as a return, in decimals or percent, and one beside the balance, are not trades.
+  for (const f of [(y) => y / 1e5, (y) => `${(y / 1e3).toFixed(3)}%`, (y) => y / 1e3]) assert.equal(isTradeLog(file('date,daily_pnl', (x, y) => `${x},${f(y)}`)), false);
+  assert.equal(isTradeLog(file('date,daily_pnl,equity', (x, y, i) => `${x},${y},${1e5 + i}`)), false); assert.equal(isTradeLog('date,strategy_return,net_pnl\n2024-01-02,0.01,500'), false);
+  assert.equal(isTradeLog(file('exit_date,pnl_pct', (x, y) => `${x},${y / 100}`)), false); // a percent of what is not said
+});
+
+test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const d = weekdays(500), r = series(500, 11, 0.0006, 0.008), m = series(500, 12, 0.0003, 0.01), grow = (x) => { let v = 1; return x.map((y) => (v *= 1 + y)); }, close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
+  const want = verify({ csv: csv(d, { strategy: r, SPY: m }) }), four = csv(d, { market_return: m, strategy_return: r, cumulative_market: grow(m), cumulative_strategy: grow(r) });
+  for (const t of [four, tidy(four).csv]) { const p = parseReturnsCsv(t); assert.equal(p.variants.length, 0); assert.equal(p.strategy.name, 'strategy_return'); assert.equal(p.benchmark.name, 'market_return'); assert.equal(verify({ csv: t }).verdict.key, want.verdict.key); }
+  assert.equal(tidyColumns(four), null); // one strategy, so nothing to choose between
+  for (const less of [0, 1]) for (const order of [['cumulative_market', 'cumulative_strategy'], ['cumulative_strategy', 'cumulative_market']]) {
+    const t = csv(d, Object.fromEntries(order.map((n) => [n, grow(/market/.test(n) ? m : r).map((x) => x - less)]))), p = parseReturnsCsv(tidy(t).csv);
+    assert.equal(p.strategy.name, 'cumulative_strategy'); assert.equal(p.benchmark.name, 'cumulative_market'); close(p.strategy.r.slice(1), r.slice(-p.strategy.r.length + 1)); close(p.benchmark.r.slice(1), m.slice(-p.benchmark.r.length + 1));
+  }
+  const sets = [['cumulative_market', 'cumulative_strategy'], ['returns', 'strategy', 'cum_market'], ['strategy_return', 'market_cumulative_returns'], ['cumulative_market'], ['Total Market', 'rule']], bench = ['cumulative_market', 'returns', 'market_cumulative_returns', null, null];
+  const { marketColumn, helperColumns } = await import('../validate.js'); assert.deepEqual(sets.map((x) => x[marketColumn(x)] ?? null), bench);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import market,helpers\nprint(json.dumps([[market(x),helpers(x)] for x in json.loads(sys.argv[1])]))', JSON.stringify([...sets, four.split('\n')[0].split(',').slice(1)])], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), [...sets, four.split('\n')[0].split(',').slice(1)].map((x) => [x[marketColumn(x)] ?? null, x.filter((_, i) => helperColumns(x).has(i))]));
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/); // skipped where pandas is not installed
+});
+
+test('hours survive the night the clocks go back, and a few blank hours are not whole missing days', async () => {
+  const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), r = series(24 * 400, 13, 0.0001, 0.003), at = Date.UTC(2021, 5, 1, 4), back = Date.UTC(2021, 10, 7, 6), on = Date.UTC(2022, 2, 13, 7);
+  const local = r.map((_, i) => { const t = at + i * 36e5, summer = t < back || t >= on; return new Date(t - (summer ? 4 : 5) * 36e5).toISOString().slice(0, 19).replace('T', ' '); });
+  const text = csv(local, { strategy: r }); for (const t of [text, tidy(text).csv]) { const p = parseReturnsCsv(t); assert.equal(p.intraday, r.length); assert.equal(new Set(p.dates).size, p.dates.length); }
+  const twice = text.split('\n'); twice.splice(100, 0, twice[99]); 
+  const at99 = local[98].slice(0, 16), wrong = local.slice(); [wrong[200], wrong[201]] = [wrong[201], wrong[200]];
+  for (const t of [twice.join('\n'), tidy(twice.join('\n')).csv]) assert.ok(verify({ csv: t }).reasons.join(' ').startsWith(`${at99} has more than one row`)); // any other repeated row is a fault, and is named
+  for (const t of [csv(wrong, { strategy: r })].flatMap((x) => [x, tidy(x).csv])) assert.match(verify({ csv: t }).reasons.join(' '), new RegExp(`^${local[200].slice(0, 16)} comes after a later time`));
+  const two = csv(local.slice(0, 2400).flatMap((x) => [x, x]), { strategy: r.slice(0, 4800) }); assert.match(verify({ csv: two }).reasons.join(' '), /each stock or strategy a column of its own/);
+  const holes = verify({ csv: csv(local, { strategy: r.map((x, i) => (i % 300 === 5 ? '' : x)) }) }), f = holes.flags.find((x) => x.id === 'blanks');
+  assert.equal(f.level, 'warning'); assert.match(f.text, /^3\d rows have no figure/);
+});
+
+test('several rows a day are combined into daily returns, and a repeated day without times is explained', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const d = weekdays(300), h = [9, 11, 13, 15], r = series(1200, 8, 0.0002, 0.005), m = series(1200, 9, 0.0001, 0.005);
+  const join4 = (x) => d.map((_, i) => x.slice(i * 4, i * 4 + 4).reduce((g, y) => g * (1 + y), 1) - 1), close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
+  const stamps = d.flatMap((x) => h.map((k) => [x, k])), two = (k) => String(k).padStart(2, '0'), want = verify({ csv: csv(d, { strategy: join4(r), SPY: join4(m) }) });
+  const write = { space: ([x, k]) => `${x} ${two(k)}:30:00`, iso: ([x, k]) => `${x}T${two(k)}:30:00Z`, us: ([x, k]) => `${x.slice(5, 7)}/${x.slice(8)}/${x.slice(0, 4)} ${k % 12 || 12}:30 ${k < 12 ? 'AM' : 'PM'}` };
+  const files = Object.values(write).map((w) => csv(stamps.map(w), { strategy: r, SPY: m }));
+  files.push(['Date,Time,strategy,SPY', ...stamps.map(([x, k], i) => `${x},${two(k)}:30,${r[i]},${m[i]}`)].join('\n'));
+  for (const f of files) for (const t of [f, tidy(f).csv]) {
+    const p = parseReturnsCsv(t), v = verify({ csv: t }); assert.equal(p.intraday, 1200); assert.deepEqual(p.dates, d); close(p.strategy.r, join4(r)); close(p.benchmark.r, join4(m));
+    assert.equal(v.intraday, 1200); assert.equal(v.meta.frequency, 'daily'); assert.equal(v.verdict.key, want.verdict.key); assert.ok(Math.abs(v.stats.reportedSharpe - want.stats.reportedSharpe) < 1e-6);
+  }
+  const [head, ...rows] = files[0].split('\n'); close(parseReturnsCsv(tidy([head, ...rows.reverse()].join('\n')).csv).strategy.r, join4(r)); // newest first
+  let b = 1e5; const bal = parseReturnsCsv(csv(stamps.map(write.space), { equity: r.map((x) => (b *= 1 + x)) })); // a balance starts at its first row
+  close(bal.strategy.r.slice(1), join4(r).slice(1)); assert.equal(bal.dates.length, 300);
+  for (const x of tidyColumns(csv(stamps.map(write.us), { 'rule A': r, 'rule B': m })).items) assert.equal(parseReturnsCsv(x.csv).dates.length, 300);
+  assert.equal(parseReturnsCsv(csv(d.map((x) => `${x} 16:00`), { strategy: join4(r) })).intraday, null); // one row a day, as before
+  for (const f of [csv(d.flatMap((x) => [x, x]), { strategy: r.slice(0, 600) }), csv(d.flatMap((x) => [`${x} 16:00`, `${x} 16:00`]), { strategy: r.slice(0, 600) })]) for (const t of [f, tidy(f).csv]) assert.match(verify({ csv: t }).reasons.join(' '), new RegExp(`${d[0]} has more than one row`));
+  const dir = mkdtempSync(join(tmpdir(), 'hours-'));
+  for (const f of files) {
+    const path = join(dir, 'f.csv'); writeFileSync(path, f);
+    const py = spawnSync('python3', ['-W', 'ignore', '-c', 'import json,sys\nfrom compass_verify.__main__ import read\nx=read(sys.argv[1])\nprint(json.dumps([list(map(float,x[1])),list(map(float,x[2]))]))', path], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+    if (py.status === 0) { const [s, k] = JSON.parse(py.stdout); close(s, join4(r)); close(k, join4(m)); } // skipped where pandas is not installed
+    else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+  }
+  rmSync(dir, { recursive: true });
+});
+
+test('months without a day are read as the end of each month', async () => {
+  const { monthEnd } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js');
+  for (const s of ['2020-02', '2020/2', '202002', '02/2020', 'Feb 2020', 'February 2020', 'FEB-2020', '"Feb. 2020"']) assert.equal(monthEnd(s), '2020-02-29', s);
+  for (const s of ['2020-13', 'Feb-20', '2020', '2020-02-03', 'Mayor 2020', '', 'Total']) assert.equal(monthEnd(s), null, s);
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], r = series(60, 4, 0.01, 0.03);
+  const ym = r.map((_, i) => [2018 + Math.floor(i / 12), i % 12]), ends = ym.map(([y, m]) => new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10));
+  const same = verify({ csv: csv(ends, { strategy: r }) }); assert.equal(same.meta.frequency, 'monthly');
+  for (const write of [([y, m]) => `${y}-${String(m + 1).padStart(2, '0')}`, ([y, m]) => `${names[m]} ${y}`, ([y, m]) => `${y}${String(m + 1).padStart(2, '0')}`]) {
+    const text = csv(ym.map(write), { strategy: r });
+    for (const t of [text, tidy(text).csv, tidy(text.split('\n').slice(1).join('\n')).csv]) {
+      const p = parseReturnsCsv(t), v = verify({ csv: t });
+      assert.deepEqual(p.dates, ends); assert.deepEqual(p.strategy.r, r); assert.equal(v.verdict.key, same.verdict.key); assert.equal(v.stats.reportedSharpe, same.stats.reportedSharpe);
+    }
+  }
+  const gap = csv(ym.map(([y, m]) => `${names[m]} ${y}`), { strategy: r }).split('\n'); gap.splice(20, 3);
+  assert.ok(verify({ csv: gap.join('\n') }).flags.some((f) => f.id === 'missing-rows'), 'absent months are still noticed');
+  assert.throws(() => parseReturnsCsv('date,strategy\n2020-01,0.01\n2020-02-15,0.02\n2020-03,0.01'), /is not a date/); // a mix is not guessed at
+});
+
+test('a cumulative return is a running total, never judged as daily returns, and the Python client agrees', async () => {
+  const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const d = weekdays(400), r = series(400, 9, 0.0006, 0.008); let v = 1; const worth = r.map((x) => (v *= 1 + x));
+  const cases = [
+    { cumulative_return: worth.map((x) => x - 1) }, { 'Cumulative Return %': worth.map((x) => (x - 1) * 100) }, { cum_returns: worth }, { 'Cumulative Strategy Returns (%)': worth.map((x) => x * 100) },
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'cum-')), close = (a, b, why) => { assert.equal(a.length, b.length, why); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9, why)); };
+  const files = cases.map((cols, i) => { const f = join(dir, `${i}.csv`); writeFileSync(f, csv(d, cols)); return f; });
+  cases.forEach((cols) => { for (const text of [csv(d, cols), tidy(csv(d, cols)).csv]) { const p = parseReturnsCsv(text); assert.equal(p.strategy.running, true); close(p.strategy.r, r.slice(1), Object.keys(cols)[0]); } });
+  // A total that has more than doubled is all positive and mostly over 0.5, but it still starts from nothing.
+  const big = r.map((x) => x + 0.004); let w = 1; const total = big.map((x) => (w *= 1 + x) - 1); assert.ok(total.at(-1) > 2);
+  close(parseReturnsCsv(csv(d, { cumulative_return: total })).strategy.r, big.slice(1), 'large gain');
+  // Beside daily returns it is only a working column; "total return" can be one day's, dividends included, so it is not touched.
+  assert.deepEqual(parseReturnsCsv(csv(d, { returns: r, cumulative_return: total })).strategy.r, r);
+  assert.deepEqual(parseReturnsCsv(csv(d, { 'total return': r })).strategy.r, r);
+  const rep = verify({ csv: csv(d, cases[0]) }); assert.equal(rep.running, true); assert.ok(Math.abs(rep.stats.reportedSharpe) < 5);
+  assert.match(formatReport(evidenceReport(parseReturnsCsv(csv(d, cases[0])))), /is a running total/);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nprint(json.dumps([list(map(float, read(f)[1])) for f in sys.argv[1:]]))', ...files], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) JSON.parse(py.stdout).forEach((x, i) => close(x, r.slice(1), `Python ${i}`)); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
+test('bare returns beside a strategy column are the market, not the strategy, and the Python client agrees', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { publicSummary, verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  // columns => judged, benchmark, versions, not used
+  const cases = [
+    ['returns,strategy', 'strategy', 'returns', '', ''], ['strategy,returns', 'strategy', 'returns', '', ''], ['close,Returns,position,Strategy', 'Strategy', 'Returns', '', 'close,position'],
+    ['log_returns,strategy_returns', 'strategy_returns', 'log_returns', '', ''], ['returns,strategy,benchmark', 'strategy', 'benchmark', '', 'returns'], ['returns,strategy,v1', 'strategy', 'returns', 'v1', ''],
+    ['market_returns,strategy_returns', 'strategy_returns', 'market_returns', '', ''], ['ret,SPY_return', 'ret', 'SPY_return', '', ''],
+    // Left alone: no column says it is the strategy, or the name only starts like a market's.
+    ['returns,version_2', 'returns', null, 'version_2', ''], ['strategy,v1', 'strategy', null, 'v1', ''], ['market_neutral,v1', 'market_neutral', null, 'v1', ''], ['spy_momentum,v1', 'spy_momentum', null, 'v1', ''],
+  ];
+  const d = weekdays(300), dir = mkdtempSync(join(tmpdir(), 'cols-'));
+  const files = cases.map(([names], i) => {
+    const cols = Object.fromEntries(names.split(',').map((n, k) => [n, series(300, 3 + k, 0.0005, 0.01).map((x, j) => (n === 'close' ? 100 + j / 10 : x))]));
+    const text = csv(d, cols), file = join(dir, `${i}.csv`); writeFileSync(file, text); return { text, file, cols };
+  });
+  cases.forEach(([names, judged, bench, versions, unused], i) => {
+    for (const text of [files[i].text, tidy(files[i].text).csv]) {
+      const p = parseReturnsCsv(text);
+      assert.deepEqual([p.strategy.name, p.benchmark?.name ?? null, p.variants.map((v) => v.name).join(), p.ignored.join()], [judged, bench, versions, unused], names);
+      assert.deepEqual(p.strategy.r, files[i].cols[judged], names);
+    }
+  });
+  assert.equal(tidyColumns(files[0].text), null); // one strategy, so there is nothing to choose between
+  for (const { csv: one } of tidyColumns(files[5].text).items) assert.match(parseReturnsCsv(one).benchmark.name, /returns/); // each strategy keeps the market beside it
+  assert.equal(verify({ csv: files[0].text }).market, 'returns');
+  assert.match(formatReport(evidenceReport(parseReturnsCsv(files[0].text))), /"returns" was read as the market's own returns/);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor f in sys.argv[1:]:\n    n,s,b,v,_=read(f)\n    out.append([n,None if b is None else b.name,"" if v is None else ",".join(v.columns)])\nprint(json.dumps(out))', ...files.map((f) => f.file)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c.slice(1, 4))); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
 test('working columns are neither judged nor counted as versions tried, and the Python client agrees', async () => {
   const { helperColumns } = await import('../validate.js'), { tidy, tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
   const cases = [
     ['close,returns', 'close'], ['drawdown,returns', 'drawdown'], ['Open,High,Low,Close,Volume,Strategy Return', 'Open,High,Low,Close,Volume'], ['position,signal,my rule', 'position,signal'],
     ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
+    // The same result before and after costs: only what was kept is judged.
+    ['gross_return,net_return', 'gross_return'], ['Net,Gross,SPY', 'Gross'], ['strategy_gross,strategy', 'strategy_gross'], ['Return before costs (%),Return after costs (%)', 'Return before costs (%)'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'],
+    ['gross_return', ''], ['gross_return,strategy', ''], ['gross A,net B', ''],
+    // Buy and hold is the benchmark, or not used when one is named. It is never a version.
+    ['strategy,buy_and_hold', ''], ['strategy,buy_and_hold,SPY', 'buy_and_hold'], ['buy_and_hold,returns,strategy', 'returns'], ['strategy,Buy & Hold,S&P 500', 'S&P 500'], ['buy_and_hold,close', 'close'],
+    // What backtesters write beside the result: indicators, cash, counts, costs, the profit in money, rolling figures.
+    ['rsi,close,strategy_returns', 'rsi,close'], ['sma_20,sma_50,close,position,returns', 'sma_20,sma_50,close,position'], ['returns,MACD,MACD Signal,Upper Band', 'MACD,MACD Signal,Upper Band'], ['cash,equity', 'cash'],
+    ['num_trades,returns', 'num_trades'], ['returns,rolling_sharpe,Volatility', 'rolling_sharpe,Volatility'], ['daily_pnl,equity', 'daily_pnl'], ['ending_cash,ending_value,returns,pnl', 'ending_cash,ending_value,pnl'],
+    ['starting_value,ending_value', 'starting_value'], ['returns,transaction_costs,max_drawdown', 'transaction_costs,max_drawdown'],
+    // The same words as the names of strategies, or with nothing else to judge.
+    ['RSI,MACD,SMA 50', ''], ['my rule,RSI,MACD', ''], ['Cash secured puts,Volatility targeting', ''], ['Trade war,Win rate booster', ''], ['daily_pnl', ''], ['cash', ''], ['Momentum,Long value,Volatility', ''],
+    // The pandas tutorial: running totals beside the returns, and what is left when only the totals are there.
+    ['market_return,strategy_return,cumulative_market,cumulative_strategy', 'cumulative_market,cumulative_strategy'], ['returns,strategy,cum_market,cum_strategy', 'cum_market,cum_strategy'],
+    ['strategy_return,cumulative_market', ''], ['cumulative_market,cumulative_strategy', ''], ['cumulative_strategy', ''], ['cum_returns,buy_and_hold', ''], ['Cumulative Strategy Returns,Cumulative Market Returns', ''],
     // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
     ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
   ];
