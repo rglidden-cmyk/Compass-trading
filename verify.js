@@ -496,7 +496,7 @@ export function verify(input, meta = {}) {
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
   return {
-    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [], market: parsed.market || null, running: !!parsed.strategy.running,
+    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [], market: parsed.market || null, running: !!parsed.strategy.running, factors: !!parsed.strategy.factors,
     verdict: { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : {}) }, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },

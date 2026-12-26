@@ -76,6 +76,14 @@ def _kind(col: pd.Series) -> str:
     return "equity" if len(v) and (v > 0).all() and v.median() > 0.5 else "returns"
 
 
+def _is_factors(col: pd.Series) -> bool:
+    """Growth factors (1.002 is a gain of 0.2%), not a balance (factorReturns in validate.js)."""
+    v = col.dropna()
+    if len(v) < 120 or _kind(col) != "equity" or not 0.8 <= v.median() <= 1.25: return False
+    x = (v - v.mean()).to_numpy(); swing = float((x * x).sum())
+    return swing > 0 and float((x[1:] * x[:-1]).sum()) / swing < 0.2
+
+
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
@@ -103,7 +111,10 @@ def read(path):
     running = {c: b for c in cols if (b := _balance(df[c])) is not None}
     for c, b in running.items(): df[c] = b
     if others[0] in running: print(f'"{others[0]}" is a running total, so each period\'s return was worked out from it.', file=sys.stderr)
-    kinds = {c: "equity" if c in running else _kind(df[c]) for c in cols}
+    factors = [c for c in cols if c not in running and _is_factors(df[c])]
+    for c in factors: df[c] = df[c] - 1
+    if others[0] in factors: print(f'"{others[0]}" was read as growth factors: 1.002 is a gain of 0.2%.', file=sys.stderr)
+    kinds = {c: "equity" if c in running else "returns" if c in factors else _kind(df[c]) for c in cols}
     need = [others[0]] + ([bench] if bench is not None else [])
     balances = all(kinds[c] == "equity" for c in need)
     if balances: df = df.dropna(subset=need) # the change carries over to the next figure

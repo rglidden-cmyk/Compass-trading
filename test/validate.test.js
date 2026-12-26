@@ -349,6 +349,25 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
 
+test('growth factors are not taken for a balance, a balance never for growth factors, and the Python client agrees', async () => {
+  const { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const d = weekdays(300), r = series(300, 6, 0.0005, 0.01), text = csv(d, { strategy: r.map((x) => 1 + x) }), close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
+  for (const t of [text, tidy(text).csv]) { const p = parseReturnsCsv(t); assert.equal(p.strategy.kind, 'returns'); close(p.strategy.r, r); }
+  const v = verify({ csv: text }), same = verify({ csv: csv(d, { strategy: r }) }); assert.equal(v.factors, true); assert.equal(v.verdict.key, same.verdict.key); assert.ok(Math.abs(v.stats.reportedSharpe - same.stats.reportedSharpe) < 1e-6);
+  // Balances that start at 1, calm or choppy, stay balances; so does a short column, which cannot be told apart.
+  for (let seed = 1; seed <= 200; seed++) {
+    let w = 1, last = 0; const x = series(150, seed, 0.0002, 0.01), choppy = seed % 2;
+    assert.equal(parseReturnsCsv(csv(d.slice(0, 150), { balance: x.map((q) => { last = choppy ? q - 0.5 * last : q; return (w *= 1 + last); }) })).strategy.kind, 'equity', `seed ${seed}`);
+  }
+  assert.equal(parseReturnsCsv(csv(d.slice(0, 60), { strategy: r.slice(0, 60).map((x) => 1 + x) })).strategy.kind, 'equity');
+  const dir = mkdtempSync(join(tmpdir(), 'fac-')), f = join(dir, 'f.csv'); writeFileSync(f, text);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nprint(json.dumps(list(map(float, read(sys.argv[1])[1]))))', f], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) close(JSON.parse(py.stdout), r); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
 test('months without a day are read as the end of each month', async () => {
   const { monthEnd } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js');
   for (const s of ['2020-02', '2020/2', '202002', '02/2020', 'Feb 2020', 'February 2020', 'FEB-2020', '"Feb. 2020"']) assert.equal(monthEnd(s), '2020-02-29', s);

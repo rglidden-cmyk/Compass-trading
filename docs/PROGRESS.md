@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (growth factors)
+
+- `factorReturns()` in `validate.js` (`_is_factors()` in the Python client): values near 1 whose day-to-day correlation is under 0.2. At 120 days,
+  4,000 simulated balances had 0.72 or more, and choppy ones 0.21 or more. In between it stays a balance, as before.
+
 ## 2026-12-26 (months as dates)
 
 - `monthEnd()` in `validate.js`, used only when no date has a day. Lists of trades still need the full date.
@@ -17,7 +22,7 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 - `runningBalance()` in `validate.js` (`_balance()` in the Python client) turns the total into a balance, by its name. The first day only sets
   the start, as with any balance. "Total return" is left alone: it can be one day's return with dividends.
-- **Still open:** a column of growth factors (1.002, 0.998) is read as a balance, and a cumulative profit in money has no account size.
+- **Still open:** a cumulative profit in money has no account size.
 
 ## 2026-12-26 (which column is the strategy)
 

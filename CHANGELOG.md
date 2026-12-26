@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Growth factors are told apart from a balance
+
+- **Fixed:** a column of growth factors (1.002 for a gain of 0.2%) was taken for an account balance, so every number was wrong. It is read as
+  returns now, and the report says so. This needs 120 rows or more; a shorter column can't be told apart. **Check such a file again.**
+
 ### Monthly returns are read as funds write them
 
 - **Fixed:** months without a day (`2018-01`, `Jan 2018`, `01/2018`, `201801`) were refused as "not a date". Each is read as the end of its
