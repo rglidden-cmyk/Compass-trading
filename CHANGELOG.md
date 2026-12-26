@@ -11,6 +11,13 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Can you spot the real one?
+
+- **The examples are a guessing game.** Four charts that give nothing away, one with a real edge. Pick one: Compass checks it, says whether you were fooled, and names all four. The lucky one shows the tries it was hiding.
+- **The charts are drawn from the returns that are checked.** Some were sketches before.
+- **"What it checks" is a set of tiles**, with luck, the question the page asks, as the large one.
+- **One last button beside the questions**, "Check my backtest", opens the file window.
+
 ### The sea in full 3D
 
 - **The picture beside the headline is now real 3D**: smooth water with light, shadows, hollows and distance, drawn on the graphics chip. The lantern lights the waves it passes and sparks rise from the lucky line.

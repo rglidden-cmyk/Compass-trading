@@ -524,7 +524,17 @@ function offerJump(moved) {
   jumpWatch.observe(v);
 }
 let checkSeq = 0;
-async function check(input, meta, source, { stay = false } = {}) {
+/** The four examples start without names. The first one picked is the visitor's guess: every card then says what it is. */
+function unmask(card) {
+  const all = card.parentElement, letter = (c) => c.querySelector('.ex-ask').textContent.slice(-1), name = letter(card), real = letter(all.querySelector('.good'));
+  for (const x of all.children) { x.classList.toggle('on', x === card); x.setAttribute('aria-pressed', x === card); }
+  if (all.classList.contains('told')) return;
+  all.classList.add('told'); card.insertAdjacentHTML('beforeend', '<i class="ex-you">Your pick</i>');
+  const fooled = { overfit: 'was only lucky', martingale: 'hides its big losses', peek: 'uses tomorrow’s prices' }[card.dataset.sample];
+  $('#exLead .ex-q').textContent = fooled ? `Fooled. ${name} ${fooled}.` : `You spotted it. ${name} is the real one.`;
+  $('#exLead .ex-hint span').textContent = fooled ? `The real edge was ${real}.` : 'The other three only look good.';
+}
+async function check(input, meta, source, { stay = false, at = null } = {}) {
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
@@ -555,7 +565,7 @@ async function check(input, meta, source, { stay = false } = {}) {
     reveal(out);
     offerJump(moved);
     if (rep.ok && returns) { buildCloud(returns, bench); const tag = $('#cloudTag'); if (tag) tag.innerHTML = source === 'sample' ? 'Sample <span class="sim-stamp" style="height:16px">SIMULATED</span>' : esc(meta.name || 'Your file'); }
-    if (!stay) out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    if (!stay) (at || out).scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
     if (mine !== checkSeq) return;
     say('This file could not be checked.');
@@ -1076,10 +1086,11 @@ async function init() {
     checkFiles(f);
   });
   wirePaste();
-  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.ex').forEach((x) => x.classList.toggle('on', x === b));
-    const s = sampleCsv(b.dataset.sample); fillFromSample(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample');
+  document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => { if (b.matches('.ex')) unmask(b);
+    const s = sampleCsv(b.dataset.sample); fillFromSample(s.meta); check({ csv: s.csv }, { ...s.meta, challenge: readMetaForm().challenge }, 'sample', { at: b.matches('.ex') ? $('#exLead') : null });
     if (b.closest('.catches')) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   }));
+  $('#tryOwn')?.addEventListener('click', () => { $('#drop1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); $('#pick1').click(); });
   // Changing a setting checks the same returns again, in place: no need to choose the file a second time.
   $('#metaForm').addEventListener('change', (e) => {
     if (e.target.id === 'mTrials') triesSaid = true;

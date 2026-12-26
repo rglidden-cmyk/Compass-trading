@@ -37,7 +37,7 @@ with sync_playwright() as p:
         assert g.evaluate("document.querySelector('#drop1').getBoundingClientRect().top < innerHeight * 0.75"), f"the tool is in the first screen at {w}"
         # The owner wants one minimal page: the tool with its examples, what it checks, and one list of questions.
         shape = g.evaluate("[[...document.querySelectorAll('main h2')].filter((h) => h.checkVisibility()).map((h) => h.textContent), document.documentElement.scrollHeight, document.querySelectorAll('main > section').length]")
-        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < (2200 if w > 600 else 2700), f"the page should stay three short parts: {shape}"
+        assert shape[0] == ["What it checks", "Questions"] and shape[2] == 3 and shape[1] < {1440: 2310, 1024: 2310, 768: 2530, 390: 2870, 320: 3070}[w], f"the page should stay three short parts: {shape}"
         g.click(".fan button"); g.click(".fan button")
         for _ in range(12):  # a winner of any size stays inside the picture, and new draws differ
             g.evaluate("document.querySelector('.fan button').click()"); x, y = map(int, g.get_attribute(".fan canvas", "data-tip").split(",")); cw, ch = g.evaluate("(() => { const r = document.querySelector('.fan canvas').getBoundingClientRect(); return [r.width, r.height]; })()")
@@ -393,7 +393,7 @@ with sync_playwright() as p:
     g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); g.wait_for_selector("#result1 .course span", state="attached")
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
-    g.locator(".ex").nth(1).click(); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
     g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
     assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
     # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.
@@ -411,6 +411,22 @@ with sync_playwright() as p:
     g.mouse.move(spot[0] - 700, spot[1]); g.wait_for_timeout(2500); right = g.evaluate("(() => { const c = document.createElement('canvas'), f = document.querySelector('.fan canvas'); c.width = 200; c.height = 100; const x = c.getContext('2d'); x.drawImage(f, 0, 0, 200, 100); const d = x.getImageData(199, 0, 1, 100).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 90) n++; return n; })()")
     assert right < 5, f"turned all the way, the sea still ends inside the picture: {right}"
     g.mouse.up(); assert not g.evaluate("document.documentElement.classList.contains('turning')")
+    # The guessing game: four charts that give nothing away, and one press that checks the pick and names them all.
+    for size in ((1280, 800), (390, 844)):
+        for name, says in (("honest", "You spotted it. C is the real one."), ("overfit", "Fooled. A was only lucky."), ("martingale", "Fooled. B hides its big losses."), ("peek", "Fooled. D uses tomorrow’s prices.")):
+            q = b.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce"); q.goto(BASE + "/", wait_until="networkidle"); wait(q, "window.__verifyReady === true")
+            cards = "[...document.querySelectorAll('.ex')]"
+            assert q.evaluate(f"{cards}.map((e) => e.innerText.trim())") == [f"Strategy {x}" for x in "ABCD"], "no card says what it is before a pick"
+            assert q.evaluate(f"new Set({cards}.map((e) => getComputedStyle(e.querySelector('.hl')).stroke)).size") == 1 and q.evaluate("[...document.querySelectorAll('.ex .bg, .ex .cut')].every((e) => getComputedStyle(e).opacity === '0')"), "nor does its drawing"
+            box = "(() => { const r = document.querySelector('.exs').getBoundingClientRect(); return [r.width, r.height]; })()"; was = q.evaluate(box)
+            q.click(f".ex[data-sample={name}]"); q.wait_for_selector("#result1 [data-verdict]")
+            assert q.inner_text(".ex-q") == says and q.evaluate(box) == was, (q.inner_text(".ex-q"), was, q.evaluate(box))
+            assert q.evaluate(f"{cards}.every((e) => !e.innerText.includes('Strategy'))") and q.locator(".ex-you").count() == 1 and q.locator(".ex[aria-pressed=true]").count() == 1
+            assert q.is_visible(".ex-hint .sim-stamp") and q.evaluate("(() => { const a = document.querySelector('.ex-q').getBoundingClientRect(), v = document.querySelector('#result1 .verdict').getBoundingClientRect(); return a.top >= 0 && v.top < innerHeight; })()"), "the unmasked cards and the answer are seen together"
+            q.click(".ex[data-sample=honest]"); wait(q, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Verified'"); assert q.inner_text(".ex-q") == says and q.locator(".ex-you").count() == 1, "only the first pick is the guess"
+            q.close()
+    with g.expect_file_chooser(): g.click("#tryOwn")  # the last button on the page opens the same file window
+    g.evaluate("scrollTo(0, 0)"); g.wait_for_timeout(700)
     # The example cards lean towards the pointer, and stand straight again after it.
     card = g.locator(".ex").first; card.hover(position={"x": 8, "y": 8}); assert card.evaluate("(c) => parseFloat(c.style.getPropertyValue('--ry')) < -3")
     g.mouse.move(2, 2); assert card.evaluate("(c) => c.style.getPropertyValue('--ry') === '0deg'"); g.close()
