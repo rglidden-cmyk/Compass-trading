@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Dates as people write them
+
+- The report, its chart, the saved summary and the copied result now write "16 Nov 2021", like the certificate, instead of "2021-11-16". Files, the exported table and the API keep the sortable form.
+- The saved summary now says what its verdict means, and "holdout" and "Deflated Sharpe" gave way to plain words when a setting changes.
+
 ### A certificate anyone can read, and a chart that prints
 
 - The certificate page now says what its verdict means, uses the report's words and ordinary dates, and leaves out figures that were not measured. It was written for the person who ran the check, but read by the person they sent it to.

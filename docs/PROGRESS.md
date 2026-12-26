@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (17:25 hourly run): dates, and the text people take away
+
+- **How:** read the saved summary and the copied result for three kinds of record, then listed every computer-style date a visitor can see.
+- **Why were there two styles?** The checker writes sortable dates because programs read its answer, and the page printed them as they came. They are now put right where they are shown (`longDay` and `plainDays` in ui/fmt.js), so the API, the Python client and the report ids are unchanged.
+- **Left as they are:** the file examples, and errors that name a row, because there the date has to match what is in the file.
+- **Comparable products:** from general knowledge, not looked up this hour: Stripe and Linear show "16 Nov 2021" on screen and keep the sortable form for exports.
+
 ## 2026-12-26 (16:25 hourly run): what leaves the page
 
 - **How:** pressed every button under "Save", opened what came out, and read it as the person who receives it.

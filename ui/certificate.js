@@ -1,11 +1,11 @@
 // Certificate page: /report.html?t=<signed token>. The server checks the HMAC signature (GET /api/verify?card=) and
 // returns the summary; an unsigned or altered token is shown as NOT verified. Everything shown is escaped.
+import { longDay as day } from './fmt.js';
 import { mountPlain } from './plain.js';
 mountPlain();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pc = (x, d = 0) => `${(x * 100).toFixed(d)}%`;
 const nf = (x) => Number(x).toFixed(2);
-const day = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) ? new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : String(d ?? ''));
 const TONE = { verified: 'good', promising: 'ok', unproven: 'neutral', under: 'bad', overfit: 'bad', data: 'bad' };
 const FLAG = { 'sharpe-too-high': 'Sharpe implausibly high', 'sharpe-high': 'Sharpe unusually high', 'win-rate': 'Win rate implausibly high', 'win-rate-high': 'Win rate unusually high', autocorr: 'Smoothed returns', gaps: 'Gaps in the data', blanks: 'Missing figures', 'missing-rows': 'Missing rows', 'benchmark-units': 'Benchmark units', 'same-day': 'Look-ahead', extreme: 'Extreme returns', 'drawdown-shallow': 'Drawdown too shallow', pennies: 'Martingale-style tail risk' };
 

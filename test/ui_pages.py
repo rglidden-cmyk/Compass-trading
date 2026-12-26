@@ -1,7 +1,7 @@
 # Browser tests for every page of the platform: loads without errors under the strict CSP, no horizontal overflow on
 # a phone, the command palette, and each page's main interaction. Market data is not configured in CI, so the pages
 # must show unavailable states and only use data stamped SIMULATED when asked.
-import os, sys, time
+import re, os, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
@@ -772,7 +772,7 @@ with sync_playwright() as p:
     assert g.text_content(".g-read") == "Tap or slide along the chart", f"Screening's chart hint should say what to do with a finger: {g.text_content('.g-read')}"
     finger(".growth svg", 0.4, dx=100)
     read = g.text_content(".g-read")
-    assert read[:4].isdigit() and "Strategy" in read, f"Screening's growth chart should keep its reading once the finger lifts: {read!r}"
+    assert re.match(r"\d{1,2} [A-Z][a-z]{2,3} \d{4}", read) and "Strategy" in read, f"Screening's growth chart should keep its reading once the finger lifts: {read!r}"
     SIG = "(() => { const d = document.getElementById('cloud').toDataURL(); let h = 0; for (let i = 0; i < d.length; i += 5) h = (h * 31 + d.charCodeAt(i)) | 0; return h; })()"
     g.evaluate("document.getElementById('cloud').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(400)
     finger("#cloud", 0.5, dy=-150); g.wait_for_timeout(150)

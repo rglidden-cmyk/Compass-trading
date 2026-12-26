@@ -411,7 +411,7 @@ with sync_playwright() as p:
     q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
     q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t and "you stopped tuning" not in t.lower().split("what to do next")[1][:900], t[:400]
     q.click("#result1 [data-act=every][data-n=month]"); q.wait_for_selector("#result1 [data-act=every][data-n=month][aria-pressed=true]"); t = q.inner_text("#result1")
-    assert "2001-01-31" in t and "Each number covers one: trading day → month" in t and q.evaluate("document.activeElement.dataset.n") == "month" and q.evaluate(SIDE), t[:600]
+    assert "31 Jan 2001" in t and "Each number covers one: trading day → month" in t and q.evaluate("document.activeElement.dataset.n") == "month" and q.evaluate(SIDE), t[:600]
     q.click("#result1 [data-act=tries][data-n='10']"); q.wait_for_selector("#result1 [data-act=tries][data-n='10'][aria-pressed=true]"); assert q.is_visible("#result1 [data-act=every][data-n=month][aria-pressed=true]"), "the period is kept"
     # Many files at once: one without dates is ranked too, and called so.
     q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
@@ -430,6 +430,11 @@ with sync_playwright() as p:
     q.fill("#mTrials", "1"); q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => !document.querySelector('.fld-bad') && !/that date was not used/.test(document.querySelector('#result1').textContent)")
     q.fill("#thresholds [name=minScore]", "500"); q.press("#thresholds [name=minScore]", "Tab"); assert "or less" in q.inner_text("#bad-minScore")
     q.fill("#thresholds [name=minScore]", "60"); q.press("#thresholds [name=minScore]", "Tab"); assert not q.query_selector(".fld-bad")
+    # A report writes dates the way people do, in its text, its drawings' descriptions and its folded parts.
+    q.fill("#mHoldout", "2017-06-01"); q.press("#mHoldout", "Tab"); q.wait_for_function("() => /Stopped tuning on: not given → 1 Jun 2017/.test(document.querySelector('.rep-delta')?.textContent)")
+    raw = q.evaluate("(document.querySelector('#result1').textContent + [...document.querySelectorAll('#result1 [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ')).match(/.{0,40}\\d{4}-\\d\\d-\\d\\d.{0,20}/g)")
+    assert not raw and "1 Jan 2015 to " in q.inner_text("#result1 .verdict"), raw
+    q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => /1 Jun 2017 → not given/.test(document.querySelector('.rep-delta')?.textContent)")
     # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
     q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
     q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")

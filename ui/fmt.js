@@ -10,6 +10,9 @@ export const spct = (x, d = 1) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}
 export const snum = (x, d = 2) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}` : '—');
 export const tone = (x) => (!fin(x) || x === 0 ? '' : x > 0 ? 'pos' : 'neg');
 export const price = (x) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: x < 10 ? 4 : 2 }) : '—');
+// Dates as people write them: 16 Nov 2021. Text from the checker carries 2021-11-16, which plainDays puts right.
+export const longDay = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) ? new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : String(d ?? ''));
+export const plainDays = (text) => String(text ?? '').replace(/\b\d{4}-\d\d-\d\d\b/g, longDay);
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Phones and tablets can't hover, so there the hints say "tap" and "slide" instead of "hover" and "click".
