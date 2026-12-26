@@ -114,6 +114,14 @@ function sameDay(series, todo) {
   process.exit(2);
 }
 
+// Never book a day that hasn't closed: before 16:15 New York time, today's bar is still forming, so it is dropped
+// (the live look still uses it). The retrain drops it too. Protects the record from delayed or manual runs during market hours.
+const nyNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+const nyToday = `${nyNow.getFullYear()}-${String(nyNow.getMonth() + 1).padStart(2, '0')}-${String(nyNow.getDate()).padStart(2, '0')}`;
+const sessionOpen = nyNow.getHours() * 60 + nyNow.getMinutes() < 16 * 60 + 15;
+const LIVE = process.argv.includes('--live');
+const closedOnly = (bars) => (!LIVE && sessionOpen && bars.at(-1)?.t.slice(0, 10) === nyToday ? bars.slice(0, -1) : bars);
+
 // Quarterly retrain: choose settings on ALL data up to today, freeze them, and register them as a NEW book that is
 // judged only on days after today. Old books are never changed. Every candidate counts in research/trials.json.
 if (process.argv.includes('--retrain')) {
@@ -125,7 +133,7 @@ if (process.argv.includes('--retrain')) {
   if (dm) { console.error('No real data. Retraining only uses real data.'); process.exit(2); }
   // A retrain registers a book and counts its tries for good, so never on part of the universe.
   if (dd.length < universe.symbols.length) cannotLoad(de, dd.length, 'retrained');
-  const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, d.bars]));
+  const S = Object.fromEntries(dd.filter((d) => d.bars.length > 900).map((d) => [d.symbol, closedOnly(d.bars)]));
   const day = sameDay(S, 'retrained'), id = `retrain-${quarter(day)}`;
   if (record.books[id]) { console.log(`${id} is already registered (since ${record.books[id].since}). Nothing to do.`); process.exit(0); }
   const { summarize } = await import('../portfolio-trend.js');
@@ -162,13 +170,6 @@ const { demo, data, errors } = await fetchUniverse(universe.symbols, { since: DA
 if (demo) { console.error('No real data (Alpaca keys missing). The paper record only uses real data.'); process.exit(2); }
 // Never book a day on partial data: a missing asset would silently change every book's weights and returns.
 if (data.length < universe.symbols.length) cannotLoad(errors, data.length, 'booked');
-// Never book a day that hasn't closed: before 16:15 New York time, today's bar is still forming, so it is dropped
-// (the live look still uses it). Protects the record from delayed or manual runs during market hours.
-const nyNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
-const nyToday = `${nyNow.getFullYear()}-${String(nyNow.getMonth() + 1).padStart(2, '0')}-${String(nyNow.getDate()).padStart(2, '0')}`;
-const sessionOpen = nyNow.getHours() * 60 + nyNow.getMinutes() < 16 * 60 + 15;
-const LIVE = process.argv.includes('--live');
-const closedOnly = (bars) => (!LIVE && sessionOpen && bars.at(-1)?.t.slice(0, 10) === nyToday ? bars.slice(0, -1) : bars);
 const series = Object.fromEntries(data.filter((d) => d.bars.length > 900).map((d) => [d.symbol, closedOnly(d.bars)]));
 // Cash fund for books that hold idle cash in T-bills. Not part of the universe or its all-symbols guard.
 const cashBars = closedOnly((await fetchUniverse(['BIL'], { since: DATA_FROM, log: () => {} })).data.find((d) => d.symbol === 'BIL')?.bars ?? []);
@@ -219,7 +220,8 @@ let carryMap = null;
 if (Object.values(rec.books).some((b) => b.needsCarry) && hasTiingo()) {
   const tg = (await fetchTiingo([...universe.symbols, 'BIL'], { log: () => {} })).data;
   const bil = tg.find((d) => d.symbol === 'BIL')?.bars;
-  if (bil) carryMap = Object.fromEntries(tg.filter((d) => d.symbol !== 'BIL').map((d) => [d.symbol, etfCarry(d.bars, bil)]));
+  // All or nothing: a fund without dividend data would quietly lose its filter and change the book's weights.
+  if (bil && symbolsOf.every((id) => tg.some((d) => d.symbol === id))) carryMap = Object.fromEntries(tg.filter((d) => d.symbol !== 'BIL').map((d) => [d.symbol, etfCarry(d.bars, bil)]));
 }
 // Booking follows paper-book.js: yesterday's holdings earn today's price changes, and moving to today's weights pays
 // the backtest's trading costs (5 bps of each traded amount unless the book sets its own).
@@ -230,7 +232,7 @@ for (const [id, def] of Object.entries(rec.books)) {
   const prev = last?.books?.[id];
   let weights;
   if (def.kind === 'fixed') weights = Object.fromEntries(Object.entries(def.weights).filter(([s]) => series[s]));
-  else if (def.needsCarry && !carryMap) { weights = prev?.weights ?? {}; console.log(`${id}: no carry data this run (Tiingo unavailable); weights kept from the last run.`); }
+  else if (def.needsCarry && !carryMap) { weights = prev?.weights ?? {}; console.log(`${id}: no carry data this run (Tiingo unavailable or incomplete); weights kept from the last run.`); }
   else weights = trendPortfolio(series, def.needsCarry ? { ...def.opt, carry: carryMap } : def.opt).weights.at(-1);
   weights = Object.fromEntries(Object.entries(weights).filter(([, w]) => w > 1e-6).map(([k, w]) => [k, +w.toFixed(4)]));
   books[id] = bookDay(prev, weights, {

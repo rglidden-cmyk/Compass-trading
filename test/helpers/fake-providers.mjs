@@ -5,9 +5,12 @@
 //   short    { SYM: 'YYYY-MM-DD' }: that symbol's prices stop there
 //   frozen   { SYM: ['YYYY-MM-DD', n] }: from that day, the same close on n trading days in a row
 //   gap      { SYM: ['YYYY-MM-DD', n] }: from that day, n trading days with no price at all
+//   now      ISO time the script believes it is (default: the real clock)
+//   noCarry  symbols Tiingo has no data for
 import { trending } from './synthetic.js';
 
-const { status, missing = [], short = {}, frozen = {}, gap = {} } = JSON.parse(process.env.FAKE || '{}');
+const { status, missing = [], short = {}, frozen = {}, gap = {}, now, noCarry = [] } = JSON.parse(process.env.FAKE || '{}');
+if (now) { const Real = Date, at = Real.parse(now); globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } }; }
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, _ms, ...a) => realSetTimeout(fn, 0, ...a); // no rate-limit pauses
 
@@ -33,6 +36,7 @@ globalThis.fetch = async (url) => {
   const symbol = decodeURIComponent((alpaca || tiingo)?.[1] ?? '').toUpperCase();
   if (status) return new Response('{"message":"forbidden."}', { status });
   if (!symbol || missing.includes(symbol)) return new Response('{}', { status: 500 });
+  if (tiingo && noCarry.includes(symbol)) return new Response('{}', { status: 404 });
   if (alpaca) return Response.json({ bars: bars(symbol, u.searchParams.get('start').slice(0, 10), '2026-12-18'), next_page_token: null });
   return Response.json(bars(symbol, '2012-01-02', '2024-03-29').map((b) => ({ date: b.t, adjClose: b.c, adjOpen: b.o, adjHigh: b.h, adjLow: b.l, adjVolume: b.v, divCash: 0, close: b.c })));
 };

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROMOTION_RULE, promotionReview, reviewPoint, isCandidate } from '../promotion.js';
+import * as P from '../promotion.js';
+
+const { PROMOTION_RULE, promotionReview, reviewPoint, isCandidate } = P;
 import { lcg, gauss } from './helpers/synthetic.js';
 
 const trend = (label = 'Challenger: x', opt = {}) => ({ label, kind: 'trend', opt });
@@ -96,4 +98,30 @@ test('promotion: the year is counted in single days, so a gap moves the review l
   assert.equal(promotionReview(gapAt(record(252, books), 10, 4, {})).review, 0);
   const out = promotionReview(gapAt(record(253, books), 10, 4, {}));
   assert.equal(out.review, 1); assert.equal(out.rows[0].tested, true); assert.equal(out.cutDate, 'd0253');
+});
+
+test('promotion: an outstanding challenger can still qualify at a late review with many rivals', () => {
+  // 27 challengers is what three years of quarterly retrains lead to. With a fixed 2,000 draws the smallest corrected
+  // p-value was 27/2001 = 0.0135, above the third review's 0.00625, so no result could ever have qualified.
+  const r = lcg(11), rivals = Object.fromEntries(Array.from({ length: 26 }, (_, i) => [`r${i}`, { def: trend(), ret: (_i, c) => c + 0.002 * gauss(r) }]));
+  const out = promotionReview(record(756, { star: { def: trend(), ret: (i, c) => c + 0.0015 }, ...rivals }));
+  assert.equal(out.review, 3); assert.equal(out.rows.length, 27); assert.equal(out.promote, 'star');
+});
+
+test("promotion: Student's t tail matches published tables", () => {
+  for (const [t, df, p] of [[1.796, 11, 0.05], [2.718, 11, 0.01], [4.025, 11, 0.001], [2.0301, 35, 0.025], [2.4377, 35, 0.01], [1.6449, 1e6, 0.05]]) assert.ok(Math.abs(P.tTail(t, df) / p - 1) < 0.003, `t ${t} df ${df}`);
+  assert.equal(P.tTail(0, 5), 0.5); assert.ok(Math.abs(P.tTail(-1.796, 11) - 0.95) < 1e-3);
+  assert.ok(P.tTail(12, 119) > 0 && P.tTail(12, 119) < 1e-20, 'no floor on small p-values');
+});
+
+test('promotion: with challengers no better than the champion, the first review stays within its error budget', () => {
+  // 19 challengers, one year, fat-tailed days. The bootstrap used before promote-3 failed this: about 8% instead of 2.5%.
+  const r = lcg(21), { alpha } = reviewPoint(252), runs = 1500, m = 19;
+  let wrong = 0;
+  for (let k = 0; k < runs; k++) {
+    const champ = [], X = Array.from({ length: m }, () => []);
+    for (let i = 0; i < 252; i++) { const s = 0.004 * Math.exp(0.5 * gauss(r)), z = gauss(r); champ.push(0.0001 + s * z); for (const x of X) x.push(0.0001 + s * (0.9 * z + 0.436 * gauss(r))); }
+    if (X.some((x) => P.leadTest(x, champ).p * m < alpha)) wrong++;
+  }
+  assert.ok(wrong / runs < 0.035, `${wrong} of ${runs}`); // 2.5% plus 2.5 standard errors
 });
