@@ -33,14 +33,17 @@ const plainName = (n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').
 const OWN_RE = /^strat(egy)?( (log|daily|net|gross))?( (rets?|returns?))?( net)?$/, MARKET_RE = /^((asset|stock|underlying|log|daily|simple) )*(rets?|returns?)$/;
 /** What simply holding would have made. A benchmark beside a strategy; alone, or beside a price only, it is what gets judged. */
 const HOLD_RE = /^(daily )?(buy ?(and|&|n)? ?hold|b ?& ?h|bh|hodl|s ?& ?p ?500|sp ?500|spx|\^?gspc)( (strategy|index|log|daily))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$/;
+/** Other indexes, funds and coins people compare with. Only beside a column named as the strategy: "QQQ, IWM, BTC" can be three strategies. */
+const INDEX_RE = /^\^?(qqqm?|voo|ivv|vti|vt|acwi|iwm|dia|ndx|dji|djia|nasdaq( ?100| composite)?|dow( jones)?|russell ?[123]000|msci (world|acwi|em)|nifty( ?50)?|sensex|ftse( ?100)?|dax( ?40)?|(euro )?stoxx ?(50|600)|nikkei( ?225)?|hang seng|(btc|bitcoin|eth|ethereum)([ \/]?usd[tc]?)?)( (index|etf|log|daily|adj))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$/, STRATEGY_RE = /\bstrat(egy)?\b/;
 /** Running totals beside the returns, as in most pandas tutorials: cumulative_market and cumulative_strategy. */
 const MARKET_SUM_RE = /^(market )?(cum(ulative)? (market|bench(mark)?|buy ?(and|&|n)? ?hold|bh|spy|asset|stock)( (rets?|returns?))?|(market|bench(mark)?|buy ?(and|&|n)? ?hold|bh|spy|asset|stock) cum(ulative)?( (rets?|returns?))?)$/, OWN_SUM_RE = /^(cum(ulative)? strat(egy)?( (rets?|returns?))?|strat(egy)? cum(ulative)?( (rets?|returns?))?)$/;
 /** The places of the columns that hold what the market itself did, buy and hold first and a running total last. */
 function marketColumns(names) {
   const plain = names.map(plainName), own = plain.some((n) => OWN_RE.test(n)), priced = plain.some((n) => PRICE_RE.test(n));
   const other = plain.some((n, i) => OWN_SUM_RE.test(n) || RUNNING_RE.test(n) || !HOLD_RE.test(n) && !MARKET_SUM_RE.test(n) && !HELPER_RE.test(n) && !SIDE_RE.test(n) && !(priced && BAR_RE.test(n)) && columnRole(names[i]) === 'strategy');
+  const mine = plain.some((n) => RESULT_RE.test(n) || WORTH_RE.test(n) || STRATEGY_RE.test(n));
   const at = (re) => plain.flatMap((n, i) => (re.test(n) ? [i] : []));
-  return [...(other ? at(HOLD_RE) : []), ...(own ? at(MARKET_RE).slice(0, 1) : []), ...(other ? at(MARKET_SUM_RE) : [])];
+  return [...(other ? at(HOLD_RE) : []), ...(own ? at(MARKET_RE).slice(0, 1) : []), ...(mine ? at(INDEX_RE) : []), ...(other ? at(MARKET_SUM_RE) : [])];
 }
 /** The place of the column to use as the benchmark when none is named as one, or -1. */
 export const marketColumn = (names) => marketColumns(names)[0] ?? -1;

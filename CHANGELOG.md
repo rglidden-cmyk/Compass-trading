@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### QQQ, VOO or Bitcoin beside the strategy is the benchmark
+
+- **Fixed:** only SPY and the S&P 500 were known by name. Any other index, fund or coin beside the strategy counted as a version tried, which could
+  end in a false "overfit". Common ones (QQQ, VOO, Nasdaq 100, Dow, FTSE, DAX, Nifty, BTC, ETH) are now what the strategy is compared with. In a file
+  of only such names, each is still a strategy. **Check such a file again.**
+
 ### The lead over the benchmark is not another version
 
 - **Fixed:** a column such as `excess_return`, `alpha` or "Outperformance" beside the strategy's returns was judged in their place when it came

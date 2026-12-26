@@ -404,6 +404,20 @@ test('trade lists named like net_pnl and exit_date are read, after costs when th
   assert.equal(isTradeLog(file('exit_date,pnl_pct', (x, y) => `${x},${y / 100}`)), false); // a percent of what is not said
 });
 
+test('an index, a fund or a coin beside the strategy is what it is compared with, not a version of it', async () => {
+  const { marketColumn, helperColumns } = await import('../validate.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const cases = [['strategy,QQQ', 'QQQ'], ['strategy_return,qqq_return', 'qqq_return'], ['returns,BTC-USD', 'BTC-USD'], ['BTC/USDT,returns', 'BTC/USDT'], ['equity,Nasdaq 100', 'Nasdaq 100'], ['My strategy,NIFTY 50', 'NIFTY 50'], ['strategy_a,strategy_b,^NDX', '^NDX'],
+    ['strategy,VOO,BTC', 'VOO', 'BTC'], ['strategy,buy_hold,QQQ', 'buy_hold', 'QQQ'], ['strategy,SPY,QQQ', 'QQQ', 'QQQ'],
+    // Three strategies, one for each, or names that only begin the same way.
+    ['QQQ,IWM,BTC', null], ['momentum,QQQ', null], ['strategy,BTC momentum', null], ['QQQ strategy,BTC strategy', null], ['strategy,Diamond', null], ['QQQ', null]];
+  for (const [names, market, out = ''] of cases) { const h = names.split(','), s = helperColumns(h); assert.equal(h[marketColumn(h)] ?? null, market, names); assert.equal(h.filter((_, i) => s.has(i)).join(','), out, names); }
+  const py = spawnSync('python3', ['-c', 'import json,sys;from compass_verify.__main__ import market,helpers;print(json.dumps([[market(x),",".join(helpers(x))] for x in json.load(sys.stdin)]))'], { cwd: new URL('../clients/python', import.meta.url), input: JSON.stringify(cases.map((c) => c[0].split(','))), encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => [c[1], c[2] ?? '']));
+  // The same file gets the same answer, whether its benchmark is called SPY or QQQ.
+  const d = weekdays(800), a = series(800, 5, 0.0004, 0.008), b = series(800, 6, 0.0003, 0.01), v = (n) => verify({ csv: [`date,strategy,${n}`, ...d.map((x, i) => `${x},${a[i]},${b[i]}`)].join('\n') });
+  assert.deepEqual([v('QQQ').verdict, v('QQQ').reasons], [v('SPY').verdict, v('SPY').reasons]);
+});
+
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {
   const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const d = weekdays(500), r = series(500, 11, 0.0006, 0.008), m = series(500, 12, 0.0003, 0.01), grow = (x) => { let v = 1; return x.map((y) => (v *= 1 + y)); }, close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };

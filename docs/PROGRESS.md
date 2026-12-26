@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (other benchmarks)
+
+- `INDEX_RE` in `validate.js`, the same in the Python client. It needs a column named as the strategy, returns or a balance: `momentum,QQQ` still counts as
+  two versions. "NaN" and "inf" written in a cell are still refused, with the date.
+
 ## 2026-12-26 (extra columns)
 
 - `SIDE_RE`, `INDICATOR_RE` and `MADE_RE` in `validate.js`, the same in the Python client. `LEAD_RE` does it for `alpha` and

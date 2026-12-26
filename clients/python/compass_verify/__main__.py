@@ -35,6 +35,9 @@ _MARKET_SUM = re.compile(r"^(market )?(cum(ulative)? (market|bench(mark)?|buy ?(
 _OWN_SUM = re.compile(r"^(cum(ulative)? strat(egy)?( (rets?|returns?))?|strat(egy)? cum(ulative)?( (rets?|returns?))?)$")
 
 
+_INDEX = re.compile(r"^\^?(qqqm?|voo|ivv|vti|vt|acwi|iwm|dia|ndx|dji|djia|nasdaq( ?100| composite)?|dow( jones)?|russell ?[123]000|msci (world|acwi|em)|nifty( ?50)?|sensex|ftse( ?100)?|dax( ?40)?|(euro )?stoxx ?(50|600)|nikkei( ?225)?|hang seng|(btc|bitcoin|eth|ethereum)([ /]?usd[tc]?)?)( (index|etf|log|daily|adj))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$")
+
+
 def markets(names):
     """The columns that hold what the market itself did, buy and hold first (marketColumns in validate.js)."""
     plain = [_plain(n) for n in names]
@@ -42,6 +45,8 @@ def markets(names):
     other = any(_OWN_SUM.match(p) or _RUNNING.match(p) or not _HOLD.match(p) and not _MARKET_SUM.match(p) and not _HELPER.match(p) and not _SIDE.match(p) and not (priced and _BAR.match(p)) and not BENCH.match(str(n)) and not FACTOR.match(str(n)) for n, p in zip(names, plain))
     held = [n for n, p in zip(names, plain) if _HOLD.match(p)] if other else []
     own = [n for n, p in zip(names, plain) if _MARKET.match(p)][:1] if any(_OWN.match(p) for p in plain) else []
+    mine = any(_RESULT.match(p) or _WORTH.match(p) or re.search(r"\bstrat(egy)?\b", p) for p in plain)
+    own += [n for n, p in zip(names, plain) if _INDEX.match(p)] if mine else []
     return held + own + ([n for n, p in zip(names, plain) if _MARKET_SUM.match(p)] if other else [])
 
 
