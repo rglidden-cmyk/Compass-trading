@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bare, dated, standIn } from '../ui/bare.js';
+import { bare, bareSheet, dated, tidyFile, undated } from '../ui/bare.js';
 import { tidy } from '../ui/tidy.js';
 import { parseReturnsCsv, periodicity } from '../validate.js';
 
@@ -37,6 +37,22 @@ test('stand-in dates follow what each number covers', () => {
   const list = Array.from({ length: 60 }, (_, i) => String(((i * 7) % 11 - 5) / 1000));
   for (const [every, name] of [['day', 'daily'], ['week', 'weekly'], ['month', 'monthly']]) {
     const p = parseReturnsCsv(tidy(dated({ title: '', list }, every)).csv);
-    assert.equal(periodicity(p.dates).name, name); assert.deepEqual(p.strategy.r, list.map(Number)); assert.ok(p.dates[0].startsWith('2001-01')); assert.match(standIn(every), /stand-ins/);
+    assert.equal(periodicity(p.dates).name, name); assert.deepEqual(p.strategy.r, list.map(Number)); assert.ok(p.dates[0].startsWith('2001-01')); assert.match(undated({ title: '', list }, every).notes[0], /stand-ins/);
   }
+});
+
+test('row numbers beside the results are not results', () => {
+  const ways = { pandas: `,returns\n${L.map((x, i) => `${i},${x}`).join('\n')}`, unnamed: `,0\n${L.map((x, i) => `${i},${x}`).join('\n')}`, tabs: `\tret\n${L.map((x, i) => `${i + 1}\t${x}`).join('\n')}`, semicolons: `n;ret\n${L.map((x, i) => `${i + 1};${x}`).join('\n')}`, quoted: `"","x"\n${L.map((x, i) => `"${i + 1}","${x}"`).join('\n')}` };
+  for (const [k, v] of Object.entries(ways)) assert.deepEqual(bare(v)?.list.map(Number), R, k);
+  assert.equal(bare('n,a,b\n1,0.1,0.2\n2,0.1,0.3\n3,0.4,0.1'), null, 'two columns of results are not one');
+});
+
+test('a file is read by its dates first, and as a plain list only without them', () => {
+  const dates = 'date,return\n2024-01-02,0.01\n2024-01-03,-0.02\n2024-01-04,0.005';
+  assert.deepEqual(tidyFile(dates), tidy(dates));
+  const f = tidyFile(`returns\n${L.join('\n')}`); assert.deepEqual(parseReturnsCsv(f.csv).strategy.r, R); assert.equal(f.standIn.every, 'day');
+  assert.deepEqual(parseReturnsCsv(undated(f.standIn.list, 'month', true).csv).strategy.r.map((x) => +(x * 100).toFixed(7)), R, 'made again for another period, as percents');
+  assert.deepEqual(tidyFile('hello there\nthis is not data'), tidy('hello there\nthis is not data'), 'the reason stays when it is not a list');
+  assert.deepEqual(bare(bareSheet([[['Notes'], ['made by hand']], [['', 'Return'], ...L.map((x) => ['', x])]]).text).list.map(Number), R);
+  assert.equal(bareSheet([[['Notes'], ['made by hand']]]), null);
 });

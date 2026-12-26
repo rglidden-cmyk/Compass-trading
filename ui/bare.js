@@ -1,5 +1,8 @@
-// Numbers pasted as they come: one column out of a spreadsheet, a list from Python, JSON, or a Markdown table. Tables
+// Numbers as they come, pasted or in a file: one column out of a spreadsheet, a list from Python, JSON, or a Markdown table. Tables
 // that hold dates are put into rows; a list without dates gets stand-in dates, and everything that shows them says so.
+
+import { tidy } from './tidy.js';
+import { parseReturnsCsv } from '../validate.js';
 
 // A sign, a currency, digits with or without thousands marks, a percent; or a loss in brackets, as accountants write it.
 const VALUE = /^\(?\s*[-+]?\s*[$€£¥]?\s*[-+]?(\d{1,3}([ ,.'’]\d{3})+|\d+)?([.,]\d+)?(e[-+]?\d+)?\s*[$€£¥%]?\s*\)?$/i;
@@ -32,9 +35,10 @@ export function bare(text) {
   const t = String(text).trim(), j = /^[[{]/.test(t) ? json(t) : null; if (j) return j.text ? j : { title: money([], j.list) ? 'Profit' : '', list: j.list };
   let lines = t.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^Name:.*dtype|^dtype:/.test(l));
   if (lines.length > 2 && lines.every((l) => /^\|.*\|$/.test(l))) return { text: lines.filter((l) => !/^[|\s:-]+$/.test(l)).map((l) => l.slice(1, -1).split('|').map((c) => c.trim()).join('\t')).join('\n') };
-  // Row numbers in front, as pandas prints them or as a numbered list, are not results.
-  const num = lines.map((l) => l.match(/^(\d+)[.):]?\s+(\S.*)$/)), from = num.findIndex(Boolean);
-  if (from >= 0 && from < 2 && lines.length - from > 2 && num.slice(from).every((m, i) => m && +m[1] === +num[from][1] + i)) lines = lines.map((l, i) => (num[i] ? num[i][2] : l));
+  // Row numbers in front, as pandas saves and prints them or as a numbered list, are not results.
+  const num = lines.map((l) => l.match(/^"?(\d+)"?(?:[.):]?\s+|\s*[,;\t]\s*)(\S.*)$/)), from = num.findIndex(Boolean);
+  if (from >= 0 && from < 2 && lines.length - from > 2 && num.slice(from).every((m, i) => m && +m[1] === +num[from][1] + i)) lines = lines.map((l, i) => (num[i] ? num[i][2] : l.replace(/^[^,;\t]*[,;\t]\s*/, ''))).filter((l, i) => num[i] || /[a-z]/i.test(l));
+  lines = lines.map((l) => l.replace(/^"([^"]*)"$/, '$1'));
   const comma = (cells) => { const c = cells.filter((x) => /\d,\d/.test(x)); return c.length > 0 && !cells.some((x) => /\d,\d.*\./.test(x)) && c.some((x) => !/\d,\d{3}(\D|$)/.test(x) || /(^|\D)0,\d/.test(x)); };
   const read = (cells) => { const k = comma(cells), v = cells.map((x) => value(x, k)); return v.every((x) => x != null) && v.length > 1 ? v : null; };
   // One to a line, with or without a title above.
@@ -57,4 +61,23 @@ export function dated({ title, list }, every = 'day') {
   });
   return title ? `Date,${title.replace(/[",]/g, ' ')}\n${rows.join('\n')}` : rows.join('\n');
 }
-export const standIn = (every) => `No dates were given, so each number counts as one ${EVERY[every]}, in order. The dates shown are stand-ins that start in 2001.`;
+const standIn = (every) => `No dates were given, so each number counts as one ${EVERY[every]}, in order. The dates shown are stand-ins that start in 2001.`;
+
+/** A list without dates, ready to check: `standIn` keeps what it was made from, so that it can be made again for another period. */
+export function undated(list, every = 'day', percent = false) {
+  const t = tidy(dated(list, every), { percent });
+  // Its own note says which column was read: with stand-in dates there was no first column to speak of.
+  return t.error ? t : { ...t, notes: [standIn(every), ...t.notes.filter((n) => !/first column was read as the date|^“strategy” was/.test(n))], standIn: { list, every, percent } };
+}
+/** A file's text: read as a table with dates if it can be, and only then as numbers without them. */
+export function tidyFile(text) {
+  const t = tidy(text);
+  if (!t.error) try { parseReturnsCsv(t.csv); return t; } catch { /* the report says why, unless it is a list */ }
+  const found = bare(text); if (!found) return t;
+  const u = found.list ? undated(found) : tidy(found.text); return u.error ? t : u;
+}
+/** A workbook's sheet that holds one column of results and no dates, as text, or null. */
+export function bareSheet(sheets) {
+  for (const s of sheets) { const text = s.map((r) => r.map((c) => String(c ?? '').trim()).filter(Boolean).join('\t')).filter(Boolean).join('\n'); if (bare(text)?.list) return { text, notes: [], account: null }; }
+  return null;
+}

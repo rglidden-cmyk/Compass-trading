@@ -1,7 +1,7 @@
 // Compass Verify page: check one strategy, screen many, track forward, and the outcome-cloud hero.
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
-import { bare, dated, standIn } from './bare.js';
+import { bare, bareSheet, EVERY, tidyFile, undated } from './bare.js';
 import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
@@ -258,6 +258,10 @@ const SIZES = [1000, 10000, 50000, 100000];
 const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
     <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
     <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
+/** Numbers without dates: how often they come is the one thing only the person knows. */
+const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-labelledby="askE"><b id="askE">What does each number cover?</b>
+    <p>There were no dates, so each is counted as one ${EVERY[every]}.</p>
+    <div>${Object.entries(EVERY).map(([k, l]) => `<button type="button" class="chip" data-act="every" data-n="${k}" aria-pressed="${k === every}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div></div>`;
 function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
@@ -479,7 +483,7 @@ function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
 }
 /** One short line for screen readers: the whole report is too much to read out each time it changes. */
 function say(msg) { const el = $('#vSay'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 60); }
-const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped tuning on', turnoverPerYear: 'Turnover', accountSize: 'Account size', live: 'Live returns', challenge: 'Challenge rules' };
+const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped tuning on', turnoverPerYear: 'Turnover', accountSize: 'Account size', live: 'Live returns', challenge: 'Challenge rules', every: 'Each number covers one' };
 /** What a changed setting did to the result, against the report shown just before it. Returns { what, moves: [[label, before, after]] }. */
 function whatMoved(was, now, wasMeta, meta) {
   const changed = Object.keys(SETTING).filter((k) => JSON.stringify(wasMeta[k] || null) !== JSON.stringify(meta[k] || null));
@@ -522,7 +526,7 @@ function shortHtml({ have, need, freq }, csv, dates) {
     <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 }
 // A file that can't be checked ends with what would work and two ways to try again.
-const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, a plain list of returns, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx) and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
   <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 // A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
@@ -565,7 +569,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
   try {
     const rep = await run({ type: 'verify', input, meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
-    const moved = stay && last ? whatMoved(last.report, rep, last.meta, meta) : null;
+    const moved = stay && last ? whatMoved(last.report, rep, { ...last.meta, every: EVERY[last.input.standIn?.every] }, { ...meta, every: EVERY[input.standIn?.every] }) : null;
     let returns = null, bench = null;
     let dates = null;
     try { const p = parseReturnsCsv(input.csv, { accountSize: rep.fromTrades?.accountSize }); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
@@ -576,7 +580,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
-    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '' });
+    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: (input.standIn && ONE ? askEvery(input.standIn.every) : '') + (sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '') });
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
@@ -729,7 +733,7 @@ function openFull(id) {
   const { trials, accountSize } = batchJob.set, account = accountSize || it.meta?.accountSize;
   // Filled in as a sample's settings are, so the next file of your own gets your own settings back.
   fillFromSample({ name: batchJob.sample ? `${id} (simulated)` : id, trials: it.meta?.trials || trials });
-  check({ csv: it.csv, ...(account ? { account } : {}) }, readMetaForm(), batchJob.sample ? 'sample' : 'file');
+  check({ ...(it.standIn ? undated(it.standIn.list) : { csv: it.csv }), ...(account ? { account } : {}) }, readMetaForm(), batchJob.sample ? 'sample' : 'file');
 }
 const verifyItems = (items, { thresholds, trials, accountSize }) => run({ type: 'batch', items: items.map((it) => ({ ...it, meta: { trials, ...(it.meta || {}), ...(accountSize ? { accountSize } : {}) } })), thresholds });
 async function onRules() {
@@ -770,12 +774,12 @@ let dropped = null; // the files on screen, kept so that a file's columns can be
 function filesToItems({ files, as }) {
   const items = [], reads = new Map(), names = new Set(), choices = [];
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
-  const add = (id, csv, account) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}) }); };
+  const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}), ...(standIn ? { standIn } : {}) }); };
   files.forEach(({ name, text, notes = [], account }, i) => {
     const cols = tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });
-    const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidy(text);
-    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(bareName(name), one.csv ?? text, account ?? one.account);
+    const many = how === 'many' ? cols : cols ? null : tidyMany(text), one = many ? null : tidyFile(text);
+    if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(`${bareName(name)}${one.standIn ? ' (stand-in dates)' : ''}`, one.csv ?? text, account ?? one.account, one.standIn);
     for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });
   return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), reads, choices };
@@ -1003,7 +1007,7 @@ async function readText(file) {
   if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) {
     let sheets; try { sheets = await workbookSheets(b); } catch { return fail('is a workbook that could not be opened. It may be damaged, or too large.', 'Save the sheet as CSV (comma-separated) and drop that file.'); }
     if (!sheets) return fail('is a packed file, such as a ZIP archive, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
-    return fromTables(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
+    return fromTables(sheets) || bareSheet(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
   }
   if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
   if (starts(0x25, 0x50, 0x44, 0x46)) return fail('is a PDF, not text.', exportCsv);
@@ -1023,7 +1027,7 @@ async function readText(file) {
   if (enc !== 'utf-8') text = new TextDecoder(enc).decode(b);
   else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = new TextDecoder('windows-1252').decode(b).replace(/^\u00EF\u00BB\u00BF/, ''); } }
   if (/^\s*<(!doctype|html|\?xml|head|body|table)\b/i.test(text)) return fromTables([htmlRows(text)]) || fail('is a web page without a list of closed trades that Compass can read.', 'In MetaTrader, set the language to English and save the report with its table of deals, or export the trades as CSV.');
-  if (/^\s*\{/.test(text)) { const q = leanResult(text); return q.error ? { error: { what: `${name}: ${q.error.what}`, how: q.error.how } } : { text: q.csv, notes: q.notes }; }
+  if (/^\s*\{/.test(text)) { const q = leanResult(text); return q.error && bare(text) ? { text } : q.error ? { error: { what: `${name}: ${q.error.what}`, how: q.error.how } } : { text: q.csv, notes: q.notes }; }
   return { text };
 }
 /** Show why a file could not be read, in the same box as any other data problem. */
@@ -1059,16 +1063,14 @@ function wirePaste() {
   const read = () => {
     clearTimeout(timer); ready = null; out.className = 'paste-read';
     // A list of numbers without dates is given stand-in dates; what each number covers is the person's to say.
-    const found = area.value.trim() ? bare(area.value) : null, step = every.value, text = found?.list ? dated(found, step) : found?.text ?? area.value;
-    const auto = area.value.trim() ? tidy(text) : null;
+    const found = area.value.trim() ? bare(area.value) : null, text = found?.text ?? area.value, as = (percent) => (found?.list ? undated(found, every.value, percent) : tidy(text, { percent }));
+    const auto = area.value.trim() ? as(false) : null;
     let kind = null, msg = 'What was found appears here before you check it.';
     if (auto?.error) { msg = `${auto.error.what} ${auto.error.how}`; out.classList.add('bad'); } else if (auto) {
       try {
         kind = readBack(auto.csv).kind;
-        const t = pc.checked && kind === 'returns' ? tidy(text, { percent: true }) : auto, b = readBack(t.csv, !found?.list);
-        // Its own note says which column was read: with stand-in dates there was no first column to speak of.
-        const notes = found?.list ? [standIn(step), ...t.notes.filter((n) => !/first column was read as the date|^“strategy” was/.test(n))] : t.notes;
-        ready = { ...t, notes, standIn: !!found?.list }; msg = [`Found ${b.text}`, ...notes].join(' '); out.classList.add('good');
+        const t = pc.checked && kind === 'returns' ? as(true) : auto, b = readBack(t.csv, !found?.list);
+        ready = t; msg = [`Found ${b.text}`, ...t.notes].join(' '); out.classList.add('good');
       } catch (e) { msg = e.message; out.classList.add('bad'); }
     }
     pc.closest('label').hidden = kind !== 'returns'; every.closest('label').hidden = !found?.list; go.disabled = !ready;
@@ -1082,7 +1084,7 @@ function wirePaste() {
   go.addEventListener('click', () => {
     read(); if (!ready) return;
     dropSample(); const m = readMetaForm();
-    check({ csv: ready.csv, notes: ready.notes, account: ready.account, ...(ready.standIn ? { standIn: true } : {}) }, { ...m, name: m.name || 'Pasted returns' }, 'file');
+    check({ csv: ready.csv, notes: ready.notes, account: ready.account, standIn: ready.standIn }, { ...m, name: m.name || 'Pasted returns' }, 'file');
   });
   // Ctrl+V anywhere on the page, outside a field, does the same with a table that has been copied.
   document.addEventListener('paste', (e) => {
@@ -1098,11 +1100,11 @@ async function init() {
   wireCloud();
   const checkFiles = async (files) => {
     if (/\.json$/i.test(files[0].name) && files[0].size < 20e6) { const t = await files[0].text(); if (/"v":\s*"track-/.test(t.slice(0, 200))) return restore(t); } // a saved record, dropped where returns go
-    const got = await readText(files[0]), { csv, notes, account, error } = got.error ? got : tidy(got.text);
+    const got = await readText(files[0]), { csv, notes, account, error, standIn } = got.error ? got : tidyFile(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
     const meta = { ...readMetaForm(), name: readMetaForm().name || bareName(files[0].name) };
-    check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account }, meta, 'file');
+    check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account, standIn }, meta, 'file');
   };
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), checkFiles);
   // A file that misses the box is checked all the same: left alone, the browser would open it in place of the page.
@@ -1137,13 +1139,13 @@ async function init() {
     if (a.dataset.act === 'percents') {
       const { csv, names } = asPercents(last.input.csv, last.report.meta.frequency === 'daily');
       const said = `${names.map((n) => `“${n}”`).join(' and ')} ${names.length === 1 ? 'was' : 'were'} read as percents, as you asked.`;
-      return check({ ...last.input, csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
+      const s = last.input.standIn; return check({ ...last.input, ...(s ? { standIn: { ...s, percent: true } } : {}), csv, notes: [...(last.input.notes || []), said] }, last.meta, last.source).then(() => { const v = $('#result1 .verdict'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
     }
-    if (a.dataset.act === 'tries' || a.dataset.act === 'size') {
-      const at = a.getBoundingClientRect().top, n = Number(a.dataset.n), act = a.dataset.act, tries = act === 'tries';
+    if (/^(tries|size|every)$/.test(a.dataset.act)) {
+      const at = a.getBoundingClientRect().top, act = a.dataset.act, tries = act === 'tries', n = act === 'every' ? a.dataset.n : Number(a.dataset.n), s = last.input.standIn;
       if (tries) triesSaid = true;
-      $(tries ? '#mTrials' : '#mAccount').value = n;
-      return check(last.input, { ...last.meta, [tries ? 'trials' : 'accountSize']: n }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
+      if (act !== 'every') $(tries ? '#mTrials' : '#mAccount').value = n;
+      return check(act === 'every' ? { ...last.input, ...undated(s.list, n, s.percent) } : last.input, act === 'every' ? last.meta : { ...last.meta, [tries ? 'trials' : 'accountSize']: n }, last.source, { stay: true }).then(() => { // the answers stay under the pointer
         const b = $(`#result1 [data-act=${act}][data-n="${n}"]`); if (b) { scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' }); b.focus({ preventScroll: true }); }
       });
     }

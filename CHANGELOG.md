@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Files without dates are read too
+
+- A file with one column of results and no dates, or with row numbers beside it as pandas and Excel save them, was refused. It is checked now, as CSV, Excel or JSON, one file or many.
+- The report asks what each number covers, a trading day, a week or a month, and changes at once with the answer.
+
 ### Paste numbers, just the numbers
 
 - "Paste numbers" needed a date beside every number. A plain list works now: one column from a spreadsheet, a list from Python, JSON or a Markdown table, as returns, percents, a balance or profits in money.

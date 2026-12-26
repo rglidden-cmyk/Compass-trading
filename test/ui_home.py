@@ -403,7 +403,16 @@ with sync_playwright() as p:
     said = q.inner_text("#pasteRead"); assert "72 monthly returns" in said and "No dates were given" in said and "2001 to" not in said, said
     assert q.evaluate(SIDE); q.click("#pasteGo"); q.wait_for_selector("#result1 .verdict"); t = q.inner_text("#result1")
     assert "(stand-in dates)" in t and "each number counts as one month" in t, t[:400]
-    q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"; q.close()
+    q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"
+    # The same column as a file, with row numbers as pandas saves them: read at once, and the period is asked in the report.
+    q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
+    q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t, t[:400]
+    q.click("#result1 [data-act=every][data-n=month]"); q.wait_for_selector("#result1 [data-act=every][data-n=month][aria-pressed=true]"); t = q.inner_text("#result1")
+    assert "2001-01-31" in t and "Each number covers one: trading day → month" in t and q.evaluate("document.activeElement.dataset.n") == "month" and q.evaluate(SIDE), t[:600]
+    q.click("#result1 [data-act=tries][data-n='10']"); q.wait_for_selector("#result1 [data-act=tries][data-n='10'][aria-pressed=true]"); assert q.is_visible("#result1 [data-act=every][data-n=month][aria-pressed=true]"), "the period is kept"
+    # Many files at once: one without dates is ranked too, and called so.
+    q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
+    q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)"); q.close()
     # Nothing moves while the page loads: the script fills the header and shows the picture's buttons in room kept for them.
     for w, h in ((390, 844), (1440, 900)):
         q = g.context.browser.new_page(viewport={"width": w, "height": h})

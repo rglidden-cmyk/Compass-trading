@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (10:25 hourly run): the same numbers, as a file
+
+- **How:** the list reader from 09:25 served only the paste box. Of 16 undated files dropped on the page (one column, pandas' and Excel's row numbers, JSON, workbooks), none was read; now 14. The other two are not lists: plain words, and two columns with nothing to say which is the strategy.
+- **Why not ask before checking, as the paste box does?** A dropped file is answered at once everywhere else. So it is read as trading days, and the report asks what each number covers beside its other two questions.
+- **Dates still come first:** the list reading is tried only when a file can't be read with dates.
+- **Many files at once:** undated files are ranked as trading days, named "(stand-in dates)", with the note above the ranking. Opening one asks for its period.
+- **Comparable products:** pandas-based report tools such as QuantStats need a date index and leave the fixing to the user; backtest import pages mostly ask people to map columns first. Here a guess is made, said, and one tap changes it.
+
 ## 2026-12-26 (09:25 hourly run): "Paste numbers" takes numbers
 
 - **How:** 26 ways of pasting the same results. 2 were read; 24 were refused, most with "copy the date column together with the returns". Now 24 are read. Still refused: a sentence (rightly) and a pandas print with a stray year above it.
