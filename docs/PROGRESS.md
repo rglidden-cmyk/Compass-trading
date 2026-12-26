@@ -7,7 +7,8 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 ## 2026-12-26 (other benchmarks)
 
 - `INDEX_RE` in `validate.js`, the same in the Python client. It needs a column named as the strategy, returns or a balance: `momentum,QQQ` still counts as
-  two versions. "NaN" and "inf" written in a cell are still refused, with the date.
+  two versions. "NaN" in a cell counts as empty (`EMPTY_RE`), as pandas already did for the Python client. "inf" and "-" are still
+  refused: a dash can mean 0 in a sheet.
 
 ## 2026-12-26 (extra columns)
 

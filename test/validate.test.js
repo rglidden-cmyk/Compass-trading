@@ -283,8 +283,9 @@ test('trade logs: costs always come off once, however the platform writes them',
 });
 
 test('parseReturnsCsv names a mostly-numeric column that has stray text, and the first bad row', () => {
-  const rows = Array.from({ length: 30 }, (_, i) => `2020-01-${String(i + 1).padStart(2, '0')},${i % 3 === 0 && i > 0 ? 'n/a' : 0.001 * ((i % 5) - 2)}`);
-  assert.throws(() => parseReturnsCsv(['date,ret', ...rows].join('\n')), /Column "ret" has 9 of 30 values that are not numbers \(first: row 5, "n\/a"\)/);
+  const file = (word) => ['date,ret', ...Array.from({ length: 30 }, (_, i) => `2020-01-${String(i + 1).padStart(2, '0')},${i % 3 === 0 && i > 0 ? word : 0.001 * ((i % 5) - 2)}`)].join('\n');
+  assert.throws(() => parseReturnsCsv(file('closed')), /Column "ret" has 9 of 30 values that are not numbers \(first: row 5, "closed"\)/);
+  assert.equal(parseReturnsCsv(file('n/a')).blanks, 9); // empty cells, which the checks count
   // Nothing numeric at all keeps the plain message.
   assert.throws(() => parseReturnsCsv('date,ret\n2020-01-01,abc\n2020-01-02,def'), /No numeric column found/);
 });
@@ -416,6 +417,20 @@ test('an index, a fund or a coin beside the strategy is what it is compared with
   // The same file gets the same answer, whether its benchmark is called SPY or QQQ.
   const d = weekdays(800), a = series(800, 5, 0.0004, 0.008), b = series(800, 6, 0.0003, 0.01), v = (n) => verify({ csv: [`date,strategy,${n}`, ...d.map((x, i) => `${x},${a[i]},${b[i]}`)].join('\n') });
   assert.deepEqual([v('QQQ').verdict, v('QQQ').reasons], [v('SPY').verdict, v('SPY').reasons]);
+});
+
+test('a cell that says NaN, NA or null is an empty cell: the same answer, and still counted when it can hide a loss', async () => {
+  const { verify } = await import('../verify.js'), { tidy } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
+  const d = weekdays(800), a = series(800, 5, 0.0006, 0.008).map((x) => x.toFixed(6)), b = series(800, 6, 0.0003, 0.01).map((x) => x.toFixed(6));
+  const file = (at, word) => ['date,strategy,benchmark', ...d.map((x, i) => `${x},${at.includes(i) ? word : a[i]},${i ? b[i] : word}`)].join('\n');
+  const same = (v) => [v.verdict, v.reasons, v.flags, v.stats], words = ['NaN', 'nan', 'NA', 'N/A', '#N/A', 'null', 'NULL', 'None', '<NA>'];
+  for (const at of [[0], [0, 400]]) { const blank = verify({ csv: file(at, '') }); assert.ok(blank.stats); for (const w of words) for (const csv of [file(at, w), tidy(file(at, w)).csv]) assert.deepEqual(same(verify({ csv })), same(blank), `${w} at ${at}`); }
+  const holes = [0, ...Array.from({ length: 30 }, (_, i) => 100 + i * 20)]; assert.equal(verify({ csv: file(holes, 'NaN') }).verdict.key, 'data'); // leaving out thirty days can hide the losses
+  for (const w of ['inf', '-inf', '#DIV/0!', '-', 'oops']) assert.equal(verify({ csv: file([400], w) }).stats, undefined, w); // a fault, or a zero, is for the owner to settle
+  const v2 = parseReturnsCsv('date,strategy,v2\n2024-01-02,0.01,NaN\n2024-01-03,0.02,0.01\n2024-01-04,0.01,NaN'); assert.deepEqual(v2.variants[0].r, [0, 0.01, 0]);
+  assert.deepEqual(parseReturnsCsv('date,strategy,note\n2024-01-02,0.01,NaN\n2024-01-03,0.02,NaN').variants, []); // nothing in it: not a version
+  const py = spawnSync('python3', ['-c', 'import io,json,sys;from compass_verify.__main__ import read;print(json.dumps([int(read(io.StringIO(x))[0].notna().sum()) for x in json.load(sys.stdin)]))'], { cwd: new URL('../clients/python', import.meta.url), input: JSON.stringify(words.map((w) => file([0, 400], w))), encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), words.map(() => 798));
 });
 
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {

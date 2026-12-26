@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### "NaN" in a cell no longer stops the check
+
+- **Fixed:** one cell with "NaN", "NA", "null" or "#N/A" stopped the whole check, even on the first day, where a calculated return has nothing
+  to compare with. It now counts as an empty cell: that date is left out, and the report warns when the missing dates could hide losses. "inf" is
+  still refused.
+
 ### QQQ, VOO or Bitcoin beside the strategy is the benchmark
 
 - **Fixed:** only SPY and the S&P 500 were known by name. Any other index, fund or coin beside the strategy counted as a version tried, which could

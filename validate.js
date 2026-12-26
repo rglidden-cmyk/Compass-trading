@@ -24,6 +24,8 @@ const SIDE_RE = /^((starting|ending|available|free|idle) )?cash( balance)?$|^(st
 const INDICATOR_RE = /^(sma|ema|wma|ma|rsi|macd|atr|adx|cci|roc|obv|stoch|z ?score|bb|bollinger|upper|lower|middle)( ?\d+)*( (signal|line|hist(ogram)?|band|upper|lower|middle|k|d|fast|slow))*$|^(fast|slow|short|long) (sma|ema|ma)$|^(k|d) ?\d+$|^((annuali[sz]ed|realized|daily|\d+d) )?(volatility|vol|sharpe( ratio)?|sortino( ratio)?)$/;
 /** The strategy's lead over its benchmark, or its alpha and beta: not another version, but only beside the strategy's own returns. */
 const LEAD_RE = /^((daily|cum(ulative)?) )?(excess|active|relative|abnormal)( strategy)?( (rets?|returns?))?( (vs|over) .+)?$|^(alpha|beta|outperformance|difference|diff|tracking (error|difference))$|^(strat(egy)?|returns?|portfolio) (minus|less|vs) (the )?(bench(mark)?|market|index|spy)$/, RESULT_RE = /^((strat(egy)?|portfolio|fund|account|daily|net|log|simple) )*(rets?|returns?)( net)?$|^strat(egy)?( net)?$/;
+/** How pandas, R, Excel and databases write an empty cell. Not "-", which can stand for 0 in a sheet, nor "inf", which is a fault. */
+const EMPTY_RE = /^(#?n\/?a|<na>|-?nan|null|none)$/i;
 /** A profit in money, only beside the returns or the balance that it belongs to. */
 const MADE_RE = /^((daily|net|gross|realized) )*(pnl|p ?& ?l|profit)( (usd|eur|gbp))?$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
@@ -316,7 +318,7 @@ export function parseReturnsCsv(text, opt = {}) {
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
   // (a comma at the end of each line) is not a version tried.
-  const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim();
+  const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim().replace(EMPTY_RE, '');
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
     .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled);
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
