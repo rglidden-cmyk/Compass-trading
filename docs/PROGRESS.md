@@ -4,6 +4,17 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (promotion rule): the test was miscalibrated
+
+- **Found:** with 2,000 bootstrap draws, 27 challengers gave a smallest corrected p-value of 0.0135 against the third review's 0.00625.
+  Checking the error rate showed a worse fault: 7.6% false promotions at the first review instead of 2.5% (607 of 8,021
+  simulated records).
+- **Fix (`promote-3`):** `leadTest` in `promotion.js`, a t-test on 21-day blocks of each day's contribution to the Sharpe difference.
+  No random draws, no floor. α, Holm, the yearly schedule and the guards are unchanged. No market data was used.
+- **Seen, not changed:** Compass Verify called 12 of 12 simulated one-year records with a true Sharpe of 1.0 "Likely overfit" once all tries
+  were counted, so that guard alone blocks most promotions in the first years. Small sample; the guard is part of the declared rule.
+- **Not checked:** `league.js` still uses the bootstrap. Its windows are longer, but its error rate has not been measured.
+
 ## 2026-12-26 (paper record rehearsed): the restart works, two holes closed
 
 - **How:** the published record was restarted on simulated prices in a throwaway copy: gap entry, retry, late fund, no Tiingo, retrain,

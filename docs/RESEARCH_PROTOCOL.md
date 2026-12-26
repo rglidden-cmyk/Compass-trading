@@ -106,13 +106,14 @@ judged only on days from then on. Nothing is traded.
 
 ### 7. The yearly review
 
-After every 252 booked days, `npm run paper -- --promote` applies the promotion rule (version `promote-2`, declared
-2026-12-25, before the record had any forward days; `promote-1` of 2026-12-07 lacked only the missed-days rule):
+After every 252 booked days, `npm run paper -- --promote` applies the promotion rule (version `promote-3`, declared
+2026-12-26, before the record had any forward days; `promote-2` added the missed-days rule, `promote-3` a better test):
 
 - **Candidates:** every trend book except the champion, the ablation and books that borrow.
-- **Test:** a paired block-bootstrap test of the Sharpe difference on common days, with Holm's correction across all
+- **Test:** a paired t-test of the Sharpe difference on 21-day blocks of common days, with Holm's correction across all
   candidates. The significance level is 2.5% at the first review and halves at each later one, so the total chance
-  of a false promotion stays under 5% however many years the record runs.
+  of a false promotion is held to about 5% however many years the record runs. How small a lead it can find is in
+  [ALGORITHM.md](ALGORITHM.md), section 10.
 - **Guards:** at most 5 points more drawdown than the champion, and Compass Verify must not call the record "Data
   problem" or "Likely overfit".
 - **Fixed cut-offs:** review *k* reads only the first *k* × 252 days, so re-running it later gives the same answer.

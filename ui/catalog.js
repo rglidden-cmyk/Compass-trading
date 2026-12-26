@@ -280,7 +280,7 @@ export const ROLE_LABEL = { champion: 'Champion', challenger: 'Challenger', abla
 export const MIN_PAPER_DAYS = 60;
 
 /** The promotion rule's numbers, as shown on the site (a test checks they match promotion.js, which the page doesn't load). */
-export const PROMOTION = { version: 'promote-2', declared: '2026-12-25', reviewEvery: 252, maxExtraDrawdown: 0.05 };
+export const PROMOTION = { version: 'promote-3', declared: '2026-12-26', reviewEvery: 252, maxExtraDrawdown: 0.05 };
 
 /**
  * Evaluation status, derived only from published records. Returns { key, label, tone, why }.
