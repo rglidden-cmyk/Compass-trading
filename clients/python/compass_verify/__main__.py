@@ -1,12 +1,28 @@
 """CLI: compass-verify returns.csv --trials 20 --holdout 2023-01-01 [--json]
 The CSV needs a date column first, then the strategy's returns (decimals, a "%" column or an account balance). A column
-named like a benchmark is the benchmark; other numeric columns are versions you also tried."""
+named like a benchmark is the benchmark; working columns (a price, a position, a drawdown) are left out; other numeric
+columns are versions you also tried."""
 import argparse, json, math, re, sys
 import pandas as pd
 from .core import verify
 
 BENCH = re.compile(r"^(bench(mark)?|spy|market|index|bm)\b", re.I) # as in validate.js
 FACTOR = re.compile(r"^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$", re.I)
+
+_PRICE = re.compile(r"^((adj(usted)?\.? )?close|price)$")
+_HELPER = re.compile(r"^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$")
+_BAR = re.compile(r"^(open|high|low|last)$")
+_WORTH = re.compile(r"^((account|portfolio) )?(equity|balance|nav|value)( curve)?$")
+
+
+def helpers(names):
+    """Columns that only support the others, by the same rule as helperColumns in validate.js."""
+    plain = [re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(n).lower())).strip() for n in names]
+    priced = any(_PRICE.match(n) for n in plain)
+    returns = any(not _HELPER.match(n) and not BENCH.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
+    found = [n for n, p in zip(names, plain) if _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
+    left = [n for n in names if n not in found and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
+    return found if left else []
 
 
 def _kind(col: pd.Series) -> str:
@@ -18,6 +34,10 @@ def _kind(col: pd.Series) -> str:
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
+    aside = helpers([c for c in df.columns if df[c].notna().any()])
+    if aside:
+        print(f"Not used (working columns, not strategies): {', '.join(map(str, aside))}", file=sys.stderr)
+        df = df.drop(columns=aside)
     for c in df.columns:
         if not pd.api.types.is_numeric_dtype(df[c]):
             raw = df[c].astype("string").str.strip().str.replace("%", "", regex=False)

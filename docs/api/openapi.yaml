@@ -41,7 +41,7 @@ components:
         - type: object
           required: [csv]
           properties:
-            csv: { type: string, description: "date,return[,benchmark][,variant columns...] — decimals, % columns, or an equity curve" }
+            csv: { type: string, description: "date,return[,benchmark][,variant columns...] — decimals, % columns, or an equity curve. Working columns (a price, a position, a drawdown) beside the returns are not judged; the report's column and ignored say what was read." }
         - type: object
           required: [dates, returns]
           properties:

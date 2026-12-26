@@ -2,6 +2,16 @@
 
 Notable changes, newest first.
 
+## 2026-12-26
+
+### The right column is judged
+
+- **Fixed:** in a file such as `date,close,returns` or `date,drawdown,returns`, Compass judged the first column: the asset's price
+  or the drawdown, not the strategy. The real returns were counted as another version tried. Prices, positions, signals, weights,
+  drawdowns and running totals are now left out when there is a column of returns. **Check such files again.**
+- **Added:** the report says which column was judged and which were not used. The API gives them as `column` and `ignored`; the
+  command line and the Python client follow the same rule.
+
 ## 2026-12-25
 
 ### Losing trades no longer go missing

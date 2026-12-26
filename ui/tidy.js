@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { columnKind, columnRole, isTradeLog, readAmount } from '../validate.js';
+import { columnKind, columnRole, helperColumns, isTradeLog, readAmount } from '../validate.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -234,9 +234,9 @@ export function tidyMany(text) {
  */
 export function asPercents(csv, daily = true) {
   const [head, ...body] = table(csv); if (!head || !body.length) return null;
-  const names = []; let typical = 0;
+  const names = [], aside = helperColumns(head.slice(1)); let typical = 0;
   const marked = head.map((name, j) => {
-    if (!j || columnRole(name) === 'factor') return name;
+    if (!j || aside.has(j - 1) || columnRole(name) === 'factor') return name;
     const v = body.map((r) => (r[j] === '' || r[j] == null ? NaN : Number(r[j]))).filter(Number.isFinite);
     const size = v.filter((x) => x !== 0).map(Math.abs).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0;
     if (columnKind(name, v) !== 'returns' || mid <= (daily ? 0.05 : 0.3)) return name;
@@ -291,9 +291,9 @@ export function tidyColumns(text) {
   const [first = [], ...rows] = table(text);
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);
-  let bench = -1; const shared = [], own = [];
+  let bench = -1; const shared = [], own = [], aside = helperColumns(head.slice(1));
   for (let j = 1; j < head.length; j++) {
-    if (!numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
+    if (aside.has(j - 1) || !numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
     const role = columnRole(head[j]);
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }

@@ -348,3 +348,25 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.deepEqual(total(tidy(deals(styles['minus last'])).csv), [6, -1080.5]);
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
+
+test('working columns are neither judged nor counted as versions tried, and the Python client agrees', async () => {
+  const { helperColumns } = await import('../validate.js'), { tidy, tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
+  const cases = [
+    ['close,returns', 'close'], ['drawdown,returns', 'drawdown'], ['Open,High,Low,Close,Volume,Strategy Return', 'Open,High,Low,Close,Volume'], ['position,signal,my rule', 'position,signal'],
+    ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
+    // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
+    ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
+  ];
+  for (const [names, out] of cases) { const h = names.split(','), s = helperColumns(h); assert.equal(h.filter((_, i) => s.has(i)).join(','), out, names); }
+  const d = weekdays(300), r = series(300, 3, 0.0005, 0.01), price = r.map((_, i) => 100 + i / 10);
+  const file = csv(d, { close: price, drawdown: r.map((x) => -Math.abs(x)), returns: r });
+  for (const text of [file, tidy(file).csv]) {
+    const p = parseReturnsCsv(text);
+    assert.equal(p.strategy.name, 'returns'); assert.deepEqual(p.variants, []); assert.deepEqual(p.ignored, ['close', 'drawdown']); assert.deepEqual(p.strategy.r, r);
+  }
+  assert.equal(tidyColumns(file), null); // one strategy, so there is nothing to choose between
+  assert.match(formatReport(evidenceReport(parseReturnsCsv(file))), /Judged "returns"\. Not used: "close", "drawdown"/);
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import helpers\nprint(json.dumps([",".join(helpers(c.split(","))) for c in json.loads(sys.argv[1])]))', JSON.stringify(cases.map((c) => c[0]))], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c[1])); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});

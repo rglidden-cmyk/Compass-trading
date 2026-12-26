@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (00:16 hourly run): the right column
+
+- **Why was a price judged as a strategy?** The first number column was always the strategy. `helperColumns()` in `validate.js`
+  now names the working columns, by whole name only; `helpers()` in the Python client is the same rule, and a test compares them.
+- **Careful by design:** "low" and "high" count only beside a price (they can be risk levels), "equity" only beside returns. If
+  nothing else is left, nothing is left out.
+- **Left:** `date,returns,strategy`, where "returns" is the market's: the first one is still judged. Seven-day (crypto) records
+  are annualised with 252 days, which makes their Sharpe about 17% too low. Running totals alone end in "Data problem".
+
 ## 2026-12-25 (23:16 hourly run): losing trades went missing
 
 - **Why could a losing log look like a winner?** `tradesToReturnsCsv` skipped any row whose profit was not a plain number, meant
