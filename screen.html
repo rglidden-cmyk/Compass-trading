@@ -51,7 +51,7 @@
               <p><strong>Drop your backtest or trade log</strong> or <button type="button" class="link" id="pick1">choose a file</button> or <button type="button" class="link" id="paste1" aria-expanded="false" aria-controls="pasteBox">paste your numbers</button></p>
               <p class="muted">Dates and returns (decimals, % or an equity curve), or a list of closed trades. TradingView and MetaTrader files work as they are.</p>
               <div class="formats" aria-label="Recognised formats"><span class="badge">TradingView</span><span class="badge">MT5</span><span class="badge">MT4</span><span class="badge">Excel</span><span class="badge">Returns CSV</span><span class="badge">Equity curve</span><span class="badge">NinjaTrader</span><span class="badge">Broker export</span></div>
-              <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,text/csv" hidden />
+              <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" hidden />
             </div>
             <details class="rules how-export">
               <summary>How do I get my file?</summary>
@@ -166,7 +166,7 @@
             <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
             <p><strong>Drop strategy files here</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
             <p class="muted">Returns, trade logs, or TradingView, MetaTrader and Excel files. Everything runs in your browser.</p>
-            <input type="file" id="file2" accept=".csv,.txt,.xlsx,.htm,.html,text/csv" multiple hidden />
+            <input type="file" id="file2" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" multiple hidden />
           </div>
           <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button> <span class="sim-stamp">SIMULATED</span></div>
           <div id="result2" class="result"></div>

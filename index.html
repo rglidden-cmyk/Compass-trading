@@ -34,6 +34,7 @@
   <link rel="modulepreload" fetchpriority="low" href="/risk.js" />
   <link rel="modulepreload" fetchpriority="low" href="/stats.js" />
   <link rel="modulepreload" fetchpriority="low" href="/trades.js" />
+  <link rel="modulepreload" fetchpriority="low" href="/lean.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/tidy.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/report-file.js" />
   <link rel="modulepreload" fetchpriority="low" href="/ui/plain.js" />
@@ -62,8 +63,8 @@
       <div class="drop" id="drop1">
               <p><strong>Drop your backtest or trade log here</strong></p>
               <p class="drop-do"><button type="button" class="btn primary" id="pick1">Choose a file</button> <button type="button" class="btn ghost" id="paste1" aria-expanded="false" aria-controls="pasteBox">Paste numbers</button></p>
-              <p class="muted">TradingView, MetaTrader, Excel or CSV. Your file never leaves your browser.</p>
-              <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,text/csv" hidden />
+              <p class="muted">TradingView, QuantConnect, MetaTrader, Excel or CSV. Your file never leaves your browser.</p>
+              <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" hidden />
             </div>
       <div class="paste" id="pasteBox" hidden>
               <label for="pasteText">Paste a date column and a returns column</label>
@@ -142,6 +143,7 @@
               <summary>How do I get my file?</summary>
               <ul class="reasons">
                 <li><strong>TradingView:</strong> open the Strategy Tester, choose “List of trades”, then download it. Drop the CSV or Excel file.</li>
+                <li><strong>QuantConnect:</strong> on the backtest’s Overview tab, choose “Download Results”. Drop the JSON file. <a href="/quantconnect.html">See how it works</a>.</li>
                 <li><strong>MetaTrader 5:</strong> after a test, right-click its results and save the report as a web page or for Excel. Drop that file.</li>
                 <li><strong>Interactive Brokers:</strong> download an activity statement as CSV. Drop the whole file.</li>
                 <li><strong>Anywhere else:</strong> a column of dates and a column of returns or balances, as CSV, Excel or pasted.</li>
@@ -170,7 +172,7 @@
             <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
             <p><strong>Drop strategy files here</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
             <p class="muted">Returns, trade logs, or TradingView, MetaTrader and Excel files. Everything runs in your browser.</p>
-            <input type="file" id="file2" accept=".csv,.txt,.xlsx,.htm,.html,text/csv" multiple hidden />
+            <input type="file" id="file2" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" multiple hidden />
           </div>
           <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button> <span class="sim-stamp">SIMULATED</span></div>
           <div id="result2" class="result"></div>

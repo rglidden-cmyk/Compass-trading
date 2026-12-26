@@ -15,7 +15,7 @@ def states(b, full, w, h):
     cx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce"); g = cx.new_page(); out = {}
     if full: g.route("**/home.css", lambda r: r.fulfill(status=200, content_type="text/css", body=FULL))
     def snap(name): g.wait_for_timeout(250); out[name] = g.evaluate(READ)
-    for u in ("/privacy.html", "/terms.html", "/report.html"):
+    for u in ("/privacy.html", "/terms.html", "/report.html", "/quantconnect.html"):
         g.goto(BASE + u, wait_until="networkidle"); snap(u)
     g.goto(BASE + "/", wait_until="networkidle"); snap("home")
     for name in ("martingale", "peek", "honest"):

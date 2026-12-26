@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### QuantConnect results, read as they are
+
+- **Added:** drop the file from QuantConnect's "Download Results" and Compass reads the account's daily value and the benchmark. It
+  works on the site, when screening many files, and on the command line. A new page, `/quantconnect.html`, shows how, with an example.
+- **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
+  returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
+
 ### Can you spot the real one?
 
 - **The examples are a guessing game.** Four charts that give nothing away, one with a real edge. Pick one: Compass checks it, says whether you were fooled, and names all four. The lucky one shows the tries it was hiding.

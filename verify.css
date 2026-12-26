@@ -3204,5 +3204,11 @@ html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
   .print-report #result1 .small-note { max-width: none; font-size: 11.5px; line-height: 1.4; }
   .print-report #result1 > * { margin-top: var(--s4); }
 }
+
+/* quantconnect.html: two buttons of one size, and the closing note set apart from the last step. */
+.page-head .qc-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--s4); }
+.qc-go .btn { height: 44px; padding: 0 20px; font-size: var(--fs-md); }
+.doc .qc-note { margin-top: var(--s8); color: var(--muted); }
+
 /* The page for a wrong address, in the front page’s water. */
 body.mx.nf { background: #040B1A; }
