@@ -2958,6 +2958,19 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media screen { :is(.one, .plain) { --bg: #040B1A; --bg2: #081428; --surface: #0A1830; --raised: #0D1D38; --raised2: #12264A; --line: rgba(140,185,255,.14); --line2: rgba(140,185,255,.24); --text2: #C6D3EA; --muted: #94A6C6; --lamp: #FFC46B; background: var(--bg); } }
 /* The headline and the tool, and beside them 40 strategies as a stretch of open water (ui/fan.js). */
 .one #main { overflow-x: clip; }
+/* The header is filled in by script: it holds its full height from the start, so nothing below it moves. */
+.one .top { min-height: 80px; }
+/* So do the picture's two buttons: their room is kept until the script shows them. */
+.one .fan-do:not(:has(button:not([hidden]))) button { display: inline-block !important; visibility: hidden; }
+/* The smallest text on this page is 12px, in the charts too. The SIMULATED tag keeps its 11px capitals: wider, it would
+   break the picture's caption in two. */
+.one { --fs-xs: .75rem; }
+.one .sim-stamp { font-size: 11px; }
+.one thead th { letter-spacing: 0; } /* as wide as 11px was with its spacing: every column still fits a 320px phone */
+.one :is(.y-plot b, .y-yr, .growth .g-ax) { font-size: 12px; }
+/* No word alone on a last line, and no report id cut in two. */
+.one #result1 :is(p, li, figcaption) { text-wrap-style: pretty; }
+.one #result1 code { white-space: nowrap; }
 .one-top { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--s7); min-height: 600px; }
 .one-top > div { position: relative; z-index: 1; grid-column: 1; }
 .one-tool { margin-top: var(--s7); }
@@ -3033,7 +3046,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one .rfold.shown::after { content: "\2212"; }
   .one .rfold:not(.shown) + :is(.cols, .pairs, .challenge, .rep-part) { display: none; }
   .one #result1 thead th { position: static; }
-  .one .trades .rfold { margin-top: var(--s4); }
+  .one .trades .rfold { margin-top: var(--s3); }
   .one .trades { padding-bottom: 0; }
   .one .rep-part > :is(.tradenote, .small-note, .actions, .tries) { margin: 0 0 var(--s3); }
 }
@@ -3082,6 +3095,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .course .u { stroke: none; fill: var(--tone); fill-opacity: .3; }
   .course .u.was { fill: var(--text2); fill-opacity: .1; }
   .course span { position: absolute; bottom: 0; height: 100%; padding: 0 10px 8px; display: flex; align-items: flex-end; border-left: 1px dashed var(--text2); color: var(--text); font-size: .875rem; white-space: nowrap; }
+  .course span.t { align-items: flex-start; padding-top: 2px; }
   .course span.l { border-left: 0; border-right: 1px dashed var(--text2); transform: translateX(-100%); }
   .one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }
   .one #result1 .growth .g-line { stroke-width: 2.4; }
@@ -3108,7 +3122,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one #result1 .why .reasons li { padding: 8px 0; border-top: 1px solid var(--line); margin: 0; }
 .one #result1 .why .reasons li:first-child { border-top: 0; padding-top: 0; }
 .one #result1 .growth { padding: 0; border: 0; border-radius: 0; background: none; }
-.one #result1 .growth .g-lbl { font: 400 11px var(--sans); letter-spacing: 0; text-transform: none; }
+.one #result1 .growth .g-lbl { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; }
 /* A new answer sweeps in, once. */
 @media screen and (prefers-reduced-motion: no-preference) {
   html:not(.calm) .one #result1.fresh .verdict { animation: ans-open 900ms var(--ease-out) both; }

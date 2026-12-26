@@ -454,7 +454,9 @@ function courseHtml(dates, r, holdout, declared, field = null) {
   const rivals = runs.length ? `<path class="rival" d="${runs.map((p) => p.map((x, k) => `${k ? 'L' : 'M'}${X(from + field.at[k])} ${V(x)}`).join('')).join('')}"/>` : '';
   const path = (ks) => ks.map((i, k) => `${k ? 'L' : 'M'}${X(i)} ${Y(i)}`).join(''), under = (ks) => `${path(ks)}L${X(ks.at(-1))} 100L${X(ks[0])} 100Z`;
   const before = pick.filter((i) => i <= cut), after = pick.filter((i) => i >= cut), at = cut / (n - 1) * 100;
-  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/>${rivals}<path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
+  // The words stand at the foot, or at the top when the line itself runs along the foot there.
+  const beside = before.filter((i) => i >= cut * .4).map((i) => +Y(i)), top = at > 60 && Math.max(...beside) > 58 && Math.min(...beside) > 34;
+  return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/>${rivals}<path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}${top ? ' t' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
 }
 function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
   if (ONE) {

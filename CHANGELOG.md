@@ -19,6 +19,13 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Nightly polish: steadier and easier to read
+
+- **Fixed:** the page moved down a little while it loaded. The header and the picture's buttons now have their room from the start, so nothing moves.
+- **Fixed:** "Assumed end of tuning" was printed over the chart's own line. It moves to the top when the line runs low.
+- Labels in the report and its charts are at least 12px (they were 11px).
+- No word is left alone on a last line, and the report's id is no longer cut in two.
+
 ### When the score and the verdict disagree
 
 - A strategy could be called "Underperforming" next to a score of 80, with no word on which to believe. The answer now says it: "That outweighs the score." An "Unproven" record with a high score says so too. No score or verdict changed.

@@ -20,6 +20,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-26 (nightly run): holding still
+
+- Audited at four sizes, closed and with every part of a report open: no errors, nothing too wide.
+- The load moved the page by 0.015 to 0.048 (layout shift), now 0. **Why?** The header is empty until the script fills it and took the older pages' 68px, not its 80px. Behind that jump hid a second one: the picture's buttons pushed its caption onto a second row.
+- Left: the small "i" buttons are 15px, with a larger area around them that takes the tap.
+
 ## 2026-12-26 (08:25 hourly run): which one counts, the score or the verdict
 
 - **Seen:** the martingale example says "Underperforming" beside a score of 80. **How common?** Of 400 seeded records with one version each, 153 of 203 "Unproven", 36 of 155 "Likely overfit" and 20 of 31 "Underperforming" scored 60 or more; the highest reached 92.

@@ -396,6 +396,20 @@ with sync_playwright() as p:
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    # Nothing moves while the page loads: the script fills the header and shows the picture's buttons in room kept for them.
+    for w, h in ((390, 844), (1440, 900)):
+        q = g.context.browser.new_page(viewport={"width": w, "height": h})
+        q.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+        q.goto(g.url.split("#")[0], wait_until="networkidle"); q.wait_for_timeout(500); moved = q.evaluate("window.__cls"); assert moved < 0.002, f"the page moved {moved} while loading at {w}"; q.close()
+    # The words beside the dashed line never lie on the record's own line, which can run along the foot of the chart.
+    for k in ("overfit", "martingale", "honest"):
+        g.click(f".ex[data-sample={k}]"); g.wait_for_timeout(1500)
+        hit = g.evaluate('''(() => { const c = document.querySelector('#result1 .course'), box = c.getBoundingClientRect(), s = c.querySelector('span'), t = document.createRange(); t.selectNodeContents(s); const r = t.getBoundingClientRect();
+          return c.querySelector('path.was:not(.u)').getAttribute('d').split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number)).filter(([x, y]) => { const X = box.left + x / 1000 * box.width, Y = box.top + y / 100 * box.height; return X > r.left && X < r.right && Y > r.top + 3 && Y < r.bottom - 3; }).length; })()''')
+        assert hit == 0, f"{k}: {hit} points of the line run through the words"
+    small = g.evaluate('''[...document.querySelectorAll('#result1 *')].filter((e) => e.offsetParent !== null && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.matches('.sim-stamp') && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.className + e.textContent.slice(0, 20))''')
+    assert not small, f"text under 12px in the report: {small[:5]}"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
     # Strategies with no edge race the record from the day tuning stopped; the words count the lines that are drawn.
     race = g.evaluate("(() => { const d = document.querySelector('#result1 .rival').getAttribute('d'), x = d.match(/M[0-9.]+/g); return [x.length, new Set(x).size, document.querySelector('#result1 .race').textContent]; })()")
     assert race[0] == 40 and race[1] == 1 and "40 strategies with no edge" in race[2] and "SIMULATED" in race[2], race
