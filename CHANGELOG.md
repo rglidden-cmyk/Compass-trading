@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Try the checks yourself
+
+- **New:** "What it checks" can be tried. Pick luck, mistakes, costs or bad runs, move one slider and see what Compass says. The answers come
+  from the same checks that judge a real file, on simulated records.
+
 ### Crypto records get a full year
 
 - **Fixed:** records that run seven days a week were scaled as if a year had 252 days, like a stock market. Their Sharpe and yearly

@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-26 (sliders under "What it checks", asked for by the owner)
+
+- `ui/try-checks.js`: `demo(id, position)` is pure and calls `deflatedSharpe`, `dataFlags`, `costRoom` and `longestLosing`, so the page cannot
+  claim what the engine does not say (`test/try-checks.test.js`). The tiles are now tabs for one panel; the page height limits did not change.
+- Nothing is computed until the section is near. The first slide plays once, and not with reduced motion.
+
 ## 2026-12-26 (seven-day records)
 
 - **What counts as seven days a week?** `everyDay()` in `trades.js`: Saturdays and Sundays are each over 10% of the days. A Sunday

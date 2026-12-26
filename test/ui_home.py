@@ -154,6 +154,24 @@ with sync_playwright() as p:
     assert "“returns” was judged. “close” is a working column and was not used." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
     b.close()
 
+# "What it checks" can be tried: a tile picks a check, the slider changes the answer, and the keyboard does both.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for motion in ("reduce", "no-preference"):
+        cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.goto(BASE + "/", wait_until="networkidle"); g.locator("#tcStage").scroll_into_view_if_needed(); wait(g, "!!document.querySelector('.tc[data-ready]')")
+        wait(g, "document.querySelector('.tc-ask output').textContent === '40'") # where it starts, or where the first slide ends
+        first = g.inner_text(".tc-big b"); g.focus("#tcRange"); g.keyboard.press("End")
+        assert g.inner_text(".tc-ask output") == "1,000" and float(g.inner_text(".tc-big b")) > float(first), "more tries should look better"
+        wait(g, "document.querySelector('.tc-live').textContent.includes('Luck check')")
+        g.focus("#tc-luck"); g.keyboard.press("ArrowRight"); g.keyboard.press("ArrowRight")
+        assert g.evaluate("document.activeElement.id") == "tc-costs" and "after costs" in g.inner_text(".tc-big") and g.get_attribute("#tcStage", "aria-labelledby") == "tc-costs"
+        g.focus("#tcRange"); g.keyboard.press("End"); assert g.get_attribute("#tcStage", "data-tone") == "bad" and g.get_attribute("#tcRange", "aria-valuetext") == "0.30%"
+        g.click("#tc-luck"); assert g.inner_text(".tc-ask output") == "1,000", "a check should keep where its slider was left"
+        assert not errors, errors
+        cx.close()
+    b.close()
+
 # How many versions were tried is asked under the verdict: one press checks again, in place, and says what changed.
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])

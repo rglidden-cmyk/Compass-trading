@@ -10,6 +10,7 @@ import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
+import { mountChecks } from './try-checks.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
@@ -235,6 +236,7 @@ if (ONE && matchMedia('(hover: hover)').matches) for (const card of document.que
   card.addEventListener('pointerleave', () => { card.classList.remove('lean'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
 }
 if (ONE) mountFan($('.fan'), (t) => { $('#vSay').textContent = t; });
+if (ONE) mountChecks($('.tc'), reduced);
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
 /**
