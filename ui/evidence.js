@@ -2,6 +2,7 @@
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, snum, pct, spct, records, sortable, touchFirst, reduced } from './fmt.js';
 import { perfTable, tableRoles, hbars, lineSvg, badge, paperLagNotice, animAttr, foldBtn, wireFolds } from './render.js';
+import { bookedDays } from '../paper-book.js';
 import { byId as CAT, statusOf, MIN_PAPER_DAYS, PROMOTION } from './catalog.js';
 import { answers } from './answers.js';
 import { healthCheck, HEALTH_RULE } from '../health.js';
@@ -202,12 +203,11 @@ function healthCard(p) {
 
 function paper() {
   const p = rec.paper; if (!p) return sec('paper', 'fwd', 'Forward paper record', 'Not available', '<div class="card"><div class="unavail"><strong>The paper record could not be loaded.</strong></div></div>');
-  const E = p.entries || [], last = E.at(-1), days = Math.max(0, E.length - 1);
+  const E = p.entries || [], last = E.at(-1), days = bookedDays(E);
   const rows = Object.entries(p.books || {}).map(([id, def]) => {
-    const n = E.filter((e) => e.books?.[id]).length;
     const eq = last?.books?.[id]?.equity;
     const s = CAT[id], st = s ? statusOf(s, { paper: p }) : { label: 'Benchmark', tone: 'neu', why: '' };
-    return { id, def, n: Math.max(0, n - 1), eq, st, name: s?.name || id };
+    return { id, def, n: bookedDays(E, id), eq, st, name: s?.name || id };
   });
   const bm = last?.books?.['60-40']?.equity;
   const line = (id) => E.map((e) => (e.books?.[id]?.equity ?? null));
@@ -216,7 +216,7 @@ function paper() {
   return sec('paper', 'fwd', 'Forward paper record', `Since ${esc(p.started)} · ${days} trading day${days === 1 ? '' : 's'} · genesis <code>${esc(p.genesis)}</code> · paper only, no real orders`,
     `${paperLagNotice(p).replace('<div class="notice warn"', '<div class="notice warn" style="margin-bottom:12px"')}<div class="notice" style="margin-bottom:12px;border-left-color:var(--pos)"><p><b>This is the only evidence that cannot have been fitted.</b> <span data-f="how">Each day is booked after the close and committed to GitHub with a timestamp, with the backtest's own accounting, trading costs included. A book is judged by Compass Verify only after ${MIN_PAPER_DAYS} trading days, counting every version as a try. Until then the honest status is "Insufficient observations".</span></p>${foldBtn('how', 'How it is recorded', 'Hide')}</div>
     <div class="grid g-main ev-paper"><div class="card"><div class="card-h"><h3>Champion vs 60/40</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${chart}</div></div>
-    <div class="card"><div class="card-h"><h3>Latest day</h3></div><div class="card-b"><dl class="kv"><dt>Date</dt><dd>${esc(last?.date || '—')}</dd><dt>Champion total</dt><dd>${spct((last?.books?.champion?.equity ?? 1) - 1, 2)}</dd><dt>60/40 total</dt><dd>${bm == null ? '—' : spct(bm - 1, 2)}</dd><dt>Books tracked</dt><dd>${rows.length}</dd><dt>Days to first verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd><dt>Days to first promotion review</dt><dd>${Math.max(0, PROMOTION.reviewEvery - days)}</dd></dl></div></div></div>
+    <div class="card"><div class="card-h"><h3>Latest day</h3></div><div class="card-b"><dl class="kv"><dt>Date</dt><dd>${esc(last?.date || '—')}</dd>${last?.days > 1 ? `<dt>Covers</dt><dd>${last.days} trading days at once, so it is not counted as a day</dd>` : ''}<dt>Champion total</dt><dd>${spct((last?.books?.champion?.equity ?? 1) - 1, 2)}</dd><dt>60/40 total</dt><dd>${bm == null ? '—' : spct(bm - 1, 2)}</dd><dt>Books tracked</dt><dd>${rows.length}</dd><dt>Days to first verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd><dt>Days to first promotion review</dt><dd>${Math.max(0, PROMOTION.reviewEvery - days)}</dd></dl></div></div></div>
     ${healthCard(p)}
     ${tableRoles(`<div class="tablewrap fit-b" style="margin-top:16px"><table class="cardtable fit wide fit-paper" id="paperTable"><thead><tr><th scope="col">Version</th><th scope="col">Description</th><th scope="col">Since</th><th class="n" scope="col">Days booked</th><th class="n" scope="col">Total</th><th class="n" scope="col">vs 60/40</th><th scope="col">Status</th></tr></thead><tbody>
     ${rows.map((r) => `<tr${r.id === 'champion' ? ' class="me"' : r.id === '60-40' ? '' : ' data-f="books"'}><td>${CAT[r.id] ? `<a href="/lab.html#${esc(r.id)}">${esc(r.name)}</a>` : esc(r.name)}</td><td class="muted" style="white-space:normal;min-width:220px">${esc(r.def.label)}</td><td class="mono">${esc(r.def.since || p.started)}</td><td class="n">${r.n}</td><td class="n">${r.eq == null ? '—' : spct(r.eq - 1, 2)}</td><td class="n">${r.eq == null || bm == null || r.id === '60-40' ? '—' : spct(r.eq - bm, 2)}</td><td>${badge(r.st)}</td></tr>`).join('')}

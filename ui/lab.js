@@ -1,6 +1,7 @@
 // Strategy laboratory: one research page per version, from the catalog and the published records.
 import { mountShell } from './shell.js';
 import { $, $$, esc, num, pct, spct, records } from './fmt.js';
+import { bookedDays } from '../paper-book.js';
 import { STRATEGIES, byId, statusOf, ROLE_LABEL, describeSettings, stepsOf, CHAMPION_FROZEN, MIN_PAPER_DAYS } from './catalog.js';
 import { badge, perfTable, foldBtn, wireFolds } from './render.js';
 import { versionStands } from './standing.js';
@@ -58,7 +59,7 @@ function evidence(s) {
     <div class="metrics"><div class="metric"><div class="m-l">Sharpe</div><div class="m-v">${num(cc.sharpe)}</div><div class="m-s">equal weight <b>${num(ew?.sharpe)}</b></div></div><div class="metric"><div class="m-l">After ${rec.crosscheck.tries} tries</div><div class="m-v">${num(cc.haircutSharpe)}</div><div class="m-s">Harvey–Liu haircut</div></div><div class="metric"><div class="m-l">Return / yr</div><div class="m-v">${pct(cc.cagr)}</div><div class="m-s">equal weight <b>${pct(ew?.cagr)}</b></div></div><div class="metric"><div class="m-l">Worst drawdown</div><div class="m-v">−${pct(cc.maxDD)}</div><div class="m-s">equal weight <b>−${pct(ew?.maxDD)}</b></div></div></div>
     <p class="small-note" style="margin:10px 0 0">${rec.crosscheck.funds} never-used funds, ${esc(rec.crosscheck.span)}. Skill score ${cc.score}/100. Rank ${Object.values(rec.crosscheck.results).filter((x) => x.sharpe > cc.sharpe).length + 1} of ${rec.crosscheck.tries} by Sharpe.</p></div></div>`);
   const p = rec.paper, inPaper = p?.books?.[s.id];
-  const days = inPaper ? Math.max(0, (p.entries || []).filter((e) => e.books?.[s.id]).length - 1) : 0;
+  const days = inPaper ? bookedDays(p.entries, s.id) : 0;
   out.push(`<div class="card"><div class="card-h"><h3>Forward paper record</h3><div class="tools"><span class="era fwd">Forward</span></div></div><div class="card-b">${inPaper
     ? `<dl class="kv"><dt>In the record since</dt><dd>${esc(inPaper.since || p.started)}</dd><dt>Trading days booked</dt><dd>${days}</dd><dt>Total so far</dt><dd>${spct((p.entries.at(-1)?.books?.[s.id]?.equity ?? 1) - 1, 2)}</dd><dt>Days until a verdict</dt><dd>${Math.max(0, MIN_PAPER_DAYS - days)}</dd></dl>`
     : `<p class="muted" style="margin:0">${s.book === 'late' ? 'Pre-registered as a later challenger. Its forward book has not started in the published record yet; it begins on the first daily run after registration.' : 'Not tracked in the paper record.'}</p>`}</div></div>`);

@@ -248,6 +248,24 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### The paper record tries again the same night
+
+- **Better:** two retries before the next session, so one late price or a skipped run no longer costs a day. A retry never books twice.
+- **Fixed:** a booked day was lost if anyone pushed to GitHub while it was being saved.
+- **Changed:** rejected keys fail the nightly run only. The hourly look and the retries report it without another failure.
+
+### No booking while a fund's price is late
+
+- **Fixed:** if one fund's latest price had not arrived, the paper record still booked the day. That fund counted as 0% and its
+  real move was lost for good; if it was the first fund in the list, the whole entry got the wrong date. The daily run and
+  the quarterly retrain now stop, name the fund and try again on the next run.
+
+### Missed days in the paper record are not one big day
+
+- **Fixed:** when the daily run is down, the next entry covers the whole gap. It was then read as a single day's return, which
+  could distort every Sharpe, the health checks and the yearly review. The entry now says how many days it covers. It counts in
+  totals and falls, but not as a daily return. The promotion rule is now `promote-2`, declared before any forward day.
+
 ### Algorithm studies and the paper record
 
 - **Fixed before any real-data run:** two waiting challenger options did not do what their registration says. The drawdown brake

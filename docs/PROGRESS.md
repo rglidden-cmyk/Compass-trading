@@ -25,6 +25,34 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Still blocking everything:** the paper record has not booked a day since 2026-12-03, because Alpaca answers 401 to the
   GitHub secrets. No challenger can be judged until the owner replaces the two keys.
 
+## 2026-12-25 (23:23, hourly): one missed night should not cost a day
+
+- **Looked at:** the 37 latest runs of `paper.yml`. GitHub started many of them hours after their time, some the next morning, and there was one
+  booking attempt a day. Since a late price now stops booking, two retries were added. `PAPER_RETRY` marks them.
+- **Not tested on GitHub itself:** the schedule only runs from main. The booking was tested in the sandbox, and the save step in throwaway
+  repositories: a push in between is fine, a changed record stops the save.
+
+## 2026-12-25 (22:50): every version checked for peeking at the future
+
+- **Result:** none of the registered versions looks ahead, and booking each one day by day matches its backtest.
+- **Why a new test:** nine look-ahead bugs were planted in copies of `portfolio-trend.js`. The older mechanism tests caught two; the pin
+  test would flag any change, but not say that it is a leak. `test/no-lookahead.test.js` catches all nine, and reads its list
+  from `scripts/_books.mjs`, so later versions are covered too.
+- **Lesson:** cut the data ON a decision day. The engine decides every 21 days, so a one-day leak is invisible at any other cut. The first
+  draft of this test missed eight of the nine for that reason.
+
+## 2026-12-25 (22:23, hourly): a late price is not a flat day
+
+- **How it was found:** the T-bill fund had a "price for today" check and the 25 traded funds did not. The simulated feed with one
+  fund cut two days short booked the day anyway. `latestDay` in `paper-book.js` now decides the day for booking and retraining.
+- **Consequence:** a fund that stops trading for good blocks booking until a person decides. That is intended: books cannot change alone.
+
+## 2026-12-25 (late): what happens when the paper record restarts
+
+- **Why it mattered:** nothing has been booked since 2026-12-03, so the first entry after the keys are replaced covers weeks. Every
+  reader took one entry as one day. `isGap` and `bookedDays` in `paper-book.js` are now the only way to count days.
+- **Why now:** the promotion rule may only change while no forward day exists. After the restart this would be too late.
+
 ## 2026-12-25 (plainer report): the owner said "go" after the three-part page
 
 - **Why did the report feel heavier than the page?** It kept the old dashboard's boxes, and treated an example like the visitor's
