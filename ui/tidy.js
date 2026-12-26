@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, helperColumns, marketColumn, isOrderList, isTradeLog, monthEnd, readAmount } from '../validate.js';
+import { ORDERS, columnKind, columnRole, daySeconds, helperColumns, marketColumn, isOrderList, isTradeLog, monthEnd, readAmount } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -196,7 +196,10 @@ function clean(head, rows, percent, notes) {
   if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
   else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
   else if (dates.some((x, i) => x && !/^\d/.test(rows[i][0]))) notes.push('Dates written with month names were read.');
-  const body = rows.map((r, i) => [dates[i] || r[0], ...r.slice(1)]);
+  // Several rows a day keep their time, which says that they are hours of one record and in which order they came.
+  const clock = /^time$/i.test(head[1] ?? '') ? 1 : 0, hours = dates.some((x, i) => i && x && x === dates[i - 1]) ? rows.map((r) => daySeconds(r[clock] ?? '')) : [];
+  const timed = hours.length > 0 && hours.every(Number.isFinite) && dates.every(Boolean), hms = (s) => new Date(s * 1000).toISOString().slice(11, 19);
+  const body = rows.map((r, i) => [timed ? `${dates[i]} ${hms(hours[i])}` : dates[i] || r[0], ...r.slice(1)]);
   for (let j = 1; j < head.length; j++) {
     const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber) continue;
     const named = /%|pct|percent/i.test(head[j]);
@@ -209,7 +212,7 @@ function clean(head, rows, percent, notes) {
 }
 /** One strategy's rows as CSV, oldest first. */
 function toCsv(head, body, notes) {
-  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : null);
+  const day = (r) => (/^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d)?$/.test(r[0]) ? r[0] : null);
   if (body.length > 1 && body.every((r, i) => day(r) && (!i || day(r) < day(body[i - 1])))) { body.reverse(); notes.push('The newest row came first, so the order was turned around.'); }
   return [head, ...body].map((r) => r.map((c) => c.replace(/[,\n]/g, ' ')).join(',')).join('\n');
 }

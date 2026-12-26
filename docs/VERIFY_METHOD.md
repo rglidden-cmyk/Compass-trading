@@ -6,6 +6,7 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - **Returns:** periodic returns (daily, weekly or monthly), as decimals, a % column, or an equity curve.
 - **Optional benchmark column:** cash (0%) is used if it's missing. In a file with `returns` and `strategy`, `returns` is read as the market and used.
   A buy-and-hold or S&P 500 column is used the same way.
+- **Several rows a day** (hourly bars) are compounded into one return for each calendar date.
 - **Optional variant columns:** the other versions tried.
 - **Claims:** versions tried (`trials`), holdout start (the first date not used for tuning), turnover per year,
   and live or forward-tracked yes/no.

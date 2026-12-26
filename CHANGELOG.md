@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Hourly files are read
+
+- **Added:** a file with several rows a day (hourly bars, or a Date and a Time column) is combined into daily returns, and the report says so.
+  It was refused with "Dates must increase with no duplicates". A day that repeats without a time is still refused, with a reason that helps.
+
 ### Money paid into an account is pointed out
 
 - **Added:** in a file of account balances, a deposit looks like a gain and a withdrawal like a loss. The report now warns about a day that

@@ -389,6 +389,35 @@ test('buy and hold is the benchmark in any order, never the strategy or a versio
   else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
 });
 
+test('several rows a day are combined into daily returns, and a repeated day without times is explained', async () => {
+  const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const d = weekdays(300), h = [9, 11, 13, 15], r = series(1200, 8, 0.0002, 0.005), m = series(1200, 9, 0.0001, 0.005);
+  const join4 = (x) => d.map((_, i) => x.slice(i * 4, i * 4 + 4).reduce((g, y) => g * (1 + y), 1) - 1), close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
+  const stamps = d.flatMap((x) => h.map((k) => [x, k])), two = (k) => String(k).padStart(2, '0'), want = verify({ csv: csv(d, { strategy: join4(r), SPY: join4(m) }) });
+  const write = { space: ([x, k]) => `${x} ${two(k)}:30:00`, iso: ([x, k]) => `${x}T${two(k)}:30:00Z`, us: ([x, k]) => `${x.slice(5, 7)}/${x.slice(8)}/${x.slice(0, 4)} ${k % 12 || 12}:30 ${k < 12 ? 'AM' : 'PM'}` };
+  const files = Object.values(write).map((w) => csv(stamps.map(w), { strategy: r, SPY: m }));
+  files.push(['Date,Time,strategy,SPY', ...stamps.map(([x, k], i) => `${x},${two(k)}:30,${r[i]},${m[i]}`)].join('\n'));
+  for (const f of files) for (const t of [f, tidy(f).csv]) {
+    const p = parseReturnsCsv(t), v = verify({ csv: t }); assert.equal(p.intraday, 1200); assert.deepEqual(p.dates, d); close(p.strategy.r, join4(r)); close(p.benchmark.r, join4(m));
+    assert.equal(v.intraday, 1200); assert.equal(v.meta.frequency, 'daily'); assert.equal(v.verdict.key, want.verdict.key); assert.ok(Math.abs(v.stats.reportedSharpe - want.stats.reportedSharpe) < 1e-6);
+  }
+  const [head, ...rows] = files[0].split('\n'); close(parseReturnsCsv(tidy([head, ...rows.reverse()].join('\n')).csv).strategy.r, join4(r)); // newest first
+  let b = 1e5; const bal = parseReturnsCsv(csv(stamps.map(write.space), { equity: r.map((x) => (b *= 1 + x)) })); // a balance starts at its first row
+  close(bal.strategy.r.slice(1), join4(r).slice(1)); assert.equal(bal.dates.length, 300);
+  for (const x of tidyColumns(csv(stamps.map(write.us), { 'rule A': r, 'rule B': m })).items) assert.equal(parseReturnsCsv(x.csv).dates.length, 300);
+  assert.equal(parseReturnsCsv(csv(d.map((x) => `${x} 16:00`), { strategy: join4(r) })).intraday, null); // one row a day, as before
+  for (const f of [csv(d.flatMap((x) => [x, x]), { strategy: r.slice(0, 600) }), csv(d.flatMap((x) => [`${x} 16:00`, `${x} 16:00`]), { strategy: r.slice(0, 600) })]) for (const t of [f, tidy(f).csv]) assert.match(verify({ csv: t }).reasons.join(' '), new RegExp(`${d[0]} has more than one row`));
+  const dir = mkdtempSync(join(tmpdir(), 'hours-'));
+  for (const f of files) {
+    const path = join(dir, 'f.csv'); writeFileSync(path, f);
+    const py = spawnSync('python3', ['-W', 'ignore', '-c', 'import json,sys\nfrom compass_verify.__main__ import read\nx=read(sys.argv[1])\nprint(json.dumps([list(map(float,x[1])),list(map(float,x[2]))]))', path], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+    if (py.status === 0) { const [s, k] = JSON.parse(py.stdout); close(s, join4(r)); close(k, join4(m)); } // skipped where pandas is not installed
+    else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+  }
+  rmSync(dir, { recursive: true });
+});
+
 test('months without a day are read as the end of each month', async () => {
   const { monthEnd } = await import('../validate.js'), { tidy } = await import('../ui/tidy.js'), { verify } = await import('../verify.js');
   for (const s of ['2020-02', '2020/2', '202002', '02/2020', 'Feb 2020', 'February 2020', 'FEB-2020', '"Feb. 2020"']) assert.equal(monthEnd(s), '2020-02-29', s);

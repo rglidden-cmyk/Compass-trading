@@ -101,6 +101,8 @@ def read(path):
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
     if len(df) and all(re.match(r"^(19|20)\d\d(0[1-9]|1[0-2])$", str(d)) for d in df.index): # 201801, as in Ken French's files
         df.index = pd.to_datetime(df.index.astype(str), format="%Y%m") + pd.offsets.MonthEnd(0)
+    if len(df.columns) and re.match(r"^time$", str(df.columns[0]).strip(), re.I): # the date and the time in a column each
+        df.index = pd.to_datetime([f"{pd.Timestamp(d).date()} {t}" for d, t in zip(df.index, df.iloc[:, 0])]); df = df.iloc[:, 1:]
     if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
     aside = helpers([c for c in df.columns if df[c].notna().any()])
     if aside:
@@ -134,6 +136,9 @@ def read(path):
         if kinds[c] == "percent": df[c] = df[c] / 100
         elif kinds[c] == "equity": df[c] = df[c].ffill() / df[c].ffill().shift() - 1 if c not in need else df[c] / df[c].shift() - 1
     if "equity" in kinds.values(): df = df.iloc[1:]
+    if isinstance(df.index, pd.DatetimeIndex) and df.index.is_monotonic_increasing and df.index.is_unique and df.index.normalize().has_duplicates:
+        print(f"The file has several rows a day, so its {len(df):,} rows were combined into daily returns.", file=sys.stderr)
+        df = (1 + df).groupby(df.index.tz_localize(None).normalize()).prod(min_count=1) - 1 # hours compounded (sameDay in validate.js)
     variants = df[others[1:]] if len(others) > 1 else None
     return str(others[0]), df[others[0]], None if bench is None else df[bench], variants, balances
 

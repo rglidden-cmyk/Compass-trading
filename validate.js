@@ -239,6 +239,23 @@ export function isOrderList(names) {
 export const ORDERS = { what: 'This is a list of orders. It shows what was bought and sold, but not what was made or lost.',
   how: 'Export the closed trades, or the account’s daily value, instead. In QuantConnect that is “Download Results” on the Overview tab, or “Download Trades” on the Trades tab.' };
 
+/** The time of day in "2024-01-02 10:30" or "2024-01-02T10:30:00Z", or in "10:30 PM", as seconds; NaN without one. */
+export function daySeconds(s) {
+  const m = String(s).match(/(?:^|[T\s])"?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([ap]m)?/i);
+  return m ? ((m[4] ? (+m[1] % 12) + (/p/i.test(m[4]) ? 12 : 0) : +m[1]) * 60 + +m[2]) * 60 + +(m[3] || 0) : NaN;
+}
+/**
+ * Several rows a day with rising times (hourly bars): gives, for each day, the places of its rows. Null when every day has one row, or
+ * when a row has no time or repeats one, since that is a different fault: two stocks in one column, or a row pasted twice.
+ */
+function sameDay(dates, times) {
+  const days = [];
+  for (let i = 0; i < dates.length; i++) {
+    if (i && dates[i] === dates[i - 1]) { if (!(times[i] > times[i - 1])) return null; days.at(-1).push(i); } else days.push([i]);
+  }
+  return days.length < dates.length ? days : null;
+}
+
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
@@ -309,9 +326,12 @@ export function parseReturnsCsv(text, opt = {}) {
   const factors = factorCols.map((c) => ({ name: c.name, key: factorKey(c.name), percent: pct, r: c.raw.map((x) => (pct ? x / 100 : x)) }));
   // Equity columns lose their first row; align everything to the shortest series from the end.
   const n = Math.min(strat.r.length, ...(b ? [b.r.length] : []), ...variants.map((v) => v.r.length), ...factors.map((f) => f.r.length));
-  const tail = (x) => x.slice(x.length - n);
+  const last = (x) => x.slice(x.length - n), clock = /^time$/i.test(header[1]) ? 1 : 0;
+  const days = sameDay(last(dates), last(rows).map((r) => daySeconds(r[clock])));
+  // Hours are compounded into the day's return; what is annualised, and every check after this, is about days.
+  const tail = (all) => { const x = last(all); return days ? days.map((d) => (typeof x[0] === 'string' ? x[d[0]] : d.reduce((g, i) => g * (1 + x[i]), 1) - 1)) : x; };
   return {
-    dates: tail(dates), strategy: { ...strat, r: tail(strat.r) }, benchmark: b && { ...b, r: tail(b.r) },
+    intraday: days ? n : null, dates: tail(dates), strategy: { ...strat, r: tail(strat.r) }, benchmark: b && { ...b, r: tail(b.r) },
     variants: variants.map((v) => ({ ...v, r: tail(v.r) })), factors: factors.map((f) => ({ ...f, r: tail(f.r) })), delimiter: delim, blanks, ignored, market: market?.name ?? null,
   };
 }
@@ -338,7 +358,7 @@ export function shortfall(dates) {
 export function checkSeries(dates, r, bench) {
   const errors = [], warnings = [];
   for (let i = 1; i < dates.length; i++) {
-    if (dates[i] <= dates[i - 1]) { errors.push(`Dates must increase with no duplicates (row with ${dates[i]}).`); break; }
+    if (dates[i] <= dates[i - 1]) { errors.push(dates[i] === dates[i - 1] ? `${dates[i]} has more than one row. Give each day one row, and each stock or strategy a column of its own.` : `Dates must increase: ${dates[i]} comes after ${dates[i - 1]}.`); break; }
   }
   const nonFinite = r.findIndex((x) => !Number.isFinite(x));
   if (nonFinite >= 0) errors.push(`Return on ${dates[nonFinite]} is missing or not a number.`);

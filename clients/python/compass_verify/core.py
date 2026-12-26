@@ -432,7 +432,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     s = _to_series(returns, dates)
     days = s.index.normalize()
     for i in range(1, len(days)):
-        if days[i] <= days[i - 1]: return _failure([f"Dates must increase with no duplicates (row with {days[i].date()})."])
+        if days[i] <= days[i - 1]: return _failure([f"{days[i].date()} has more than one row. Give each day one row, and each stock or strategy a column of its own." if days[i] == days[i - 1] else f"Dates must increase: {days[i].date()} comes after {days[i - 1].date()}."])
     bs = None
     if benchmark is not None:
         bs = _to_series(benchmark)
