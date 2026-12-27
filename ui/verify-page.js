@@ -825,7 +825,7 @@ function trackSays(b, rec) {
     'too-early': ['Too early to judge', `${sofar} Compass gives its answer after ${n(20)}: ${20 - b.n} to go.`],
     inside: ['Keeping up with its backtest', `${sofar} Keep adding results: the longer it holds, the more it proves.`],
     above: ['Ahead of its backtest', `${sofar} A good stretch can be luck too, so change nothing and keep adding.`],
-    below: ['Falling short of its backtest', `${sofar} Look first for costs, missed trades or late prices the backtest left out. If there are none, the edge is probably smaller than it looked. About 1 sound strategy in 20 is this low by bad luck.`],
+    below: ['Falling short of its backtest', `${sofar} Look first for costs, missed trades or late prices the backtest left out. If there are none, the edge is probably smaller than it looked. ${b.oneIn <= 500 ? `About 1 sound strategy in ${b.oneIn} is this low by bad luck.` : 'Bad luck alone would take a sound strategy this low less than 1 time in 500.'}`],
   }[b.status];
 }
 // Removed records stay here until the page is left: a chained record cannot be typed in again, so removing one can be undone.

@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (odds of a shortfall)
+
+- `band()` returns `oneIn` when a live record is below its range. 1 in 20 was only true at the edge.
+
 ## 2026-12-27 (under a year after tuning)
 
 - `nextSteps()` takes `years` after the holdout starts. Under one, the `months` step counts to a full year instead of projecting from a few weeks of returns. The Python client does the same.

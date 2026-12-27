@@ -105,3 +105,11 @@ test('restoring keeps the longer copy and never joins two that part ways', () =>
   assert.deepEqual(state(undefined, five), ['new', five]); assert.deepEqual(state(five, nine), ['longer', nine]); assert.deepEqual(state(nine, five), ['older', nine]);
   assert.deepEqual(state(five, five), ['same', five]); assert.deepEqual(state(five, other), ['split', five]); assert.deepEqual(state(rec, five), ['longer', five]);
 });
+
+test('band: how rare a shortfall is depends on its size', () => {
+  const weekdays = Array.from({ length: 1100 }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i))).filter((d) => d.getUTCDay() % 6).map((d) => d.toISOString().slice(0, 10));
+  const n = 60, m = 700, mean = 0.0005, sd = 0.01, reach = sd * Math.sqrt(n * (1 + n / m));
+  const at = (z) => band({ report: { holdoutStart: weekdays[0], to: weekdays[m - 1] }, periodsPerYear: 252, expected: { mean, sd }, rows: weekdays.slice(m, m + n).map((date) => ({ date, r: mean + (z * reach) / n })) });
+  assert.equal(at(-1).oneIn, null); assert.equal(at(2).oneIn, null);
+  for (const [z, want] of [[-1.7, 20], [-2.33, 100], [-2.9, 500], [-3.05, 500], [-3.2, Infinity], [-9, Infinity], [-60, Infinity]]) assert.equal(at(z).oneIn, want, `z ${z}`);
+});

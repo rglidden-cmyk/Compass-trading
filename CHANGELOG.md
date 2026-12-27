@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Tracking no longer plays down a collapse
+
+- **Fixed:** whenever live results fell below the likely range, the page said "about 1 sound strategy in 20 is this low by bad luck", even at -30%
+  against a range of -6% to +16%. It now gives the odds for the actual shortfall, down to "less than 1 time in 500".
+
 ### The first year after tuning stops
 
 - **Fixed:** a few weeks after tuning stopped, a report said "Only 0.0 years of results. It needs at least 1", then advised that the lead would probably be

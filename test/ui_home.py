@@ -275,6 +275,7 @@ with sync_playwright() as p:
             rows = [__import__("datetime").datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), __import__("datetime").timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
             g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
+            if title == "Falling short": assert "less than 1 time in 500" in g.inner_text('.tsaid') and "1 sound strategy in 20" not in g.inner_text('.tsaid'), g.inner_text('.tsaid')
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
             tops = g.evaluate("[...document.querySelectorAll('.tb-ends span')].map((e) => [e.textContent, e.getBoundingClientRect().top, e.getBoundingClientRect().right])")
             assert all(t in said for t, _, _ in tops) and all(y[1] - x[1] >= 12 for x, y in zip(tops, tops[1:])), ("labels match the words and never overlap", tops, said)
