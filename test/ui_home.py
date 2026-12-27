@@ -218,7 +218,9 @@ with sync_playwright() as p:
         g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
         held = "Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0]"; start = g.evaluate(held + ".balance ?? null")
         g.set_input_files("#trackList [data-append]", {"name": "typo.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"}); g.wait_for_timeout(300)
-        assert "dated after today" in g.inner_text("#vtoast") and g.locator(".trackask").count() == 0
+        g.wait_for_selector(".trackask.refused"); g.wait_for_timeout(3000); why = g.inner_text(".trackask.refused")
+        assert why.startswith("Nothing was added.") and "dated after today" in why and g.evaluate("document.querySelector('#trackList [data-append]').value") == "", f"the reason stays on the card, and the same file can be chosen again: {why}"
+        g.click(".trackask.refused [data-tclose]"); assert g.locator(".trackask").count() == 0
         g.clock.set_fixed_time("2099-12-31T12:00:00Z")
         g.set_input_files("#trackList [data-append]", {"name": "new.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"})
         g.wait_for_timeout(400); assert g.locator(".trackask").count(), (kind, g.inner_text("#vtoast"), errors)
@@ -268,7 +270,7 @@ with sync_playwright() as p:
     for to in ("#trackList [data-trestore]", "#file1"):  # its own button, or simply where returns go
         g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true"); assert g.evaluate(held) is None
         g.evaluate("document.querySelector('#track').open = true"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-empty.png"))
-        put(to, copy.replace(b"-0.002", b"0.002")); wait(g, "/changed or damaged/.test(document.querySelector('#vtoast').textContent)"); assert g.evaluate(held) is None
+        put(to, copy.replace(b"-0.002", b"0.002")); wait(g, "/Nothing was restored.*changed or damaged/s.test(document.querySelector('.track-keep .refused')?.innerText)"); assert g.evaluate(held) is None
         put(to, copy); wait(g, "/is back, with 2 live results/.test(document.querySelector('#vtoast').textContent)")
         assert __import__("json").loads(g.evaluate(held)) == __import__("json").loads(kept) and g.evaluate("document.activeElement.matches('.trackcard')") and g.evaluate(SIDE)
     put("#file1", copy); wait(g, "/are the same/.test(document.querySelector('#vtoast').textContent)"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-back.png"))

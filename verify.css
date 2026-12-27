@@ -2773,6 +2773,9 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media (max-width: 560px) { .tb-key { order: 1; flex-basis: 100%; } }
 .trackask { margin-top: 16px; }
 .trackask:focus { outline: none; }
+.trackask.refused { border-color: var(--warn); }
+.track-keep .trackask { flex: 1 0 100%; }
+.one .trackask, .one .trackask p { font-size: 1rem; line-height: 1.5; color: var(--text2); }
 .trackask p { margin: 8px 0; color: var(--muted); }
 #result2 > .rep-read { margin: 0 0 var(--s3); }
 /* A message holds only text, so it never blocks the button underneath it. */
@@ -3063,6 +3066,7 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one .tbl-tools input[type="search"] { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: 10px; background-color: var(--surface); font-size: 1rem; }
   .one .tbl-tools .btn { height: 44px; padding-inline: 16px; border-radius: 10px; }
   .one #result2 thead th { background: var(--surface); }
+  .one #result2 .batch tbody td { padding-block: 8px; }
 }
 @media screen and (max-width: 35em) { .one .meta > :is(label:has([name=cDrawdown]), .fld:has(#mConsistency)) { grid-column: 1 / -1; } }
 @media screen and (max-width: 22em) { .one .meta .fld > #mHoldout { padding-inline: 8px 4px; font-size: var(--fs-base); } }

@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### A refused file says why, and keeps saying it
+
+- **Fixed:** when new results for a tracked strategy were refused, for example for a date in the future, the reason showed in a corner for under three seconds and the card looked as if nothing had happened. It now stays on the card until you close it. A saved record that can't be restored does the same.
+- **Fixed:** choosing the same file again after correcting it did nothing. It is now read again.
+- **Changed:** other corner messages stay long enough to read, and the ranking's rows have more room.
+
 ### One report, wherever it opens
 
 - **Changed:** a strategy opened from the ranking had a small, plain version of the report. It now looks the same as the main one.

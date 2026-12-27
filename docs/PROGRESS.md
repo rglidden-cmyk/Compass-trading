@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (14:25 hourly run): a refused file says why, and keeps saying it
+
+- **How:** added a file of new results to a tracked strategy. The card did not change, and it looked broken.
+- **Why?** The file was rightly refused, for its dates, but the reason was a corner message that left after 2.6 seconds whatever its length. Pasted results already gave their reason in place; files did not.
+- **Why did a corrected file do nothing?** A browser only reports a choice when it changes, and the box was not emptied after a refusal.
+- **Comparable products:** from general knowledge, not looked up this hour: common design guidance keeps passing messages for good news and puts errors next to the thing that caused them.
+
 ## 2026-12-27 (13:25 hourly run): one report, wherever it opens
 
 - **How:** followed what comes after the ranking: opened a ranked strategy, checked it in full, then tracked it.

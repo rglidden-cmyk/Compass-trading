@@ -28,7 +28,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function toast(msg) {
   const t = $('#vtoast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600);
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, Math.max(2600, 1200 + 55 * msg.length)); // long enough to read
 }
 function download(name, text, type = 'text/plain') {
   const a = document.createElement('a');
@@ -935,7 +935,14 @@ function renderTracks() {
       </div></div>`;
   }).join('') + keep;
 }
+/** A file that was refused says why where it was given, and stays until it is closed: a passing message is easily missed. */
+function refuse(host, title, why) {
+  host.querySelector('.trackask')?.remove();
+  host.insertAdjacentHTML('beforeend', `<div class="trackask rep-read refused" tabindex="-1" role="group" aria-label="${title}"><b>${title}</b><p>${esc(why)}</p><div class="actions"><button type="button" data-tclose>Close</button></div></div>`);
+  const box = host.querySelector('.trackask'); box.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); box.focus({ preventScroll: true }); say(`${title} ${why}`);
+}
 async function onTrackAction(e) {
+  if (e.target.closest('[data-tclose]')) { const host = e.target.closest('.trackask').parentElement; e.target.closest('.trackask').remove(); return host.querySelector('[data-append], [data-trestore]')?.focus(); }
   if (e.target.closest('[data-tundo]')) {
     const id = e.target.closest('[data-gone]').dataset.gone, rec = gone.get(id), all = loadTracks();
     all[id] = rec; gone.delete(id); saveTracks(all); renderTracks();
@@ -966,7 +973,9 @@ async function onTrackAction(e) {
 }
 /** Puts a saved copy back, unless what is here already is as good or better. */
 function restore(text) {
-  const { record, error } = readRecord(text); if (error) return toast(error);
+  const { record, error } = readRecord(text);
+  if (error) { const box = $('#track'); if (box.matches('details')) box.open = true; return refuse(document.querySelector('.track-keep'), 'Nothing was restored.', error); }
+  document.querySelector('.track-keep .trackask')?.remove();
   const all = loadTracks(), { record: kept, state } = mergeRecord(all[record.id], record), n = `${record.rows.length} live result${record.rows.length === 1 ? '' : 's'}`;
   if (state === 'new' || state === 'longer') { all[record.id] = kept; gone.delete(record.id); saveTracks(all); }
   renderTracks();
@@ -979,13 +988,14 @@ async function onTrackFile(e) {
   if (!e.target.matches('[data-append]')) return;
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
-  const { text, notes = [], account, error } = await readText(file); if (error) return toast(`${error.what} ${error.how}`);
-  const got = readLive(text, rec, account); if (got.error) return toast(got.error);
+  e.target.value = ''; // so the same file, put right, can be chosen again
+  const { text, notes = [], account, error } = await readText(file); if (error) return refuse(card, 'Nothing was added.', `${error.what} ${error.how}`);
+  const got = readLive(text, rec, account); if (got.error) return refuse(card, 'Nothing was added.', got.error);
   got.notes.unshift(...notes);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
   // Nor when nothing in it counts: a passing message is easily missed, and the reason is worth reading.
   if (!got.notes.length && !got.need && append(rec, got.rows).added) return addLive(rec.id, got.rows);
-  e.target.value = ''; askLive(card, rec, got);
+  askLive(card, rec, got);
 }
 /** A mistyped year can't be taken back once it is chained, and would shut out every later result. A day's grace covers time zones. */
 function fromFuture(dates) {
