@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
 import { htmlRows, workbookSheets } from '../ui/report-file.js';
-import { parseReturnsCsv } from '../validate.js';
+import { parseReturnsCsv, tradesToReturnsCsv } from '../validate.js';
 
 const D = ['2024-01-30', '2024-01-31', '2024-02-01', '2024-02-02'], R = [0.005, -0.012, 0.0125, 0.001];
 const same = (text, opt) => {
@@ -330,4 +330,18 @@ test('prices with signals are not judged as the strategy, and indicators beside 
   else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
   // With a result of any kind in the file, that is what is judged.
   for (const [c, want] of [[{ close: px, signal: flag, balance: (i) => 1000 * px(i) }, 'balance'], [{ close: px, signal: flag, returns: (i) => (flag(i) - 0.4) / 100 }, 'returns'], [{ close: px, 'Fund A': px }, 'Fund A']]) assert.equal(parseReturnsCsv(tidyFile(file(c)).csv).strategy.name, want);
+});
+
+test('closed trades are read from more platforms, on the day each one closed', () => {
+  // Layouts as these platforms name them, with made-up trades: opened on day i, closed two days later.
+  const day = (k) => new Date(Date.UTC(2025, 0, 6 + k)).toISOString().slice(0, 10), at = Array.from({ length: 12 }, (_, i) => ({ o: `${day(i)} 09:00:00`, c: `${day(i + 2)} 15:00:00`, p: i % 3 ? 40.5 + i : -70.25 }));
+  const want = at.map((t) => [t.c.slice(0, 10), t.p]), read = (head, row) => { const t = tidy([head, ...at.map(row)].join('\n')); assert.ok(!t.error, `${head}: ${t.error?.what}`); return tradesToReturnsCsv(t.csv).list.map((x) => [x.d, Math.round(x.pnl * 100) / 100]); };
+  assert.deepEqual(read('Contracts,Closing Direction,Qty,Entry Price,Exit Price,Closed P&L,Exit Type,Filled/Settlement Time(UTC+0),Create Time', (t) => `X,Sell,1,1,2,${t.p},Trade,${t.c},${t.o}`), want, 'Bybit');
+  assert.deepEqual(read('Id,ContractName,EnteredAt,ExitedAt,PnL,Size', (t, i) => `${i},X,${t.o},${t.c},${t.p},1`), want, 'Topstep');
+  assert.deepEqual(read('Symbol,Opening time (UTC+0),Closing time (UTC+0),Commissions,Net $,Balance $', (t, i) => `X,${t.o},${t.c},-2,${t.p},${1000 + i}`), want, 'cTrader: the net profit has its costs off already');
+  assert.deepEqual(read('#,Type,Date/Time,Profit/Loss', (t, i) => `${i + 1},Sell,${t.c},${t.p}`), want, 'a first column called # is not a comment');
+  assert.deepEqual(read('Deal,Began,Finished,PnL', (t, i) => `${i},${t.o},${t.c},${t.p}`), want, 'no name says it: the latest date in the row');
+  assert.deepEqual(read('timestamp,symbol,pnl', (t) => `${t.c},X,${t.p}`), want);
+  const none = tidy(['Deal,Entry time,PnL,Size', ...at.map((t, i) => `${i},${t.o},${t.p},1`)].join('\n')).error; assert.match(none.what, /“PnL” holds the profit.*when the trade closed/); assert.match(none.how, /close time/);
+  assert.ok(tidy(['# made by my script', 'date,return', '2025-01-06,0.01', '2025-01-07,0.02'].join('\n')).csv.includes('return'), 'a comment is still a comment');
 });

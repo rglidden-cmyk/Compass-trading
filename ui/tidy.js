@@ -202,15 +202,18 @@ function tradovate(rows) {
 const COUNT = /^(|#|no\.?|row|index|unnamed: 0|level_0)$/i;
 const TOTAL = /^(|(grand |sub ?)?totals?|sum|average|mean|net)\b/i, quoteCell = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
 // Names brokers use for a closed trade's profit and the day it closed. In money only: a percent is not an amount.
-const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^(profit|pnl|p\s*[&/]\s*l) (day|daily)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i];
-const CLOSED = [/^close_date$/i, /^(closed?|closing|exit|sold)[ _](date|time)\s*(\(.*\))?$/i, /^date (sold|closed)$/i, /^trade time\s*\(.*\)$/i];
+const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^(profit|pnl|p\s*[&/]\s*l) (day|daily)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i,
+  /^net\s*\(?\p{Sc}\)?$/iu, /^(net_|realized_|closed_|trade_)+(pnl|pl|profit)(_usd)?$/i, /^(pnl|profit)_usd$/i];
+const CLOSED = [/^close_date$/i, /^(closed?|closing|exit|sold)[ _](date|time)\s*(\(.*\))?$/i, /^date (sold|closed)$/i, /^trade time\s*\(.*\)$/i, /^(closed?|exit(ed)?)[ _]?at$/i];
+const STAMP = /^(date[ _]?time|time[ _]?stamp)([ _]?utc)?\s*(\(.*\))?$/i; // the only date in a row of profit: when it was made
 const FILLS = { what: 'This is a list of single fills. Some open a position and hold no profit, so they can’t be counted as trades.', how: 'Export the closed positions instead: one row for each, with its profit and the day it closed.' };
 /**
  * Finds the table in a file and puts its dates first: lines above the names, totals below, a column of row numbers, dates in a
  * later column, a broker's own column names, a file of prices. Gives { text, notes }, or { error }. A file that already reads
  * well comes back exactly as it was.
  */
-function straighten(text) {
+function straighten(raw) {
+  const text = String(raw ?? '').replace(/^(\uFEFF?\s*)#(?=\s*[,;\t])/, '$1No.'); // a column of row numbers called "#", not a comment
   const same = { text, notes: [] }, notes = [];
   if (/^\s*\{/.test(text) || platformTrades(table(text))) return same;
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
@@ -230,10 +233,17 @@ function straighten(text) {
   if (!isTradeLog(csvHead())) {
     if (head.some((h) => /^realized profit$/i.test(h)) && head.some((h) => /^side$/i.test(h))) return { error: FILLS };
     const pick = (list) => list.map((re) => head.findIndex((h) => re.test(h))).find((j) => j >= 0) ?? -1;
-    const own = head.findIndex((h) => isTradeLog(`${quoteCell(h)},Close time`)), p = own >= 0 ? own : pick(GAIN), c = pick(CLOSED);
+    const own = head.findIndex((h) => isTradeLog(`${quoteCell(h)},Close time`)), p = own >= 0 ? own : pick(GAIN); let c = pick(CLOSED);
     const dated = p >= 0 && c < 0 && isTradeLog(head.map((h, j) => quoteCell(j === p ? 'Profit' : h)).join(','));
     if (dated) { notes.push(`“${head[p]}” was read as money made that day.`); head[p] = 'Profit'; changed = true; }
-    if (p >= 0 && c >= 0) { notes.push(`Each trade’s profit was read from “${head[p]}”, on the day in “${head[c]}”.`); head = head.map((h, j) => (j === p ? 'Profit' : j === c ? 'Close time' : h)); changed = true; }
+    if (p >= 0 && c < 0 && !dated) { // no name says when a trade closed, but nothing in its row can be later
+      const days = head.map((_, j) => { const cells = rows.map((r) => r[j] ?? ''); if (j === p || cells.filter(isDate).length < rows.length * 0.9) return null; const d = dateReader(cells); return cells.map((x) => d.read(x) || ''); });
+      const when = head.map((_, j) => j).filter((j) => days[j]);
+      if (when.length > 1) c = when.find((j) => when.every((k) => rows.every((_, i) => days[j][i] >= days[k][i]))) ?? -1;
+      if (when.length === 1 && STAMP.test(head[when[0]])) c = when[0];
+      if (c < 0 && when.length && !head.some((h) => /\b(rets?|returns?|equity|balance|nav)\b/i.test(h.replace(/_/g, ' ')))) return { error: { what: `“${head[p]}” holds the profit of each trade, but it is not clear which column says when the trade closed.`, how: 'Name that column “close time”, then try again.' } };
+    }
+    if (p >= 0 && c >= 0) { notes.push(`Each trade’s profit was read from “${head[p]}”, on the day in “${head[c]}”.`); head = head.map((h, j) => (j === p ? (/^net/i.test(h) ? 'Net profit' : 'Profit') : j === c ? 'Close time' : h)); changed = true; }
   }
   if (isTradeLog(csvHead())) return done();
   let k = head.findIndex((_, j) => rows.filter((r) => isDate(r[j])).length >= rows.length * 0.9); if (k < 0) return done();

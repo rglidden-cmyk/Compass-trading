@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### More platforms' trades, on the day they closed
+
+- **Added:** closed trades in the layouts of Bybit, Topstep and cTrader are read as they are. Bybit's and Topstep's were refused, and cTrader's was read as a balance dated by when each trade opened.
+- **Added:** when no column name says when a trade closed, Compass uses the column that is never earlier than the others, and says which one it used.
+- **Fixed:** a table whose first column is called "#" lost its row of names and was refused.
+- **Fixed:** a list of trades without a closing date was told it had no profit column. It is now told what is missing.
+
 ### Weekly results are no longer judged as daily ones
 
 - **Fixed:** a strategy checked on daily returns accepted weekly results, and counted each week as one day. A strategy doing exactly what its backtest promised was called "Ahead of its backtest", and monthly records given daily results were called "Falling short". Added results can't be taken back, so the record stayed wrong. These are now refused, with what to add instead. Skipped days are still fine.

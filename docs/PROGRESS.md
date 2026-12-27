@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (17:25 hourly run): more platforms' trades, on the day they closed
+
+- **How:** wrote 80 made-up trades with a known total in the layouts of thirteen tools, and compared what Compass read. Seven were exact and one, a list of single fills, was rightly refused. The rest were refused, misread, or not a fair test.
+- **Why were they refused?** Each platform's names had to be listed one by one, so every new one failed. A trade can't close before anything else in its row, so the latest date is now used when no name settles it.
+- **Checked:** backtesting.py's own code (0.6.6) takes commission off its profit. Compass already handles that when the prices agree with the profit; the sample's did not.
+- **Known limit:** the layouts are from general knowledge, not from real exports. For Myfxbook it is not known whether the profit already includes costs, so they are taken off, which never flatters.
+- **Comparable products:** from general knowledge, not looked up this hour: trading journals usually ask people to pick their broker from a list. Compass reads the file without asking.
+
 ## 2026-12-27 (16:25 hourly run): weekly results are no longer judged as daily ones
 
 - **How:** gave a tracked daily strategy 30 weekly results at exactly its backtest's pace. It was called "Ahead of its backtest". A monthly record given daily results was called "Falling short".
