@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### A report no longer contradicts itself
+
+- **Fixed:** the prop-firm table could put a green "Best balance" on a position size that passed 1% of the time. A size is now marked only when at least half of its replays pass, with breaches under 15%.
+- **Fixed:** "Years needed" could say 1.7 beside 9.1 years of data and the verdict "Unproven", because it counted the tuned part too. The row now says how long the unseen part is and how long it needs to be, which matches the advice above it.
+- **Added:** when a trade log gives no balance, the prop-firm odds say which balance is assumed.
+- **Polish:** table heads, the cost box, the step numbers and the sentence about luck now use the page's own colours and font.
+
 ### ZIP files are opened
 
 - **Added:** ZIP and gzip files are unpacked in the browser. If only one file inside holds results, that one is checked and the report says so. If several do, they are ranked. This works in the main box, the ranking and on tracked strategies. Locked, damaged or oversized files get a clear reason.

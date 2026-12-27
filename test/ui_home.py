@@ -598,4 +598,28 @@ with sync_playwright() as p:
 
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}
 for page in ("classic", "overview", "lab", "backtest", "evidence", "screen"): assert to_home.get(f"/{page}.html") == "/", f"{page} should lead home"
+
+# The parts of an opened report agree with its verdict and its advice, and wear the page's own font and colours.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    rnd = random.Random(4); day = datetime.date(2018, 1, 2); rows = ["Symbol,Entry time,Exit time,Profit"]
+    while len(rows) < 2200:
+        if day.weekday() < 5: rows.append(f"ES,{day} 09:00,{day} 10:00,{rnd.gauss(22, 520):.2f}")
+        day += datetime.timedelta(1)
+    g = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+    g.goto(BASE + "/", wait_until="networkidle"); g.set_input_files("#file1", files=[{"name": "log.csv", "mimeType": "text/csv", "buffer": "\n".join(rows).encode()}]); g.wait_for_selector("#result1 .actions", state="attached")
+    t = g.evaluate("document.querySelector('#result1').textContent")
+    assert "Years needed to be 95% sure" not in t, "a wait measured on the tuned part too says less than the advice does"
+    row = g.evaluate("[...document.querySelectorAll('#result1 tr')].find((r) => r.cells[0].textContent === 'Years after tuning stopped').cells[1].textContent")
+    assert re.fullmatch(r"\d+\.\d(, needs \d+\.\d)?", row), row
+    wait_for = re.search(r"Waiting would take about (\d+) years", t)
+    if wait_for: have, need = map(float, row.split(", needs ")); assert abs(need - have - int(wait_for[1])) <= 0.7, (row, wait_for[0])
+    # A size that mostly fails is never marked as best, and an assumed balance is said where the odds are.
+    sizes = g.evaluate("[...document.querySelectorAll('#result1 .csizes tbody tr')].map((r) => [parseInt(r.cells[1].textContent), parseInt(r.cells[2].textContent), !!r.querySelector('.pill')])")
+    assert len(sizes) == 4 and all(not best or (ok >= 50 and out <= 15) for ok, out, best in sizes), sizes
+    assert "so 100,000 is assumed, and these odds depend on it" in g.evaluate("document.querySelector('#result1 .challenge').textContent")
+    odd = g.evaluate("""() => [...document.querySelectorAll('#result1 *')].filter((e) => { const s = getComputedStyle(e), m = s.backgroundColor.match(/^rgb\\((\\d+), (\\d+), (\\d+)\\)$/);
+      return (!e.matches('.i-tip') && /Iowan|Palatino|Georgia/.test(s.fontFamily)) || (m && +m[1] < 60 && m[3] - m[1] < 6); }).map((e) => e.tagName + '.' + e.className)""")
+    assert not odd, ("text in another font, or boxes in black instead of navy", odd[:8]); assert not errors, errors
+    b.close()
 print("ui_home ok")

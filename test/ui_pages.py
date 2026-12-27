@@ -204,7 +204,7 @@ with sync_playwright() as p:
 
     # Lab: tabs switch; status labels are derived, never 'Verified' with a 1-day record.
     page.click("#detail [role=tab]:nth-child(3)")
-    assert not page.is_hidden("#panel-2")
+    wait(page, "!document.querySelector('#panel-2').hidden")
     assert page.is_hidden("#panel-0") and page.is_hidden("#panel-1"), "the other tab panels must hide"
     # "Compare with champion" opens the settings side by side, not just the champion's own page.
     page.goto(BASE + "/lab.html#carry", wait_until="networkidle"); wait(page, "window.__pageReady === true")

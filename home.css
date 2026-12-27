@@ -1297,6 +1297,11 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .one .fan-do:not(:has(button:not([hidden]))) button { display: inline-block !important; visibility: hidden; }
 .one { --fs-xs: .75rem; }
 .one .sim-stamp { font-size: 11px; }
+.one thead th { background: var(--raised); }
+.one :is(input, select, textarea) { background-color: var(--bg2); }
+.one :is(.tries-lead, .next li::before) { font-family: var(--sans); font-style: normal; }
+.one .tries-lead { font-size: 1.125rem; }
+.one .next li::before { font-size: 14px; font-weight: 500; }
 .one thead th { letter-spacing: 0; }
 .one :is(.y-plot b, .y-yr, .growth .g-ax) { font-size: 12px; }
 .one :is(#result1, #batchDetail) :is(p, li, figcaption) { text-wrap-style: pretty; }

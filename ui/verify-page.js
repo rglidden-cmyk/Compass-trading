@@ -208,21 +208,26 @@ function costRoomHtml(c) {
     <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }
-function challengeHtml(c, sizes) {
+/** How long the unseen part is, and how long it would have to be for its lead to be clear: the same sum as under “What to do next”. */
+function unseenYears(rep, broken) {
+  const { holdoutPeriodsHave: have, holdoutPeriodsNeeded: need } = rep.evidence.sufficiency, y = (n) => num(n / rep.evidence.meta.periodsPerYear, 1);
+  return y(have) + (need == null || broken ? '' : `, needs ${y(need)}`);
+}
+function challengeHtml(c, sizes, assumed = 0) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
   // The four shares are parts of one whole, so the last is what the rounded others leave.
   const rest = `${Math.max(0, 100 - [c.pass, c.breach, c.inconsistent || 0].reduce((t, x) => t + Math.round(x * 100), 0))}%`;
   const seg = (k, v, label) => (v > 0 ? `<i class="cs-${k}" style="width:${(v * 100).toFixed(1)}%" title="${label} ${k === 'time' ? rest : p(v)}"></i>` : '');
   return `<div class="challenge"><h3>Prop-firm challenge, replayed from these returns</h3>
-    <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
+    <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.${assumed ? ` The file gives no balance, so ${assumed.toLocaleString('en-US')} is assumed, and these odds depend on it.` : ''}</p>
     <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${rest}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
     <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${rest}</strong></span></div>
-    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
+    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '“Best balance” passes most often with breaches under 15%. A larger size always raises the risk of a breach.' : sizes.some((z) => z.pass >= 0.005) ? 'No size passes at least half of the replays with breaches under 15%, so none is marked as best.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
 }
+/** The size worth pointing at, if there is one: a green badge on a size that mostly fails would read as advice to try it. */
 function bestSize(sizes) {
-  if (!sizes.some((z) => z.pass >= 0.005)) return null; // none passes: there is no best
-  const ok = sizes.filter((z) => z.breach < 0.15);
-  return (ok.length ? ok : sizes).reduce((a, b) => (b.pass > a.pass ? b : a));
+  const ok = sizes.filter((z) => z.breach < 0.15 && z.pass >= 0.5);
+  return ok.length ? ok.reduce((a, b) => (b.pass > a.pass ? b : a)) : null;
 }
 /** With a problem in the data the score describes the error, not the strategy, so it is not shown at all. */
 const noScore = (rep) => rep.verdict.key === 'data';
@@ -309,7 +314,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${pct(s.dsr, 0)}, needs 95%</td></tr>
       <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
-      ${s.minTrackYears != null ? `<tr><td>Years needed to be 95% sure it beats zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? num(s.minTrackYears, 1) : 'never: no edge'}</td></tr>` : ''}
+      <tr><td>Years after tuning stopped</td><td class="n">${unseenYears(rep, broken)}</td></tr>
       <tr><td>Years of data</td><td class="n">${num(s.haveYears, 1)}${!Number.isFinite(s.minBacktestYears) || s.minBacktestYears < 0.05 ? '' : `, needs ${num(s.minBacktestYears, 1)}`}</td></tr>
       ${s.realityCheckP != null ? `<tr><td>How often luck alone would do as well as the best version${term('Reality Check')}</td><td class="n">${pct(s.realityCheckP)}</td></tr>` : ''}
       ${s.spaP != null ? `<tr><td>The same, not counting hopeless versions${term('Hansen SPA')}</td><td class="n">${pct(s.spaP)}</td></tr>` : ''}
@@ -326,7 +331,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table><p class="muted small-note">With the whole account traded ${num(m.turnoverPerYear, 1).replace(/\.0+$/, '')} times a year. 1 bps is 0.01% of each trade.${s.costRoom?.bps ? ` About ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.` : ''}</p></div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>
-  ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes)}` : ''}
+  ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes, rep.fromTrades?.assumedAccount ? rep.fromTrades.accountSize : 0)}` : ''}
   ${ONE ? part('checked', 'What was checked', `${tradenote}<p class="muted small-note">${details}${haircut ? ` · Sharpe corrected for luck: ${haircut}` : ''}</p>`) : ''}
   ${part('save', 'Save or share', `<div class="actions">
     <button type="button" data-act="json">Download JSON</button>

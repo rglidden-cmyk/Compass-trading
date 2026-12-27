@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (22:25 hourly run): a report no longer contradicts itself
+
+- **How:** opened every part of a trade log's report at phone and desktop size, and read it as one text.
+- **Why did it contradict itself?** Each part was right by its own sum. "Years needed" used all the returns, the verdict only the unseen ones. "Best balance" meant the best of four sizes, even when all four failed.
+- **Fix:** the years row uses the same sum as the advice. A size is marked best only when at least half its replays pass. The 50% line is a judgement, not a measurement.
+- **Left alone:** `minTrackYears` is still in the JSON download, the API and the Python client.
+- **Comparable products:** from general knowledge, not looked up this hour: health apps show a result beside the range it should be in, which is what "2.7, needs 7.6" does.
+
 ## 2026-12-27 (21:25 hourly run): ZIP files are opened
 
 - **How:** dropped 19 kinds of file on the page. ZIP, gzip, Freqtrade and line-by-line JSON files were refused, with advice to unpack or export again.
