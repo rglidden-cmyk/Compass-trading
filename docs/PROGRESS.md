@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (21:25 hourly run): ZIP files are opened
+
+- **How:** dropped 19 kinds of file on the page. ZIP, gzip, Freqtrade and line-by-line JSON files were refused, with advice to unpack or export again.
+- **Why?** The page already unpacked ZIP files, because an Excel workbook is one, but it gave up when there was no workbook inside.
+- **Fix:** `unpack` in `ui/report-file.js` gives the files inside, `opened` in `ui/verify-page.js` picks the ones with results. Unpacking stops at 80 MB, so a small file can't fill the memory.
+- **Also:** the closing line said "verified" of strategies that were not. `api/verify.js` holds the same old sentence for signed badges, and these runs may not edit `api/`. **For the owner:** change it there too.
+- **Known limits:** the Freqtrade layout is from general knowledge, not a real export. .tar.gz, .ods, .numbers and Parquet files are refused with advice.
+- **Comparable products:** from general knowledge, not looked up this hour: Google Drive and GitHub take what people have and unpack or preview it, instead of asking for another format.
+
 ## 2026-12-27 (20:25 hourly run): reports open without freezing the page
 
 - **How:** measured the page on a simulated slow phone (processor slowed four times, slow network). First words after 0.9 seconds, no jumps while loading, smooth scrolling. Opening the "best of 40" example froze it twice, for 516 and 458 ms.

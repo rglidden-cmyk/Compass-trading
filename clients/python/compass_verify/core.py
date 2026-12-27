@@ -25,7 +25,7 @@ VERDICTS = {
     "verified": ("Verified", "good"), "promising": ("Promising", "ok"), "unproven": ("Unproven", "neutral"),
     "overfit": ("Likely overfit", "bad"), "data": ("Data problem", "bad"), "under": ("Underperforming", "bad"),
 }
-DISCLAIMER = ("Compass verified the returns provided. It did not see the code and cannot confirm the returns came from "
+DISCLAIMER = ("Compass checked the returns it was given. It did not see the code and cannot confirm the returns came from "
               "real trading unless forward-tracked. Past results do not predict future results. Research and paper "
               "trading only; not investment advice.")
 

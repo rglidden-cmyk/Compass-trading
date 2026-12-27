@@ -20,6 +20,14 @@ const counts = (keys) => keys.every((k, i) => String(k) === String(i));
 const dates = (keys) => keys.length > 1 && (keys.every((k) => DAY.test(k)) || isMs(keys));
 const labelled = (keys, head, rows) => (counts(keys) ? csv(head, rows) : dates(keys) ? csv(['date', ...head], rows.map((r, i) => [keys[i], ...r])) : null);
 
+/** Freqtrade’s result: { strategy: { name: { trades, starting_balance } } }. Its profits are after fees. */
+function fromFreqtrade(v) {
+  const runs = Object.values(v.strategy).filter((s) => isObj(s) && Array.isArray(s.trades)); if (!runs.length) return null;
+  if (runs.length > 1) return { error: { what: `This Freqtrade result holds ${runs.length} strategies.`, how: 'Run the backtest for one strategy at a time, and choose that file.' } };
+  const { trades, starting_balance: start } = runs[0], when = (d) => String(d ?? '').slice(0, 19).replace('T', ' ');
+  const got = trades.length > 1 && trades.every((t) => isObj(t) && t.close_date && Number.isFinite(t.profit_abs)) && csv(['Symbol', 'Side', 'Entry time', 'Exit time', 'Profit'], trades.map((t) => [t.pair ?? '', t.is_short ? 'short' : 'long', when(t.open_date), when(t.close_date), t.profit_abs]));
+  return got ? { ...got, ...(start > 0 ? { account: start, notes: [`The starting balance of ${start.toLocaleString('en-US')} comes from the file.`] } : {}) } : null;
+}
 function fromJson(v, deep = false) {
   if (Array.isArray(v)) {
     if (v.length < 2) return null;
@@ -28,6 +36,7 @@ function fromJson(v, deep = false) {
     return v.every((x) => Array.isArray(x) && x.length === 2 && scalar(x[1])) && dates(v.map((x) => x[0])) ? csv(['date', 'return'], v.map((x) => [...x])) : null;
   }
   if (!isObj(v)) return null;
+  if (isObj(v.strategy)) { const f = fromFreqtrade(v); if (f) return f; }
   const keys = Object.keys(v), vals = Object.values(v);
   // { columns, index, data } and { name, index, data }: pandas’ “split”.
   if (Array.isArray(v.data) && Array.isArray(v.index) && v.index.length === v.data.length) {
@@ -80,6 +89,8 @@ function fromPrint(text) {
 export function fromCode(raw) {
   const text = String(raw).replace(/^\uFEFF/, '');
   if (!/^\s*[[{]/.test(text)) return fromPrint(text);
-  let v; try { v = JSON.parse(text); } catch { return null; }
+  let v; try { v = JSON.parse(text); } catch { // or one record on each line
+    try { v = text.trim().split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l)); } catch { return null; }
+  }
   return fromJson(v);
 }

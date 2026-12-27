@@ -10,7 +10,7 @@ import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
-import { htmlRows, workbookSheets } from './report-file.js';
+import { htmlRows, unpack, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
 import { scrub, touchFirst, reduced, longDay, plainDays, plainProblem } from './fmt.js';
@@ -827,7 +827,7 @@ async function screenMany(items, sample = false) {
   } catch (e) { if (mine === batchSeq) { out.innerHTML = `<div class="flag">Could not screen these files: ${esc(e.message)}</div>`; say('These files could not be screened.'); } }
 }
 const BATCH_MAX = 200;
-const bareName = (n) => n.replace(/\.(csv|txt|json|xlsx|html?|xlsx\.html?)$/i, '');
+const bareName = (n) => n.replace(/\.(csv|tsv|txt|json|jsonl|ndjson|xlsx|html?|xlsx\.html?)$/i, '');
 let dropped = null; // the files on screen, kept so that a file's columns can be read the other way
 /** `as` says, by file, whether its columns are 'many' strategies or versions of 'one'; without it the names decide. */
 function filesToItems({ files, as }) {
@@ -921,7 +921,7 @@ function renderTracks() {
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.label === 'Data problem' ? '' : rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
       ${status}
       <div class="actions">
-        <label class="abtn primary">Add new returns<input type="file" accept=".csv,.txt,.xlsx,.htm,.html" data-append class="sr" /></label>
+        <label class="abtn primary">Add new returns<input type="file" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz" data-append class="sr" /></label>
         <button type="button" data-tpaste aria-expanded="false">Paste returns</button>
         <button type="button" data-texport>Save a copy</button>
         <button type="button" data-tdelete>Remove</button>
@@ -988,9 +988,11 @@ async function onTrackFile(e) {
   const card = e.target.closest('[data-track]'); const all = loadTracks(); const rec = all[card.dataset.track];
   const file = e.target.files?.[0]; if (!file || !rec) return;
   e.target.value = ''; // so the same file, put right, can be chosen again
-  const { text, notes = [], account, error } = await readText(file); if (error) return refuse(card, 'Nothing was added.', `${error.what} ${error.how}`);
+  const { files, notes: found, bad } = await opened([file]); if (bad.length) return refuse(card, 'Nothing was added.', `${bad[0].what} ${bad[0].how}`);
+  if (files.length > 1) return refuse(card, 'Nothing was added.', `“${file.name}” holds ${files.length} files. Add the one with this strategy’s new returns.`);
+  const { text, notes = [], account, error } = await readText(files[0]); if (error) return refuse(card, 'Nothing was added.', `${error.what} ${error.how}`);
   const got = readLive(text, rec, account); if (got.error) return refuse(card, 'Nothing was added.', got.error);
-  got.notes.unshift(...notes);
+  got.notes.unshift(...found, ...notes);
   // A chained row can't be corrected later. When the file had to be interpreted, say how, and add it only on a yes.
   // Nor when nothing in it counts: a passing message is easily missed, and the reason is worth reading.
   if (!got.notes.length && !got.need && append(rec, got.rows).added) return addLive(rec.id, got.rows);
@@ -1084,6 +1086,27 @@ function addLive(id, rows, balance) {
 // (report-file.js). Anything else that isn't text, such as a PDF, gets a plain reason and what to do instead.
 const CSV_HOW = 'Compass reads dates with daily returns, or one row per closed trade with a close time and a profit.';
 /** { text, notes?, account? } or { error: { what, how } }. */
+/**
+ * Files as they were before they were packed: a ZIP or gzip file gives what is inside it. When only one file in a ZIP holds results,
+ * that is the one, and `notes` says so; when several do, all of them are given. `bad` says which could not be opened, and why.
+ */
+async function opened(list) {
+  const files = [], notes = [], bad = [];
+  for (const f of list) {
+    const got = f.size > 60e6 ? null : await unpack(new Uint8Array(await f.arrayBuffer()), f.name); if (!got) { files.push(f); continue; }
+    if (got.error) {
+      bad.push({ what: `“${f.name}” ${{ locked: 'is locked with a password.', large: 'is too large once unpacked.', damaged: 'could not be unpacked. It may be damaged.', tar: 'is a packed folder (.tar.gz).', empty: 'is a ZIP file with nothing inside that Compass reads.' }[got.error]}`,
+        how: got.error === 'empty' ? CSV_HOW : got.error === 'large' ? 'Export a shorter period, or only the list of trades.' : 'Unpack it on your device, and drop the file inside.' });
+      continue;
+    }
+    const inside = got.files.map((x) => new File([x.bytes], x.name)), good = [];
+    if (inside.length > 1) for (const x of inside) {
+      try { const r = await readText(x), t = r.error ? r : tidyFile(r.text); if (!t.error && (t.standIn || parseReturnsCsv(t.csv))) good.push(x); } catch { /* no results in it */ }
+    }
+    if (inside.length > 1 && good.length === 1) { const n = inside.length - 1; notes.push(`“${good[0].name}” was read from “${f.name}”. Compass found no results in ${n === 1 ? 'the other file' : `the ${n} other files`} there.`); files.push(good[0]); } else files.push(...inside);
+  }
+  return { files, notes, bad };
+}
 async function readText(file) {
   const b = new Uint8Array(await file.arrayBuffer()), name = `“${file.name}”`;
   const starts = (...sig) => sig.every((x, i) => b[i] === x);
@@ -1092,7 +1115,7 @@ async function readText(file) {
   if (b.length > 60e6) return fail('is larger than 60 MB.', 'Export a shorter period, or only the list of trades.');
   if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) {
     let sheets; try { sheets = await workbookSheets(b); } catch { return fail('is a workbook that could not be opened. It may be damaged, or too large.', 'Save the sheet as CSV (comma-separated) and drop that file.'); }
-    if (!sheets) return fail('is a packed file, such as a ZIP archive, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
+    if (!sheets) return /\.(ods|numbers|xlsb|docx|pptx)$/i.test(file.name) ? fail('is a kind of document Compass can’t open.', 'Save the table as an Excel workbook (.xlsx) or as CSV, and drop that file.') : fail('is a packed file that could not be opened, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
     return fromTables(sheets) || bareSheet(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
   }
   if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
@@ -1186,14 +1209,16 @@ async function init() {
   const one = document.body.classList.contains('one'); // the one-page site; screen.html is the older, separate page
   if (one) mountPlain(); else (await import('./shell.js')).mountShell('screen');
   wireCloud();
-  const checkFiles = async (files) => {
-    if (files.length > 1) return rankFiles(files, true); // several files are several strategies: none is dropped without a word
+  const checkFiles = async (list) => {
+    const { files, notes: found, bad } = await opened(list);
+    if (!files.length && bad.length === 1) { last = null; return unreadable($('#result1'), bad[0]); }
+    if (files.length + bad.length > 1) return rankFiles(files, true, bad); // several files are several strategies: none is dropped without a word
     if (/\.json$/i.test(files[0].name) && files[0].size < 20e6) { const t = await files[0].text(); if (/"v":\s*"track-/.test(t.slice(0, 200))) return restore(t); } // a saved record, dropped where returns go
     const got = await readText(files[0]), { csv, notes, account, error, standIn } = got.error ? got : tidyFile(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
     dropSample();
     const meta = { ...readMetaForm(), name: readMetaForm().name || bareName(files[0].name) };
-    check({ csv, notes: [...(got.notes || []), ...notes], account: got.account ?? account, standIn }, meta, 'file');
+    check({ csv, notes: [...found, ...(got.notes || []), ...notes], account: got.account ?? account, standIn }, meta, 'file');
   };
   wireDrop($('#drop1'), $('#file1'), $('#pick1'), checkFiles);
   // A file that misses the box is checked all the same: left alone, the browser would open it in place of the page.
@@ -1246,11 +1271,12 @@ async function init() {
     const f = $(`#${a.dataset.field}`); for (let d = f.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true });
   });
   /** Rank several files. Dropped at the top, they open the ranking and bring it into view, wherever it is folded away. */
-  const rankFiles = async (files, goTo = false) => {
+  const rankFiles = async (list, goTo = false, unopened = []) => {
     const out = $('#result2'), show = (block) => goTo && out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block });
     if (goTo) { for (let d = out.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; show('center'); }
+    const { files, bad } = await opened(list);
     const read = await Promise.all(files.map(async (f) => ({ name: f.name, ...await readText(f) })));
-    const skipped = read.filter((x) => x.error).map((x) => x.error), texts = read.filter((x) => !x.error);
+    const skipped = [...unopened, ...bad, ...read.filter((x) => x.error).map((x) => x.error)], texts = read.filter((x) => !x.error);
     if (!texts.length) return unreadable(out, skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
     dropped = { files: texts, skipped, as: new Map() };
     await screenDropped(); show('start');

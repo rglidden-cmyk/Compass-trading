@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
-import { htmlRows, workbookSheets } from '../ui/report-file.js';
+import { htmlRows, unpack, workbookSheets } from '../ui/report-file.js';
 import { parseReturnsCsv, tradesToReturnsCsv } from '../validate.js';
 
 const D = ['2024-01-30', '2024-01-31', '2024-02-01', '2024-02-02'], R = [0.005, -0.012, 0.0125, 0.001];
@@ -151,11 +151,14 @@ test('web pages: entities, spans and hidden cells are read, scripts are not', ()
 function book(sheets, { store = false } = {}) {
   const parts = { 'xl/workbook.xml': '<workbook><workbookPr/></workbook>', 'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd\\ hh:mm"/><numFmt numFmtId="165" formatCode="[Red]0.0&quot; d&quot;"/></numFmts><cellStyleXfs><xf numFmtId="9"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="10"/><xf numFmtId="165"/></cellXfs></styleSheet>', 'xl/sharedStrings.xml': '<sst><si><t>date</t></si><si><r><t>P&amp;L</t></r><r><t xml:space="preserve"> USD</t></r></si></sst>' };
   sheets.forEach((s, i) => { parts[`xl/worksheets/sheet${i + 1}.xml`] = `<worksheet><cols><col min="1"/></cols><sheetData>${s}</sheetData></worksheet>`; });
+  return zip(parts, { store });
+}
+function zip(parts, { store = false, locked = false } = {}) {
   const body = [], dir = []; let at = 0;
   for (const [name, xml] of Object.entries(parts)) {
     const raw = Buffer.from(xml), data = store ? raw : deflateRawSync(raw), n = Buffer.from(name), l = Buffer.alloc(30), c = Buffer.alloc(46);
     l.writeUInt32LE(0x04034b50); l.writeUInt16LE(store ? 0 : 8, 8); l.writeUInt16LE(n.length, 26);
-    c.writeUInt32LE(0x02014b50); c.writeUInt16LE(store ? 0 : 8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    c.writeUInt32LE(0x02014b50); c.writeUInt16LE(locked ? 1 : 0, 8); c.writeUInt16LE(store ? 0 : 8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
     body.push(l, n, data); dir.push(c, n); at += 30 + n.length + data.length;
   }
   const d = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50); e.writeUInt16LE(Object.keys(parts).length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
@@ -366,4 +369,17 @@ test('the result is judged, not a part of it, a day behind it or a running total
   check('year, month and day apart', 'Year,Month,Day,Return', (d, i) => `${d.split('-').map(Number).join(',')},${r[i]}`);
   check('the same, day first and last in the row', 'Return;Day;Month;Year', (d, i) => `${r[i]};${d.split('-').map(Number).reverse().join(';')}`);
   check('daily returns are still daily returns', 'date,returns', (d, i) => `${d},${r[i]}`);
+});
+
+test('packed files are opened, and what is inside is told apart from what only came along', async () => {
+  const { gzipSync } = await import('node:zlib'), text = (f) => new TextDecoder().decode(f.bytes), names = (x) => x.files.map((f) => f.name);
+  for (const store of [false, true]) { const one = await unpack(zip({ 'out/returns.csv': 'date,return', '__MACOSX/out/._returns.csv': 'x', 'out/.hidden.csv': 'x', 'README.txt': 'hi', 'run_config.json': '{}', 'code.py': 'x' }, { store })); assert.deepEqual(names(one), ['returns.csv']); assert.equal(text(one.files[0]), 'date,return'); }
+  assert.deepEqual(names(await unpack(zip({ 'a/r.csv': '1', 'b/r.csv': '2', 'c.JSON': '3' }))), ['a r.csv', 'b r.csv', 'c.JSON'], 'two of one name keep their folders');
+  const gz = await unpack(new Uint8Array(gzipSync('date,return')), 'mine.csv.gz'); assert.deepEqual([names(gz), text(gz.files[0])], [['mine.csv'], 'date,return']);
+  // Why there is nothing: said in each case, and a small file that unpacks to something enormous is stopped on the way.
+  assert.equal((await unpack(zip({ 'r.csv': 'x' }, { locked: true }))).error, 'locked'); assert.equal((await unpack(zip({ 'code.py': 'x' }))).error, 'empty');
+  assert.equal((await unpack(zip({ 'big.csv': '0'.repeat(81e6) }))).error, 'large'); assert.equal((await unpack(new Uint8Array(gzipSync('0'.repeat(81e6))))).error, 'large');
+  assert.equal((await unpack(new Uint8Array(gzipSync('date,return\n'.repeat(99))).slice(0, 30))).error, 'damaged');
+  // Not packed, or a document that is a ZIP file of its own kind: left to the other readers.
+  assert.equal(await unpack(new TextEncoder().encode('date,return')), null); assert.equal(await unpack(book(['<row r="1"><c r="A1"><v>7</v></c></row>'])), null); assert.equal(await unpack(zip({ mimetype: 'x', 'content.xml': 'x' })), null);
 });

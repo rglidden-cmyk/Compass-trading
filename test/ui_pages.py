@@ -919,6 +919,20 @@ with sync_playwright() as p:
     assert "skill score" in t and "Data problem" not in t, f"a UTF-16 file without a byte-order mark should be checked too: {t[:120]}"
     t = drop_one("book.xlsx", xlsx["buffer"])
     assert "Data problem" in t and "not an Excel workbook" in t and "Unzip it" in t, f"a file that only looks like a workbook should be explained: {t[:160]}"
+    # Packed files are opened. One file with results is checked, and what else came along is said; several are ranked.
+    import gzip, io, zipfile
+    def packed(parts):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in parts.items(): z.writestr(name, data)
+        return out.getvalue()
+    plain = drop_one("plain.csv", ex1.encode()); score = plain.split(" skill score")[0]
+    for name, data in (("results.zip", packed({"out/plain.csv": ex1, "README.txt": "hi"})), ("plain.csv.gz", gzip.compress(ex1.encode()))):
+        t = drop_one(name, data); assert t.split(" skill score")[0] == score and "Data problem" not in t, (name, t[:160], score)
+    t = drop_one("mix.zip", packed({"summary.csv": "Metric,Value\nSharpe,1.2\nTrades,20", "plain.csv": ex1}))
+    assert t.split(" skill score")[0] == score and "“plain.csv” was read from “mix.zip”. Compass found no results in the other file there." in t, t[:400]
+    t = drop_one("code.zip", packed({"a.py": "x"})); assert "nothing inside that Compass reads" in t, t[:200]
+    assert "Compass checked the returns it was given" in plain and "Compass verified" not in plain, "a report never says “verified” of a strategy that is not"
     # Real workbooks and saved reports are opened: the same returns give the same score as the CSV does.
     def platform_files():
         import io, re, zipfile

@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### ZIP files are opened
+
+- **Added:** ZIP and gzip files are unpacked in the browser. If only one file inside holds results, that one is checked and the report says so. If several do, they are ranked. This works in the main box, the ranking and on tracked strategies. Locked, damaged or oversized files get a clear reason.
+- **Added:** Freqtrade results are read, with their starting balance. So is JSON with one record on each line.
+- **Fixed:** every report ended with "Compass verified the returns provided", even one that said "Unproven". It now says "Compass checked the returns it was given", also in the Python client.
+
 ### Reports open without freezing the page
 
 - **Faster:** opening a report no longer locks a slow phone for half a second, twice. On a simulated slow phone, the two freezes fell from 516 and 458 ms to 198 and 146 ms. The page read each file three times, two of them while nothing else could move. It now reads it once, in the background.

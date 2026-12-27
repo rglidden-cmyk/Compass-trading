@@ -54,3 +54,15 @@ test('several results a day become one a day: returns compounded, balances at th
 test('log returns are turned into plain ones', () => {
   for (const [name, k] of [['log_return', 1], ['Log return (%)', 100]]) { const p = read(`date,${name}\n${D.map((d, i) => `${d},${k * Math.log(1 + r[i])}`).join('\n')}`); p.strategy.r.forEach((x, i) => assert.ok(Math.abs(x - r[i]) < 1e-9, name)); }
 });
+
+test('a Freqtrade result is a list of trades with its own starting balance', () => {
+  const trades = D.map((d, i) => ({ pair: 'BTC/USDT', is_short: i % 2 === 1, open_date: `${d} 09:00:00+00:00`, close_date: `${d} 15:00:00+00:00`, profit_abs: r[i] * 1000, profit_ratio: r[i], orders: [{ a: 1 }] })), run = { trades, starting_balance: 5000 };
+  const t = tidyFile(JSON.stringify({ strategy: { Mine: run }, strategy_comparison: [] })); assert.ok(!t.error, t.error?.what); assert.equal(fromCode(JSON.stringify({ strategy: { Mine: run } })).account, 5000);
+  const p = parseReturnsCsv(t.csv, { accountSize: 5000 }); assert.deepEqual([p.dates.at(-1), p.fromTrades.trades], [D.at(-1), N]);
+  assert.ok(Math.abs(p.strategy.r[0] - (r[0] * 1000) / 5000) < 1e-9, 'the first day against the balance it began with');
+  assert.match(fromCode(JSON.stringify({ strategy: { A: run, B: run } })).error.what, /holds 2 strategies/);
+});
+
+test('JSON with one record on each line is read', () => {
+  same(read(D.map((d, i) => JSON.stringify({ date: d, return: r[i] })).join('\n')), 'lines'); assert.equal(fromCode('{"a": 1}\n{"b": 2'), null);
+});

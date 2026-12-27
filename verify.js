@@ -566,7 +566,7 @@ function judge(input, meta, read = null) {
     },
     costs: costSensitivity(r, ppy, cleanMeta.turnoverPerYear),
     evidence: rep,
-    disclaimer: 'Compass verified the returns provided. It did not see the code and cannot confirm the returns came from real trading unless forward-tracked. Past results do not predict future results. Research and paper trading only; not investment advice.',
+    disclaimer: 'Compass checked the returns it was given. It did not see the code and cannot confirm the returns came from real trading unless forward-tracked. Past results do not predict future results. Research and paper trading only; not investment advice.',
   };
 }
 
