@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (19:25 hourly run): honest about short records
+
+- **How:** ran simulated strategies with a known edge, or none, through the verdict. Praise was rarely wrong. But on one-year files, up to 29% of small samples with a real edge were called "Likely overfit".
+- **Why?** The rule compares results before and after tuning stopped. After one year only about four months are unseen, and a Sharpe over four months is mostly noise.
+- **Why not change the rule?** It was measured over 3 to 10 years before, and kept on purpose. Measured now from 6 months up, it flags about 1 in 5 honest one-year records, but catches about 2 in 3 lucky picks. Dropping it would let those through.
+- **What was wrong:** the reassurance beside it quoted the figure for longer records. It now depends on how much is unseen.
+- **Known limit:** the simulations use independent daily returns. Real ones cluster, which would make short records noisier still.
+- **Comparable products:** from general knowledge, not looked up this hour: medical tests publish how often they are wrong in both directions. Backtest tools rarely do.
+
 ## 2026-12-27 (18:25 hourly run): the right column is judged
 
 - **How:** wrote one made-up strategy with a known total (5.75%) in 26 layouts of balances and returns, and compared what Compass read. 18 were right, two were refused, and six gave a confident wrong answer, which is worse than a refusal.

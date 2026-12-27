@@ -363,5 +363,7 @@ test('the result is judged, not a part of it, a day behind it or a running total
   check('start and end of day', 'Date,Starting Equity,Ending Equity', (d, i) => `${d},${m(i ? eq[i - 1] : 1)},${m(eq[i])}`);
   check('backtesting.py', ',Equity,DrawdownPct,DrawdownDuration', (d, i) => `${d},${m(eq[i])},${(i % 9) / 1000},`);
   check('a table drawn with bars', ['| Date | Return |', '|:---|---:|'], (d, i) => `| ${d} | ${(r[i] * 100).toFixed(2)}% |`);
+  check('year, month and day apart', 'Year,Month,Day,Return', (d, i) => `${d.split('-').map(Number).join(',')},${r[i]}`);
+  check('the same, day first and last in the row', 'Return;Day;Month;Year', (d, i) => `${r[i]};${d.split('-').map(Number).reverse().join(';')}`);
   check('daily returns are still daily returns', 'date,returns', (d, i) => `${d},${r[i]}`);
 });

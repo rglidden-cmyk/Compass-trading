@@ -212,6 +212,15 @@ function piped(text) {
   const rows = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter((l) => /^\|.*\|$/.test(l)); if (rows.length < 3 || !/^\s*[|+]/.test(text)) return text;
   return rows.filter((l) => !/^[|\s:+-]+$/.test(l)).map((l) => l.slice(1, -1).split('|').map((c) => quoteCell(c.trim())).join(',')).join('\n');
 }
+/** Dates kept in three columns (Year, Month, Day), put together in one, first. Gives the lines, or null when there are none. */
+function joinDate(lines) {
+  const delim = ['\t', ';', ','].find((d) => split(lines[0] ?? '', d).length > 3); if (!delim) return null;
+  const [head, ...rows] = lines.map((l) => split(l, delim)), at = ['year', 'month', 'day'].map((n) => head.findIndex((h) => h.toLowerCase() === n));
+  const part = (r) => at.map((j) => (r[j] ?? '').trim()), fits = ([y, m, d]) => /^(19|20)\d\d$/.test(y) && +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31;
+  if (at.includes(-1) || rows.length < 2 || !rows.every((r) => fits(part(r)))) return null;
+  const rest = (r) => r.filter((_, j) => !at.includes(j)), line = (cells) => cells.map((c) => (c.includes(delim) || c.includes('"') ? `"${c.replace(/"/g, '""')}"` : c)).join(delim);
+  return [line(['Date', ...rest(head)]), ...rows.map((r) => { const [y, m, d] = part(r); return line([`${y}-${String(+m).padStart(2, '0')}-${String(+d).padStart(2, '0')}`, ...rest(r)]); })];
+}
 /**
  * Finds the table in a file and puts its dates first: lines above the names, totals below, a column of row numbers, dates in a
  * later column, a broker's own column names, a file of prices. Gives { text, notes }, or { error }. A file that already reads
@@ -221,7 +230,8 @@ function straighten(raw) {
   const text = piped(String(raw ?? '')).replace(/^(\uFEFF?\s*)#(?=\s*[,;\t])/, '$1No.'); // a column of row numbers called "#", not a comment
   const same = { text, notes: [] }, notes = [];
   if (/^\s*\{/.test(text) || platformTrades(table(text))) return same;
-  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+  let lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+  const whole = joinDate(lines), joined = !!whole; if (whole) { lines = whole; notes.push('The dates were put together from the year, month and day columns.'); }
   const isDate = (c) => !!dateReader([c ?? '']).read(c ?? '') || /^\d{1,2}([./-])\d{1,2}\1(\d{4}|\d{2})(?=$|[\sT,])/.test(c ?? '') || sureMonth(c ?? '');
   let at = -1, delim = ',';
   for (let i = 0; i < Math.min(40, lines.length - 2) && at < 0; i++) for (const d of ['\t', ';', ',']) {
@@ -230,7 +240,7 @@ function straighten(raw) {
   }
   if (at < 0) return same;
   if (at) notes.push(`${at === 1 ? 'One line' : `${at} lines`} above the table ${at === 1 ? 'was' : 'were'} left out.`);
-  let [head, ...rows] = lines.slice(at).map((l) => split(l, delim)), changed = at > 0;
+  let [head, ...rows] = lines.slice(at).map((l) => split(l, delim)), changed = at > 0 || joined;
   const keep = (js) => { head = js.map((j) => head[j]); rows = rows.map((r) => js.map((j) => r[j] ?? '')); changed = true; };
   const done = () => (changed ? { text: [head, ...rows].map((r) => r.map(quoteCell).join(',')).join('\n'), notes } : same);
   if (isOrderList(head)) return done();

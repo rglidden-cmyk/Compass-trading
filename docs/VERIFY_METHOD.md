@@ -80,6 +80,13 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
   over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
   Measured again on 2026-12-26 (seeded, 4,000 each, last 30% unseen): 9–16% over 3 years, 4–12% over 5, 3–10% over 7 and 1–8% over 10.
   It catches the best of 40 without an edge 66%, 51%, 30% and 10% of the time (400 each). Where it is the only ground, the report says that a real edge can do this too.
+  Shorter records, measured on 2026-12-27 (seeded, normal daily returns, last 30% unseen, true Sharpe 0.5 to 3, 4,000 each):
+  20–24% over 6 months, 12–22% over 1 year, 8–19% over 1.5 and 5–18% over 2. It still catches the best of 40 picked before
+  tuning stopped 65–69% of the time (500 each), so the rule is unchanged. With under 6 unseen months, the report says
+  "up to about 1 in 4" instead of "1 in 6".
+- **Strategies without an edge that are praised:** of 300 each with fat-tailed returns, tested once, none was "Promising" or
+  "Verified" over 1 or 3 years, and 2.7% were "Promising" over 7. The best of 50 on all the data, with the tries not
+  given, was "Promising" 21% of the time over 7 years (100 records). Compass can't see tries it is not told about.
 - **Honest monthly strategies called "Data problem":** under the plain 80% limit, simulated records of 3 to 10 years
   with a true Sharpe of 2.5 were flagged as look-ahead 15% of the time (11% at Sharpe 2 with fat tails). Asking the
   share to also exceed what the record's average and swings explain brings that to 2% and 6%. Simulated records that

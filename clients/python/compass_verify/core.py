@@ -314,7 +314,7 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
         if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
         if trials >= 10 and dsr < 0.5: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
         if decay: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
-        if decay and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
+        if decay and len(out) == 1: out.append(f"A real edge can do this too. In our simulations{' of records with so few unseen months, up to about 1 in 4' if years < 0.5 else ', up to about 1 in 6'} fell this much by chance. Results it has never seen would settle it.")
         return out
     if years < 1:
         m = math.floor(years * 12)

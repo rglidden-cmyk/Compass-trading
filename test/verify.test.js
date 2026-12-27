@@ -432,6 +432,7 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   // Falling away alone is weaker evidence, and the report says so; beside a failed luck check it is not softened.
   const fell = { ...base, key: 'overfit', dsr: 0.7, decay: true, isSharpe: 2, oosSharpe: 0.1 };
   assert.match(whyText(fell).at(-1), /real edge can do this too/); assert.doesNotMatch(whyText({ ...fell, trials: 40, dsr: 0.2 }).join(' '), /real edge can/);
+  assert.match(whyText({ ...fell, years: 0.4 }).at(-1), /so few unseen months, up to about 1 in 4 fell/); assert.match(whyText({ ...fell, years: 1.5 }).at(-1), /simulations, up to about 1 in 6 fell/);
   // No statistics terms without an explanation.
   for (const key of ['promising', 'verified', 'unproven', 'overfit', 'under']) assert.doesNotMatch(whyText({ ...base, key, trials: 40, dsr: 0.2, pbo: 0.6, decay: true, isSharpe: 2, oosSharpe: 0.1 }).join(' '), /deflated|out.of.sample|holdout|in.sample|interval/i, key);
 });

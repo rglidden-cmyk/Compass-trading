@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### Honest about short records
+
+- **Fixed:** when a strategy is called "Likely overfit" only because its results faded, the report says how often a real edge does that by chance. It said up to about 1 in 6. With under six months of unseen results it is about 1 in 4, and the report and the Python client now say so. The verdict rule is unchanged, because it still catches lucky picks about three times as often.
+- **Added:** dates kept in separate year, month and day columns are read.
+
 ### The right column is judged
 
 - **Fixed:** a running total of a flat strategy was read as daily returns, even when the column was called "Cumulative Return". In a test, a gain of 5.75% became 4,781%.

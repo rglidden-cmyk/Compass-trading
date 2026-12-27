@@ -140,3 +140,10 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["score"]["score"] == theirs["score"]["score"]
         assert [(f["id"], f["level"], f["text"]) for f in mine["flags"]] == [(f["id"], f["level"], f["text"]) for f in theirs["flags"]]
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
+
+
+def test_a_fade_alone_gives_the_rate_that_fits_the_record():
+    from compass_verify.core import why_text
+    say = lambda years: why_text("overfit", [], False, True, 1, 0.7, None, True, 2.0, 0.1, 50, years, 0.01, {"lo": -0.1, "hi": 0.2}, None)[-1]
+    assert "so few unseen months, up to about 1 in 4 fell" in say(0.4)
+    assert "simulations, up to about 1 in 6 fell" in say(1.5)

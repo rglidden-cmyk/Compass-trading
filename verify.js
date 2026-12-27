@@ -24,7 +24,7 @@ export const VERDICTS = {
 };
 
 /** Falling away is weaker evidence than failing the luck check: said when it stands alone (measured in docs/VERIFY_METHOD.md). */
-const DECAY_ALONE = 'A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.';
+const decayAlone = (years) => `A real edge can do this too. In our simulations${years < 0.5 ? ' of records with so few unseen months, up to about 1 in 4' : ', up to about 1 in 6'} fell this much by chance. Results it has never seen would settle it.`;
 /** The sentence under "Likely overfit" names what was found. "Many tries" is only said of someone who had them. */
 const overfitBlurb = (trials, luck) => (!luck ? 'It did well at first, then the edge mostly faded. Rules fitted to the past often do this.' : trials < 10 ? 'This looks like a lucky pick, not a real edge.' : VERDICTS.overfit.blurb);
 
@@ -392,7 +392,7 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
     if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
     if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
-    if (decay && out.length === 1) out.push(DECAY_ALONE);
+    if (decay && out.length === 1) out.push(decayAlone(years));
     return out;
   }
   if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`]; }
