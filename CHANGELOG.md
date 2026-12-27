@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### Weekly results are no longer judged as daily ones
+
+- **Fixed:** a strategy checked on daily returns accepted weekly results, and counted each week as one day. A strategy doing exactly what its backtest promised was called "Ahead of its backtest", and monthly records given daily results were called "Falling short". Added results can't be taken back, so the record stayed wrong. These are now refused, with what to add instead. Skipped days are still fine.
+
 ### A tracked strategy is no longer praised for luck
 
 - **Fixed:** a tracked strategy inside its likely range was called "Keeping up with its backtest" in green, even with flat results. Early on, that range is so wide that a strategy with no edge fits it too. The card now says "Too close to call" until the results are more than luck would usually give, and about how long that takes.

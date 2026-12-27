@@ -80,6 +80,20 @@ export function append(record, rows) {
   return { record: rec, added, skipped };
 }
 
+/**
+ * Whether new rows come at another pace than the backtest's. The band counts rows, so a week's return would be judged as one
+ * day's. Returns null when they fit, { slow: days } when every gap is too long (days: the shortest), or { fast: [date, date] }
+ * with the first two that are too close. Skipped days are normal, so slow needs three dates, none of them near another.
+ */
+export function wrongPace(record, rows) {
+  const ppy = record.periodsPerYear, last = record.rows.at(-1)?.date || (record.registeredAt > record.lastDate ? record.registeredAt : record.lastDate);
+  const [least, most] = ppy > 200 ? [1, 5] : ppy > 40 && ppy < 60 ? [4, 20] : ppy === 12 ? [20, 80] : [0, Infinity];
+  const fresh = [...new Set(rows.map((r) => r.date).filter((d) => d > last))].sort(); if (!fresh.length) return null;
+  const dates = [...record.rows.slice(-3).map((r) => r.date), ...fresh], gaps = dates.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(dates[i])) / 864e5));
+  const near = gaps.findIndex((g, i) => g < least && dates[i + 1] > last); if (near >= 0) return { fast: [dates[near], dates[near + 1]] };
+  return gaps.length > 1 && Math.min(...gaps) >= most ? { slow: Math.min(...gaps) } : null;
+}
+
 /** True when every row's hash matches the chain from the genesis hash (no row was edited, removed or reordered). */
 export function checkChain(record) {
   let h = record.genesis;

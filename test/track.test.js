@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify } from '../verify.js';
-import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive } from '../track.js';
+import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -97,4 +97,20 @@ test('inside the band is not called an edge until the total is clear of luck', (
   assert.equal(at(40, 0.003).status, 'inside'); assert.equal(at(40, 0.003).beatsLuck, true);
   const k = flat.clearAfter; assert.equal(k, 271); assert.equal(at(k, 0.001).beatsLuck, true); assert.equal(at(k - 2, 0.001).beatsLuck, false);
   assert.equal(band({ ...rec, expected: { mean: -0.001, sd: 0.01 } }).clearAfter, null);
+});
+
+test('results at another pace than the backtest are caught, and skipped days are not', () => {
+  const rec = (ppy, dates = []) => ({ rows: dates.map((date) => ({ date, r: 0 })), periodsPerYear: ppy, registeredAt: '2026-01-01', lastDate: '2025-12-31' });
+  const p = (r, ...d) => wrongPace(r, d.map((date) => ({ date, r: 0 })));
+  assert.deepEqual(p(rec(252), '2026-01-09', '2026-01-16', '2026-01-23'), { slow: 7 });
+  assert.deepEqual(p(rec(252, ['2026-01-09', '2026-01-16']), '2026-01-23'), { slow: 7 }, 'one at a time is caught too');
+  assert.equal(p(rec(252), '2026-01-02', '2026-01-05', '2026-01-19', '2026-01-26'), null, 'skipped days are normal');
+  assert.equal(p(rec(252), '2026-01-09', '2026-01-23'), null, 'two dates say too little');
+  assert.equal(p(rec(252, ['2026-01-05', '2026-01-06']), '2026-02-02'), null, 'a long pause is not a new pace');
+  assert.deepEqual(p(rec(52), '2026-01-09', '2026-01-10'), { fast: ['2026-01-09', '2026-01-10'] });
+  assert.equal(p(rec(52), '2026-01-09', '2026-01-15', '2026-01-23'), null, 'a week that ends early for a holiday fits');
+  assert.deepEqual(p(rec(52), '2026-01-30', '2026-02-27', '2026-03-31'), { slow: 28 });
+  assert.equal(p(rec(12), '2026-01-31', '2026-02-28', '2026-03-31'), null);
+  assert.deepEqual(p(rec(12, ['2026-01-31']), '2026-02-10'), { fast: ['2026-01-31', '2026-02-10'] });
+  assert.equal(p(rec(12, ['2026-01-31']), '2026-01-02', '2026-01-03'), null, 'dates already covered do not count');
 });

@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (16:25 hourly run): weekly results are no longer judged as daily ones
+
+- **How:** gave a tracked daily strategy 30 weekly results at exactly its backtest's pace. It was called "Ahead of its backtest". A monthly record given daily results was called "Falling short".
+- **Why?** The likely range counts rows, and nothing checked what a row stands for. The checker works out the pace of a backtest, but the tracker never compared the two.
+- **Why does it matter more here?** Results are chained and can't be edited, so one wrong file spoils the record for good.
+- **What changed:** results at another pace are refused with the reason. Slow needs three dates that are all far apart, because skipped days are normal; two dates say too little. Turning daily results into weekly ones was left out, as the first and last week are often incomplete.
+- **Known limit:** the first two results of a wrong pace, added one at a time, still get in. Records already spoiled are not repaired.
+- **Comparable products:** from general knowledge, not looked up this hour: performance tools usually state the return frequency and keep one frequency per series.
+
 ## 2026-12-27 (15:25 hourly run): a tracked strategy is no longer praised for luck
 
 - **How:** gave a tracked strategy 45 days of results that added up to +0.5%. The card said "Keeping up with its backtest", in green.

@@ -5,7 +5,7 @@ import { fromCode } from './code.js';
 import { bare, bareSheet, EVERY, monthTable, oneTable, tidyFile, undated, withNotes } from './bare.js';
 import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
-import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
+import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
@@ -939,7 +939,7 @@ function renderTracks() {
 }
 /** A file that was refused says why where it was given, and stays until it is closed: a passing message is easily missed. */
 function refuse(host, title, why) {
-  host.querySelector('.trackask')?.remove();
+  host.querySelector('.trackask')?.remove(); $('#vtoast').hidden = true; // an older message would cover this one
   host.insertAdjacentHTML('beforeend', `<div class="trackask rep-read refused" tabindex="-1" role="group" aria-label="${title}"><b>${title}</b><p>${esc(why)}</p><div class="actions"><button type="button" data-tclose>Close</button></div></div>`);
   const box = host.querySelector('.trackask'); box.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); box.focus({ preventScroll: true }); say(`${title} ${why}`);
 }
@@ -1004,6 +1004,12 @@ function fromFuture(dates) {
   const limit = new Date(Date.parse(`${today()}T00:00Z`) + 864e5).toISOString().slice(0, 10), late = dates.filter((d) => d > limit).sort();
   return late.length ? `${late.length === 1 ? 'One result is' : `${late.length.toLocaleString('en-US')} results are`} dated after today, from ${longDay(late[0])}. Check the year, then add them again.` : '';
 }
+/** Why results at another pace than the backtest's can't be added, and what to do instead. */
+function paceSays(rec, rows) {
+  const p = wrongPace(rec, rows), word = periodWord(rec.periodsPerYear), each = { day: 'daily', week: 'weekly', month: 'monthly' }[word]; if (!p) return '';
+  return p.slow ? `This strategy was checked on ${each} returns, but these are ${p.slow} or more days apart. Add its ${each} returns. If you only have these, check the strategy on returns like them and track that.`
+    : `This strategy was checked on ${each} returns, but ${longDay(p.fast[0])} and ${longDay(p.fast[1])} are too close together. Add one result for each ${word}.`;
+}
 /** Live returns from a file's or a box's text: { rows, notes } or { error }. One new day on its own is enough. */
 function readLive(text, rec, account) {
   const t = tidy(text); if (t.error) return { error: `${t.error.what} ${t.error.how}` };
@@ -1015,6 +1021,7 @@ function readLive(text, rec, account) {
   if (one && p.strategy.kind === 'equity') return { error: 'One balance is not a return. Add the day’s return, or two days of balances.' };
   const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })).slice(0, one ? 1 : undefined);
   const late = fromFuture(rows.map((r) => r.date)); if (late) return { error: late };
+  const pace = paceSays(rec, rows); if (pace) return { error: pace };
   if (p.blanks) t.notes.push(blankNote(p));
   return { rows, notes: t.notes };
 }
@@ -1030,6 +1037,7 @@ function onBalance(rec, list, balance, notes) {
   const x = tradesToLive(rec, list, balance), money = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }), n = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
   if (x.wiped) return { error: `These trades lose more than the ${money(balance)} in the account, on ${longDay(x.wiped)}. Check that they belong to this strategy.` };
   if (!x.rows.length) return { error: 'There is no trade here from after the last recorded day.' };
+  const pace = paceSays(rec, x.rows); if (pace) return { error: pace };
   return { rows: x.rows, balance: x.to, notes: [...notes, `Read as closed trades: the balance goes from ${money(x.from)} to ${money(x.to)}.`,
     ...(x.quiet ? [`${n(x.quiet, rec.periodsPerYear === 365 ? 'day' : 'weekday')} without a trade before the first one here ${x.quiet === 1 ? 'counts' : 'count'} as 0%. If trades are missing, cancel and add them all in one file.`] : []),
     ...(x.old ? [`${n(x.old, 'trade')} from before then ${x.old === 1 ? 'is' : 'are'} left out.`] : [])] };

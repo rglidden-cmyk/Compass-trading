@@ -221,6 +221,11 @@ with sync_playwright() as p:
         g.wait_for_selector(".trackask.refused"); g.wait_for_timeout(3000); why = g.inner_text(".trackask.refused")
         assert why.startswith("Nothing was added.") and "dated after today" in why and g.evaluate("document.querySelector('#trackList [data-append]').value") == "", f"the reason stays on the card, and the same file can be chosen again: {why}"
         g.click(".trackask.refused [data-tclose]"); assert g.locator(".trackask").count() == 0
+        # A week's return is not a day's: results at another pace are refused, with what to add instead.
+        now = g.evaluate("Date.now()"); g.clock.set_fixed_time("2099-12-31T12:00:00Z")
+        g.set_input_files("#trackList [data-append]", {"name": "weekly.csv", "mimeType": "text/csv", "buffer": b"date,return\n2099-01-09,0.01\n2099-01-16,0.02\n2099-01-23,0.01"})
+        g.wait_for_selector(".trackask.refused"); why = g.inner_text(".trackask.refused"); assert "checked on daily returns, but these are 7 or more days apart" in why and g.evaluate(SIDE) and not g.is_visible("#vtoast"), why
+        g.locator(".trackcard").screenshot(path=os.path.join(OUT, f"pace-{kind}.png")); g.click(".trackask.refused [data-tclose]"); g.clock.set_fixed_time(now / 1000)
         g.clock.set_fixed_time("2099-12-31T12:00:00Z")
         g.set_input_files("#trackList [data-append]", {"name": "new.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"})
         g.wait_for_timeout(400); assert g.locator(".trackask").count(), (kind, g.inner_text("#vtoast"), errors)
