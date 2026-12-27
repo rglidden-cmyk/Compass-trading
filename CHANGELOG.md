@@ -19,6 +19,13 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Extra columns no longer change the verdict
+
+- **Fixed:** an “Excess Return”, “Risk Free” or “Alpha” column, or long and short halves beside their total, counted as other versions tried. The same returns could then be called “Likely overfit”. **Check such files again.**
+- **Fixed:** with returns before and after costs in one file, the ones before costs could be judged. The ones after costs are now.
+- The report still names every column that it did not use. The API, the command line and the Python client follow the same rule.
+- A “P/L Day” column is read as money, not as returns.
+
 ### Yearly and quarterly results are named, not misread
 
 - A file with one return a year was read as that many trading days in 2001: the years looked like row numbers and were dropped. The page now says that it has one result for each year, and what to export instead. The same for quarters, however they are written.

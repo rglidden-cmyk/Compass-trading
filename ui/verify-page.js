@@ -1115,7 +1115,7 @@ function wireDrop(zone, input, picker, onFiles) {
 }
 // Pasting: the same check without a file. The box says how the cells were read before anything is checked, so a wrong
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
-const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'is a working column and was' : 'are working columns and were'} not used.` : '');
+const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'was not used, and does not count as a version' : 'were not used, and do not count as versions'} you tried.` : '');
 const blankNote = (p) => (p.blanks ? `${p.blanks} date${p.blanks === 1 ? ' has' : 's have'} no figure and will be left out.` : '');
 function readBack(csv, when = true) {
   const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

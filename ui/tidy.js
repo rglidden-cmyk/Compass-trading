@@ -202,7 +202,7 @@ function tradovate(rows) {
 const COUNT = /^(|#|no\.?|row|index|unnamed: 0|level_0)$/i, PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$/i;
 const TOTAL = /^(|(grand |sub ?)?totals?|sum|average|mean|net)\b/i, quoteCell = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
 // Names brokers use for a closed trade's profit and the day it closed. In money only: a percent is not an amount.
-const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i];
+const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^(profit|pnl|p\s*[&/]\s*l) (day|daily)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i];
 const CLOSED = [/^close_date$/i, /^(closed?|closing|exit|sold)[ _](date|time)\s*(\(.*\))?$/i, /^date (sold|closed)$/i, /^trade time\s*\(.*\)$/i];
 const FILLS = { what: 'This is a list of single fills. Some open a position and hold no profit, so they can’t be counted as trades.', how: 'Export the closed positions instead: one row for each, with its profit and the day it closed.' };
 /**

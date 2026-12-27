@@ -10,17 +10,29 @@ BENCH = re.compile(r"^(bench(mark)?|spy|market|index|bm)\b", re.I) # as in valid
 FACTOR = re.compile(r"^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$", re.I)
 
 _PRICE = re.compile(r"^((adj(usted)?\.? )?close|price)$")
-_HELPER = re.compile(r"^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$")
+_HELPER = re.compile(r"^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl)|(excess|active|relative|abnormal)( (returns?|rets?))?|(risk ?free|t ?bills?)( (rate|returns?|rets?))?)$")
 _BAR = re.compile(r"^(open|high|low|last)$")
 _WORTH = re.compile(r"^((account|portfolio) )?(equity|balance|nav|value)( curve)?$")
+_BESIDE = re.compile(r"^(alpha|beta|(rolling |realized )?(volatility|vol|sharpe)|((trading|transaction) )?costs?|fees?|commissions?|slippage|interest|(number of |num |n )?trades)$")
+_GROSS = re.compile(r"^gross\b|\bgross$|\bbefore (costs?|fees?)$")
+_NET = re.compile(r"^net\b|\bnet$|\bafter (costs?|fees?)$")
+_LEG = re.compile(r"^(long|short)( (only|leg|side|book))?( (returns?|rets?|pnl|profit))?$")
+_WHOLE = re.compile(r"^(total|net|combined|overall|portfolio|long short)( (returns?|rets?|pnl|profit))?$")
 
 
 def helpers(names):
     """Columns that only support the others, by the same rule as helperColumns in validate.js."""
     plain = [re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(n).lower())).strip() for n in names]
     priced = any(_PRICE.match(n) for n in plain)
-    returns = any(not _HELPER.match(n) and not BENCH.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
-    found = [n for n, p in zip(names, plain) if _HELPER.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))]
+    result = lambda n: bool(not _HELPER.match(n) and not BENCH.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n))
+    returns = any(result(n) for n in plain)
+    words = [re.sub(r"[()%_\s-]+", " ", str(n).lower()).strip() for n in names]
+    gross = [bool(_GROSS.search(w) and not BENCH.match(w)) for w in words]
+    net = any(not g and ((_NET.search(w) and not BENCH.match(w)) or result(p)) for w, p, g in zip(words, plain, gross))
+    halves = all(any(n.startswith(s) and _LEG.match(n) for n in plain) for s in ("long", "short"))
+    whole = halves and any(_WHOLE.match(n) or (result(n) and not _LEG.match(n)) for n in plain)
+    helper = lambda p: (_LEG.match(p) or (_HELPER.match(p) and not _WHOLE.match(p))) if whole else _HELPER.match(p)
+    found = [n for n, p, g in zip(names, plain, gross) if helper(p) or (priced and _BAR.match(p)) or (returns and (_WORTH.match(p) or _BESIDE.match(p))) or (net and g)]
     left = [n for n in names if n not in found and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 

@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (05:25 hourly run): extra columns are not versions tried
+
+- **How:** dropped fourteen more layouts on the page. The same 900 returns scored “Unproven” alone, and “Likely overfit” with an excess return or a risk-free rate beside them.
+- **Why?** Any column of numbers that was not a known helper counted as another version tried, and versions of one strategy that hardly differ, or a constant, distort the overfitting test. The list of helpers knew prices and positions, but not what analysts add: excess, alpha, costs, gross beside net, long and short.
+- **The rule stays careful:** a name is left out only when a real result remains. “alpha, beta, gamma”, or long and short without a total, are still strategies. 19 new cases run in JavaScript and Python.
+- **Still open:** a column with a name nobody listed is still counted as a version. The report names what was counted.
+- **Comparable products:** from general knowledge, not looked up this hour: portfolio tools usually ask the person to map each column by hand.
+
 ## 2026-12-27 (04:25 hourly run): yearly results are not days
 
 - **How:** dropped ten realistic layouts on the page and read each answer. Seven were right, one was too short on purpose and was told so, and quarterly files got an unhelpful refusal. The yearly one was wrong: “34 daily returns, 1 Jan 2001 to 15 Feb 2001”.

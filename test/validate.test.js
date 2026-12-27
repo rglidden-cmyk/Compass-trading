@@ -356,6 +356,12 @@ test('working columns are neither judged nor counted as versions tried, and the 
     ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
     // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
     ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
+    // What a strategy is compared with, or costs, is no version of it.
+    ['Portfolio Return,Benchmark Return,Excess Return', 'Excess Return'], ['Return,Risk Free,Alpha', 'Risk Free,Alpha'], ['returns,rolling_sharpe,fees,trades', 'rolling_sharpe,fees,trades'], ['Fund,SPY,Active return,T-bill rate', 'Active return,T-bill rate'],
+    // Before costs beside after costs, and two halves beside their sum.
+    ['Gross Return,Net Return', 'Gross Return'], ['Return (gross),Return (net)', 'Return (gross)'], ['returns_before_costs,returns', 'returns_before_costs'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'], ['Long,Short,Total', 'Long,Short'], ['Long return,Short return,Total return', 'Long return,Short return'], ['long,short,returns,total_return', 'long,short'],
+    // Left alone: names of strategies, and results with nothing better beside them.
+    ['alpha,beta,gamma', ''], ['Long,Short', ''], ['Gross return', ''], ['Gross,SPY', ''], ['SPY,Excess Return', ''], ['Long volatility,Short volatility,Total', ''], ['Net momentum,Value', ''],
   ];
   for (const [names, out] of cases) { const h = names.split(','), s = helperColumns(h); assert.equal(h.filter((_, i) => s.has(i)).join(','), out, names); }
   const d = weekdays(300), r = series(300, 3, 0.0005, 0.01), price = r.map((_, i) => 100 + i / 10);
@@ -363,6 +369,11 @@ test('working columns are neither judged nor counted as versions tried, and the 
   for (const text of [file, tidy(file).csv]) {
     const p = parseReturnsCsv(text);
     assert.equal(p.strategy.name, 'returns'); assert.deepEqual(p.variants, []); assert.deepEqual(p.ignored, ['close', 'drawdown']); assert.deepEqual(p.strategy.r, r);
+  }
+  // The same returns get the same answer whatever stands beside them.
+  const only = evidenceReport(parseReturnsCsv(csv(d, { returns: r })));
+  for (const beside of [{ 'Risk Free': r.map(() => 0.0001), returns: r, Alpha: r.map((x) => x - 0.0001) }, { 'Gross Return': r.map((x) => x + 0.0002), 'Net Return': r }, { Long: r.map((x) => x * 0.6), Short: r.map((x) => x * 0.4), Total: r }]) {
+    const p = parseReturnsCsv(csv(d, beside)), rep = evidenceReport(p); assert.deepEqual(p.strategy.r, r); assert.deepEqual(p.variants, []); assert.equal(rep.stats.trials, 1); assert.equal(rep.stats.dsr, only.stats.dsr);
   }
   assert.equal(tidyColumns(file), null); // one strategy, so there is nothing to choose between
   assert.match(formatReport(evidenceReport(parseReturnsCsv(file))), /Judged "returns"\. Not used: "close", "drawdown"/);

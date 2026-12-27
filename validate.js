@@ -15,9 +15,14 @@ const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\
 /** What a column holds, going by its name: 'benchmark', 'factor' or 'strategy'. */
 export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.test(name) ? 'benchmark' : 'strategy');
 /** Working columns a backtester writes beside its returns. Whole names only: "Position" is one, "Position trading" is a strategy. */
-const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$/;
+const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl)|(excess|active|relative|abnormal)( (returns?|rets?))?|(risk ?free|t ?bills?)( (rate|returns?|rets?))?)$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
 const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
+// Also only beside returns: alone or among others like them, these can be the names of strategies.
+const BESIDE_RE = /^(alpha|beta|(rolling |realized )?(volatility|vol|sharpe)|((trading|transaction) )?costs?|fees?|commissions?|slippage|interest|(number of |num |n )?trades)$/;
+// The same result before costs, or one half of it. Judged as versions, they would make one strategy look like the best of several.
+const GROSS_RE = /^gross\b|\bgross$|\bbefore (costs?|fees?)$/, NET_RE = /^net\b|\bnet$|\bafter (costs?|fees?)$/;
+const LEG_RE = /^(long|short)( (only|leg|side|book))?( (returns?|rets?|pnl|profit))?$/, WHOLE_RE = /^(total|net|combined|overall|portfolio|long short)( (returns?|rets?|pnl|profit))?$/;
 /**
  * Which columns only support the others and must not be judged, or counted as versions tried: a price, a position, a drawdown.
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
@@ -25,7 +30,10 @@ const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/;
 export function helperColumns(names) {
   const plain = names.map((n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
   const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n) => HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const words = names.map((n) => String(n).toLowerCase().replace(/[()%_\s-]+/g, ' ').trim()), gross = words.map((n) => GROSS_RE.test(n) && !BENCH_RE.test(n)), result = (n) => /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n) && !HELPER_RE.test(n) && !BENCH_RE.test(n);
+  const net = words.some((n, i) => !gross[i] && !BENCH_RE.test(n) && NET_RE.test(n)) || plain.some((n, i) => !gross[i] && result(n));
+  const halves = ['long', 'short'].every((s) => plain.some((n) => n.startsWith(s) && LEG_RE.test(n))), whole = halves && plain.some((n) => WHOLE_RE.test(n) || (result(n) && !LEG_RE.test(n)));
+  const helper = plain.map((n, i) => (whole ? LEG_RE.test(n) || (HELPER_RE.test(n) && !WHOLE_RE.test(n)) : HELPER_RE.test(n)) || (priced && BAR_RE.test(n)) || (returns && (WORTH_RE.test(n) || BESIDE_RE.test(n))) || (net && gross[i]));
   const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }

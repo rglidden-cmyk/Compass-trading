@@ -114,6 +114,14 @@ with sync_playwright() as p:
     assert v2 in ("Likely overfit", "Unproven", "Underperforming"), v2
     assert "needs variant columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
 
+    # A risk-free rate and an excess return beside the returns change nothing in the answer.
+    def judged(cols):
+        t = "date," + ",".join(c for c, _ in cols) + "\n" + "\n".join(f"{datetime.date(2019, 1, 7) + datetime.timedelta(days=i // 5 * 7 + i % 5)}," + ",".join(f"{f(0.0006 + 0.008 * ((i * 7919 % 101) / 50 - 1)):.6f}" for _, f in cols) for i in range(900))
+        z = b.new_page(viewport={"width": 390, "height": 844}); z.goto(page.url.split("#")[0], wait_until="networkidle"); wait(z, "window.__verifyReady === true")
+        z.set_input_files("#file1", files=[{"name": "same.csv", "mimeType": "text/csv", "buffer": t.encode()}]); wait(z, "!!document.querySelector('#result1 .gauge')", 20000)
+        got = z.evaluate("[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]"); note = z.text_content("#result1 .rep-read") if z.locator("#result1 .rep-read").count() else ""; z.close(); return got, note
+    alone, beside = judged([("return", lambda x: x)]), judged([("Risk Free", lambda x: .0001), ("return", lambda x: x), ("Excess Return", lambda x: x - .0001)])
+    assert alone[0] == beside[0] and "were not used, and do not count as versions you tried" in beside[1], (alone, beside)
     # One return a year is named as such: its years are not taken for row numbers, nor its results for days.
     y = b.new_page(viewport={"width": 390, "height": 844}); y.goto(page.url.split("#")[0], wait_until="networkidle"); wait(y, "window.__verifyReady === true")
     y.set_input_files("#file1", files=[{"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year,Return\n" + "\n".join(f"{1990 + i},{(i * 37 % 23) - 9}.5%" for i in range(34))).encode()}])
