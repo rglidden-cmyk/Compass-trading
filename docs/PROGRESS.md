@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (Backtest with missing funds)
+
+- `backtest.js` compares what came back with the research universe. Fewer than 5 funds, or no prices for a benchmark's own funds, still stops the run.
+- Only servers with a market-data key fetch prices here, so simulated runs are unchanged.
+
 ## 2026-12-27 (passes by luck when screening many)
 
 - `passByLuck(trials, level)` in `stats.js` is the chance that one strategy with no edge clears the luck check; `luckyPasses()` in `verify.js` adds it up over a batch.

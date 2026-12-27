@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Backtest says when funds are missing
+
+- **Fixed:** when the price source had nothing for some funds, a backtest ran without them and did not say so. It now names them above the
+  results and in the downloaded settings. A benchmark that can't be built is named too, in place of "Cannot read properties of undefined".
+
 ### Screening many strategies says how many would pass by luck
 
 - **Added:** above the ranking, Compass says how many of the strategies would clear your luck check with no edge at all, once that is one or
