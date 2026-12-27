@@ -784,7 +784,7 @@ with sync_playwright() as p:
     g.goto(BASE + "/screen.html", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
     g.locator("button.chip[data-sample=honest]").tap(); wait(g, "!!document.querySelector('.growth svg')", 30000)
     g.evaluate("document.querySelector('.growth svg').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(300)
-    assert g.text_content(".g-read") == "Tap or slide along the chart", f"Screening's chart hint should say what to do with a finger: {g.text_content('.g-read')}"
+    assert g.text_content(".g-hint") == "Tap or slide for any day.", f"Screening's chart hint should say what to do with a finger: {g.text_content('.g-hint')}"
     finger(".growth svg", 0.4, dx=100)
     read = g.text_content(".g-read")
     assert re.match(r"\d{1,2} [A-Z][a-z]{2,3} \d{4}", read) and "Strategy" in read, f"Screening's growth chart should keep its reading once the finger lifts: {read!r}"

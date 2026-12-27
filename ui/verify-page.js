@@ -414,7 +414,7 @@ function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
   const step = Math.max(1, Math.ceil(yrs.length / Math.max(2, Math.floor((W - L - R) / 72))));
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
-    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? (declared ? ' Shaded: after tuning stopped.' : ' Shaded: the last 30%, treated as unseen because no date was given.') : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`}</span></figcaption>
+    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? (declared ? ' Shaded: after tuning stopped.' : ' Shaded: the last 30%, treated as unseen because no date was given.') : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`} <i class="g-hint" aria-hidden="true">${growthHint()}</i></span></figcaption>
     <svg viewBox="0 0 ${W} ${H + HD}" data-anim tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${n - 1}" aria-valuetext="${esc(longDay(String(d[n - 1]).slice(0, 10)))}: strategy ${fx(g.at(-1))}" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; treated as unseen from ${esc(longDay(holdout))}` : ''}.">
       ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">${ONE ? 'Unseen' : 'Holdout'}</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
@@ -428,11 +428,14 @@ function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
       <line class="g-x" x1="0" x2="0" y1="4" y2="${H + HD - 20}" visibility="hidden"/>
       <circle class="g-dot" r="4" visibility="hidden"/>
     </svg>
-    <p class="g-read" aria-hidden="true"><span>${growthHint()}</span></p>
+    <p class="g-read" aria-hidden="true">${growthWhole(g.at(-1) - 1, gb && gb.at(-1) - 1, Math.min(0, ...dd))}</p>
   </figure>`;
 }
 // A laptop with a touch screen says both.
-function growthHint() { return touchFirst() ? 'Tap or slide along the chart' : window.matchMedia?.('(any-pointer: coarse)').matches ? 'Hover or tap the chart' : 'Hover the chart'; }
+function growthHint() { return touchFirst() ? 'Tap or slide for any day.' : window.matchMedia?.('(any-pointer: coarse)').matches ? 'Hover or tap for any day.' : 'Hover for any day.'; }
+const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+/** What stands under the chart until a day is picked: how the whole record ended. */
+const growthWhole = (own, bench, fall) => `<b>Whole record</b><span>Strategy <b>${pct1(own)}</b></span>${bench == null ? '' : `<span>Benchmark <b>${pct1(bench)}</b></span>`}<span>Deepest fall <b>${pct1(fall)}</b></span>`;
 function wireGrowth(host, dates, r, b) {
   const fig = host.querySelector('.growth'); if (!fig) return;
   const svg = fig.querySelector('svg'), x = fig.querySelector('.g-x'), dot = fig.querySelector('.g-dot'), read = fig.querySelector('.g-read');
@@ -441,7 +444,6 @@ function wireGrowth(host, dates, r, b) {
   const gb = b?.length === r.length ? (() => { const o = [1]; b.forEach((v) => o.push(o.at(-1) * (1 + (Number.isFinite(v) ? v : 0)))); return o; })() : null;
   let peak = 1; const dd = g.map((v) => { peak = Math.max(peak, v); return v / peak - 1; });
   const path = fig.querySelector('.g-line'); const vb = svg.viewBox.baseVal;
-  const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
   let now = n - 1;
   const show = (clientX) => {
     const rc = svg.getBoundingClientRect(), px = ((clientX - rc.left) / rc.width) * vb.width;
@@ -456,7 +458,7 @@ function wireGrowth(host, dates, r, b) {
     read.innerHTML = `<b>${esc(longDay(String(d[i]).slice(0, 10)))}</b><span>Strategy <b>${pct1(g[i] - 1)}</b></span>${gb ? `<span>Benchmark <b>${pct1(gb[i] - 1)}</b></span>` : ''}<span>Below peak <b>${pct1(dd[i])}</b></span>`;
     svg.setAttribute('aria-valuenow', i); svg.setAttribute('aria-valuetext', `${longDay(String(d[i]).slice(0, 10))}: strategy ${pct1(g[i] - 1)}${gb ? `, benchmark ${pct1(gb[i] - 1)}` : ''}, below peak ${pct1(dd[i])}`);
   };
-  const clear = () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = `<span>${growthHint()}</span>`; };
+  const clear = () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = growthWhole(g.at(-1) - 1, gb && gb.at(-1) - 1, Math.min(...dd)); };
   scrub(svg, show, clear);
   // The same reading from the keyboard: arrows cross the chart in about a hundred steps, Page keys in ten, Home and End go to the ends.
   let keyed = false; const one = Math.max(1, Math.round(n / 100)), ten = Math.max(1, Math.round(n / 10));

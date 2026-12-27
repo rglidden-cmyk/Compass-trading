@@ -50,11 +50,14 @@ with sync_playwright() as p:
     market = page.evaluate("[...document.querySelectorAll('#result1 .conditions tr')].map((r) => [...r.cells].map((c) => c.textContent.trim()))")
     assert market[0] == ["Average month", "Strategy", "Benchmark"] and len(market) == 6 and all(len(r) in (2, 3) and all(r) for r in market) and "capture" not in page.text_content("#result1 .conditions").replace("captured", ""), market
     # The chart is read from the keyboard as with a pointer, and says the same to a screen reader.
+    # Until a day is picked, the line under it gives the whole record: where the last day ends, and the deepest fall.
+    whole = page.inner_text("#result1 .g-read"); assert whole.startswith("Whole record") and "Deepest fall" in whole and "-" in whole.split("Deepest fall")[1], whole
     chart = page.locator("#result1 .growth svg"); chart.focus(); page.keyboard.press("End"); last = page.inner_text("#result1 .g-read"); page.keyboard.press("Home"); first = page.inner_text("#result1 .g-read")
     assert "+0.0%" in first and "Strategy" in last and first != last, (first, last)
+    ends = lambda t: re.findall(r"(?:Strategy|Benchmark)\s+(\S+%)", t); assert len(ends(whole)) == 2 and ends(whole) == ends(last), (whole, last)
     page.keyboard.press("ArrowRight"); said = chart.get_attribute("aria-valuetext"); shown = page.inner_text("#result1 .g-read")
     assert shown != first and said.split(":")[0] in shown and "strategy" in said and "below peak" in said and int(chart.get_attribute("aria-valuenow")) > 0, (said, shown)
-    page.keyboard.press("Tab"); assert "chart" in page.inner_text("#result1 .g-read"), "the reading clears when the chart is left"
+    page.keyboard.press("Tab"); assert page.inner_text("#result1 .g-read") == whole, "the reading clears when the chart is left"
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
     # What to do next follows the verdict, and a step about a form field leads to that field.
     page.click(".samples [data-sample=overfit]")
@@ -349,7 +352,7 @@ with sync_playwright() as p:
     assert order == sorted(order), f"verdict, why and next, chart, tries: {order}"
     tables = "[...document.querySelectorAll('#result1 :is(.cols:not(.why), .pairs, .challenge)')].map((e) => !!e.offsetParent)"
     assert f.evaluate(tables) == [False] * 3 and f.locator("#result1 .rfold").count() == 3, f.evaluate(tables)
-    assert "Tap or slide" in f.inner_text("#result1 .g-read")
+    assert "Tap or slide" in f.inner_text("#result1 .g-hint")
     f.emulate_media(media="print"); assert f.evaluate(tables) == [True] * 3 and not f.is_visible("#result1 .rfold"), "print keeps everything"; f.emulate_media(media="screen")
     f.click("#result1 [data-rfold=numbers]")
     assert f.evaluate(tables) == [True, False, False] and f.get_attribute("#result1 [data-rfold=numbers]", "aria-expanded") == "true"

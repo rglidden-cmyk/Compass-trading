@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### The chart says how it ended
+
+- **Changed:** the line under the growth chart only said to hover. It now gives the whole record, the benchmark and the deepest fall, until you pick a day.
+- **Changed:** the report's folded parts open with the same small arrow as the questions on the page, and their titles line up with the text around them.
+
 ### The API and the Python client no longer grade a price as a strategy
 
 - **Fixed:** the website already refused a file with prices and signals but no returns. The API, the command line and the Python client still graded it. All four now follow one rule and say what is missing. **Check earlier results from such files again.**

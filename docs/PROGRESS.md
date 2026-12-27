@@ -20,6 +20,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (10:25 hourly run): the chart says how it ended
+
+- **How:** looked at two open reports at computer and phone size, which the nightly run had left.
+- **Why did the best line on the chart hold an instruction?** The figures only came with a pointer, so the space needed something at rest. The totals answer the first question a chart raises; the instruction moved to the caption.
+- **Comparable products:** from general knowledge, not looked up this hour: finance charts commonly show the whole period's change until the pointer picks a day.
+
 ## 2026-12-27 (09:25 hourly run): one rule for price files
 
 - **How:** took up what the 07:25 and 08:25 runs left open.
