@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The API refuses lists that don't line up
+
+- **Fixed:** the API gave a verdict when the benchmark or a version had more or fewer returns than there were dates, with every figure set
+  beside the wrong day, or a lead that was not a number. It now says which list is wrong and by how much. Files checked on the site were
+  never affected, because each row carries its own date.
+
 ### The likely range is as wide as it should be
 
 - **Fixed:** "The likely range for its return" was meant to be right 95% of the time, but was right 86 to 94% of the time, and least often

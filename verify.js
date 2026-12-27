@@ -481,6 +481,14 @@ export function verify(input, meta = {}) {
     const num = (x) => (x == null || x === '' ? NaN : Number(x)); // no figure is not a 0% day
     const r = (input.returns || []).map(num);
     if (!dates.length || dates.length !== r.length) return failure(['dates and returns must be arrays of the same, non-zero length.'], meta);
+    // Lists have no dates of their own, so one value too many or too few would set every figure beside the wrong day.
+    const lists = [...(input.benchmark == null ? [] : [['The benchmark', input.benchmark]]), ...(input.variants || []).map((v, i) => [`Version “${v?.name || `variant ${i + 1}`}”`, v?.returns])];
+    for (const [what, list] of lists) {
+      if (!Array.isArray(list)) return failure([`${what} needs a list of returns, one for each date.`], meta);
+      if (list.length !== dates.length) return failure([`${what} has ${list.length} returns for ${dates.length} dates. Send one for each date, in the same order.`], meta);
+    }
+    const odd = (input.variants || []).find((v) => v.returns.some((x) => Number.isNaN(Number(x))));
+    if (odd) return failure([`Version “${odd.name || `variant ${input.variants.indexOf(odd) + 1}`}” has a return that is not a number.`], meta);
     parsed = {
       dates,
       strategy: { name: meta.name || 'strategy', r, kind: 'returns' },

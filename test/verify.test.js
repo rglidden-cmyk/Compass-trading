@@ -491,3 +491,14 @@ test('a fall in results over less than a year is reported, not called overfittin
   assert.equal(verify(shape(500, 2, 1.8)).reasons.length, 1, 'no fall, nothing to report');
   const many = verify(shape(500, 2, 0.1), { trials: 200 }); assert.equal(many.verdict.key, 'overfit', 'declared tries still count at any length'); assert.doesNotMatch(many.reasons.join(), /typical of/);
 });
+
+test('lists of returns must line up with the dates: a benchmark or version of another length is refused', () => {
+  const z = g0(5), D = calendar(900, 1), list = () => D.map(() => 0.0003 + 0.01 * z()), r = list(), b = list(), v = list(), ask = (o) => verify({ dates: D, returns: r, ...o });
+  assert.equal(ask({ benchmark: b, variants: [{ name: 'fast', returns: v }] }).ok, true);
+  assert.equal(ask({ benchmark: null }).ok, true); assert.equal(ask({ variants: [] }).ok, true);
+  for (const [o, says] of [[{ benchmark: b.slice(1) }, /^The benchmark has 899 returns for 900 dates/], [{ benchmark: [0, ...b] }, /has 901 returns for 900 dates/], [{ benchmark: [] }, /has 0 returns/], [{ benchmark: 'SPY' }, /needs a list of returns/],
+    [{ variants: [{ name: 'fast', returns: v.slice(0, 300) }] }, /^Version “fast” has 300 returns for 900 dates/], [{ variants: [{ returns: v }, { returns: [...v, 0] }] }, /^Version “variant 2” has 901/], [{ variants: [{ name: 'x' }] }, /needs a list/], [{ variants: [null] }, /needs a list/],
+    [{ variants: [{ name: 'fast', returns: v.map((x, i) => (i === 5 ? 'abc' : x)) }] }, /“fast” has a return that is not a number/]]) {
+    const rep = ask(o); assert.equal(rep.verdict.key, 'data'); assert.match(rep.reasons[0], says);
+  }
+});

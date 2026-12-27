@@ -47,9 +47,10 @@ components:
           properties:
             dates: { type: array, items: { type: string, format: date } }
             returns: { type: array, items: { type: number }, description: "Periodic returns as decimals (0.01 = 1%)" }
-            benchmark: { type: array, items: { type: number } }
+            benchmark: { type: array, items: { type: number }, description: "One return for each date, in the same order. Another length is refused (422)." }
             variants:
               type: array
+              description: "Other versions tried. Each needs one return for each date, in the same order. Another length is refused (422)."
               items: { type: object, properties: { name: { type: string }, returns: { type: array, items: { type: number } } } }
     Report:
       type: object
