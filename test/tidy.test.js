@@ -312,3 +312,15 @@ test('figures that only look like a running total are left alone', () => {
 test('a column that holds no results is asked about', () => {
   for (const name of ['drawdown', 'Max Drawdown', 'position', 'signal']) assert.match(tidy(file(`date,${name}`, (d, i) => `${d},${-(i % 9) / 100}`)).error.what, /does not say what was made or lost/, name);
 });
+
+test('prices with signals are not judged as the strategy, and indicators beside a price are left out', async () => {
+  const { tidyFile } = await import('../ui/bare.js'), N = 120, day = (i) => new Date(Date.UTC(2024, 0, 1 + Math.floor(i / 5) * 7 + (i % 5))).toISOString().slice(0, 10), px = (i) => 100 + 9 * Math.sin(i / 7) + i / 9, flag = (i) => (i * 7) % 3 > 1 ? 1 : 0;
+  const file = (cols) => `date,${Object.keys(cols).join(',')}\n${Array.from({ length: N }, (_, i) => [day(i), ...Object.values(cols).map((f) => f(i))].join(',')).join('\n')}`;
+  for (const c of [{ close: px, signal: flag }, { price: px, position: (i) => flag(i) / 2 }, { Close: px, Buy: flag, Sell: (i) => 1 - flag(i) }, { close: px, sma_50: px, 'Buy Signal': flag }, { Open: px, High: px, Low: px, Close: px, Volume: (i) => 1000 + i, in_market: (i) => (flag(i) ? 'True' : 'False') }]) assert.match(tidyFile(file(c)).error?.what ?? '', /prices and signals, but not what the strategy made/, Object.keys(c).join());
+  for (const c of [{ Close: px, SMA_50: (i) => (i < 49 ? '' : px(i)), SMA_200: px }, { close: px, rsi_14: (i) => 50 + flag(i) * 3.5, macd: (i) => flag(i) - 0.45, macd_signal: (i) => flag(i) - 0.4 }, { Close: px, 'Upper Band': px, 'Lower Band': px, ATR: (i) => 1 + i / 99, 'EMA 12': px }, { price: px, '50 day MA': px }]) {
+    const t = tidyFile(file(c)), p = parseReturnsCsv(t.csv); assert.deepEqual([p.strategy.name, p.variants.length, p.strategy.kind], [Object.keys(c)[0], 0, 'equity'], Object.keys(c).join()); assert.match(t.notes.join(' '), /prices and indicators, so the check is of buying and holding/);
+  }
+  const b = parseReturnsCsv(tidyFile(file({ Close: px, SMA_50: px, SPY: (i) => 400 + i })).csv); assert.deepEqual([b.strategy.name, b.benchmark.name], ['Close', 'SPY']);
+  // With a result of any kind in the file, that is what is judged.
+  for (const [c, want] of [[{ close: px, signal: flag, balance: (i) => 1000 * px(i) }, 'balance'], [{ close: px, signal: flag, returns: (i) => (flag(i) - 0.4) / 100 }, 'returns'], [{ close: px, 'Fund A': px }, 'Fund A']]) assert.equal(parseReturnsCsv(tidyFile(file(c)).csv).strategy.name, want);
+});

@@ -125,6 +125,10 @@ with sync_playwright() as p:
     # Nor does an indicator in front of them, which was once judged as the strategy.
     led = judged([("sma_50", lambda x: 100 + 1000 * x), ("buy_flag", lambda x: 1 if x > 0 else -1), ("return", lambda x: x)])
     assert led[0] == alone[0] and "“return” was judged" in led[1] and "sma_50" in led[1], (alone, led)
+    # Prices with a signal hold no result: the page says so and gives no verdict on the price.
+    z = b.new_page(viewport={"width": 390, "height": 844}); z.goto(page.url.split("#")[0], wait_until="networkidle"); wait(z, "window.__verifyReady === true")
+    z.set_input_files("#file1", files=[{"name": "bars.csv", "mimeType": "text/csv", "buffer": ("date,close,signal\n" + "\n".join(f"{datetime.date(2019, 1, 7) + datetime.timedelta(days=i // 5 * 7 + i % 5)},{100 + i % 17},{i % 2}" for i in range(300))).encode()}])
+    wait(z, "/Data problem/.test(document.querySelector('#result1').textContent)"); assert "not what the strategy made" in z.inner_text("#result1") and z.locator("#result1 .gauge").count() == 0; z.close()
     # One return a year is named as such: its years are not taken for row numbers, nor its results for days.
     y = b.new_page(viewport={"width": 390, "height": 844}); y.goto(page.url.split("#")[0], wait_until="networkidle"); wait(y, "window.__verifyReady === true")
     y.set_input_files("#file1", files=[{"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year,Return\n" + "\n".join(f"{1990 + i},{(i * 37 % 23) - 9}.5%" for i in range(34))).encode()}])

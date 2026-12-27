@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (07:25 hourly run): prices and signals are not a result
+
+- **How:** took up the other case the last run left open. Of twelve price files, eight were judged on the wrong column: six on an indicator or a signal, two on the price itself with a signal beside it.
+- **Why not work the returns out from the signal?** It could mean today's close or tomorrow's open, shares or a share of the account, with or without costs. Each gives another answer, and the flattering ones peek at the future. So the page asks for the returns.
+- **Still open:** the API, the command line and the Python client judge the first column of such a file, as before.
+- **Comparable products:** from general knowledge, not looked up this hour: backtesting libraries that take a price and signals ask for the execution delay and the costs as well.
+
 ## 2026-12-27 (06:25 hourly run): figures say what a column is
 
 - **How:** took up what the last run left open, columns with names nobody listed. Nine layouts of the same returns gave six different answers; in three a moving average or a buy flag was judged as the strategy.

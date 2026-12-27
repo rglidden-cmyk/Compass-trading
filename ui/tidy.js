@@ -200,6 +200,10 @@ function tradovate(rows) {
 }
 // ---------- a table that is right, but not laid out the way the checker reads it ----------
 const COUNT = /^(|#|no\.?|row|index|unnamed: 0|level_0)$/i, PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$/i;
+// Indicators drawn from a price, and what a rule held or decided. Neither is a result.
+const STUDY = /^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$/;
+const HELD = /^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$/;
+const SIGNALS = { what: 'This file has prices and signals, but not what the strategy made.', how: 'Add a column with its daily returns or its balance, then check it again. Judged as it is, only the price would be checked.' };
 const TOTAL = /^(|(grand |sub ?)?totals?|sum|average|mean|net)\b/i, quoteCell = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
 // Names brokers use for a closed trade's profit and the day it closed. In money only: a percent is not an amount.
 const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^(profit|pnl|p\s*[&/]\s*l) (day|daily)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i];
@@ -250,9 +254,12 @@ function straighten(text) {
     keep([k, ...names, ...use]); notes.push(`The dates were read from “${head[0]}”.`);
   }
   const rest = head.slice(1);
-  if (rest.length > 1 && rest.every((h) => PRICES.test(h)) && rest.some((h) => /close$/i.test(h))) {
-    const adj = head.findIndex((h) => /^adj/i.test(h)), j = adj > 0 ? adj : head.findIndex((h) => /^close$/i.test(h));
-    keep([0, j]); notes.push(`This is a file of prices, so the check is of buying and holding, from “${head[1]}”.`);
+  const plain = (h) => h.toLowerCase().replace(/[()_\s-]+/g, ' ').trim(), whole = (h) => { const v = rows.map((r) => r[head.indexOf(h)] ?? '').filter((c) => c !== ''); return v.every((c) => /^(-?[01](\.0+)?|true|false)$/i.test(c)); };
+  const price = (h) => PRICES.test(plain(h)), study = (h) => STUDY.test(plain(h)), signal = (h) => !study(h) && (HELD.test(plain(h)) || whole(h)), bench = rest.filter((h) => !price(h) && columnRole(h) === 'benchmark').slice(0, 1);
+  if (rest.length > 1 && rest.some((h) => /^((adj(usted)?\.? )?close|price)$/.test(plain(h))) && rest.every((h) => price(h) || study(h) || signal(h) || bench.includes(h)) && rest.length > 1 + bench.length) {
+    if (rest.some((h) => !price(h) && !bench.includes(h) && signal(h))) return { error: SIGNALS };
+    const adj = head.findIndex((h) => /^adj/i.test(h)), j = adj > 0 ? adj : head.findIndex((h) => /^(close|price)$/.test(plain(h)));
+    keep([0, j, ...bench.map((h) => head.indexOf(h))]); notes.push(`This is a file of prices${rest.some(study) ? ' and indicators' : ''}, so the check is of buying and holding, from “${head[1]}”.`);
   }
   return done();
 }

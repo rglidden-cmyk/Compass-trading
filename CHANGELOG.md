@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Prices and signals are not a result
+
+- **Fixed:** a file with a price and a buy signal or a position, but no returns, was graded as if the price were the strategy, and nothing said so. The page now says what is missing. **Check such files again.**
+- A price with moving averages, bands or an RSI is read as what it is, a file of prices, and checked as buying and holding. Before, the first indicator was judged.
+
 ### A moving average is never judged as the strategy
 
 - **Fixed:** with an indicator, a buy flag or a setting in front of the returns, Compass judged that column and counted the real returns as another version tried. Behind the returns, each one counted as a version. **Check such files again.**
