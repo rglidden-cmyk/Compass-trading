@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### A return is no longer called a lead when there is nothing to lead
+
+- **Fixed:** for a file without a benchmark, the report's key numbers called the strategy's own return an "excess return", as if it had beaten something.
+  It now reads "Return a year after holdout".
+
 ### Printed reports and exported tables come out right
 
 - **Fixed:** the growth chart in a printed report or saved PDF was a solid black block that hid the benchmark. It now prints as it looks on screen.

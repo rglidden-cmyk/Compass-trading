@@ -292,7 +292,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
-      <tr><td>Excess return a year (95% range)</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
+      <tr><td>${m.benchmark ? 'Excess return a year' : 'Return a year after holdout'} (95% range)</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
       <tr><td>Luck check (Deflated Sharpe, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'})</td><td class="n">${pct(s.dsr, 0)}</td></tr>
       <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs other versions' : pct(s.pbo, 0)}</td></tr>
       <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>

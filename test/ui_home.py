@@ -65,6 +65,7 @@ with sync_playwright() as p:
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
         assert g.evaluate("(() => { const box = document.querySelector('.trades').getBoundingClientRect(), t = document.querySelector('.trades table'); return t.getBoundingClientRect().right <= box.right && t.scrollWidth <= t.clientWidth + 1; })()"), f"the trades table is cut off at {w}"
         g.click("#result1 [data-rfold=save]"); assert g.locator("#result1 .rep-part [data-act]:visible").count() == 4, "save, print and share"
+        t = g.evaluate("document.querySelector('#result1').textContent"); assert "Return a year after holdout" in t and "Excess return" not in t, "a log without a benchmark has no excess return"
         g.emulate_media(media="print"); under = g.evaluate("[...document.querySelectorAll('#result1 .growth .g-under')].map((e) => Number(getComputedStyle(e).fillOpacity))"); g.emulate_media(media="screen")
         assert len(under) == 1 and under[0] < 0.3, f"the area under the growth line must not print solid over the benchmark: {under}"
         g.click("#result1 [data-rfold=checked]"); t = g.inner_text("#result1"); assert "Read as a trade log" in t and "report cv-" in t, t
