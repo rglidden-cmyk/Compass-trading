@@ -2973,8 +2973,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one thead th { letter-spacing: 0; } /* as wide as 11px was with its spacing: every column still fits a 320px phone */
 .one :is(.y-plot b, .y-yr, .growth .g-ax) { font-size: 12px; }
 /* No word alone on a last line, and no report id cut in two. */
-.one #result1 :is(p, li, figcaption) { text-wrap-style: pretty; }
-.one #result1 code { white-space: nowrap; }
+.one :is(#result1, #batchDetail) :is(p, li, figcaption) { text-wrap-style: pretty; }
+.one :is(#result1, #batchDetail) code { white-space: nowrap; }
 .one-top { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--s7); min-height: 600px; }
 .one-top > div { position: relative; z-index: 1; grid-column: 1; }
 .one-tool { margin-top: var(--s7); }
@@ -3056,6 +3056,9 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one .meta > .rules[open] > summary .muted { display: none; }
 }
 .one #result2 { scroll-margin-top: var(--s6); }
+.one .batch-head { flex-wrap: wrap; gap: var(--s3); margin: var(--s7) 0 var(--s4); }
+.one .batch-head h3 { font: 500 1.5rem/1.2 var(--sans); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.one .batch-head .btn { height: 44px; padding-inline: 16px; border-radius: 10px; }
 @media screen {
   .one .tbl-tools input[type="search"] { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: 10px; background-color: var(--surface); font-size: 1rem; }
   .one .tbl-tools .btn { height: 44px; padding-inline: 16px; border-radius: 10px; }
@@ -3069,12 +3072,12 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 @media screen {
   .one .rfold { display: flex; width: 100%; min-height: 48px; margin: 0; padding: 12px 0; align-items: center; justify-content: space-between; gap: var(--s3); border: 0; border-top: 1px solid var(--line2); border-radius: 0; background: none; color: var(--text); font: 500 var(--fs-md)/1.35 var(--sans); text-align: left; cursor: pointer; }
   .one .rfold:hover { color: var(--blue); }
-  .one #result1 > .rfold:first-of-type { margin-top: var(--s5); }
+  .one :is(#result1, #batchDetail) > .rfold:first-of-type { margin-top: var(--s5); }
   .one .rfold.shown + * { margin: var(--s2) 0 var(--s5); }
   .one .rfold::after { content: ""; width: 7px; height: 7px; margin: -3px 4px 0 0; flex: none; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: .7; }
   .one .rfold.shown::after { rotate: 225deg; margin-top: 3px; }
   .one .rfold:not(.shown) + :is(.cols, .pairs, .challenge, .rep-part) { display: none; }
-  .one #result1 thead th { position: static; }
+  .one :is(#result1, #batchDetail) thead th { position: static; }
   .one .trades .rfold { margin-top: var(--s3); }
   .one .trades { padding-bottom: 0; }
   .one .rep-part > :is(.tradenote, .small-note, .actions, .tries) { margin: 0 0 var(--s3); }
@@ -3087,57 +3090,57 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one .ex-hint { margin-top: var(--s2); color: var(--text2); font-size: 1.0625rem; }
 /* The report wears the page's own plain look: no boxes, ordinary headings. */
 @media screen { /* The answer is the biggest thing on the page, on a panel in its own colour. */
-  .one #result1 { --tone: var(--muted); scroll-margin-top: var(--s5); }
-  .one #result1:has(.verdict.t-good) { --tone: var(--pos); }
-  .one #result1:has(.verdict.t-ok) { --tone: var(--violet); }
-  .one #result1:has(.verdict.t-bad) { --tone: var(--neg); }
-  .one #result1 .verdict { position: relative; overflow: hidden; gap: 0 clamp(20px, 5vw, 56px); padding: clamp(24px, 4vw, 44px) clamp(24px, 5vw, 56px); border: 0; border-radius: 24px; background: color-mix(in srgb, var(--tone) 15%, var(--bg)); }
-  .one #result1 .verdict > .noscore { grid-column: 1 / -1; }
-  .one #result1 .unread .reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .one #result1 .unread .reasons li { font-size: 1.125rem; color: var(--text2); }
+  .one :is(#result1, #batchDetail) { --tone: var(--muted); scroll-margin-top: var(--s5); }
+  .one :is(#result1, #batchDetail):has(.verdict.t-good) { --tone: var(--pos); }
+  .one :is(#result1, #batchDetail):has(.verdict.t-ok) { --tone: var(--violet); }
+  .one :is(#result1, #batchDetail):has(.verdict.t-bad) { --tone: var(--neg); }
+  .one :is(#result1, #batchDetail) .verdict { position: relative; overflow: hidden; gap: 0 clamp(20px, 5vw, 56px); padding: clamp(24px, 4vw, 44px) clamp(24px, 5vw, 56px); border: 0; border-radius: 24px; background: color-mix(in srgb, var(--tone) 15%, var(--bg)); }
+  .one :is(#result1, #batchDetail) .verdict > .noscore { grid-column: 1 / -1; }
+  .one :is(#result1, #batchDetail) .unread .reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+  .one :is(#result1, #batchDetail) .unread .reasons li { font-size: 1.125rem; color: var(--text2); }
   /* The one question that can change the answer is as easy to press as anything on the page. */
-  .one #result1 :is(.ask-tries, .ask-own) { padding: 14px var(--s4) 16px; border: 0; border-radius: 18px; background: var(--surface); }
-  .one #result1 .ask-own { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); margin-top: var(--s3); }
-  .one #result1 .ask-own + * { margin-top: var(--s5); }
-  .one #result1 .ask-own b { align-self: end; color: var(--text); font-weight: 500; }
-  .one #result1 .ask-own p { margin: 2px 0 0; color: var(--text2); }
-  .one #result1 .ask-own .actions { grid-area: 1 / 2 / 3; flex-wrap: nowrap; margin: 0; }
+  .one :is(#result1, #batchDetail) :is(.ask-tries, .ask-own) { padding: 14px var(--s4) 16px; border: 0; border-radius: 18px; background: var(--surface); }
+  .one :is(#result1, #batchDetail) .ask-own { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s5); margin-top: var(--s3); }
+  .one :is(#result1, #batchDetail) .ask-own + * { margin-top: var(--s5); }
+  .one :is(#result1, #batchDetail) .ask-own b { align-self: end; color: var(--text); font-weight: 500; }
+  .one :is(#result1, #batchDetail) .ask-own p { margin: 2px 0 0; color: var(--text2); }
+  .one :is(#result1, #batchDetail) .ask-own .actions { grid-area: 1 / 2 / 3; flex-wrap: nowrap; margin: 0; }
   @media (max-width: 43em) {
-    .one #result1 .ask-own { grid-template-columns: minmax(0, 1fr); }
-    .one #result1 .ask-own .actions { grid-area: auto; flex-wrap: wrap; margin-top: var(--s3); }
-    .one #result1 .ask-own .actions button { flex: 1 1 auto; justify-content: center; padding-inline: 11px; text-align: center; }
+    .one :is(#result1, #batchDetail) .ask-own { grid-template-columns: minmax(0, 1fr); }
+    .one :is(#result1, #batchDetail) .ask-own .actions { grid-area: auto; flex-wrap: wrap; margin-top: var(--s3); }
+    .one :is(#result1, #batchDetail) .ask-own .actions button { flex: 1 1 auto; justify-content: center; padding-inline: 11px; text-align: center; }
   }
-  .one #result1 :is(.ask-tries, .ask-own) b { font-size: 1.1875rem; }
-  .one #result1 :is(.ask-tries, .ask-own) p { font-size: 1rem; line-height: 1.45; }
-  .one #result1 .ask-tries :is(.chip, .link) { min-height: 44px; font-size: .9375rem; }
-  .one #result1 .ask-tries .chip { padding-inline: 12px; border-radius: 10px; }
-  .one #result1 .asks + * { margin-top: var(--s5); }
-  .one #result1 .rep-help { font-size: 1rem; }
-  .one #result1 .verdict:has(.course) { padding-bottom: calc(clamp(96px, 13vw, 150px) + 20px); }
-  .one #result1 .verdict > .course { position: absolute; inset: auto 0 0; display: block; height: clamp(96px, 13vw, 150px); }
+  .one :is(#result1, #batchDetail) :is(.ask-tries, .ask-own) b { font-size: 1.1875rem; }
+  .one :is(#result1, #batchDetail) :is(.ask-tries, .ask-own) p { font-size: 1rem; line-height: 1.45; }
+  .one :is(#result1, #batchDetail) .ask-tries :is(.chip, .link) { min-height: 44px; font-size: .9375rem; }
+  .one :is(#result1, #batchDetail) .ask-tries .chip { padding-inline: 12px; border-radius: 10px; }
+  .one :is(#result1, #batchDetail) .asks + * { margin-top: var(--s5); }
+  .one :is(#result1, #batchDetail) .rep-help { font-size: 1rem; }
+  .one :is(#result1, #batchDetail) .verdict:has(.course) { padding-bottom: calc(clamp(96px, 13vw, 150px) + 20px); }
+  .one :is(#result1, #batchDetail) .verdict > .course { position: absolute; inset: auto 0 0; display: block; height: clamp(96px, 13vw, 150px); }
   .course svg { display: block; width: 100%; height: 100%; }
   .course path { fill: none; stroke: var(--tone); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .course .was { stroke: var(--text2); stroke-width: 2; }
   .course .rival { stroke: var(--text2); stroke-width: 1; stroke-opacity: .3; }
-  .one #result1 .verdict p.race { margin: var(--s2) 0 0; font-size: 1rem; line-height: 1.45; color: var(--text2); }
-  .one #result1 .race b { color: var(--text); }
+  .one :is(#result1, #batchDetail) .verdict p.race { margin: var(--s2) 0 0; font-size: 1rem; line-height: 1.45; color: var(--text2); }
+  .one :is(#result1, #batchDetail) .race b { color: var(--text); }
   .race .sim-stamp { vertical-align: 1px; }
   .course .u { stroke: none; fill: var(--tone); fill-opacity: .3; }
   .course .u.was { fill: var(--text2); fill-opacity: .1; }
   .course span { position: absolute; bottom: 0; height: 100%; padding: 0 10px 8px; display: flex; align-items: flex-end; border-left: 1px dashed var(--text2); color: var(--text); font-size: .875rem; white-space: nowrap; }
   .course span.t { align-items: flex-start; padding-top: 2px; }
   .course span.l { border-left: 0; border-right: 1px dashed var(--text2); transform: translateX(-100%); }
-  .one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }
-  .one #result1 .growth .g-line { stroke-width: 2.4; }
-  .one #result1 .growth .g-hold { fill: color-mix(in srgb, var(--tone) 12%, transparent); stroke: none; }
-  .one #result1 .verdict .gauge { flex: none; width: clamp(104px, 17vw, 184px); height: auto; }
-  .one #result1 .vlabel { color: var(--tone); font-size: clamp(2.5rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 500; letter-spacing: -.05em; margin-bottom: var(--s4); }
-  .one #result1 .verdict :is(p, .blurb) { font-size: 1.125rem; line-height: 1.5; color: var(--text2); }
-  .one #result1 :is(.reasons li, .next li, .next p) { font-size: 1rem; line-height: 1.5; }
-  .one #result1 .rfold { min-height: 52px; font-size: 1.0625rem; font-weight: 500; }
+  .one :is(#result1, #batchDetail) .growth .g-under { fill: var(--violet); fill-opacity: .13; }
+  .one :is(#result1, #batchDetail) .growth .g-line { stroke-width: 2.4; }
+  .one :is(#result1, #batchDetail) .growth .g-hold { fill: color-mix(in srgb, var(--tone) 12%, transparent); stroke: none; }
+  .one :is(#result1, #batchDetail) .verdict .gauge { flex: none; width: clamp(104px, 17vw, 184px); height: auto; }
+  .one :is(#result1, #batchDetail) .vlabel { color: var(--tone); font-size: clamp(2.5rem, 7.4vw, 5.25rem); line-height: 1; font-weight: 500; letter-spacing: -.05em; margin-bottom: var(--s4); }
+  .one :is(#result1, #batchDetail) .verdict :is(p, .blurb) { font-size: 1.125rem; line-height: 1.5; color: var(--text2); }
+  .one :is(#result1, #batchDetail) :is(.reasons li, .next li, .next p) { font-size: 1rem; line-height: 1.5; }
+  .one :is(#result1, #batchDetail) .rfold { min-height: 52px; font-size: 1.0625rem; font-weight: 500; }
   .one :is(#result1, #track) .actions :is(button, .btn, .abtn) { height: auto; min-height: 48px; padding-inline: 18px; border-radius: 10px; font: 500 1rem/1.2 var(--sans); }
-  .one #result1 :is(.cols, .conditions, .challenge, .costs, .next) h3 { font-size: 1.375rem !important; }
-  .one #result1 .verdict + * { margin-top: var(--s7); }
+  .one :is(#result1, #batchDetail) :is(.cols, .conditions, .challenge, .costs, .next) h3 { font-size: 1.375rem !important; }
+  .one :is(#result1, #batchDetail) .verdict + * { margin-top: var(--s7); }
   .one #result1:not(:empty) { margin-top: var(--s8); }
   .one :is(#result1, #track) .actions :is(button, .btn, .abtn).primary { border-color: #fff; background: #fff; color: #000; }
 }
@@ -3146,23 +3149,23 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one :is(.meta input:not([type=checkbox]), .meta select, .paste-go .btn, .samples .chip, .trackgone .btn) { min-height: 44px; }
 }
 @media screen and (max-width: 40em) {
-  .one #result1 .verdict { gap: var(--s3) 0; }
-  .one #result1 .haircut > [aria-hidden] { display: none; }
-  .one #result1 .haircut { row-gap: 0; }
-  .one #result1 .verdict > div:not(.unread, .noscore) > .vlabel { grid-column: 1 / -1; grid-row: 2; margin: var(--s2) 0 0; }
+  .one :is(#result1, #batchDetail) .verdict { gap: var(--s3) 0; }
+  .one :is(#result1, #batchDetail) .haircut > [aria-hidden] { display: none; }
+  .one :is(#result1, #batchDetail) .haircut { row-gap: 0; }
+  .one :is(#result1, #batchDetail) .verdict > div:not(.unread, .noscore) > .vlabel { grid-column: 1 / -1; grid-row: 2; margin: var(--s2) 0 0; }
 }
-.one #result1 :is(.cols, .conditions, .challenge, .costs, .next) h3 { font: 500 1.0625rem/1.3 var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text); }
-.one #result1 .why .reasons { padding: 0; list-style: none; }
-.one #result1 .why .reasons li { padding: 8px 0; border-top: 1px solid var(--line); margin: 0; }
-.one #result1 .why .reasons li:first-child { border-top: 0; padding-top: 0; }
-.one #result1 .growth { padding: 0; border: 0; border-radius: 0; background: none; }
-.one #result1 .growth .g-lbl { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; }
+.one :is(#result1, #batchDetail) :is(.cols, .conditions, .challenge, .costs, .next) h3 { font: 500 1.0625rem/1.3 var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text); }
+.one :is(#result1, #batchDetail) .why .reasons { padding: 0; list-style: none; }
+.one :is(#result1, #batchDetail) .why .reasons li { padding: 8px 0; border-top: 1px solid var(--line); margin: 0; }
+.one :is(#result1, #batchDetail) .why .reasons li:first-child { border-top: 0; padding-top: 0; }
+.one :is(#result1, #batchDetail) .growth { padding: 0; border: 0; border-radius: 0; background: none; }
+.one :is(#result1, #batchDetail) .growth .g-lbl { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; }
 /* A new answer sweeps in, once. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  html:not(.calm) .one #result1.fresh .verdict { animation: ans-open 900ms var(--ease-out) both; }
-  html:not(.calm) .one #result1.fresh .course svg { animation: course-run 1900ms 500ms cubic-bezier(.4, 0, .3, 1) both; }
-  html:not(.calm) .one #result1.fresh .course span { animation: course-tag 500ms 1700ms both; }
-  html:not(.calm) .one #result1.fresh .vlabel { animation: ans-word 900ms 180ms var(--ease-out) both; }
+  html:not(.calm) .one :is(#result1, #batchDetail).fresh .verdict { animation: ans-open 900ms var(--ease-out) both; }
+  html:not(.calm) .one :is(#result1, #batchDetail).fresh .course svg { animation: course-run 1900ms 500ms cubic-bezier(.4, 0, .3, 1) both; }
+  html:not(.calm) .one :is(#result1, #batchDetail).fresh .course span { animation: course-tag 500ms 1700ms both; }
+  html:not(.calm) .one :is(#result1, #batchDetail).fresh .vlabel { animation: ans-word 900ms 180ms var(--ease-out) both; }
 }
 @keyframes ans-open { from { clip-path: inset(0 100% 0 0 round 24px); } to { clip-path: inset(0 0 0 0 round 24px); } }
 @keyframes course-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

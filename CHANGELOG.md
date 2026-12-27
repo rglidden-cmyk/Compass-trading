@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### One report, wherever it opens
+
+- **Changed:** a strategy opened from the ranking had a small, plain version of the report. It now looks the same as the main one.
+- **Fixed:** a tracked strategy's card said "its backtest had a Sharpe of 2.04" when the report said 2.61. The figure is the unseen part of the backtest, which is what tracking is measured against, and the card now says so.
+
 ### Every file you drop is checked
 
 - **Fixed:** several files dropped on the main box were cut down to the first one, without a word. They are now all checked and ranked, and the page opens the ranking for you. "Choose a file" takes several files too.

@@ -916,8 +916,8 @@ function renderTracks() {
   el.innerHTML = undo + all.map((rec) => {
     const b = band(rec), said = b.n ? trackSays(b, rec) : null;
     const status = said ? `<div class="tsaid ${b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
-      <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the backtest.</p>`
-      : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with its backtest, which had a Sharpe of ${num(b.expectedSharpe)}.</p>`;
+      <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the unseen part of the backtest.</p>`
+      : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with the unseen part of its backtest, which had a Sharpe (return for the risk taken) of ${num(b.expectedSharpe)}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.label === 'Data problem' ? '' : rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
       ${status}

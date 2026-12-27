@@ -429,7 +429,13 @@ with sync_playwright() as p:
         else: r.evaluate("""([fs, at]) => { const d = new DataTransfer(); fs.forEach(([n, t]) => d.items.add(new File([t], n, { type: 'text/csv' })));
           document.querySelector(at).dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }""", [many, "#drop1" if how == "box" else "h1"])
         r.wait_for_function(SEEN, timeout=20000); assert not r.inner_text("#result1").strip() and all(n[:-4] in r.inner_text("#result2") for n, _ in many), how
-        assert r.evaluate(SIDE); r.close()
+        assert r.evaluate(SIDE)
+        if how == "picker": # a ranked strategy's report looks like the main one, and tracking names the part of the backtest it is measured against
+            LOOK = "(s) => ['.vlabel', '.verdict p', '.why h3', '.why li', '.next h3', '.rfold'].flatMap((x) => { const e = document.querySelector(s + ' ' + x); if (!e) return []; const c = getComputedStyle(e); return [[x, c.fontSize, c.fontFamily, c.textTransform].join()]; })"
+            r.click("#result2 tbody tr >> nth=0"); r.wait_for_selector("#batchDetail .verdict"); ranked = r.evaluate(LOOK, "#batchDetail"); assert r.evaluate(SIDE)
+            r.click("#batchDetail [data-bact=full]"); r.wait_for_selector("#result1 .verdict"); full = r.evaluate(LOOK, "#result1"); both = {x.split(",")[0] for x in ranked} & {x.split(",")[0] for x in full}; assert len(both) >= 3 and [x for x in ranked if x.split(",")[0] in both] == [x for x in full if x.split(",")[0] in both], (ranked, full)
+            r.click("#result1 [data-act=register] >> nth=-1"); r.wait_for_selector("#trackList .trackcard"); assert "the unseen part of its backtest, which had a Sharpe" in r.inner_text("#trackList"), r.inner_text("#trackList")
+        r.close()
     # The same column as a file, with row numbers as pandas saves them: read at once, and the period is asked in the report.
     q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
     q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t and "you stopped tuning" not in t.lower().split("what to do next")[1][:900], t[:400]

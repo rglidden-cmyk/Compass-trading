@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (13:25 hourly run): one report, wherever it opens
+
+- **How:** followed what comes after the ranking: opened a ranked strategy, checked it in full, then tracked it.
+- **Why did two screens give two Sharpes for one file?** Tracking compares new results with the unseen part of the backtest only, which is the fairer yardstick. The card called that part "its backtest". The figure was right and the name was wrong.
+- **Why did the ranked report look older?** The new look was written for the main report's place on the page, not for the report itself.
+- **Comparable products:** not looked up this hour.
+
 ## 2026-12-27 (12:25 hourly run): every file you drop is checked
 
 - **How:** dropped four files on the main box. It judged the first and never mentioned the other three.
