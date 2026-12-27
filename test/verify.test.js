@@ -534,3 +534,12 @@ test('the waiting step promises only what waiting can do: a lead that keeps its 
   }
   assert.ok(cases >= 40 && clear / cases > 0.5 && clear / cases < 0.95, `${clear} of ${cases}`);
 });
+
+test('turnover counts buys and sells, and every place that asks for it says so', async () => {
+  const D = calendar(504, 1), rep = verify({ dates: D, returns: D.map((_, i) => 0.001 + (i % 2 ? 0.004 : -0.004)) }, { turnoverPerYear: 2 });
+  const at = (bps) => rep.costs.find((c) => c.bps === bps).annualReturn, [a, b] = rep.costs;
+  // In and out of the whole account once a year is a turnover of 2, so it pays the cost per side twice.
+  assert.ok(Math.abs((at(a.bps) - at(b.bps)) - 2 * (b.bps - a.bps) / 1e4) < 3e-5, `${at(a.bps)} ${at(b.bps)}`);
+  const { readFileSync } = await import('node:fs'), root = new URL('../', import.meta.url);
+  for (const f of ['index.html', 'screen.html', 'docs/api/openapi.yaml', 'docs/VERIFY_METHOD.md']) assert.match(readFileSync(new URL(f, root), 'utf8').replace(/\s+/g, ' '), /[Bb]uying and later selling the whole account counts as 2/, f);
+});

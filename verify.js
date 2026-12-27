@@ -358,7 +358,7 @@ export function costSensitivity(r, ppy, turnoverPerYear, bpsList = [0, 5, 10, 20
 
 /**
  * How much trading cost could the return take before it is gone? Works without knowing the turnover: for a few trading
- * speeds (account traded per year) it gives the cost per side, in bps, that would erase the average yearly return.
+ * speeds (bought plus sold per year, ÷ account) it gives the cost per side, in bps, that would erase the average yearly return.
  * With the turnover given, `bps` is the figure for this strategy. null when there is no return to erase.
  */
 export function costRoom(r, ppy, turnoverPerYear = null, speeds = [2, 12, 52, 252]) {

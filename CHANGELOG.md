@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Turnover now says that buys and sells both count
+
+- **Fixed:** trading costs are charged on every buy and every sale, but the turnover box did not say so. Someone who bought and later sold the whole
+  account once a year and entered 1 saw half the real cost. The box, the cost table, the API reference and the method page now say this counts as 2.
+
 ### The advice to wait no longer promises too much
 
 - **Fixed:** the step that says how many more months to wait said that this "is enough" for a lead to be statistically clear. In simulations where the

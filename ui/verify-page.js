@@ -202,7 +202,7 @@ function yearsHtml(years, benchmark) {
 function costRoomHtml(c) {
   const name = { 2: 'Twice a year', 12: 'Once a month', 52: 'Once a week', 252: 'Every day' };
   const bps = (x) => (x >= 1000 ? 'over 1,000 bps' : `${x >= 10 ? Math.round(x) : x.toFixed(1)} bps`);
-  return `<div class="costs room"><h3>How much trading cost it could take</h3><table><thead><tr><th>Whole account traded</th><th class="n">Cost per side that erases the return</th></tr></thead>
+  return `<div class="costs room"><h3>How much trading cost it could take</h3><table><thead><tr><th>Whole account bought or sold</th><th class="n">Cost per side that erases the return</th></tr></thead>
     <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }

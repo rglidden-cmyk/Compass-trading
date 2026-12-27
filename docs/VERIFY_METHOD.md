@@ -166,7 +166,8 @@ no score. The shallow-drawdown check below is separate: it shuffles single perio
 
 ## How much trading cost it could take
 
-Break-even cost per side = average yearly return ÷ turnover per year. With the turnover given, the report adds this figure
+Turnover is everything bought plus everything sold in a year, divided by the account: buying and later selling the whole
+account counts as 2. Break-even cost per side = average yearly return ÷ turnover per year. With the turnover given, the report adds this figure
 to its cost table. Without it, the report shows the figure for four trading speeds (2×, 12×, 52× and 252× the account a
 year). It changes no verdict and no score.
 

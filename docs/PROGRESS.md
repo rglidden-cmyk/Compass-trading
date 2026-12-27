@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (what turnover means)
+
+- Words only: turnover = (bought + sold) / account, charged per side, as the engine and `costSensitivity` always did. A test holds the sum and the wording together.
+
 ## 2026-12-27 (the advice to wait)
 
 - Words only: `moreMonthsNeeded` is unchanged. Of 240 simulated records whose lead kept its size exactly, 60 to 65% were clear after the months named; waiting 20% longer made it 70 to 76%.
