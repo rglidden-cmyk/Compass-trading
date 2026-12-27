@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (03:25 hourly run): the chart from the keyboard
+
+- **How:** finished what the last run left (“capture”), and asked of each part of the report who cannot use it. The daily values in the growth chart needed a pointer; axe cannot find that, because a picture with a label passes.
+- **Why a slider?** It is the standard control for one value along a range: keys, position and spoken value come with it. About a hundred steps cross any record.
+- **Removed:** the capture percentages (one column divided by the other), and the phone layout that existed to fit them. `verify.js` still returns them.
+- **Comparable products:** from general knowledge, not looked up this hour: some charting libraries offer keyboard reading as an accessibility add-on.
+
 ## 2026-12-27 (02:25 hourly run): the report's tables in plain words
 
 - **How:** opened every part of a report on a phone and read it as somebody who does not know statistics. The verdict and reasons were plain; the tables under them were not.

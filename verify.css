@@ -1664,6 +1664,8 @@ body.mx::after { content: ""; position: fixed; inset: 0; z-index: 150; pointer-e
 .growth figcaption b { font-weight: 600; color: var(--text); }
 .growth figcaption span { color: var(--muted); font-size: var(--fs-sm); }
 .growth svg { display: block; width: 100%; height: auto; touch-action: pan-y pinch-zoom; cursor: crosshair; }
+.growth svg:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; border-radius: var(--r1); }
+.conditions table + table { margin-top: var(--s2); }
 .growth .g-grid { stroke: var(--grid, rgba(255,255,255,.06)); }
 .growth .g-one { stroke: var(--line2); stroke-dasharray: 3 3; }
 .growth .g-ax { font: 11px var(--mono); fill: var(--muted); }
@@ -2173,14 +2175,6 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
   .result :is(.cols, .conditions, .challenge) td { height: auto; min-height: 32px; padding-block: 7px; line-height: 1.35; }
   .result .parts td:nth-child(2) { width: 22%; padding-inline: 0; }
   /* Market conditions: the label takes its own line, the two figures sit under it. */
-  .result .conditions table, .result .conditions tbody { display: block; }
-  .result .conditions tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--grid); }
-  .result .conditions tr:last-child { border-bottom: 0; }
-  .result .conditions td { border-bottom: 0; }
-  .result .conditions td:first-child { grid-column: 1 / -1; padding-bottom: 0; color: var(--text); }
-  .result .conditions td.n { text-align: left; padding-top: 3px; }
-  .result .conditions td.n:last-child { text-align: right; }
-  .result .conditions td:empty { display: none; }
   .result .csizes .pill { padding-inline: 6px; }
   :is(.result, .pairs) :is(.challenge, .costs) th { white-space: normal; height: auto; padding-block: 6px; line-height: 1.3; vertical-align: bottom; }
   .result .cols table:not(.parts) td.n { white-space: normal; }

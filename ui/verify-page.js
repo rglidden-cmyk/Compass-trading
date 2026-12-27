@@ -179,10 +179,10 @@ function conditionsHtml(c) {
   }
   if (v?.calm.sharpe != null && v.turbulent.sharpe != null && v.calm.sharpe > 0.5 && v.turbulent.sharpe < 0) note += `${note ? ' ' : ''}Its gains came in calm markets and reversed in turbulent ones.`;
   return `<div class="conditions"><h3>Market conditions</h3>
-    <table>${m ? `<tr><td>Months the benchmark rose (${m.up.n})</td><td class="n">${p(m.up.strategy)} <span class="muted">vs ${p(m.up.benchmark)}</span></td><td class="n">capture ${Math.round(m.up.capture * 100)}%</td></tr>
-    <tr><td>Months the benchmark fell (${m.down.n})</td><td class="n">${p(m.down.strategy)} <span class="muted">vs ${p(m.down.benchmark)}</span></td><td class="n">capture ${Math.round(m.down.capture * 100)}%</td></tr>` : ''}
-    ${v ? `<tr><td>Calm periods (${v.source} volatility below median)</td><td class="n">Sharpe ${num(v.calm.sharpe)}</td><td></td></tr>
-    <tr><td>Turbulent periods</td><td class="n">Sharpe ${num(v.turbulent.sharpe)}</td><td></td></tr>` : ''}</table>
+    ${m ? `<table><thead><tr><th>Average month</th><th class="n">Strategy</th><th class="n">Benchmark</th></tr></thead>
+    <tbody>${[['rose', m.up], ['fell', m.down]].map(([w, x]) => `<tr><td>When the benchmark ${w} <span class="muted">(${x.n})</span></td><td class="n">${p(x.strategy)}</td><td class="n">${p(x.benchmark)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${v ? `<table><thead><tr><th>Return for the risk taken</th><th class="n">Sharpe</th></tr></thead>
+    <tbody>${[['calmer', v.calm], ['wilder', v.turbulent]].map(([w, x]) => `<tr><td>${v.source === 'benchmark' ? 'Benchmark' : 'Strategy'} ${w} than usual</td><td class="n">${num(x.sharpe)}</td></tr>`).join('')}</tbody></table>` : ''}
     ${note ? `<p class="muted small-note">${note}</p>` : ''}${!m ? '<p class="muted small-note">Add a benchmark column to see up- and down-market months.</p>' : ''}</div>`;
 }
 /** Each calendar year against the benchmark, as columns: what "Consistency across years" in the score is made of. */
@@ -415,7 +415,7 @@ function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
     <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? (declared ? ' Shaded: after tuning stopped.' : ' Shaded: the last 30%, treated as unseen because no date was given.') : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`}</span></figcaption>
-    <svg viewBox="0 0 ${W} ${H + HD}" data-anim role="img" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; treated as unseen from ${esc(longDay(holdout))}` : ''}.">
+    <svg viewBox="0 0 ${W} ${H + HD}" data-anim tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${n - 1}" aria-valuetext="${esc(longDay(String(d[n - 1]).slice(0, 10)))}: strategy ${fx(g.at(-1))}" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; treated as unseen from ${esc(longDay(holdout))}` : ''}.">
       ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">${ONE ? 'Unseen' : 'Holdout'}</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
@@ -442,16 +442,31 @@ function wireGrowth(host, dates, r, b) {
   let peak = 1; const dd = g.map((v) => { peak = Math.max(peak, v); return v / peak - 1; });
   const path = fig.querySelector('.g-line'); const vb = svg.viewBox.baseVal;
   const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
+  let now = n - 1;
   const show = (clientX) => {
     const rc = svg.getBoundingClientRect(), px = ((clientX - rc.left) / rc.width) * vb.width;
-    const i = Math.max(0, Math.min(n - 1, Math.round(((px - GL) / (vb.width - GL - GR)) * (n - 1))));
+    at(Math.round(((px - GL) / (vb.width - GL - GR)) * (n - 1)));
+  };
+  const at = (to) => {
+    const i = now = Math.max(0, Math.min(n - 1, to));
     const xx = GL + (i / (n - 1)) * (vb.width - GL - GR);
     x.setAttribute('x1', xx); x.setAttribute('x2', xx); x.setAttribute('visibility', 'visible');
     // put the dot on the line, at the point the path itself drew
     const seg = path.getAttribute('d').split(/[ML]/).filter(Boolean)[i]; if (seg) { const [cx, cy] = seg.trim().split(' '); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('visibility', 'visible'); }
     read.innerHTML = `<b>${esc(longDay(String(d[i]).slice(0, 10)))}</b><span>Strategy <b>${pct1(g[i] - 1)}</b></span>${gb ? `<span>Benchmark <b>${pct1(gb[i] - 1)}</b></span>` : ''}<span>Below peak <b>${pct1(dd[i])}</b></span>`;
+    svg.setAttribute('aria-valuenow', i); svg.setAttribute('aria-valuetext', `${longDay(String(d[i]).slice(0, 10))}: strategy ${pct1(g[i] - 1)}${gb ? `, benchmark ${pct1(gb[i] - 1)}` : ''}, below peak ${pct1(dd[i])}`);
   };
-  scrub(svg, show, () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = `<span>${growthHint()}</span>`; });
+  const clear = () => { x.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.innerHTML = `<span>${growthHint()}</span>`; };
+  scrub(svg, show, clear);
+  // The same reading from the keyboard: arrows cross the chart in about a hundred steps, Page keys in ten, Home and End go to the ends.
+  let keyed = false; const one = Math.max(1, Math.round(n / 100)), ten = Math.max(1, Math.round(n / 10));
+  svg.addEventListener('focus', () => { if (svg.matches(':focus-visible')) { keyed = true; at(now); } });
+  svg.addEventListener('blur', () => { if (keyed) clear(); keyed = false; });
+  svg.addEventListener('keydown', (e) => {
+    const to = { ArrowLeft: now - one, ArrowDown: now - one, ArrowRight: now + one, ArrowUp: now + one, PageDown: now - ten, PageUp: now + ten, Home: 0, End: n - 1 }[e.key];
+    if (to == null || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); keyed = true; at(to);
+  });
 }
 /** Puts the growth chart under the verdict, and draws it again when the report's width changes (a turned phone). */
 let growthResize = null;

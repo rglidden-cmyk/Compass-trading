@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### The chart from the keyboard, and a clearer market table
+
+- The growth chart can be read with the arrow, Page, Home and End keys, and a screen reader hears each day's figures. Before, only a pointer or a finger could reach them.
+- The market table has column headings, and no longer uses the word “capture”. The sentence under it still says when the record only follows the market.
+
 ### The report's tables in plain words
 
 - “Sharpe before → after holdout”, “Not overfit (1 − PBO)”, “Hansen SPA p” and the rest now say what they measure. The expert's name for a figure follows in small type.

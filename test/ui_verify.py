@@ -47,6 +47,14 @@ with sync_playwright() as p:
     assert len(plain) > 20 and not [t for t in plain if not t or any(w in t for w in ("holdout", "Out-of-sample", "Deflated", "PBO", "SPA", "Reality Check", "Data-flag"))], plain
     assert any(t.startswith("Return a year after tuning stopped") for t in plain), f"says which stretch the return covers: {plain}"
     assert "1 bps is 0.01% of each trade" in page.text_content("#result1")
+    market = page.evaluate("[...document.querySelectorAll('#result1 .conditions tr')].map((r) => [...r.cells].map((c) => c.textContent.trim()))")
+    assert market[0] == ["Average month", "Strategy", "Benchmark"] and len(market) == 6 and all(len(r) in (2, 3) and all(r) for r in market) and "capture" not in page.text_content("#result1 .conditions").replace("captured", ""), market
+    # The chart is read from the keyboard as with a pointer, and says the same to a screen reader.
+    chart = page.locator("#result1 .growth svg"); chart.focus(); page.keyboard.press("End"); last = page.inner_text("#result1 .g-read"); page.keyboard.press("Home"); first = page.inner_text("#result1 .g-read")
+    assert "+0.0%" in first and "Strategy" in last and first != last, (first, last)
+    page.keyboard.press("ArrowRight"); said = chart.get_attribute("aria-valuetext"); shown = page.inner_text("#result1 .g-read")
+    assert shown != first and said.split(":")[0] in shown and "strategy" in said and "below peak" in said and int(chart.get_attribute("aria-valuenow")) > 0, (said, shown)
+    page.keyboard.press("Tab"); assert "chart" in page.inner_text("#result1 .g-read"), "the reading clears when the chart is left"
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
     # What to do next follows the verdict, and a step about a form field leads to that field.
     page.click(".samples [data-sample=overfit]")
