@@ -12,6 +12,7 @@ import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
 import { mountChecks } from './try-checks.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
+import { bestSize } from '../stats.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
 import { batchCsv, markdown, shareText } from './summary.js';
@@ -213,12 +214,7 @@ function challengeHtml(c, sizes) {
     <p class="muted small-note">Rules: reach +${p(R.target)} within ${R.days} trading days, never lose ${p(R.maxDaily)} in a day or fall ${p(R.maxLoss)} below ${R.drawdown === 'trailing' ? 'the highest balance (trailing, locking at the start)' : 'the start'}${R.consistency ? `, and no day may make more than ${p(R.consistency)} of the profit` : ''}. ${c.samples.toLocaleString()} replays of the strategy's own returns, keeping streaks together. Change the rules above the report.</p>
     <div class="cbar" role="img" aria-label="Pass ${p(c.pass)}, breach ${p(c.breach)}, out of time ${p(c.timeout)}">${seg('pass', c.pass, 'Pass')}${seg('breach', c.breach, 'Breach')}${seg('cons', c.inconsistent, 'Failed consistency')}${seg('time', c.timeout, 'Out of time')}</div>
     <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${p(c.timeout)}</strong></span></div>
-    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '"Best balance" has the highest pass odds with breaches under 15%. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
-}
-function bestSize(sizes) {
-  if (!sizes.some((z) => z.pass >= 0.005)) return null; // none passes: there is no best
-  const ok = sizes.filter((z) => z.breach < 0.15);
-  return (ok.length ? ok : sizes).reduce((a, b) => (b.pass > a.pass ? b : a));
+    ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '"Best balance" has the highest pass odds with breaches under 15%, and more passes than breaches. Larger size always raises breach risk; under trailing or consistency rules it can lower pass odds too.' : sizes.some((z) => z.pass >= 0.005) ? 'No size here keeps breaches under 15% and also passes more often than it breaches, so none is marked as best.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
 }
 function gauge(score, tone) {
   const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;

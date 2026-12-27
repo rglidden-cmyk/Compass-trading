@@ -556,3 +556,11 @@ test('under a year after tuning stopped, the reason and the next step ask for th
     assert.deepEqual(steps.map((x) => x.text), [`Leave the rules as they are for about ${left} more month${left === 1 ? '' : 's'}. A verdict needs a full year of results after tuning stopped.`], `${rows} rows`);
   }
 });
+
+test('no position size is called best when it breaches 15% of the time, or more often than it passes', async () => {
+  const { bestSize } = await import('../stats.js'), z = (...rows) => rows.map(([size, pass, breach]) => ({ size, pass, breach }));
+  assert.equal(bestSize(z([0.5, 0.42, 0.55], [1, 0.41, 0.6], [2, 0.45, 0.55])), null, 'a coin flip at double size');
+  assert.equal(bestSize(z([0.5, 0, 0], [1, 0.02, 0.13], [2, 0.17, 0.52])), null, 'a losing strategy');
+  assert.equal(bestSize(z([1, 0, 0], [2, 0.001, 0])), null, 'nothing passes');
+  assert.equal(bestSize(z([0.5, 0.01, 0], [1, 0.23, 0.04], [1.5, 0.43, 0.16])).size, 1);
+});

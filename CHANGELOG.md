@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### "Best balance" is no longer given to a size that fails
+
+- **Fixed:** in the prop-firm challenge, when every position size breached too often, the one with the most passes was still marked "best balance": double
+  size with a 55% chance to breach, in one case. The mark now needs breaches under 15% and more passes than breaches, and the page says when no size earns it.
+
 ### Tracking no longer plays down a collapse
 
 - **Fixed:** whenever live results fell below the likely range, the page said "about 1 sound strategy in 20 is this low by bad luck", even at -30%

@@ -107,6 +107,12 @@ export function minTrackRecord(r, srStar = 0, conf = 0.95) {
   return 1 + Math.max(1e-12, 1 - skew * sr + ((kurt - 1) / 4) * sr * sr) * (normInv(conf) / (sr - srStar)) ** 2;
 }
 
+/** The position size worth pointing at: most passes with breaches under 15% and more passes than breaches. null when none is. */
+export function bestSize(sizes) {
+  const ok = sizes.filter((z) => z.pass >= 0.005 && z.breach < 0.15 && z.pass > z.breach);
+  return ok.length ? ok.reduce((a, b) => (b.pass > a.pass ? b : a)) : null;
+}
+
 /**
  * Prop-firm challenge simulator. Replays the strategy's own daily returns (stationary block bootstrap, so streaks
  * and volatility clusters are kept) through a challenge: reach `target` total profit within `days` trading days,
