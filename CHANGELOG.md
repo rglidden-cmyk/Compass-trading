@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Hourly results
+
+- A file with several results a day is now read: returns are compounded and a balance is taken at the day's end, and the report says so. It was refused before, because its dates repeat. A date that repeats with no time to tell the rows apart is still refused.
+- Fixed: a column of log returns was read as plain returns, which made gains look smaller and losses larger than they were.
+
 ### Tables straight from Python
 
 - JSON is now read in every layout pandas saves, and as lists of dates and values from charting tools. Before, Compass read JSON only from QuantConnect, or as the simplest lists.

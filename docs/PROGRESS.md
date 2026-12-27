@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (00:25 hourly run): several results a day
+
+- **How:** took the two failures that last hour's comparison left, hourly files and log returns, and tried 16 ways of writing them against a known answer.
+- **Why by day?** The checks count days. 24 hourly rows would pass for 24 days of evidence, and results within a day are seldom independent.
+- **Kept strict:** only times tell the rows of a day apart. Without them, or with several symbols in one table, the repeated date is still refused. A gap inside a day leaves that day without a figure, and it is counted.
+- **Left:** quarters; the day ends at midnight in the file's own clock, also for futures sessions that run past it; the API and the Python client take one row a day.
+- **Comparable products:** from general knowledge, not looked up this hour: QuantConnect reports its daily performance from the balance at the end of each day.
+
 ## 2026-12-26 (23:25 hourly run): tables straight from Python
 
 - **How:** saved one record with a known total in 38 layouts and compared what Compass read. Most were right; JSON, printed tables and joined files were refused, with a message about QuantConnect.

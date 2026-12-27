@@ -446,6 +446,9 @@ with sync_playwright() as p:
     q.wait_for_function("() => /frame · 28 Jan 2015/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "did worse than the benchmark" in q.text_content("#result1")
     q.set_input_files("#file1", [{"name": "print.txt", "mimeType": "text/plain", "buffer": ("Date\n" + "\n".join(f"{d}   {val(i):.6f}" for i, d in enumerate(days)) + "\nName: returns, Length: 900, dtype: float64").encode()}])
     q.wait_for_function("() => /Some rows or columns are missing/.test(document.querySelector('#result1')?.textContent)"); assert "to_csv('returns.csv')" in q.inner_text("#result1") and q.evaluate(SIDE)
+    # Hourly results are put together by day, and the report says so.
+    q.set_input_files("#file1", [{"name": "hourly.csv", "mimeType": "text/csv", "buffer": ("time,return\n" + "\n".join(f"{datetime.date(2021, 1, 1) + datetime.timedelta(i)} {h}:00,{((i * 37 + h) % 41 - 19) / 3000}" for i in range(80) for h in (10, 12, 14))).encode()}])
+    q.wait_for_function("() => /hourly · 1 Jan 2021 to 21 Mar 2021/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "240 rows became 80 days" in q.text_content("#result1") and q.evaluate(SIDE)
     # Two columns without dates: named, they are compared; unnamed, Compass asks which is which and never mixes them.
     two = [f"{((i * 37) % 41 - 19) / 1000}\t{((i * 53) % 37 - 17) / 1000}" for i in range(90)]
     if not q.is_visible("#pasteText"): q.click("#paste1")

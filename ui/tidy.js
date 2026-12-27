@@ -298,6 +298,7 @@ function meaning(head, body, notes) {
     if (v.length < 20) continue;
     const write = (f) => at.forEach((i, k) => { body[i][j] = tidyNumber(f(v[k])); });
     if (/(^|[ _(])(bps?|basis points?)\)?$/i.test(name)) { write((x) => x / 100); head[j] += ' %'; notes.push(`“${name}” was read as basis points: 100 is 1%.`); continue; }
+    if (/(^|[ _(])(log|ln)[ _-]*(daily[ _]*)?(rets?|returns?)\b/i.test(name) && !CUMULATIVE.test(name)) { const k = columnKind(name, v) === 'percent' ? 100 : 1; write((x) => k * Math.expm1(x / k)); notes.push(`“${name}” was read as log returns and turned into plain ones.`); continue; }
     const steps = v.slice(1).map((x, i) => x - v[i]), all = variance(v), moves = variance(steps), kind = columnKind(name, v), mid = [...v].sort((a, b) => a - b)[v.length >> 1];
     if (kind === 'equity' && Math.abs(mid - 1) < 0.05 && moves > all && (v.length >= 60 || /ret|growth|factor/i.test(name))) { write((x) => x - 1); notes.push(`“${name}” was read as growth for each period: 1.004 is a gain of 0.4%.`); continue; }
     const percent = kind === 'percent', named = CUMULATIVE.test(name), scale = percent ? 100 : 1, typical = steps.map((x) => Math.abs(x) / scale).sort((a, b) => a - b)[steps.length >> 1];
@@ -311,6 +312,40 @@ function meaning(head, body, notes) {
   }
 }
 
+const TIME_COLUMN = /^<?(time|hour|uhrzeit|hora)>?$/i;
+/** The time of day in a cell, in milliseconds, or null. */
+function clock(c) {
+  if (unixDay(c)) return Number(c) * (/^\d{10}(\D|$)/.test(c) ? 1000 : 1) % 864e5;
+  const m = c.match(/(?:^|[\sT,])(\d{1,2}):(\d\d)(?::(\d\d(?:\.\d+)?))?\s*(?:([ap])\.?m)?/i); if (!m) return null;
+  return ((m[4] ? (+m[1] % 12) + (/p/i.test(m[4]) ? 12 : 0) : +m[1]) * 3600 + +m[2] * 60 + +(m[3] || 0)) * 1000;
+}
+/**
+ * Hourly results, or any others with several times in a day, as one row a day: returns are compounded and a balance is the
+ * day's last. The checks count days, and 24 rows a day would pass for 24 days. Only times tell the rows of a day apart, so
+ * without them, or with the same time twice, a repeated date stays the problem it was.
+ */
+function perDay(head, body, notes) {
+  const same = { head, body }, keys = new Set(body.map((r) => `${r[0]} ${r.at}`));
+  if (new Set(body.map((r) => r[0])).size === body.length || keys.size < body.length || !body.every((r) => /^\d{4}-\d\d-\d\d$/.test(r[0]))) return same;
+  const time = head.findIndex((h, j) => j && TIME_COLUMN.test(h)), rows = [...body].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a.at - b.at)), number = (c) => (c === '' || c == null ? NaN : Number(c));
+  const ways = head.map((h, j) => {
+    if (!j || j === time) return null;
+    const cells = rows.map((r) => r[j] ?? ''); if (cells.every((c) => c === cells[0]) && Number.isNaN(number(cells[0]))) return 'text';
+    return cells.every((c) => c === '' || Number.isFinite(Number(c))) ? columnKind(h, cells.map(number)) : 'mixed';
+  });
+  if (ways.includes('mixed')) return same;
+  const days = new Map(); for (const r of rows) days.has(r[0]) ? days.get(r[0]).push(r) : days.set(r[0], [r]);
+  const one = (list, j) => {
+    const v = list.map((r) => r[j] ?? ''), scale = ways[j] === 'percent' ? 100 : 1; if (ways[j] === 'text') return v[0];
+    if (ways[j] === 'equity') return v.findLast((x) => x !== '') ?? '';
+    // A gap inside a day can hide a loss, so the day is left without a figure, and counted.
+    return v.includes('') ? '' : String(Number(((v.reduce((a, x) => a * (1 + Number(x) / scale), 1) - 1) * scale).toPrecision(12)));
+  };
+  const keep = (r) => r.filter((_, j) => j !== time), out = [...days].map(([d, list]) => keep([d, ...head.slice(1).map((_, k) => one(list, k + 1))]));
+  notes.push(`There are several results a day, so ${rows.length.toLocaleString('en-US')} rows became ${out.length.toLocaleString('en-US')} days, each with ${ways.includes('equity') ? (ways.some((w) => w === 'returns' || w === 'percent') ? 'its returns compounded and its last balance' : 'its last balance') : 'its returns compounded'}.`);
+  return { head: keep(head), body: out };
+}
+
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
@@ -319,7 +354,8 @@ function clean(head, rows, percent, notes) {
   else if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
   else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
   else if (dates.some((x, i) => x && !/^\d/.test(rows[i][0]))) notes.push('Dates written with month names were read.');
-  const body = rows.map((r, i) => [dates[i] || r[0], ...r.slice(1)]);
+  const time = head.findIndex((h, j) => j && TIME_COLUMN.test(h)), times = rows.map((r) => clock(time > 0 ? r[time] ?? '' : r[0]) ?? 0);
+  const body = rows.map((r, i) => Object.assign([dates[i] || r[0], ...r.slice(1)], { at: times[i] }));
   for (let j = 1; j < head.length; j++) {
     const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber) continue;
     const named = /%|pct|percent/i.test(head[j]);
@@ -335,6 +371,7 @@ function clean(head, rows, percent, notes) {
 }
 /** One strategy's rows as CSV, oldest first. */
 function toCsv(head, body, notes) {
+  ({ head, body } = perDay(head, body, notes));
   const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : null);
   if (body.length > 1 && body.every((r, i) => day(r) && (!i || day(r) < day(body[i - 1])))) { body.reverse(); notes.push('The newest row came first, so the order was turned around.'); }
   return [head, ...body].map((r) => r.map((c) => c.replace(/[,\n]/g, ' ')).join(',')).join('\n');
@@ -441,7 +478,7 @@ export function tidyColumns(raw) {
   if (own.length < 2) return null;
   // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.
   const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
-  const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));
+  const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => Object.assign([r[0], cell(r, j), ...shared.map((k) => cell(r, k))], { at: r.at })), notes) }));
   const names = items.map((x) => x.id);
   return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set([...read, ...notes])] };
 }

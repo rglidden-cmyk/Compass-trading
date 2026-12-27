@@ -37,3 +37,20 @@ test('a table printed by Python is read, and a shortened one is refused', () => 
 test('files joined end to end repeat their names, which are no results', () => {
   const line = (d, i) => `${d},${r[i]}`; same(read(`date,return\n${D.slice(0, 40).map(line).join('\n')}\ndate,return\n${D.slice(40).map((d, i) => line(d, i + 40)).join('\n')}`));
 });
+
+test('several results a day become one a day: returns compounded, balances at the close', () => {
+  const H = ['09:30', '12:00', '15:30'], x = (i, k) => (((i * 3 + k) * 37) % 41 - 19) / 3000, day = D.map((_, i) => H.reduce((a, _, k) => a * (1 + x(i, k)), 1) - 1); let e = 1e4;
+  const eq = D.map((_, i) => H.map((_, k) => (e *= 1 + x(i, k)))), all = (head, f) => `${head}\n${D.flatMap((d, i) => H.map((t, k) => f(d, t, i, k))).join('\n')}`, near = (got, want, why) => { assert.equal(got.length, want.length, why); got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 1e-8, `${why} ${i}`)); };
+  const rets = { stamp: all('time,return', (d, t, i, k) => `${d} ${t}:00,${x(i, k)}`), percent: all('time,return %', (d, t, i, k) => `${d} ${t},${x(i, k) * 100}`), unix: all('time,return', (d, t, i, k) => `${Date.parse(`${d}T${t}Z`) / 1000},${x(i, k)}`), ampm: all('time,return', (d, t, i, k) => `${d.slice(5, 7)}/${d.slice(8)}/${d.slice(0, 4)} ${+t.slice(0, 2) % 12 || 12}${t.slice(2)} ${+t.slice(0, 2) < 12 ? 'AM' : 'PM'},${x(i, k)}`) };
+  for (const [k, t] of Object.entries(rets)) near(read(t).strategy.r, day, k);
+  const [h, ...rows] = rets.stamp.split('\n'); near(read([h, ...rows.reverse()].join('\n')).strategy.r, day, 'newest first');
+  for (const t of [all('time,equity', (d, t, i, k) => `${d}T${t}:00Z,${eq[i][k]}`), all('Date,Time,Equity', (d, t, i, k) => `${d},${t},${eq[i][k]}`)]) near(read(t).strategy.r, day.slice(1), 'balance');
+  assert.match(tidyFile(rets.stamp).notes.join(' '), /240 rows became 80 days, each with its returns compounded/);
+  assert.equal(read(all('time,return', (d, t, i, k) => `${d} ${t},${i === 40 && k === 1 ? '' : x(i, k)}`)).blanks, 1, 'a gap inside a day is counted');
+  // Nothing says how these rows belong together, so the repeated dates are left for the checker to refuse.
+  for (const t of [all('date,return', (d, t, i, k) => `${d},${x(i, k)}`), all('time,return', (d, t, i, k) => `${d} 10:00,${x(i, k)}`), all('time,symbol,return', (d, t, i, k) => `${d} ${t},${'ABC'[k]},${x(i, k)}`)]) assert.equal(read(t).dates.length, 3 * N);
+});
+
+test('log returns are turned into plain ones', () => {
+  for (const [name, k] of [['log_return', 1], ['Log return (%)', 100]]) { const p = read(`date,${name}\n${D.map((d, i) => `${d},${k * Math.log(1 + r[i])}`).join('\n')}`); p.strategy.r.forEach((x, i) => assert.ok(Math.abs(x - r[i]) < 1e-9, name)); }
+});
