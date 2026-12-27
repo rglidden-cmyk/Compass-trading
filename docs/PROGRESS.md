@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (09:25 hourly run): one rule for price files
+
+- **How:** took up what the 07:25 and 08:25 runs left open.
+- **Why did only the website know?** The rule sat in the part that tidies files for the page, and the API does not use that part. It now sits in the shared checker, and the page asks it there.
+- **Still open:** the API and the Python client do not read broker layouts, undated lists or several results a day; the page does.
+- **Comparable products:** from general knowledge, not looked up this hour: services with an app and an API are expected to give the same answer in both.
+
 ## 2026-12-27 (nightly run): cards that say what they do
 
 - **How:** measured the page at four sizes with no errors, sideways scrolling or layout shift, then looked at it for empty spots and strays.

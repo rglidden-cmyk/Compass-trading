@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, notResults, readAmount, sameBets } from '../validate.js';
+import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, notResults, priceFile, readAmount, sameBets } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -199,11 +199,7 @@ function tradovate(rows) {
   return { csv: asTrades(closed), notes, account: null };
 }
 // ---------- a table that is right, but not laid out the way the checker reads it ----------
-const COUNT = /^(|#|no\.?|row|index|unnamed: 0|level_0)$/i, PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$/i;
-// Indicators drawn from a price, and what a rule held or decided. Neither is a result.
-const STUDY = /^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$/;
-const HELD = /^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$/;
-const SIGNALS = { what: 'This file has prices and signals, but not what the strategy made.', how: 'Add a column with its daily returns or its balance, then check it again. Judged as it is, only the price would be checked.' };
+const COUNT = /^(|#|no\.?|row|index|unnamed: 0|level_0)$/i;
 const TOTAL = /^(|(grand |sub ?)?totals?|sum|average|mean|net)\b/i, quoteCell = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
 // Names brokers use for a closed trade's profit and the day it closed. In money only: a percent is not an amount.
 const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i, /^(profit|pnl|p\s*[&/]\s*l) (day|daily)$/i, /^closed p\s*[&/]?\s*l$/i, /^(total |realized )?gain\s*\/\s*loss( amount)?(\s*\(?(\$|usd)\)?)?$/i];
@@ -254,13 +250,8 @@ function straighten(text) {
     keep([k, ...names, ...use]); notes.push(`The dates were read from “${head[0]}”.`);
   }
   const rest = head.slice(1);
-  const plain = (h) => h.toLowerCase().replace(/[()_\s-]+/g, ' ').trim(), whole = (h) => { const v = rows.map((r) => r[head.indexOf(h)] ?? '').filter((c) => c !== ''); return v.every((c) => /^(-?[01](\.0+)?|true|false)$/i.test(c)); };
-  const price = (h) => PRICES.test(plain(h)), study = (h) => STUDY.test(plain(h)), signal = (h) => !study(h) && (HELD.test(plain(h)) || whole(h)), bench = rest.filter((h) => !price(h) && columnRole(h) === 'benchmark').slice(0, 1);
-  if (rest.length > 1 && rest.some((h) => /^((adj(usted)?\.? )?close|price)$/.test(plain(h))) && rest.every((h) => price(h) || study(h) || signal(h) || bench.includes(h)) && rest.length > 1 + bench.length) {
-    if (rest.some((h) => !price(h) && !bench.includes(h) && signal(h))) return { error: SIGNALS };
-    const adj = head.findIndex((h) => /^adj/i.test(h)), j = adj > 0 ? adj : head.findIndex((h) => /^(close|price)$/.test(plain(h)));
-    keep([0, j, ...bench.map((h) => head.indexOf(h))]); notes.push(`This is a file of prices${rest.some(study) ? ' and indicators' : ''}, so the check is of buying and holding, from “${head[1]}”.`);
-  }
+  const bars = priceFile(rest, rest.map((_, j) => rows.map((r) => r[j + 1] ?? ''))); if (bars?.error) return bars;
+  if (bars) { keep([0, ...bars.use.map((j) => j + 1)]); notes.push(`This is a file of prices${bars.studies ? ' and indicators' : ''}, so the check is of buying and holding, from “${head[1]}”.`); }
   return done();
 }
 const platformTrades = (rows) => tradingView(rows) || deals(rows) || ibkr(rows) || tradovate(rows);

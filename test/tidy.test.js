@@ -321,6 +321,13 @@ test('prices with signals are not judged as the strategy, and indicators beside 
     const t = tidyFile(file(c)), p = parseReturnsCsv(t.csv); assert.deepEqual([p.strategy.name, p.variants.length, p.strategy.kind], [Object.keys(c)[0], 0, 'equity'], Object.keys(c).join()); assert.match(t.notes.join(' '), /prices and indicators, so the check is of buying and holding/);
   }
   const b = parseReturnsCsv(tidyFile(file({ Close: px, SMA_50: px, SPY: (i) => 400 + i })).csv); assert.deepEqual([b.strategy.name, b.benchmark.name], ['Close', 'SPY']);
+  // The API, the command line and the Python client read the file as it stands, and must not grade it either.
+  const { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process'), sig = file({ Close: px, SMA_50: px, 'Buy Signal': flag, long: (i) => (flag(i) ? 'True' : 'False') }), bars = file({ Open: px, Close: px, RSI: (i) => 50 + flag(i) * 3.5, SPY: (i) => 400 + i, blank: () => '' });
+  const no = verify({ csv: sig }); assert.equal(no.ok, false); assert.match(JSON.stringify(no), /not what the strategy made/);
+  const direct = parseReturnsCsv(bars); assert.deepEqual([direct.strategy.name, direct.benchmark.name, direct.variants.length], ['Close', 'SPY', 0]);
+  const py = spawnSync('python3', ['-c', 'import io,json,sys\nfrom compass_verify.__main__ import read\na,b=json.load(sys.stdin)\ns,r,k,v,_=read(io.StringIO(b)); out=[s, None if k is None else k.name, v is None, len(r)]\ntry: read(io.StringIO(a)); out.append("read")\nexcept ValueError as e: out.append(str(e))\nprint(json.dumps(out))'], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8', input: JSON.stringify([sig, bars]) });
+  if (py.status === 0) { const out = JSON.parse(py.stdout); assert.deepEqual(out.slice(0, 4), ['Close', 'SPY', true, direct.strategy.r.length]); assert.match(out[4], /not what the strategy made/); } // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
   // With a result of any kind in the file, that is what is judged.
   for (const [c, want] of [[{ close: px, signal: flag, balance: (i) => 1000 * px(i) }, 'balance'], [{ close: px, signal: flag, returns: (i) => (flag(i) - 0.4) / 100 }, 'returns'], [{ close: px, 'Fund A': px }, 'Fund A']]) assert.equal(parseReturnsCsv(tidyFile(file(c)).csv).strategy.name, want);
 });

@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### The API and the Python client no longer grade a price as a strategy
+
+- **Fixed:** the website already refused a file with prices and signals but no returns. The API, the command line and the Python client still graded it. All four now follow one rule and say what is missing. **Check earlier results from such files again.**
+- Prices beside indicators, or daily bars with open, high and low, are checked there as buying and holding too.
+
 ### Cards that say what they do
 
 - **Changed:** the four example strategies had a blank space under their names. Each now says "Check it" there, until its answer takes the place.

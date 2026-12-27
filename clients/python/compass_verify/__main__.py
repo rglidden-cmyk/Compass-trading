@@ -78,6 +78,26 @@ def not_results(df, cols):
     return found if len(found) < len(own) else []
 
 
+_PRICES = re.compile(r"^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$")
+_STUDY = re.compile(r"^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$")
+_HELD = re.compile(r"^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$")
+
+
+def price_file(df):
+    """The price and a benchmark in a table of prices with no result, or None (priceFile in validate.js). Signals raise."""
+    cols = [c for c in df.columns if df[c].notna().any()]
+    plain = {c: re.sub(r"[()_\s-]+", " ", str(c).lower()).strip() for c in cols}
+    price, study = (lambda c: bool(_PRICES.match(plain[c]))), (lambda c: bool(_STUDY.match(plain[c])))
+    flag = lambda c: all(re.match(r"^(-?[01](\.0+)?|true|false)$", str(x).strip(), re.I) for x in df[c].dropna().unique())
+    signal = lambda c: not study(c) and (bool(_HELD.match(plain[c])) or flag(c))
+    bench = [c for c in cols if not price(c) and BENCH.match(str(c)) and not FACTOR.match(str(c))][:1]
+    rest = [c for c in cols if c not in bench]
+    at = next((c for c in rest if re.match(r"^adj(usted)?\.? close$", plain[c])), None) or next((c for c in rest if plain[c] in ("close", "price")), None)
+    if at is None or len(rest) < 2 or not all(price(c) or study(c) or signal(c) for c in rest): return None
+    if any(not price(c) and signal(c) for c in rest): raise ValueError("This file has prices and signals, but not what the strategy made. Add a column with its daily returns or its balance, then check it again.")
+    return [at, *bench]
+
+
 def same_bets(a, b):
     """The same returns at another size, within rounding (sameBets in validate.js)."""
     n = min(len(a), len(b)); x, y = a.to_numpy(float)[len(a) - n:], b.to_numpy(float)[len(b) - n:]
@@ -90,7 +110,11 @@ def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
     if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
-    aside = helpers([c for c in df.columns if df[c].notna().any()])
+    bars = price_file(df)
+    if bars:
+        if len(bars) < len(df.columns): print(f"A file of prices: buying and holding “{bars[0]}” is checked.", file=sys.stderr)
+        df = df[bars]
+    aside = [] if bars else helpers([c for c in df.columns if df[c].notna().any()])
     if aside:
         print(f"Not used (working columns, not strategies): {', '.join(map(str, aside))}", file=sys.stderr)
         df = df.drop(columns=aside)

@@ -215,6 +215,25 @@ export function isOrderList(names) {
 export const ORDERS = { what: 'This is a list of orders. It shows what was bought and sold, but not what was made or lost.',
   how: 'Export the closed trades, or the account’s daily value, instead. In QuantConnect that is “Download Results” on the Overview tab, or “Download Trades” on the Trades tab.' };
 
+const PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$/;
+// Indicators drawn from a price, and what a rule held or decided. Neither is a result.
+const STUDY = /^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$/;
+const HELD = /^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$/;
+const SIGNALS = { what: 'This file has prices and signals, but not what the strategy made.', how: 'Add a column with its daily returns or its balance, then check it again. Judged as it is, only the price would be checked.' };
+/**
+ * A table of prices with nothing in it that a strategy made. With signals or positions there is no result to check: { error }.
+ * Otherwise it is buying and holding: { use: places of the price and a benchmark, studies: whether indicators stood beside it }.
+ * Null for any other table. `cells` holds the text of each column.
+ */
+export function priceFile(names, cells) {
+  const all = names.map((n, j) => ({ j, name: String(n), n: String(n).toLowerCase().replace(/[()_\s-]+/g, ' ').trim(), v: cells[j].filter((c) => c !== '') })).filter((c) => c.v.length);
+  const price = (c) => PRICES.test(c.n), study = (c) => STUDY.test(c.n), signal = (c) => !study(c) && (HELD.test(c.n) || c.v.every((x) => /^(-?[01](\.0+)?|true|false)$/i.test(x)));
+  const bench = all.filter((c) => !price(c) && columnRole(c.name) === 'benchmark').slice(0, 1), rest = all.filter((c) => !bench.includes(c));
+  const at = rest.find((c) => /^adj(usted)?\.? close$/.test(c.n)) ?? rest.find((c) => /^(close|price)$/.test(c.n));
+  if (!at || rest.length < 2 || !rest.every((c) => price(c) || study(c) || signal(c))) return null;
+  return rest.some((c) => !price(c) && signal(c)) ? { error: SIGNALS } : { use: [at, ...bench].map((c) => c.j), studies: rest.some(study) };
+}
+
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
@@ -234,8 +253,9 @@ export function parseReturnsCsv(text, opt = {}) {
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
   // (a comma at the end of each line) is not a version tried.
   const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim();
+  const bars = priceFile(header.slice(1), header.slice(1).map((_, j) => rows.map((r) => cell(r, j)))); if (bars?.error) throw new Error(`${bars.error.what} ${bars.error.how}`);
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
-    .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled);
+    .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {
     // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:
@@ -247,7 +267,7 @@ export function parseReturnsCsv(text, opt = {}) {
     }
     throw new Error('No numeric column found after the date column.');
   }
-  const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
+  const aside = helperColumns(numeric.map((c) => c.name)), ignored = bars ? header.slice(1).filter((n, j) => n && !bars.use.includes(j)) : numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
   const not = notResults(numeric); ignored.push(...numeric.filter((_, i) => not.has(i)).map((c) => c.name));
   for (let i = numeric.length - 1; i >= 0; i--) if (not.has(i)) numeric.splice(i, 1);
