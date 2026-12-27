@@ -15,7 +15,7 @@ const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\
 /** What a column holds, going by its name: 'benchmark', 'factor' or 'strategy'. */
 export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.test(name) ? 'benchmark' : 'strategy');
 /** Working columns a backtester writes beside its returns. Whole names only: "Position" is one, "Position trading" is a strategy. */
-const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl)|(excess|active|relative|abnormal)( (returns?|rets?))?|(risk ?free|t ?bills?)( (rate|returns?|rets?))?)$/;
+const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|(max(imum)? )?draw ?downs?( (pct|percent(age)?|duration|days))?|dd|(algorithm|benchmark) period returns?|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl)|(excess|active|relative|abnormal)( (returns?|rets?))?|(risk ?free|t ?bills?)( (rate|returns?|rets?))?)$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
 const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
 // Also only beside returns: alone or among others like them, these can be the names of strategies.
@@ -23,17 +23,22 @@ const BESIDE_RE = /^(alpha|beta|(rolling |realized )?(volatility|vol|sharpe)|((t
 // The same result before costs, or one half of it. Judged as versions, they would make one strategy look like the best of several.
 const GROSS_RE = /^gross\b|\bgross$|\bbefore (costs?|fees?)$/, NET_RE = /^net\b|\bnet$|\bafter (costs?|fees?)$/;
 const LEG_RE = /^(long|short)( (only|leg|side|book))?( (returns?|rets?|pnl|profit))?$/, WHOLE_RE = /^(total|net|combined|overall|portfolio|long short)( (returns?|rets?|pnl|profit))?$/;
+/** "DrawdownPct" as "Drawdown Pct". Short runs of capitals ("PnL") stay whole. */
+const apart = (n) => String(n).replace(/([a-z]{2,})(?=[A-Z][a-z]{2,})/g, '$1 ');
+// An account's value at the start of a day is yesterday's at the end: only the second is the result of that day.
+const START_RE = /^(start(ing)?|open(ing)?|begin(ning)?|initial) (equity|balance|nav|value|capital)$/, END_RE = /^(end(ing)?|clos(e|ing)|final) (equity|balance|nav|value|capital)$/;
 /**
  * Which columns only support the others and must not be judged, or counted as versions tried: a price, a position, a drawdown.
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
  */
 export function helperColumns(names) {
-  const plain = names.map((n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
+  const plain = names.map((n) => apart(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
   const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
   const words = names.map((n) => String(n).toLowerCase().replace(/[()%_\s-]+/g, ' ').trim()), gross = words.map((n) => GROSS_RE.test(n) && !BENCH_RE.test(n)), result = (n) => /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n) && !HELPER_RE.test(n) && !BENCH_RE.test(n);
   const net = words.some((n, i) => !gross[i] && !BENCH_RE.test(n) && NET_RE.test(n)) || plain.some((n, i) => !gross[i] && result(n));
   const halves = ['long', 'short'].every((s) => plain.some((n) => n.startsWith(s) && LEG_RE.test(n))), whole = halves && plain.some((n) => WHOLE_RE.test(n) || (result(n) && !LEG_RE.test(n)));
-  const helper = plain.map((n, i) => (whole ? LEG_RE.test(n) || (HELPER_RE.test(n) && !WHOLE_RE.test(n)) : HELPER_RE.test(n)) || (priced && BAR_RE.test(n)) || (returns && (WORTH_RE.test(n) || BESIDE_RE.test(n))) || (net && gross[i]));
+  const ends = plain.some((n) => END_RE.test(n));
+  const helper = plain.map((n, i) => (ends && START_RE.test(n)) || (whole ? LEG_RE.test(n) || (HELPER_RE.test(n) && !WHOLE_RE.test(n)) : HELPER_RE.test(n)) || (priced && BAR_RE.test(n)) || (returns && (WORTH_RE.test(n) || BESIDE_RE.test(n))) || (net && gross[i]));
   const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }
@@ -63,7 +68,7 @@ export function columnKind(name, values) {
   return 'returns';
 }
 
-const RESULT_RE = /(^| )(rets?|returns?)$|^strat(egy)?$/, BOOK_RE = /^(cash|holdings?|invested|margin( used)?|buying power)$/;
+const RESULT_RE = /(^| )(rets?|returns?)$|^strat(egy)?$/, BOOK_RE = /^(cash|holdings?|invested|(stock|positions?|market) value|margin( used)?|buying power)$/, TOTAL_RE = /^(total|net liq(uidation)?|net liquidation value|total( (account|portfolio))? (value|equity|assets)|(account|portfolio) total)$/;
 /**
  * Columns whose figures cannot be results, whatever they are called: a setting that never changes, or, beside a column of
  * returns, an indicator on the scale of a price, a flag of whole numbers, or moves of over 50% at a time. And the parts of an
@@ -73,8 +78,8 @@ export function notResults(cols) {
   const c = cols.map((x) => ({ name: String(x.name).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim(), v: x.raw.filter(Number.isFinite), kind: columnKind(x.name, x.raw), own: columnRole(x.name) === 'strategy' }));
   const typical = (x) => median(x.v.filter(Boolean).map(Math.abs)) / (x.kind === 'percent' ? 100 : 1), still = (x) => x.v.length > 1 && x.v.every((y) => y === x.v[0]);
   const at = c.findIndex((x) => x.own && RESULT_RE.test(x.name) && !HELPER_RE.test(x.name) && !still(x)), small = at >= 0 && c[at].kind !== 'equity' && typical(c[at]) < 0.05;
-  const account = c.some((x) => x.own && x.kind === 'equity' && WORTH_RE.test(x.name));
-  const out = c.flatMap((x, i) => (x.own && i !== at && x.v.length >= 20 && (still(x) || (account && x.kind === 'equity' && BOOK_RE.test(x.name))
+  const parts = c.filter((x) => x.own && BOOK_RE.test(x.name)).length, account = c.some((x) => x.own && x.kind === 'equity' && (WORTH_RE.test(x.name) || (parts > 0 && TOTAL_RE.test(x.name))));
+  const out = c.flatMap((x, i) => (x.own && i !== at && x.v.length >= 20 && (still(x) || (account && BOOK_RE.test(x.name))
     || (small && (x.kind === 'equity' ? !/(equity|balance|nav|value)$/.test(x.name) : x.kind === 'returns' && (x.v.every(Number.isInteger) || typical(x) > 0.5)))) ? [i] : []));
   return new Set(c.some((x, i) => x.own && !out.includes(i)) ? out : []);
 }

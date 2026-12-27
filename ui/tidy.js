@@ -207,13 +207,18 @@ const GAIN = [/^profit_abs$/i, /^(daily|day) (net )?(profit|pnl|p\s*[&/]\s*l)$/i
 const CLOSED = [/^close_date$/i, /^(closed?|closing|exit|sold)[ _](date|time)\s*(\(.*\))?$/i, /^date (sold|closed)$/i, /^trade time\s*\(.*\)$/i, /^(closed?|exit(ed)?)[ _]?at$/i];
 const STAMP = /^(date[ _]?time|time[ _]?stamp)([ _]?utc)?\s*(\(.*\))?$/i; // the only date in a row of profit: when it was made
 const FILLS = { what: 'This is a list of single fills. Some open a position and hold no profit, so they can’t be counted as trades.', how: 'Export the closed positions instead: one row for each, with its profit and the day it closed.' };
+/** A table drawn with bars, as chat assistants and databases print one: | date | return |. Its rules of dashes are left out. */
+function piped(text) {
+  const rows = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter((l) => /^\|.*\|$/.test(l)); if (rows.length < 3 || !/^\s*[|+]/.test(text)) return text;
+  return rows.filter((l) => !/^[|\s:+-]+$/.test(l)).map((l) => l.slice(1, -1).split('|').map((c) => quoteCell(c.trim())).join(',')).join('\n');
+}
 /**
  * Finds the table in a file and puts its dates first: lines above the names, totals below, a column of row numbers, dates in a
  * later column, a broker's own column names, a file of prices. Gives { text, notes }, or { error }. A file that already reads
  * well comes back exactly as it was.
  */
 function straighten(raw) {
-  const text = String(raw ?? '').replace(/^(\uFEFF?\s*)#(?=\s*[,;\t])/, '$1No.'); // a column of row numbers called "#", not a comment
+  const text = piped(String(raw ?? '')).replace(/^(\uFEFF?\s*)#(?=\s*[,;\t])/, '$1No.'); // a column of row numbers called "#", not a comment
   const same = { text, notes: [] }, notes = [];
   if (/^\s*\{/.test(text) || platformTrades(table(text))) return same;
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
@@ -313,8 +318,11 @@ function meaning(head, body, notes) {
     // An interest rate drifts slowly too, but no account makes 5% every single period: only a total gets that large.
     const size = v.reduce((a, x) => a + Math.abs(x), 0) / v.length / scale;
     // Once a total has passed 50% it has the size of a balance. But a total starts near 0, and a balance does not.
+    // Single returns give steps with twice the variance of the values. A name that says "cumulative" is believed well short of that,
+    // or a flat strategy's total would be read as a return of that size every day.
+    const doubt = /^cum/i.test(name) ? 1 : named ? 0.5 : 0.05;
     const balance = kind === 'equity' && !(v[0] < 0.2 && /cum|total|ret/i.test(name));
-    if (balance || !(all > 0) || !(moves < (named ? 0.1 : 0.05) * all) || (!named && v.length < 100) || typical > 0.05 || size < (/^cum/i.test(name) ? 0 : 0.05) || v.some((x) => x / scale <= -1)) continue;
+    if (balance || !(all > 0) || !(moves < doubt * all) || (!named && v.length < 100) || typical > 0.05 || size < (/^cum/i.test(name) ? 0 : 0.05) || v.some((x) => x / scale <= -1)) continue;
     write((x) => 1 + x / scale); if (percent) head[j] = name.replace(/\s*\(?%\)?|[ _]*\b(pct|percent)\b/gi, '') || 'strategy';
     notes.push(`“${name}” was read as a running total${named ? '' : ', because each value builds on the one before'}. Each period’s return was worked out from it.`);
   }

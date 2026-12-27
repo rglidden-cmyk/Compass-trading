@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### The right column is judged
+
+- **Fixed:** a running total of a flat strategy was read as daily returns, even when the column was called "Cumulative Return". In a test, a gain of 5.75% became 4,781%.
+- **Fixed:** in a table of cash, holdings and total, the cash or the holdings were judged as the strategy. The total is now used.
+- **Fixed:** beside "Starting Equity" and "Ending Equity", the first was judged and the second counted as another version. Only the end of the day is used now.
+- **Fixed:** backtesting.py's "DrawdownPct" counted as another version tried, which can lower the score.
+- **Added:** tables drawn with bars (`| date | return |`), as chat assistants and databases print them.
+
 ### More platforms' trades, on the day they closed
 
 - **Added:** closed trades in the layouts of Bybit, Topstep and cTrader are read as they are. Bybit's and Topstep's were refused, and cTrader's was read as a balance dated by when each trade opened.

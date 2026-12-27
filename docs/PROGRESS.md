@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (18:25 hourly run): the right column is judged
+
+- **How:** wrote one made-up strategy with a known total (5.75%) in 26 layouts of balances and returns, and compared what Compass read. 18 were right, two were refused, and six gave a confident wrong answer, which is worse than a refusal.
+- **Why was a running total missed?** Compass already read them, but only when the total swung far more than its steps. A flat strategy's does not, and the column's name was not enough to settle it. A name that says "cumulative" now is.
+- **Why was cash judged?** The rule that sets cash aside needed a column called equity, balance, value or NAV. "Total" is the usual name in tutorials. Holdings of zero on the first day also hid them from the rule.
+- **Known limit:** year, month and day in three columns are still refused.
+- **Comparable products:** from general knowledge, not looked up this hour: import tools for spreadsheets often ask people to match the columns. Compass chooses, so it has to be right, or say that it can't tell.
+
 ## 2026-12-27 (17:25 hourly run): more platforms' trades, on the day they closed
 
 - **How:** wrote 80 made-up trades with a known total in the layouts of thirteen tools, and compared what Compass read. Seven were exact and one, a list of single fills, was rightly refused. The rest were refused, misread, or not a fair test.

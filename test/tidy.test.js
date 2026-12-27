@@ -345,3 +345,23 @@ test('closed trades are read from more platforms, on the day each one closed', (
   const none = tidy(['Deal,Entry time,PnL,Size', ...at.map((t, i) => `${i},${t.o},${t.p},1`)].join('\n')).error; assert.match(none.what, /“PnL” holds the profit.*when the trade closed/); assert.match(none.how, /close time/);
   assert.ok(tidy(['# made by my script', 'date,return', '2025-01-06,0.01', '2025-01-07,0.02'].join('\n')).csv.includes('return'), 'a comment is still a comment');
 });
+
+test('the result is judged, not a part of it, a day behind it or a running total of it', () => {
+  // A flat, made-up strategy: 160 days that end 5.75% up. Each layout must give exactly that.
+  const days = []; for (let t = Date.UTC(2024, 0, 2); days.length < 160; t += 864e5) if (new Date(t).getUTCDay() % 6) days.push(new Date(t).toISOString().slice(0, 10));
+  const r = days.map((_, i) => (i ? Math.round((((i * 37) % 23) - 10.6) * 8) / 10000 : 0)); let e = 1; const eq = r.map((x) => (e *= 1 + x)), total = e - 1, cash = (i) => 1 - (i % 5) * 0.2;
+  const check = (what, head, row) => {
+    const t = tidy([head, ...days.map((d, i) => row(d, i))].flat().join('\n')); assert.ok(!t.error, `${what}: ${t.error?.what}`);
+    const p = parseReturnsCsv(t.csv), got = p.strategy.r.reduce((a, x) => a * (1 + x), 1) - 1;
+    assert.ok(Math.abs(got - total) < 0.001, `${what}: ${p.strategy.name} gave ${got}`); assert.deepEqual(p.variants.map((v) => v.name), [], `${what}: nothing else counts as a version`);
+  };
+  const m = (x) => (x * 1e4).toFixed(2);
+  check('cumulative percent', 'Date,Cumulative Return (%)', (d, i) => `${d},${((eq[i] - 1) * 100).toFixed(4)}`);
+  check('cumulative decimals', 'date,cum_return', (d, i) => `${d},${(eq[i] - 1).toFixed(6)}`);
+  check('account parts', 'Date,Cash,Holdings,Total', (d, i) => `${d},${m(cash(i))},${m(i % 5 ? eq[i] - cash(i) : 0)},${m(eq[i])}`);
+  check('net liquidation', 'Date,Cash,Stock Value,Net Liquidation Value', (d, i) => `${d},${m(cash(i))},${m(eq[i] - cash(i))},${m(eq[i])}`);
+  check('start and end of day', 'Date,Starting Equity,Ending Equity', (d, i) => `${d},${m(i ? eq[i - 1] : 1)},${m(eq[i])}`);
+  check('backtesting.py', ',Equity,DrawdownPct,DrawdownDuration', (d, i) => `${d},${m(eq[i])},${(i % 9) / 1000},`);
+  check('a table drawn with bars', ['| Date | Return |', '|:---|---:|'], (d, i) => `| ${d} | ${(r[i] * 100).toFixed(2)}% |`);
+  check('daily returns are still daily returns', 'date,returns', (d, i) => `${d},${r[i]}`);
+});
