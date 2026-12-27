@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (records the browser won't store)
+
+- `saveTracks()` keeps the records in memory (`unsaved`) when `localStorage` throws, and `loadTracks()` reads them from there. The next save that works clears it.
+- Not built: a prompt on leaving the page while records are unsaved.
+
 ## 2026-12-27 (Python client: dates by day)
 
 - `_by_day()` in `core.py` drops the time and zone from the strategy's, benchmark's and versions' dates before they are joined. A zoned date keeps its own calendar day.

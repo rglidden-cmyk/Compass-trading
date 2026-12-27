@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Tracking says when the browser won't keep a record
+
+- **Fixed:** when the browser refused to store a record (storage blocked or full), the page still said "Now tracking" or "Added 3 new
+  periods", and the change was lost. The record now stays on the page with a warning, so a copy can be saved before leaving.
+
 ### The Python client matches dates by day
 
 - **Fixed:** when the other versions' dates carried a time of day, none of them met the strategy's. Every version was then read as 0% each

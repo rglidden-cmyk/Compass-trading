@@ -337,6 +337,22 @@ with sync_playwright() as p:
     assert f.evaluate("document.documentElement.scrollWidth <= innerWidth")
     fx.close()
 
+    # A browser that won't store records: the record stays on the page, which says so, and a copy of it can be saved.
+    nx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); n = nx.new_page(); n.on("pageerror", lambda e: errors.append(str(e)))
+    n.add_init_script("window.__set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }")
+    n.goto(BASE + "/screen.html", wait_until="networkidle"); wait(n, "window.__verifyReady === true")
+    n.click(".samples [data-sample=honest]"); wait(n, "!!document.querySelector('#result1 [data-act=register]')"); n.click("#result1 [data-act=register]")
+    assert n.locator("#trackList [data-track]").count() == 1 and "not keeping your records" in n.inner_text("#trackList [data-unsaved]")
+    n.clock.set_fixed_time("2099-12-31T12:00:00Z")
+    n.click("#trackList [data-tpaste]"); n.fill("#trackList textarea", "2099-01-05\t0.4%"); n.click("#trackList [data-tread]"); n.click("[data-tadd]")
+    with n.expect_download() as got: n.click("#trackList [data-texport]")
+    copy = json.load(open(got.value.path())); assert [(x["date"], x["r"]) for x in copy["rows"]] == [("2099-01-05", 0.004)], copy["rows"]
+    assert n.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Once it can store again, the next change saves everything and the warning goes.
+    n.evaluate("() => { Storage.prototype.setItem = window.__set; }"); n.click("#trackList [data-tdelete]"); n.click("#trackList [data-tundo]")
+    assert n.locator("#trackList [data-unsaved]").count() == 0 and len(n.evaluate("Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0].rows")) == 1
+    nx.close()
+
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})
     m.goto(BASE + "/classic.html", wait_until="networkidle")

@@ -787,8 +787,10 @@ function readsHtml(reads, files) {
 
 // ---------- tracking (browser storage; records can be exported) ----------
 const TKEY = 'compass-verify-tracks-v1';
-function loadTracks() { try { return JSON.parse(localStorage.getItem(TKEY) || '{}'); } catch { return {}; } }
-function saveTracks(all) { try { localStorage.setItem(TKEY, JSON.stringify(all)); } catch { toast('This browser blocked storage; export the record to keep it.'); } }
+// Every record, when the browser refused to store them (blocked, private or full): they stay on this page, which says so.
+let unsaved = null;
+function loadTracks() { if (unsaved) return unsaved; try { return JSON.parse(localStorage.getItem(TKEY)) || {}; } catch { return {}; } }
+function saveTracks(all) { try { localStorage.setItem(TKEY, JSON.stringify(all)); unsaved = null; } catch { unsaved = all; } }
 const signed = (v) => { const x = Math.abs(v * 100).toFixed(1); return `${x === '0.0' ? '' : v < 0 ? '−' : '+'}${x}%`; };
 /** What one row of a record is called: a day, a week, or whatever its spacing makes it. */
 const periodWord = (ppy) => (ppy > 200 ? 'day' : ppy > 40 && ppy < 60 ? 'week' : ppy === 12 ? 'month' : 'period');
@@ -824,10 +826,11 @@ const longDay = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
   const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live period${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
+  const atRisk = unsaved && all.length ? '<div class="trackgone" role="alert" data-unsaved><span><strong>This browser is not keeping your records.</strong> Its storage is blocked or full, so closing this page loses the latest changes. Choose “Save a copy” first, and restore it next time.</span></div>' : '';
   // The browser may clear its storage, and another computer never had it: a saved copy can be brought back.
-  const keep = `<div class="track-keep"><p>${all.length ? 'Records stay in this browser, which can clear them. Save a copy now and then.' : 'Saved a record before?'}</p><div class="actions"><label class="abtn">Restore a saved record<input type="file" accept=".json,application/json" data-trestore class="sr" /></label></div></div>`;
+  const keep = `<div class="track-keep"><p>${atRisk ? 'Saved a record before?' : all.length ? 'Records stay in this browser, which can clear them. Save a copy now and then.' : 'Saved a record before?'}</p><div class="actions"><label class="abtn">Restore a saved record<input type="file" accept=".json,application/json" data-trestore class="sr" /></label></div></div>`;
   if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>' + keep; return; }
-  el.innerHTML = undo + all.map((rec) => {
+  el.innerHTML = atRisk + undo + all.map((rec) => {
     const b = band(rec), said = b.n ? trackSays(b, rec) : null;
     const status = said ? `<div class="tsaid ${b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
       <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the backtest.</p>`
