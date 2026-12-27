@@ -468,6 +468,21 @@ test('returns that never change are refused whatever the figure, not given an en
   assert.deepEqual(checkSeries(d, d.map((_, i) => 0.0004 + (i % 2) * 1e-6)).errors, []); // very steady is not the same as constant
 });
 
+test('the likely range misses the truth about 5% of the time, on short records too', async () => {
+  const { honestRange } = await import('../validate.js'), { blockBootstrap } = await import('../stats.js'), { lcg, gauss } = await import('./helpers/synthetic.js');
+  const g = lcg(2718), mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
+  for (const [n, block] of [[18, 3], [36, 3], [302, 20]]) {
+    let plain = 0, wide = 0; const runs = 2500;
+    for (let i = 0; i < runs; i++) {
+      const x = Array.from({ length: n }, () => gauss(g)), ci = blockBootstrap([x], mean, { seed: 11, block }), w = honestRange(ci, mean(x), n / block);
+      if (ci.lo > 0 || ci.hi < 0) plain++; if (w.lo > 0 || w.hi < 0) wide++;
+      assert.ok(w.lo < ci.lo && w.hi > ci.hi);
+    }
+    assert.ok(wide / runs < 0.075 && wide < plain, `${n}: ${plain / runs} -> ${wide / runs}`);
+  }
+  const long = honestRange({ lo: -1, hi: 1 }, 0, 500); assert.ok(long.hi < 1.005, 'a long record is hardly changed');
+});
+
 test('running totals beside the returns are not versions, and two running totals are a strategy and its market', async () => {
   const { tidy, tidyColumns } = await import('../ui/tidy.js'), { verify } = await import('../verify.js'), { spawnSync } = await import('node:child_process');
   const d = weekdays(500), r = series(500, 11, 0.0006, 0.008), m = series(500, 12, 0.0003, 0.01), grow = (x) => { let v = 1; return x.map((y) => (v *= 1 + y)); }, close = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };

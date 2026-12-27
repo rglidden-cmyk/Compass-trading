@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The likely range is as wide as it should be
+
+- **Fixed:** "The likely range for its return" was meant to be right 95% of the time, but was right 86 to 94% of the time, and least often
+  for short monthly records. It now allows for how little a short record says, which brings it to 91 to 96%. A few borderline results
+  that were Promising or Verified become Unproven. Long records hardly change.
+
 ### Fewer false alarms on tracked strategies
 
 - **Fixed:** a tracked strategy could be called "Falling short of its backtest" too easily. The report says about 1 sound strategy in 20 is

@@ -106,7 +106,9 @@ def _bootstrap_ci(active: np.ndarray, ppy: int, block: int, seed: int = 11, B: i
         out.append(float(active[idx].sum()) / n * ppy)
     out.sort()
     q = lambda p: out[min(B - 1, max(0, _js_round(p * (B - 1))))]
-    return q(0.025), q(0.975)
+    # Widened for a short record, as honestRange in validate.js.
+    centre = float(active.mean() * ppy); blocks = n / block; k = (1 + 1.21 / blocks) / math.sqrt(1 - min(0.5, 1 / blocks))
+    return centre + (q(0.025) - centre) * k, centre + (q(0.975) - centre) * k
 
 
 def _sharpe(x: np.ndarray, ppy: int) -> float:

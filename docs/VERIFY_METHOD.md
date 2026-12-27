@@ -44,7 +44,7 @@ How the figures are read:
 
 ## Steps
 1. **Evidence report** (`validate.js`): splits at the declared holdout (or the last 30%) and computes:
-   - out-of-sample excess return with a block-bootstrap 95% interval;
+   - out-of-sample excess return with a block-bootstrap 95% interval, widened for short records (`honestRange`);
    - Newey–West t-statistic;
    - PSR, and the Deflated Sharpe for the number of trials;
    - White's Reality Check across variants, and Hansen's SPA test (studentised, and less easily swamped by
@@ -121,6 +121,11 @@ How the figures are read:
   Each one that flags fewer honest records also catches fewer lucky picks. Requiring the earlier Sharpe to be clearly
   above zero for its length does better on average (7.6% honest and 51% caught, against 8.9% and 47%), but only by
   moving catches from 3-year records to 7-year ones, so the ratio is unchanged.
+- **The likely range (2026-12-27):** a plain block bootstrap was too narrow. Over 250 simulated records each, with a true Sharpe of 0 or 1,
+  the 95% range missed the true yearly return 6–10% of the time in daily and weekly data and 8–14% in monthly data. It understates
+  the spread by about one block's share of the data, and a few blocks say little about how wide that spread is. Correcting both
+  brings the misses to 4–9%. Of 1,500 records with no edge, 37 are now Promising or Verified, down from 59. Returns that
+  run in streaks still miss a little more often.
 - **Falls over less than a year (2026-12-27):** with 1 or 2 years of data in all, 17–18% of records with a true Sharpe of 1 or 1.5 were
   called "Likely overfit" (150 each), and so were 58–63% of the luckiest of 20 tries. All of them are now Unproven, which
   endorses neither. Declared tries and versions in the file are still judged at any length.

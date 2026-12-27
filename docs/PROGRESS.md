@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (the likely range)
+
+- `honestRange()` in `validate.js`, same in the Python client. Simulated coverage before and after is in `docs/VERIFY_METHOD.md`.
+- Compass's own evidence scripts use the same report, so their ranges will be slightly wider when they next run. The champion is unchanged.
+
 ## 2026-12-27 (the range for tracked strategies)
 
 - `band()` in `track.js` adds the error in the backtest's own average, from the dates already saved in each record. Figures in
