@@ -1,7 +1,7 @@
 // What people take away from a report: true to it, in plain words, and never more certain than it is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markdown, shareText } from '../ui/summary.js';
+import { batchCsv, markdown, shareText } from '../ui/summary.js';
 import { sampleCsv } from '../ui/verify-samples.js';
 import { verify } from '../verify.js';
 
@@ -28,4 +28,16 @@ test('the saved summary is in words, with nothing left empty', () => {
   assert.match(one, /No date given for when tuning stopped/); assert.match(markdown(report('honest')), /Tuning stopped on 2020-10-07/);
   assert.match(many, /overfitted \(PBO\): \d+%/);
   for (const t of [one, many]) assert.doesNotMatch(t, /n\/a|undefined|null|NaN|warning:|critical:|holdout/, t);
+});
+
+test('the screening CSV opens correctly in a spreadsheet: every row has every column, plain numbers, no formulas', () => {
+  const row = (id, stats, extra = {}) => ({ id, report: { stats, verdict: { label: 'Promising' }, score: { score: 70 }, id: 'cv-1', ...extra }, screen: { pass: true, failed: [] } });
+  const csv = batchCsv([row('big', { totalReturn: 12345.678, reportedSharpe: -1.5, profitFactor: 2000 }), row('=1+2', {}), row('-2x gold', {}), row('a, "b"', null)]);
+  assert.equal(csv[0], '\uFEFF');
+  const cells = csv.slice(1).split('\n').map((l) => l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g).slice(0, l.endsWith(',') ? undefined : 17).map((c) => c.replace(/,$/, '')));
+  for (const c of cells) assert.equal(c.length, 17, c.join('|'));
+  assert.equal(cells[1][2], '12345.6780'); assert.equal(cells[1][3], '-1.500'); assert.equal(cells[1][6], '2000.000');
+  assert.deepEqual(cells.slice(2).map((c) => c[0]), [`"'=1+2"`, `"'-2x gold"`, '"a, ""b"""']);
+  assert.deepEqual(cells[4].slice(1, 9), Array(8).fill(''));
+  assert.doesNotMatch(csv, /—/);
 });

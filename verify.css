@@ -3068,7 +3068,6 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .course .u.was { fill: var(--text2); fill-opacity: .1; }
   .course span { position: absolute; bottom: 0; height: 100%; padding: 0 10px 8px; display: flex; align-items: flex-end; border-left: 1px dashed var(--text2); color: var(--text); font-size: .875rem; white-space: nowrap; }
   .course span.l { border-left: 0; border-right: 1px dashed var(--text2); transform: translateX(-100%); }
-  .one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }
   .one #result1 .growth .g-line { stroke-width: 2.4; }
   .one #result1 .growth .g-hold { fill: color-mix(in srgb, var(--tone) 12%, transparent); stroke: none; }
   .one #result1 .verdict .gauge { flex: none; width: clamp(104px, 17vw, 184px); height: auto; }
@@ -3246,3 +3245,5 @@ html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
 
 /* The page for a wrong address, in the front page’s water. */
 body.mx.nf { background: #040B1A; }
+/* Outside the screen-only rules: without a fill of its own the area under the growth line printed solid black, over the benchmark. */
+.one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }

@@ -1391,7 +1391,6 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .course .u.was { fill: var(--text2); fill-opacity: .1; }
 .course span { position: absolute; bottom: 0; height: 100%; padding: 0 10px 8px; display: flex; align-items: flex-end; border-left: 1px dashed var(--text2); color: var(--text); font-size: .875rem; white-space: nowrap; }
 .course span.l { border-left: 0; border-right: 1px dashed var(--text2); transform: translateX(-100%); }
-.one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }
 .one #result1 .growth .g-line { stroke-width: 2.4; }
 .one #result1 .growth .g-hold { fill: color-mix(in srgb, var(--tone) 12%, transparent); stroke: none; }
 .one #result1 .verdict .gauge { flex: none; width: clamp(104px, 17vw, 184px); height: auto; }
@@ -1575,3 +1574,4 @@ body.print-report #result1[data-printed]::before { content: attr(data-printed); 
 .qc-go .btn { height: 44px; padding: 0 20px; font-size: var(--fs-md); }
 .doc .qc-note { margin-top: var(--s8); color: var(--muted); }
 body.mx.nf { background: #040B1A; }
+.one #result1 .growth .g-under { fill: var(--violet); fill-opacity: .13; }

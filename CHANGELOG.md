@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Printed reports and exported tables come out right
+
+- **Fixed:** the growth chart in a printed report or saved PDF was a solid black block that hid the benchmark. It now prints as it looks on screen.
+- **Fixed:** in the exported screening table, a figure of 1,000 or more was written with a comma, which moved every later column along by one. Figures that
+  do not exist are now empty cells instead of dashes, accents survive Excel, and a name such as "-2x gold" is no longer worked out as a formula.
+
 ### Turnover now says that buys and sells both count
 
 - **Fixed:** trading costs are charged on every buy and every sale, but the turnover box did not say so. Someone who bought and later sold the whole

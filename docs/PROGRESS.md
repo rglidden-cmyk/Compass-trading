@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (print and export)
+
+- `.g-under` had a fill only inside `@media screen`, so paper got SVG's default black. The screening CSV moved to `batchCsv()` in `ui/summary.js`, with a test on column counts.
+
 ## 2026-12-27 (what turnover means)
 
 - Words only: turnover = (bought + sold) / account, charged per side, as the engine and `costSensitivity` always did. A test holds the sum and the wording together.

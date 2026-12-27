@@ -14,7 +14,7 @@ import { mountChecks } from './try-checks.js';
 import { scrub, touchFirst, reduced } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
-import { markdown, shareText } from './summary.js';
+import { batchCsv, markdown, shareText } from './summary.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -1170,9 +1170,7 @@ async function init() {
     if (b?.dataset.bact === 'full') return openFull($('#result2 tr.sel')?.dataset.id);
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
-      const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', r.report.verdict.label, r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
-      download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
+      download('compass-verify-screen.csv', batchCsv(lastBatch.rows), 'text/csv'); return;
     }
     const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
     const tr = e.target.closest('tr[data-id]');

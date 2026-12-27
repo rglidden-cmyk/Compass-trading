@@ -28,3 +28,19 @@ export function markdown(rep) {
     ...(s.trades ? [...tradesMarkdown(s.trades), ''] : []),
     '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${x.text}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
+
+/**
+ * The screening table as a CSV a spreadsheet opens correctly: plain numbers (no thousands commas, which would push every later
+ * column along), empty cells where there is no figure, and a mark that says the text is UTF-8. A name that starts like a
+ * formula ("=1+2", "-2x gold") gets a leading apostrophe, so the spreadsheet shows it instead of working it out.
+ */
+export function batchCsv(rows) {
+  const text = (x) => { const s = String(x ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+  const n = (x, d) => (typeof x === 'number' && Number.isFinite(x) ? x.toFixed(d) : '');
+  const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
+  return '\uFEFF' + [head, ...rows.map(({ id, report, screen }) => {
+    const s = report.stats || {}, ft = report.fromTrades;
+    return [text(id), ft?.accountSize ?? '', n(s.totalReturn, 4), n(s.reportedSharpe, 3), n(s.sortino, 3), n(s.fullMaxDrawdown, 3), n(s.profitFactor, 3), ft?.trades ?? '',
+      n(s.haircut?.sharpe, 3), report.verdict.label, report.score.score, n(s.oosSharpe, 3), n(s.dsr, 3), n(s.challenge?.pass, 3), screen.pass, text(screen.failed.join('; ')), report.id || ''].join(',');
+  })].join('\n');
+}
