@@ -53,7 +53,7 @@ async function run(job) {
   const w = getWorker();
   if (w) return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); w.postMessage({ id, job }); });
   const v = await import('../verify.js');
-  if (job.type === 'verify') return v.verify(job.input, job.meta);
+  if (job.type === 'file') return v.checkFile(job.input, job.meta);
   if (job.type === 'batch') return v.verifyBatch(job.items, job.thresholds);
   const c = await import('../cloud.js'); return c.outcomeCloud(job.r, job.bench, job.opts);
 }
@@ -583,11 +583,10 @@ function whatIsWrong(el) {
 }
 const sayAll = (form, more = {}) => { for (const el of form.elements) if (el.name && el.type !== 'checkbox') fieldSays(el, whatIsWrong(el) || more[el.id]?.() || ''); };
 /** The date tuning stopped can't come after the results end. It is set aside and said, and the record is still checked. */
-function dateNotUsed(input, meta) {
+function dateNotUsed(input, meta, end) {
   if (!meta.holdoutStart) return '';
   if (input.standIn) return 'These numbers came without dates, so the date you stopped tuning was not used.';
-  let end; try { end = parseReturnsCsv(input.csv, { accountSize: meta.accountSize }).dates.at(-1); } catch { return ''; } // the report says why
-  return meta.holdoutStart > end ? `These results end on ${longDay(end)}, before the date you stopped tuning (${longDay(meta.holdoutStart)}), so that date was not used.` : '';
+  return end && meta.holdoutStart > end ? `These results end on ${longDay(end)}, before the date you stopped tuning (${longDay(meta.holdoutStart)}), so that date was not used.` : '';
 }
 /** The four examples start without names. The first one picked is the visitor's guess: every card then says what it is. */
 function unmask(card) {
@@ -607,27 +606,25 @@ function endGame() {
   $('#exLead .ex-hint span').textContent = 'Press any of the four to see its report.';
 }
 async function check(input, meta, source, { stay = false, at = null } = {}) {
-  const late = dateNotUsed(input, meta);
+  let late = dateNotUsed(input, meta);
   // Stand-in dates are named as such wherever the record goes, and no real date can be set against them.
   if (input.standIn) meta = { ...meta, holdoutStart: undefined, name: `${(meta.name || 'Pasted returns').replace(/ \(stand-in dates\)$/, '')} (stand-in dates)` };
   if (input.account && !meta.accountSize) meta = { ...meta, accountSize: input.account }; // the balance the file itself gives
-  if (late) meta = { ...meta, holdoutStart: undefined };
-  if (source !== 'sample') fieldSays($('#mHoldout'), late);
   if (!stay && !at) endGame();
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
-    const rep = await run({ type: 'verify', input, meta });
+    const { report: rep, end, series } = await run({ type: 'file', input, meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
+    late ||= dateNotUsed(input, meta, end); if (late) meta = { ...meta, holdoutStart: undefined };
+    if (source !== 'sample') fieldSays($('#mHoldout'), late);
     // No real date can be set against stand-in dates, so none is asked for.
     if (input.standIn && rep.ok) { const no = rep.steps.find((x) => x.id === 'holdout'); rep.steps = rep.steps.filter((x) => x !== no); rep.improve = rep.improve?.filter((x) => x !== no?.text); }
     const moved = stay && last ? whatMoved(last.report, rep, { ...last.meta, every: EVERY[last.input.standIn?.every] }, { ...meta, every: EVERY[input.standIn?.every] }) : null;
-    let returns = null, bench = null;
-    let dates = null;
-    try { const p = parseReturnsCsv(input.csv, { accountSize: rep.fromTrades?.accountSize }); returns = p.strategy.r; bench = p.benchmark?.r; dates = p.dates; } catch { /* report says why */ }
+    const { dates = null, returns = null, bench = null } = series || {};
     // Asked about a trade log whose file gives no balance, and still asked when the size chosen could not have survived its losses.
     const sizes = ONE && source !== 'sample' && !input.account && !!(rep.fromTrades || (!rep.ok && meta.accountSize && last?.input === input && last.sizes));
-    last = { input, meta, source, report: rep, returns, sizes };
+    last = { input, meta, source, report: rep, returns, end, sizes };
     if (!stay) triesSaid = false;
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
@@ -1217,7 +1214,7 @@ async function init() {
   $('#thresholds')?.addEventListener('change', () => sayAll($('#thresholds')));
   $('#metaForm').addEventListener('change', (e) => {
     if (e.target.id === 'mTrials') triesSaid = true;
-    sayAll($('#metaForm'), { mHoldout: () => (last ? dateNotUsed(last.input, readMetaForm()) : '') });
+    sayAll($('#metaForm'), { mHoldout: () => (last ? dateNotUsed(last.input, readMetaForm(), last.end) : '') });
     if (!last || !$('#metaForm').checkValidity()) return;
     const m = readMetaForm(); check(last.input, { ...m, name: m.name || last.meta.name }, last.source, { stay: true });
   });

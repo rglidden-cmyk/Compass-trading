@@ -391,6 +391,7 @@ with sync_playwright() as p:
     for motion in ("no-preference", "reduce"):
         cx = b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
         g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_timeout(3200); hold = g.locator(".fan button").nth(1)
+        mask = g.evaluate("getComputedStyle(document.querySelector('.fan canvas')).maskImage"); assert mask.count("linear-gradient") == 2, ("the light under the picture fades before the words below it", mask)
         one = g.evaluate(look); g.wait_for_timeout(500); moved = g.evaluate(look) != one
         assert moved == (motion != "reduce"), (motion, moved); assert hold.is_visible() == (motion != "reduce"), motion
         if motion != "reduce":

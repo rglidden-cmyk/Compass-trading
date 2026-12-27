@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (20:25 hourly run): reports open without freezing the page
+
+- **How:** measured the page on a simulated slow phone (processor slowed four times, slow network). First words after 0.9 seconds, no jumps while loading, smooth scrolling. Opening the "best of 40" example froze it twice, for 516 and 458 ms.
+- **Why?** The background worker read the file for the report. The page read it again to check the tuning date, and again to draw the chart. With 40 versions in the file, each reading is slow.
+- **Fix:** `checkFile` in `verify.js` reads once and gives the report with the dates and returns. The freezes are now 198 and 146 ms. The report is the same, and a test compares the two.
+- **Left:** most of the first freeze is making the example itself, which someone's own file doesn't need.
+- **Known limit:** measured on one machine with a slowed browser, not on a real phone.
+- **Comparable products:** from general knowledge, not looked up this hour: fast tools such as Linear and Figma keep heavy work off the part of the page people touch.
+
 ## 2026-12-27 (19:25 hourly run): honest about short records
 
 - **How:** ran simulated strategies with a known edge, or none, through the verdict. Praise was rarely wrong. But on one-year files, up to 29% of small samples with a real edge were called "Likely overfit".

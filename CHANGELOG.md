@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### Reports open without freezing the page
+
+- **Faster:** opening a report no longer locks a slow phone for half a second, twice. On a simulated slow phone, the two freezes fell from 516 and 458 ms to 198 and 146 ms. The page read each file three times, two of them while nothing else could move. It now reads it once, in the background.
+- **Polish:** on wide screens, the golden light under the opening picture fades out before the words below it. It used to end in a hard edge there.
+
 ### Honest about short records
 
 - **Fixed:** when a strategy is called "Likely overfit" only because its results faded, the report says how often a real edge does that by chance. It said up to about 1 in 6. With under six months of unseen results it is about 1 in 4, and the report and the Python client now say so. The verdict rule is unchanged, because it still catches lucky picks about three times as often.

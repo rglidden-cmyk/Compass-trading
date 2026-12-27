@@ -474,3 +474,19 @@ test('a high score beside a poor verdict says which of the two counts', () => {
   assert.match(overScore('unproven', 92, 'x'), /even with a score of 92/);
   for (const [k, n] of [['verified', 92], ['promising', 92], ['data', 60], ['under', 59], ['unproven', 0]]) assert.equal(overScore(k, n, 'x'), 'x');
 });
+
+test('a file is read once: its report comes with the dates and returns the page draws', async () => {
+  const { checkFile } = await import('../verify.js'), { sampleCsv } = await import('../ui/verify-samples.js'), { parseReturnsCsv } = await import('../validate.js');
+  for (const kind of ['honest', 'overfit', 'martingale', 'peek']) {
+    const { csv, meta } = sampleCsv(kind, 900), out = checkFile({ csv }, meta), p = parseReturnsCsv(csv);
+    assert.deepEqual(out.report, verify({ csv }, meta), kind);
+    assert.deepEqual(out.series, { dates: p.dates, returns: p.strategy.r, bench: p.benchmark.r }); assert.equal(out.end, p.dates.at(-1));
+  }
+  // A trade log too, at the account size given. What the caller passes in is never taken for a file already read.
+  const log = ['Entry time,Exit time,Profit', ...calendar(200, 1).map((d, i) => `${d} 10:00,${d} 15:00,${(i * 37) % 11 - 4}`)].join('\n'), big = checkFile({ csv: log }, { accountSize: 5000 });
+  assert.deepEqual(big.report, verify({ csv: log }, { accountSize: 5000 })); assert.equal(big.series.returns.length, big.series.dates.length);
+  assert.equal(verify({ csv: 'nonsense', parsed: {}, read: {} }).ok, false);
+  // A date after the results end is set aside; an unreadable file has its reasons and nothing else.
+  const { csv } = sampleCsv('honest', 900); assert.deepEqual(checkFile({ csv }, { holdoutStart: '2099-01-01' }).report, verify({ csv }, {}));
+  const none = checkFile({ csv: 'date,return\nyesterday,1\ntoday,2' }, { holdoutStart: '2020-01-01' }); assert.equal(none.report.ok, false); assert.ok(none.report.reasons.length); assert.equal(none.end, undefined); assert.equal(none.series, null);
+});

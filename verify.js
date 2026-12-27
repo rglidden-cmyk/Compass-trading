@@ -463,11 +463,26 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
  * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices,
  *         accountSize (trade logs only: starting balance used to turn profits into returns; default 100,000) }
  */
-export function verify(input, meta = {}) {
+export function verify(input, meta = {}) { return judge(input, meta); }
+
+const readCsv = (csv, { accountSize }) => { const acct = Number(accountSize); return parseReturnsCsv(csv, { accountSize: Number.isFinite(acct) && acct > 0 && acct < 1e12 ? acct : undefined }); };
+
+/**
+ * A file's report together with what was read from it, so that a page need not read a long file again: `end` is its last date,
+ * and `series` its dates, returns and benchmark. A date that tuning stopped on after `end` is set aside. Unreadable: no `end` or `series`.
+ */
+export function checkFile(input, meta = {}) {
+  let read = null; try { read = readCsv(input.csv, meta); } catch { /* the report says why */ }
+  const end = read?.dates.at(-1);
+  const report = judge(input, end && meta.holdoutStart > end ? { ...meta, holdoutStart: undefined } : meta, read);
+  return { report, end, series: read && { dates: read.dates, returns: read.strategy.r, bench: read.benchmark?.r } };
+}
+
+function judge(input, meta, read = null) {
   let parsed;
-  if (input.csv != null) {
-    const acct = Number(meta.accountSize);
-    try { parsed = parseReturnsCsv(input.csv, { accountSize: Number.isFinite(acct) && acct > 0 && acct < 1e12 ? acct : undefined }); } catch (e) { return failure([e.message || 'Could not read the CSV.'], meta); }
+  if (read) parsed = read;
+  else if (input.csv != null) {
+    try { parsed = readCsv(input.csv, meta); } catch (e) { return failure([e.message || 'Could not read the CSV.'], meta); }
   } else {
     const dates = (input.dates || []).map(String);
     const num = (x) => (x == null || x === '' ? NaN : Number(x)); // no figure is not a 0% day

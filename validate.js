@@ -58,7 +58,7 @@ function normDate(s) {
   return null;
 }
 
-const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
+const median = (xs) => { const s = Float64Array.from(xs).sort(); return s.length ? s[s.length >> 1] : NaN; };
 
 /** How a numeric column is written: daily returns as decimals, as percents, or an equity / price curve. */
 export function columnKind(name, values) {
@@ -76,7 +76,7 @@ const RESULT_RE = /(^| )(rets?|returns?)$|^strat(egy)?$/, BOOK_RE = /^(cash|hold
  */
 export function notResults(cols) {
   const c = cols.map((x) => ({ name: String(x.name).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim(), v: x.raw.filter(Number.isFinite), kind: columnKind(x.name, x.raw), own: columnRole(x.name) === 'strategy' }));
-  const typical = (x) => median(x.v.filter(Boolean).map(Math.abs)) / (x.kind === 'percent' ? 100 : 1), still = (x) => x.v.length > 1 && x.v.every((y) => y === x.v[0]);
+  const typical = (x) => (x.typical ??= median(x.v.filter(Boolean).map(Math.abs)) / (x.kind === 'percent' ? 100 : 1)), still = (x) => x.v.length > 1 && x.v.every((y) => y === x.v[0]);
   const at = c.findIndex((x) => x.own && RESULT_RE.test(x.name) && !HELPER_RE.test(x.name) && !still(x)), small = at >= 0 && c[at].kind !== 'equity' && typical(c[at]) < 0.05;
   const parts = c.filter((x) => x.own && BOOK_RE.test(x.name)).length, account = c.some((x) => x.own && x.kind === 'equity' && (WORTH_RE.test(x.name) || (parts > 0 && TOTAL_RE.test(x.name))));
   const out = c.flatMap((x, i) => (x.own && i !== at && x.v.length >= 20 && (still(x) || (account && BOOK_RE.test(x.name))
