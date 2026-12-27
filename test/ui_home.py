@@ -526,13 +526,14 @@ with sync_playwright() as p:
         for name, says in (("honest", "You spotted it. C is the real one."), ("overfit", "Fooled. A was only lucky."), ("martingale", "Fooled. B hides its big losses."), ("peek", "Fooled. D uses tomorrow’s prices.")):
             q = b.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce"); q.goto(BASE + "/", wait_until="networkidle"); wait(q, "window.__verifyReady === true")
             cards = "[...document.querySelectorAll('.ex')]"
-            assert q.evaluate(f"{cards}.map((e) => e.innerText.trim())") == [f"Strategy {x}" for x in "ABCD"], "no card says what it is before a pick"
+            assert q.evaluate(f"{cards}.map((e) => e.innerText.trim().split(/\\s*\\n\\s*/).join(', '))") == [f"Strategy {x}, Check it" for x in "ABCD"], "no card says what it is before a pick"
             assert q.evaluate(f"new Set({cards}.map((e) => getComputedStyle(e.querySelector('.hl')).stroke)).size") == 1 and q.evaluate("[...document.querySelectorAll('.ex .bg, .ex .cut')].every((e) => getComputedStyle(e).opacity === '0')"), "nor does its drawing"
             box = "(() => { const r = document.querySelector('.exs').getBoundingClientRect(); return [r.width, r.height]; })()"; was = q.evaluate(box)
             q.click(f".ex[data-sample={name}]"); q.wait_for_selector("#result1 [data-verdict]")
             assert q.inner_text(".ex-q") == says and q.evaluate(box) == was, (q.inner_text(".ex-q"), was, q.evaluate(box))
             assert q.evaluate(f"{cards}.every((e) => !e.innerText.includes('Strategy'))") and q.locator(".ex-you").count() == 1 and q.locator(".ex[aria-pressed=true]").count() == 1
             assert q.is_visible(".ex-hint .sim-stamp") and q.evaluate("(() => { const a = document.querySelector('.ex-q').getBoundingClientRect(), v = document.querySelector('#result1 .verdict').getBoundingClientRect(); return a.top >= 0 && v.top < innerHeight; })()"), "the unmasked cards and the answer are seen together"
+            assert q.locator(".ex-go:visible").count() == 0, "a card that has given its answer still asks to be checked"
             q.click(".ex[data-sample=honest]"); wait(q, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Verified'"); assert q.inner_text(".ex-q") == says and q.locator(".ex-you").count() == 1, "only the first pick is the guess"
             # The report of an example leads on to the visitor's own file; their result then stands apart from the guess.
             assert q.evaluate("document.querySelector('.ask-own').getBoundingClientRect().top - document.querySelector('#result1 .verdict').getBoundingClientRect().bottom < 40") and q.evaluate("[...document.querySelectorAll('.ask-own button')].every((e) => e.offsetHeight >= 44)")

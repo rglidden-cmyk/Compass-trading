@@ -2,6 +2,14 @@
 
 Notable changes, newest first.
 
+## 2026-12-27
+
+### Cards that say what they do
+
+- **Changed:** the four example strategies had a blank space under their names. Each now says "Check it" there, until its answer takes the place.
+- **Changed:** the drawing for "Luck" fills its tile, on phones too.
+- **Fixed:** on a phone, "Draw 40 more" and "Pause" sat alone at the right edge. They line up with the caption now.
+
 ## 2026-12-26
 
 ### Crypto records get a full year

@@ -35,6 +35,14 @@ with sync_playwright() as p:
         page.screenshot(path=f"{OUT}/page_{name}.png")
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
+    # The home page: every card says it can be pressed, the lead drawing fills its tile, and on a phone the picture's buttons line up with its caption.
+    for w, h in ((1440, 900), (390, 844)):
+        home = b.new_page(viewport={"width": w, "height": h}); home.goto(BASE + "/", wait_until="networkidle"); home.wait_for_selector(".fan-do button:visible")
+        assert home.locator(".ex .ex-go:visible").count() == 4, f"cards at {w} do not say they can be pressed"
+        fill = home.evaluate("(() => { const d = document.querySelector('.one-list > div'), s = [...d.querySelectorAll('svg path')].map((p) => p.getBoundingClientRect()); return (Math.max(...s.map((r) => r.right)) - Math.min(...s.map((r) => r.left))) / d.clientWidth; })()")
+        assert 0.8 < fill < 1, f"the lead drawing fills {fill:.2f} of its tile at {w}"
+        if w == 390: assert abs(home.evaluate("document.querySelector('.fan-do button:not([hidden])').getBoundingClientRect().left - document.querySelector('.fan-say').getBoundingClientRect().left")) < 1, "the picture's buttons do not line up with its caption"
+        home.close()
     page.goto(BASE + "/classic.html", wait_until="networkidle"); wait(page, "window.__landingReady === true")
     wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests that tell the truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")

@@ -20,6 +20,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (nightly run): cards that say what they do
+
+- **How:** measured the page at four sizes with no errors, sideways scrolling or layout shift, then looked at it for empty spots and strays.
+- **Why was there a hole in each example card?** It holds the space for the answer, so that nothing jumps when it comes. The space now carries the invitation until then.
+- **Comparable products:** from general knowledge, not looked up tonight: clickable cards on strong product pages carry a visible action, since a phone has no hover to give it away.
+
 ## 2026-12-27 (08:25 hourly run): twice the size is not a second try
 
 - **How:** took up the leveraged copy that the 06:25 run left open.
