@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (very short files)
+
+- `spacingText()` and `_spacing_text()` call out fewer than 10 rows before judging the spacing. Files checked with odd names, 9,000 rows, a byte-order mark and Windows line ends, and broken page links, needed no change.
+
 ## 2026-12-27 (Backtest with missing funds)
 
 - `backtest.js` compares what came back with the research universe. Fewer than 5 funds, or no prices for a benchmark's own funds, still stops the run.

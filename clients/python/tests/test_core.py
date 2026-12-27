@@ -211,3 +211,8 @@ def test_dates_are_matched_by_day_whatever_their_time_or_zone():
     for bad, says in ((v.set_axis(d + pd.Timedelta(days=9000)), "no dates in common"), (pd.concat([v, v.iloc[:1]]), "two rows for the same date")):
         rep = verify(r, variants=bad); assert rep["verdict"]["key"] == "data" and says in rep["reasons"][0]
     with pytest.raises(ValueError, match="variants need"): verify(r, variants=v.reset_index(drop=True))
+
+
+def test_a_few_rows_are_too_few_not_irregular():
+    s = pd.Series([0.01, -0.01, 0.02], index=pd.to_datetime(["2014-01-02", "2014-01-03", "2014-01-06"]))
+    assert verify(s)["reasons"] == ["Only 3 rows are not enough to check. Export at least 60 daily, 52 weekly or 36 monthly returns."]

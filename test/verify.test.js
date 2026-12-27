@@ -514,3 +514,9 @@ test('passByLuck: the share of strategies with no edge that clear the luck check
   const b = verifyBatch([...noise.slice(0, 50).map((returns, i) => ({ id: `n${i}`, dates: D, returns, meta: { trials: 1 } })), { id: 'broken', csv: 'x' }], t);
   assert.ok(Math.abs(luckyPasses(b.rows, t) - 10) < 1e-3, 'one in five of the 50 that could be checked');
 });
+
+test('a file of a few rows is told it is too short, not that its dates are irregular', () => {
+  const say = (dates) => verify({ dates, returns: dates.map((_, i) => 0.01 * Math.sin(i + 1)) }).reasons[0];
+  for (const d of [['2014-01-02', '2014-01-03', '2014-01-06'], ['2014-01-03', '2014-01-07'], ['2014-01-02', '2014-01-20', '2014-01-24', '2014-02-20']]) assert.match(say(d), new RegExp(`^Only ${d.length} rows are not enough to check\\. Export at least 60 daily, 52 weekly or 36 monthly`));
+  assert.match(say(['2014-03-31', '2014-06-30', '2014-09-30', '2014-12-31']), /three months apart/);
+});

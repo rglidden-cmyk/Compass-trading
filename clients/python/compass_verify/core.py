@@ -458,6 +458,7 @@ def _spacing_text(dates: pd.DatetimeIndex) -> str:
     gaps = sorted((dates[i] - dates[i - 1]).days for i in range(1, len(dates)))
     if not gaps: return "One row is not enough to check. Export daily, weekly or monthly returns."
     g = gaps[len(gaps) // 2]
+    if len(dates) < 10 and g <= 35: return f"Only {len(dates)} rows are not enough to check. Export at least 60 daily, 52 weekly or 36 monthly returns."
     if sum(abs(x - g) <= 0.2 * g for x in gaps) >= 0.8 * len(gaps):
         if g <= 35: return f"These returns are about {g} days apart. The check needs daily, weekly or monthly returns."
         every = "three months" if 85 <= g <= 95 else "a year" if 360 <= g <= 370 else f"about {g} days"

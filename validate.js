@@ -429,6 +429,8 @@ const tooFar = (every) => `These returns are ${every} apart, which is too far to
 export function spacingText(dates) {
   const gaps = dates.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(dates[i])) / 86400000)).sort((a, b) => a - b), g = gaps[gaps.length >> 1];
   if (!(g > 0)) return 'One row is not enough to check. Export daily, weekly or monthly returns.';
+  // Over a few rows, one weekend is enough to look irregular: the number of rows is the real problem.
+  if (dates.length < 10 && g <= 35) return `Only ${dates.length} rows are not enough to check. Export at least ${MIN_ROWS.daily} daily, ${MIN_ROWS.weekly} weekly or ${MIN_ROWS.monthly} monthly returns.`;
   if (gaps.filter((x) => Math.abs(x - g) <= 0.2 * g).length >= 0.8 * gaps.length) {
     if (g > 35) return tooFar(g >= 85 && g <= 95 ? 'three months' : g >= 360 && g <= 370 ? 'a year' : `about ${g} days`);
     return `These returns are about ${g} days apart. The check needs daily, weekly or monthly returns.`;

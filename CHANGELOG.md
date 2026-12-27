@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### A very short file is told it is too short
+
+- **Fixed:** a file of two or three daily rows with a weekend among them could be told its dates were irregular. It now says that there are too few rows, and how many to export.
+
 ### Backtest says when funds are missing
 
 - **Fixed:** when the price source had nothing for some funds, a backtest ran without them and did not say so. It now names them above the
