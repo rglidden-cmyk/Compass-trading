@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### Every file you drop is checked
+
+- **Fixed:** several files dropped on the main box were cut down to the first one, without a word. They are now all checked and ranked, and the page opens the ranking for you. "Choose a file" takes several files too.
+- **Changed:** the ranking's filter box and table heading match the rest of the page.
+
 ### A form you can read
 
 - **Changed:** the fields under "Add details" had small grey names and black boxes. The names are larger, the fields are taller and match the page, and "From the starting balance" is no longer cut off on a phone.

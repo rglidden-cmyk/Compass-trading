@@ -3055,6 +3055,12 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
   .one .meta > .rules > summary .muted { grid-row: 2; font-size: var(--fs-base); line-height: 1.4; }
   .one .meta > .rules[open] > summary .muted { display: none; }
 }
+.one #result2 { scroll-margin-top: var(--s6); }
+@media screen {
+  .one .tbl-tools input[type="search"] { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: 10px; background-color: var(--surface); font-size: 1rem; }
+  .one .tbl-tools .btn { height: 44px; padding-inline: 16px; border-radius: 10px; }
+  .one #result2 thead th { background: var(--surface); }
+}
 @media screen and (max-width: 35em) { .one .meta > :is(label:has([name=cDrawdown]), .fld:has(#mConsistency)) { grid-column: 1 / -1; } }
 @media screen and (max-width: 22em) { .one .meta .fld > #mHoldout { padding-inline: 8px 4px; font-size: var(--fs-base); } }
 .one .rules > ul li { font-size: 1rem; }

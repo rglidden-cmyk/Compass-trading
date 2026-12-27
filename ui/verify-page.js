@@ -1170,6 +1170,7 @@ async function init() {
   if (one) mountPlain(); else (await import('./shell.js')).mountShell('screen');
   wireCloud();
   const checkFiles = async (files) => {
+    if (files.length > 1) return rankFiles(files, true); // several files are several strategies: none is dropped without a word
     if (/\.json$/i.test(files[0].name) && files[0].size < 20e6) { const t = await files[0].text(); if (/"v":\s*"track-/.test(t.slice(0, 200))) return restore(t); } // a saved record, dropped where returns go
     const got = await readText(files[0]), { csv, notes, account, error, standIn } = got.error ? got : tidyFile(got.text);
     if (error) { last = null; return unreadable($('#result1'), error); }
@@ -1183,7 +1184,7 @@ async function init() {
   addEventListener('drop', (e) => {
     const f = [...(e.dataTransfer?.files || [])]; if (e.defaultPrevented || !f.length) return;
     e.preventDefault(); if (document.querySelector('dialog[open]')) return;
-    if (!/\.json$/i.test(f[0].name)) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    if (f.length === 1 && !/\.json$/i.test(f[0].name)) document.getElementById('result1').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
     checkFiles(f);
   });
   wirePaste();
@@ -1227,13 +1228,17 @@ async function init() {
     if (a.dataset.act !== 'field') { onReportAction(a.dataset.act); return; }
     const f = $(`#${a.dataset.field}`); for (let d = f.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true });
   });
-  wireDrop($('#drop2'), $('#file2'), $('#pick2'), async (files) => {
+  /** Rank several files. Dropped at the top, they open the ranking and bring it into view, wherever it is folded away. */
+  const rankFiles = async (files, goTo = false) => {
+    const out = $('#result2'), show = (block) => goTo && out.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block });
+    if (goTo) { for (let d = out.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; show('center'); }
     const read = await Promise.all(files.map(async (f) => ({ name: f.name, ...await readText(f) })));
     const skipped = read.filter((x) => x.error).map((x) => x.error), texts = read.filter((x) => !x.error);
-    if (!texts.length) return unreadable($('#result2'), skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
+    if (!texts.length) return unreadable(out, skipped.length === 1 ? skipped[0] : { what: skipped.map((x) => x.what).join(' '), how: skipped[0].how });
     dropped = { files: texts, skipped, as: new Map() };
-    await screenDropped();
-  });
+    await screenDropped(); show('start');
+  };
+  wireDrop($('#drop2'), $('#file2'), $('#pick2'), (files) => rankFiles(files));
   $('#result2').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cols]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
     const [i, how] = b.dataset.cols.split(':'); dropped.as.set(Number(i), how);

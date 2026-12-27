@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (12:25 hourly run): every file you drop is checked
+
+- **How:** dropped four files on the main box. It judged the first and never mentioned the other three.
+- **Why?** The box was written for one file and took `files[0]`. The ranking had its own box inside a closed question, so nobody dropping files at the top would find it.
+- **Why does it matter more here than elsewhere?** Several files are often several versions. Judging only one hides how many were tried, which is the first thing this page is meant to catch.
+- **Comparable products:** from general knowledge, not looked up this hour: upload boxes commonly either accept every dropped file or say which ones they refused.
+
 ## 2026-12-27 (11:25 hourly run): a form you can read
 
 - **How:** opened everything on the page that starts closed (the paste box, the details form, an error) at three widths.

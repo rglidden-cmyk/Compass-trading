@@ -420,6 +420,16 @@ with sync_playwright() as p:
           return s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - Math.max(...[...s.options].map((o) => x.measureText(o.text).width)); })()"""); assert room > 16, f"the loss limit is cut short at {w}: {room}"
         assert q.evaluate(SIDE)
     q.set_viewport_size({"width": 390, "height": 844}); q.fill("#mTrials", "1"); q.press("#mTrials", "Tab"); q.evaluate("document.querySelector('#moreRules').open = false")
+    # Several files given to the main box are all ranked, in view, and never cut down to the first without a word.
+    many = [(f"many{k}.csv", "date,return\n" + "\n".join(f"{2010 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{((i * k) % 41 - 19) / 1000}" for i in range(700))) for k in (7, 11, 13)]
+    SEEN = "() => { const o = document.querySelector('#result2'); return o.querySelectorAll('tbody tr').length === 3 && o.offsetParent && o.getBoundingClientRect().top >= -2 && o.getBoundingClientRect().top < innerHeight / 2; }"
+    for how in ("box", "page", "picker"):
+        r = g.context.browser.new_page(viewport={"width": 390, "height": 844}); r.goto(g.url.split("#")[0], wait_until="networkidle")
+        if how == "picker": r.set_input_files("#file1", [{"name": n, "mimeType": "text/csv", "buffer": t.encode()} for n, t in many])
+        else: r.evaluate("""([fs, at]) => { const d = new DataTransfer(); fs.forEach(([n, t]) => d.items.add(new File([t], n, { type: 'text/csv' })));
+          document.querySelector(at).dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }""", [many, "#drop1" if how == "box" else "h1"])
+        r.wait_for_function(SEEN, timeout=20000); assert not r.inner_text("#result1").strip() and all(n[:-4] in r.inner_text("#result2") for n, _ in many), how
+        assert r.evaluate(SIDE); r.close()
     # The same column as a file, with row numbers as pandas saves them: read at once, and the period is asked in the report.
     q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
     q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t and "you stopped tuning" not in t.lower().split("what to do next")[1][:900], t[:400]
