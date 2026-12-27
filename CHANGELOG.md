@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### No more advice to wait 42 years
+
+- **Fixed:** when a lead was tiny, the next step could read "leave the rules as they are for about 509 more months". If the wait would be more than five
+  years, Compass now says waiting will not settle it, gives the figure in years, and suggests other markets or earlier years instead.
+
 ### A return is no longer called a lead when there is nothing to lead
 
 - **Fixed:** for a file without a benchmark, the report's key numbers called the strategy's own return an "excess return", as if it had beaten something.

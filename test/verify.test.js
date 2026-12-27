@@ -333,6 +333,9 @@ test('next steps: the first one answers the verdict, and only sound results are 
   assert.equal(ids({ key: 'under', flags: [{ id: 'pennies', level: 'warning' }] })[0], 'tail');
   assert.equal(ids({ key: 'unproven' })[0], 'wait');
   assert.equal(ids({ key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: 7 } })[0], 'months');
+  // A wait of more than five years is not a plan, so it is not given as one.
+  const wait = (n) => nextSteps({ flags: [], ...base, key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: n } }).find((s) => s.id === 'months').text;
+  assert.match(wait(60), /about 60 more months/); assert.match(wait(61), /Waiting will not settle this\. .* about 5 more years/); assert.match(wait(509), /about 42 more years/); assert.match(wait(18000), /about 1,500 more years/);
   for (const key of ['data', 'overfit']) assert.ok(!ids({ key, sufficiency: { enough: false, minBacktestYears: 20, haveYears: 5, moreMonthsNeeded: 3 } }).some((x) => ['track', 'months', 'years'].includes(x)), key);
   const done = { declared: true, trials: 5, benchmark: true, turnover: 4 };
   assert.deepEqual(ids({ key: 'verified', ...done }), ['track']);
@@ -526,7 +529,7 @@ test('the waiting step promises only what waiting can do: a lead that keeps its 
   for (let k = 0; k < 200 && cases < 60; k++) {
     const r = Array.from({ length: 700 }, () => 0.0006 + 0.01 * z()), h = r.slice(400), m = h.reduce((a, x) => a + x, 0) / 300;
     const rep = verify({ dates: D.slice(0, 700), returns: r }, { holdoutStart: D[400] }), step = rep.steps.find((x) => x.id === 'months');
-    if (!step) continue;
+    if (!step || /^Waiting will not/.test(step.text)) continue;
     assert.match(step.text, /it will probably be statistically clear by then/);
     const add = Math.ceil((Number(step.text.match(/about (\d+)/)[1]) * 252) / 12); if (700 + add > D.length) continue;
     const q = Array.from({ length: add }, () => 0.01 * z()), qm = q.reduce((a, x) => a + x, 0) / add;

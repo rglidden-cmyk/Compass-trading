@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (a wait that is not a plan)
+
+- The `months` step changes its words above 60 months, in `verify.js` and the Python client. In a simulation of weak and edgeless records, 127 of the 232 that got this step were told to wait longer than that.
+
 ## 2026-12-27 (excess over nothing)
 
 - Label only, in the key numbers: without a benchmark `excessAnnual` is the plain return after the holdout starts. Printed trade logs, screening and tracking were looked through too: no more black fills.

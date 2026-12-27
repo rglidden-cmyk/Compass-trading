@@ -398,7 +398,8 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     if key != "data" and any(f["id"] == "pennies" for f in flags):
         out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
     opened = key not in ("data", "overfit")
-    if opened and more > 0: add("months", f"Leave the rules as they are for about {more} more month{'' if more == 1 else 's'}. If the lead lasts, it will probably be statistically clear by then.")
+    if opened and more > 60: add("months", f"Waiting will not settle this. At its present size, the lead would take about {(more + 6) // 12:,} more years to be statistically clear. Test it, unchanged, on other markets or earlier years.")
+    elif opened and more > 0: add("months", f"Leave the rules as they are for about {more} more month{'' if more == 1 else 's'}. If the lead lasts, it will probably be statistically clear by then.")
     if opened and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
