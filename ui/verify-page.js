@@ -954,7 +954,7 @@ async function onTrackAction(e) {
     const said = card.querySelector('.trackpaste .paste-read'), got = readLive(card.querySelector('textarea').value, rec);
     said.hidden = !got.error; said.textContent = got.error || '';
     // Two columns with no names are what the box asks for: nothing to report about that.
-    if (got.error) card.querySelector('.trackask')?.remove(); else askLive(card, rec, { ...got, notes: got.notes.filter((n) => !/^There was no row of column names|^“strategy” was read as percents/.test(n)) });
+    if (got.error) card.querySelector('.trackask')?.remove(); else askLive(card, rec, { ...got, notes: got.notes.filter(worthSaying) });
     return;
   }
   if (e.target.closest('[data-tadd], [data-tcancel]')) {
@@ -1115,6 +1115,8 @@ function wireDrop(zone, input, picker, onFiles) {
   zone.addEventListener('dragleave', () => zone.classList.remove('over'));
   zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
+// Beside a sentence that already gives the count, the unit and the dates, these two add nothing; the report keeps them.
+const worthSaying = (n) => !/^There was no row of column names|^“strategy” was read as percents/.test(n);
 // Pasting: the same check without a file. The box says how the cells were read before anything is checked, so a wrong
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
 const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'was not used, and does not count as a version' : 'were not used, and do not count as versions'} you tried.` : '');
@@ -1139,7 +1141,7 @@ function wirePaste() {
       try {
         kind = readBack(auto.csv).kind;
         const t = pc.checked && kind === 'returns' ? as(true) : auto, b = readBack(t.csv, !found?.list);
-        ready = t; msg = [`Found ${b.text}`, ...t.notes].join(' '); out.classList.add('good');
+        ready = t; msg = [`Found ${b.text}`, ...t.notes.filter(worthSaying)].join(' '); out.classList.add('good');
       } catch (e) { msg = plainProblem(e.message).join(' '); out.classList.add('bad'); }
     }
     pc.closest('label').hidden = kind !== 'returns'; every.closest('label').hidden = !found?.list; go.disabled = !ready;

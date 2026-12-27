@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### A form you can read
+
+- **Changed:** the fields under "Add details" had small grey names and black boxes. The names are larger, the fields are taller and match the page, and "From the starting balance" is no longer cut off on a phone.
+- **Changed:** the prop-firm rules' title and its usual values were squeezed into two columns. The values now sit under the title.
+- **Changed:** the paste box says what it found in one line, without giving the unit twice.
+- **Fixed:** a message under one field no longer pushes the field beside it down.
+
 ### The chart says how it ended
 
 - **Changed:** the line under the growth chart only said to hover. It now gives the whole record, the benchmark and the deepest fall, until you pick a day.

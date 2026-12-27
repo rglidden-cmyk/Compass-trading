@@ -3038,6 +3038,25 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one .rules > summary::after { margin-right: 4px; }
 .one .rules > :is(p, ul, form, .meta, .card-b) { margin: 0 0 var(--s4); padding: 0; }
 .one .rules > ul { padding-left: 1.2em; }
+/* The form under the tool: names that can be read, and fields in the page's own water instead of black holes. */
+@media screen {
+  .one .meta { gap: var(--s4) var(--s3); }
+  .one .meta:has(> .fld > .fld-bad), .one .meta > label { align-items: start; align-content: start; }
+  .one .meta label, .one .paste > label, .one .paste .chk { color: var(--text2); font-size: var(--fs-base); }
+  .one :is(.meta input:not([type=checkbox]), .meta select, .paste textarea) { border: 1px solid var(--line2); border-radius: 10px; background-color: var(--surface); font: 400 1rem/1.5 var(--sans); }
+  .one :is(.meta input:not([type=checkbox]), .meta select) { min-height: 44px; padding: 8px 12px; }
+  .one .meta :is(input, select):hover { border-color: var(--muted); }
+  .one .meta :is(input, select):focus-visible { border-color: var(--blue); }
+  .one .paste { border-radius: 18px; background: none; }
+  .one .paste #pasteText { padding: 12px; font-family: var(--mono); font-size: var(--fs-lg); }
+  .one .paste-go .btn { height: 44px; }
+  .one .meta > .rules { grid-column: 1 / -1; border-bottom: 0; border-top: 1px solid var(--line); }
+  .one .meta > .rules > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s4); padding-block: var(--s3); }
+  .one .meta > .rules > summary .muted { grid-row: 2; font-size: var(--fs-base); line-height: 1.4; }
+  .one .meta > .rules[open] > summary .muted { display: none; }
+}
+@media screen and (max-width: 35em) { .one .meta > :is(label:has([name=cDrawdown]), .fld:has(#mConsistency)) { grid-column: 1 / -1; } }
+@media screen and (max-width: 22em) { .one .meta .fld > #mHoldout { padding-inline: 8px 4px; font-size: var(--fs-base); } }
 .one .rules > ul li { font-size: 1rem; }
 .one #main > section > p + .rules { margin-top: var(--s4); }
 /* The report opens on the answer at every width; the long tables are one press away. */

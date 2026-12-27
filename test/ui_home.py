@@ -410,6 +410,16 @@ with sync_playwright() as p:
     assert q.evaluate(SIDE); q.click("#pasteGo"); q.wait_for_selector("#result1 .verdict"); t = q.inner_text("#result1")
     assert "(stand-in dates)" in t and "each number counts as one month" in t, t[:400]
     q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"
+    assert q.inner_text("#pasteRead") == "Found 3 daily returns, read as percents. 2 Jan 2024 to 4 Jan 2024.", q.inner_text("#pasteRead")
+    # The form under the tool: names of 14px or more, fields in line with each other, and no choice cut short.
+    for w in (320, 390, 1280):
+        q.set_viewport_size({"width": w, "height": 844}); q.evaluate("document.querySelectorAll('#moreRules, #moreRules details').forEach((d) => { d.open = true; })"); q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); q.wait_for_selector("#bad-trials")
+        small = q.evaluate("[...document.querySelectorAll('.meta label, .paste > label')].filter((e) => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 14).map((e) => e.textContent)"); assert not small, (w, small)
+        tops = q.evaluate("['[name=name]', '#mTrials'].map((s) => document.querySelector(s).getBoundingClientRect().top)"); assert abs(tops[0] - tops[1]) < 8, f"a message under one field should not push its neighbour down at {w}: {tops}"
+        room = q.evaluate("""(() => { const s = document.querySelector('[name=cDrawdown]'), c = getComputedStyle(s), x = document.createElement('canvas').getContext('2d'); x.font = c.font;
+          return s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - Math.max(...[...s.options].map((o) => x.measureText(o.text).width)); })()"""); assert room > 16, f"the loss limit is cut short at {w}: {room}"
+        assert q.evaluate(SIDE)
+    q.set_viewport_size({"width": 390, "height": 844}); q.fill("#mTrials", "1"); q.press("#mTrials", "Tab"); q.evaluate("document.querySelector('#moreRules').open = false")
     # The same column as a file, with row numbers as pandas saves them: read at once, and the period is asked in the report.
     q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
     q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t and "you stopped tuning" not in t.lower().split("what to do next")[1][:900], t[:400]

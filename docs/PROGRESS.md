@@ -20,6 +20,12 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (11:25 hourly run): a form you can read
+
+- **How:** opened everything on the page that starts closed (the paste box, the details form, an error) at three widths.
+- **Why did the form look like another site?** The page was redrawn part by part from what is open on arrival. The form starts closed, so it kept the old tool pages' small type and black fields.
+- **Comparable products:** from general knowledge, not looked up this hour: checkout and sign-up forms commonly use fields about 44px tall with 14 to 16px type.
+
 ## 2026-12-27 (10:25 hourly run): the chart says how it ended
 
 - **How:** looked at two open reports at computer and phone size, which the nightly run had left.
