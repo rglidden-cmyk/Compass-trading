@@ -89,3 +89,12 @@ test('restoring keeps the longer copy and never joins two that part ways', () =>
   assert.deepEqual(state(undefined, five), ['new', five]); assert.deepEqual(state(five, nine), ['longer', nine]); assert.deepEqual(state(nine, five), ['older', nine]);
   assert.deepEqual(state(five, five), ['same', five]); assert.deepEqual(state(five, other), ['split', five]); assert.deepEqual(state(rec, five), ['longer', five]);
 });
+
+test('inside the band is not called an edge until the total is clear of luck', () => {
+  const rec = { rows: [], expected: { mean: 0.001, sd: 0.01 }, periodsPerYear: 252, genesis: 'g', head: 'g' };
+  const at = (n, r) => band({ ...rec, rows: Array.from({ length: n }, (_, i) => ({ date: `d${i}`, r: r + (i % 2 ? 1e-6 : -1e-6), h: '' })) });
+  const flat = at(40, 0); assert.equal(flat.status, 'inside'); assert.equal(flat.beatsLuck, false, 'flat results fit the band and prove nothing');
+  assert.equal(at(40, 0.003).status, 'inside'); assert.equal(at(40, 0.003).beatsLuck, true);
+  const k = flat.clearAfter; assert.equal(k, 271); assert.equal(at(k, 0.001).beatsLuck, true); assert.equal(at(k - 2, 0.001).beatsLuck, false);
+  assert.equal(band({ ...rec, expected: { mean: -0.001, sd: 0.01 } }).clearAfter, null);
+});

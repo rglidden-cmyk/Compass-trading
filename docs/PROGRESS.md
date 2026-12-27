@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (15:25 hourly run): a tracked strategy is no longer praised for luck
+
+- **How:** gave a tracked strategy 45 days of results that added up to +0.5%. The card said "Keeping up with its backtest", in green.
+- **Why is that wrong?** The likely range was -5.3% to +16.9%. It holds zero, so a strategy with no edge fits it as well. Failing to rule the backtest out was reported as good news.
+- **Why did no test catch it?** The test for "Keeping up" used flat results. It checked the words, not whether they were deserved.
+- **What changed:** the total must now also beat what no edge would reach 19 times in 20. Until then the card says "Too close to call", with the time it takes at the backtest's own pace. The range and the "falling short" and "ahead" rules are unchanged.
+- **Known limit:** the time given assumes the backtest's pace is real. If the edge is smaller, it takes longer. Checking after every new result also makes a lucky pass more likely than 1 in 20 over time.
+- **Comparable products:** from general knowledge, not looked up this hour: tools for A/B tests commonly say how much more data is needed instead of naming a winner early.
+
 ## 2026-12-27 (14:25 hourly run): a refused file says why, and keeps saying it
 
 - **How:** added a file of new results to a tracked strategy. The card did not change, and it looked broken.

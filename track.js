@@ -120,6 +120,9 @@ export function mergeRecord(mine, saved) {
 /**
  * Live results vs the backtest's expectation. Cumulative log-ish sum of returns vs a normal band:
  * expected mean × n ± z × sd × √n (z = 1.645 for 90%). status: 'inside' | 'above' | 'below' | 'too-early'.
+ * Being inside the band is not evidence of an edge: early on the band holds zero too. beatsLuck says whether the total is
+ * more than a strategy with no edge and the same swings would reach 19 times in 20, and clearAfter is the number of
+ * periods it takes to get there at the backtest's own pace (null when the backtest made nothing).
  */
 export function band(record, z = 1.645) {
   const r = record.rows.map((x) => x.r);
@@ -130,10 +133,11 @@ export function band(record, z = 1.645) {
   r.forEach((x, i) => { cum += x; const k = i + 1; path.push({ date: record.rows[i].date, cum, lo: mu * k - z * s * Math.sqrt(k), hi: mu * k + z * s * Math.sqrt(k) }); });
   const liveSharpe = n > 1 && sd(r) > 0 ? (mean(r) / sd(r)) * Math.sqrt(ppy) : null;
   const expectedSharpe = s > 0 ? (mu / s) * Math.sqrt(ppy) : null;
+  const beatsLuck = n > 0 && cum > z * s * Math.sqrt(n), clearAfter = mu > 0 && s > 0 ? Math.floor((z * s / mu) ** 2) + 1 : null;
   let status = 'too-early';
   if (n >= 20) {
     const p = path.at(-1);
     status = p.cum < p.lo ? 'below' : p.cum > p.hi ? 'above' : 'inside';
   }
-  return { n, months: n / (ppy / 12), path, status, liveSharpe, expectedSharpe, chainOk: checkChain(record) };
+  return { n, months: n / (ppy / 12), path, status, beatsLuck, clearAfter, liveSharpe, expectedSharpe, chainOk: checkChain(record) };
 }

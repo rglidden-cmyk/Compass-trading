@@ -1362,7 +1362,7 @@ html:not(.calm) :is(.rules, .rd-gloss) > summary::after { transition: rotate 160
 .one .rules > summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: 52px; padding: 0; font-size: 1.0625rem; color: var(--text); }
 .one .rules > summary::after { margin-right: 4px; }
 .one .rules > :is(p, ul, form, .meta, .card-b) { margin: 0 0 var(--s4); padding: 0; }
-.one .rules > ul { padding-left: 1.2em; }
+.one .rules.rules > ul { padding-left: 18px; }
 @media screen {
 .one .meta { gap: var(--s4) var(--s3); }
 .one .meta:has(> .fld > .fld-bad), .one .meta > label { align-items: start; align-content: start; }

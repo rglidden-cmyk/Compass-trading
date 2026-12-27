@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### A tracked strategy is no longer praised for luck
+
+- **Fixed:** a tracked strategy inside its likely range was called "Keeping up with its backtest" in green, even with flat results. Early on, that range is so wide that a strategy with no edge fits it too. The card now says "Too close to call" until the results are more than luck would usually give, and about how long that takes.
+- **Fixed:** the dots in the "How do I get my file?" list hung outside the column.
+
 ### A refused file says why, and keeps saying it
 
 - **Fixed:** when new results for a tracked strategy were refused, for example for a date in the future, the reason showed in a corner for under three seconds and the card looked as if nothing had happened. It now stays on the card until you close it. A saved record that can't be restored does the same.

@@ -898,9 +898,11 @@ function bandHtml(b, rec) {
 function trackSays(b, rec) {
   const word = periodWord(rec.periodsPerYear), n = (k) => `${k.toLocaleString('en-US')} ${word}${k === 1 ? '' : 's'}`, end = b.path.at(-1);
   const sofar = `After ${n(b.n)}, its results add up to ${signed(end.cum)}. The backtest made ${signed(end.lo)} to ${signed(end.hi)} likely by now.`;
+  // Inside the range is not the same as proven: until the total is clear of luck, a strategy with no edge fits it as well.
+  if (b.status === 'inside' && !b.beatsLuck) return ['Too close to call', `${sofar} A strategy with no edge could be here too. ${!b.clearAfter ? 'Keep adding results before relying on it.' : b.clearAfter > b.n ? `At the backtest’s pace, it takes about ${n(b.clearAfter)} in all to tell them apart.` : 'At the backtest’s pace, it would be clear of luck by now. Keep adding results before relying on it.'}`];
   return {
     'too-early': ['Too early to judge', `${sofar} Compass gives its answer after ${n(20)}: ${20 - b.n} to go.`],
-    inside: ['Keeping up with its backtest', `${sofar} Keep adding results: the longer it holds, the more it proves.`],
+    inside: ['Keeping up with its backtest', `${sofar} That is also more than a strategy with no edge would usually make. Keep adding results: the longer it holds, the more it proves.`],
     above: ['Ahead of its backtest', `${sofar} A good stretch can be luck too, so change nothing and keep adding.`],
     below: ['Falling short of its backtest', `${sofar} Look first for costs, missed trades or late prices the backtest left out. If there are none, the edge is probably smaller than it looked. About 1 sound strategy in 20 is this low by bad luck.`],
   }[b.status];
@@ -915,7 +917,7 @@ function renderTracks() {
   if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>' + keep; return; }
   el.innerHTML = undo + all.map((rec) => {
     const b = band(rec), said = b.n ? trackSays(b, rec) : null;
-    const status = said ? `<div class="tsaid ${b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
+    const status = said ? `<div class="tsaid ${b.status === 'inside' && !b.beatsLuck ? 'close' : b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
       <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the unseen part of the backtest.</p>`
       : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with the unseen part of its backtest, which had a Sharpe (return for the risk taken) of ${num(b.expectedSharpe)}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">

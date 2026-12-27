@@ -240,15 +240,18 @@ with sync_playwright() as p:
     for w in (1280, 320):
         cx = b.new_context(viewport={"width": w, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
         body = "date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in pairs)
-        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Keeping up"), (0, 5, "Too early")):
+        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Too close to call"), (None, 25, "Keeping up"), (0, 5, "Too early")):
             g.goto(BASE + "/", wait_until="networkidle"); g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true")
             g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
             g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
             t0 = g.evaluate("Date.now()"); g.clock.set_fixed_time(t0 / 1000 + 90 * 86400)
+            if shift is None: # inside the range, and more than luck would give
+                e = g.evaluate("Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0].expected"); shift = e["mean"] / 2 + 1.645 * e["sd"] / n ** .5
             rows = [datetime.datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), datetime.timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
             g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
+            assert ("no edge could be here too" in said) == (title == "Too close to call"), said
             tops = g.evaluate("[...document.querySelectorAll('.tb-ends span')].map((e) => [e.textContent, e.getBoundingClientRect().top, e.getBoundingClientRect().right])")
             assert all(t in said for t, _, _ in tops) and all(y[1] - x[1] >= 12 for x, y in zip(tops, tops[1:])), ("labels match the words and never overlap", tops, said)
             assert g.evaluate(SIDE) and not errors, errors
@@ -422,6 +425,9 @@ with sync_playwright() as p:
           return s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - Math.max(...[...s.options].map((o) => x.measureText(o.text).width)); })()"""); assert room > 16, f"the loss limit is cut short at {w}: {room}"
         assert q.evaluate(SIDE)
     q.set_viewport_size({"width": 390, "height": 844}); q.fill("#mTrials", "1"); q.press("#mTrials", "Tab"); q.evaluate("document.querySelector('#moreRules').open = false")
+    q.evaluate("document.querySelectorAll('#main details').forEach((d) => { d.open = true; })")
+    hang = q.evaluate("[...document.querySelectorAll('#main details > ul')].filter((u) => u.getBoundingClientRect().left + parseFloat(getComputedStyle(u).paddingLeft) - u.parentElement.getBoundingClientRect().left < 16).length"); assert hang == 0, "a list's dots stay inside its column"
+    q.evaluate("document.querySelectorAll('#main details').forEach((d) => { d.open = false; })")
     # Several files given to the main box are all ranked, in view, and never cut down to the first without a word.
     many = [(f"many{k}.csv", "date,return\n" + "\n".join(f"{2010 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{((i * k) % 41 - 19) / 1000}" for i in range(700))) for k in (7, 11, 13)]
     SEEN = "() => { const o = document.querySelector('#result2'); return o.querySelectorAll('tbody tr').length === 3 && o.offsetParent && o.getBoundingClientRect().top >= -2 && o.getBoundingClientRect().top < innerHeight / 2; }"
