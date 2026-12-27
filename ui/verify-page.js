@@ -224,6 +224,8 @@ function bestSize(sizes) {
   const ok = sizes.filter((z) => z.breach < 0.15);
   return (ok.length ? ok : sizes).reduce((a, b) => (b.pass > a.pass ? b : a));
 }
+/** With a problem in the data the score describes the error, not the strategy, so it is not shown at all. */
+const noScore = (rep) => rep.verdict.key === 'data';
 function gauge(score, tone) {
   const r = 46, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, score)) / 100;
   const color = `var(--${tone === 'good' ? 'good' : tone === 'ok' ? 'ok' : tone === 'bad' ? 'bad' : 'neutral'})`;
@@ -269,7 +271,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.flatMap(plainProblem).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
   }
-  const s = rep.stats, m = rep.meta;
+  const s = rep.stats, m = rep.meta, broken = noScore(rep);
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
   const details = `${m.returns.toLocaleString('en-US')} ${esc(m.frequency)} returns · ${m.trials.toLocaleString('en-US')} version${m.trials === 1 ? '' : 's'} tried · ${m.holdoutDeclared ? 'tuning stopped on' : 'treated as unseen from'} ${esc(longDay(m.holdoutStart))}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
   // After an example the next thing to do is your own file. A strategy that failed is not offered for tracking first.
@@ -280,11 +282,11 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const parts = [['Luck check (Deflated Sharpe)', rep.score.parts.dsr, 40], ['Out-of-sample Sharpe', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfit (1 − PBO)', rep.score.parts.pbo, 15], ['Enough data for this claim', rep.score.parts.length, 10]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
-    ${gauge(rep.score.score, rep.verdict.tone)}
-    <div>
+    ${broken ? '' : gauge(rep.score.score, rep.verdict.tone)}
+    <div${broken ? ' class="noscore"' : ''}>
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
-      ${s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span>${ONE ? '' : `<span class="muted">(${haircut})</span>`}</p>` : s.haircut && s.reportedSharpe > 0 && !ask ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
+      ${broken ? '' : s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span>${ONE ? '' : `<span class="muted">(${haircut})</span>`}</p>` : s.haircut && s.reportedSharpe > 0 && !ask ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(longDay(m.from))} to ${esc(longDay(m.to))}${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
@@ -297,7 +299,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   </div>
   ${s.trades ? tradesHtml(s.trades, ONE ? foldButton('trades', 'Costs, wins and losing streaks') : '') : ''}
   ${s.tries && rep.verdict.key !== 'data' ? part('tries', triesLabel(s.tries), triesHtml(s.tries, { tried: s.trials, of: 'the returns after tuning stopped, like the verdict' })) : ''}
-  ${foldButton('numbers', 'Key numbers, score and years')}
+  ${foldButton('numbers', broken ? 'Key numbers and years' : 'Key numbers, score and years')}
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
@@ -311,14 +313,14 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}
       ${rep.evidence?.meta?.periodsPerYear === 365 ? '<tr><td>Days counted as a year (weekends are in this record)</td><td class="n">365</td></tr>' : ''}
     </tbody></table></div>
-    <div><h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
-      ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>
+    <div>${broken ? '' : `<h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
+      ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>`}
       ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
   ${foldButton('more', `Market, best ${unitOf(m.frequency)}s, falls and costs`)}
   <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
-  ${s.concentration ? concentrationHtml(s.concentration, ', so this does not change the score', m.frequency) : ''}
+  ${s.concentration ? concentrationHtml(s.concentration, broken ? '' : ', so this does not change the score', m.frequency) : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>
@@ -347,7 +349,7 @@ function toggleFold(b) {
 const STEP_GO = { holdout: ['mHoldout', 'Enter the date'], trials: ['mTrials', 'Enter the number'], turnover: ['mTurnover', 'Enter the turnover'], account: ['mAccount', 'Enter the size'] };
 function stepsHtml(rep, ask, size, sample) {
   const go = (id) => (STEP_GO[id] ? `<button type="button" class="link" data-act="field" data-field="${STEP_GO[id][0]}">${STEP_GO[id][1]}</button>` : id === 'track' ? '<button type="button" class="link" data-act="register">Track it</button>' : '');
-  const items = rep.steps.filter((x) => !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text).replace(/\d{4}-\d\d-\d\d/g, (d) => `<span class="day">${longDay(d)}</span>`)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
+  const items = rep.steps.filter((x) => x.id !== 'ignore' && !(ask && x.id === 'trials') && !(size && x.id === 'account') && !(sample && STEP_GO[x.id])).map((x) => `<li><p>${esc(x.text).replace(/\d{4}-\d\d-\d\d/g, (d) => `<span class="day">${longDay(d)}</span>`)} ${go(x.id)}</p></li>`), few = ONE && items.length > 4 ? 3 : items.length;
   return `<div class="next"><h3>What to do next</h3><ol>${items.slice(0, few).join('') || '<li><p>Keep tracking it forward.</p></li>'}</ol>${few < items.length ? part('steps', `${items.length - few} more steps`, `<ol>${items.slice(few).join('')}</ol>`) : ''}</div>`;
 }
 /**
@@ -494,7 +496,7 @@ function whatMoved(was, now, wasMeta, meta) {
   const show = (v, k0) => (k0 === 'accountSize' ? (v ? Number(v).toLocaleString('en-US') : was.fromTrades ? '100,000 (assumed)' : 'not given') : k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : k0 === 'holdoutStart' ? longDay(v) : String(v));
   const what = changed.map((k) => { const a = show(wasMeta[k], k), b = show(meta[k], k); return a == null || b == null ? `${SETTING[k]} changed` : `${SETTING[k]}: ${a} → ${b}`; }).join(', ');
   const dd = (r) => (r.stats.challenge ? pct(r.stats.challenge.pass, 0) : '—');
-  const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', String(was.score.score), String(now.score.score)], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
+  const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', ...(noScore(was) || noScore(now) ? ['', ''] : [String(was.score.score), String(now.score.score)])], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
     ['Luck check', pct(was.stats.dsr, 0), pct(now.stats.dsr, 0)], ['Sharpe after tuning stopped', num(was.stats.oosSharpe), num(now.stats.oosSharpe)], ['Worst drawdown', pct(was.stats.fullMaxDrawdown), pct(now.stats.fullMaxDrawdown)], ['Challenge passed', dd(was), dd(now)]].filter(([, a, b]) => a !== b);
   return { what, moves };
 }
@@ -687,11 +689,11 @@ function readThresholds() {
 }
 let batchFilter = '';
 // A file with nothing in it to judge is not a strategy that failed: it has no score, and is counted on its own.
-const unchecked = (r) => !r.report.ok, verdictOf = (r) => (unchecked(r) ? { label: 'Not checked', tone: '' } : r.report.verdict);
+const unchecked = (r) => !r.report.ok, unscored = (r) => unchecked(r) || noScore(r.report), verdictOf = (r) => (unchecked(r) ? { label: 'Not checked', tone: '' } : r.report.verdict);
 const VERDICT_ORDER = { verified: 0, promising: 1, unproven: 2, under: 3, overfit: 4, data: 5 };
 function batchVal(r, k) {
   const s = r.report.stats || {}, ft = r.report.fromTrades;
-  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: unchecked(r) ? 1 : -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
+  return ({ id: r.id, verdict: VERDICT_ORDER[r.report.verdict.key], score: unscored(r) ? 1 : -r.report.score.score, acct: -(ft?.accountSize ?? -1), total: -(s.totalReturn ?? -9), sharpe: -(s.reportedSharpe ?? -9), sortino: -(s.sortino ?? -9), dd: s.fullMaxDrawdown ?? 9, pf: -(s.profitFactor ?? -1), trades: -(ft?.trades ?? -1), cut: -(s.haircut?.sharpe ?? -9), oos: -(s.oosSharpe ?? -9), dsr: -(s.dsr ?? -9), chal: -(s.challenge?.pass ?? -1), pass: r.screen.pass ? 0 : 1 })[k];
 }
 function batchRows(res) {
   let rows = [...res.rows];
@@ -707,7 +709,7 @@ function batchTbody(res) {
     const said = r.screen.failed[0] === v.label ? '' : `<span class="v-in">${esc(v.label)}</span>`;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
     return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
-      <td class="c-v"><span class="pill ${v.tone}">${esc(v.label)}</span></td><td class="n">${unchecked(r) ? '—' : rep.score.score}</td>
+      <td class="c-v"><span class="pill ${v.tone}">${esc(v.label)}</span></td><td class="n">${unscored(r) ? '—' : rep.score.score}</td>
       <td>${said}${unchecked(r) ? '<span class="muted">Open to see why</span>' : r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
       <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
@@ -898,7 +900,7 @@ function renderTracks() {
       <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the backtest.</p>`
       : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with its backtest, which had a Sharpe of ${num(b.expectedSharpe)}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.label === 'Data problem' ? '' : rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
       ${status}
       <div class="actions">
         <label class="abtn primary">Add new returns<input type="file" accept=".csv,.txt,.xlsx,.htm,.html" data-append class="sr" /></label>
@@ -1235,7 +1237,7 @@ async function init() {
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
       const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unchecked(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unscored(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);

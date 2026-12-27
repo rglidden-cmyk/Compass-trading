@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (01:25 hourly run): no score when the data is wrong
+
+- **How:** looked at last hour's photo of a report with days missing. Its largest figure was a score of 25; its second step was “Ignore the score until then”.
+- **Why was there an instruction?** Because the number was there. Taking the number away removes the need for it, and one step from the list.
+- **Unchanged:** the API and the Python client still return the score, with the same step beside it, so that programs that read them keep working.
+- **Comparable products:** from general knowledge, not looked up this hour: credit agencies that cannot rate a file say so and give no number.
+
 ## 2026-12-27 (00:25 hourly run): several results a day
 
 - **How:** took the two failures that last hour's comparison left, hourly files and log returns, and tried 16 ways of writing them against a known answer.

@@ -19,6 +19,10 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### No score when the data is wrong
+
+- With a problem in the data, the report showed a large skill score and then said to ignore it. It now shows none: not in the report, the list of strategies and its download, the saved summary, the certificate or a saved record. The verdict comes first and says what to fix.
+
 ### Hourly results
 
 - A file with several results a day is now read: returns are compounded and a balance is taken at the day's end, and the report says so. It was refused before, because its dates repeat. A date that repeats with no time to tell the rows apart is still refused.

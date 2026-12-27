@@ -195,6 +195,8 @@ with sync_playwright() as p:
     first = page.inner_text("#result2 tbody tr:first-child")
     assert "verified" in first.lower() or "promising" in first.lower(), first
     assert "data problem" in page.inner_text("#result2").lower(), "the two broken applicants should be flagged"
+    cells = page.evaluate("[...document.querySelectorAll('#result2 tbody tr[data-id]')].map((r) => [r.cells[1].textContent.trim(), r.cells[2].textContent.trim()])")
+    assert all((s == "—") == (v in ("Data problem", "Not checked")) for v, s in cells) and ["Data problem", "—"] in cells, f"broken data gets no score: {cells}"
     # Columns follow the ranking (verdict and score next to the name); trade-log columns hide when no file was a trade log.
     heads = page.evaluate("[...document.querySelectorAll('#result2 thead th')].filter((t) => t.offsetParent).map((t) => t.innerText.trim().toLowerCase())")
     assert heads[:3] == ["strategy", "verdict", "score"], heads

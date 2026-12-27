@@ -321,6 +321,9 @@ with sync_playwright() as p:
     g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.set_input_files("#file1", {"name": "statement.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
     assert f"{len(days)} closing orders" in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read")
     g.set_viewport_size({"width": 390, "height": 844}); g.click("[data-sample=peek]"); wait(g, "/Data problem/.test(document.querySelector('#result1').textContent)", 30000)
+    # A score made of wrong figures says nothing about the strategy, so none is shown, open or folded; the verdict leads.
+    assert "score" not in g.text_content("#result1").lower() and not g.locator("#result1 .gauge, #result1 .haircut, #result1 .parts").count(), g.text_content("#result1")[:600]
+    assert g.evaluate("document.querySelector('#result1 .vlabel').getBoundingClientRect().bottom <= document.querySelector('#result1 .verdict p').getBoundingClientRect().top")
     assert not g.evaluate("[...document.querySelectorAll('.growth .g-ax')].filter((t) => t.getBoundingClientRect().left < t.ownerSVGElement.getBoundingClientRect().left - 1).length"), "very large percents fit beside the chart"
     # Your own file with many things to do shows three, with the rest one press away.
     csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('martingale').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
