@@ -220,6 +220,14 @@ export function moneyMoves(r) {
   return r.flatMap((x, i) => (Math.abs(x) > limit ? [i] : []));
 }
 
+/** How large the strategy is beside its benchmark when it is only the benchmark at another size (2 = twice), else null. */
+export function sizeOfBenchmark(r, b) {
+  const n = r.length; if (!b || b.length !== n || n < 30) return null;
+  const mr = r.reduce((a, x) => a + x, 0) / n, mb = b.reduce((a, x) => a + x, 0) / n; let rr = 0, bb = 0, rb = 0;
+  for (let i = 0; i < n; i++) { rr += (r[i] - mr) ** 2; bb += (b[i] - mb) ** 2; rb += (r[i] - mr) * (b[i] - mb); }
+  // A few days out of the market, or a real fund's tracking error, is far more than 0.01% of the movement; rounding and a steady fee are less.
+  return rb > 0 && 1 - (rb * rb) / (rr * bb) < 1e-4 ? Math.max(0.01, Math.round((rb / bb) * 100) / 100) : null;
+}
 /**
  * Data-quality and look-ahead flags that statistics alone would miss.
  * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
@@ -307,6 +315,10 @@ export function dataFlags(dates, r, opts = {}) {
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
   const limit = daily ? 0.5 : 1, wild = (opts.benchmark || []).filter((x) => Math.abs(x) > limit).length;
   if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `The benchmark moved more than ${limit * 100}% in ${wild} single period${wild === 1 ? '' : 's'}. Either it has errors, or it is in percent where decimals are expected.` });
+  // 5d. The benchmark itself, at any size: its lead comes from borrowing or holding less, so there is no choice to judge.
+  const size = sizeOfBenchmark(r, opts.benchmark);
+  if (size) flags.push({ id: 'benchmark-copy', level: 'critical', text: size === 1 ? 'The strategy and its benchmark have practically the same returns, so there is nothing to compare.'
+    : `The strategy moves exactly like its benchmark, at about ${size} times the size. Any lead comes from the size, not from skill.` });
   // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
   if (opts.blanks > 0) {
     const n = opts.blanks, many = n > 0.01 * ((opts.rows || r.length) + n), one = n === 1;
@@ -422,6 +434,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
     if (bad.includes('missing-rows')) add('rows', 'Export every period, the flat and losing ones too, then check it again.');
     if (bad.includes('extreme') || bad.includes('benchmark-units')) add('units', 'Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.');
+    if (bad.includes('benchmark-copy')) add('copy', 'Check that you exported the strategy’s own returns, not the benchmark’s. If it holds the benchmark all the time, there is no decision to test.');
     if (bad.some((id) => ['sharpe-too-high', 'win-rate', 'same-day'].includes(id))) add('lookahead', 'Look for tomorrow\'s prices in today\'s decision. Make each trade wait until the bar after its signal, then run the backtest again.');
     if (!out.length) add('data', 'Fix the problem named above, then check it again.');
     add('ignore', 'Ignore the score until then. It describes the error, not the strategy.');

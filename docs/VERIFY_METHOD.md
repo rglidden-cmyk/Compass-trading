@@ -58,7 +58,8 @@ How the figures are read:
      active periods are gains (in monthly data only if the share is also over 90%, or more than 5 points above what
      the record's own average and swings would give); gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
-     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
+     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); a strategy that is only its
+     benchmark at some size (all but 0.01% of its movement is the benchmark's); rows missing from
      the file (more than 1% of weeks or months; in daily data, see below).
    - **Warnings:** a balance that moves more than 5% and more than 10 times a strong day (the 95th percentile of its
      moves), which is usually money paid in or taken out; Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of

@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (rules that must always hold)
+
+- Checked 220 random strategies: more tries never helps, half the size gives the same luck check, and column order changes nothing.
+- New critical flag `benchmark-copy`: all but 0.01% of the strategy's movement is its benchmark's. Same rule in the Python client.
+
 ## 2026-12-26 (page and Python client compared)
 
 - Ran 160 random files through both. After two fixes they agree, except that the client raises an error for a benchmark-only file where the

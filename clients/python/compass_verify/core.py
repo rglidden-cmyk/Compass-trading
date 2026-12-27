@@ -266,6 +266,14 @@ def _money_moves(r: np.ndarray) -> list[int]:
     return [int(i) for i in np.flatnonzero(np.abs(r) > limit)]
 
 
+def _size_of_benchmark(r, b):
+    """How large the strategy is beside its benchmark when it is only the benchmark at another size, else None (sizeOfBenchmark in verify.js)."""
+    if b is None or len(b) != len(r) or len(r) < 30: return None
+    x = r - r.mean(); y = np.asarray(b, float); y = y - y.mean()
+    rr, bb, rb = float(x @ x), float(y @ y), float(x @ y)
+    return max(0.01, _js_round(rb / bb * 100) / 100) if rb > 0 and 1 - rb * rb / (rr * bb) < 1e-4 else None
+
+
 def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
@@ -323,6 +331,9 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
             add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}{', weekends too' if seven else ''}, with 0 when nothing changed.")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
     if wild: add("benchmark-units", "critical", f"The benchmark moved more than {limit:.0%} in {wild} single period{'' if wild == 1 else 's'}. Either it has errors, or it is in percent where decimals are expected.")
+    size = _size_of_benchmark(r, benchmark)
+    if size: add("benchmark-copy", "critical", "The strategy and its benchmark have practically the same returns, so there is nothing to compare." if size == 1
+                 else f"The strategy moves exactly like its benchmark, at about {size:g} times the size. Any lead comes from the size, not from skill.")
     if blanks: add("blanks", "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", _blank_text(blanks))
     return flags
 
@@ -365,6 +376,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         if "blanks" in bad: add("fill", "Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.")
         if "missing-rows" in bad: add("rows", "Export every period, the flat and losing ones too, then check it again.")
         if "extreme" in bad or "benchmark-units" in bad: add("units", "Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.")
+        if "benchmark-copy" in bad: add("copy", "Check that you exported the strategy’s own returns, not the benchmark’s. If it holds the benchmark all the time, there is no decision to test.")
         if any(i in bad for i in ("sharpe-too-high", "win-rate", "same-day")): add("lookahead", "Look for tomorrow's prices in today's decision. Make each trade wait until the bar after its signal, then run the backtest again.")
         if not out: add("data", "Fix the problem named above, then check it again.")
         add("ignore", "Ignore the score until then. It describes the error, not the strategy.")

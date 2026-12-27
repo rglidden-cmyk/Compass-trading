@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Holding the benchmark at another size is not skill
+
+- **Fixed:** an index bought at twice its size was called promising (87/100), with "a lead of 12% to 45% a year, all of it above zero". The
+  report now says that it moves exactly like its benchmark and that the lead comes from the size. A column that repeats the benchmark is
+  named too. A fund that tracks an index, or a strategy that leaves the market for a few days, is judged as before.
+
 ### Returns that never change, and blanks in the Python client
 
 - **Fixed:** a file with the same return in every row (0.0004, 0.0004, …) got a Sharpe in the quadrillions and advice about look-ahead, or

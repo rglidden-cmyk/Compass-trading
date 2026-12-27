@@ -466,3 +466,16 @@ test('money paid into an account is pointed out, and a market shock or a returns
   assert.equal(find({ csv: file(r) }), undefined); assert.equal(find({ csv: file(wild) }), undefined);
   assert.equal(find({ csv: ['date,strategy', ...r.map((x, i) => `${d[i]},${i === 400 ? 0.33 : x}`)].join('\n') }), undefined); // returns hold no payments
 });
+
+test('holding the benchmark at another size is not called skill', () => {
+  const z = g0(31), D = calendar(2500, 1), b = D.map(() => 0.0007 + 0.009 * z()), noise = D.map(() => 0.0005 * z()), round = (x) => Math.round(x * 1e5) / 1e5;
+  const copy = (r) => verify({ dates: D, returns: r, benchmark: b }), flag = (rep) => rep.flags.find((f) => f.id === 'benchmark-copy');
+  for (const [size, words] of [[1, /practically the same returns/], [2, /about 2 times the size/], [1.5, /about 1\.5 times/], [0.5, /about 0\.5 times/]]) {
+    for (const r of [b.map((x) => size * x), b.map((x) => round(size * x)), b.map((x) => size * x - 0.00006)]) {
+      const rep = copy(r); assert.equal(rep.verdict.key, 'data', String(size)); assert.match(flag(rep).text, words); assert.equal(rep.steps[0].id, 'copy');
+    }
+  }
+  // A real fund that tracks the index, a strategy out of the market for a few days, and the index sold short are not copies.
+  for (const r of [b.map((x, i) => x + noise[i]), b.map((x, i) => (i % 500 < 3 ? 0 : x)), b.map((x) => -x)]) assert.equal(flag(copy(r)), undefined);
+  assert.equal(flag(verify({ dates: D, returns: b })), undefined, 'without a benchmark there is nothing to copy');
+});
