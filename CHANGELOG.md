@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The Python client matches dates by day
+
+- **Fixed:** when the other versions' dates carried a time of day, none of them met the strategy's. Every version was then read as 0% each
+  day, and the verdict (often "overfit") came from those zeros. Dates now match by day, whatever their time or time zone, for the benchmark
+  too. Versions with no date in common with the strategy are refused.
+
 ### The API refuses lists that don't line up
 
 - **Fixed:** the API gave a verdict when the benchmark or a version had more or fewer returns than there were dates, with every figure set

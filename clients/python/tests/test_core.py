@@ -198,3 +198,16 @@ def test_a_blank_beside_a_balance_counts_once_as_on_the_page(tmp_path):
     assert py["reasons"] == js["reasons"] and py["reasons"][0].startswith("10 dates have no figure")
     assert py["score"]["score"] == js["score"]["score"]
     assert abs(py["stats"]["dsr"] - js["stats"]["dsr"]) < 1e-3
+
+
+def test_dates_are_matched_by_day_whatever_their_time_or_zone():
+    g = np.random.default_rng(1); d = pd.bdate_range("2015-01-01", periods=1500); days = lambda: pd.Series(0.0005 + 0.01 * g.standard_normal(1500), index=d)
+    r, b, v = days(), days(), pd.DataFrame({"a": days(), "b": days()})
+    want = verify(r, benchmark=b, variants=v); assert want["ok"] and want["stats"]["pbo"] is not None
+    for i in (d + pd.Timedelta(hours=16), d.tz_localize("America/New_York"), d.tz_localize("UTC")):
+        assert verify(r, benchmark=b.set_axis(i), variants=v.set_axis(i)) == want
+        assert verify(r.set_axis(i), benchmark=b, variants=v) == want
+    # Versions that never meet the strategy's dates used to be read as 0% every day and judged.
+    for bad, says in ((v.set_axis(d + pd.Timedelta(days=9000)), "no dates in common"), (pd.concat([v, v.iloc[:1]]), "two rows for the same date")):
+        rep = verify(r, variants=bad); assert rep["verdict"]["key"] == "data" and says in rep["reasons"][0]
+    with pytest.raises(ValueError, match="variants need"): verify(r, variants=v.reset_index(drop=True))

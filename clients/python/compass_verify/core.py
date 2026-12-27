@@ -426,11 +426,15 @@ def _blank_text(n: int) -> str:
     return f"{n} date{' has' if n == 1 else 's have'} no figure for the strategy or its benchmark and {'was' if n == 1 else 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest."
 
 
+def _by_day(x, what: str):
+    """x with its dates as plain days, so a close stamped 16:00, or in New York time, meets the same day stamped 00:00."""
+    if not isinstance(x.index, pd.DatetimeIndex): raise ValueError(f"{what} need a DatetimeIndex (or pass dates=)" if what == "returns" else f"{what} need a DatetimeIndex")
+    return x.set_axis(x.index.tz_localize(None).normalize())
+
+
 def _to_series(returns, dates=None) -> pd.Series:
     s = returns if isinstance(returns, pd.Series) else pd.Series(np.asarray(returns, float), index=pd.to_datetime(dates) if dates is not None else None)
-    if not isinstance(s.index, pd.DatetimeIndex):
-        raise ValueError("returns need a DatetimeIndex (or pass dates=)")
-    return s.astype(float)
+    return _by_day(s, "returns").astype(float)
 
 
 def _failure(reasons: list[str]) -> dict:
@@ -486,6 +490,10 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     if bs is not None: bs = bs[full]
     if api_url and blanks: # the API takes only complete returns, so it could not know
         return _failure([_blank_text(blanks)])
+    if variants is not None and variants.shape[1]:
+        variants = _by_day(variants, "variants")
+        if not variants.index.is_unique: return _failure(["The other versions have two rows for the same date."])
+        if not variants.index.isin(s.index).any(): return _failure(["The other versions have no dates in common with the strategy."])
     columns = None if variants is None or not variants.shape[1] else [variants[c].reindex(s.index).fillna(0).to_numpy(float) for c in variants]
     if api_url:
         body = {"dates": [d.strftime("%Y-%m-%d") for d in s.index], "returns": s.tolist(), "trials": trials, "name": name,

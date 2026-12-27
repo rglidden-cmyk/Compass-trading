@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (Python client: dates by day)
+
+- `_by_day()` in `core.py` drops the time and zone from the strategy's, benchmark's and versions' dates before they are joined. A zoned date keeps its own calendar day.
+- A version missing only some of the strategy's dates still counts 0 on those, as on the page.
+
 ## 2026-12-27 (lists sent to the API)
 
 - `verify()` checks the length of `benchmark` and of each version, and that versions hold numbers. A missing value in a version still counts as 0, as in a file.
