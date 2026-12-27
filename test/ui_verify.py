@@ -219,6 +219,14 @@ with sync_playwright() as p:
     wait(page, "/pass your rules/.test(document.querySelector('#bSum').textContent)", 30000)
     assert page.locator("#result2 .batch tr[data-id]").count() == 30
 
+    # Screening many is a search too: say how many would clear the luck check with no edge, once that is one or more.
+    assert page.locator("#bLuck").is_hidden(), "30 strategies, each the best of 200: luck passes none"
+    page.fill("#thresholds [name=trials]", "1"); page.press("#thresholds [name=trials]", "Tab")
+    wait(page, "/about 6 of 30 would clear your luck check/.test(document.querySelector('#bLuck').innerText)", 30000)
+    page.fill("#thresholds [name=minDsr]", "0"); page.press("#thresholds [name=minDsr]", "Tab"); assert "luck check is off" in page.inner_text("#bLuck")
+    page.fill("#thresholds [name=minDsr]", "99"); page.press("#thresholds [name=minDsr]", "Tab"); assert page.locator("#bLuck").is_hidden()
+    page.fill("#thresholds [name=minDsr]", "80"); page.press("#thresholds [name=minDsr]", "Tab")
+
     # Only analytics POSTs leave the page: never the returns.
     assert all(u.endswith("/api/event") for u in posts), posts
 

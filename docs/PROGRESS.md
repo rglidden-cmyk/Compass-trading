@@ -4,6 +4,12 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (passes by luck when screening many)
+
+- `passByLuck(trials, level)` in `stats.js` is the chance that one strategy with no edge clears the luck check; `luckyPasses()` in `verify.js` adds it up over a batch.
+- Simulated: of 600 strategies with no edge, 72 to 108 passed the usual rules when judged as the only version tried, and 2 to 4 as the best of 10 (the form's default).
+- It changes no verdict, score or rule. The Python `verify_batch` table does not have it.
+
 ## 2026-12-27 (records the browser won't store)
 
 - `saveTracks()` keeps the records in memory (`unsaved`) when `localStorage` throws, and `loadTracks()` reads them from there. The next save that works clears it.

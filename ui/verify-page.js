@@ -3,7 +3,7 @@
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
-import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
+import { publicSummary, screen, luckyPasses, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
@@ -657,6 +657,7 @@ function batchTbody(res) {
 function batchHtml(res) {
   return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
   ${ONE ? `<p id="bWhy" class="muted small-note">${whyFailed(res)}</p>` : ''}
+  <p id="bLuck" class="small-note"${luckHtml(res) ? '' : ' hidden'}>${luckHtml(res)}</p>
   <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" />${ONE ? '' : `<span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span>`}<span style="margin-left:auto"></span>${ONE ? '<button type="button" class="btn sm" data-bact="cols" aria-pressed="false">All columns</button>' : ''}<button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}${ONE ? ' lite' : ''}"><thead><tr><th data-sort="id">Strategy</th><th class="c-v" data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n c-r" data-sort="total">Total return</th><th class="n c-x" data-sort="sharpe">Sharpe</th><th class="n c-x" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n c-x" data-sort="sortino">Sortino</th><th class="n c-x" data-sort="dd">Max DD</th><th class="n c-x" data-sort="pf">Profit factor</th><th class="n c-x" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-x c-tl" data-sort="acct">Account</th><th class="n c-x c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}
@@ -677,6 +678,12 @@ function whyFailed(res) {
   const n = new Map(); for (const r of res.rows) if (!r.screen.pass) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
   return n.size ? `Main reasons for failing: ${[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${esc(k[0].toLowerCase() + k.slice(1))} (${c})`).join(', ')}.` : '';
 }
+/** Screening many at once is itself a search: how many would clear the luck check with no edge at all. */
+function luckHtml(res) {
+  const { thresholds: t } = batchJob.set, n = Math.round(luckyPasses(res.rows, t));
+  if (!(t.minDsr > 0)) return '<strong>The luck check is off</strong>, so strategies with no edge at all can pass.';
+  return n < 1 ? '' : `<strong>By luck alone, about ${n} of ${res.total} would clear your luck check</strong> with no edge at all.${res.passed && res.passed <= n ? ' No more than that pass here, so these passes prove little.' : ''} Raise “Min luck check %” to let fewer through.`;
+}
 const summaryHtml = (res, was = null) => `<strong>${res.passed}</strong> of ${res.total} strategies pass your rules${was != null && was !== res.passed ? ` <span class="rep-was">(was ${was})</span>` : ''}.`;
 let batchJob = null, batchSeq = 0; // the strategies on screen, so that changed rules can judge them again
 /** Judge the batch on screen again, in place: the sort, the filter and the open report stay as they are. */
@@ -689,6 +696,7 @@ function showAgain(rows) {
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
   $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) $('#bWhy').innerHTML = whyFailed(lastBatch);
+  $('#bLuck').innerHTML = luckHtml(lastBatch); $('#bLuck').hidden = !$('#bLuck').innerHTML;
   say(`${lastBatch.passed} of ${lastBatch.total} strategies pass your rules, was ${was}.`);
 }
 function openRow(id, animate = true) {

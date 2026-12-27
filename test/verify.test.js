@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSteps, whyText, verify, verifyBatch, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
-import { pbo, normInv } from '../stats.js';
+import { nextSteps, whyText, verify, verifyBatch, luckyPasses, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
+import { pbo, normInv, deflatedSharpe, passByLuck } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -501,4 +501,16 @@ test('lists of returns must line up with the dates: a benchmark or version of an
     [{ variants: [{ name: 'fast', returns: v.map((x, i) => (i === 5 ? 'abc' : x)) }] }, /“fast” has a return that is not a number/]]) {
     const rep = ask(o); assert.equal(rep.verdict.key, 'data'); assert.match(rep.reasons[0], says);
   }
+});
+
+test('passByLuck: the share of strategies with no edge that clear the luck check, as simulated', () => {
+  const z = g0(91), noise = Array.from({ length: 3000 }, () => Array.from({ length: 252 }, () => 0.01 * z()));
+  for (const [tries, level] of [[1, 0.8], [1, 0.95], [10, 0.5], [10, 0.8]]) {
+    const seen = noise.filter((r) => deflatedSharpe(r, tries).dsr >= level).length / noise.length, said = passByLuck(tries, level);
+    assert.ok(Math.abs(seen - said) < 4 * Math.sqrt((said * (1 - said)) / noise.length) + 0.002, `${tries} tries at ${level}: ${seen} seen, ${said} said`);
+  }
+  assert.ok(Math.abs(passByLuck(1, 0.8) - 0.2) < 1e-6); assert.equal(passByLuck(5, 0), 1); assert.equal(passByLuck(1, 1), 0);
+  const D = calendar(252, 1), t = { minYears: 0, minScore: 0, minDsr: 0.8, maxDrawdown: 1, maxPbo: 1 };
+  const b = verifyBatch([...noise.slice(0, 50).map((returns, i) => ({ id: `n${i}`, dates: D, returns, meta: { trials: 1 } })), { id: 'broken', csv: 'x' }], t);
+  assert.ok(Math.abs(luckyPasses(b.rows, t) - 10) < 1e-3, 'one in five of the 50 that could be checked');
 });

@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Screening many strategies says how many would pass by luck
+
+- **Added:** above the ranking, Compass says how many of the strategies would clear your luck check with no edge at all, once that is one or
+  more, and says so when no more than that pass. With 200 strategies, one version tried each and the usual 80% rule, it is about 40.
+
 ### Tracking says when the browser won't keep a record
 
 - **Fixed:** when the browser refused to store a record (storage blocked or full), the page still said "Now tracking" or "Added 3 new

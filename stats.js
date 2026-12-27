@@ -200,9 +200,19 @@ export function deflatedSharpe(r, trials = 1, srVar = null) {
   const n = r.length;
   const v = srVar ?? 1 / Math.max(1, n - 1);
   const N = Math.max(1, trials);
-  const g = 0.5772156649; // Euler–Mascheroni
-  const srStar = N > 1 ? Math.sqrt(v) * ((1 - g) * normInv(1 - 1 / N) + g * normInv(1 - 1 / (N * Math.E))) : 0;
+  const srStar = Math.sqrt(v) * bestOf(N);
   return { dsr: psr(r, srStar), srStarAnnual: srStar * Math.sqrt(PERIODS), trials: N };
+}
+/** The best of N draws of pure luck, on average, in standard errors. */
+function bestOf(N) {
+  const g = 0.5772156649; // Euler–Mascheroni
+  return N > 1 ? (1 - g) * normInv(1 - 1 / N) + g * normInv(1 - 1 / (N * Math.E)) : 0;
+}
+
+/** The chance that one strategy with no edge, judged as the best of `trials`, still has a Deflated Sharpe of at least `level`. */
+export function passByLuck(trials, level) {
+  if (!(level > 0)) return 1;
+  return level >= 1 ? 0 : 1 - normCdf(bestOf(Math.max(1, trials)) + normInv(level));
 }
 
 /**

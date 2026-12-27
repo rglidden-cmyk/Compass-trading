@@ -10,7 +10,7 @@
 // trading unless the strategy is forward-tracked (see track.js).
 import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
 import { everyDay, tradeStats } from './trades.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv, normCdf } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, passByLuck, normInv, normCdf } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -618,6 +618,9 @@ export function splitBatchCsv(text) {
   }
   return [...groups].map(([id, rows]) => ({ id, csv: [rest, ...rows].join('\n') }));
 }
+
+/** How many rows of a batch would clear the luck check on average if none had an edge. */
+export const luckyPasses = (rows, t) => rows.reduce((n, { report }) => n + (report.ok ? passByLuck(report.meta.trials, t.minDsr) : 0), 0);
 
 /** Verify many strategies and rank them: verdict order, then skill score. items: [{ id, csv | dates+returns, meta }]. */
 export function verifyBatch(items, thresholds = DEFAULT_THRESHOLDS) {
