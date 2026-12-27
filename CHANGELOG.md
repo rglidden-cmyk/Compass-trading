@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### A bad few months is not proof of overfitting
+
+- **Fixed:** with one or two years of data, about 1 in 6 simulated strategies with a real, steady edge were called "Likely overfit",
+  because the last few months happened to be weak. A fall over less than a year is now reported under "Unproven", with both explanations:
+  chance, or a rule fitted to the past. Longer records, declared tries and files with several versions are judged as before.
+
 ### Holding the benchmark at another size is not skill
 
 - **Fixed:** an index bought at twice its size was called promising (87/100), with "a lead of 12% to 45% a year, all of it above zero". The

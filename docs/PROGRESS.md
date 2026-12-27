@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (falls over less than a year)
+
+- The Sharpe-fall rule now needs a year after the holdout, like every other verdict. Before and after figures are in `docs/VERIFY_METHOD.md`.
+- Also checked 160 random trade lists: row order, split trades, times and account size with money scaled together change nothing.
+
 ## 2026-12-27 (rules that must always hold)
 
 - Checked 220 random strategies: more tries never helps, half the size gives the same luck check, and column order changes nothing.

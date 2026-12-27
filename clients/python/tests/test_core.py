@@ -130,6 +130,10 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.02 * g.standard_normal(900)[keep], index=d[keep]), 1))
     g = np.random.default_rng(500); d = pd.bdate_range("2015-01-01", periods=900); b = pd.Series(0.0006 + 0.009 * g.standard_normal(900), index=d)
     cases += [(b * c, b, 1) for c in (1, 2, 1.5, 0.33)] + [(b + 0.0005 * g.standard_normal(900), b, 1)] # the benchmark at other sizes
+    for k in range(6): # a good start and a poor finish, over less and more than a year
+        g = np.random.default_rng(600 + k); n = [300, 500, 1300][k % 3]; d = pd.bdate_range("2015-01-01", periods=n)
+        r = 0.01 * g.standard_normal(n) + np.where(np.arange(n) < 0.7 * n, 0.0016, -0.0003)
+        cases.append((pd.Series(r, index=d), pd.Series(0.01 * g.standard_normal(n), index=d), 1))
     cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"

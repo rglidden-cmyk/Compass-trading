@@ -85,7 +85,8 @@ How the figures are read:
 5. **Verdict**, in this order:
    1. **Data problem:** any critical flag.
    2. **Likely overfit:** PBO > 50%, or Deflated Sharpe < 50% after 10+ tries, or Sharpe falling from above 1
-      before the holdout to under 30% of that after it.
+      before the holdout to under 30% of that after it, when there is at least a year after it. With less, the fall is
+      reported and the verdict is Unproven.
    3. **Underperforming:** the evidence report says it lagged the benchmark out of sample.
    4. **Verified:** the evidence report rates it robust, Deflated Sharpe ≥ 95%, PBO < 30% (if known) and score ≥ 70.
    5. **Promising:** the evidence report rates it promising or robust.
@@ -117,7 +118,10 @@ How the figures are read:
 - **Falls after the holdout:** ratio rules, "beyond chance" rules and fixed floors were compared over their whole range.
   Each one that flags fewer honest records also catches fewer lucky picks. Requiring the earlier Sharpe to be clearly
   above zero for its length does better on average (7.6% honest and 51% caught, against 8.9% and 47%), but only by
-  moving catches from 3-year records to 7-year ones, so the rule is unchanged.
+  moving catches from 3-year records to 7-year ones, so the ratio is unchanged.
+- **Falls over less than a year (2026-12-27):** with 1 or 2 years of data in all, 17–18% of records with a true Sharpe of 1 or 1.5 were
+  called "Likely overfit" (150 each), and so were 58–63% of the luckiest of 20 tries. All of them are now Unproven, which
+  endorses neither. Declared tries and versions in the file are still judged at any length.
 - **Deleted days:** simulated noise with its worst days deleted (US-like calendar, 150 records per case). With 5% deleted,
   97% are a data problem at 3, 5 and 8 years; with 6%, 99% or more. With 4% deleted only 10–71% are, and most of the rest
   get the warning. **Deleting fewer than about 3% of days is not detected.** Records with fewer than 400 active days are not

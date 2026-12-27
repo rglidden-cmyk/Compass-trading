@@ -404,10 +404,11 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
   if (key === 'overfit') {
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
     if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
-    if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
+    if (decay && years >= 1) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
     return out;
   }
-  if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`];
+  if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`,
+    ...(decay ? [`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} to ${oosSharpe.toFixed(2)} in that time. Over less than a year, that can be chance or a rule fitted to the past.`] : [])];
   if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
   if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
   const what = benchmark ? 'lead over the benchmark' : 'return', range = `${p1(ci.lo)} to ${p1(ci.hi)}`;
@@ -517,7 +518,7 @@ export function verify(input, meta = {}) {
   const critical = flags.filter((f) => f.level === 'critical');
   const decay = isSharpe != null && isSharpe > 1 && oosSharpe < 0.3 * isSharpe;
   const key = critical.length ? 'data'
-    : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || decay ? 'overfit'
+    : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || (decay && rep.meta.oosReturns >= ppy) ? 'overfit' // under a year, 1 in 5 real edges fall this far by chance
     : rep.evidence.key === 'under' ? 'under'
     : rep.evidence.key === 'robust' && dsr >= 0.95 && !(pboValue >= 0.3) && score.score >= 70 ? 'verified'
     : rep.evidence.key === 'robust' || rep.evidence.key === 'promising' ? 'promising' : 'unproven';

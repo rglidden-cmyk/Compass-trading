@@ -479,3 +479,15 @@ test('holding the benchmark at another size is not called skill', () => {
   for (const r of [b.map((x, i) => x + noise[i]), b.map((x, i) => (i % 500 < 3 ? 0 : x)), b.map((x) => -x)]) assert.equal(flag(copy(r)), undefined);
   assert.equal(flag(verify({ dates: D, returns: b })), undefined, 'without a benchmark there is nothing to copy');
 });
+
+test('a fall in results over less than a year is reported, not called overfitting', () => {
+  const D = calendar(1260, 1), z = g0(77), shape = (n, before, after) => { // the exact average before and after, so that only the length differs
+    const k = Math.floor(n * 0.7), part = (len, sharpe) => { const x = Array.from({ length: len }, () => z()), m = x.reduce((a, b) => a + b, 0) / len, s = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (len - 1)); return x.map((v) => 0.01 * ((v - m) / s + sharpe / Math.sqrt(252))); };
+    return { dates: D.slice(0, n), returns: [...part(k, before), ...part(n - k, after)] };
+  };
+  const short = verify(shape(500, 2, 0.1)), long = verify(shape(1260, 2, 0.1));
+  assert.equal(short.verdict.key, 'unproven'); assert.match(short.reasons[0], /^Only 0\.5 years/); assert.match(short.reasons[1], /fell from 2\.\d+ to 0\.\d+ in that time.*can be chance or a rule fitted/);
+  assert.equal(long.verdict.key, 'overfit'); assert.match(long.reasons.join(), /typical of a rule fitted to the past/);
+  assert.equal(verify(shape(500, 2, 1.8)).reasons.length, 1, 'no fall, nothing to report');
+  const many = verify(shape(500, 2, 0.1), { trials: 200 }); assert.equal(many.verdict.key, 'overfit', 'declared tries still count at any length'); assert.doesNotMatch(many.reasons.join(), /typical of/);
+});
