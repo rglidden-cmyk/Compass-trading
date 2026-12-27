@@ -492,6 +492,8 @@ function courseHtml(dates, r, holdout, declared, field = null) {
   const beside = before.filter((i) => i >= cut * .4).map((i) => +Y(i)), top = at > 60 && Math.max(...beside) > 58 && Math.min(...beside) > 34;
   return `<div class="course" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none">${cut ? `<path class="u was" d="${under(before)}"/><path class="was" d="${path(before)}"/>` : ''}<path class="u" d="${under(after)}"/>${rivals}<path d="${path(after)}"/></svg>${cut ? `<span class="${at > 60 ? 'l' : ''}${top ? ' t' : ''}" style="left:${at.toFixed(1)}%">${declared ? 'Tuning stopped' : 'Assumed end of tuning'}</span>` : ''}</div>`;
 }
+const PAPER = 700; // an A4 or Letter sheet inside its margins, in CSS pixels
+let growthPaper = null;
 function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
   if (ONE) {
     const cut = tries && holdout ? dates.findIndex((x) => x >= holdout) : -1, bench = b?.length === r.length ? b.slice(cut) : null, field = cut >= 0 ? race(r.slice(cut), bench, tries) : null;
@@ -503,11 +505,14 @@ function drawGrowth(out, dates, r, b, holdout, declared, tries = 0) {
   out.querySelector('.why')?.insertAdjacentHTML('afterend', growthHtml(dates, r, b, holdout, w, declared)); wireGrowth(out, dates, r, b);
   if (growthResize) window.removeEventListener('resize', growthResize);
   let timer;
-  growthResize = () => { clearTimeout(timer); timer = setTimeout(() => {
-    const fig = out.querySelector('.growth'), now = inner();
+  const fit = (now) => {
+    const fig = out.querySelector('.growth');
     if (!fig || now <= 0 || Math.abs(now - w) < 2) return;
     w = now; fig.outerHTML = growthHtml(dates, r, b, holdout, w, declared); wireGrowth(out, dates, r, b);
-  }, 150); };
+  };
+  growthResize = () => { clearTimeout(timer); timer = setTimeout(() => { if (titleWas === null) fit(inner()); }, 150); };
+  // A chart drawn for a phone would be stretched to twice its size on paper, so it is drawn again at the sheet's width.
+  growthPaper = (on) => { clearTimeout(timer); fit(on ? PAPER : inner()); };
   window.addEventListener('resize', growthResize);
 }
 /** One short line for screen readers: the whole report is too much to read out each time it changes. */
@@ -533,8 +538,9 @@ function setForPrint(rep) {
   document.title = `Compass check - ${(rep.meta.name || 'strategy').replace(/[\\/:*?"<>|]+/g, ' ').trim()}`;
   $('#result1').dataset.printed = `Compass strategy check. Printed ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} from ${location.host}`;
   document.body.classList.add('print-report');
+  growthPaper?.(true);
 }
-addEventListener('afterprint', () => { if (titleWas === null) return; document.title = titleWas; titleWas = null; document.body.classList.remove('print-report'); });
+addEventListener('afterprint', () => { if (titleWas === null) return; document.title = titleWas; titleWas = null; document.body.classList.remove('print-report'); growthPaper?.(false); });
 // The browser's own Print does the same once a report is open.
 if (ONE) addEventListener('beforeprint', () => { if (last?.report?.ok && $('#result1 .verdict')) setForPrint(last.report); });
 

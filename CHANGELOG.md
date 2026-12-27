@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-27
 
+### A report printed from a phone looks like one printed from a computer
+
+- **Fixed:** the growth chart was stretched to more than twice its size on paper, and left most of the first page empty. It is now drawn again for the sheet, then put back.
+- **Fixed:** the step numbers under "What to do next" now really use the page's font. The rule added in the entry below had no effect on them.
+- **Fixed:** on a phone, the star after a part year stays beside the year.
+
 ### A report no longer contradicts itself
 
 - **Fixed:** the prop-firm table could put a green "Best balance" on a position size that passed 1% of the time. A size is now marked only when at least half of its replays pass, with breaches under 15%.

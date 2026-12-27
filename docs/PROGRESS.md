@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (23:25 hourly run): printing from a phone
+
+- **How:** made a SIMULATED monthly file with a benchmark, opened every part at phone size, then saved the summary, the copied text and the PDF.
+- **Why was page one empty?** The chart is drawn at the screen's width. On paper it was scaled up to the sheet, grew too tall for the space left, and moved to page two.
+- **Fix:** it is drawn again at 700 px before printing, and at the screen's width after.
+- **Mistake found:** the last run said the step numbers had the page's font. They did not: `:is()` ignores `::before`, and its test looked only at elements. Both are fixed.
+- **Not tested:** a real phone's own print sheet, which may not send the browser's "before print" event. The Print button in the report does not depend on it.
+- **Comparable products:** from general knowledge, not looked up this hour: invoice and analytics tools lay a PDF out for the page, whatever the screen it was asked for on.
+
 ## 2026-12-27 (22:25 hourly run): a report no longer contradicts itself
 
 - **How:** opened every part of a trade log's report at phone and desktop size, and read it as one text.

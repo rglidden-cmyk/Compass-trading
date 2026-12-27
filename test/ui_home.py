@@ -620,6 +620,12 @@ with sync_playwright() as p:
     assert "so 100,000 is assumed, and these odds depend on it" in g.evaluate("document.querySelector('#result1 .challenge').textContent")
     odd = g.evaluate("""() => [...document.querySelectorAll('#result1 *')].filter((e) => { const s = getComputedStyle(e), m = s.backgroundColor.match(/^rgb\\((\\d+), (\\d+), (\\d+)\\)$/);
       return (!e.matches('.i-tip') && /Iowan|Palatino|Georgia/.test(s.fontFamily)) || (m && +m[1] < 60 && m[3] - m[1] < 6); }).map((e) => e.tagName + '.' + e.className)""")
+    steps = g.evaluate("getComputedStyle(document.querySelector('#result1 .next li'), '::before').fontFamily"); assert not re.search("Iowan|Palatino|Georgia", steps), ("the step numbers", steps)
+    assert g.evaluate("[...document.querySelectorAll('#result1 .y-yr')].every((e) => e.scrollHeight < 24)"), "a year and its star stay on one line"
+    # Printed from a phone, the chart is drawn for the sheet instead of stretched to it, and goes back afterwards.
+    seen = "document.querySelector('#result1 .growth svg').viewBox.baseVal.width"; small = g.evaluate(seen); assert small < 400, small
+    g.evaluate("window.dispatchEvent(new Event('beforeprint'))"); assert g.evaluate(seen) == 700, g.evaluate(seen)
+    g.evaluate("window.dispatchEvent(new Event('afterprint'))"); assert g.evaluate(seen) == small, g.evaluate(seen)
     assert not odd, ("text in another font, or boxes in black instead of navy", odd[:8]); assert not errors, errors
     b.close()
 print("ui_home ok")

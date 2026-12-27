@@ -2975,7 +2975,8 @@ html.calm .nav a:active, html.calm .iconbtn:active, html.calm .cta-white:active 
 .one .sim-stamp { font-size: 11px; }
 .one thead th { background: var(--raised); }
 .one :is(input, select, textarea) { background-color: var(--bg2); }
-.one :is(.tries-lead, .next li::before) { font-family: var(--sans); font-style: normal; }
+.one .y-yr { white-space: nowrap; }
+.one .tries-lead, .one .next li::before { font-family: var(--sans); font-style: normal; }
 .one .tries-lead { font-size: 1.125rem; }
 .one .next li::before { font-size: 14px; font-weight: 500; }
 .one thead th { letter-spacing: 0; } /* as wide as 11px was with its spacing: every column still fits a 320px phone */
