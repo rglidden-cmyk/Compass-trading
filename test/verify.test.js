@@ -520,3 +520,17 @@ test('a file of a few rows is told it is too short, not that its dates are irreg
   for (const d of [['2014-01-02', '2014-01-03', '2014-01-06'], ['2014-01-03', '2014-01-07'], ['2014-01-02', '2014-01-20', '2014-01-24', '2014-02-20']]) assert.match(say(d), new RegExp(`^Only ${d.length} rows are not enough to check\\. Export at least 60 daily, 52 weekly or 36 monthly`));
   assert.match(say(['2014-03-31', '2014-06-30', '2014-09-30', '2014-12-31']), /three months apart/);
 });
+
+test('the waiting step promises only what waiting can do: a lead that keeps its size is usually, not always, clear by then', () => {
+  const z = g0(9), D = calendar(4200, 1); let clear = 0, cases = 0;
+  for (let k = 0; k < 200 && cases < 60; k++) {
+    const r = Array.from({ length: 700 }, () => 0.0006 + 0.01 * z()), h = r.slice(400), m = h.reduce((a, x) => a + x, 0) / 300;
+    const rep = verify({ dates: D.slice(0, 700), returns: r }, { holdoutStart: D[400] }), step = rep.steps.find((x) => x.id === 'months');
+    if (!step) continue;
+    assert.match(step.text, /it will probably be statistically clear by then/);
+    const add = Math.ceil((Number(step.text.match(/about (\d+)/)[1]) * 252) / 12); if (700 + add > D.length) continue;
+    const q = Array.from({ length: add }, () => 0.01 * z()), qm = q.reduce((a, x) => a + x, 0) / add;
+    cases++; if (verify({ dates: D.slice(0, 700 + add), returns: [...r, ...q.map((x) => x - qm + m)] }, { holdoutStart: D[400] }).stats.excessCI.lo > 0) clear++;
+  }
+  assert.ok(cases >= 40 && clear / cases > 0.5 && clear / cases < 0.95, `${clear} of ${cases}`);
+});

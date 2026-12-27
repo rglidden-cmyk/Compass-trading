@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (the advice to wait)
+
+- Words only: `moreMonthsNeeded` is unchanged. Of 240 simulated records whose lead kept its size exactly, 60 to 65% were clear after the months named; waiting 20% longer made it 70 to 76%.
+- Also simulated: the challenge pass and breach odds come within 2 points of the truth. No change needed.
+
 ## 2026-12-27 (very short files)
 
 - `spacingText()` and `_spacing_text()` call out fewer than 10 rows before judging the spacing. Files checked with odd names, 9,000 rows, a byte-order mark and Windows line ends, and broken page links, needed no change.
