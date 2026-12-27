@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (04:25 hourly run): yearly results are not days
+
+- **How:** dropped ten realistic layouts on the page and read each answer. Seven were right, one was too short on purpose and was told so, and quarterly files got an unhelpful refusal. The yearly one was wrong: “34 daily returns, 1 Jan 2001 to 15 Feb 2001”.
+- **Why?** 1990, 1991, 1992 count up by one, as row numbers do, and row numbers are dropped before a list is read. With the years gone, stand-in dates were added.
+- **Why not check yearly results?** The monthly check already needs 36 results. That many years or quarters is rare, and so few points can seldom tell skill from luck.
+- **Comparable products:** from general knowledge, not looked up this hour: return-analysis libraries mostly assume daily data and annualise whatever they are given.
+
 ## 2026-12-27 (03:25 hourly run): the chart from the keyboard
 
 - **How:** finished what the last run left (“capture”), and asked of each part of the report who cannot use it. The daily values in the growth chart needed a pointer; axe cannot find that, because a picture with a label passes.

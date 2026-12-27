@@ -19,6 +19,7 @@ export function plainProblem(text) {
   if (m) return m[1] === '2' ? [`The first column should hold dates, but it starts with “${m[2]}”.`, 'Put the date of each result first, with its year: 2024-01-31, for example.'] : [`Row ${m[1]} has “${m[2]}” where its date should be.`, 'Correct that row or remove it, then check the file again.'];
   m = String(text).match(/^Dates must increase with no duplicates \(row with (.*)\)/);
   if (m) return [`The dates repeat or go back at ${longDay(m[1])}.`, 'Keep one row for each date, in order. If each row is a trade, name its columns “Close time” and “Profit”, and the trades of a day are added up.'];
+  if (/^Rows must be daily, weekly or monthly/.test(String(text))) return ['The results here are not a day, a week or a month apart.', 'If they are quarterly or yearly, export the same record by month or by day, then check it again.'];
   return [plainDays(text)];
 }
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');

@@ -114,6 +114,12 @@ with sync_playwright() as p:
     assert v2 in ("Likely overfit", "Unproven", "Underperforming"), v2
     assert "needs variant columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
 
+    # One return a year is named as such: its years are not taken for row numbers, nor its results for days.
+    y = b.new_page(viewport={"width": 390, "height": 844}); y.goto(page.url.split("#")[0], wait_until="networkidle"); wait(y, "window.__verifyReady === true")
+    y.set_input_files("#file1", files=[{"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year,Return\n" + "\n".join(f"{1990 + i},{(i * 37 % 23) - 9}.5%" for i in range(34))).encode()}])
+    wait(y, "/Data problem/.test(document.querySelector('#result1').textContent)"); said = y.inner_text("#result1")
+    assert "one result for each year" in said and "by month or by day" in said and "2001" not in said and "daily returns" not in said, said[:400]
+    y.close()
     # Look-ahead sample → data problem with a flag.
     page.click(".samples [data-sample=peek]")
     wait(page, "document.querySelector('#result1').innerText.includes('Peeks at the future')", 20000)

@@ -19,6 +19,10 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Yearly and quarterly results are named, not misread
+
+- A file with one return a year was read as that many trading days in 2001: the years looked like row numbers and were dropped. The page now says that it has one result for each year, and what to export instead. The same for quarters, however they are written.
+
 ### The chart from the keyboard, and a clearer market table
 
 - The growth chart can be read with the arrow, Page, Home and End keys, and a screen reader hears each day's figures. Before, only a pointer or a finger could reach them.

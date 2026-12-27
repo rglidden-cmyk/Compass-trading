@@ -132,3 +132,18 @@ test('a refusal says what was found and what to do', () => {
   assert.throws(() => parseReturnsCsv('date,return\nx1,0.1\nx2,0.2\nx3,0.1'), (e) => plainProblem(e.message).length === 2);
   assert.equal(plainProblem(verify({ dates: ['2021-01-04', '2021-01-04', '2021-01-05'], returns: [0.1, 0.1, 0.1] }, {}).reasons[0]).length, 2);
 });
+
+test('one result a year or a quarter is named as such, never turned into days', () => {
+  const Y = Array.from({ length: 34 }, (_, i) => 1990 + i), ret = (i) => ((i * 37 % 23) - 9).toFixed(1), says = (t) => tidyFile(t).error?.what, year = 'This has one result for each year.', quarter = 'This has one result for each quarter.';
+  const rows = Y.map((y, i) => [y, `${ret(i)}%`]), Q = Array.from({ length: 40 }, (_, i) => [2005 + (i >> 2), (i % 4) + 1]);
+  for (const [k, t] of Object.entries({ csv: `year,return\n${rows.map((r) => r.join(',')).join('\n')}`, bare: rows.map((r) => r.join(',')).join('\n'), tabs: rows.map((r) => r.join('\t')).join('\n'), newest: `Year;Return\n${[...rows].reverse().map((r) => r.join(';')).join('\n')}`,
+    average: `Year,Return,S&P 500\n${rows.map((r) => `${r.join(',')},5%`).join('\n')}\nAverage,8%,5%`, markdown: `| Year | Return |\n|---|---|\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}` })) { assert.equal(bare(t)?.error?.what, year, k); assert.equal(says(t), year, k); }
+  for (const [k, t] of Object.entries({ after: `quarter,return\n${Q.map(([y, q], i) => `${y} Q${q},${ret(i)}%`).join('\n')}`, before: `Period,Return\n${Q.map(([y, q], i) => `Q${q} ${y},${ret(i)}%`).join('\n')}`, short: Q.map(([y, q], i) => `Q${q}'${String(y).slice(2)}\t${ret(i)}`).join('\n'),
+    grid: `Year,Q1,Q2,Q3,Q4\n${Y.map((y, i) => [y, ret(i), ret(i + 1), ret(i + 2), ret(i + 3)].join(',')).join('\n')}` })) assert.equal(says(t), quarter, k);
+  // Row numbers and balances near two thousand are still what they were.
+  assert.deepEqual(bare(L.map((x, i) => `${i + 1}. ${x}`).join('\n')).list.map(Number), R);
+  assert.equal(bare('2000\n2001\n2002\n2003').list.length, 4); assert.equal(bare('2000.5\n2010.2\n1999.1').list.length, 3);
+  // With whole dates the checks find the gaps themselves, and the page says so in the same words.
+  const ends = Q.map(([y, q], i) => [new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10), +ret(i) / 100]), rep = verify({ dates: ends.map((r) => r[0]), returns: ends.map((r) => r[1]) });
+  assert.equal(rep.ok, false); assert.match(rep.reasons.flatMap(plainProblem).join(' '), /quarterly or yearly, export the same record by month/);
+});

@@ -60,6 +60,18 @@ function cellsOf(lines) {
 }
 const ODD_MONTHS = { what: 'This looks like a table of months and years, but not every month could be placed.', how: 'Give each year one row and each month one number, with no month missing in between. If you copied it from a page, copy it into a spreadsheet first, or save it as CSV, so that empty months stay empty.' };
 
+const YEAR_ROW = /^"?((?:19|20)\d\d)"?\s*[,;\t| ]\s*\S/, QUARTER_ROW = /^"?(?:(?:19|20)\d\d[\s/-]*Q[1-4]|Q[1-4][\s'/-]*(?:19|20)?\d\d)"?\s*[,;\t| ]\s*\S/i;
+/**
+ * One result a year or a quarter: { error } saying what is needed instead, or null. Years that follow each other look
+ * like row numbers, and were once dropped as such, which turned 30 years into 30 days.
+ */
+function tooFewAYear(lines) {
+  const all = lines.map((l) => l.trim().replace(/^\|\s*/, '')).filter((l) => l && !/^[|\s:-]+$/.test(l)), rows = all.filter((l) => /^"?(\d|Q[1-4]\W)/i.test(l)); if (rows.length < 3 || all.length - rows.length > 3) return null;
+  const y = rows.map((l) => +(l.match(YEAR_ROW)?.[1] ?? NaN)), step = y[1] - y[0], years = Math.abs(step) === 1 && y.every((x, i) => i === 0 || x - y[i - 1] === step);
+  const quarters = rows.every((l) => QUARTER_ROW.test(l)) || (years && /\bQ1\b.*\bQ4\b/i.test(all[0]));
+  return years || quarters ? { error: { what: `This has one result for each ${quarters ? 'quarter' : 'year'}.`, how: 'Compass checks daily, weekly or monthly results. Export the same record by month or by day, then check it again.' } } : null;
+}
+
 // Columns that describe a trade or a bar can't be put in order as returns without dates, and a column of dates that could not be read is no result.
 const NOT_RETURNS = /profit|p\s*&\s*l|\bpnl\b|price|size|qty|quantity|volume|lots?\b|^(open|high|low|close|symbol|side|type|id|no|#|date|time|timestamp|datetime|day|month|year|period|quarter|datum|fecha)$/i;
 const unnamed = (k) => ({ what: `There are ${k} columns of numbers here with no dates and no names, so Compass can't tell which one is the strategy.`, how: 'Write a name above each column, such as strategy and benchmark, or keep only the strategy.' });
@@ -89,6 +101,7 @@ export function bare(text) {
   const { rows: cells, spaced } = cellsOf(t.split(/\r?\n/).filter((l) => l.trim())), top = cells.findIndex(monthHead), full = !spaced || cells.slice(top + 1).every((r) => r.length === cells[top]?.length);
   // Its years would pass for results in a plain list, so a table of months is read as one or not at all.
   const table = full ? monthTable(cells) : null; if (table) return table; if (top >= 0) return { error: ODD_MONTHS };
+  const coarse = tooFewAYear(t.split(/\r?\n/)); if (coarse) return coarse;
   let lines = t.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^Name:.*dtype|^dtype:/.test(l));
   if (lines.length > 2 && lines.every((l) => /^\|.*\|$/.test(l))) return { text: lines.filter((l) => !/^[|\s:-]+$/.test(l)).map((l) => l.slice(1, -1).split('|').map((c) => c.trim()).join('\t')).join('\n') };
   // Row numbers in front, as pandas saves and prints them or as a numbered list, are not results.
