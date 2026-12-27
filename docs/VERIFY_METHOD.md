@@ -97,7 +97,9 @@ How the figures are read:
   inputs always give the same id and report.
 - **Forward tracking** (`track.js`): registration freezes the public summary. Each appended return extends an FNV
   hash chain from a genesis hash, so editing, removing or reordering history breaks the chain. The live cumulative
-  return is compared with the backtest's out-of-sample mean ± 1.645·sd·√n (a 90% band).
+  return is compared with the backtest's out-of-sample mean ± 1.645·sd·√(n·(1 + n/m)), a 90% band, where the mean came from
+  m returns. The n/m part allows for the error in that mean. Without it (before 2026-12-27), a sound strategy was called too low
+  22% of the time after a year when m was 76 days, and 13% when m was a year, instead of 5% (6,000 simulated records each).
 - **Signed badges** (`api/verify.js`): an HMAC-SHA256 of the public summary with `VERIFY_SIGNING_SECRET`. Badges show
   the verdict only when the signature matches.
 

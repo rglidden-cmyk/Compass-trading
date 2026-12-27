@@ -117,17 +117,24 @@ export function mergeRecord(mine, saved) {
   return d > 0 ? { record: saved, state: 'longer' } : { record: mine, state: d ? 'older' : 'same' };
 }
 
+/** How many returns the backtest's average came from, by the dates of its unseen part. Infinity when a record does not say. */
+function periodsBehind(record) {
+  const { holdoutStart: a, to: b } = record.report || {}, n = Math.round(((Date.parse(b) - Date.parse(a)) / (365.25 * 864e5)) * record.periodsPerYear) + 1;
+  return n >= 2 ? n : Infinity;
+}
+
 /**
  * Live results vs the backtest's expectation. Cumulative log-ish sum of returns vs a normal band:
- * expected mean × n ± z × sd × √n (z = 1.645 for 90%). status: 'inside' | 'above' | 'below' | 'too-early'.
+ * expected mean × n ± z × sd × √(n × (1 + n / m)) (z = 1.645 for 90%). The mean is itself an estimate from m returns, and
+ * its error adds up with every live one: without n / m, a sound strategy looked too low far more often than 1 time in 20. status: 'inside' | 'above' | 'below' | 'too-early'.
  */
 export function band(record, z = 1.645) {
   const r = record.rows.map((x) => x.r);
   const n = r.length;
   const { mean: mu, sd: s } = record.expected;
   const ppy = record.periodsPerYear;
-  const path = []; let cum = 0;
-  r.forEach((x, i) => { cum += x; const k = i + 1; path.push({ date: record.rows[i].date, cum, lo: mu * k - z * s * Math.sqrt(k), hi: mu * k + z * s * Math.sqrt(k) }); });
+  const path = [], m = periodsBehind(record); let cum = 0;
+  r.forEach((x, i) => { cum += x; const k = i + 1, reach = z * s * Math.sqrt(k * (1 + k / m)); path.push({ date: record.rows[i].date, cum, lo: mu * k - reach, hi: mu * k + reach }); });
   const liveSharpe = n > 1 && sd(r) > 0 ? (mean(r) / sd(r)) * Math.sqrt(ppy) : null;
   const expectedSharpe = s > 0 ? (mu / s) * Math.sqrt(ppy) : null;
   let status = 'too-early';

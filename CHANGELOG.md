@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Fewer false alarms on tracked strategies
+
+- **Fixed:** a tracked strategy could be called "Falling short of its backtest" too easily. The report says about 1 sound strategy in 20 is
+  that low by bad luck, but after a year it was up to 1 in 5 when the backtest had only a few unseen months. The likely range now allows
+  for how uncertain the backtest itself was. Records already being tracked use the new range too; their results are untouched.
+
 ### A bad few months is not proof of overfitting
 
 - **Fixed:** with one or two years of data, about 1 in 6 simulated strategies with a real, steady edge were called "Likely overfit",

@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-27 (the range for tracked strategies)
+
+- `band()` in `track.js` adds the error in the backtest's own average, from the dates already saved in each record. Figures in
+  `docs/VERIFY_METHOD.md`. Not covered: looking every day gives more chances of a false alarm than one look does.
+
 ## 2026-12-27 (falls over less than a year)
 
 - The Sharpe-fall rule now needs a year after the holdout, like every other verdict. Before and after figures are in `docs/VERIFY_METHOD.md`.

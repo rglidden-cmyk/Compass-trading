@@ -38,6 +38,22 @@ test('band: same-process live data sits inside; a collapse falls below', () => {
   assert.equal(band(append(register(rep, backR, { today: back.at(-1) }), live.slice(0, 5)).record).status, 'too-early');
 });
 
+test('band: a sound strategy is called too low about 1 time in 20, however short its backtest', () => {
+  const day = (n) => new Date(Date.UTC(2010, 0, 4) + n * 864e5).toISOString().slice(0, 10), weekdays = Array.from({ length: 1400 }, (_, i) => day(i)).filter((d) => new Date(d).getUTCDay() % 6), g = lcg(61);
+  for (const m of [76, 252]) {
+    let low = 0, high = 0; const runs = 1500, k = 252;
+    for (let i = 0; i < runs; i++) {
+      const x = Array.from({ length: m + k }, () => 0.0006 + 0.01 * gauss(g)), seen = x.slice(0, m), mu = seen.reduce((a, b) => a + b, 0) / m, sd = Math.sqrt(seen.reduce((a, b) => a + (b - mu) ** 2, 0) / (m - 1));
+      const s = band({ report: { holdoutStart: weekdays[0], to: weekdays[m - 1] }, periodsPerYear: 252, expected: { mean: mu, sd }, rows: x.slice(m).map((r, j) => ({ date: weekdays[m + j], r })) }).status;
+      if (s === 'below') low++; if (s === 'above') high++;
+    }
+    for (const share of [low / runs, high / runs]) assert.ok(share > 0.03 && share < 0.075, `${m}: ${share}`);
+  }
+  // A record without those dates still gets the plain band.
+  const p = band({ periodsPerYear: 252, expected: { mean: 0, sd: 0.01 }, rows: [{ date: weekdays[0], r: 0 }] }).path[0];
+  assert.ok(Math.abs(p.hi - 0.01645) < 1e-9 && Math.abs(p.lo + 0.01645) < 1e-9);
+});
+
 test('only successful reports can be registered; today must be a date', () => {
   assert.throws(() => register({ ok: false }, [], { today: '2020-01-01' }));
   const rep = verify({ dates: back, returns: backR }, {});
