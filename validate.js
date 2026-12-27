@@ -63,6 +63,22 @@ export function columnKind(name, values) {
   return 'returns';
 }
 
+const RESULT_RE = /(^| )(rets?|returns?)$|^strat(egy)?$/, BOOK_RE = /^(cash|holdings?|invested|margin( used)?|buying power)$/;
+/**
+ * Columns whose figures cannot be results, whatever they are called: a setting that never changes, or, beside a column of
+ * returns, an indicator on the scale of a price, a flag of whole numbers, or moves of over 50% at a time. And the parts of an
+ * account beside its total. Fewer than 20 figures say too little. `cols` are { name, raw }. Gives their places; the column of returns itself is never one.
+ */
+export function notResults(cols) {
+  const c = cols.map((x) => ({ name: String(x.name).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim(), v: x.raw.filter(Number.isFinite), kind: columnKind(x.name, x.raw), own: columnRole(x.name) === 'strategy' }));
+  const typical = (x) => median(x.v.filter(Boolean).map(Math.abs)) / (x.kind === 'percent' ? 100 : 1), still = (x) => x.v.length > 1 && x.v.every((y) => y === x.v[0]);
+  const at = c.findIndex((x) => x.own && RESULT_RE.test(x.name) && !HELPER_RE.test(x.name) && !still(x)), small = at >= 0 && c[at].kind !== 'equity' && typical(c[at]) < 0.05;
+  const account = c.some((x) => x.own && x.kind === 'equity' && WORTH_RE.test(x.name));
+  const out = c.flatMap((x, i) => (x.own && i !== at && x.v.length >= 20 && (still(x) || (account && x.kind === 'equity' && BOOK_RE.test(x.name))
+    || (small && (x.kind === 'equity' ? !/(equity|balance|nav|value)$/.test(x.name) : x.kind === 'returns' && (x.v.every(Number.isInteger) || typical(x) > 0.5)))) ? [i] : []));
+  return new Set(c.some((x, i) => x.own && !out.includes(i)) ? out : []);
+}
+
 function toReturns(kind, values) {
   if (kind === 'percent') return values.map((x) => x / 100);
   if (kind === 'equity') return values.slice(1).map((x, i) => (values[i] > 0 ? x / values[i] - 1 : NaN));
@@ -226,6 +242,8 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
+  const not = notResults(numeric); ignored.push(...numeric.filter((_, i) => not.has(i)).map((c) => c.name));
+  for (let i = numeric.length - 1; i >= 0; i--) if (not.has(i)) numeric.splice(i, 1);
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
   const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));

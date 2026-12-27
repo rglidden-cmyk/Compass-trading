@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (06:25 hourly run): figures say what a column is
+
+- **How:** took up what the last run left open, columns with names nobody listed. Nine layouts of the same returns gave six different answers; in three a moving average or a buy flag was judged as the strategy.
+- **Why did names fail?** There is no end to the names of indicators. But returns have a look of their own: small, of both signs, not whole numbers. So the figures decide, and only beside a column that calls itself returns.
+- **Left alone on purpose:** without a column named as returns, small figures of any name are still strategies.
+- **Still open:** prices with indicators and no returns at all; a leveraged copy of the strategy still counts as a version.
+- **Comparable products:** from general knowledge, not looked up this hour: spreadsheet importers guess a column's type from its values, not its title.
+
 ## 2026-12-27 (05:25 hourly run): extra columns are not versions tried
 
 - **How:** dropped fourteen more layouts on the page. The same 900 returns scored “Unproven” alone, and “Likely overfit” with an excess return or a risk-free rate beside them.

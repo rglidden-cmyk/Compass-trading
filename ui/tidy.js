@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, readAmount } from '../validate.js';
+import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, notResults, readAmount } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -470,6 +470,8 @@ export function tidyColumns(raw) {
   if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);
   let bench = -1; const shared = [], own = [], aside = helperColumns(head.slice(1));
+  const figures = head.map((_, j) => j).filter((j) => j && !aside.has(j - 1) && numberReader(body.map((r) => r[j] ?? '')).isNumber), not = notResults(figures.map((j) => ({ name: head[j], raw: body.map((r) => (BLANK.test((r[j] ?? '').trim()) ? NaN : Number(r[j]))) })));
+  for (const i of not) aside.add(figures[i] - 1);
   for (let j = 1; j < head.length; j++) {
     if (aside.has(j - 1) || !numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
     const role = columnRole(head[j]);

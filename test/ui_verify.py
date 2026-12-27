@@ -122,6 +122,9 @@ with sync_playwright() as p:
         got = z.evaluate("[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]"); note = z.text_content("#result1 .rep-read") if z.locator("#result1 .rep-read").count() else ""; z.close(); return got, note
     alone, beside = judged([("return", lambda x: x)]), judged([("Risk Free", lambda x: .0001), ("return", lambda x: x), ("Excess Return", lambda x: x - .0001)])
     assert alone[0] == beside[0] and "were not used, and do not count as versions you tried" in beside[1], (alone, beside)
+    # Nor does an indicator in front of them, which was once judged as the strategy.
+    led = judged([("sma_50", lambda x: 100 + 1000 * x), ("buy_flag", lambda x: 1 if x > 0 else -1), ("return", lambda x: x)])
+    assert led[0] == alone[0] and "“return” was judged" in led[1] and "sma_50" in led[1], (alone, led)
     # One return a year is named as such: its years are not taken for row numbers, nor its results for days.
     y = b.new_page(viewport={"width": 390, "height": 844}); y.goto(page.url.split("#")[0], wait_until="networkidle"); wait(y, "window.__verifyReady === true")
     y.set_input_files("#file1", files=[{"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year,Return\n" + "\n".join(f"{1990 + i},{(i * 37 % 23) - 9}.5%" for i in range(34))).encode()}])

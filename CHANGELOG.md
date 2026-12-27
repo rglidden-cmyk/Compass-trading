@@ -19,6 +19,12 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### A moving average is never judged as the strategy
+
+- **Fixed:** with an indicator, a buy flag or a setting in front of the returns, Compass judged that column and counted the real returns as another version tried. Behind the returns, each one counted as a version. **Check such files again.**
+- They are now told from returns by their figures, whatever they are called: a price level, whole numbers, a value that never changes, or moves of over 50% at a time. The report names each one.
+- Cash and holdings beside an account's total are left out too. Same rule in the API, the command line and the Python client.
+
 ### Extra columns no longer change the verdict
 
 - **Fixed:** an “Excess Return”, “Risk Free” or “Alpha” column, or long and short halves beside their total, counted as other versions tried. The same returns could then be called “Likely overfit”. **Check such files again.**

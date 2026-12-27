@@ -53,6 +53,31 @@ def _kind(col: pd.Series) -> str:
     return "equity" if len(v) and (v > 0).all() and v.median() > 0.5 else "returns"
 
 
+_RESULT = re.compile(r"(^| )(rets?|returns?)$|^strat(egy)?$")
+_BOOK = re.compile(r"^(cash|holdings?|invested|margin( used)?|buying power)$")
+
+
+def not_results(df, cols):
+    """Columns whose figures cannot be results, by the same rule as notResults in validate.js."""
+    plain = {c: re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(c).lower())).strip() for c in cols}
+    own = [c for c in cols if not BENCH.match(str(c)) and not FACTOR.match(str(c))]
+    v = {c: df[c].dropna() for c in cols}; kind = {c: _kind(df[c]) for c in cols}
+    def typical(c):
+        x = sorted(v[c][v[c] != 0].abs()); return x[len(x) // 2] / (100 if kind[c] == "percent" else 1) if x else math.nan
+    still = lambda c: len(v[c]) > 1 and v[c].nunique() == 1
+    at = next((c for c in own if _RESULT.search(plain[c]) and not _HELPER.match(plain[c]) and not still(c)), None)
+    small = at is not None and kind[at] != "equity" and typical(at) < 0.05
+    account = any(kind[c] == "equity" and _WORTH.match(plain[c]) for c in own)
+    def out(c):
+        if c == at or len(v[c]) < 20: return False
+        if still(c) or (account and kind[c] == "equity" and _BOOK.match(plain[c])): return True
+        if not small: return False
+        if kind[c] == "equity": return not re.search(r"(equity|balance|nav|value)$", plain[c])
+        return kind[c] == "returns" and bool((v[c] % 1 == 0).all() or typical(c) > 0.5)
+    found = [c for c in own if out(c)]
+    return found if len(found) < len(own) else []
+
+
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
@@ -70,6 +95,9 @@ def read(path):
                 raise ValueError(f'Column "{c}" has values that are not numbers. Fix or remove those rows.')
             df[c] = num
     cols = [c for c in df.columns if df[c].notna().any() and not FACTOR.match(str(c))]
+    odd = not_results(df, cols)
+    if odd: print(f"Not used (these figures are not returns): {', '.join(map(str, odd))}", file=sys.stderr)
+    cols = [c for c in cols if c not in odd]
     bench = next((c for c in cols if BENCH.match(str(c))), None)
     others = [c for c in cols if c != bench]
     if not others: raise ValueError("Only a benchmark column was found; add your strategy returns.")

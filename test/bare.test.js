@@ -90,7 +90,7 @@ test('columns side by side without dates stay apart, and Compass says which one 
     assert.ok(near(p.strategy.r, a) && near(p.benchmark.r, b), text.slice(0, 40)); assert.ok(t.standIn); assert.match(t.notes[0], /each row counts as one trading day/); assert.equal(t.notes[1], '“strategy” was read as the strategy, compared with “SPY”.');
     assert.equal(periodicity(parseReturnsCsv(undated(t.standIn.list, 'month').csv).dates).name, 'monthly', 'the period can be changed');
   }
-  assert.match(tidyFile(`v1,v2,v3\n${rows(',').split('\n').map((l) => `${l},0.001`).join('\n')}`).notes[1], /“v1” was read as the strategy\. The other 2 columns count as other versions tried\./);
+  assert.match(tidyFile(`v1,v2,v3\n${rows(',').split('\n').map((l, i) => `${l},${b[(i + 7) % N]}`).join('\n')}`).notes[1], /“v1” was read as the strategy\. The other 2 columns count as other versions tried\./);
   for (const sep of [',', '\t', ' ']) assert.match(tidyFile(rows(sep)).error.what, /2 columns of numbers here with no dates and no names/, 'never mixed into one list');
   assert.equal(bare(`Trade,Profit,Size\n${a.map((x, i) => `${i * 3},${x * 1e4},2`).join('\n')}`), null, 'trades without dates are not returns');
   // A list from code that wraps over several lines is still one list.
