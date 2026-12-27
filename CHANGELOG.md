@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The first year after tuning stops
+
+- **Fixed:** a few weeks after tuning stopped, a report said "Only 0.0 years of results. It needs at least 1", then advised that the lead would probably be
+  clear in 2 more months. The reason now counts in months, and the step gives the same target: a full year of results.
+
 ### No more advice to wait 42 years
 
 - **Fixed:** when a lead was tiny, the next step could read "leave the rules as they are for about 509 more months". If the wait would be more than five

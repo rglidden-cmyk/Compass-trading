@@ -428,7 +428,7 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   const base = { key: 'promising', benchmark: true, declared: true, trials: 1, dsr: 0.9499, score: 80, years: 3, excess: 0.1, ci: { lo: 0.02, hi: 0.2 }, share: 0.6999 };
   const near = whyText(base).join(' ');
   assert.match(near, /scores 94% on the luck check, counting 1 version tried\. It needs 95%/); assert.match(near, /only 69% of full calendar years\. It needs 70%/);
-  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 0\.9 years/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 11 months/);
   // Whatever keeps a sound result from "Verified" is named.
   const sound = { ...base, dsr: 0.99, share: 0.9 };
   assert.match(whyText({ ...sound, declared: false }).at(-1), /needs that date/); assert.match(whyText({ ...sound, pbo: 0.35 }).at(-1), /needs under 30%/); assert.match(whyText({ ...sound, score: 66 }).at(-1), /needs 70\.$/);
@@ -489,7 +489,7 @@ test('a fall in results over less than a year is reported, not called overfittin
     return { dates: D.slice(0, n), returns: [...part(k, before), ...part(n - k, after)] };
   };
   const short = verify(shape(500, 2, 0.1)), long = verify(shape(1260, 2, 0.1));
-  assert.equal(short.verdict.key, 'unproven'); assert.match(short.reasons[0], /^Only 0\.5 years/); assert.match(short.reasons[1], /fell from 2\.\d+ to 0\.\d+ in that time.*can be chance or a rule fitted/);
+  assert.equal(short.verdict.key, 'unproven'); assert.match(short.reasons[0], /^Only 7 months/); assert.match(short.reasons[1], /fell from 2\.\d+ to 0\.\d+ in that time.*can be chance or a rule fitted/);
   assert.equal(long.verdict.key, 'overfit'); assert.match(long.reasons.join(), /typical of a rule fitted to the past/);
   assert.equal(verify(shape(500, 2, 1.8)).reasons.length, 1, 'no fall, nothing to report');
   const many = verify(shape(500, 2, 0.1), { trials: 200 }); assert.equal(many.verdict.key, 'overfit', 'declared tries still count at any length'); assert.doesNotMatch(many.reasons.join(), /typical of/);
@@ -545,4 +545,14 @@ test('turnover counts buys and sells, and every place that asks for it says so',
   assert.ok(Math.abs((at(a.bps) - at(b.bps)) - 2 * (b.bps - a.bps) / 1e4) < 3e-5, `${at(a.bps)} ${at(b.bps)}`);
   const { readFileSync } = await import('node:fs'), root = new URL('../', import.meta.url);
   for (const f of ['index.html', 'screen.html', 'docs/api/openapi.yaml', 'docs/VERIFY_METHOD.md']) assert.match(readFileSync(new URL(f, root), 'utf8').replace(/\s+/g, ' '), /[Bb]uying and later selling the whole account counts as 2/, f);
+});
+
+test('under a year after tuning stopped, the reason and the next step ask for the same thing: a full year', () => {
+  const z = g0(5), D = calendar(1000, 1), r = D.map(() => 0.0008 + 0.01 * z());
+  for (const [rows, have] of [[1, 0], [5, 0], [21, 1], [50, 2], [240, 11], [251, 11]]) {
+    const v = verify({ dates: D, returns: r }, { trials: 3, holdoutStart: D[1000 - rows] }), steps = v.steps.filter((x) => ['months', 'wait'].includes(x.id)), left = 12 - have;
+    assert.equal(v.verdict.key, 'unproven');
+    assert.equal(v.reasons[0], `${have ? `Only ${have} month${have === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12.`);
+    assert.deepEqual(steps.map((x) => x.text), [`Leave the rules as they are for about ${left} more month${left === 1 ? '' : 's'}. A verdict needs a full year of results after tuning stopped.`], `${rows} rows`);
+  }
 });

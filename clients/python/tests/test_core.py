@@ -216,3 +216,14 @@ def test_dates_are_matched_by_day_whatever_their_time_or_zone():
 def test_a_few_rows_are_too_few_not_irregular():
     s = pd.Series([0.01, -0.01, 0.02], index=pd.to_datetime(["2014-01-02", "2014-01-03", "2014-01-06"]))
     assert verify(s)["reasons"] == ["Only 3 rows are not enough to check. Export at least 60 daily, 52 weekly or 36 monthly returns."]
+
+
+def test_under_a_year_the_reason_and_the_step_agree():
+    """Three weeks after tuning stopped is not "0.0 years", and no lead that young is "clear" two months later."""
+    d = pd.bdate_range("2014-01-02", periods=1000); r = pd.Series(np.random.default_rng(5).normal(0.0008, 0.01, 1000), index=d)
+    for rows, have in ((5, "Less than a month"), (21, "Only 1 month"), (240, "Only 11 months")):
+        rep = verify(r, trials=3, holdout_start=str(d[1000 - rows].date()))
+        assert rep["reasons"][0] == f"{have} of results after tuning stopped. It needs at least 12.", rep["reasons"]
+        left = 12 - int("".join(c for c in have if c.isdigit()) or 0)
+        text = [s["text"] for s in rep["steps"] if s["id"] in ("months", "wait")]
+        assert text == [f"Leave the rules as they are for about {left} more month{'' if left == 1 else 's'}. A verdict needs a full year of results after tuning stopped."], text

@@ -407,7 +407,8 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
     if (decay && years >= 1) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
     return out;
   }
-  if (years < 1) return [`Only ${(Math.floor(years * 10) / 10).toFixed(1)} years of results after tuning stopped. It needs at least 1.`,
+  const months = Math.floor(years * 12);
+  if (years < 1) return [`${months ? `Only ${months} month${months === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12.`,
     ...(decay ? [`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} to ${oosSharpe.toFixed(2)} in that time. Over less than a year, that can be chance or a rule fitted to the past.`] : [])];
   if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
   if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
@@ -429,7 +430,7 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
  */
-export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade }) {
+export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, years = 1 }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
@@ -448,13 +449,16 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   } else if (key === 'under') {
     add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
     add('purpose', 'If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.');
-  } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
+  } else if (key === 'unproven' && years >= 1 && !(su.moreMonthsNeeded > 0)) {
     add('wait', 'Leave the rules as they are and collect more results. Changing them starts the count again.');
   }
   if (flags.some((f) => f.id === 'money-moved')) out.unshift({ id: 'money', text: 'Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those.' });
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
-  if (open && su.moreMonthsNeeded > 60) add('months', `Waiting will not settle this. At its present size, the lead would take about ${Math.floor((su.moreMonthsNeeded + 6) / 12).toLocaleString('en-US')} more years to be statistically clear. Test it, unchanged, on other markets or earlier years.`);
+  // Under a year after tuning stopped there is no verdict yet, and its size so far says little about how long proof would take.
+  const toYear = 12 - Math.floor(years * 12);
+  if (open && years < 1) add('months', `Leave the rules as they are for about ${toYear} more month${toYear === 1 ? '' : 's'}. A verdict needs a full year of results after tuning stopped.`);
+  else if (open && su.moreMonthsNeeded > 60) add('months', `Waiting will not settle this. At its present size, the lead would take about ${Math.floor((su.moreMonthsNeeded + 6) / 12).toLocaleString('en-US')} more years to be statistically clear. Test it, unchanged, on other markets or earlier years.`);
   else if (open && su.moreMonthsNeeded > 0) add('months', `Leave the rules as they are for about ${su.moreMonthsNeeded} more month${su.moreMonthsNeeded === 1 ? '' : 's'}. If the lead lasts, it will probably be statistically clear by then.`);
   if (open && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
@@ -534,7 +538,7 @@ export function verify(input, meta = {}) {
   const reasons = whyText({ key, critical, benchmark: !!parsed.benchmark, declared, trials, dsr, pbo: pboValue, decay, isSharpe, oosSharpe, score: score.score,
     years: rep.meta.oosReturns / ppy, excess: rep.stats.excessAnnual, ci: rep.stats.excessCI, share: rep.robustShare });
 
-  const steps = nextSteps({ key, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
+  const steps = nextSteps({ key, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live, years: rep.meta.oosReturns / ppy,
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
