@@ -564,3 +564,11 @@ test('no position size is called best when it breaches 15% of the time, or more 
   assert.equal(bestSize(z([1, 0, 0], [2, 0.001, 0])), null, 'nothing passes');
   assert.equal(bestSize(z([0.5, 0.01, 0], [1, 0.23, 0.04], [1.5, 0.43, 0.16])).size, 1);
 });
+
+test('report id: a benchmark or other versions can change the verdict, so they change the id', () => {
+  const z = g0(3), D = calendar(600, 1), r = D.map(() => 0.0006 + 0.01 * z()), b = D.map(() => 0.0004 + 0.01 * z()), c = D.map(() => 0.01 * z());
+  const id = (input) => verify({ dates: D, returns: r, ...input }, { name: 'x', trials: 2 }).id;
+  const ids = [id({}), id({ benchmark: b }), id({ benchmark: c }), id({ variants: [{ returns: b }] }), id({ variants: [{ returns: b }, { returns: c }] })];
+  assert.equal(new Set(ids).size, ids.length, ids.join(' '));
+  assert.equal(id({ benchmark: b }), ids[1]); assert.equal(id({ variants: [] }), ids[0]);
+});

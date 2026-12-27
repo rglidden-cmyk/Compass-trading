@@ -2,7 +2,7 @@
 // Everything runs in the browser (a module worker when available). Files never leave the page unless the user asks
 // for a signed badge, which sends the same returns to this site's own /api/verify (nothing is stored there).
 import { sampleCsv, sampleBatch } from './verify-samples.js';
-import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
+import { register, sameStrategy, append, band, checkChain, mergeRecord, readRecord, tradesToLive } from '../track.js';
 import { publicSummary, screen, luckyPasses, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
@@ -591,8 +591,8 @@ async function onReportAction(act) {
   if (act === 'register') {
     if (!last.returns) return toast('Registering needs the original returns.');
     const rec = register(rep, last.returns, { name: rep.meta.name, today: today() });
-    // The same report is tracked once: a second copy would split its live record in two, or replace it.
-    const all = loadTracks(), had = Object.values(all).find((x) => x.report?.id === rep.id);
+    // The same strategy is tracked once: a second copy would split its live record in two, or replace it.
+    const all = loadTracks(), had = Object.values(all).find((x) => sameStrategy(x, rec));
     if (had) toast(`Already tracked since ${had.registeredAt}. Its record is unchanged.`);
     else { all[rec.id] = rec; saveTracks(all); gone.delete(rec.id); renderTracks(); toast('Now tracking. Add new returns here as they happen.'); }
     if ($('#track').matches('details')) $('#track').open = true;

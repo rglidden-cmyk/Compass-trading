@@ -35,6 +35,16 @@ export function register(report, backtestReturns, { name, today }) {
   };
 }
 
+/**
+ * Do two records follow the same strategy, judged on the same claims? The report id alone can't say: it also covers the
+ * benchmark, and records saved before it did carry an older id.
+ */
+export function sameStrategy(a, b) {
+  if (a.report?.id === b.report?.id) return true;
+  const key = ({ name, periodsPerYear, expected: e, report: r }) => JSON.stringify([name, periodsPerYear, e?.mean, e?.sd, r?.from, r?.to, r?.holdoutStart, r?.trials]);
+  return key(a) === key(b);
+}
+
 const cents = (x) => Math.round(x * 100) / 100;
 const nextWeekday = (d) => { let t = Date.parse(d); do t += 864e5; while (new Date(t).getUTCDay() % 6 === 0); return new Date(t).toISOString().slice(0, 10); };
 

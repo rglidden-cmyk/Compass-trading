@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### A report id now covers everything behind the verdict
+
+- **Fixed:** the same returns got the same report id with and without a benchmark, or with other versions beside them, although the verdict can differ.
+  Those now change the id. Reports without a benchmark or other versions keep theirs, and strategies already tracked are still recognised.
+
 ### "Best balance" is no longer given to a size that fails
 
 - **Fixed:** in the prop-firm challenge, when every position size breached too often, the one with the most passes was still marked "best balance": double

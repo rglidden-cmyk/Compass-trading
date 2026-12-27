@@ -93,8 +93,9 @@ How the figures are read:
    6. **Unproven:** everything else.
 
 ## Determinism and records
-- **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10) and the claims. The same
-  inputs always give the same id and report.
+- **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10), the claims and, when given, the
+  benchmark and the other versions. The same inputs always give the same id and report. Changing the challenge rules
+  does not change the id: they never affect the verdict or the score.
 - **Forward tracking** (`track.js`): registration freezes the public summary. Each appended return extends an FNV
   hash chain from a genesis hash, so editing, removing or reordering history breaks the chain. The live cumulative
   return is compared with the backtest's out-of-sample mean ± 1.645·sd·√(n·(1 + n/m)), a 90% band, where the mean came from

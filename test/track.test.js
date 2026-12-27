@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify } from '../verify.js';
-import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive } from '../track.js';
+import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive, sameStrategy } from '../track.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -112,4 +112,11 @@ test('band: how rare a shortfall is depends on its size', () => {
   const at = (z) => band({ report: { holdoutStart: weekdays[0], to: weekdays[m - 1] }, periodsPerYear: 252, expected: { mean, sd }, rows: weekdays.slice(m, m + n).map((date) => ({ date, r: mean + (z * reach) / n })) });
   assert.equal(at(-1).oneIn, null); assert.equal(at(2).oneIn, null);
   for (const [z, want] of [[-1.7, 20], [-2.33, 100], [-2.9, 500], [-3.05, 500], [-3.2, Infinity], [-9, Infinity], [-60, Infinity]]) assert.equal(at(z).oneIn, want, `z ${z}`);
+});
+
+test('sameStrategy: a record saved under an older report id is still recognised, and other claims are not', () => {
+  const rec = { name: 'x', periodsPerYear: 252, expected: { mean: 0.001, sd: 0.01 }, report: { id: 'cv-new', from: 'a', to: 'b', holdoutStart: 'h', trials: 3 }, rows: [] };
+  const old = JSON.parse(JSON.stringify({ ...rec, lastDate: 'later', rows: [{ date: 'c', r: 0.01 }], report: { ...rec.report, id: 'cv-old' } }));
+  assert.ok(sameStrategy(old, rec));
+  assert.ok(!sameStrategy({ ...old, report: { ...old.report, trials: 50 } }, rec)); assert.ok(!sameStrategy({ ...old, name: 'y' }, rec)); assert.ok(!sameStrategy({ ...old, expected: { mean: 0.002, sd: 0.01 } }, rec));
 });

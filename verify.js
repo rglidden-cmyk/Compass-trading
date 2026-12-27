@@ -33,9 +33,13 @@ export function fnv1a(str) {
   return h.toString(16).padStart(8, '0');
 }
 
-/** Report id: engine version + a hash of every input that affects the result. */
-export function reportId(dates, r, meta) {
-  const body = JSON.stringify({ v: ENGINE_VERSION, d: dates, r: r.map((x) => Math.round(x * 1e10) / 1e10), m: meta });
+/**
+ * Report id: engine version + a hash of the dates, returns, claims and, when given, the benchmark and the other versions:
+ * each can change the verdict. A report without them keeps the id it always had.
+ */
+export function reportId(dates, r, meta, { benchmark, variants = [] } = {}) {
+  const round = (a) => a.map((x) => Math.round(x * 1e10) / 1e10);
+  const body = JSON.stringify({ v: ENGINE_VERSION, d: dates, r: round(r), m: meta, b: benchmark ? round(benchmark) : undefined, o: variants.length ? variants.map(round) : undefined });
   return `cv-${fnv1a(body)}${fnv1a(body.split('').reverse().join(''))}`;
 }
 
@@ -506,7 +510,7 @@ export function verify(input, meta = {}) {
   const r = parsed.strategy.r;
   const rep = evidenceReport(parsed, { trials: meta.trials, holdoutStart: meta.holdoutStart, seed: 11 });
   const cleanMeta = { name: meta.name || parsed.strategy.name, trials: rep.ok ? rep.meta.trials : Math.max(1, Number(meta.trials) || 1), holdoutStart: meta.holdoutStart || null, turnoverPerYear: meta.turnoverPerYear ?? null, live: !!meta.live, symbol: meta.symbol || null };
-  const id = reportId(dates, r, cleanMeta);
+  const id = reportId(dates, r, cleanMeta, { benchmark: parsed.benchmark?.r, variants: parsed.variants?.map((v) => v.r) });
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
   const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
