@@ -72,6 +72,7 @@ kbd { font-size: var(--fs-xs); border: 1px solid var(--line2); border-bottom-wid
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
 .small-note { font-size: var(--fs-sm); color: var(--muted); }
+.term { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
 .center { text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pos, .pass { color: var(--pos); }

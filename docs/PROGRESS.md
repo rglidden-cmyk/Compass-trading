@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (02:25 hourly run): the report's tables in plain words
+
+- **How:** opened every part of a report on a phone and read it as somebody who does not know statistics. The verdict and reasons were plain; the tables under them were not.
+- **Why?** The labels were the names of methods, not of what they answer. Checking each against `validate.js` also found a label that misled: “Excess return a year” is measured only after tuning stopped, and stood beside figures for the whole period.
+- **Unchanged:** every figure, the API's field names and the documentation of the methods.
+- **Left:** “capture” in the market table is still a term of art.
+- **Comparable products:** from general knowledge, not looked up this hour: health apps that show lab results put the everyday name first and the clinical one after it.
+
 ## 2026-12-27 (01:25 hourly run): no score when the data is wrong
 
 - **How:** looked at last hour's photo of a report with days missing. Its largest figure was a score of 25; its second step was “Ignore the score until then”.

@@ -19,6 +19,12 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### The report's tables in plain words
+
+- “Sharpe before → after holdout”, “Not overfit (1 − PBO)”, “Hansen SPA p” and the rest now say what they measure. The expert's name for a figure follows in small type.
+- The yearly return in the key numbers covers only the time after tuning stopped. The label did not say so; it does now.
+- The luck check shows the 95% it needs, chances are percentages, and the cost table explains a basis point.
+
 ### No score when the data is wrong
 
 - With a problem in the data, the report showed a large skill score and then said to ignore it. It now shows none: not in the report, the list of strategies and its download, the saved summary, the certificate or a saved record. The verdict comes first and says what to fix.

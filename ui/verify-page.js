@@ -267,6 +267,8 @@ const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role=
 const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-labelledby="askE"><b id="askE">What does each number cover?</b>
     <p>There were no dates, so each is counted as one ${EVERY[every]}.</p>
     <div>${Object.entries(EVERY).map(([k, l]) => `<button type="button" class="chip" data-act="every" data-n="${k}" aria-pressed="${k === every}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div></div>`;
+/** The name an expert knows a figure by, small and after the plain words. */
+const term = (t) => ` <small class="term">${t}</small>`;
 function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
     return `<div class="verdict t-bad"><div class="unread"><div class="vlabel">Data problem</div><ul class="reasons">${rep.reasons.flatMap(plainProblem).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>${size}`;
@@ -279,7 +281,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
   const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
   const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
-  const parts = [['Luck check (Deflated Sharpe)', rep.score.parts.dsr, 40], ['Out-of-sample Sharpe', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfit (1 − PBO)', rep.score.parts.pbo, 15], ['Enough data for this claim', rep.score.parts.length, 10]];
+  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfitted', rep.score.parts.pbo, 15], ['Enough data', rep.score.parts.length, 10]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
     ${broken ? '' : gauge(rep.score.score, rep.verdict.tone)}
@@ -302,19 +304,19 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   ${foldButton('numbers', broken ? 'Key numbers and years' : 'Key numbers, score and years')}
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
-      <tr><td>Sharpe before → after holdout</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
-      <tr><td>Excess return a year (95% range)</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
-      <tr><td>Luck check (Deflated Sharpe, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'})</td><td class="n">${pct(s.dsr, 0)}</td></tr>
-      <tr><td>Probability of backtest overfitting</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
-      <tr><td>Worst drawdown (whole period)</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
-      ${s.minTrackYears != null ? `<tr><td>Track record needed to be 95% sure the edge is above zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? `${num(s.minTrackYears, 1)} yrs` : 'never (no edge)'}</td></tr>` : ''}
-      <tr><td>Years of data / needed for this claim</td><td class="n">${num(s.haveYears, 1)} / ${!Number.isFinite(s.minBacktestYears) ? 'no edge' : s.minBacktestYears < 0.05 ? 'no minimum' : num(s.minBacktestYears, 1)}</td></tr>
-      ${s.realityCheckP != null ? `<tr><td>Reality Check p (best of the versions)</td><td class="n">${num(s.realityCheckP, 3)}</td></tr>` : ''}
-      ${s.spaP != null ? `<tr><td>Hansen SPA p (stricter about weak versions)</td><td class="n">${num(s.spaP, 3)}</td></tr>` : ''}
+      <tr><td>Return for the risk taken, before and after tuning stopped${term('Sharpe')}</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
+      <tr><td>Return a year after tuning stopped${m.benchmark ? ', above the benchmark' : ''}${term('95% range')}</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
+      <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${pct(s.dsr, 0)}, needs 95%</td></tr>
+      <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
+      <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
+      ${s.minTrackYears != null ? `<tr><td>Years needed to be 95% sure it beats zero</td><td class="n">${Number.isFinite(s.minTrackYears) ? num(s.minTrackYears, 1) : 'never: no edge'}</td></tr>` : ''}
+      <tr><td>Years of data</td><td class="n">${num(s.haveYears, 1)}${!Number.isFinite(s.minBacktestYears) || s.minBacktestYears < 0.05 ? '' : `, needs ${num(s.minBacktestYears, 1)}`}</td></tr>
+      ${s.realityCheckP != null ? `<tr><td>How often luck alone would do as well as the best version${term('Reality Check')}</td><td class="n">${pct(s.realityCheckP)}</td></tr>` : ''}
+      ${s.spaP != null ? `<tr><td>The same, not counting hopeless versions${term('Hansen SPA')}</td><td class="n">${pct(s.spaP)}</td></tr>` : ''}
       ${rep.evidence?.meta?.periodsPerYear === 365 ? '<tr><td>Days counted as a year (weekends are in this record)</td><td class="n">365</td></tr>' : ''}
     </tbody></table></div>
     <div>${broken ? '' : `<h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
-      ${rep.score.penalty ? `<tr><td>Data-flag penalty</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>`}
+      ${rep.score.penalty ? `<tr><td>Problems in the data</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>`}
       ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
   ${foldButton('more', `Market, best ${unitOf(m.frequency)}s, falls and costs`)}
@@ -322,7 +324,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
   ${s.concentration ? concentrationHtml(s.concentration, broken ? '' : ', so this does not change the score', m.frequency) : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
-  ${rep.costs ? `<div class="costs"><h3>Trading costs · turnover ${num(m.turnoverPerYear, 1)}× a year</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table>${s.costRoom?.bps ? `<p class="muted small-note">At this turnover, about ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.</p>` : ''}</div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
+  ${rep.costs ? `<div class="costs"><h3>Trading costs</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table><p class="muted small-note">With the whole account traded ${num(m.turnoverPerYear, 1).replace(/\.0+$/, '')} times a year. 1 bps is 0.01% of each trade.${s.costRoom?.bps ? ` About ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.` : ''}</p></div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
   </div>
   ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes)}` : ''}
   ${ONE ? part('checked', 'What was checked', `${tradenote}<p class="muted small-note">${details}${haircut ? ` · Sharpe corrected for luck: ${haircut}` : ''}</p>`) : ''}

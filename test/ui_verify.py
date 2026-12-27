@@ -42,6 +42,11 @@ with sync_playwright() as p:
     txt = page.inner_text("#result1")
     for s in ("Why", "What to do next", "Key numbers", "How the score is made", "Without its best days", "Trading costs", "simulated"):
         assert s.lower() in txt.lower(), f"missing {s}"
+    # The tables say what a figure is in plain words; the expert's name for it is small, after the words, never the label itself.
+    plain = page.evaluate("[...document.querySelectorAll('#result1 td:first-child, #result1 h3')].map((e) => { const c = e.cloneNode(true); c.querySelectorAll('.term').forEach((t) => t.remove()); return c.textContent.trim(); })")
+    assert len(plain) > 20 and not [t for t in plain if not t or any(w in t for w in ("holdout", "Out-of-sample", "Deflated", "PBO", "SPA", "Reality Check", "Data-flag"))], plain
+    assert any(t.startswith("Return a year after tuning stopped") for t in plain), f"says which stretch the return covers: {plain}"
+    assert "1 bps is 0.01% of each trade" in page.text_content("#result1")
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
     # What to do next follows the verdict, and a step about a form field leads to that field.
     page.click(".samples [data-sample=overfit]")
@@ -83,9 +88,9 @@ with sync_playwright() as p:
     mine = page.inner_text("#result1")
     assert "1 version tried" in mine, "the sample's versions tried should not carry over to a real file"
     low = mine.lower()
-    assert "how much trading cost it could take" in low and "trading costs · turnover" not in low, "unknown turnover should show the break-even cost, not a flat table"
+    assert "how much trading cost it could take" in low and "with the whole account traded" not in low, "unknown turnover should show the break-even cost, not a flat table"
     page.fill("#mTrials", "30"); page.fill("#mTurnover", "12"); page.press("#mTurnover", "Tab")
-    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('30 versions tried') && /turnover 12/i.test(document.querySelector('#result1').textContent)", 20000)
+    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('30 versions tried') && /account traded 12 times a year/.test(document.querySelector('#result1').textContent)", 20000)
     assert "mine ·" in page.inner_text("#result1 .verdict"), "the file keeps its name when a setting changes"
     # The report says what the change did, before and after, and tells a screen reader in one line.
     page.fill("#mTrials", "60"); page.press("#mTrials", "Tab")
