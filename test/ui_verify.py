@@ -125,6 +125,9 @@ with sync_playwright() as p:
     # Nor does an indicator in front of them, which was once judged as the strategy.
     led = judged([("sma_50", lambda x: 100 + 1000 * x), ("buy_flag", lambda x: 1 if x > 0 else -1), ("return", lambda x: x)])
     assert led[0] == alone[0] and "“return” was judged" in led[1] and "sma_50" in led[1], (alone, led)
+    # The same strategy at twice the size is one try, and the report says so.
+    twice = judged([("return", lambda x: x), ("return_2x", lambda x: 2 * x)])
+    assert twice[0] == alone[0] and "“return_2x” was not used" in twice[1], (alone, twice)
     # Prices with a signal hold no result: the page says so and gives no verdict on the price.
     z = b.new_page(viewport={"width": 390, "height": 844}); z.goto(page.url.split("#")[0], wait_until="networkidle"); wait(z, "window.__verifyReady === true")
     z.set_input_files("#file1", files=[{"name": "bars.csv", "mimeType": "text/csv", "buffer": ("date,close,signal\n" + "\n".join(f"{datetime.date(2019, 1, 7) + datetime.timedelta(days=i // 5 * 7 + i % 5)},{100 + i % 17},{i % 2}" for i in range(300))).encode()}])

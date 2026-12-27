@@ -78,6 +78,14 @@ def not_results(df, cols):
     return found if len(found) < len(own) else []
 
 
+def same_bets(a, b):
+    """The same returns at another size, within rounding (sameBets in validate.js)."""
+    n = min(len(a), len(b)); x, y = a.to_numpy(float)[len(a) - n:], b.to_numpy(float)[len(b) - n:]
+    if n < 20: return False
+    xx, xy, yy = float((x * x).sum()), float((x * y).sum()), float((y * y).sum())
+    return xy > 0 and xx > 0 and yy - xy * xy / xx < 1e-4 * yy
+
+
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
@@ -109,7 +117,10 @@ def read(path):
         if kinds[c] == "percent": df[c] = df[c] / 100
         elif kinds[c] == "equity": df[c] = df[c].ffill() / df[c].ffill().shift() - 1 if c not in need else df[c] / df[c].shift() - 1
     if "equity" in kinds.values(): df = df.iloc[1:]
-    variants = df[others[1:]] if len(others) > 1 else None
+    kept, copies = [], []
+    for c in others[1:]: (copies if any(same_bets(df[k], df[c].fillna(0)) for k in [others[0], *kept]) else kept).append(c)
+    if copies: print(f"Not used (the same strategy at another size): {', '.join(map(str, copies))}", file=sys.stderr)
+    variants = df[kept] if kept else None
     return str(others[0]), df[others[0]], None if bench is None else df[bench], variants, balances
 
 

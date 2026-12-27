@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-27 (08:25 hourly run): twice the size is not a second try
+
+- **How:** took up the leveraged copy that the 06:25 run left open.
+- **Why was it wrong?** Trying many versions matters because each is another chance to be lucky. A copy at another size wins and loses on the same days, so it is no new chance. The score itself does not change with size.
+- **How close is a copy?** The size may explain all but one part in ten thousand of the moves. That allows for rounding to two decimals of a percent. Taking a cost off each day already falls outside it.
+- **Still open:** borrowing costs make a real leveraged version differ, so it counts; the API, the command line and the Python client judge the first column of a file with prices and signals.
+- **Comparable products:** from general knowledge, not looked up this hour: published corrections for many trials advise counting independent tries, not every run.
+
 ## 2026-12-27 (07:25 hourly run): prices and signals are not a result
 
 - **How:** took up the other case the last run left open. Of twelve price files, eight were judged on the wrong column: six on an indicator or a signal, two on the price itself with a signal beside it.

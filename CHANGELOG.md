@@ -19,6 +19,11 @@ Notable changes, newest first.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
 
+### Twice the size is not a second try
+
+- **Fixed:** the same strategy at two sizes in one file, such as `returns` and `returns_2x`, or in decimals and in percents, counted as two versions tried and lowered the score. Size changes neither skill nor luck, so it now counts once, and the report names the column it left out.
+- A version with costs, a delay, a filter or the opposite trades still counts. Same rule in the API, the command line and the Python client.
+
 ### Prices and signals are not a result
 
 - **Fixed:** a file with a price and a buy signal or a position, but no returns, was graded as if the price were the strategy, and nothing said so. The page now says what is missing. **Check such files again.**

@@ -79,6 +79,13 @@ export function notResults(cols) {
   return new Set(c.some((x, i) => x.own && !out.includes(i)) ? out : []);
 }
 
+/** The same returns at another size (twice the money, percents beside decimals), within rounding. Size changes neither skill nor luck. */
+export function sameBets(a, b) {
+  const n = Math.min(a.length, b.length), x = a.slice(a.length - n), y = b.slice(b.length - n); if (n < 20) return false;
+  let xx = 0, xy = 0, yy = 0; for (let i = 0; i < n; i++) { xx += x[i] * x[i]; xy += x[i] * y[i]; yy += y[i] * y[i]; }
+  return xy > 0 && xx > 0 && yy - (xy * xy) / xx < 1e-4 * yy;
+}
+
 function toReturns(kind, values) {
   if (kind === 'percent') return values.map((x) => x / 100);
   if (kind === 'equity') return values.slice(1).map((x, i) => (values[i] > 0 ? x / values[i] - 1 : NaN));
@@ -267,7 +274,8 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const conv = (c) => { const kind = columnKind(c.name, c.raw); return { name: c.name, kind, r: toReturns(kind, c.raw) }; };
   const strat = conv(others[0]);
-  const variants = others.slice(1).map(conv);
+  const variants = [];
+  for (const v of others.slice(1).map(conv)) if ([strat, ...variants].some((s) => sameBets(s.r, v.r))) ignored.push(v.name); else variants.push(v);
   const b = bench ? conv(bench) : null;
   // Factor files (Ken French) are in percent; daily decimal returns are tiny. Detect per column.
   // One factor file uses one unit, so if any factor column looks like percent, all are treated as percent.

@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, notResults, readAmount } from '../validate.js';
+import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, notResults, readAmount, sameBets } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -484,7 +484,9 @@ export function tidyColumns(raw) {
     const role = columnRole(head[j]);
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }
-  if (own.length < 2) return null;
+  // One strategy at several sizes is not several strategies.
+  const values = (j) => body.map((r) => Number(r[j]) || 0);
+  if (own.length < 2 || own.slice(1).every((j) => sameBets(values(own[0]), values(j)))) return null;
   // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.
   const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
   const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => Object.assign([r[0], cell(r, j), ...shared.map((k) => cell(r, k))], { at: r.at })), notes) }));

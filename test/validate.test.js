@@ -351,16 +351,19 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
 
 test('indicators, flags and settings are told from returns by their figures, and the Python client agrees', async () => {
   const { tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process'), { writeFileSync, mkdtempSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
-  const N = 300, d = weekdays(N), r = series(N, 3, 0.0005, 0.01), z = series(N, 9, 0, 1), wave = r.map((_, i) => 100 + 10 * Math.sin(i / 40)), v2 = r.map((x, i) => 0.7 * x + 0.007 * z[i]), eq = r.reduce((a, x) => [...a, a.at(-1) * (1 + x)], [1000]).slice(1);
+  const N = 300, d = weekdays(N), r = series(N, 3, 0.0005, 0.01), z = series(N, 9, 0, 1), wave = r.map((_, i) => 100 + 10 * Math.sin(i / 40)), v2 = r.map((x, i) => 0.7 * x + 0.007 * z[i]), grow = (x) => x.reduce((a, y) => [...a, a.at(-1) * (1 + y)], [1000]).slice(1), eq = grow(r);
   const cases = [
     [{ sma_50: wave, rsi_14: z.map((x) => 50 + 9 * x), strategy_return: r }, 'strategy_return', '', 'sma_50,rsi_14'], [{ buy_flag: z.map(Math.sign), returns: r }, 'returns', '', 'buy_flag'], [{ returns: r, macd: z.map((x) => 1.4 * x), threshold: r.map(() => 0.02) }, 'returns', '', 'macd,threshold'],
     [{ equity: eq, cash: eq.map((x) => x * 0.3), holdings: eq.map((x) => x * 0.7) }, 'equity', '', 'cash,holdings'], [{ 'my idea': r, stop: r.map(() => 0.05) }, 'my idea', '', 'stop'],
+    // The same strategy at another size is one try, in any unit; one with a cost, a delay or the other side of the trade is not the same.
+    [{ returns: r, returns_2x: r.map((x) => 2 * x), v2, v2_half: v2.map((x) => x / 2) }, 'returns', 'v2', 'returns_2x,v2_half', 'returns,returns_2x,v2,v2_half'], [{ base: r.map((x) => +x.toFixed(4)), 'base %': r.map((x) => (100 * x).toFixed(2)), copy: r }, 'base', '', 'base %,copy'],
+    [{ base: r, costly: r.map((x) => x - 0.0004), late: [0, ...r.slice(0, -1)], inverse: r.map((x) => -x), filtered: r.map((x, i) => (i % 25 ? x : 0)) }, 'base', 'costly,late,inverse,filtered', ''],
     // Real versions stay, in returns or as balances, and so do asset classes that share a name with part of an account.
-    [{ base: r, v2 }, 'base', 'v2', ''], [{ returns: r, v2 }, 'returns', 'v2', ''], [{ returns: r, 'v2 equity': eq }, 'returns', 'v2 equity', ''], [{ equity: r, cash: v2 }, 'equity', 'cash', ''], [{ 'A': eq, 'B': wave }, 'A', 'B', ''],
+    [{ base: r, v2 }, 'base', 'v2', ''], [{ returns: r, v2 }, 'returns', 'v2', ''], [{ returns: r, 'v2 equity': grow(v2) }, 'returns', 'v2 equity', ''], [{ returns: r, 'copy equity': eq }, 'returns', '', 'copy equity', 'returns,copy equity'], [{ equity: r, cash: v2 }, 'equity', 'cash', ''], [{ 'A': eq, 'B': wave }, 'A', 'B', ''],
   ];
-  for (const [cols, judged, versions, ignored] of cases) {
+  for (const [cols, judged, versions, ignored, listed = versions ? `${judged},${versions}` : ''] of cases) {
     const p = parseReturnsCsv(csv(d, cols)); assert.deepEqual([p.strategy.name, p.variants.map((v) => v.name).join(), p.ignored.join()], [judged, versions, ignored], Object.keys(cols).join());
-    assert.equal(tidyColumns(csv(d, cols))?.names.join() ?? '', versions ? `${judged},${versions}` : '', 'nor offered as strategies of their own');
+    assert.equal(tidyColumns(csv(d, cols))?.names.join() ?? '', listed, 'nor offered as strategies of their own');
   }
   assert.equal(parseReturnsCsv(csv(d.slice(0, 10), { returns: r.slice(0, 10), v2: r.slice(0, 10).map(() => 0.1) })).variants.length, 1, 'a few rows prove nothing');
   const dir = mkdtempSync(join(tmpdir(), 'cols-')); cases.forEach(([c], i) => writeFileSync(join(dir, `${i}.csv`), csv(d, c)));
