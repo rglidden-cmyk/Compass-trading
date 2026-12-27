@@ -60,10 +60,17 @@ with sync_playwright() as p:
     # The money logbook: eleven drawn plates; the strip slides sideways as the page scrolls and heads turn to the mouse.
     assert len(page.query_selector_all("#eras .plate")) == 11, "logbook should have 11 plates"
     assert len(page.query_selector_all("#eras .plate svg[role=img][aria-label]")) == 11, "every drawing needs a label"
-    page.evaluate("document.querySelector('#eras').scrollIntoView()"); page.wait_for_timeout(600)
+    # Scrolling is smooth and takes about as long as a fixed wait would: measure once the page has come to rest.
+    def rest():
+        was, same = None, 0
+        for _ in range(100):
+            page.wait_for_timeout(100); y = page.evaluate("scrollY"); same = same + 1 if y == was else 0; was = y
+            if same == 4: return
+        raise AssertionError("the page never stopped scrolling")
+    page.evaluate("document.querySelector('#eras').scrollIntoView()"); rest()
     if page.evaluate("document.querySelector('#eras').classList.contains('pin')"):
         x1 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
-        page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(600)
+        page.evaluate("scrollBy(0, innerHeight * 1.2)"); rest()
         x2 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
         assert x2 < x1 - 100, f"logbook strip did not slide: {x1} -> {x2}"
         page.mouse.move(5, 5); page.wait_for_timeout(300)
