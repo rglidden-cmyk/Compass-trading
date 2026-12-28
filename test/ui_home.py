@@ -432,6 +432,12 @@ with sync_playwright() as p:
     q.wait_for_function("() => /too short to tell/.test(document.querySelector('#result1 .reasons')?.textContent)"); assert q.inner_text("#result1 .vlabel") == "Unproven", q.inner_text("#result1 .vlabel")
     assert q.evaluate("(() => { const t = document.querySelector('#result1 .g-lbl').getBoundingClientRect(); return t.width > 20 && t.right <= innerWidth && t.right <= document.querySelector('#result1 .growth').getBoundingClientRect().right + 1; })()"), "the chart's Unseen label is cut off"
     q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab")
+    # A record that lost money, too short to judge: the loss comes first, and it is not sent on to be tracked.
+    q.fill("#pasteText", "\n".join(f"{(datetime.date(2022, 1, 3) + datetime.timedelta(i // 5 * 7 + i % 5)).isoformat()}\t{((i * i * 7 + i * 3) % 23 - 11) / 10 - 0.06:.3f}%" for i in range(300)))
+    q.wait_for_function("() => /300 daily returns/.test(document.querySelector('#pasteRead').textContent)"); q.click("#pasteGo"); q.wait_for_function("() => /It lost money overall/.test(document.querySelector('#result1 .verdict')?.textContent)")
+    t = q.evaluate("document.querySelector('#result1').textContent"); assert "could be skill" not in t and re.match(r"It lost \d+\.\d% over the whole record", q.inner_text("#result1 .reasons li")), t[:600]
+    years = q.evaluate("document.querySelector('#result1 .yrs')?.textContent || ''"); assert "Track it forward" not in t and "behind" not in years and "Ahead" not in years, years
+    assert q.locator("#result1 [data-act=register]").count() == 1 and q.locator("#result1 [data-act=register].primary").count() == 0, "tracking is not the first thing offered to a losing strategy"
     # The form under the tool: names of 14px or more, fields in line with each other, and no choice cut short.
     for w in (320, 390, 1280):
         q.set_viewport_size({"width": w, "height": 844}); q.evaluate("document.querySelectorAll('#moreRules, #moreRules details').forEach((d) => { d.open = true; })"); q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); q.wait_for_selector("#bad-trials")

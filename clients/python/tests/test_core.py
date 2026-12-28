@@ -157,3 +157,9 @@ def test_a_few_bad_days_are_not_called_overfitting():
     assert few["verdict"]["key"] == "unproven" and "too short to tell" in few["reasons"][1]
     r[300:] = -0.0002 + 0.01 * (x[300:] - x[300:].mean())
     assert verify(pd.Series(r, index=s.index), holdout_start=str(s.index[300].date()))["verdict"]["key"] == "overfit"
+
+
+def test_a_record_that_lost_money_says_so_first():
+    s = pd.Series(np.random.default_rng(5).normal(0, 0.01, 260), index=pd.bdate_range("2022-01-03", periods=260)); s -= s.mean() + 0.0004
+    mine = verify(s); assert mine["verdict"]["key"] == "unproven"
+    assert mine["reasons"][0].startswith("It lost ") and [x["id"] for x in mine["steps"]][0] == "when" and "track" not in [x["id"] for x in mine["steps"]]

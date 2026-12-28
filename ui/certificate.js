@@ -15,7 +15,7 @@ function says(s) {
   return ({
     verified: 'It stayed ahead after tuning stopped, by more than luck would explain, counting every version tried.',
     promising: 'It stayed ahead after tuning stopped, but not yet by enough to call it proven.',
-    unproven: `There is not enough evidence either way${high ? `, even with a score of ${s.score}` : ''}. It could be skill, and it could be luck.`,
+    unproven: s.sharpe < 0 ? 'It lost money overall. There is no edge here to prove yet.' : `There is not enough evidence either way${high ? `, even with a score of ${s.score}` : ''}. It could be skill, and it could be luck.`,
     overfit: `It looks fitted to the past, not like a real edge.${high ? ' That outweighs the score.' : ''}`,
     under: `After tuning stopped, it did worse than the benchmark.${high ? ' That outweighs the score.' : ''}`,
     data: 'Something is wrong with these returns. Until it is fixed, no verdict means anything.',

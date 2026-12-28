@@ -423,7 +423,7 @@ function waitFor(months) {
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
  */
-export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade }) {
+export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, lost }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
@@ -436,7 +436,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
     add('stop', 'Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.');
     add('unseen', 'Test it, unchanged, on data it has never seen: other markets, or earlier years.');
     add('simpler', 'If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.');
-  } else if (key === 'under' && !benchmark) {
+  } else if ((key === 'under' && !benchmark) || (key === 'unproven' && lost)) {
     add('when', 'Find out when it started losing. One bad spell and a slow loss the whole time have different causes.');
   } else if (key === 'under') {
     add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
@@ -453,7 +453,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
   if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s returns, so it is compared with something fair.');
   if (turnover == null && !perTrade) add('turnover', 'Enter the turnover per year, to see what trading costs would take.');
-  if (open && key !== 'under' && !live) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
+  if (open && key !== 'under' && !live && !lost) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
   return out;
 }
 
@@ -534,12 +534,16 @@ function judge(input, meta, read = null) {
   const reasons = whyText({ key, critical, benchmark: !!parsed.benchmark, declared, trials, dsr, pbo: pboValue, decay, isSharpe, oosSharpe, score: score.score,
     years: rep.meta.oosReturns / ppy, excess: rep.stats.excessAnnual, ci: rep.stats.excessCI, share: rep.robustShare });
 
-  const steps = nextSteps({ key, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
+  // Too short to judge is one thing; a record that lost money has nothing yet to prove, and the report says that first.
+  const total = parsed.benchmark ? 0 : r.reduce((g, x) => g * (1 + x), 1) - 1, lost = key === 'unproven' && total <= -0.0005;
+  if (lost) reasons.unshift(`It lost ${(-total * 100).toFixed(1)}% over the whole record, so there is no edge here to prove.`);
+
+  const steps = nextSteps({ key, lost, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
-  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
-  verdict.blurb = overScore(key, score.score, verdict.blurb);
+  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : lost ? { blurb: 'It lost money overall. There is no edge here to prove yet.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
+  if (!lost) verdict.blurb = overScore(key, score.score, verdict.blurb);
 
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],

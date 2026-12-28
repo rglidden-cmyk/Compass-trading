@@ -189,17 +189,17 @@ function conditionsHtml(c) {
 function yearsHtml(years, benchmark) {
   if (!(years?.length >= 2)) return '';
   const vals = years.flatMap((y) => [y.ret, y.bench]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), H = 84, span = hi - lo || 1;
-  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => { const t = (v * 100).toFixed(Math.abs(v) < 0.01 ? 1 : 0); return Number(t) ? `${v > 0 ? '+' : ''}${t}%` : '0%'; }, vs = benchmark ? 'the benchmark' : 'zero';
+  const px = (v) => (v / span) * H, zero = px(hi), s = (v) => { const t = (v * 100).toFixed(Math.abs(v) < 0.01 ? 1 : 0); return Number(t) ? `${v > 0 ? '+' : ''}${t}%` : '0%'; }, word = (d) => (Math.abs(d) < (benchmark ? 1e-9 : 0.0005) ? 'level' : benchmark ? (d > 0 ? 'ahead' : 'behind') : d > 0 ? 'made money' : 'lost money');
   const short = (v) => (v >= 10 ? `${Math.round(v / 10)}k%` : v >= 1 ? s(v).slice(1) : s(v)); // a bar on a phone has room for four characters
   const done = years.filter((y) => y.complete), won = done.filter((y) => y.ret > y.bench).length, part = years.length - done.length;
   return `<div class="yrs"><h3>Year by year</h3><ol style="--h:${H}px">${years.map((y) => {
     const up = y.ret >= 0, h = Math.max(1, Math.abs(px(y.ret))), end = up ? zero - h : zero + h, bm = zero - px(y.bench);
     // The figure sits past the bar's end; when the benchmark line would cross it there, it moves past the line too.
     const near = benchmark && (up ? bm > end - 21 && bm < end : bm < end + 21 && bm > end), at = near ? bm : end;
-    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${Math.abs(y.ret - y.bench) < 1e-9 ? 'level' : y.ret > y.bench ? 'ahead' : 'behind'}.</span>
+    return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${word(y.ret - y.bench)}.</span>
       <span class="y-plot" aria-hidden="true"><i class="y-bar" style="top:${(up ? zero - h : zero).toFixed(1)}px;height:${h.toFixed(1)}px"></i><i class="y-zero" style="top:${zero.toFixed(1)}px"></i>${benchmark ? `<i class="y-bm" style="top:${bm.toFixed(1)}px"></i>` : ''}<b style="top:${(up ? at - 18 : at + 3).toFixed(1)}px">${short(y.ret)}</b></span>
       <span class="y-yr" aria-hidden="true">${esc(y.year)}${y.complete ? '' : '*'}</span></li>`; }).join('')}</ol>
-    <p class="muted small-note">${done.length ? `Ahead of ${vs} in <strong>${won} of ${done.length}</strong> complete years. ` : ''}Blue years were ahead, grey years were not.${benchmark ? ' The line across each year is the benchmark.' : ''}${part ? ' * Part of a year: not counted.' : ''}</p></div>`;
+    <p class="muted small-note">${done.length ? `${benchmark ? 'Ahead of the benchmark' : 'It made money'} in <strong>${won} of ${done.length}</strong> complete year${done.length === 1 ? '' : 's'}. ` : ''}${benchmark ? 'Blue years were ahead, grey years were not.' : 'Blue years made money, grey years did not.'}${benchmark ? ' The line across each year is the benchmark.' : ''}${part ? ' * Part of a year: not counted.' : ''}</p></div>`;
 }
 /** Shown when the turnover is unknown: the cost per side that would erase the return, at a few trading speeds. */
 function costRoomHtml(c) {
@@ -283,11 +283,11 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
   const details = `${m.returns.toLocaleString('en-US')} ${esc(m.frequency)} returns · ${m.trials.toLocaleString('en-US')} version${m.trials === 1 ? '' : 's'} tried · ${m.holdoutDeclared ? 'tuning stopped on' : 'treated as unseen from'} ${esc(longDay(m.holdoutStart))}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
   // After an example the next thing to do is your own file. A strategy that failed is not offered for tracking first.
-  const own = ONE && sample, failed = rep.verdict.tone === 'bad', lead = ONE && (own || failed);
+  const own = ONE && sample, failed = rep.verdict.tone === 'bad' || (rep.verdict.key === 'unproven' && rep.steps[0]?.id === 'when'), lead = ONE && (own || failed);
   const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
   const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
-  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
-  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfitted', rep.score.parts.pbo, 15], ['Enough data', rep.score.parts.length, 10]];
+  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? `, with ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(' and ')} counted in` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
+  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfitted', rep.score.parts.pbo, 15], ['Enough data for this result', rep.score.parts.length, 10]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
     ${broken ? '' : gauge(rep.score.score, rep.verdict.tone)}

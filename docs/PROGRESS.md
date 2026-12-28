@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (05:25 hourly run): a losing record is called a losing record
+
+- **How:** read three whole reports as text: a SIMULATED trade log that wins, one that loses, and a losing weekly record without a benchmark.
+- **Why was a losing strategy told "it could be skill"?** "Unproven" only looks at the unseen part and its length. Under a year it stops there, and nothing looked at whether the whole record made money.
+- **Fix:** without a benchmark, an unproven record that lost money says so first, on the page, in the copied text and on the certificate. With a benchmark nothing changes, because losing less than the market can be the point.
+- **Comparable products:** from general knowledge, not looked up this hour: broker statements put net profit or loss first, before any ratio.
+
 ## 2026-12-28 (04:25 hourly run): a few bad days are not called overfitting
 
 - **How:** pasted 14 kinds of numbers and gave the form odd answers, such as a tuning date six trading days before the end.

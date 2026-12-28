@@ -345,7 +345,7 @@ def _wait_for(months) -> str:
     return f"Test it, unchanged, on other markets. Waiting would take {'more than 30' if years > 30 else f'about {years}'} years to settle it."
 
 
-def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover) -> list[dict]:
+def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover, lost=False) -> list[dict]:
     """What to do next, the step that matters most first (nextSteps in verify.js)."""
     out = []; add = lambda i, text: out.append({"id": i, "text": text})
     bad = [f["id"] for f in flags if f["level"] == "critical"]
@@ -361,7 +361,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("stop", "Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.")
         add("unseen", "Test it, unchanged, on data it has never seen: other markets, or earlier years.")
         add("simpler", "If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.")
-    elif key == "under" and not benchmark:
+    elif (key == "under" and not benchmark) or (key == "unproven" and lost):
         add("when", "Find out when it started losing. One bad spell and a slow loss the whole time have different causes.")
     elif key == "under":
         add("compare", "Compare it with simply holding the benchmark, which did better after tuning stopped.")
@@ -377,7 +377,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
     if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's returns, so it is compared with something fair.")
     if turnover is None: add("turnover", "Enter the turnover per year, to see what trading costs would take.")
-    if opened and key != "under" and not live: add("track", "Track it forward from today. Results that did not exist when you built it are the strongest evidence.")
+    if opened and key != "under" and not live and not lost: add("track", "Track it forward from today. Results that did not exist when you built it are the strongest evidence.")
     return out
 
 
@@ -508,13 +508,15 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key = "verified"
     else: key = level
     reasons = why_text(key, critical, bs is not None, bool(holdout_start), trials, dsr, pbo_v, decay, is_sh, oos_sh, score["score"], years, ex_ann, ci, robust)
+    total = 0.0 if bs is not None else float(np.prod(1 + np.asarray(r, float)) - 1); lost = key == "unproven" and total <= -0.0005
+    if lost: reasons.insert(0, f"It lost {-total:.1%} over the whole record, so there is no edge here to prove.")
 
     holdout_shown = str(s.index[min(m, n - 1)].date())
     mean_a = active.mean(); sd_a = active.std(ddof=1)
     needed = math.ceil((1.96 * sd_a / mean_a) ** 2) if mean_a > 0 and sd_a > 0 else None
     sufficiency = {"minBacktestYears": need, "haveYears": have, "enough": need <= have,
                    "moreMonthsNeeded": None if needed is None else max(0, math.ceil((needed - (n - m)) / ppy * 12))}
-    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year)
+    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year, lost)
     label, tone = VERDICTS[key]
     return {
         "ok": True, "engine": ENGINE_VERSION, "verdict": {"key": key, "label": label, "tone": tone}, "reasons": reasons, "flags": flags, "score": score,

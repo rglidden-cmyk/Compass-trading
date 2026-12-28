@@ -443,6 +443,13 @@ test('a few bad days or months are not called overfitting; a year of them is', (
   assert.match(at(60).reasons[1], /too short to tell/); assert.equal(at(300).verdict.key, 'overfit');
 });
 
+test('a record that lost money says so first, and is not sent on to be tracked', () => {
+  const g = g0(6), D = calendar(260, 1), z = Array.from({ length: 260 }, g), m = z.reduce((a, b) => a + b, 0) / 260, at = (mu, bench) => verify({ dates: D, returns: z.map((x) => mu + 0.01 * (x - m)), ...(bench ? { benchmark: z.map((x) => -0.002 + 0.01 * x) } : {}) }, { trials: 1 });
+  const bad = at(-0.0004); assert.equal(bad.verdict.key, 'unproven'); assert.match(bad.reasons[0], /^It lost \d+\.\d% over the whole record/); assert.match(bad.verdict.blurb, /lost money overall/); assert.doesNotMatch(bad.verdict.blurb, /could be skill/);
+  assert.equal(bad.steps[0].id, 'when'); assert.ok(!bad.steps.some((x) => x.id === 'track' || x.id === 'wait'));
+  assert.doesNotMatch(at(0.0008).reasons.join(' '), /It lost/); assert.doesNotMatch(at(-0.0004, true).reasons.join(' '), /over the whole record/, 'with a benchmark, a small loss can still be a lead');
+});
+
 test('"many tries" is only said of someone who had them', () => {
   const g = g0(8), D = calendar(1260, 1), shape = Array.from({ length: 1260 }, g), r = shape.map((x, i) => 0.01 * x + (i < 880 ? 0.0012 : -0.0002));
   const once = verify({ dates: D, returns: r }, { trials: 1 }), often = verify({ dates: D, returns: r }, { trials: 200 });

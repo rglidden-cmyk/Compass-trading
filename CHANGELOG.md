@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+### A losing record is called a losing record
+
+- **Fixed:** a strategy that lost money over its whole record, with too little history to judge, was told "It could be skill and it could be luck" and advised to track it forward. The report, the copied result and the certificate now say first that it lost money, and the first step is to find out when the losses started. The Python client does the same.
+- **Fixed:** without a benchmark, yearly results were "ahead" and "behind" of nothing. They now say that the year made or lost money.
+- **Polish:** the score's "Enough data" is now "Enough data for this result", since a long record that loses money still scores 0 there. The line on how a trade log was read is a whole sentence.
+
 ### A few bad days are not called overfitting
 
 - **Fixed:** a strategy with only days or months of results after tuning stopped could be called "Likely overfit" because of a bad spell. In simulations, a steady edge with ten unseen days met that fate up to 4 times in 10. That verdict now needs a year of unseen results, as praise does. In a shorter record the fall is still reported, as too short to judge. The Python client does the same.
