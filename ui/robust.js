@@ -3,14 +3,17 @@
 const pct = (x, d = 1) => (Number.isFinite(x) ? `${(x * 100).toFixed(d)}%` : '—');
 const num = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 
-/** What is left without the best days. `tail` ends the note (Screening adds that the score does not change). */
-export function concentrationHtml(c, tail = 'Every record looks worse without its best days.') {
-  const days = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'period' : 'periods'}`, sign = (x) => `${x > 0 ? '+' : ''}${pct(x)}`;
+/** day, week or month: what one result in the record covers. */
+export const unitOf = (frequency) => ({ weekly: 'week', monthly: 'month' })[frequency] ?? 'day';
+
+/** What is left without the best days, weeks or months (`frequency`). `tail` ends the note (Screening adds that the score does not change). */
+export function concentrationHtml(c, tail = '', frequency = 'daily') {
+  const unit = unitOf(frequency), days = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? unit : `${unit}s`}`, sign = (x) => `${x > 0 ? '+' : ''}${(x * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   const note = c.toErase == null ? 'There is no overall gain here to take apart.'
     : `Losing its best ${days(c.toErase)} of ${c.active.toLocaleString('en-US')} would erase the whole gain. ${c.even == null ? '' : `Evenly spread returns with the same average and volatility would take about ${c.even.toLocaleString('en-US')}. `}${c.concentrated ? '<strong>The profit leans on a few big wins:</strong> check what happened on those dates, and whether you would really have been in the trade.' : 'The profit is not unusually dependent on a few big wins.'}`;
-  return `<div class="costs conc"><h3>Without its best days</h3><table><thead><tr><th>Best periods removed</th><th class="n">Total return</th><th class="n">Sharpe</th></tr></thead>
+  return `<div class="costs conc"><h3>Without its best ${unit}s</h3><table><thead><tr><th>Best ${unit}s removed</th><th class="n">Total return</th><th class="n">Sharpe</th></tr></thead>
     <tbody>${c.rows.map((x) => `<tr><td>${x.drop ? `Best ${x.drop}` : 'None (as given)'}</td><td class="n">${sign(x.totalReturn)}</td><td class="n">${num(x.sharpe)}</td></tr>`).join('')}</tbody></table>
-    <p class="muted small-note">${note} ${tail}</p></div>`;
+    <p class="muted small-note">${note} Every record looks worse without its best ${unit}s${tail}.</p></div>`;
 }
 /** The reported worst fall against the range the same returns could have produced in another order. */
 export function drawdownHtml(d) {

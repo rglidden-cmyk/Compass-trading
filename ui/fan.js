@@ -110,8 +110,8 @@ export function mountFan(el, say) {
     // Under the winner, the light falls away into the dark.
     const f = (TRIES - 1) * N, drop = h * 0.2;
     for (let j = 0; j < whole; j++) {
-      const g = c.createLinearGradient(0, Math.min(py[f + j], py[f + j + 1]), 0, Math.max(py[f + j], py[f + j + 1]) + drop), s = 0.1 + 0.34 * Math.max(0, 1 - Math.abs(j + 0.5 - at) / 13) ** 1.5;
-      g.addColorStop(0, `rgba(255,182,84,${s.toFixed(3)})`); g.addColorStop(1, 'rgba(255,182,84,0)'); c.fillStyle = g;
+      const g = c.createLinearGradient(0, Math.min(py[f + j], py[f + j + 1]), 0, Math.max(py[f + j], py[f + j + 1]) + drop), s = 0.1 + 0.34 * Math.max(0, 1 - Math.abs(j + 0.5 - at) / 13) ** 1.5, soft = s * Math.min(1, (j + 0.5) / 5, (STEPS - j - 0.5) / 5); // and thins out at both ends
+      g.addColorStop(0, `rgba(255,182,84,${soft.toFixed(3)})`); g.addColorStop(1, 'rgba(255,182,84,0)'); c.fillStyle = g;
       const x1 = Math.round(px[f + j] * dpr) / dpr, x2 = Math.round(px[f + j + 1] * dpr) / dpr; // on whole pixels, so no seams show
       c.beginPath(); c.moveTo(x1, py[f + j]); c.lineTo(x2, py[f + j + 1]); c.lineTo(x2, py[f + j + 1] + drop); c.lineTo(x1, py[f + j] + drop); c.fill();
     }

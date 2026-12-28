@@ -15,17 +15,30 @@ const FACTOR_RE = /^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\
 /** What a column holds, going by its name: 'benchmark', 'factor' or 'strategy'. */
 export const columnRole = (name) => (FACTOR_RE.test(name) ? 'factor' : BENCH_RE.test(name) ? 'benchmark' : 'strategy');
 /** Working columns a backtester writes beside its returns. Whole names only: "Position" is one, "Position trading" is a strategy. */
-const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$/;
+const HELPER_RE = /^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|(max(imum)? )?draw ?downs?( (pct|percent(age)?|duration|days))?|dd|(algorithm|benchmark) period returns?|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl)|(excess|active|relative|abnormal)( (returns?|rets?))?|(risk ?free|t ?bills?)( (rate|returns?|rets?))?)$/;
 const BAR_RE = /^(open|high|low|last)$/; // only beside a price: "low" and "high" can also be two risk levels
 const WORTH_RE = /^((account|portfolio) )?(equity|balance|nav|value)( curve)?$/; // only beside returns: alone, it is the result
+// Also only beside returns: alone or among others like them, these can be the names of strategies.
+const BESIDE_RE = /^(alpha|beta|(rolling |realized )?(volatility|vol|sharpe)|((trading|transaction) )?costs?|fees?|commissions?|slippage|interest|(number of |num |n )?trades)$/;
+// The same result before costs, or one half of it. Judged as versions, they would make one strategy look like the best of several.
+const GROSS_RE = /^gross\b|\bgross$|\bbefore (costs?|fees?)$/, NET_RE = /^net\b|\bnet$|\bafter (costs?|fees?)$/;
+const LEG_RE = /^(long|short)( (only|leg|side|book))?( (returns?|rets?|pnl|profit))?$/, WHOLE_RE = /^(total|net|combined|overall|portfolio|long short)( (returns?|rets?|pnl|profit))?$/;
+/** "DrawdownPct" as "Drawdown Pct". Short runs of capitals ("PnL") stay whole. */
+const apart = (n) => String(n).replace(/([a-z]{2,})(?=[A-Z][a-z]{2,})/g, '$1 ');
+// An account's value at the start of a day is yesterday's at the end: only the second is the result of that day.
+const START_RE = /^(start(ing)?|open(ing)?|begin(ning)?|initial) (equity|balance|nav|value|capital)$/, END_RE = /^(end(ing)?|clos(e|ing)|final) (equity|balance|nav|value|capital)$/;
 /**
  * Which columns only support the others and must not be judged, or counted as versions tried: a price, a position, a drawdown.
  * `names` are the columns after the date. Gives their places; none when nothing else would be left to judge.
  */
 export function helperColumns(names) {
-  const plain = names.map((n) => String(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
+  const plain = names.map((n) => apart(n).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim());
   const priced = plain.some((n) => /^((adj(usted)?\.? )?close|price)$/.test(n)), returns = plain.some((n) => !HELPER_RE.test(n) && !BENCH_RE.test(n) && /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n));
-  const helper = plain.map((n) => HELPER_RE.test(n) || (priced && BAR_RE.test(n)) || (returns && WORTH_RE.test(n)));
+  const words = names.map((n) => String(n).toLowerCase().replace(/[()%_\s-]+/g, ' ').trim()), gross = words.map((n) => GROSS_RE.test(n) && !BENCH_RE.test(n)), result = (n) => /(^| )(rets?|returns?)$|^strat(egy)?$/.test(n) && !HELPER_RE.test(n) && !BENCH_RE.test(n);
+  const net = words.some((n, i) => !gross[i] && !BENCH_RE.test(n) && NET_RE.test(n)) || plain.some((n, i) => !gross[i] && result(n));
+  const halves = ['long', 'short'].every((s) => plain.some((n) => n.startsWith(s) && LEG_RE.test(n))), whole = halves && plain.some((n) => WHOLE_RE.test(n) || (result(n) && !LEG_RE.test(n)));
+  const ends = plain.some((n) => END_RE.test(n));
+  const helper = plain.map((n, i) => (ends && START_RE.test(n)) || (whole ? LEG_RE.test(n) || (HELPER_RE.test(n) && !WHOLE_RE.test(n)) : HELPER_RE.test(n)) || (priced && BAR_RE.test(n)) || (returns && (WORTH_RE.test(n) || BESIDE_RE.test(n))) || (net && gross[i]));
   const left = names.some((n, i) => !helper[i] && columnRole(n) === 'strategy');
   return new Set(left ? helper.flatMap((x, i) => (x ? [i] : [])) : []);
 }
@@ -45,7 +58,7 @@ function normDate(s) {
   return null;
 }
 
-const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
+const median = (xs) => { const s = Float64Array.from(xs).sort(); return s.length ? s[s.length >> 1] : NaN; };
 
 /** How a numeric column is written: daily returns as decimals, as percents, or an equity / price curve. */
 export function columnKind(name, values) {
@@ -53,6 +66,29 @@ export function columnKind(name, values) {
   const v = values.filter(Number.isFinite);
   if (v.length && v.every((x) => x > 0) && median(v) > 0.5) return 'equity';
   return 'returns';
+}
+
+const RESULT_RE = /(^| )(rets?|returns?)$|^strat(egy)?$/, BOOK_RE = /^(cash|holdings?|invested|(stock|positions?|market) value|margin( used)?|buying power)$/, TOTAL_RE = /^(total|net liq(uidation)?|net liquidation value|total( (account|portfolio))? (value|equity|assets)|(account|portfolio) total)$/;
+/**
+ * Columns whose figures cannot be results, whatever they are called: a setting that never changes, or, beside a column of
+ * returns, an indicator on the scale of a price, a flag of whole numbers, or moves of over 50% at a time. And the parts of an
+ * account beside its total. Fewer than 20 figures say too little. `cols` are { name, raw }. Gives their places; the column of returns itself is never one.
+ */
+export function notResults(cols) {
+  const c = cols.map((x) => ({ name: String(x.name).toLowerCase().replace(/\(?%\)?|\(.*\)/g, '').replace(/[_\s-]+/g, ' ').trim(), v: x.raw.filter(Number.isFinite), kind: columnKind(x.name, x.raw), own: columnRole(x.name) === 'strategy' }));
+  const typical = (x) => (x.typical ??= median(x.v.filter(Boolean).map(Math.abs)) / (x.kind === 'percent' ? 100 : 1)), still = (x) => x.v.length > 1 && x.v.every((y) => y === x.v[0]);
+  const at = c.findIndex((x) => x.own && RESULT_RE.test(x.name) && !HELPER_RE.test(x.name) && !still(x)), small = at >= 0 && c[at].kind !== 'equity' && typical(c[at]) < 0.05;
+  const parts = c.filter((x) => x.own && BOOK_RE.test(x.name)).length, account = c.some((x) => x.own && x.kind === 'equity' && (WORTH_RE.test(x.name) || (parts > 0 && TOTAL_RE.test(x.name))));
+  const out = c.flatMap((x, i) => (x.own && i !== at && x.v.length >= 20 && (still(x) || (account && BOOK_RE.test(x.name))
+    || (small && (x.kind === 'equity' ? !/(equity|balance|nav|value)$/.test(x.name) : x.kind === 'returns' && (x.v.every(Number.isInteger) || typical(x) > 0.5)))) ? [i] : []));
+  return new Set(c.some((x, i) => x.own && !out.includes(i)) ? out : []);
+}
+
+/** The same returns at another size (twice the money, percents beside decimals), within rounding. Size changes neither skill nor luck. */
+export function sameBets(a, b) {
+  const n = Math.min(a.length, b.length), x = a.slice(a.length - n), y = b.slice(b.length - n); if (n < 20) return false;
+  let xx = 0, xy = 0, yy = 0; for (let i = 0; i < n; i++) { xx += x[i] * x[i]; xy += x[i] * y[i]; yy += y[i] * y[i]; }
+  return xy > 0 && xx > 0 && yy - (xy * xy) / xx < 1e-4 * yy;
 }
 
 function toReturns(kind, values) {
@@ -184,6 +220,25 @@ export function isOrderList(names) {
 export const ORDERS = { what: 'This is a list of orders. It shows what was bought and sold, but not what was made or lost.',
   how: 'Export the closed trades, or the account’s daily value, instead. In QuantConnect that is “Download Results” on the Overview tab, or “Download Trades” on the Trades tab.' };
 
+const PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$/;
+// Indicators drawn from a price, and what a rule held or decided. Neither is a result.
+const STUDY = /^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$/;
+const HELD = /^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$/;
+const SIGNALS = { what: 'This file has prices and signals, but not what the strategy made.', how: 'Add a column with its daily returns or its balance, then check it again. Judged as it is, only the price would be checked.' };
+/**
+ * A table of prices with nothing in it that a strategy made. With signals or positions there is no result to check: { error }.
+ * Otherwise it is buying and holding: { use: places of the price and a benchmark, studies: whether indicators stood beside it }.
+ * Null for any other table. `cells` holds the text of each column.
+ */
+export function priceFile(names, cells) {
+  const all = names.map((n, j) => ({ j, name: String(n), n: String(n).toLowerCase().replace(/[()_\s-]+/g, ' ').trim(), v: cells[j].filter((c) => c !== '') })).filter((c) => c.v.length);
+  const price = (c) => PRICES.test(c.n), study = (c) => STUDY.test(c.n), signal = (c) => !study(c) && (HELD.test(c.n) || c.v.every((x) => /^(-?[01](\.0+)?|true|false)$/i.test(x)));
+  const bench = all.filter((c) => !price(c) && columnRole(c.name) === 'benchmark').slice(0, 1), rest = all.filter((c) => !bench.includes(c));
+  const at = rest.find((c) => /^adj(usted)?\.? close$/.test(c.n)) ?? rest.find((c) => /^(close|price)$/.test(c.n));
+  if (!at || rest.length < 2 || !rest.every((c) => price(c) || study(c) || signal(c))) return null;
+  return rest.some((c) => !price(c) && signal(c)) ? { error: SIGNALS } : { use: [at, ...bench].map((c) => c.j), studies: rest.some(study) };
+}
+
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
@@ -191,6 +246,7 @@ export function parseReturnsCsv(text, opt = {}) {
     return { ...parsed, trades: t.list, fromTrades: { trades: t.trades, days: t.days, accountSize: t.accountSize, assumedAccount: !opt.accountSize, profitColumn: t.profitColumn, closeColumn: t.closeColumn, costColumns: t.costColumns, costNote: t.costNote } };
   }
   const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  if (!lines.length) throw new Error('This file is empty. Export it again and check that it holds your results.');
   if (lines.length < 3) throw new Error('This does not read as returns yet: it needs a date and a return on each line, two lines or more.');
   if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}); the limit is ${MAX_ROWS}.`);
   const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
@@ -203,8 +259,9 @@ export function parseReturnsCsv(text, opt = {}) {
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
   // (a comma at the end of each line) is not a version tried.
   const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim();
+  const bars = priceFile(header.slice(1), header.slice(1).map((_, j) => rows.map((r) => cell(r, j)))); if (bars?.error) throw new Error(`${bars.error.what} ${bars.error.how}`);
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
-    .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled);
+    .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {
     // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:
@@ -216,8 +273,10 @@ export function parseReturnsCsv(text, opt = {}) {
     }
     throw new Error('No numeric column found after the date column.');
   }
-  const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
+  const aside = helperColumns(numeric.map((c) => c.name)), ignored = bars ? header.slice(1).filter((n, j) => n && !bars.use.includes(j)) : numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
+  const not = notResults(numeric); ignored.push(...numeric.filter((_, i) => not.has(i)).map((c) => c.name));
+  for (let i = numeric.length - 1; i >= 0; i--) if (not.has(i)) numeric.splice(i, 1);
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const bench = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)) || null;
   const others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
@@ -241,7 +300,8 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const conv = (c) => { const kind = columnKind(c.name, c.raw); return { name: c.name, kind, r: toReturns(kind, c.raw) }; };
   const strat = conv(others[0]);
-  const variants = others.slice(1).map(conv);
+  const variants = [];
+  for (const v of others.slice(1).map(conv)) if ([strat, ...variants].some((s) => sameBets(s.r, v.r))) ignored.push(v.name); else variants.push(v);
   const b = bench ? conv(bench) : null;
   // Factor files (Ken French) are in percent; daily decimal returns are tiny. Detect per column.
   // One factor file uses one unit, so if any factor column looks like percent, all are treated as percent.
@@ -289,7 +349,7 @@ export function checkSeries(dates, r, bench) {
   else if (r.length < MIN_ROWS[per.name]) errors.push(`Only ${r.length} ${per.name} returns; need at least ${MIN_ROWS[per.name]}.`);
   if (!errors.length) {
     const m = mean(r), s = Math.sqrt(mean(r.map((x) => (x - m) ** 2)));
-    if (!(s > 0)) errors.push('Returns never change; nothing to test.');
+    if (!(s > 1e-9 * Math.abs(m))) errors.push('Every return is the same, so there is nothing to test.');
     if (r.some((x) => Math.abs(x) > (per.name === 'daily' ? 0.5 : 1))) warnings.push(`Some ${per.name} returns are above ${per.name === 'daily' ? 50 : 100}%. If your column is in percent, name it with "%" or "pct".`);
     if (r.length < per.ppy) warnings.push('Less than a year of data: every statistic here is very uncertain.');
     if (per.ppy === 365) warnings.push('This record includes weekends, so a year is 365 days here, not 252.');

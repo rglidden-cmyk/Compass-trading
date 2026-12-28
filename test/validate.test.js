@@ -349,6 +349,30 @@ test('a loss is never dropped, however it is written, and an amount that cannot 
   assert.match(tidy(deals((x) => (x === -50 ? '5O.0' : x))).error.what, /can’t be read \(“5O\.0”\)/);
 });
 
+test('indicators, flags and settings are told from returns by their figures, and the Python client agrees', async () => {
+  const { tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process'), { writeFileSync, mkdtempSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const N = 300, d = weekdays(N), r = series(N, 3, 0.0005, 0.01), z = series(N, 9, 0, 1), wave = r.map((_, i) => 100 + 10 * Math.sin(i / 40)), v2 = r.map((x, i) => 0.7 * x + 0.007 * z[i]), grow = (x) => x.reduce((a, y) => [...a, a.at(-1) * (1 + y)], [1000]).slice(1), eq = grow(r);
+  const cases = [
+    [{ sma_50: wave, rsi_14: z.map((x) => 50 + 9 * x), strategy_return: r }, 'strategy_return', '', 'sma_50,rsi_14'], [{ buy_flag: z.map(Math.sign), returns: r }, 'returns', '', 'buy_flag'], [{ returns: r, macd: z.map((x) => 1.4 * x), threshold: r.map(() => 0.02) }, 'returns', '', 'macd,threshold'],
+    [{ equity: eq, cash: eq.map((x) => x * 0.3), holdings: eq.map((x) => x * 0.7) }, 'equity', '', 'cash,holdings'], [{ 'my idea': r, stop: r.map(() => 0.05) }, 'my idea', '', 'stop'],
+    // The same strategy at another size is one try, in any unit; one with a cost, a delay or the other side of the trade is not the same.
+    [{ returns: r, returns_2x: r.map((x) => 2 * x), v2, v2_half: v2.map((x) => x / 2) }, 'returns', 'v2', 'returns_2x,v2_half', 'returns,returns_2x,v2,v2_half'], [{ base: r.map((x) => +x.toFixed(4)), 'base %': r.map((x) => (100 * x).toFixed(2)), copy: r }, 'base', '', 'base %,copy'],
+    [{ base: r, costly: r.map((x) => x - 0.0004), late: [0, ...r.slice(0, -1)], inverse: r.map((x) => -x), filtered: r.map((x, i) => (i % 25 ? x : 0)) }, 'base', 'costly,late,inverse,filtered', ''],
+    // Real versions stay, in returns or as balances, and so do asset classes that share a name with part of an account.
+    [{ base: r, v2 }, 'base', 'v2', ''], [{ returns: r, v2 }, 'returns', 'v2', ''], [{ returns: r, 'v2 equity': grow(v2) }, 'returns', 'v2 equity', ''], [{ returns: r, 'copy equity': eq }, 'returns', '', 'copy equity', 'returns,copy equity'], [{ equity: r, cash: v2 }, 'equity', 'cash', ''], [{ 'A': eq, 'B': wave }, 'A', 'B', ''],
+  ];
+  for (const [cols, judged, versions, ignored, listed = versions ? `${judged},${versions}` : ''] of cases) {
+    const p = parseReturnsCsv(csv(d, cols)); assert.deepEqual([p.strategy.name, p.variants.map((v) => v.name).join(), p.ignored.join()], [judged, versions, ignored], Object.keys(cols).join());
+    assert.equal(tidyColumns(csv(d, cols))?.names.join() ?? '', listed, 'nor offered as strategies of their own');
+  }
+  assert.equal(parseReturnsCsv(csv(d.slice(0, 10), { returns: r.slice(0, 10), v2: r.slice(0, 10).map(() => 0.1) })).variants.length, 1, 'a few rows prove nothing');
+  const dir = mkdtempSync(join(tmpdir(), 'cols-')); cases.forEach(([c], i) => writeFileSync(join(dir, `${i}.csv`), csv(d, c)));
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor i in range(int(sys.argv[2])):\n    s,_,_,v,_=read(f"{sys.argv[1]}/{i}.csv"); out.append([s, "" if v is None else ",".join(v.columns)])\nprint(json.dumps(out))', dir, String(cases.length)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => [c[1], c[2]])); // skipped where pandas is not installed
+  else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
 test('working columns are neither judged nor counted as versions tried, and the Python client agrees', async () => {
   const { helperColumns } = await import('../validate.js'), { tidy, tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process');
   const cases = [
@@ -356,6 +380,12 @@ test('working columns are neither judged nor counted as versions tried, and the 
     ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
     // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
     ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
+    // What a strategy is compared with, or costs, is no version of it.
+    ['Portfolio Return,Benchmark Return,Excess Return', 'Excess Return'], ['Return,Risk Free,Alpha', 'Risk Free,Alpha'], ['returns,rolling_sharpe,fees,trades', 'rolling_sharpe,fees,trades'], ['Fund,SPY,Active return,T-bill rate', 'Active return,T-bill rate'],
+    // Before costs beside after costs, and two halves beside their sum.
+    ['Gross Return,Net Return', 'Gross Return'], ['Return (gross),Return (net)', 'Return (gross)'], ['returns_before_costs,returns', 'returns_before_costs'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'], ['Long,Short,Total', 'Long,Short'], ['Long return,Short return,Total return', 'Long return,Short return'], ['long,short,returns,total_return', 'long,short'],
+    // Left alone: names of strategies, and results with nothing better beside them.
+    ['alpha,beta,gamma', ''], ['Long,Short', ''], ['Gross return', ''], ['Gross,SPY', ''], ['SPY,Excess Return', ''], ['Long volatility,Short volatility,Total', ''], ['Net momentum,Value', ''],
   ];
   for (const [names, out] of cases) { const h = names.split(','), s = helperColumns(h); assert.equal(h.filter((_, i) => s.has(i)).join(','), out, names); }
   const d = weekdays(300), r = series(300, 3, 0.0005, 0.01), price = r.map((_, i) => 100 + i / 10);
@@ -363,6 +393,11 @@ test('working columns are neither judged nor counted as versions tried, and the 
   for (const text of [file, tidy(file).csv]) {
     const p = parseReturnsCsv(text);
     assert.equal(p.strategy.name, 'returns'); assert.deepEqual(p.variants, []); assert.deepEqual(p.ignored, ['close', 'drawdown']); assert.deepEqual(p.strategy.r, r);
+  }
+  // The same returns get the same answer whatever stands beside them.
+  const only = evidenceReport(parseReturnsCsv(csv(d, { returns: r })));
+  for (const beside of [{ 'Risk Free': r.map(() => 0.0001), returns: r, Alpha: r.map((x) => x - 0.0001) }, { 'Gross Return': r.map((x) => x + 0.0002), 'Net Return': r }, { Long: r.map((x) => x * 0.6), Short: r.map((x) => x * 0.4), Total: r }]) {
+    const p = parseReturnsCsv(csv(d, beside)), rep = evidenceReport(p); assert.deepEqual(p.strategy.r, r); assert.deepEqual(p.variants, []); assert.equal(rep.stats.trials, 1); assert.equal(rep.stats.dsr, only.stats.dsr);
   }
   assert.equal(tidyColumns(file), null); // one strategy, so there is nothing to choose between
   assert.match(formatReport(evidenceReport(parseReturnsCsv(file))), /Judged "returns"\. Not used: "close", "drawdown"/);

@@ -29,6 +29,501 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (15:25 hourly run): the reasons sooner
+
+- **How:** looked at the closed report for a trade log and a QuantConnect result (SIMULATED), phone and desktop, as it first appears.
+- **Why did "Why" start more than a screen down on a phone?** Two questions sat before it, each with one last answer alone on a second line, and then a warning box. Shorter answers fit one line; the warning is a reason, so it moved in with them.
+- **What stays above:** a real problem in the data. That is the verdict, not one reason among several.
+- **Comparable products:** from general knowledge, not looked up this hour: short preset amounts ("1k", "10k") are common on trading screens.
+
+## 2026-12-28 (14:25 hourly run): one more kind of workbook
+
+- **How:** read the tracking part in full first, with good, bad and too few live results (SIMULATED, clock moved on). Its odds, range and words agree, so nothing changed there.
+- **Why was `.ods` refused?** Only because nobody had written the reader. It is a ZIP with XML inside, like `.xlsx`, so it needs no library: about 35 lines in `ui/report-file.js`.
+- **Checked against the real thing:** LibreOffice saved the steady example (2,521 rows) and the trade log (1,279 rows) as `.ods`. Every cell equals its `.xlsx` twin (numbers to nine decimals). The tests use small ones made in the test.
+- **The trap:** the format writes "the same cell again, 16,384 times" for empty space, and a million rows as one. Only cells with something in them are unrolled, with a ceiling.
+- **Not tested:** an `.ods` saved by Google Sheets itself, and a real locked file. Still refused with advice: `.numbers`, `.xlsb`, `.tar.gz`, Parquet.
+- **Comparable products:** from general knowledge, not looked up this hour: portfolio trackers mostly take CSV and Excel only.
+
+## 2026-12-28 (13:25 hourly run): say what is assumed
+
+- **How:** read the overfit and data-problem examples and a ranking of every example file in full (all SIMULATED).
+- **Why did one file get two verdicts?** The ranking counts 10 tries for each strategy and a single check counts 1. Ten is the careful choice for many applicants, so it stays; saying nothing about it was the fault.
+- **Why did ten years score 0 of 10 for length?** That mark compares the length with what the result needs, and a loss after tuning can never have enough. The new name from 11:25 made this easier to misread.
+- **Verdicts and scores are unchanged.**
+- **Comparable products:** from general knowledge, not looked up this hour: screening tools show their active settings above the results.
+
+## 2026-12-28 (12:25 hourly run): answer it, do not assign it
+
+- **How:** read the QuantConnect example and a made-up monthly fund (SIMULATED) in full, beside their written summaries.
+- **Why was the reader sent to compare the falls?** The advice was written before the engine kept the benchmark's fall after tuning. It has had it since, and uses it for the verdict.
+- **Why not leave it among the steps?** It was tried there first. A numbered list says what to do, and this is something found, so it moved up under "Why" and the list is one shorter.
+- **The comparison is on the unseen part,** like the verdict. The key numbers row covers the whole record, like the chart. The Python client says the same words.
+- **Verdicts and scores are unchanged.** A smaller fall does not lift "Underperforming": holding part of the money in cash also falls less.
+- **Comparable products:** from general knowledge, not looked up this hour: fund factsheets print the benchmark's worst fall beside the fund's.
+
+## 2026-12-28 (11:25 hourly run): a report that agrees with itself
+
+- **How:** checked that tracking and the ranking use the same starting balance as a single check (they do), then read the example trade log's whole report as text, at two balances (SIMULATED).
+- **Why "needs 12 months" above "needs 0.1 years"?** The table gave only the statistical sum. The verdict also asks for a year, whatever the sum says. The table now takes the larger.
+- **Why half marks for two winning years out of two?** Consistency needs three full years, and half marks stand in until then. The rule was in the method document but not in the report.
+- **The score itself is unchanged.** Still true: "Unproven" with 80 of 100, because the score adds up what is there and the verdict asks what is missing. **For the owner:** capping the score at 60 unless the verdict is good is an open question.
+- **Comparable products:** from general knowledge, not looked up this hour: credit reports print the reason beside each part of the score.
+
+## 2026-12-28 (10:25 hourly run): the certificate signs the report you saw
+
+- **How:** followed the 09:25 work back to the button that makes a certificate, and compared what the server signs with the report for nine files (SIMULATED).
+- **Why could they differ?** The page sent the raw file and trusted the server to read it the same way. The server reads no starting balance, so it assumed one. Two readers of one file will drift apart again, so the page now sends the returns themselves and compares the answer before showing a link.
+- **Certificates made before this** from a trade log with a balance typed in may carry the wrong figures. They cannot be recalled: a signed link holds its own numbers. **For the owner:** `api/verify.js` could also accept `accountSize`; these runs may not edit `api/`.
+- **Also removed:** a claim that a tab had opened (a blocked one reports nothing), a copy to the clipboard nobody asked for, and an error naming a server setting.
+- **Comparable products:** from general knowledge, not looked up this hour: share dialogs show the link with a copy button and do not open tabs.
+
+## 2026-12-28 (09:25 hourly run): a certificate is not to blame for the network
+
+- **How:** opened a real signed certificate of a SIMULATED record with the server busy, broken, silent and offline, at 32px text and in forced colours.
+- **Why did a busy server read as a tampered link?** Every failure went through one message. Only the server's own "this token can't be read" says anything about the link; the rest now say the check did not happen.
+- **Why "95%, needs 95%"?** The verdict rounded down and the figures table rounded to nearest. All three places now share one helper.
+- **Fine as it was:** forced colours; altered links are still refused without repeating their claims.
+- **Comparable products:** from general knowledge, not looked up this hour: signature and ticket checkers separate "invalid" from "could not check".
+
+## 2026-12-28 (09:09 nightly run): the pages behind the front page
+
+- **How:** audited the front page at 1440, 1024, 768 and 390px (no errors, sideways scrolling or layout shift), then photographed the five pages it leads to, wide and on a phone.
+- **Why did they look like another site?** The front page was redrawn; these kept the old buttons, a narrow column and room for a header that no longer floats. Earlier checks compared colours only. A new test compares buttons, logo position and the gap above the heading.
+- **Left alone:** the older research pages keep their own look.
+- **Comparable products:** from general knowledge, not looked up tonight: polished start-up sites give legal pages the same header, type and buttons as the front page.
+
+## 2026-12-28 (08:25 hourly run): readable with larger text and in high contrast
+
+- **How:** opened the page and a whole SIMULATED report on a phone held sideways, a 320px phone, with the browser's text at 20, 24 and 32px, and in forced colours.
+- **Why had the tests missed it?** There was a large-text test and a forced-colours test, but neither opened a report. They checked pages, and the report only exists after a click. Both now open one, with every part unfolded.
+- **Why did the drawings vanish?** Forced colours replace every background with the page's own, and the bars are nothing but backgrounds. They now keep their colours, and white parts take the text's colour.
+- **Fine as it was:** the page held sideways. **Not tested:** a real Windows PC or a real phone.
+- **Comparable products:** from general knowledge, not looked up this hour: government design systems test forced colours and 200% text on the result page, not only the form.
+
+## 2026-12-28 (07:25 hourly run): a loss is not a lucky pick
+
+- **How:** ranked four awkward sets of SIMULATED files (copies, losers, mixed periods, unreadable) and read each ranking as text.
+- **Why was a 56% loss "a result this good"?** The luck check asks how likely a good result is, and a low score was read as "luck did it". A loss scores low too. All 154 losing records with 20 tries were called lucky picks. Now 24 are, the ones that made money after tuning stopped.
+- **Why did last hour's fix miss real files?** It ignored gaps in the 16th decimal, but files are rounded to 4 or 6. A gap that would print as 0.0% a year, or as the same Sharpe, is no longer a difference.
+- **Also corrected:** last hour's wording told close index followers that their file was the same as the benchmark's.
+- **Comparable products:** from general knowledge, not looked up this hour: screening tools show the plain reason for a rejection (lost money) before any statistical one.
+
+## 2026-12-28 (06:25 hourly run): more of the market is not skill
+
+- **How:** read ten unusual SIMULATED records as text: a copy of the benchmark, twice the benchmark, all zeros, a loss of more than 100%, monthly returns and others.
+- **Why was plain leverage praised?** The lead over the benchmark was a simple difference, so in good years twice the market "beat" it. The report's own small print said "market exposure, not skill", but the verdict never looked.
+- **Fix:** the unseen part is compared with the benchmark at the same size. Praise for a strategy that moves over 1.05 times the benchmark needs a lead left over after that (95%, one side).
+- **Measured** (simulated): twice the benchmark went from 22 of 60 praised to none. A real 10% a year lead at 1.3 times kept its praise in 39 of 40.
+- **What it costs:** a real but modest lead (5% a year at 1.5 times) is praised in 25 of 40, down from 36. The rest read "Unproven", with the reason.
+- **Not covered:** a file without a benchmark column cannot be checked this way.
+- **Comparable products:** from general knowledge, not looked up this hour: fund reports separate alpha from beta for this reason.
+
+## 2026-12-28 (05:25 hourly run): a losing record is called a losing record
+
+- **How:** read three whole reports as text: a SIMULATED trade log that wins, one that loses, and a losing weekly record without a benchmark.
+- **Why was a losing strategy told "it could be skill"?** "Unproven" only looks at the unseen part and its length. Under a year it stops there, and nothing looked at whether the whole record made money.
+- **Fix:** without a benchmark, an unproven record that lost money says so first, on the page, in the copied text and on the certificate. With a benchmark nothing changes, because losing less than the market can be the point.
+- **Comparable products:** from general knowledge, not looked up this hour: broker statements put net profit or loss first, before any ratio.
+
+## 2026-12-28 (04:25 hourly run): a few bad days are not called overfitting
+
+- **How:** pasted 14 kinds of numbers and gave the form odd answers, such as a tuning date six trading days before the end.
+- **Why was a strategy accused over six days?** Praise needed 12 unseen months; the "fell after tuning" accusation had no minimum. The report even admitted that it was wrong up to 1 time in 4.
+- **Measured** (docs/VERIFY_METHOD.md): wrong up to 40% of the time with ten unseen days, 15% or less from a year on.
+- **What it costs:** an earlier run kept the rule because it also catches lucky picks with understated tries. Under a year, those are now "Unproven" with a warning. They were never at risk of being praised.
+- **Comparable products:** from general knowledge, not looked up this hour: A/B testing tools hold back a verdict in both directions until a minimum sample is in.
+
+## 2026-12-28 (03:25 hourly run): faulty returns no longer earn good news
+
+- **How:** opened every part of all four example reports and read them from top to bottom as text.
+- **Why did a data problem show a 100% pass rate?** The score and gauge were removed for faulty returns when that verdict was added, but every section added later had to remember to do the same, and most didn't.
+- **Fix:** everything worked out from the returns to judge them (luck, costs, best days, market conditions, prop-firm odds) is left out, and one sentence says so. What helps to find the fault stays: the chart, the years, the Sharpe and the worst fall.
+- **Comparable products:** from general knowledge, not looked up this hour: a lab does not print results from a spoiled sample; it says the sample was spoiled and asks for another.
+
+## 2026-12-28 (02:25 hourly run): a forged certificate shows nothing it claims
+
+- **How:** opened a real certificate from a SIMULATED report at phone and desktop size and on paper, then changed the last six characters of its signature, then opened the page with no certificate.
+- **Why did a forged one still say "No problems found"?** One template drew both, with a few parts switched off when the signature failed. Everything new on the page had to remember to switch itself off.
+- **Fix:** a failed signature has its own short page that takes nothing from the link, so nothing can be forgotten.
+- **Needs the owner:** the certificate's wording now says "Compass checked the returns it was given", but `api/verify.js` still sends the old "verified the returns provided" to API users.
+- **Comparable products:** from general knowledge, not looked up this hour: browsers do not show a page whose certificate fails, only a warning and what to do.
+
+## 2026-12-28 (01:25 hourly run): how bad a shortfall is
+
+- **How:** tracked three SIMULATED strategies (monthly on pace, daily and losing, one with nothing added) at phone and desktop size.
+- **Why was "1 in 20" wrong?** It is the chance of leaving the range at all, and it was said however far outside the result was.
+- **Fix:** `band()` returns `lowOdds`, the chance of a result this low or lower at the backtest's pace. Words stop at "Fewer than 1 in 100": real returns have fatter tails than the sum assumes, so a finer figure would be false precision.
+- **Unchanged:** the range, the 20-result wait and every status.
+- **Comparable products:** from general knowledge, not looked up this hour: forecast and A/B-test tools say how unusual a result is, not only that it is outside the range.
+
+## 2026-12-28 (00:25 hourly run): a ranking you can print
+
+- **How:** ranked six SIMULATED files (good, weak, losing, too short, not results) and the 30 samples at phone and desktop size, and printed both.
+- **Why was the printed table cut off?** On screen it scrolls inside a box 520 px tall, and paper kept the box. Only a single report had print rules of its own.
+- **Fix:** the ranking has them too. With a report and a ranking both open, the newer one is printed.
+- **Seen, left alone:** "Unproven" can sit beside "pass", because the rules are the person's own and none of them asks for a verdict.
+- **Comparable products:** from general knowledge, not looked up this hour: applicant-tracking tools print a shortlist with the criteria at the top, so whoever gets the sheet knows what was asked.
+
+## 2026-12-27 (23:25 hourly run): printing from a phone
+
+- **How:** made a SIMULATED monthly file with a benchmark, opened every part at phone size, then saved the summary, the copied text and the PDF.
+- **Why was page one empty?** The chart is drawn at the screen's width. On paper it was scaled up to the sheet, grew too tall for the space left, and moved to page two.
+- **Fix:** it is drawn again at 700 px before printing, and at the screen's width after.
+- **Mistake found:** the last run said the step numbers had the page's font. They did not: `:is()` ignores `::before`, and its test looked only at elements. Both are fixed.
+- **Not tested:** a real phone's own print sheet, which may not send the browser's "before print" event. The Print button in the report does not depend on it.
+- **Comparable products:** from general knowledge, not looked up this hour: invoice and analytics tools lay a PDF out for the page, whatever the screen it was asked for on.
+
+## 2026-12-27 (22:25 hourly run): a report no longer contradicts itself
+
+- **How:** opened every part of a trade log's report at phone and desktop size, and read it as one text.
+- **Why did it contradict itself?** Each part was right by its own sum. "Years needed" used all the returns, the verdict only the unseen ones. "Best balance" meant the best of four sizes, even when all four failed.
+- **Fix:** the years row uses the same sum as the advice. A size is marked best only when at least half its replays pass. The 50% line is a judgement, not a measurement.
+- **Left alone:** `minTrackYears` is still in the JSON download, the API and the Python client.
+- **Comparable products:** from general knowledge, not looked up this hour: health apps show a result beside the range it should be in, which is what "2.7, needs 7.6" does.
+
+## 2026-12-27 (21:25 hourly run): ZIP files are opened
+
+- **How:** dropped 19 kinds of file on the page. ZIP, gzip, Freqtrade and line-by-line JSON files were refused, with advice to unpack or export again.
+- **Why?** The page already unpacked ZIP files, because an Excel workbook is one, but it gave up when there was no workbook inside.
+- **Fix:** `unpack` in `ui/report-file.js` gives the files inside, `opened` in `ui/verify-page.js` picks the ones with results. Unpacking stops at 80 MB, so a small file can't fill the memory.
+- **Also:** the closing line said "verified" of strategies that were not. `api/verify.js` holds the same old sentence for signed badges, and these runs may not edit `api/`. **For the owner:** change it there too.
+- **Known limits:** the Freqtrade layout is from general knowledge, not a real export. .tar.gz, .ods, .numbers and Parquet files are refused with advice.
+- **Comparable products:** from general knowledge, not looked up this hour: Google Drive and GitHub take what people have and unpack or preview it, instead of asking for another format.
+
+## 2026-12-27 (20:25 hourly run): reports open without freezing the page
+
+- **How:** measured the page on a simulated slow phone (processor slowed four times, slow network). First words after 0.9 seconds, no jumps while loading, smooth scrolling. Opening the "best of 40" example froze it twice, for 516 and 458 ms.
+- **Why?** The background worker read the file for the report. The page read it again to check the tuning date, and again to draw the chart. With 40 versions in the file, each reading is slow.
+- **Fix:** `checkFile` in `verify.js` reads once and gives the report with the dates and returns. The freezes are now 198 and 146 ms. The report is the same, and a test compares the two.
+- **Left:** most of the first freeze is making the example itself, which someone's own file doesn't need.
+- **Known limit:** measured on one machine with a slowed browser, not on a real phone.
+- **Comparable products:** from general knowledge, not looked up this hour: fast tools such as Linear and Figma keep heavy work off the part of the page people touch.
+
+## 2026-12-27 (19:25 hourly run): honest about short records
+
+- **How:** ran simulated strategies with a known edge, or none, through the verdict. Praise was rarely wrong. But on one-year files, up to 29% of small samples with a real edge were called "Likely overfit".
+- **Why?** The rule compares results before and after tuning stopped. After one year only about four months are unseen, and a Sharpe over four months is mostly noise.
+- **Why not change the rule?** It was measured over 3 to 10 years before, and kept on purpose. Measured now from 6 months up, it flags about 1 in 5 honest one-year records, but catches about 2 in 3 lucky picks. Dropping it would let those through.
+- **What was wrong:** the reassurance beside it quoted the figure for longer records. It now depends on how much is unseen.
+- **Known limit:** the simulations use independent daily returns. Real ones cluster, which would make short records noisier still.
+- **Comparable products:** from general knowledge, not looked up this hour: medical tests publish how often they are wrong in both directions. Backtest tools rarely do.
+
+## 2026-12-27 (18:25 hourly run): the right column is judged
+
+- **How:** wrote one made-up strategy with a known total (5.75%) in 26 layouts of balances and returns, and compared what Compass read. 18 were right, two were refused, and six gave a confident wrong answer, which is worse than a refusal.
+- **Why was a running total missed?** Compass already read them, but only when the total swung far more than its steps. A flat strategy's does not, and the column's name was not enough to settle it. A name that says "cumulative" now is.
+- **Why was cash judged?** The rule that sets cash aside needed a column called equity, balance, value or NAV. "Total" is the usual name in tutorials. Holdings of zero on the first day also hid them from the rule.
+- **Known limit:** year, month and day in three columns are still refused.
+- **Comparable products:** from general knowledge, not looked up this hour: import tools for spreadsheets often ask people to match the columns. Compass chooses, so it has to be right, or say that it can't tell.
+
+## 2026-12-27 (17:25 hourly run): more platforms' trades, on the day they closed
+
+- **How:** wrote 80 made-up trades with a known total in the layouts of thirteen tools, and compared what Compass read. Seven were exact and one, a list of single fills, was rightly refused. The rest were refused, misread, or not a fair test.
+- **Why were they refused?** Each platform's names had to be listed one by one, so every new one failed. A trade can't close before anything else in its row, so the latest date is now used when no name settles it.
+- **Checked:** backtesting.py's own code (0.6.6) takes commission off its profit. Compass already handles that when the prices agree with the profit; the sample's did not.
+- **Known limit:** the layouts are from general knowledge, not from real exports. For Myfxbook it is not known whether the profit already includes costs, so they are taken off, which never flatters.
+- **Comparable products:** from general knowledge, not looked up this hour: trading journals usually ask people to pick their broker from a list. Compass reads the file without asking.
+
+## 2026-12-27 (16:25 hourly run): weekly results are no longer judged as daily ones
+
+- **How:** gave a tracked daily strategy 30 weekly results at exactly its backtest's pace. It was called "Ahead of its backtest". A monthly record given daily results was called "Falling short".
+- **Why?** The likely range counts rows, and nothing checked what a row stands for. The checker works out the pace of a backtest, but the tracker never compared the two.
+- **Why does it matter more here?** Results are chained and can't be edited, so one wrong file spoils the record for good.
+- **What changed:** results at another pace are refused with the reason. Slow needs three dates that are all far apart, because skipped days are normal; two dates say too little. Turning daily results into weekly ones was left out, as the first and last week are often incomplete.
+- **Known limit:** the first two results of a wrong pace, added one at a time, still get in. Records already spoiled are not repaired.
+- **Comparable products:** from general knowledge, not looked up this hour: performance tools usually state the return frequency and keep one frequency per series.
+
+## 2026-12-27 (15:25 hourly run): a tracked strategy is no longer praised for luck
+
+- **How:** gave a tracked strategy 45 days of results that added up to +0.5%. The card said "Keeping up with its backtest", in green.
+- **Why is that wrong?** The likely range was -5.3% to +16.9%. It holds zero, so a strategy with no edge fits it as well. Failing to rule the backtest out was reported as good news.
+- **Why did no test catch it?** The test for "Keeping up" used flat results. It checked the words, not whether they were deserved.
+- **What changed:** the total must now also beat what no edge would reach 19 times in 20. Until then the card says "Too close to call", with the time it takes at the backtest's own pace. The range and the "falling short" and "ahead" rules are unchanged.
+- **Known limit:** the time given assumes the backtest's pace is real. If the edge is smaller, it takes longer. Checking after every new result also makes a lucky pass more likely than 1 in 20 over time.
+- **Comparable products:** from general knowledge, not looked up this hour: tools for A/B tests commonly say how much more data is needed instead of naming a winner early.
+
+## 2026-12-27 (14:25 hourly run): a refused file says why, and keeps saying it
+
+- **How:** added a file of new results to a tracked strategy. The card did not change, and it looked broken.
+- **Why?** The file was rightly refused, for its dates, but the reason was a corner message that left after 2.6 seconds whatever its length. Pasted results already gave their reason in place; files did not.
+- **Why did a corrected file do nothing?** A browser only reports a choice when it changes, and the box was not emptied after a refusal.
+- **Comparable products:** from general knowledge, not looked up this hour: common design guidance keeps passing messages for good news and puts errors next to the thing that caused them.
+
+## 2026-12-27 (13:25 hourly run): one report, wherever it opens
+
+- **How:** followed what comes after the ranking: opened a ranked strategy, checked it in full, then tracked it.
+- **Why did two screens give two Sharpes for one file?** Tracking compares new results with the unseen part of the backtest only, which is the fairer yardstick. The card called that part "its backtest". The figure was right and the name was wrong.
+- **Why did the ranked report look older?** The new look was written for the main report's place on the page, not for the report itself.
+- **Comparable products:** not looked up this hour.
+
+## 2026-12-27 (12:25 hourly run): every file you drop is checked
+
+- **How:** dropped four files on the main box. It judged the first and never mentioned the other three.
+- **Why?** The box was written for one file and took `files[0]`. The ranking had its own box inside a closed question, so nobody dropping files at the top would find it.
+- **Why does it matter more here than elsewhere?** Several files are often several versions. Judging only one hides how many were tried, which is the first thing this page is meant to catch.
+- **Comparable products:** from general knowledge, not looked up this hour: upload boxes commonly either accept every dropped file or say which ones they refused.
+
+## 2026-12-27 (11:25 hourly run): a form you can read
+
+- **How:** opened everything on the page that starts closed (the paste box, the details form, an error) at three widths.
+- **Why did the form look like another site?** The page was redrawn part by part from what is open on arrival. The form starts closed, so it kept the old tool pages' small type and black fields.
+- **Comparable products:** from general knowledge, not looked up this hour: checkout and sign-up forms commonly use fields about 44px tall with 14 to 16px type.
+
+## 2026-12-27 (10:25 hourly run): the chart says how it ended
+
+- **How:** looked at two open reports at computer and phone size, which the nightly run had left.
+- **Why did the best line on the chart hold an instruction?** The figures only came with a pointer, so the space needed something at rest. The totals answer the first question a chart raises; the instruction moved to the caption.
+- **Comparable products:** from general knowledge, not looked up this hour: finance charts commonly show the whole period's change until the pointer picks a day.
+
+## 2026-12-27 (09:25 hourly run): one rule for price files
+
+- **How:** took up what the 07:25 and 08:25 runs left open.
+- **Why did only the website know?** The rule sat in the part that tidies files for the page, and the API does not use that part. It now sits in the shared checker, and the page asks it there.
+- **Still open:** the API and the Python client do not read broker layouts, undated lists or several results a day; the page does.
+- **Comparable products:** from general knowledge, not looked up this hour: services with an app and an API are expected to give the same answer in both.
+
+## 2026-12-27 (nightly run): cards that say what they do
+
+- **How:** measured the page at four sizes with no errors, sideways scrolling or layout shift, then looked at it for empty spots and strays.
+- **Why was there a hole in each example card?** It holds the space for the answer, so that nothing jumps when it comes. The space now carries the invitation until then.
+- **Comparable products:** from general knowledge, not looked up tonight: clickable cards on strong product pages carry a visible action, since a phone has no hover to give it away.
+
+## 2026-12-27 (08:25 hourly run): twice the size is not a second try
+
+- **How:** took up the leveraged copy that the 06:25 run left open.
+- **Why was it wrong?** Trying many versions matters because each is another chance to be lucky. A copy at another size wins and loses on the same days, so it is no new chance. The score itself does not change with size.
+- **How close is a copy?** The size may explain all but one part in ten thousand of the moves. That allows for rounding to two decimals of a percent. Taking a cost off each day already falls outside it.
+- **Still open:** borrowing costs make a real leveraged version differ, so it counts; the API, the command line and the Python client judge the first column of a file with prices and signals.
+- **Comparable products:** from general knowledge, not looked up this hour: published corrections for many trials advise counting independent tries, not every run.
+
+## 2026-12-27 (07:25 hourly run): prices and signals are not a result
+
+- **How:** took up the other case the last run left open. Of twelve price files, eight were judged on the wrong column: six on an indicator or a signal, two on the price itself with a signal beside it.
+- **Why not work the returns out from the signal?** It could mean today's close or tomorrow's open, shares or a share of the account, with or without costs. Each gives another answer, and the flattering ones peek at the future. So the page asks for the returns.
+- **Still open:** the API, the command line and the Python client judge the first column of such a file, as before.
+- **Comparable products:** from general knowledge, not looked up this hour: backtesting libraries that take a price and signals ask for the execution delay and the costs as well.
+
+## 2026-12-27 (06:25 hourly run): figures say what a column is
+
+- **How:** took up what the last run left open, columns with names nobody listed. Nine layouts of the same returns gave six different answers; in three a moving average or a buy flag was judged as the strategy.
+- **Why did names fail?** There is no end to the names of indicators. But returns have a look of their own: small, of both signs, not whole numbers. So the figures decide, and only beside a column that calls itself returns.
+- **Left alone on purpose:** without a column named as returns, small figures of any name are still strategies.
+- **Still open:** prices with indicators and no returns at all; a leveraged copy of the strategy still counts as a version.
+- **Comparable products:** from general knowledge, not looked up this hour: spreadsheet importers guess a column's type from its values, not its title.
+
+## 2026-12-27 (05:25 hourly run): extra columns are not versions tried
+
+- **How:** dropped fourteen more layouts on the page. The same 900 returns scored “Unproven” alone, and “Likely overfit” with an excess return or a risk-free rate beside them.
+- **Why?** Any column of numbers that was not a known helper counted as another version tried, and versions of one strategy that hardly differ, or a constant, distort the overfitting test. The list of helpers knew prices and positions, but not what analysts add: excess, alpha, costs, gross beside net, long and short.
+- **The rule stays careful:** a name is left out only when a real result remains. “alpha, beta, gamma”, or long and short without a total, are still strategies. 19 new cases run in JavaScript and Python.
+- **Still open:** a column with a name nobody listed is still counted as a version. The report names what was counted.
+- **Comparable products:** from general knowledge, not looked up this hour: portfolio tools usually ask the person to map each column by hand.
+
+## 2026-12-27 (04:25 hourly run): yearly results are not days
+
+- **How:** dropped ten realistic layouts on the page and read each answer. Seven were right, one was too short on purpose and was told so, and quarterly files got an unhelpful refusal. The yearly one was wrong: “34 daily returns, 1 Jan 2001 to 15 Feb 2001”.
+- **Why?** 1990, 1991, 1992 count up by one, as row numbers do, and row numbers are dropped before a list is read. With the years gone, stand-in dates were added.
+- **Why not check yearly results?** The monthly check already needs 36 results. That many years or quarters is rare, and so few points can seldom tell skill from luck.
+- **Comparable products:** from general knowledge, not looked up this hour: return-analysis libraries mostly assume daily data and annualise whatever they are given.
+
+## 2026-12-27 (03:25 hourly run): the chart from the keyboard
+
+- **How:** finished what the last run left (“capture”), and asked of each part of the report who cannot use it. The daily values in the growth chart needed a pointer; axe cannot find that, because a picture with a label passes.
+- **Why a slider?** It is the standard control for one value along a range: keys, position and spoken value come with it. About a hundred steps cross any record.
+- **Removed:** the capture percentages (one column divided by the other), and the phone layout that existed to fit them. `verify.js` still returns them.
+- **Comparable products:** from general knowledge, not looked up this hour: some charting libraries offer keyboard reading as an accessibility add-on.
+
+## 2026-12-27 (02:25 hourly run): the report's tables in plain words
+
+- **How:** opened every part of a report on a phone and read it as somebody who does not know statistics. The verdict and reasons were plain; the tables under them were not.
+- **Why?** The labels were the names of methods, not of what they answer. Checking each against `validate.js` also found a label that misled: “Excess return a year” is measured only after tuning stopped, and stood beside figures for the whole period.
+- **Unchanged:** every figure, the API's field names and the documentation of the methods.
+- **Left:** “capture” in the market table is still a term of art.
+- **Comparable products:** from general knowledge, not looked up this hour: health apps that show lab results put the everyday name first and the clinical one after it.
+
+## 2026-12-27 (01:25 hourly run): no score when the data is wrong
+
+- **How:** looked at last hour's photo of a report with days missing. Its largest figure was a score of 25; its second step was “Ignore the score until then”.
+- **Why was there an instruction?** Because the number was there. Taking the number away removes the need for it, and one step from the list.
+- **Unchanged:** the API and the Python client still return the score, with the same step beside it, so that programs that read them keep working.
+- **Comparable products:** from general knowledge, not looked up this hour: credit agencies that cannot rate a file say so and give no number.
+
+## 2026-12-27 (00:25 hourly run): several results a day
+
+- **How:** took the two failures that last hour's comparison left, hourly files and log returns, and tried 16 ways of writing them against a known answer.
+- **Why by day?** The checks count days. 24 hourly rows would pass for 24 days of evidence, and results within a day are seldom independent.
+- **Kept strict:** only times tell the rows of a day apart. Without them, or with several symbols in one table, the repeated date is still refused. A gap inside a day leaves that day without a figure, and it is counted.
+- **Left:** quarters; the day ends at midnight in the file's own clock, also for futures sessions that run past it; the API and the Python client take one row a day.
+- **Comparable products:** from general knowledge, not looked up this hour: QuantConnect reports its daily performance from the balance at the end of each day.
+
+## 2026-12-26 (23:25 hourly run): tables straight from Python
+
+- **How:** saved one record with a known total in 38 layouts and compared what Compass read. Most were right; JSON, printed tables and joined files were refused, with a message about QuantConnect.
+- **Why?** JSON had been added for QuantConnect alone. `ui/code.js` now turns JSON tables and printed tables into CSV before anything else reads them, so every later check is shared.
+- **Kept strict:** a printed table that Python shortened is refused, by its “...” or by the size printed under it. Nested or uneven JSON is not guessed at.
+- **Left:** several results in one day (hourly returns or balances) are still refused; quarters too; a column named as log returns is read as plain returns (9.8% instead of 10.9% in the test record).
+- **Comparable products:** from general knowledge, not looked up this hour: notebook report tools such as QuantStats take a pandas series directly, so their users have one at hand and no CSV.
+
+## 2026-12-26 (22:25 hourly run): NaN is an empty cell
+
+- **How:** put seven ways of writing “no figure” in four places in the same file, and compared each with an empty cell.
+- **Why refused?** The page already knew these marks when it decided whether a column holds numbers, but passed them on as they were, and the checker only knows an empty cell as empty.
+- **Kept strict:** a gap in the middle is still counted and shown, and inside a list without dates it is still refused, since closing it up would hide a day.
+- **Left:** the API and the Python client take numbers as they are given.
+- **Comparable products:** from general knowledge, not looked up this hour: pandas reads all of these as missing by default.
+
+## 2026-12-26 (21:25 hourly run): a month is not a day
+
+- **How:** read a whole report for a monthly and a weekly record, and listed each sentence that spoke of days.
+- **Why the false alarm?** The limit of 68% gains was set for daily results. The stronger check beside it already allowed for months; the warning did not. It now asks whether the average and the swings explain the share, within 4 points.
+- **What it costs:** 1,500 simulated monthly records of 120 months each. False alarms fall from 83% to 6% at a Sharpe of 2, and from 39% to 5% at 1.5. With 40% of losses turned into gains, 78% are caught instead of 92%; with 25%, 31% instead of 44%. Limits of 2, 3 and 5 points were tried too; 4 kept false alarms near 5%.
+- **Left:** weekly records keep the daily limit (6% false alarms at a Sharpe of 2).
+- **Comparable products:** from general knowledge, not looked up this hour: fund databases such as Morningstar list the share of positive months as an ordinary figure.
+
+## 2026-12-26 (20:25 hourly run): dates without a day
+
+- **How:** ran 35 made-up files through the reader and read what a person would see for each.
+- **A mistake from the hour before:** a file with Excel day numbers used to be refused, and then had its date column judged as the strategy. It never went live. A column named as a date is no longer taken for results.
+- **Why were months refused?** Dates were read one cell at a time, and “Jan-15” alone could be a day or a month. `wholeColumn` in ui/tidy.js looks at the column: it is a month only when the months run on without a gap.
+- **Still refused:** quarters (Q1 2000), and days without a year (Jan-15, Jan-16).
+- **Comparable products:** from general knowledge, not looked up this hour: Portfolio Visualizer's import and pandas both write monthly dates as year and month.
+
+## 2026-12-26 (19:25 hourly run): two columns are not one list
+
+- **How:** followed up last hour's file shapes. 500 rows of strategy and benchmark without names were judged as 1,000 days of one strategy, with no warning.
+- **Why?** A list copied from code can wrap over several lines, so numbers across a line were always joined. Now rows of equal length with no brackets, no comma at the line's end and no short last line are columns.
+- **Why ask for names and not guess?** The two orders are equally common, and a wrong guess judges the benchmark as if it were the strategy.
+- **Still refused:** trades or prices without dates, and undated columns with an empty cell. A list printed by code without brackets whose last line is full now needs one number to a line.
+- **Comparable products:** from general knowledge, not looked up this hour: spreadsheet importers such as Flatfile and Airtable show which column was matched to which field before they use it.
+
+## 2026-12-26 (18:25 hourly run): the table every fund fact sheet has
+
+- **How:** tried ten shapes of file people really have. The month-by-year table was refused with '"2010" is not a date', and worse, one pasted with spaces was read as a list with the years as returns.
+- **Why refused?** Every reader looked for one date to a row, and here the date is split between the row and the column. `monthTable` in ui/bare.js puts it together; the checker itself is unchanged.
+- **Percent or fraction?** Without a sign, figures are percents when a typical month is 0.2 or more, and the report says so.
+- **Left:** two or more columns with no dates at all (done the next hour). Yearly returns are read as a plain list, and are too few to judge.
+- **Comparable products:** from general knowledge, not looked up this hour: Morningstar, Portfolio Visualizer and most fund fact sheets print this table, so for many people it is the only record they can copy.
+
+## 2026-12-26 (17:25 hourly run): dates, and the text people take away
+
+- **How:** read the saved summary and the copied result for three kinds of record, then listed every computer-style date a visitor can see.
+- **Why were there two styles?** The checker writes sortable dates because programs read its answer, and the page printed them as they came. They are now put right where they are shown (`longDay` and `plainDays` in ui/fmt.js), so the API, the Python client and the report ids are unchanged.
+- **Left as they are:** the file examples, and errors that name a row, because there the date has to match what is in the file.
+- **Comparable products:** from general knowledge, not looked up this hour: Stripe and Linear show "16 Nov 2021" on screen and keep the sortable form for exports.
+
+## 2026-12-26 (16:25 hourly run): what leaves the page
+
+- **How:** pressed every button under "Save", opened what came out, and read it as the person who receives it.
+- **The certificate** showed "Unproven 91/100" with no reason, "Deflated Sharpe", "Holdout start (not declared)" and a dash for anything unmeasured. It now opens with one sentence on the verdict, written for a third person ("every version tried", not "you tried"). An edited certificate gets no such sentence. The signed data is unchanged, so old links still open.
+- **The PDF's growth chart was black.** Why? The area's colour sat inside a screen-only block, and a shape with no fill prints black. Its base colour now applies everywhere, and a test looks for black shapes in print.
+- **Comparable products:** from general knowledge, not looked up this hour: Credly and Coursera certificates put a plain sentence on what was shown first, and the proof of authenticity beside it.
+
+## 2026-12-26 (15:25 hourly run): wrong answers in the details form
+
+- **How:** checked a record, then typed answers a hurried person might: a year of 2030, minus five versions, zero versions.
+- **Why did a typo cost the report?** The checker has one way to refuse, so a wrong setting looked like a wrong file. The page now tests the setting against the record first. The API still refuses such a date, which is right for a program that can't see a message under a field.
+- **Why was −5 silent?** The page asked the browser whether the form was valid and stopped there. It now passes on what is wrong, tied to the field for screen readers.
+- **Seen, left:** a tuning date before the record begins counts every result as unseen. That is correct if true, but a mistyped year can raise the score.
+- **Comparable products:** from general knowledge, not looked up this hour: Stripe's forms put the message under the field and keep the rest of the page as it was.
+
+## 2026-12-26 (14:25 hourly run): many strategies at once
+
+- **How:** dropped five made-up records and one unreadable file on the ranking, at 390px and 1280px, and read it as someone choosing between them.
+- **Verdict missing on phones.** The column was dropped for room because "the rule gives it", which is true only when the verdict is the rule that failed. It is now said in the rules column in every other case, so the table is no wider.
+- **An unreadable file scored 0.** The table drew every row as a judged strategy, so "1 of 6 pass" blamed a strategy for a file problem. Those rows are now counted apart. The API's answer is unchanged.
+- **Comparable products:** from general knowledge, not looked up this hour: bulk importers such as Stripe's and Airtable's report rows they could not read separately from the results.
+
+## 2026-12-26 (13:25 hourly run): following a strategy, on a phone
+
+- **How:** walked through "Track this strategy forward" as a first-time user, adding the results since the backtest ended. Nothing seemed to happen.
+- **Why?** The record starts on the day it is registered, on purpose: results from before could have been seen. The rule was right, but a result with nothing to add took the same path as success, a message that fades. It now takes the path that waits for the reader.
+- **Small controls:** every visible control was measured at 390px. The form fields were 35px, the sample button 26px, the record's buttons 30px and blue, left from the older design. These are 44px or more now and share the page's look. Links inside a sentence stay at text size, and the round "i" buttons already had a larger tap area.
+- **Comparable products:** from general knowledge, not looked up this hour: services that publish live track records separate results from before tracking began, and Apple's guidance for a touch target is 44pt.
+
+## 2026-12-26 (12:25 hourly run): reading every line of the report
+
+- **How:** 13 unusual but valid records (a rare trader, a flat one, 40 years, a few months, one that is its own benchmark…) checked on the page, every fold opened, and the whole text searched and read.
+- **Why did one report say 4% and 3% for the same challenge?** The table of position sizes replayed 1,000 times to save time and the headline 2,000. They share a seed, so with equal counts the two are the same replays and can't disagree. The extra replays take a few milliseconds.
+- **Why "0.1 years"?** Every length was in years because the limit is. Short records are the ones that see the sentence, so it counts months.
+- **Not changed:** verdicts, scores, limits. The Python client says the same words.
+- **Comparable products:** prop-firm challenge simulators usually show one pass rate for one size; where they show several, one run feeds all of them.
+
+## 2026-12-26 (11:25 hourly run): "wait about 249 more months"
+
+- **How it was found:** in the photo of last hour's report. In 300 made-up records, 63 were told to wait; 28 of those for more than two years, 19 for more than five, the longest 33,016 months.
+- **Why did it say that?** The sum is right: the time a lead that size needs to stand clear of luck. But it goes up with the square of how small the lead is, and the sentence was written for short waits. Past two years the honest reading is "waiting won't settle this", so the step now leads with what can: other markets, unchanged. Past thirty no figure is given, as none that long means anything.
+- **Not changed:** verdicts, scores and the sum itself (`moreMonthsNeeded`).
+- **Comparable products:** A/B test calculators meet the same problem; the good ones warn that a test would run too long and suggest looking for a larger effect, instead of only printing the days.
+
+## 2026-12-26 (10:25 hourly run): the same numbers, as a file
+
+- **How:** the list reader from 09:25 served only the paste box. Of 16 undated files dropped on the page (one column, pandas' and Excel's row numbers, JSON, workbooks), none was read; now 14. The other two are not lists: plain words, and two columns with nothing to say which is the strategy.
+- **Why not ask before checking, as the paste box does?** A dropped file is answered at once everywhere else. So it is read as trading days, and the report asks what each number covers beside its other two questions.
+- **Dates still come first:** the list reading is tried only when a file can't be read with dates.
+- **Many files at once:** undated files are ranked as trading days, named "(stand-in dates)", with the note above the ranking. Opening one asks for its period.
+- **Comparable products:** pandas-based report tools such as QuantStats need a date index and leave the fixing to the user; backtest import pages mostly ask people to map columns first. Here a guess is made, said, and one tap changes it.
+
+## 2026-12-26 (09:25 hourly run): "Paste numbers" takes numbers
+
+- **How:** 26 ways of pasting the same results. 2 were read; 24 were refused, most with "copy the date column together with the returns". Now 24 are read. Still refused: a sentence (rightly) and a pandas print with a stray year above it.
+- **Why did it need dates?** Only to know how often results come and to cut the record into years. One question answers the first; for the second, a year of results in a row does as well as a calendar year.
+- **Not invented:** the dates are called stand-ins in the paste box, in "How your data was read" and in the record's name, which goes along into copies, downloads and certificates. A "stopped tuning on" date is not used with them.
+- **Comparable products:** calculators for the Sharpe ratio take a bare list and ask for the period, as here; backtest report tools want a dated series.
+- **Left:** a dropped file with one column and no dates is still refused with a reason.
+
+## 2026-12-26 (nightly run): holding still
+
+- Audited at four sizes, closed and with every part of a report open: no errors, nothing too wide.
+- The load moved the page by 0.015 to 0.048 (layout shift), now 0. **Why?** The header is empty until the script fills it and took the older pages' 68px, not its 80px. Behind that jump hid a second one: the picture's buttons pushed its caption onto a second row.
+- Left: the small "i" buttons are 15px, with a larger area around them that takes the tap.
+
+## 2026-12-26 (08:25 hourly run): which one counts, the score or the verdict
+
+- **Seen:** the martingale example says "Underperforming" beside a score of 80. **How common?** Of 400 seeded records with one version each, 153 of 203 "Unproven", 36 of 155 "Likely overfit" and 20 of 31 "Underperforming" scored 60 or more; the highest reached 92.
+- **Why?** 60 of the 100 points look at the unseen returns alone (the luck check and their Sharpe) and 15 at the benchmark, year by year. The verdict goes by the lead over the benchmark. A strategy that simply rose with the market scores well.
+- **Done:** the answer says that the verdict outweighs the score (`overScore` in `verify.js`).
+- **For the owner:** the real cure is a score that cannot pass 60 unless the verdict does. That changes published scores in the site, the API and the Python client, so it needs a yes.
+- **Comparable products:** credit scores and Lighthouse give one number whose colour follows the number. Ours follows the verdict, so a nearly full ring can be red; that is why the words are needed.
+
+## 2026-12-26 (07:25 hourly run): the record races luck
+
+- **Why?** "Likely a lucky pick" had to be believed: the chart showed one line with nothing to compare it to. A line that rises looks good until 40 without any skill rise beside it.
+- **How:** `ui/race.js` redraws the unseen returns with their average replaced by the benchmark's (or by zero). Seeded, so a record always meets the same rivals. Returns with a data problem are not raced.
+- **Checked:** over 60 records with no edge, about half the rivals end higher, as they should; over 20 with a strong edge, under 5%. In the examples, "Verified" beats all 40 and "Likely overfit" loses to all 40.
+- **Comparable products:** Monte Carlo pictures in backtest tools mostly reshuffle a strategy's own trades, which shows how rough the ride could be, not whether there is an edge.
+- **Limit:** days are drawn one by one, so streaks in the record are not kept. The picture explains the verdict; it does not decide it.
+
+## 2026-12-26 (06:25 hourly run): what the figures mean
+
+- **How:** one record was given with 18 different meanings. The layouts were right, but 9 were misread or refused with a wrong reason; the worst, growth written as 1.004, got a wrong verdict without a word.
+- **Why?** The kind of a column was settled from its name and its middle value alone. How each value follows from the last says much more: `meaning()` in `ui/tidy.js` uses that.
+- **The danger is the other way round**, changing a file that was right. 3,000 seeded ordinary files (5 sizes, smooth and jumpy, 6 names) were all left unchanged. A savings rate that drifts slowly is a test of its own.
+- **Comparable products:** QuantStats guesses in the same way whether it was given prices or returns, but does not say what it chose. Here every reading is listed in the report.
+- **Seen, not changed:** the same record can score 12 points less as a balance than as returns, because it has no return for its first day and one part of the score drops to 0 when the unseen Sharpe goes from just above 0 to just below. That is a change to the score, for the owner to decide.
+- **Left:** a total with no name to say so, still under about 5% on average, is a data problem as before. The API and the Python client do not have these rules.
+
+## 2026-12-26 (05:25 hourly run): "Likely overfit" says what was found
+
+- **Found** on the first made-up file with a real edge: "a lucky pick from many tries" stood right above "Judged as your only try so far". One sentence was used for three different findings.
+- **Why did nobody see it?** The examples and most tests give 40 tries. The mistake only shows for someone who tried once, which is what the form assumes at first.
+- The fall-away rule was measured again (docs/VERIFY_METHOD.md). It was kept: earlier work found that every softer rule also misses more lucky picks. What was missing was telling the reader how sure it is.
+- **Comparable products:** medical test reports give a false-alarm rate beside a positive result. The report now does the same for its weakest ground.
+- **Waiting for the owner:** pull request 126 passed every check, but the permission system refused the merge.
+
+## 2026-12-26 (04:25 hourly run): 32 ways to write the same record
+
+- **How:** one made-up record was written out in 32 layouts and put through the page's own reader. 8 were read, 23 were refused and 1 (money made each day) was misread as returns. Now 30 are read and 2 are refused with a reason. `test/tidy.test.js` holds 18 of them to the exact dates and numbers.
+- **Why so many?** Every rule assumed that the table starts on line 1 with the date first. `straighten()` in `ui/tidy.js` now finds the table before any rule runs. A file that already reads well passes through untouched.
+- **Comparable products:** QuantStats takes a pandas series with a date index, and pyfolio does too, so people who use them save files just like the ones that failed here.
+- **Not checked:** the broker layouts are written from memory of their column names, not from real downloads. Lists of single fills (Binance) and separate short- and long-term gains (Fidelity) are refused on purpose.
+- **Left:** the API and the Python client do not have these rules; they still want the date first.
+
+## 2026-12-26 (03:25 hourly run): from the game to your own file
+
+- Played the game, then checked a file of my own, which no test did. "Fooled. A was only lucky." stood right above the visitor's own verdict and read as if it were about their strategy. `endGame()` in `ui/verify-page.js` now takes those words away.
+- **Why would a player stop there?** On a phone the next step was about 1,900px below the answer. In the gallery studied last run, 29 of 108 pages end on a button; here the moment of interest is the answer, so the button stands under it.
+
 ## 2026-12-26 (the best of 108 AI pages, asked for by the owner)
 
 - Looked at all 108 sites under onepagelove.com/tag/ai: pictures, reviews and features. The strongest have few and very large words, one scene, a product that shows itself without reading, tiles of mixed size (17 of 108) and a last button at the foot (29). The most memorable, Pre-stealth, asks visitors to spot the founder in a crowd.

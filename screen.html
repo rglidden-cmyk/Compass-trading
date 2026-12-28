@@ -51,21 +51,22 @@
               <p><strong>Drop your backtest or trade log</strong> or <button type="button" class="link" id="pick1">choose a file</button> or <button type="button" class="link" id="paste1" aria-expanded="false" aria-controls="pasteBox">paste your numbers</button></p>
               <p class="muted">Dates and returns (decimals, % or an equity curve), or a list of closed trades. TradingView and MetaTrader files work as they are.</p>
               <div class="formats" aria-label="Recognised formats"><span class="badge">TradingView</span><span class="badge">MT5</span><span class="badge">MT4</span><span class="badge">Excel</span><span class="badge">Returns CSV</span><span class="badge">Equity curve</span><span class="badge">NinjaTrader</span><span class="badge">Broker export</span></div>
-              <input type="file" id="file1" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" hidden />
+              <input type="file" id="file1" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz,text/csv" multiple hidden />
             </div>
             <details class="rules how-export">
               <summary>How do I get my file?</summary>
               <ul class="reasons">
                 <li><strong>TradingView:</strong> open the Strategy Tester, choose “List of trades”, then download it. Drop the CSV or Excel file.</li>
                 <li><strong>MetaTrader 5:</strong> after a test, right-click its results and save the report as a web page or for Excel. Drop that file.</li>
-                <li><strong>Anywhere else:</strong> a column of dates and a column of returns or balances, as CSV, Excel or pasted.</li>
+                <li><strong>Anywhere else:</strong> a column of returns or balances, with dates beside it if you have them, as CSV, Excel or pasted.</li>
               </ul>
             </details>
             <div class="paste" id="pasteBox" hidden>
-              <label for="pasteText">Paste a date column and a returns column</label>
+              <label for="pasteText">Paste your returns, with their dates if you have them</label>
               <textarea id="pasteText" rows="7" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="pasteRead" placeholder="2024-01-02   0.4%&#10;2024-01-03   -0.2%&#10;2024-01-04   0.1%"></textarea>
               <p class="paste-read" id="pasteRead" role="status"></p>
               <label class="chk" hidden><input type="checkbox" id="pastePct" /> These are percents (0.5 means 0.5%)</label>
+              <label class="chk" hidden>Each number covers one <select id="pasteEvery"><option value="day">trading day</option><option value="week">week</option><option value="month">month</option></select></label>
               <div class="paste-go"><button type="button" class="btn primary" id="pasteGo" disabled>Check these numbers</button><button type="button" class="btn ghost" id="pasteClear">Clear</button></div>
             </div>
             <div class="samples" role="group" aria-label="Samples">
@@ -166,7 +167,7 @@
             <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
             <p><strong>Drop strategy files here</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
             <p class="muted">Returns, trade logs, or TradingView, MetaTrader and Excel files. Everything runs in your browser.</p>
-            <input type="file" id="file2" accept=".csv,.txt,.xlsx,.htm,.html,.json,text/csv" multiple hidden />
+            <input type="file" id="file2" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz,text/csv" multiple hidden />
           </div>
           <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button> <span class="sim-stamp">SIMULATED</span></div>
           <div id="result2" class="result"></div>

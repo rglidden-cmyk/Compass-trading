@@ -144,9 +144,10 @@ export function challengeSim(r, opt = {}) {
     medianDaysToPass: passDays.length ? passDays[passDays.length >> 1] : null, rules: { target, maxDaily, maxLoss, days, drawdown, consistency, size }, samples: B };
 }
 
-/** The same challenge at several position sizes: shows the size at which pass odds stop rising and breaches take over. */
+/** The same challenge at several position sizes: shows the size at which pass odds stop rising and breaches take over.
+ *  The same replays as challengeSim, so the row for size 1 says exactly what the main result says. */
 export function challengeSizes(r, opt = {}, sizes = [0.5, 1, 1.5, 2]) {
-  return sizes.map((size) => { const c = challengeSim(r, { ...opt, size, B: 1000 }); return c && { size, pass: c.pass, breach: c.breach }; }).filter(Boolean);
+  return sizes.map((size) => { const c = challengeSim(r, { ...opt, size }); return c && { size, pass: c.pass, breach: c.breach }; }).filter(Boolean);
 }
 
 /**
@@ -237,8 +238,9 @@ export function classifyEvidence(e) {
   const why = [];
   if (e.oosYears < 1) { why.push(`Only ${e.oosYears.toFixed(1)} years of unseen data (need 1+).`); return { label: 'Insufficient Evidence', key: 'insufficient', why }; }
   // Lagging is informative even with few trades: being out of a rising market is a real cost.
-  if (e.oosExcessAnnual < 0) { why.push(`Lagged the benchmark by ${(e.oosExcessAnnual * -100).toFixed(1)}% a year out of sample.`); return { label: 'Underperforming', key: 'under', why }; }
-  if (e.oosMaxDD > e.oosBenchMaxDD && e.oosSharpe < e.oosBenchSharpe) { why.push('Deeper drawdown and lower Sharpe than the benchmark out of sample.'); return { label: 'Underperforming', key: 'under', why }; }
+  // A gap that reads as 0.0%, or as the same Sharpe, is only the rounding of the file: it is not a difference.
+  if (e.oosExcessAnnual < (e.oosBenchMaxDD > 0 ? -0.0005 : 0)) { why.push(`Lagged the benchmark by ${(e.oosExcessAnnual * -100).toFixed(1)}% a year out of sample.`); return { label: 'Underperforming', key: 'under', why }; }
+  if (e.oosMaxDD > e.oosBenchMaxDD && e.oosSharpe < e.oosBenchSharpe - 0.005) { why.push('Deeper drawdown and lower Sharpe than the benchmark out of sample.'); return { label: 'Underperforming', key: 'under', why }; }
   // Beating it needs enough decisions to be more than a couple of lucky calls.
   if (e.active && e.oosTrades < 5) { why.push(`Ahead out of sample, but on only ${e.oosTrades} closed trades (need 5+).`); return { label: 'Insufficient Evidence', key: 'insufficient', why }; }
   if (!(e.excessCI.lo > 0)) { why.push(`95% interval for annual excess return is ${(e.excessCI.lo * 100).toFixed(1)}% to ${(e.excessCI.hi * 100).toFixed(1)}%, which includes zero.`); return { label: 'Competitive', key: 'competitive', why }; }
