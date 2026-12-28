@@ -247,9 +247,11 @@ const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="as
  * A trade log gives profits in money, so every return, fall and challenge result depends on the balance it started from.
  * Most files don't say, and 100,000 is assumed. Asked here until the file or the person says.
  */
+/** A balance in words: 128,906.8, or 0.004 for an account in bitcoin. */
+const balanceText = (v) => v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 8 : 2 });
 const SIZES = [1000, 10000, 50000, 100000];
 const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
-    <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
+    <p>${gone ? `${balanceText(size)} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${balanceText(size)}.` : `The file doesn't say, so ${balanceText(size)} is assumed. Every return and fall depends on it.`}</p>
     <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
 function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   if (!rep.ok) {
@@ -262,7 +264,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const own = ONE && sample, failed = rep.verdict.tone === 'bad', lead = ONE && (own || failed);
   const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
   const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
-  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
+  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? ` plus ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}, on a ${balanceText(rep.fromTrades.accountSize)} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
   const parts = [['Luck check (Deflated Sharpe)', rep.score.parts.dsr, 40], ['Out-of-sample Sharpe', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfit (1 − PBO)', rep.score.parts.pbo, 15], ['Enough data for this claim', rep.score.parts.length, 10]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
@@ -468,7 +470,7 @@ const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped
 function whatMoved(was, now, wasMeta, meta) {
   const changed = Object.keys(SETTING).filter((k) => JSON.stringify(wasMeta[k] || null) !== JSON.stringify(meta[k] || null));
   if (!changed.length || !was?.ok || !now.ok) return null;
-  const show = (v, k0) => (k0 === 'accountSize' ? (v ? Number(v).toLocaleString('en-US') : was.fromTrades ? '100,000 (assumed)' : 'not given') : k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : String(v));
+  const show = (v, k0) => (k0 === 'accountSize' ? (v ? balanceText(Number(v)) : was.fromTrades ? '100,000 (assumed)' : 'not given') : k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : String(v));
   const what = changed.map((k) => { const a = show(wasMeta[k], k), b = show(meta[k], k); return a == null || b == null ? `${SETTING[k]} changed` : `${SETTING[k]}: ${a} → ${b}`; }).join(', ');
   const dd = (r) => (r.stats.challenge ? pct(r.stats.challenge.pass, 0) : '—');
   const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', String(was.score.score), String(now.score.score)], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
@@ -641,12 +643,12 @@ function batchTbody(res) {
   return batchRows(res).map((r) => {
     const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
-    return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
+    return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${balanceText(ft.accountSize)} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
       <td class="c-v"><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td>
       <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
       <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
-      <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
+      <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? balanceText(ft.accountSize) : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
   }).join('');
 }
 function batchHtml(res) {
@@ -934,7 +936,7 @@ function liveTrades(t, rec, account) {
   return onBalance(rec, list, rec.balance, t.notes);
 }
 function onBalance(rec, list, balance, notes) {
-  const x = tradesToLive(rec, list, balance), money = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }), n = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
+  const x = tradesToLive(rec, list, balance), money = balanceText, n = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
   if (x.wiped) return { error: `These trades lose more than the ${money(balance)} in the account, on ${longDay(x.wiped)}. Check that they belong to this strategy.` };
   if (!x.rows.length) return { error: 'There is no trade here from after the last recorded day.' };
   return { rows: x.rows, balance: x.to, notes: [...notes, `Read as closed trades: the balance goes from ${money(x.from)} to ${money(x.to)}.`,
@@ -945,7 +947,7 @@ function onBalance(rec, list, balance, notes) {
 function askLive(card, rec, { rows, notes, balance, need, list, account }) {
   if (need) {
     card.querySelector('.trackask')?.remove();
-    card.insertAdjacentHTML('beforeend', `<form class="trackask rep-read" novalidate><label for="tb-${esc(rec.id)}"><b>What was the balance before the first new trade?</b></label><p>These are trades in money. This record has no balance yet, and needs one to turn them into returns.</p><input id="tb-${esc(rec.id)}" type="number" min="1" step="any" inputmode="decimal" value="${account || ''}" /><p class="paste-read bad" role="status" hidden></p><div class="actions"><button type="submit" class="primary">Use this balance</button><button type="button" data-tcancel>Cancel</button></div></form>`);
+    card.insertAdjacentHTML('beforeend', `<form class="trackask rep-read" novalidate><label for="tb-${esc(rec.id)}"><b>What was the balance before the first new trade?</b></label><p>These are trades in money. This record has no balance yet, and needs one to turn them into returns.</p><input id="tb-${esc(rec.id)}" type="number" min="0" step="any" inputmode="decimal" value="${account || ''}" /><p class="paste-read bad" role="status" hidden></p><div class="actions"><button type="submit" class="primary">Use this balance</button><button type="button" data-tcancel>Cancel</button></div></form>`);
     const form = card.querySelector('.trackask'), box = form.querySelector('input'); box.focus();
     form.addEventListener('submit', (e) => {
       e.preventDefault(); const v = Number(box.value), got = v > 0 && v < 1e12 ? onBalance(rec, list, v, notes) : { error: 'Enter a balance above zero.' }, said = form.querySelector('.paste-read');

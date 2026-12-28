@@ -45,7 +45,8 @@ export function sameStrategy(a, b) {
   return key(a) === key(b);
 }
 
-const cents = (x) => Math.round(x * 100) / 100;
+// A balance to keep: to the cent, or to eight figures when that is finer. An account in bitcoin may be 0.004 altogether.
+const cents = (x) => (Math.abs(x) >= 1e6 ? Math.round(x * 100) / 100 : Number(x.toPrecision(8)));
 const nextWeekday = (d) => { let t = Date.parse(d); do t += 864e5; while (new Date(t).getUTCDay() % 6 === 0); return new Date(t).toISOString().slice(0, 10); };
 
 /**

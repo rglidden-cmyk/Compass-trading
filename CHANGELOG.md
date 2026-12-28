@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Accounts smaller than 1 work, such as 0.05 bitcoin
+
+- **Fixed:** a tracked record rounded its balance to two decimals. On an account of 0.004 that turned a true live gain of 9.1% into 4.8%.
+- **Fixed:** the account size box took whole numbers only, so 0.05 did nothing. It now takes any size, and shows it as typed.
+
 ### Small amounts and rare wins are no longer rounded away
 
 - **Fixed:** for a trade log in a large unit such as bitcoin, "Your trades" said each trade kept 0.00. Amounts under a tenth now show two figures: 0.0021.

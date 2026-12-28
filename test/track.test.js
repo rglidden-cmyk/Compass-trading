@@ -120,3 +120,14 @@ test('sameStrategy: a record saved under an older report id is still recognised,
   assert.ok(sameStrategy(old, rec));
   assert.ok(!sameStrategy({ ...old, report: { ...old.report, trials: 50 } }, rec)); assert.ok(!sameStrategy({ ...old, name: 'y' }, rec)); assert.ok(!sameStrategy({ ...old, expected: { mean: 0.002, sd: 0.01 } }, rec));
 });
+
+test('an account in bitcoin keeps its balance: live returns are the same whatever the unit', () => {
+  const rnd = lcg(9), pct = D.slice(0, 400).map(() => 0.0004 + 0.006 * gauss(rnd)), live = (acct) => {
+    const csv = 'close time,profit\n' + pct.slice(0, 300).map((x, i) => `${D[i]},${(x * acct).toFixed(10)}`).join('\n'), size = { accountSize: acct };
+    let rec = register(verify({ csv }, size), parseReturnsCsv(csv, size).strategy.r, { name: 't', today: D[299] });
+    for (let k = 300; k < 400; k += 5) { const x = tradesToLive(rec, D.slice(k, k + 5).map((d, i) => ({ d, pnl: pct[k + i] * acct }))); rec = { ...append(rec, x.rows).record, balance: x.to }; }
+    return rec.rows.reduce((s, r) => s + r.r, 0);
+  };
+  const want = live(100000); assert.ok(Math.abs(want) > 0.001);
+  for (const acct of [1.2345, 0.05, 0.004]) assert.ok(Math.abs(live(acct) - want) < 1e-4, `${acct}: ${live(acct)} is not ${want}`);
+});
