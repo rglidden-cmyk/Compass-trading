@@ -4,29 +4,67 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 
 ## Inputs
 - **Returns:** periodic returns (daily, weekly or monthly), as decimals, a % column, or an equity curve.
-- **Optional benchmark column:** cash (0%) is used if it's missing.
+- **Optional benchmark column:** cash (0%) is used if it's missing. In a file with `returns` and `strategy`, `returns` is read as the market and used.
+  A buy-and-hold or S&P 500 column is used the same way.
+- **Several rows a day** (hourly bars) are compounded into one return for each calendar date.
 - **Optional variant columns:** the other versions tried.
 - **Claims:** versions tried (`trials`), holdout start (the first date not used for tuning), turnover per year,
   and live or forward-tracked yes/no.
 
+## Which column is used for what
+The first column is the date; the names of the others decide their part. One is judged, one can be the benchmark, columns that only support them
+are left out, and the rest count as versions tried. The report names what it left out. These examples are run by the tests (`test/method.test.js`).
+
+| Columns after the date | Judged | Benchmark | Left out | Versions |
+| --- | --- | --- | --- | --- |
+| `strategy, benchmark` | `strategy` | `benchmark` | | |
+| `returns, SPY, v2, v3` | `returns` | `SPY` | | `v2, v3` |
+| `strategy, QQQ` | `strategy` | `QQQ` | | |
+| `QQQ, IWM, BTC` | `QQQ` | | | `IWM, BTC` |
+| `returns, strategy` | `strategy` | `returns` | | |
+| `strategy, buy_hold` | `strategy` | `buy_hold` | | |
+| `gross_returns, net_returns` | `net_returns` | | `gross_returns` | |
+| `equity, cash balance, num_trades` | `equity` | | `cash balance, num_trades` | |
+| `rsi, close, position, returns` | `returns` | | `rsi, close, position` | |
+| `RSI, MACD, SMA 50` | `RSI` | | | `MACD, SMA 50` |
+| `returns, benchmark, excess_return, alpha` | `returns` | `benchmark` | `excess_return, alpha` | |
+| `returns, drawdown, rolling_sharpe` | `returns` | | `drawdown, rolling_sharpe` | |
+| `returns, strategy, cumulative_market, cumulative_strategy` | `strategy` | `returns` | `cumulative_market, cumulative_strategy` | |
+
+A name that can also be a strategy (QQQ, RSI, alpha) only counts as something else beside a column that is clearly the result.
+
+How the figures are read:
+- **The same returns twice**, in decimals and in percent or simple and logarithmic, are one version. The simple ones are judged.
+- **A balance or a running total** is turned into the return of each period. **Growth factors** (1.002 for a gain of 0.2%) are read
+  as returns from 120 rows on, or from 20 when the column's name says returns, growth or factor. Any
+  shorter file can't be told from a balance, and is read as one.
+- **Months** written as `2024-01`, `Jan 2024` or `202401` are dated at the end of the month.
+- **`NaN`, `NA`, `null` and `#N/A`** are blank cells. `inf`, `-` and other text stop the check, with the row named.
+- **A list of trades** is added up by closing date and divided by the starting balance. Profits after costs are used when the file has both;
+  otherwise the costs it lists come off, unless they already are.
+
 ## Steps
 1. **Evidence report** (`validate.js`): splits at the declared holdout (or the last 30%) and computes:
-   - out-of-sample excess return with a block-bootstrap 95% interval;
+   - out-of-sample excess return with a block-bootstrap 95% interval, widened for short records (`honestRange`);
    - Newey–West t-statistic;
    - PSR, and the Deflated Sharpe for the number of trials;
    - White's Reality Check across variants, and Hansen's SPA test (studentised, and less easily swamped by
      clearly bad variants);
    - calendar-year robustness and minimum backtest length.
 2. **PBO** (`stats.js pbo`), when variant columns exist: combinatorially symmetric cross-validation over 16 blocks
-   (1,000 sampled splits, seeded).
+   (1,000 sampled splits, seeded). The same trades at another size are one candidate, since their Sharpe is always equal; when there is
+   nothing else to compare, this test is left out.
 3. **Data and look-ahead flags** (`dataFlags`):
    - **Critical:** a return over 50% in a day (100% for longer periods); full-period Sharpe over 4; more than 80% of
      active periods are gains (in monthly data only if the share is also over 90%, or more than 5 points above what
      the record's own average and swings would give); gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
-     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); rows missing from
+     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent);
+     rows missing from
      the file (more than 1% of weeks or months; in daily data, see below).
-   - **Warnings:** Sharpe over 2.5; more than 68% winning periods (for monthly records, only when the average and swings do not explain it); return autocorrelation over 0.4; calendar gaps of
+   - **Warnings:** a balance that moves more than 5% and more than 10 times a strong day (the 95th percentile of its
+     moves), which is usually money paid in or taken out; Sharpe over 2.5; more than 68% winning periods (for monthly records,
+     only when the average and swings do not explain it); return autocorrelation over 0.4; calendar gaps of
      more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.
@@ -69,11 +107,14 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    "Underperforming" scored 60 or more. From 60 up, the answer says that the verdict outweighs the score.
 
 ## Determinism and records
-- **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10) and the claims. The same
-  inputs always give the same id and report.
+- **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10), the claims and, when given, the
+  benchmark and the other versions. The same inputs always give the same id and report. Changing the challenge rules
+  does not change the id: they never affect the verdict or the score.
 - **Forward tracking** (`track.js`): registration freezes the public summary. Each appended return extends an FNV
   hash chain from a genesis hash, so editing, removing or reordering history breaks the chain. The live cumulative
-  return is compared with the backtest's out-of-sample mean ± 1.645·sd·√n (a 90% band).
+  return is compared with the backtest's out-of-sample mean ± 1.645·sd·√(n·(1 + n/m)), a 90% band, where the mean came from
+  m returns. The n/m part allows for the error in that mean. Without it (before 2026-12-27), a sound strategy was called too low
+  22% of the time after a year when m was 76 days, and 13% when m was a year, instead of 5% (6,000 simulated records each).
 - **Signed badges** (`api/verify.js`): an HMAC-SHA256 of the public summary with `VERIFY_SIGNING_SECRET`. Badges show
   the verdict only when the signature matches.
 
@@ -106,7 +147,15 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 - **Falls after the holdout:** ratio rules, "beyond chance" rules and fixed floors were compared over their whole range.
   Each one that flags fewer honest records also catches fewer lucky picks. Requiring the earlier Sharpe to be clearly
   above zero for its length does better on average (7.6% honest and 51% caught, against 8.9% and 47%), but only by
-  moving catches from 3-year records to 7-year ones, so the rule is unchanged.
+  moving catches from 3-year records to 7-year ones, so the ratio is unchanged.
+- **The likely range (2026-12-27):** a plain block bootstrap was too narrow. Over 250 simulated records each, with a true Sharpe of 0 or 1,
+  the 95% range missed the true yearly return 6–10% of the time in daily and weekly data and 8–14% in monthly data. It understates
+  the spread by about one block's share of the data, and a few blocks say little about how wide that spread is. Correcting both
+  brings the misses to 4–9%. Of 1,500 records with no edge, 37 are now Promising or Verified, down from 59. Returns that
+  run in streaks still miss a little more often.
+- **Falls over less than a year (2026-12-27):** with 1 or 2 years of data in all, 17–18% of records with a true Sharpe of 1 or 1.5 were
+  called "Likely overfit" (150 each), and so were 58–63% of the luckiest of 20 tries. All of them are now Unproven, which
+  endorses neither. Declared tries and versions in the file are still judged at any length.
 - **Deleted days:** simulated noise with its worst days deleted (US-like calendar, 150 records per case). With 5% deleted,
   97% are a data problem at 3, 5 and 8 years; with 6%, 99% or more. With 4% deleted only 10–71% are, and most of the rest
   get the warning. **Deleting fewer than about 3% of days is not detected.** Records with fewer than 400 active days are not
@@ -144,7 +193,8 @@ no score. The shallow-drawdown check below is separate: it shuffles single perio
 
 ## How much trading cost it could take
 
-Break-even cost per side = average yearly return ÷ turnover per year. With the turnover given, the report adds this figure
+Turnover is everything bought plus everything sold in a year, divided by the account: buying and later selling the whole
+account counts as 2. Break-even cost per side = average yearly return ÷ turnover per year. With the turnover given, the report adds this figure
 to its cost table. Without it, the report shows the figure for four trading speeds (2×, 12×, 52× and 252× the account a
 year). It changes no verdict and no score.
 

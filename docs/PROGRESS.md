@@ -4,6 +4,263 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (pull requests 125 and 126 combined)
+
+- Both had rewritten the file reader, so where they overlapped one rule was kept. `figuresOf()` in `validate.js` turns running totals, growth, basis points and logs into returns; `ui/tidy.js` only settles dates, numbers and headings, so nothing is converted twice.
+  Python's `read()` does the same steps in the same order. After a change, compare the page, the API and Python on one file of each kind.
+- Still different: the API reads "1.5%" in a cell as 150% and refuses Excel's day numbers. The page and Python handle both.
+
+## 2026-12-28 (numbers in the Python client)
+
+- `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
+
+## 2026-12-28 (Excel day numbers)
+
+- `excelDays()` in `ui/tidy.js`, and the same rule in the Python client's `_dates()`. It needs a column named as a date (or no name), since a price can look the same.
+  Old Mac workbooks that count from 1904 would come out four years early; the note names the first date so that this shows. Pull request 126 reads files split by "|".
+
+## 2026-12-28 (repeats in a screen)
+
+- `withoutRepeats()` in `ui/tidy.js`, used when files are dropped for screening. The API and the Python client still count every strategy they are sent.
+
+## 2026-12-28 (dates in the Python client)
+
+- `_open()` and `_dates()` in `clients/python/compass_verify/__main__.py`, with `tests/test_dates.py`. Excel's day numbers are still refused, on the page too.
+
+## 2026-12-28 (profit in money per strategy)
+
+- `moneyHeading()` in `ui/tidy.js` gives such a column the heading of a list of trades. Only the page does this; the API still wants a plain "pnl".
+
+## 2026-12-28 (dates in trade lists)
+
+- The trade branch of `tidy()` in `ui/tidy.js` rewrites such columns, only when their name is about time, so an order's id is left alone.
+
+## 2026-12-28 (units by name)
+
+- `BPS_RE` and `LOG_RE` in `validate.js`, `_BPS` and `_LOG` in the Python client. Log returns are converted after `repeats()`, which still finds the same returns in two forms.
+
+## 2026-12-28 (more dates)
+
+- `dateReader()`, `unixTime()` and `unnumbered()` in `ui/tidy.js`. Still refused: Excel's day numbers, and pandas row numbers in the Python client.
+
+## 2026-12-28 (first day of what is added)
+
+- `tradesToReturnsCsv()` returns `runningFrom`; `liveTrades()` and `readLive()` in `ui/verify-page.js` compare the first day with the last recorded one.
+
+## 2026-12-28 (running profit in money)
+
+- `runningProfit()` in `validate.js` finds the column; `tradesToReturnsCsv()` takes the differences. The Python client reads no money columns, so it is unchanged.
+
+## 2026-12-28 (running totals by name)
+
+- `isRunning()` in `validate.js` and `_is_running()` in the Python client accept a strategy's name beside "cumulative return", "pct", and running profits in percent.
+
+## 2026-12-28 (many strategies in one trade log)
+
+- `splitBatchCsv()` reads quoted cells with `splitCsv()` from `validate.js`.
+
+## 2026-12-28 (unreadable files in a screen)
+
+- `failedText()` in `ui/summary.js` gives the full reasons for the table's hover text and the CSV.
+
+## 2026-12-28 (small accounts)
+
+- `track.js` keeps balances to eight figures; `balanceText()` shows them. Account size inputs are `min="0" step="any"`.
+
+## 2026-12-28 (small amounts in "Your trades")
+
+- `money()` keeps two figures under a tenth; `shares()` adds a decimal to win rates when whole numbers would mislead.
+
+## 2026-12-28 (saved summary)
+
+- `markdown()` adds the yearly return with its 95% range and takes `{ simulated }`. `bpsText()` is shared by the page and the file.
+
+## 2026-12-27 (report id)
+
+- `reportId()` hashes the benchmark and variants when present. Tracking no longer compares ids only: `sameStrategy()` also matches name, period, claims and expected returns, so records saved under an older id are not split in two.
+
+## 2026-12-27 (best balance)
+
+- `bestSize()` moved to `stats.js` and no longer falls back to a size over the breach limit.
+- Seen, not changed: a returns file gets the same report id with and without a benchmark column.
+
+## 2026-12-27 (odds of a shortfall)
+
+- `band()` returns `oneIn` when a live record is below its range. 1 in 20 was only true at the edge.
+
+## 2026-12-27 (under a year after tuning)
+
+- `nextSteps()` takes `years` after the holdout starts. Under one, the `months` step counts to a full year instead of projecting from a few weeks of returns. The Python client does the same.
+
+## 2026-12-27 (a wait that is not a plan)
+
+- The `months` step changes its words above 60 months, in `verify.js` and the Python client. In a simulation of weak and edgeless records, 127 of the 232 that got this step were told to wait longer than that.
+
+## 2026-12-27 (excess over nothing)
+
+- Label only, in the key numbers: without a benchmark `excessAnnual` is the plain return after the holdout starts. Printed trade logs, screening and tracking were looked through too: no more black fills.
+
+## 2026-12-27 (print and export)
+
+- `.g-under` had a fill only inside `@media screen`, so paper got SVG's default black. The screening CSV moved to `batchCsv()` in `ui/summary.js`, with a test on column counts.
+
+## 2026-12-27 (what turnover means)
+
+- Words only: turnover = (bought + sold) / account, charged per side, as the engine and `costSensitivity` always did. A test holds the sum and the wording together.
+
+## 2026-12-27 (the advice to wait)
+
+- Words only: `moreMonthsNeeded` is unchanged. Of 240 simulated records whose lead kept its size exactly, 60 to 65% were clear after the months named; waiting 20% longer made it 70 to 76%.
+- Also simulated: the challenge pass and breach odds come within 2 points of the truth. No change needed.
+
+## 2026-12-27 (very short files)
+
+- `spacingText()` and `_spacing_text()` call out fewer than 10 rows before judging the spacing. Files checked with odd names, 9,000 rows, a byte-order mark and Windows line ends, and broken page links, needed no change.
+
+## 2026-12-27 (Backtest with missing funds)
+
+- `backtest.js` compares what came back with the research universe. Fewer than 5 funds, or no prices for a benchmark's own funds, still stops the run.
+- Only servers with a market-data key fetch prices here, so simulated runs are unchanged.
+
+## 2026-12-27 (passes by luck when screening many)
+
+- `passByLuck(trials, level)` in `stats.js` is the chance that one strategy with no edge clears the luck check; `luckyPasses()` in `verify.js` adds it up over a batch.
+- Simulated: of 600 strategies with no edge, 72 to 108 passed the usual rules when judged as the only version tried, and 2 to 4 as the best of 10 (the form's default).
+- It changes no verdict, score or rule. The Python `verify_batch` table does not have it.
+
+## 2026-12-27 (records the browser won't store)
+
+- `saveTracks()` keeps the records in memory (`unsaved`) when `localStorage` throws, and `loadTracks()` reads them from there. The next save that works clears it.
+- Not built: a prompt on leaving the page while records are unsaved.
+
+## 2026-12-27 (Python client: dates by day)
+
+- `_by_day()` in `core.py` drops the time and zone from the strategy's, benchmark's and versions' dates before they are joined. A zoned date keeps its own calendar day.
+- A version missing only some of the strategy's dates still counts 0 on those, as on the page.
+
+## 2026-12-27 (lists sent to the API)
+
+- `verify()` checks the length of `benchmark` and of each version, and that versions hold numbers. A missing value in a version still counts as 0, as in a file.
+- Also simulated: pure noise passes the luck check at most 5 to 6% of the time at 1 to 100 tries, as it should. No change needed.
+
+## 2026-12-27 (the likely range)
+
+- `honestRange()` in `validate.js`, same in the Python client. Simulated coverage before and after is in `docs/VERIFY_METHOD.md`.
+- Compass's own evidence scripts use the same report, so their ranges will be slightly wider when they next run. The champion is unchanged.
+
+## 2026-12-27 (the range for tracked strategies)
+
+- `band()` in `track.js` adds the error in the backtest's own average, from the dates already saved in each record. Figures in
+  `docs/VERIFY_METHOD.md`. Not covered: looking every day gives more chances of a false alarm than one look does.
+
+## 2026-12-27 (falls over less than a year)
+
+- The Sharpe-fall rule now needs a year after the holdout, like every other verdict. Before and after figures are in `docs/VERIFY_METHOD.md`.
+- Also checked 160 random trade lists: row order, split trades, times and account size with money scaled together change nothing.
+
+## 2026-12-27 (rules that must always hold)
+
+- Checked 220 random strategies: more tries never helps, half the size gives the same luck check, and column order changes nothing.
+- A copy of the benchmark at another size is recognised. Since 2026-12-28 `marketSize()` in `verify.js` does this and the answer is Unproven.
+
+## 2026-12-26 (page and Python client compared)
+
+- Ran 160 random files through both. After two fixes they agree, except that the client raises an error for a benchmark-only file where the
+  page returns a data problem (same words). The constant-returns check allows for rounding (`1e-9` of the average).
+
+## 2026-12-26 (dates that can't be checked)
+
+- `spacingText()` in `validate.js`, the same words in the Python client. Quarterly and yearly returns are still refused: too few rows to judge.
+
+## 2026-12-26 (versions that differ in size)
+
+- `candidates()` in `stats.js`, the same in the Python client: columns that match within 0.5% once scaled are one candidate in the overfitting test.
+  With nothing else to compare, the test is left out. The luck check still counts every column as a try.
+
+## 2026-12-26 (returns written twice)
+
+- `repeats()` in `validate.js` compares the figures, not the names, and works on the page and in the Python client. Two equal columns in the same unit stay
+  two versions.
+
+## 2026-12-26 (the method page)
+
+- `docs/VERIFY_METHOD.md` now says which column is judged, compared with, left out or counted as a version. `test/method.test.js` runs every example,
+  so a change to the rules in `validate.js` fails until the page is changed too.
+- **Left:** the README's pictures and demo show the old design. Pull request 126 changes the same screens, so retake them after it.
+
+## 2026-12-26 (other benchmarks)
+
+- `INDEX_RE` in `validate.js`, the same in the Python client. It needs a column named as the strategy, returns or a balance: `momentum,QQQ` still counts as
+  two versions. "NaN" in a cell counts as empty (`EMPTY_RE`), as pandas already did for the Python client. "inf" and "-" are still
+  refused: a dash can mean 0 in a sheet.
+
+## 2026-12-26 (extra columns)
+
+- `SIDE_RE`, `INDICATOR_RE` and `MADE_RE` in `validate.js`, the same in the Python client. `LEAD_RE` does it for `alpha` and
+  `excess_return`, only beside the strategy's own returns. A row number before the date is read by pull request 126, on the page only.
+
+## 2026-12-26 (trade lists from code)
+
+- In `validate.js`, so it also works where `ui/tidy.js` is not used; pull request 126 reads some of the same names there and the two do not clash.
+  `daily_pnl` is money only when half the days are above 5. Trades that give only a percent are still not read.
+
+## 2026-12-26 (which hour is wrong)
+
+- An hourly file with one bad row names that row, not the first day. **For whoever continues:** trade lists with names like `exit_date` are read by
+  pull request 126 too.
+
+## 2026-12-26 (running totals)
+
+- `MARKET_SUM_RE` and `OWN_SUM_RE` in `validate.js`, the same in the Python client. Also in hourly files: the hour that comes twice when the clocks go
+  back is accepted (Sunday, before 04:00), and blank hours are counted against the rows, not the days.
+
+## 2026-12-26 (hourly files)
+
+- `sameDay()` in `validate.js`: hours are compounded by calendar date, in the file's own time zone. The limit of 20,000 rows still counts the rows
+  in the file, so a long record of minutes has to be shortened first.
+
+## 2026-12-26 (deposits)
+
+- `moneyMoves()` in `verify.js`, same rule in the Python client. The limit was tried on real daily prices of ten US funds and stocks: none of 508
+  three-year stretches passed it. It only warns; the returns are not changed, because the file can't say how much was paid.
+
+## 2026-12-26 (buy and hold)
+
+- `marketColumns()` in `validate.js` (`markets()` in the Python client) finds buy and hold and the S&P 500 by whole name. A second benchmark is not
+  used. Single tickers other than SPY (QQQ, BTC) still count as strategies, because the name can't say which they are.
+
+## 2026-12-26 (growth factors)
+
+- `factorReturns()` in `validate.js` (`_is_factors()` in the Python client): values near 1 whose day-to-day correlation is under 0.2. At 120 days,
+  4,000 simulated balances had 0.72 or more, and choppy ones 0.21 or more. In between it stays a balance, as before.
+
+## 2026-12-26 (months as dates)
+
+- `monthEnd()` in `validate.js`, used only when no date has a day. Lists of trades still need the full date.
+
+## 2026-12-26 (before and after costs)
+
+- `beforeCosts()` in `validate.js` (`_before_costs()` in the Python client): a "gross" or "before costs" column is left out when another column
+  has the same name without it, or with "net" or "after costs". Different names stay separate strategies.
+
+## 2026-12-26 (cumulative returns)
+
+- `runningBalance()` in `validate.js` (`_balance()` in the Python client) turns the total into a balance, by its name. The first day only sets
+  the start, as with any balance. "Total return" is left alone: it can be one day's return with dividends.
+- **Still open:** a cumulative profit in money has no account size.
+
+## 2026-12-26 (which column is the strategy)
+
+- `marketColumn()` in `validate.js` (`market()` in the Python client): bare "returns" beside a column called strategy are the market's own.
+  They become the benchmark, or are left out when one is named. Without a column called strategy nothing is guessed.
+- **Not covered:** "buy_and_hold" or "bh_ret" still count as a version; the names are too often strategies.
+
+## 2026-12-26 (sliders under "What it checks", asked for by the owner)
+
+- `ui/try-checks.js`: `demo(id, position)` is pure and calls `deflatedSharpe`, `dataFlags`, `costRoom` and `longestLosing`, so the page cannot
+  claim what the engine does not say (`test/try-checks.test.js`). The tiles are now tabs for one panel; the page height limits did not change.
+- Nothing is computed until the section is near. The first slide plays once, and not with reduced motion.
+
 ## 2026-12-26 (03:23 hourly run, algorithm): interest is not skill
 
 - Read `quant31.js` and `portfolio-trend.js` against ALGORITHM.md and QUANT_METHODOLOGY.md: no new mismatch. The known one stays: fund

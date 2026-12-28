@@ -38,7 +38,7 @@ with sync_playwright() as p:
         g.set_input_files("#file1", files=[{"name": "orders.csv", "mimeType": "text/csv", "buffer": ORDERS}]); wait(g, "document.querySelector('#result1').innerText.includes('list of orders')")
         g.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
         g.set_input_files("#file2", files=[{"name": "a.json", "mimeType": "application/json", "buffer": FILE}, {"name": "b.json", "mimeType": "application/json", "buffer": FILE}, {"name": "bad.json", "mimeType": "application/json", "buffer": b'{"a": 1}'}])
-        g.wait_for_selector("#bSum", timeout=60000); assert g.locator("#result2 tbody tr[data-id]").count() == 2 and "not a QuantConnect result" in g.inner_text("#result2")
+        g.wait_for_selector("#bSum", timeout=60000); said = g.inner_text("#result2"); assert g.locator("#result2 tbody tr[data-id]").count() == 1 and "b (same as a)" in said and "not a QuantConnect result" in said, said # both files are read; the same results count once
         assert not errors and not posts, (errors, posts); cx.close()
     b.close()
 print("ui_quantconnect ok")

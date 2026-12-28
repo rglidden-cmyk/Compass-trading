@@ -106,7 +106,9 @@ def _bootstrap_ci(active: np.ndarray, ppy: int, block: int, seed: int = 11, B: i
         out.append(float(active[idx].sum()) / n * ppy)
     out.sort()
     q = lambda p: out[min(B - 1, max(0, _js_round(p * (B - 1))))]
-    return q(0.025), q(0.975)
+    # Widened for a short record, as honestRange in validate.js.
+    centre = float(active.mean() * ppy); blocks = n / block; k = (1 + 1.21 / blocks) / math.sqrt(1 - min(0.5, 1 / blocks))
+    return centre + (q(0.025) - centre) * k, centre + (q(0.975) - centre) * k
 
 
 def _sharpe(x: np.ndarray, ppy: int) -> float:
@@ -120,10 +122,21 @@ def _max_dd(x: np.ndarray) -> float:
     return float(np.max(1 - eq / np.maximum(peak, 1.0))) if len(eq) else 0.0
 
 
+def _candidates(M: np.ndarray) -> list[int]:
+    """The columns that are different candidates, not the same trades at another size (candidates in stats.js)."""
+    size = np.sqrt((M ** 2).sum(0)); U = M / np.where(size > 0, size, 1); kept: list[int] = []
+    for j in range(M.shape[1]):
+        if not any(((U[:, i] - U[:, j]) ** 2).sum() <= 2e-5 for i in kept): kept.append(j)
+    return kept
+
+
 def pbo(M: np.ndarray, S: int = 16, max_combos: int = 1000, seed: int = 7) -> float | None:
     """Probability of Backtest Overfitting (CSCV). M: T x N returns (rows = periods, columns = variants)."""
     M = np.asarray(M, float); T, N = M.shape
     if N < 2 or T < S * 5: return None
+    kept = _candidates(M)
+    if len(kept) < 2: return None # one strategy at several sizes: nothing was picked
+    M = M[:, kept]; N = len(kept)
     S -= S % 2
     size = T // S
     blocks = [M[b*size:(T if b == S-1 else (b+1)*size)] for b in range(S)]
@@ -247,6 +260,14 @@ def _below_shuffles(r: np.ndarray, obs: float, B: int = 200) -> int:
     return below
 
 
+def _money_moves(r: np.ndarray) -> list[int]:
+    """Days a balance moved so far that money was probably paid in or taken out (moneyMoves in verify.js)."""
+    a = np.sort(np.abs(r[r != 0]))
+    if len(a) < 60: return []
+    limit = max(0.05, 10 * a[int(0.95 * (len(a) - 1))])
+    return [int(i) for i in np.flatnonzero(np.abs(r) > limit)]
+
+
 def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
@@ -255,6 +276,11 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
     extreme = int((np.abs(r) > limit).sum())
     top = int(np.argmax(np.abs(r))) if len(r) else 0
     if extreme: add("extreme", "critical", f"{extreme} return{'' if extreme == 1 else 's'} of more than {limit:.0%} in a single period, the largest {r[top]:.1%} on {pd.Timestamp(dates[top]).date()}. {'Nothing can lose more than 100%. ' if r[top] < -1 else ''}Either the file has errors, or it is in percent where decimals are expected.")
+    moved = _money_moves(r) if balances else []
+    if moved:
+        at = max(moved, key=lambda i: abs(r[i]))
+        more = "" if len(moved) == 1 else f" and moved as unusually on {len(moved) - 1} other date{'' if len(moved) == 2 else 's'}"
+        add("money-moved", "warning", f"The balance {'rose' if r[at] > 0 else 'fell'} {abs(r[at]) * 100:.1f}% on {pd.Timestamp(dates[at]).date()}{more}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.")
     s = _sharpe(r, ppy)
     if s > 4: add("sharpe-too-high", "critical", f"A Sharpe of {s:.1f} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.")
     elif s > 2.5: add("sharpe-high", "warning", f"A Sharpe of {s:.1f} (return for the risk taken) is unusually high. Before trusting it, make sure no price was used before it was known.")
@@ -314,9 +340,9 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
     if key == "overfit":
         if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
         if trials >= 10 and dsr < 0.5 and oos_sharpe > 0: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
-        if decay: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
+        if decay and years >= 1: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
         if decay and trials >= 10 and dsr < 0.5 and not oos_sharpe > 0: out.append(f"With {tried}, the best of them can look this good before tuning stops by luck alone.")
-        elif decay and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
+        elif decay and years >= 1 and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
         return out
     if years < 1:
         m = math.floor(years * 12)
@@ -342,7 +368,7 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
 
 def _wait_for(months) -> str:
     """How long to wait, while waiting is something a person can do (waitFor in verify.js)."""
-    if months <= 24: return f"Leave the rules as they are for about {months} more month{'' if months == 1 else 's'}. If the lead continues, that is enough for it to be statistically clear."
+    if months <= 24: return f"Leave the rules as they are for about {months} more month{'' if months == 1 else 's'}. If the lead lasts, it will probably be statistically clear by then."
     years = math.floor(months / 12 + 0.5)
     return f"Test it, unchanged, on other markets. Waiting would take {'more than 30' if years > 30 else f'about {years}'} years to settle it."
 
@@ -376,7 +402,7 @@ def falls_text(mine, theirs) -> str:
     return f"If it is meant to lower risk, it did: {both}" if mine < theirs and a != b else f"It did not lower risk either: {both}"
 
 
-def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover, lost=False, size=None) -> list[dict]:
+def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover, years=1.0, lost=False, size=None) -> list[dict]:
     """What to do next, the step that matters most first (nextSteps in verify.js)."""
     out = []; add = lambda i, text: out.append({"id": i, "text": text})
     bad = [f["id"] for f in flags if f["level"] == "critical"]
@@ -401,13 +427,16 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("copy", "Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice." if same and size["exact"] else f"Compare it with holding {much}the benchmark, which gives {'' if size['exact'] else 'nearly '}the same result without a strategy.")
     elif key == "unproven" and size:
         add("size", f"Compare it with {_times(size['beta'])} times the benchmark, so that both take the same market risk.")
-    elif key == "unproven" and not more > 0:
+    elif key == "unproven" and years >= 1 and not more > 0:
         add("wait", "Leave the rules as they are and collect more results. Changing them starts the count again.")
+    if any(f["id"] == "money-moved" for f in flags): out.insert(0, {"id": "money", "text": "Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those."})
     if key != "data" and any(f["id"] == "pennies" for f in flags):
         out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
     opened = key not in ("data", "overfit")
     copy = bool(size and size["copy"])
-    if opened and not size and more > 0: add("months", _wait_for(more))
+    to_year = 12 - math.floor(years * 12)
+    if opened and not size and not lost and years < 1: add("months", f"Leave the rules as they are for about {to_year} more month{'' if to_year == 1 else 's'}. A verdict needs a full year of results after tuning stopped.")
+    elif opened and years >= 1 and not size and more > 0: add("months", _wait_for(more))
     if opened and not copy and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
@@ -432,14 +461,18 @@ def skill_score(dsr, oos_sharpe, robust_share, pbo_value, have_years, min_years,
 
 
 def _blank_text(n: int) -> str:
-    return f"{n} date(s) have no return and were left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest."
+    return f"{n} date{' has' if n == 1 else 's have'} no figure for the strategy or its benchmark and {'was' if n == 1 else 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest."
+
+
+def _by_day(x, what: str):
+    """x with its dates as plain days, so a close stamped 16:00, or in New York time, meets the same day stamped 00:00."""
+    if not isinstance(x.index, pd.DatetimeIndex): raise ValueError(f"{what} need a DatetimeIndex (or pass dates=)" if what == "returns" else f"{what} need a DatetimeIndex")
+    return x.set_axis(x.index.tz_localize(None).normalize())
 
 
 def _to_series(returns, dates=None) -> pd.Series:
     s = returns if isinstance(returns, pd.Series) else pd.Series(np.asarray(returns, float), index=pd.to_datetime(dates) if dates is not None else None)
-    if not isinstance(s.index, pd.DatetimeIndex):
-        raise ValueError("returns need a DatetimeIndex (or pass dates=)")
-    return s.astype(float)
+    return _by_day(s, "returns").astype(float)
 
 
 def _failure(reasons: list[str]) -> dict:
@@ -458,6 +491,19 @@ def _periodicity(dates: pd.DatetimeIndex):
     return None
 
 
+def _spacing_text(dates: pd.DatetimeIndex) -> str:
+    """Why dates that are not daily, weekly or monthly can't be checked, and what to bring instead (spacingText in validate.js)."""
+    gaps = sorted((dates[i] - dates[i - 1]).days for i in range(1, len(dates)))
+    if not gaps: return "One row is not enough to check. Export daily, weekly or monthly returns."
+    g = gaps[len(gaps) // 2]
+    if len(dates) < 10 and g <= 35: return f"Only {len(dates)} rows are not enough to check. Export at least 60 daily, 52 weekly or 36 monthly returns."
+    if sum(abs(x - g) <= 0.2 * g for x in gaps) >= 0.8 * len(gaps):
+        if g <= 35: return f"These returns are about {g} days apart. The check needs daily, weekly or monthly returns."
+        every = "three months" if 85 <= g <= 95 else "a year" if 360 <= g <= 370 else f"about {g} days"
+        return f"These returns are {every} apart, which is too far to check. Export daily, weekly or monthly returns instead."
+    return f"The dates are irregular: usually {g} days apart, but not always. If each row is a trade, use a list with each trade’s profit in money. If days without a trade were left out, add them with a return of 0."
+
+
 def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark=None, variants=None, name: str = "strategy",
            turnover_per_year: float | None = None, live: bool = False, dates=None, api_url: str | None = None, api_key: str | None = None,
            balances: bool = False) -> dict:
@@ -467,7 +513,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     s = _to_series(returns, dates)
     days = s.index.normalize()
     for i in range(1, len(days)):
-        if days[i] <= days[i - 1]: return _failure([f"Dates must increase with no duplicates (row with {days[i].date()})."])
+        if days[i] <= days[i - 1]: return _failure([f"{days[i].date()} has more than one row. Give each day one row, and each stock or strategy a column of its own." if days[i] == days[i - 1] else f"Dates must increase: {days[i].date()} comes after {days[i - 1].date()}."])
     bs = None
     if benchmark is not None:
         bs = _to_series(benchmark)
@@ -483,6 +529,10 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     if bs is not None: bs = bs[full]
     if api_url and blanks: # the API takes only complete returns, so it could not know
         return _failure([_blank_text(blanks)])
+    if variants is not None and variants.shape[1]:
+        variants = _by_day(variants, "variants")
+        if not variants.index.is_unique: return _failure(["The other versions have two rows for the same date."])
+        if not variants.index.isin(s.index).any(): return _failure(["The other versions have no dates in common with the strategy."])
     columns = None if variants is None or not variants.shape[1] else [variants[c].reindex(s.index).fillna(0).to_numpy(float) for c in variants]
     if api_url:
         body = {"dates": [d.strftime("%Y-%m-%d") for d in s.index], "returns": s.tolist(), "trials": trials, "name": name,
@@ -498,7 +548,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     rb = bs.to_numpy(float) if bs is not None else np.zeros(n)
     if not (np.isfinite(r).all() and np.isfinite(rb).all()): return _failure(["A return is not a number."])
     per = _periodicity(s.index.normalize())
-    if per is None: return _failure(["Rows must be daily, weekly or monthly with regular spacing (the median gap between dates is neither)."])
+    if per is None: return _failure([_spacing_text(s.index.normalize())])
     freq, ppy, min_rows = per
     if n < min_rows: return _failure([f"Only {n} {freq} returns; need at least {min_rows}."])
     if not r.std() > 1e-9 * abs(r.mean()): return _failure(["Every return is the same, so there is nothing to test."])
@@ -560,7 +610,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     needed = math.ceil((1.96 * sd_a / mean_a) ** 2) if mean_a > 0 and sd_a > 0 else None
     sufficiency = {"minBacktestYears": need, "haveYears": have, "enough": need <= have,
                    "moreMonthsNeeded": None if needed is None else max(0, math.ceil((needed - (n - m)) / ppy * 12))}
-    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year, lost, size)
+    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year, years, lost, size)
     label, tone = VERDICTS[key]
     return {
         "ok": True, "engine": ENGINE_VERSION, "verdict": {"key": key, "label": label, "tone": tone}, "reasons": reasons, "flags": flags, "score": score,

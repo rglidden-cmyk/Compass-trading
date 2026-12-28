@@ -35,7 +35,18 @@ export function register(report, backtestReturns, { name, today }) {
   };
 }
 
-const cents = (x) => Math.round(x * 100) / 100;
+/**
+ * Do two records follow the same strategy, judged on the same claims? The report id alone can't say: it also covers the
+ * benchmark, and records saved before it did carry an older id.
+ */
+export function sameStrategy(a, b) {
+  if (a.report?.id === b.report?.id) return true;
+  const key = ({ name, periodsPerYear, expected: e, report: r }) => JSON.stringify([name, periodsPerYear, e?.mean, e?.sd, r?.from, r?.to, r?.holdoutStart, r?.trials]);
+  return key(a) === key(b);
+}
+
+// A balance to keep: to the cent, or to eight figures when that is finer. An account in bitcoin may be 0.004 altogether.
+const cents = (x) => (Math.abs(x) >= 1e6 ? Math.round(x * 100) / 100 : Number(x.toPrecision(8)));
 const nextWeekday = (d) => { let t = Date.parse(d); do t += 864e5; while (new Date(t).getUTCDay() % 6 === 0); return new Date(t).toISOString().slice(0, 10); };
 
 /**
@@ -132,9 +143,16 @@ export function mergeRecord(mine, saved) {
   return d > 0 ? { record: saved, state: 'longer' } : { record: mine, state: d ? 'older' : 'same' };
 }
 
+/** How many returns the backtest's average came from, by the dates of its unseen part. Infinity when a record does not say. */
+function periodsBehind(record) {
+  const { holdoutStart: a, to: b } = record.report || {}, n = Math.round(((Date.parse(b) - Date.parse(a)) / (365.25 * 864e5)) * record.periodsPerYear) + 1;
+  return n >= 2 ? n : Infinity;
+}
+
 /**
  * Live results vs the backtest's expectation. Cumulative log-ish sum of returns vs a normal band:
- * expected mean × n ± z × sd × √n (z = 1.645 for 90%). status: 'inside' | 'above' | 'below' | 'too-early'.
+ * expected mean × n ± z × sd × √(n × (1 + n / m)) (z = 1.645 for 90%). The mean is itself an estimate from m returns, and
+ * its error adds up with every live one: without n / m, a sound strategy looked too low far more often than 1 time in 20. status: 'inside' | 'above' | 'below' | 'too-early'.
  * Being inside the band is not evidence of an edge: early on the band holds zero too. beatsLuck says whether the total is
  * more than a strategy with no edge and the same swings would reach 19 times in 20, and clearAfter is the number of
  * periods it takes to get there at the backtest's own pace (null when the backtest made nothing).
@@ -144,13 +162,13 @@ export function band(record, z = 1.645) {
   const n = r.length;
   const { mean: mu, sd: s } = record.expected;
   const ppy = record.periodsPerYear;
-  const path = []; let cum = 0;
-  r.forEach((x, i) => { cum += x; const k = i + 1; path.push({ date: record.rows[i].date, cum, lo: mu * k - z * s * Math.sqrt(k), hi: mu * k + z * s * Math.sqrt(k) }); });
+  const path = [], m = periodsBehind(record); let cum = 0;
+  r.forEach((x, i) => { cum += x; const k = i + 1, reach = z * s * Math.sqrt(k * (1 + k / m)); path.push({ date: record.rows[i].date, cum, lo: mu * k - reach, hi: mu * k + reach }); });
   const liveSharpe = n > 1 && sd(r) > 0 ? (mean(r) / sd(r)) * Math.sqrt(ppy) : null;
   const expectedSharpe = s > 0 ? (mu / s) * Math.sqrt(ppy) : null;
   const beatsLuck = n > 0 && cum > z * s * Math.sqrt(n), clearAfter = mu > 0 && s > 0 ? Math.floor((z * s / mu) ** 2) + 1 : null;
   // How often a strategy as good as its backtest would be this low or lower by now.
-  const lowOdds = n > 0 && s > 0 ? normCdf((cum - mu * n) / (s * Math.sqrt(n))) : null;
+  const lowOdds = n > 0 && s > 0 ? normCdf((cum - mu * n) / (s * Math.sqrt(n * (1 + n / m)))) : null;
   let status = 'too-early';
   if (n >= 20) {
     const p = path.at(-1);

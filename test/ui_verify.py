@@ -201,21 +201,26 @@ with sync_playwright() as p:
     assert n[-10:] == [f"2099-03-{d:02d}" for d in range(1, 11)], n[-10:]
 
     # Many strategies written the European way, one name in two files, and a file with more than the limit.
-    def many(ids, n=300):
+    def many(ids, n=300, first=0):
         rows = ["Datum;strategy_id;Rendite"]
         for k, i in enumerate(ids):
             for d in range(n):
                 day = datetime.date(2022, 1, 3) + datetime.timedelta(days=d)
-                rows.append(f"{day:%d.%m.%Y};{i};{str(round(0.0005 + 0.01 * math.sin(d * 7 + k), 5)).replace('.', ',')}")
+                rows.append(f"{day:%d.%m.%Y};{i};{str(round(0.0005 + 0.01 * math.sin(d * 7 + k + first), 5)).replace('.', ',')}")
         return "\n".join(rows).encode()
     csvf = lambda name, buf: {"name": name, "mimeType": "text/csv", "buffer": buf}
-    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("desk2.csv", many(["alpha"]))])
+    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("desk2.csv", many(["alpha"], first=9))])
     page.wait_for_selector("#result2 > .rep-read", timeout=30000)
     ids = page.evaluate("[...document.querySelectorAll('#result2 tr[data-id]')].map((r) => r.dataset.id).sort()")
     assert ids == ["alpha", "alpha (2)", "beta"], ids
     assert "Data problem" not in page.inner_text("#result2 tbody"), page.inner_text("#result2 tbody")
     assert "day first. (all files)" in page.inner_text("#result2 > .rep-read"), page.inner_text("#result2 > .rep-read")
     page.locator("#result2").screenshot(path=f"{OUT}/batch_read.png")
+    # The same results under another name are one strategy: left out, named, and not counted.
+    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("copy.csv", many(["gamma"]))])
+    wait(page, "(document.querySelector('#result2 > .flag')?.textContent || '').includes('gamma (same as alpha)')", 30000)
+    assert "of 2 strategies" in page.inner_text("#bSum") and page.locator("#result2 tr[data-id]").count() == 2, page.inner_text("#bSum")
+    page.locator("#result2").screenshot(path=f"{OUT}/batch_same.png")
     page.set_input_files("#file2", files=[csvf("big.csv", many([f"s{k}" for k in range(203)], 40))])
     wait(page, "(document.querySelector('#result2 > .flag')?.textContent || '').includes('3 more were left out')", 60000)
     assert page.locator("#result2 tr[data-id]").count() == 200
@@ -275,6 +280,14 @@ with sync_playwright() as p:
     page.fill("#thresholds [name=maxDrawdown]", "35"); page.fill("#thresholds [name=trials]", "200"); page.press("#thresholds [name=trials]", "Tab")
     wait(page, "/pass your rules/.test(document.querySelector('#bSum').textContent)", 30000)
     assert page.locator("#result2 .batch tr[data-id]").count() == 30
+
+    # Screening many is a search too: say how many would clear the luck check with no edge, once that is one or more.
+    assert page.locator("#bLuck").is_hidden(), "30 strategies, each the best of 200: luck passes none"
+    page.fill("#thresholds [name=trials]", "1"); page.press("#thresholds [name=trials]", "Tab")
+    wait(page, "/about 6 of 30 would clear your luck check/.test(document.querySelector('#bLuck').innerText)", 30000)
+    page.fill("#thresholds [name=minDsr]", "0"); page.press("#thresholds [name=minDsr]", "Tab"); assert "luck check is off" in page.inner_text("#bLuck")
+    page.fill("#thresholds [name=minDsr]", "99"); page.press("#thresholds [name=minDsr]", "Tab"); assert page.locator("#bLuck").is_hidden()
+    page.fill("#thresholds [name=minDsr]", "80"); page.press("#thresholds [name=minDsr]", "Tab")
 
     # Only analytics POSTs leave the page: never the returns.
     assert all(u.endswith("/api/event") for u in posts), posts
@@ -426,6 +439,22 @@ with sync_playwright() as p:
     assert "Nothing new to add" in f.inner_text(".trackask") and not f.query_selector("[data-tadd]")
     assert f.evaluate("document.documentElement.scrollWidth <= innerWidth")
     fx.close()
+
+    # A browser that won't store records: the record stays on the page, which says so, and a copy of it can be saved.
+    nx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); n = nx.new_page(); n.on("pageerror", lambda e: errors.append(str(e)))
+    n.add_init_script("window.__set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }")
+    n.goto(BASE + "/screen.html", wait_until="networkidle"); wait(n, "window.__verifyReady === true")
+    n.click(".samples [data-sample=honest]"); wait(n, "!!document.querySelector('#result1 [data-act=register]')"); n.click("#result1 [data-act=register]")
+    assert n.locator("#trackList [data-track]").count() == 1 and "not keeping your records" in n.inner_text("#trackList [data-unsaved]")
+    n.clock.set_fixed_time("2099-12-31T12:00:00Z")
+    n.click("#trackList [data-tpaste]"); n.fill("#trackList textarea", "2099-01-05\t0.4%"); n.click("#trackList [data-tread]"); n.click("[data-tadd]")
+    with n.expect_download() as got: n.click("#trackList [data-texport]")
+    copy = json.load(open(got.value.path())); assert [(x["date"], x["r"]) for x in copy["rows"]] == [("2099-01-05", 0.004)], copy["rows"]
+    assert n.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Once it can store again, the next change saves everything and the warning goes.
+    n.evaluate("() => { Storage.prototype.setItem = window.__set; }"); n.click("#trackList [data-tdelete]"); n.click("#trackList [data-tundo]")
+    assert n.locator("#trackList [data-unsaved]").count() == 0 and len(n.evaluate("Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0].rows")) == 1
+    nx.close()
 
     # Mobile: no horizontal overflow, hero stacks.
     m = b.new_page(viewport={"width": 390, "height": 844})

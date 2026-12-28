@@ -1,22 +1,31 @@
 // The "Your trades" part of a report made from a trade log: the cost each trade could carry, the few that matter most,
 // and the losing streak to expect. Figures come from trades.js; nothing here changes the verdict.
 const whole = (x) => x.toLocaleString('en-US');
-/** An amount in the file's own currency (which it may not name): cents when small, whole numbers when large. */
+/**
+ * An amount in the file's own currency (which it may not name): whole numbers when large, cents when small, and two figures
+ * under a tenth, where cents would say 0.00 (an account in bitcoin). Rounding dust is 0.00.
+ */
 export const money = (x) => {
-  const a = Math.abs(x), dp = a >= 1000 ? 0 : 2;
+  const a = Math.abs(x), dp = a >= 1000 ? 0 : a < 0.0995 && a >= 5e-9 ? Math.min(8, 1 - Math.floor(Math.log10(a))) : 2;
   return `${x < 0 && Number(a.toFixed(dp)) ? '−' : ''}${a.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
 };
-const short = (x) => { const a = Math.abs(x); return `${x < 0 ? '−' : x > 0 ? '+' : ''}${a >= 1e6 ? `${+(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${+(a / 1e3).toFixed(1)}k` : whole(+a.toFixed(2))}`; };
+const short = (x) => { const a = Math.abs(x); return `${x < 0 ? '−' : x > 0 ? '+' : ''}${a >= 1e6 ? `${+(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${+(a / 1e3).toFixed(1)}k` : a < 0.1 ? +a.toPrecision(3) : whole(+a.toFixed(2))}`; };
 const pc = (x) => `${Math.round(x * 100)}%`;
+/** Shares side by side: a decimal when whole numbers would hide the gap, or round a few trades away to 0% or 100%. */
+const shares = (...xs) => {
+  const fine = new Set(xs.map(pc)).size < new Set(xs).size || xs.some((x) => (x > 0 && x < 0.1) || (x > 0.9 && x < 1));
+  return xs.map((x) => (!fine ? pc(x) : x > 0 && x < 0.001 ? 'under 0.1%' : x < 1 && x > 0.999 ? 'over 99.9%' : `${+(x * 100).toFixed(1)}%`));
+};
 const trades = (n) => `${whole(n)} ${n === 1 ? 'trade' : 'trades'}`;
 
 function facts(t) {
   const out = [];
   if (t.toErase != null) {
     const kept = t.best.profit > 0 ? `leaves ${money(t.best.profit)} of the ${money(t.total)} profit` : `turns the ${money(t.total)} profit into a ${money(Math.abs(t.best.profit))} loss`;
-    out.push(['The few that matter', `Taking away the best ${trades(t.best.count)} ${kept}. ${t.toErase === 1 ? 'One trade holds' : `The best ${whole(t.toErase)} hold`} all of it.`]);
+    out.push(['The few that matter', `Taking away the best ${t.best.count === 1 ? 'trade' : trades(t.best.count)} ${kept}. ${t.toErase === 1 ? 'One trade holds' : `The best ${whole(t.toErase)} hold`} all of it.`]);
   }
-  if (t.needWinRate != null) out.push(['How often it wins', `${pc(t.winRate)} of trades made money. With an average win of ${money(t.avgWin)} and an average loss of ${money(t.avgLoss)}, it needs about ${pc(t.needWinRate)} to break even.`]);
+  const [won, need] = shares(t.winRate, t.needWinRate ?? t.winRate);
+  if (t.needWinRate != null) out.push(['How often it wins', `${won} of trades made money. With an average win of ${money(t.avgWin)} and an average loss of ${money(t.avgLoss)}, it needs about ${need} to break even.`]);
   if (t.streak.actual) out.push(['Losing streaks', `The longest was ${trades(t.streak.actual)} in a row. In other orders of the same trades it was usually around ${whole(t.streak.median)}, and 1 in 20 ran to ${whole(t.streak.high)} or more. Be ready for that before you size a trade.`]);
   return out;
 }
@@ -34,7 +43,7 @@ function barsHtml(t) {
   }).join('');
   const zx = (zero * w).toFixed(1), end = from + counts.length * step;
   return `<figure class="tv-fig"><figcaption>How the trades ended</figcaption>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${whole(t.n)} trades by result: from ${short(from)}${beyondLow ? ' or worse' : ''} to ${short(end)}${beyondHigh ? ' or better' : ''}. ${pc(t.winRate)} made money.">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${whole(t.n)} trades by result: from ${short(from)}${beyondLow ? ' or worse' : ''} to ${short(end)}${beyondHigh ? ' or better' : ''}. ${shares(t.winRate)[0]} made money.">
       ${bars}<line class="tv-base" x1="0" x2="${W}" y1="${base}" y2="${base}"/><line class="tv-zero" x1="${zx}" x2="${zx}" y1="4" y2="${base + 5}"/></svg>
     <p class="tv-ends" aria-hidden="true"><span>${short(from)}${beyondLow ? ' or worse' : ''}</span><span>${short(end)}${beyondHigh ? ' or better' : ''}</span></p></figure>`;
 }

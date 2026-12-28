@@ -23,7 +23,7 @@ components:
         name: { type: string, maxLength: 80 }
         trials: { type: integer, minimum: 1, description: "How many versions were tried (drives the Deflated Sharpe). Be honest." }
         holdoutStart: { type: string, format: date, description: "First date NOT used for tuning." }
-        turnoverPerYear: { type: number, description: "Account traded per year (5 = five times), for cost sensitivity." }
+        turnoverPerYear: { type: number, description: "Everything bought plus everything sold in a year, divided by the account, for cost sensitivity. Buying and later selling the whole account counts as 2." }
         live: { type: boolean, description: "True only if the returns come from live or forward-tracked trading." }
         accountSize: { type: number, description: "Trade logs only: the starting balance used to turn each day's net profit into a return (default 100000). A csv with a profit column and a close-time column is read as a trade log automatically; the report's fromTrades says what was read." }
         challenge:
@@ -47,9 +47,10 @@ components:
           properties:
             dates: { type: array, items: { type: string, format: date } }
             returns: { type: array, items: { type: number }, description: "Periodic returns as decimals (0.01 = 1%)" }
-            benchmark: { type: array, items: { type: number } }
+            benchmark: { type: array, items: { type: number }, description: "One return for each date, in the same order. Another length is refused (422)." }
             variants:
               type: array
+              description: "Other versions tried. Each needs one return for each date, in the same order. Another length is refused (422)."
               items: { type: object, properties: { name: { type: string }, returns: { type: array, items: { type: number } } } }
     Report:
       type: object
