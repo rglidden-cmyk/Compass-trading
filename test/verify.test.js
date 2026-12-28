@@ -432,9 +432,15 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   // Falling away alone is weaker evidence, and the report says so; beside a failed luck check it is not softened.
   const fell = { ...base, key: 'overfit', dsr: 0.7, decay: true, isSharpe: 2, oosSharpe: 0.1 };
   assert.match(whyText(fell).at(-1), /real edge can do this too/); assert.doesNotMatch(whyText({ ...fell, trials: 40, dsr: 0.2 }).join(' '), /real edge can/);
-  assert.match(whyText({ ...fell, years: 0.4 }).at(-1), /so few unseen months, up to about 1 in 4 fell/); assert.match(whyText({ ...fell, years: 1.5 }).at(-1), /simulations, up to about 1 in 6 fell/);
+  assert.match(whyText({ ...fell, key: 'unproven', years: 0.4 }).at(-1), /fell from 2\.00 before tuning stopped to 0\.10 after\. .*too short to tell/); assert.match(whyText({ ...fell, years: 1.5 }).at(-1), /simulations, up to about 1 in 6 fell/);
   // No statistics terms without an explanation.
   for (const key of ['promising', 'verified', 'unproven', 'overfit', 'under']) assert.doesNotMatch(whyText({ ...base, key, trials: 40, dsr: 0.2, pbo: 0.6, decay: true, isSharpe: 2, oosSharpe: 0.1 }).join(' '), /deflated|out.of.sample|holdout|in.sample|interval/i, key);
+});
+
+test('a few bad days or months are not called overfitting; a year of them is', () => {
+  const g = g0(5), D = calendar(1260, 1), z = Array.from({ length: 1260 }, g), at = (n) => { const r = z.map((x, i) => 0.01 * x + (i < 1260 - n ? 0.0016 : -0.0012)); return verify({ dates: D, returns: r }, { trials: 1, holdoutStart: D[1260 - n] }); };
+  for (const n of [6, 60, 180]) { const v = at(n); assert.equal(v.verdict.key, 'unproven', `${n} days`); assert.match(v.reasons[0], /needs at least 12 months/); }
+  assert.match(at(60).reasons[1], /too short to tell/); assert.equal(at(300).verdict.key, 'overfit');
 });
 
 test('"many tries" is only said of someone who had them', () => {

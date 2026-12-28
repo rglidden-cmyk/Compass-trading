@@ -2,7 +2,7 @@
 // that hold dates are put into rows; a list without dates gets stand-in dates, and everything that shows them says so.
 
 import { fromCode } from './code.js';
-import { BLANK, tidy } from './tidy.js';
+import { BLANK, tidy, unixDay } from './tidy.js';
 import { parseReturnsCsv } from '../validate.js';
 
 // A sign, a currency, digits with or without thousands marks, a percent; or a loss in brackets, as accountants write it.
@@ -114,6 +114,8 @@ export function bare(text) {
   // One to a line, with or without a title above.
   const title = /[a-z]/i.test(lines[0] || '') && value(lines[0].split(/\s/)[0], false) == null && !/[,;\t[(]/.test(lines[0]) ? lines[0] : '', rows = title ? lines.slice(1) : lines;
   const down = rows.length > 1 && read(rows); if (down) return { title: money(rows, down) ? 'Profit' : title, list: down };
+  // A clock's count of seconds, as charts and exchanges write it, is a date: an ordinary table.
+  if (lines.length > 2 && lines.every((l) => /[,;\t ]/.test(l) && unixDay(l.split(/[,;\s]/)[0]))) return null;
   const beside = columns(lines, read); if (beside) return beside;
   // Or several to a line: a list from code, or one row out of a spreadsheet.
   const flat = rows.join(' ').replace(/^[\w. ]*(array|Series)?\s*\(?\s*\[/, '').replace(/\][^\]]*$/, '');

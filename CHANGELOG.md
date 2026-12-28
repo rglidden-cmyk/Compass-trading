@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+### A few bad days are not called overfitting
+
+- **Fixed:** a strategy with only days or months of results after tuning stopped could be called "Likely overfit" because of a bad spell. In simulations, a steady edge with ten unseen days met that fate up to 4 times in 10. That verdict now needs a year of unseen results, as praise does. In a shorter record the fall is still reported, as too short to judge. The Python client does the same.
+- **Fixed:** balances or returns pasted beside Unix timestamps, with no column names, were refused as having no dates. They are now read as dates, as they already were in a file.
+- **Fixed:** when tuning stopped near the end of a record, the chart's "Unseen" label was cut off at the edge.
+
 ### Faulty returns no longer earn good news
 
 - **Fixed:** a report that said "Something is wrong with these returns" still went on to say "Prop-firm challenge: 100% of replays pass", marked a "best balance" position size and gave the returns 100% on the luck check. Those parts, with costs, best days and market conditions, are now left out, and the report says why. The saved summary and the certificate do the same.

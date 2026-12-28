@@ -147,3 +147,9 @@ test('one result a year or a quarter is named as such, never turned into days', 
   const ends = Q.map(([y, q], i) => [new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10), +ret(i) / 100]), rep = verify({ dates: ends.map((r) => r[0]), returns: ends.map((r) => r[1]) });
   assert.equal(rep.ok, false); assert.match(rep.reasons.flatMap(plainProblem).join(' '), /quarterly or yearly, export the same record by month/);
 });
+
+test('balances beside a clock count of seconds are read as dated, though nothing has a name', () => {
+  for (const ms of [1, 1000]) { const raw = Array.from({ length: 8 }, (_, i) => `${(1609718400 + i * 86400) * ms},${(10000 + i * 7.5).toFixed(2)}`).join('\n'), p = parseReturnsCsv(tidyFile(raw).csv);
+    assert.equal(bare(raw), null, 'left to the reader of files'); assert.equal(p.dates.at(-1), '2021-01-11'); assert.equal(p.strategy.kind, 'equity'); }
+  assert.ok(bare('100001\t1\n100002\t2\n100003\t4\n100005\t3').error, 'other large numbers are not dates');
+});

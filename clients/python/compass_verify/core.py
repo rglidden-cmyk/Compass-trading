@@ -314,11 +314,11 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
         if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
         if trials >= 10 and dsr < 0.5: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
         if decay: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
-        if decay and len(out) == 1: out.append(f"A real edge can do this too. In our simulations{' of records with so few unseen months, up to about 1 in 4' if years < 0.5 else ', up to about 1 in 6'} fell this much by chance. Results it has never seen would settle it.")
+        if decay and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
         return out
     if years < 1:
         m = math.floor(years * 12)
-        return [("Less than a month" if not m else f"Only {m} month{'' if m == 1 else 's'}") + " of results after tuning stopped. It needs at least 12 months."]
+        return [("Less than a month" if not m else f"Only {m} month{'' if m == 1 else 's'}") + " of results after tuning stopped. It needs at least 12 months."] + ([f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. It could be a rule fitted to the past or a bad spell: this is too short to tell."] if decay else [])
     if benchmark and max(abs(ci[0]), abs(ci[1])) < 1e-9: return ["Its returns are the same as the benchmark’s, so there is no lead to judge."]
     if excess < 0: return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
     if key == "under": return ["After tuning stopped, it fell further than the benchmark and made less for the risk taken."]
@@ -504,7 +504,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
         strong = bool(dsr >= 0.95 and robust is not None and robust >= 0.7 and holdout_start)
 
     if critical: key = "data"
-    elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or decay: key = "overfit"
+    elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or (decay and years >= 1): key = "overfit"
     elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key = "verified"
     else: key = level
     reasons = why_text(key, critical, bs is not None, bool(holdout_start), trials, dsr, pbo_v, decay, is_sh, oos_sh, score["score"], years, ex_ann, ci, robust)

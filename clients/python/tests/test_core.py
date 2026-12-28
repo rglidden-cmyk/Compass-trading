@@ -142,8 +142,18 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
 
 
-def test_a_fade_alone_gives_the_rate_that_fits_the_record():
+def test_a_fade_alone_needs_a_year_of_unseen_results():
     from compass_verify.core import why_text
-    say = lambda years: why_text("overfit", [], False, True, 1, 0.7, None, True, 2.0, 0.1, 50, years, 0.01, {"lo": -0.1, "hi": 0.2}, None)[-1]
-    assert "so few unseen months, up to about 1 in 4 fell" in say(0.4)
-    assert "simulations, up to about 1 in 6 fell" in say(1.5)
+    say = lambda key, years: why_text(key, [], False, True, 1, 0.7, None, True, 2.0, 0.1, 50, years, 0.01, {"lo": -0.1, "hi": 0.2}, None)[-1]
+    assert "fell from 2.00 before tuning stopped to 0.10 after" in say("unproven", 0.4) and "too short to tell" in say("unproven", 0.4)
+    assert "simulations, up to about 1 in 6 fell" in say("overfit", 1.5)
+
+
+def test_a_few_bad_days_are_not_called_overfitting():
+    rng = np.random.default_rng(3); x = rng.normal(0, 1, 760); x = (x - x[:754].mean()) / x[:754].std()
+    r = 0.0012 + 0.01 * x; r[754:] = -0.004 + 0.001 * np.arange(6)
+    s = pd.Series(r, index=pd.bdate_range("2021-01-04", periods=760))
+    few = verify(s, holdout_start=str(s.index[754].date()))
+    assert few["verdict"]["key"] == "unproven" and "too short to tell" in few["reasons"][1]
+    r[300:] = -0.0002 + 0.01 * (x[300:] - x[300:].mean())
+    assert verify(pd.Series(r, index=s.index), holdout_start=str(s.index[300].date()))["verdict"]["key"] == "overfit"

@@ -24,7 +24,7 @@ export const VERDICTS = {
 };
 
 /** Falling away is weaker evidence than failing the luck check: said when it stands alone (measured in docs/VERIFY_METHOD.md). */
-const decayAlone = (years) => `A real edge can do this too. In our simulations${years < 0.5 ? ' of records with so few unseen months, up to about 1 in 4' : ', up to about 1 in 6'} fell this much by chance. Results it has never seen would settle it.`;
+const DECAY_ALONE = 'A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.';
 /** The sentence under "Likely overfit" names what was found. "Many tries" is only said of someone who had them. */
 const overfitBlurb = (trials, luck) => (!luck ? 'It did well at first, then the edge mostly faded. Rules fitted to the past often do this.' : trials < 10 ? 'This looks like a lucky pick, not a real edge.' : VERDICTS.overfit.blurb);
 
@@ -392,10 +392,10 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
     if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
     if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
-    if (decay && out.length === 1) out.push(decayAlone(years));
+    if (decay && out.length === 1) out.push(DECAY_ALONE);
     return out;
   }
-  if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`]; }
+  if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`, ...(decay ? [`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. It could be a rule fitted to the past or a bad spell: this is too short to tell.`] : [])]; }
   if (benchmark && Math.max(Math.abs(ci.lo), Math.abs(ci.hi)) < 1e-9) return ['Its returns are the same as the benchmark’s, so there is no lead to judge.'];
   if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
   if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
@@ -524,8 +524,10 @@ function judge(input, meta, read = null) {
   const pboValue = pboRes?.pbo ?? null, trials = cleanMeta.trials, dsr = rep.stats.dsr, declared = rep.meta.holdoutDeclared;
   const critical = flags.filter((f) => f.level === 'critical');
   const decay = isSharpe != null && isSharpe > 1 && oosSharpe < 0.3 * isSharpe;
+  // Over days or months a steady edge falls this far by chance up to 4 times in 10, so on its own it needs a year, as praise does.
+  const faded = decay && rep.meta.oosReturns / ppy >= 1;
   const key = critical.length ? 'data'
-    : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || decay ? 'overfit'
+    : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || faded ? 'overfit'
     : rep.evidence.key === 'under' ? 'under'
     : rep.evidence.key === 'robust' && dsr >= 0.95 && !(pboValue >= 0.3) && score.score >= 70 ? 'verified'
     : rep.evidence.key === 'robust' || rep.evidence.key === 'promising' ? 'promising' : 'unproven';

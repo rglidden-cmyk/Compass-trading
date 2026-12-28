@@ -425,6 +425,13 @@ with sync_playwright() as p:
     assert "(stand-in dates)" in t and "each number counts as one month" in t, t[:400]
     q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"
     assert q.inner_text("#pasteRead") == "Found 3 daily returns, read as percents. 2 Jan 2024 to 4 Jan 2024.", q.inner_text("#pasteRead")
+    # A clock's seconds are dates. Six bad days after tuning are a warning, not a verdict, and their label stays on the chart.
+    bal = [10000 * 1.0012 ** i * (1 + 0.012 * ((i * i * 7 + i * 3) % 23 - 11) / 11) for i in range(760)]; bal[-6:] = [bal[-7] * x for x in (0.99, 0.994, 0.981, 0.986, 0.97, 0.965)]
+    q.fill("#pasteText", "\n".join(f"{1609718400 + 86400 * (i // 5 * 7 + i % 5)},{x:.2f}" for i, x in enumerate(bal))); q.wait_for_function("() => /Found 759 daily returns, an account balance/.test(document.querySelector('#pasteRead').textContent)")
+    q.click("#pasteGo"); q.wait_for_function("() => /4 Jan 2021|5 Jan 2021/.test(document.querySelector('#result1 .verdict')?.textContent)"); q.evaluate("document.querySelector('#moreRules').open = true"); q.fill("#mHoldout", "2023-11-24"); q.press("#mHoldout", "Tab")
+    q.wait_for_function("() => /too short to tell/.test(document.querySelector('#result1 .reasons')?.textContent)"); assert q.inner_text("#result1 .vlabel") == "Unproven", q.inner_text("#result1 .vlabel")
+    assert q.evaluate("(() => { const t = document.querySelector('#result1 .g-lbl').getBoundingClientRect(); return t.width > 20 && t.right <= innerWidth && t.right <= document.querySelector('#result1 .growth').getBoundingClientRect().right + 1; })()"), "the chart's Unseen label is cut off"
+    q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab")
     # The form under the tool: names of 14px or more, fields in line with each other, and no choice cut short.
     for w in (320, 390, 1280):
         q.set_viewport_size({"width": w, "height": 844}); q.evaluate("document.querySelectorAll('#moreRules, #moreRules details').forEach((d) => { d.open = true; })"); q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); q.wait_for_selector("#bad-trials")

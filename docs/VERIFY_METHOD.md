@@ -49,7 +49,8 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
 5. **Verdict**, in this order:
    1. **Data problem:** any critical flag.
    2. **Likely overfit:** PBO > 50%, or Deflated Sharpe < 50% after 10+ tries, or Sharpe falling from above 1
-      before the holdout to under 30% of that after it.
+      before the holdout to under 30% of that after it, when the holdout is a year or longer. In a shorter one the
+      fall is reported as a warning beside "Unproven".
    3. **Underperforming:** the evidence report says it lagged the benchmark out of sample.
    4. **Verified:** the evidence report rates it robust, Deflated Sharpe ≥ 95%, PBO < 30% (if known) and score ≥ 70.
    5. **Promising:** the evidence report rates it promising or robust.
@@ -82,8 +83,11 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
   It catches the best of 40 without an edge 66%, 51%, 30% and 10% of the time (400 each). Where it is the only ground, the report says that a real edge can do this too.
   Shorter records, measured on 2026-12-27 (seeded, normal daily returns, last 30% unseen, true Sharpe 0.5 to 3, 4,000 each):
   20–24% over 6 months, 12–22% over 1 year, 8–19% over 1.5 and 5–18% over 2. It still catches the best of 40 picked before
-  tuning stopped 65–69% of the time (500 each), so the rule is unchanged. With under 6 unseen months, the report says
-  "up to about 1 in 4" instead of "1 in 6".
+  tuning stopped 65–69% of the time (500 each).
+  **Changed on 2026-12-28:** on its own, the rule now needs a year of unseen results. Drawing the two Sharpes directly
+  (seeded, 60,000 each, true Sharpe 0.5 to 2, 2 and 5 years of tuning), a steady edge fell this far in up to 40% of records
+  with about 10 unseen days, 27% with 3 months, 21% with 6, 17% with 9, 15% with 12 and 11% with 36. The cost: a lucky pick
+  with a short holdout and its tries understated is now "Unproven", with the fall reported, instead of "Likely overfit".
 - **Strategies without an edge that are praised:** of 300 each with fat-tailed returns, tested once, none was "Promising" or
   "Verified" over 1 or 3 years, and 2.7% were "Promising" over 7. The best of 50 on all the data, with the tries not
   given, was "Promising" 21% of the time over 7 years (100 records). Compass can't see tries it is not told about.

@@ -18,7 +18,7 @@ function split(line, delim) {
 const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[\sT,])/;
 const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, year = (y) => (y.length === 4 ? y : `${+y < 70 ? 20 : 19}${y}`);
 /** Seconds or milliseconds since 1970, between 2000 and 2040. */
-const unixDay = (c) => { const m = c.match(/^(\d{10}|\d{13})(\.\d+)?$/), t = m && +m[1] * (m[1].length === 10 ? 1000 : 1); return m && t > 946684800000 && t < 2208988800000 ? new Date(t).toISOString().slice(0, 10) : null; };
+export const unixDay = (c) => { const m = c.match(/^(\d{10}|\d{13})(\.\d+)?$/), t = m && +m[1] * (m[1].length === 10 ? 1000 : 1); return m && t > 946684800000 && t < 2208988800000 ? new Date(t).toISOString().slice(0, 10) : null; };
 const DATE_NAME = /date|time|month|period|datum|fecha|^day$/i, monthEnd = (y, m) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 /** A month without a day: 2015-01, 01/2015, Jan 2015, 2015 Jan, or Jan-15 (`short`, which could also be a day). */
 function monthCell(c) {

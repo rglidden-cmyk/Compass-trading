@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (04:25 hourly run): a few bad days are not called overfitting
+
+- **How:** pasted 14 kinds of numbers and gave the form odd answers, such as a tuning date six trading days before the end.
+- **Why was a strategy accused over six days?** Praise needed 12 unseen months; the "fell after tuning" accusation had no minimum. The report even admitted that it was wrong up to 1 time in 4.
+- **Measured** (docs/VERIFY_METHOD.md): wrong up to 40% of the time with ten unseen days, 15% or less from a year on.
+- **What it costs:** an earlier run kept the rule because it also catches lucky picks with understated tries. Under a year, those are now "Unproven" with a warning. They were never at risk of being praised.
+- **Comparable products:** from general knowledge, not looked up this hour: A/B testing tools hold back a verdict in both directions until a minimum sample is in.
+
 ## 2026-12-28 (03:25 hourly run): faulty returns no longer earn good news
 
 - **How:** opened every part of all four example reports and read them from top to bottom as text.
