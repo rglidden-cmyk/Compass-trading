@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReturnsCsv, evidenceReport, checkSeries, shortfall, columnKind, formatReport, periodicity, minBacktestYears, holdoutNeeded, ols } from '../validate.js';
+import { parseReturnsCsv, isTradeLog, evidenceReport, checkSeries, shortfall, columnKind, formatReport, periodicity, minBacktestYears, holdoutNeeded, ols } from '../validate.js';
 import { PERIODS, mean } from '../risk.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -241,7 +241,7 @@ test('haircut Sharpe: overwhelming evidence keeps (almost) the whole Sharpe inst
 });
 
 test('trade logs: detected, costs included, weekdays filled, returns compounded on the account', async () => {
-  const { isTradeLog, tradesToReturnsCsv, parseReturnsCsv } = await import('../validate.js');
+  const { tradesToReturnsCsv } = await import('../validate.js');
   const log = ['Open Time,Close Time,Symbol,Commission,Swap,Profit',
     '2024.03.14 09:00,2024.03.14 10:00,ES,-5,0,"1,005.00"', // Thu: +1000 net
     '2024.03.15 09:00,2024.03.15 11:00,ES,-5,-2,(493.00)', // Fri: −500 net (parentheses = negative)
@@ -658,4 +658,17 @@ test('working columns are neither judged nor counted as versions tried, and the 
   const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import helpers\nprint(json.dumps([",".join(helpers(c.split(","))) for c in json.loads(sys.argv[1])]))', JSON.stringify(cases.map((c) => c[0]))], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c[1])); // skipped where pandas is not installed
   else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
+});
+
+test('a running profit in money gives the same result as the daily profits it adds up', () => {
+  const d = weekdays(300), g = series(300, 5, 0.0006, 0.008).map((x) => Math.round(x * 1e7) / 100); let c = 0; const sum = g.map((x) => Math.round((c += x) * 100) / 100);
+  const want = parseReturnsCsv(csv(d, { pnl: g })), same = (p, w = want.strategy.r) => { assert.equal(p.strategy.r.length, w.length); p.strategy.r.forEach((x, i) => assert.ok(Math.abs(x - w[i]) < 2e-7)); };
+  for (const n of ['cumulative pnl', 'Cum. Profit', 'Cumulative P&L ($)', 'cum_net_profit_usd', 'Running P&L']) { const p = parseReturnsCsv(csv(d, { [n]: sum })); same(p); assert.match(p.fromTrades.costNote, /is a running total/); }
+  const [head, ...rows] = csv(d, { 'cumulative pnl': sum }).trim().split('\n'); same(parseReturnsCsv([head, ...rows.reverse()].join('\n')));
+  // A file that starts partway: the total it starts from is not one day's profit.
+  const late = parseReturnsCsv(csv(d, { 'cumulative pnl': sum.map((x) => x + 60000) })); assert.equal(late.trades.length, 299); assert.match(late.fromTrades.costNote, /already stood at 59,907\.75 on 2018-01-02/);
+  assert.throws(() => parseReturnsCsv('date,cumulative pnl\n2024-01-02,500\n2024-01-02,700'), /two days or more/);
+  // Beside daily profits, returns or a balance it is only a working column, and small figures or percents are not money.
+  same(parseReturnsCsv(csv(d, { pnl: g, 'cumulative pnl': sum })));
+  for (const cols of [{ 'cumulative pnl': sum, equity: sum.map((x) => x + 1e5) }, { returns: g.map((x) => x / 1e5), 'cumulative pnl': sum }, { 'cumulative pnl': sum.map((x) => x / 1e5) }, { 'cumulative pnl %': sum.map((x) => x / 1e3) }]) assert.equal(isTradeLog(csv(d, cols)), false, Object.keys(cols).join());
 });

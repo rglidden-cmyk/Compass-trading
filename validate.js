@@ -6,7 +6,7 @@
 import { riskReport, PERIODS, mean } from './risk.js';
 import { neweyWestT, blockBootstrap, psr, deflatedSharpe, classifyEvidence, realityCheck, spaTest, minTrackRecord } from './stats.js';
 import { normInv } from './stats.js';
-import { dailyReturns, everyDay } from './trades.js';
+import { dailyReturns, everyDay, inOrder } from './trades.js';
 
 export const MAX_ROWS = 20000;
 // \b does not end a word at an underscore, so "market_returns" needs its own branch. "market_neutral" stays a strategy.
@@ -235,20 +235,26 @@ function profitColumn(h) {
   const at = h.flatMap((x, i) => (PROFIT_RE.test(x) || DAILY_PROFIT_RE.test(x) ? [i] : []));
   return at.find((i) => /^(daily )?net\b/i.test(h[i])) ?? at.find((i) => !/\bgross\b/i.test(h[i])) ?? at[0] ?? -1;
 }
+/** The one column that is a running total of money made ("Cumulative P&L ($)"), when nothing better stands beside it: or -1. */
+function runningProfit(raw) {
+  const n = raw.map(plainName), at = n.flatMap((x, i) => (/^(cum(ulative)?\.?|running|accumulated) ((net|total|gross|realized) )?(pnl|p ?[&\/] ?l|profit)( (usd|eur|gbp|chf|jpy|aud|cad))?$/.test(x) ? [i] : []));
+  return at.length === 1 && !raw.some((x, i) => /%|\b(pct|percent)\b/i.test(x) || i !== at[0] && /\b(rets?|returns?|strategy|equity|balance|nav)\b/i.test(n[i])) && profitColumn(words(raw)) < 0 ? at[0] : -1;
+}
 export function isTradeLog(text) {
   const first = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim() && !l.trim().startsWith('#')) || '';
   const delim = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const h = splitCsv(first, delim).map((x) => x.replace(/^"|"$/g, ''));
-  const w = words(h), pi = profitColumn(w);
+  const w = words(h), run = runningProfit(h), pi = run < 0 ? profitColumn(w) : run;
   if (pi < 0) return false;
+  const money = () => { const made = String(text).split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(1).map((l) => splitCsv(l, delim)[pi] ?? '').filter((c) => /\d/.test(c)); return made.length > 0 && !made.some((c) => /%/.test(c)) && median(made.map((c) => Math.abs(readAmount(c).value)).filter(Number.isFinite)) > 5; };
+  if (run >= 0) return w.some((x) => CLOSE_RE.test(x) || DAY_RE.test(x)) && money();
   if (w.some((x) => CLOSE_RE.test(x))) return true;
   if (!w.some((x) => DAY_RE.test(x))) return false;
   if (PROFIT_RE.test(h[pi])) return true;
   // "Daily P&L" can also be a return. It is money when half the days are above 5, which no return is, in percent or not. Beside the
   // returns or the balance themselves it is not used: those also know the size of the account.
   if (w.some((x, i) => i !== pi && /\b(rets?|returns?|strategy|equity|balance|nav)\b/i.test(x))) return false;
-  const made = String(text).split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(1).map((l) => splitCsv(l, delim)[pi] ?? '').filter((c) => /\d/.test(c));
-  return made.length > 0 && !made.some((c) => /%/.test(c)) && median(made.map((c) => Math.abs(readAmount(c).value)).filter(Number.isFinite)) > 5;
+  return money();
 }
 
 /**
@@ -260,14 +266,14 @@ export function isTradeLog(text) {
 export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
   const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  const raw = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, '')), h = words(raw), pi = profitColumn(h);
+  const raw = splitCsv(lines[0], delim).map((x) => x.replace(/^"|"$/g, '')), h = words(raw), run = runningProfit(raw), pi = run < 0 ? profitColumn(h) : run;
   let ci = h.findIndex((x) => CLOSE_RE.test(x));
   if (ci < 0) ci = h.map((x, i) => [x, i]).filter(([x]) => DAY_RE.test(x)).map(([, i]) => i).at(-1) ?? -1; // last date/time column = close
   const costs = h.map((x, i) => (COST_RE.test(x) ? i : -1)).filter((i) => i >= 0);
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
   const num = (v) => readAmount(v).value, units = new Set(); let empty = 0;
-  const list = [], rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
+  let list = [], begun = ''; const rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
   const { included, signs } = readCosts(h, rows, pi, costs, num);
   for (const f of rows) {
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
@@ -283,16 +289,23 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
     const lost = included ? undefined : costs.find((i) => /\d/.test(f[i] ?? '') && !Number.isFinite(num(f[i])));
     if (lost !== undefined) throw new Error(`The cost "${String(f[lost]).slice(0, 30)}" on ${d} can't be read (write it like 2.50).`);
     const extra = included ? 0 : costs.reduce((a, i, k) => a + (num(f[i]) || 0) * signs[k], 0);
-    list.push({ d, pnl: pnl + extra });
+    list.push(run < 0 ? { d, pnl: pnl + extra } : { d, total: pnl, extra });
   }
   if (units.size > 1) throw new Error(`The profits are in more than one currency (${[...units].join(', ')}), so they can't be added up. Keep the trades of one.`);
   if (list.length < 2) throw new Error('Found fewer than two closed trades with a date and a profit.');
+  if (run >= 0) {
+    // Each row's profit is how far the total moved. A file that starts partway has a first total far beyond any row's move: that row is only the start.
+    const l = inOrder(list), step = l.map((t, i) => t.total - (i ? l[i - 1].total : 0)), usual = median(step.slice(1).map(Math.abs)), partway = Math.abs(step[0]) > 20 * usual;
+    if (l[0].d === l.at(-1).d) throw new Error(`"${raw[pi]}" is a running total, so it takes two days or more to see what was made.`);
+    list = l.map((t, i) => ({ d: t.d, pnl: step[i] + t.extra })).slice(partway ? 1 : 0);
+    begun = `“${raw[pi]}” is a running total, so each row's profit was worked out from it.${partway ? ` It already stood at ${l[0].total.toLocaleString('en-US')} on ${l[0].d}, so the first profit counted is the next one.` : ''}`;
+  }
   const { days, r, wiped } = dailyReturns(list, accountSize);
   if (wiped) throw new Error(`The account would be wiped out on ${wiped} with a starting balance of ${accountSize}. Set the account size.`);
   const named = costs.map((i) => `“${raw[i]}”`).join(' and '), costNote = !costs.length ? (/\bgross\b/i.test(h[pi]) ? `“${raw[pi]}” is before costs and the file lists none, so the real result is lower.` : '') : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
   const emptyNote = empty ? `${empty} ${empty === 1 ? 'row has' : 'rows have'} no profit (an open or cancelled trade, for example) and ${empty === 1 ? 'was' : 'were'} left out.` : '';
   const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
-  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: raw[pi], closeColumn: raw[ci], costColumns: costs.map((i) => raw[i]), costNote: [costNote, emptyNote].filter(Boolean).join(' ') };
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: raw[pi], closeColumn: raw[ci], costColumns: costs.map((i) => raw[i]), costNote: [begun, costNote, emptyNote].filter(Boolean).join(' ') };
 }
 
 /**

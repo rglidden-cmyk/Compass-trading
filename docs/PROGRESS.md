@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (running profit in money)
+
+- `runningProfit()` in `validate.js` finds the column; `tradesToReturnsCsv()` takes the differences. The Python client reads no money columns, so it is unchanged.
+
 ## 2026-12-28 (running totals by name)
 
 - `isRunning()` in `validate.js` and `_is_running()` in the Python client accept a strategy's name beside "cumulative return", "pct", and running profits in percent.

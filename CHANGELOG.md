@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### A running profit in money can be checked
+
+- **Fixed:** a file with only "Cumulative P&L ($)" was read as returns of thousands of percent and called a data problem. Each day's profit is now worked out from the
+  total, and the account size is asked for, as it is for daily profits. A file that starts partway through a total says so.
+
 ### Running totals with a strategy's name are recognised
 
 - **Fixed:** "alpha cumulative return %", "Cumulative return pct" and "cum pnl %" were read as if each running total were one day's return, so an ordinary strategy could
