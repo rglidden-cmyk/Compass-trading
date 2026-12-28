@@ -510,10 +510,16 @@ with sync_playwright() as p:
     # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
     q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
     q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")
-    t = q.inner_text("#result2 tr[data-id=bad]"); assert "Not checked" in t and "Open to see why" in t and "—" in t and "0" not in t, t
+    t = q.inner_text("#result2 tr[data-id=bad]"); assert "Not checked" in t and "This does not read as returns yet" in t and "Open to see why" not in t and "—" in t and "0" not in t, t
     assert q.evaluate("(() => { const r = document.querySelector('#result2 tr[data-id=good]'), v = r.querySelector('.c-v').textContent; return !r.querySelector('.c-v').offsetParent && r.lastElementChild.parentElement.innerText.includes(v); })()"), q.inner_text("#result2 tr[data-id=good]")
     with q.expect_download() as d: q.click("#result2 [data-bact=csv]")
-    row = next(x for x in open(d.value.path(), encoding="utf-8-sig").read().splitlines() if x.startswith('"bad"')); assert ",Not checked,," in row, row
+    row = next(x for x in open(d.value.path(), encoding="utf-8-sig").read().splitlines() if x.startswith('"bad"')); assert ",Not checked,," in row and "a date and a return on each line" in row, row
+    # Printed, a ranking is the table alone, whole, with its rules and every reason; the page around it stays off the paper.
+    q.evaluate("window.dispatchEvent(new Event('beforeprint'))"); q.emulate_media(media="print"); assert q.title().startswith("Compass ranking"), q.title()
+    pr = q.evaluate("""() => ({ h1: !!document.querySelector('h1').offsetParent, form: !!document.querySelector('#thresholds').offsetParent, tools: !!document.querySelector('#result2 .tbl-tools').offsetParent, rows: [...document.querySelectorAll('#result2 tbody tr')].filter((r) => r.offsetParent).length,
+      cut: (() => { const w = document.querySelector('#result2 .tablewrap'); return w.scrollHeight > w.clientHeight + 1; })(), more: [...document.querySelectorAll('#result2 .r-n')].some((x) => x.offsetParent), head: getComputedStyle(document.querySelector('#result2'), '::before').content })""")
+    assert not (pr["h1"] or pr["form"] or pr["tools"] or pr["cut"] or pr["more"]) and pr["rows"] == 2 and "at least 2 years, skill score 60" in pr["head"], pr
+    q.emulate_media(media="screen"); q.evaluate("window.dispatchEvent(new Event('afterprint'))"); assert q.is_visible("h1") and not q.title().startswith("Compass ranking")
     q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"} for n in ("one", "two")])
     q.wait_for_function("() => document.querySelector('#bSum')?.textContent === 'None of these files could be checked.'")
     # Following a strategy: results from before the record began don't count, and the card says why, not a passing message.

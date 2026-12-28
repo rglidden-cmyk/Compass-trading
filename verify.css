@@ -2037,7 +2037,7 @@ html:has(.ev-toc) { scroll-padding-top: calc(var(--nav-h) + 84px); }
 .one .batch-head h3 { scroll-margin-top: 24px; }
 table.batch.no-trades .c-tl { display: none; }
 /* The shortlist: name, verdict, score, your rules and return. A phone drops the return, and says the verdict beside the rules. */
-table.batch.lite .c-x, table.batch .v-in { display: none; }
+table.batch.lite .c-x, table.batch .v-in, table.batch .r-all { display: none; }
 .btn[data-bact="cols"][aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
 @media (max-width: 760px) { table.batch.lite .c-r { display: none; } }
 @media (max-width: 600px) {
@@ -3266,6 +3266,24 @@ html:not(.calm) .ex:hover svg { animation: ex-draw 900ms var(--ease-out); }
 }
 @media (max-width: 22em) { .ex svg { height: 80px; } }
 @media print { body.one.print-report #main > section:not(#check), body.one.print-report #check > :not(#result1) { display: none !important; } .one #result1:not(:empty) { left: 0; translate: none; width: auto; } }
+/* A ranking on paper: the table alone, whole, with every reason written out. */
+@media print {
+  .tablewrap.tall { max-height: none; }
+  body.one.print-rank #main *:not(:has(#result2), #result2, #result2 *) { display: none !important; }
+  body.one.print-rank #main { padding-block: 0; }
+  body.one.print-rank #main :has(#result2) { max-width: none; margin: 0; padding: 0; border: 0; }
+  body.one.print-rank #result2 { left: 0; translate: none; width: auto; margin: 0; font-size: 13px; line-height: 1.45; }
+  body.one.print-rank #result2::before { content: attr(data-printed); display: block; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 500 11px/1.5 var(--sans); white-space: pre-line; }
+  body.one.print-rank #result2 :is(.tbl-tools, .rd-gloss, .b-hint, .r-n, .batch-head .btn) { display: none !important; }
+  .print-rank #result2 .tablewrap { break-inside: auto; overflow: visible; }
+  .print-rank #result2 table { break-inside: auto; }
+  .print-rank #result2 tr { break-inside: avoid; }
+  .print-rank #result2 table.batch .r-all { display: inline; }
+  .print-rank #result2 .batch :is(td, th) { white-space: normal; height: auto; padding: 5px 8px; font-size: 11.5px; line-height: 1.35; }
+  .print-rank #result2 .batch th { vertical-align: bottom; }
+  .print-rank #result2 .batch :is(td, th):first-child { min-width: 104px; }
+  .print-rank #batchDetail:not(:empty) { break-before: page; }
+}
 /* The report on paper: the answer and the chart on the first sheet, the tables side by side after it. */
 @media print {
   :root { color-scheme: light; } /* or the sheet's own margins print black */

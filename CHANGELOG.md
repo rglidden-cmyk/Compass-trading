@@ -2,6 +2,14 @@
 
 Notable changes, newest first.
 
+## 2026-12-28
+
+### A ranking you can print
+
+- **Fixed:** printing a ranking of many strategies printed the whole website, with the table on the last page and cut off after about a dozen rows. It now prints the table alone, whole, with the rules used and every reason a strategy failed.
+- **Improved:** a file that could not be checked says why in its own row ("Only 40 daily returns; need at least 60") instead of "Open to see why". The exported CSV says it too.
+- **Polish:** very large returns in the ranking have thousands separators.
+
 ## 2026-12-27
 
 ### A report printed from a phone looks like one printed from a computer

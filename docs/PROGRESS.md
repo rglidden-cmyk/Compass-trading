@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (00:25 hourly run): a ranking you can print
+
+- **How:** ranked six SIMULATED files (good, weak, losing, too short, not results) and the 30 samples at phone and desktop size, and printed both.
+- **Why was the printed table cut off?** On screen it scrolls inside a box 520 px tall, and paper kept the box. Only a single report had print rules of its own.
+- **Fix:** the ranking has them too. With a report and a ranking both open, the newer one is printed.
+- **Seen, left alone:** "Unproven" can sit beside "pass", because the rules are the person's own and none of them asks for a verdict.
+- **Comparable products:** from general knowledge, not looked up this hour: applicant-tracking tools print a shortlist with the criteria at the top, so whoever gets the sheet knows what was asked.
+
 ## 2026-12-27 (23:25 hourly run): printing from a phone
 
 - **How:** made a SIMULATED monthly file with a benchmark, opened every part at phone size, then saved the summary, the copied text and the PDF.

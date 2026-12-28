@@ -532,17 +532,30 @@ function whatMoved(was, now, wasMeta, meta) {
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;
 // Print only the report, on white paper. A saved PDF is named after the strategy, and says when and where it was made.
 let titleWas = null;
+const printedAt = (what) => `Compass ${what}. Printed ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} from ${location.host}`;
+/** A ranking on paper: the table alone, with the rules it was judged by, since the form that holds them is not printed. */
+function rankForPrint() {
+  if (titleWas !== null) return;
+  titleWas = document.title;
+  document.title = `Compass ranking - ${lastBatch.rows.length} strategies`;
+  const t = batchJob.set.thresholds, share = (x) => `${Math.round(x * 100)}%`;
+  $('#result2').dataset.printed = `${printedAt('ranking')}${batchJob.sample ? '. SIMULATED sample strategies' : ''}\nRules: at least ${t.minYears} years, skill score ${t.minScore} and luck check ${share(t.minDsr)}; at most ${share(t.maxDrawdown)} drawdown and ${share(t.maxPbo)} overfitting. Versions tried: ${batchJob.set.trials} each.`;
+  document.body.classList.add('print-rank');
+}
 function setForPrint(rep) {
   if (titleWas !== null) return;
   titleWas = document.title;
   document.title = `Compass check - ${(rep.meta.name || 'strategy').replace(/[\\/:*?"<>|]+/g, ' ').trim()}`;
-  $('#result1').dataset.printed = `Compass strategy check. Printed ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} from ${location.host}`;
+  $('#result1').dataset.printed = printedAt('strategy check');
   document.body.classList.add('print-report');
   growthPaper?.(true);
 }
-addEventListener('afterprint', () => { if (titleWas === null) return; document.title = titleWas; titleWas = null; document.body.classList.remove('print-report'); growthPaper?.(false); });
-// The browser's own Print does the same once a report is open.
-if (ONE) addEventListener('beforeprint', () => { if (last?.report?.ok && $('#result1 .verdict')) setForPrint(last.report); });
+addEventListener('afterprint', () => { if (titleWas === null) return; document.title = titleWas; titleWas = null; document.body.classList.remove('print-report', 'print-rank'); growthPaper?.(false); });
+// The browser's own Print does the same once a report or a ranking is open. With both, the newer one is printed.
+if (ONE) addEventListener('beforeprint', () => {
+  if (lastBatch && $('#result2 table')?.offsetParent && !(last?.at > lastBatch.at)) return rankForPrint();
+  if (last?.report?.ok && $('#result1 .verdict')) setForPrint(last.report);
+});
 
 // Too few returns is not a fault in the file: say how it was read, how far there is to go, and the ways to get there.
 function shortHtml({ have, need, freq }, csv, dates) {
@@ -635,7 +648,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     const { dates = null, returns = null, bench = null } = series || {};
     // Asked about a trade log whose file gives no balance, and still asked when the size chosen could not have survived its losses.
     const sizes = ONE && source !== 'sample' && !input.account && !!(rep.fromTrades || (!rep.ok && meta.accountSize && last?.input === input && last.sizes));
-    last = { input, meta, source, report: rep, returns, end, sizes };
+    last = { input, meta, source, report: rep, returns, end, sizes, at: performance.now() };
     if (!stay) triesSaid = false;
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
@@ -729,6 +742,11 @@ function batchRows(res) {
   if (sortKey) rows.sort(sortKey);
   return rows;
 }
+/** Why a file could not be checked, short enough for its row. The whole of it is in the report the row opens. */
+function whyNot(r) {
+  const [text] = plainProblem(r.report.reasons[0] || 'Open to see why'), [lead] = text.split(/: |(?<=\.) /);
+  return (lead.length > 14 ? lead : text).replace(/\.$/, '');
+}
 function batchTbody(res) {
   return batchRows(res).map((r) => {
     const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades, v = verdictOf(r);
@@ -737,14 +755,14 @@ function batchTbody(res) {
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
     return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
       <td class="c-v"><span class="pill ${v.tone}">${esc(v.label)}</span></td><td class="n">${unscored(r) ? '—' : rep.score.score}</td>
-      <td>${said}${unchecked(r) ? '<span class="muted">Open to see why</span>' : r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
-      <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
+      <td>${said}${unchecked(r) ? `<span class="muted">${esc(whyNot(r))}</span>` : r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? `<span class="r-n"> +${r.screen.failed.length - 1} more</span><span class="r-all">, ${esc(r.screen.failed.slice(1).join(', '))}</span>` : ''}</span>`}</td>
+      <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${Math.round(s.totalReturn * 100).toLocaleString('en-US').replace('-', '−')}%`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
       <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
   }).join('');
 }
 function batchHtml(res) {
-  return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
+  return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted b-hint">Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.</span></p>
   ${ONE ? `<p id="bWhy" class="muted small-note">${whyFailed(res)}</p>` : ''}
   <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" />${ONE ? '' : `<span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span>`}<span style="margin-left:auto"></span>${ONE ? '<button type="button" class="btn sm" data-bact="cols" aria-pressed="false">All columns</button>' : ''}<button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}${ONE ? ' lite' : ''}"><thead><tr><th data-sort="id">Strategy</th><th class="c-v" data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n c-r" data-sort="total">Total return</th><th class="n c-x" data-sort="sharpe">Sharpe</th><th class="n c-x" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n c-x" data-sort="sortino">Sortino</th><th class="n c-x" data-sort="dd">Max DD</th><th class="n c-x" data-sort="pf">Profit factor</th><th class="n c-x" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-x c-tl" data-sort="acct">Account</th><th class="n c-x c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
@@ -830,7 +848,7 @@ async function screenMany(items, sample = false) {
   try {
     const res = await verifyItems(items, set);
     if (mine !== batchSeq) return false;
-    lastBatch = res; sortKey = null;
+    lastBatch = { ...res, at: performance.now() }; sortKey = null;
     out.innerHTML = batchHtml(lastBatch);
     out.dataset.ms = String(Math.round(performance.now() - t0));
     say(summaryText(res));
@@ -1317,7 +1335,7 @@ async function init() {
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
       const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unscored(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(r.screen.failed.join('; ')), r.report.id || ''].join(','); });
+      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unscored(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(unchecked(r) ? r.report.reasons.flatMap(plainProblem).join(' ') : r.screen.failed.join('; ')), r.report.id || ''].join(','); });
       download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
     }
     const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
