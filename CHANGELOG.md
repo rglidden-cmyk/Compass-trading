@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **The pages behind the front page now match it.** Privacy, Terms, the QuantConnect page, the certificate page and the
+  "off the chart" page had the old look. They now share the front page's buttons, and the three reading pages its width
+  and heading size too, so the logo no longer jumps when you open one.
+- **Less scrolling to the point.** The empty gap above those headings is gone, the boxes are plain text, and on a wide
+  screen each heading sits beside its text. On a phone the QuantConnect page's two buttons fit side by side.
+- **Only real steps are numbered.** Privacy and Terms counted their sections as if they were steps. Terms also said
+  everything twice, so the repeated summary is gone. Privacy says "signed certificate", the name on the button itself.
+
 - **The report can be read in Windows High Contrast.** That setting removed the score inside its ring, the bars for each
   year, the score and the prop-firm replays, the whole "worst fall" drawing and the compass in the logo. All are back.
 - **Larger text no longer pushes figures off a phone.** With the browser's text set to 20px or 24px, the Benchmark column

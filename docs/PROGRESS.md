@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (09:09 nightly run): the pages behind the front page
+
+- **How:** audited the front page at 1440, 1024, 768 and 390px (no errors, sideways scrolling or layout shift), then photographed the five pages it leads to, wide and on a phone.
+- **Why did they look like another site?** The front page was redrawn; these kept the old buttons, a narrow column and room for a header that no longer floats. Earlier checks compared colours only. A new test compares buttons, logo position and the gap above the heading.
+- **Left alone:** the certificate page keeps its narrower width, which suits a certificate. The older research pages keep their own look.
+- **Comparable products:** from general knowledge, not looked up tonight: polished start-up sites give legal pages the same header, type and buttons as the front page.
+
 ## 2026-12-28 (08:25 hourly run): readable with larger text and in high contrast
 
 - **How:** opened the page and a whole SIMULATED report on a phone held sideways, a 320px phone, with the browser's text at 20, 24 and 32px, and in forced colours.

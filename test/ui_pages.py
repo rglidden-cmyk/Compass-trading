@@ -1663,7 +1663,7 @@ with sync_playwright() as p:
     assert pr["foot"] in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)") and pr["body"] == "rgb(255, 255, 255)", f"landing prints on a dark ground: {pr}"
     pc.close()
     # Printed policy, report-empty and backtest-empty pages must not carry white-on-white labels.
-    for u, sel in [("/privacy.html", ".glance b"), ("/terms.html", ".glance b"), ("/report.html", ".cert-empty h1"), ("/report.html", ".ce-steps b")]:
+    for u, sel in [("/privacy.html", ".glance b"), ("/terms.html", ".doc h2"), ("/report.html", ".cert-empty h1"), ("/report.html", ".ce-steps b")]:
         qc = b.new_context(viewport={"width": 794, "height": 1123}); qp = qc.new_page()
         qp.goto(BASE + u, wait_until="load"); qp.wait_for_timeout(800); qp.emulate_media(media="print"); qp.wait_for_timeout(300)
         col = qp.evaluate("(s) => getComputedStyle(document.querySelector(s)).color", sel)
@@ -1843,6 +1843,25 @@ with sync_playwright() as p:
     vp.goto(BASE + "/backtest.html?v=tranched", wait_until="networkidle"); wait(vp, "window.__pageReady === true && document.querySelector('#fixed').childElementCount > 0")
     ys = sorted(vp.evaluate("[...window.__ry]")); assert ys[-1] - ys[0] <= 1, f"the Run button moved while the page loaded: {ys}"
     vc.close()
+    # The pages behind the front page look like it: the same buttons, the logo in the same place, no empty gap above the
+    # heading, numbers only on real steps, and on a phone the two buttons of the QuantConnect page side by side.
+    for w, h in ((1440, 900), (390, 844)):
+        kc = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce"); kp = kc.new_page(); kp.on("pageerror", lambda e: errors.append(str(e)))
+        kp.goto(BASE + "/", wait_until="networkidle"); left = kp.evaluate("document.querySelector('.brand').getBoundingClientRect().left")
+        for u in ("/privacy.html", "/terms.html", "/quantconnect.html", "/report.html", "/no-such-page"):
+            kp.goto(BASE + u, wait_until="networkidle")
+            k = kp.evaluate("""() => { const at = (s) => document.querySelector(s)?.getBoundingClientRect(), css = (e, p) => getComputedStyle(e)[p]; return {
+              left: at('.brand')?.left, gap: at('.doc h1') && at('.doc h1').top - at('.top').bottom, wide: document.documentElement.scrollWidth - innerWidth,
+              btn: [...document.querySelectorAll('main .btn, main .mx-btn')].map((e) => [css(e, 'textTransform'), css(e, 'borderTopLeftRadius'), css(e, 'fontFamily').split(',')[0], e.offsetHeight >= 48]),
+              tops: [...document.querySelectorAll('.qc-go .btn')].map((e) => Math.round(e.getBoundingClientRect().top)),
+              nums: [...document.querySelectorAll('.doc h2')].filter((e) => getComputedStyle(e, '::before').content !== 'none').length }; }""")
+            assert k["wide"] <= 0, f"{u} scrolls sideways at {w}px"
+            assert all(x[0] == "none" and x[1] == "10px" and "Mono" not in x[2] and x[3] for x in k["btn"]), f"{u} has the old buttons at {w}px: {k['btn']}"
+            if k["gap"] is not None:
+                assert abs(k["left"] - left) <= 1 and k["gap"] <= 60, f"{u} at {w}px: the logo jumps or a gap opens above the heading: {k}, home {left}"
+                assert k["nums"] == (3 if "quant" in u else 0), f"{u}: only steps are numbered: {k['nums']}"
+            assert len(set(k["tops"])) <= 1, f"the two buttons should sit side by side at {w}px: {k['tops']}"
+        kc.close()
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()
