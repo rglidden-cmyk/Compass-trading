@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (20:25 hourly run): percents beside plain zeros
+
+- A strategy flat on 80% of days, written "0", with the other days as "1.2%", showed a worst fall of 122.5%. Why: a column
+  counted as percent only when most cells had the sign, and a bare 0 counted against it. Zeros no longer vote.
+- With them gone, any other mix is a real one, and it can't be read safely ("0.8" may be 0.8% or 80%). It is refused with an
+  example of each. Before, a mix with mostly signs was read silently and wrongly.
+- Comparable products, from general knowledge, not looked up this hour: spreadsheets store 0 and 0% as the same number,
+  and importers such as pandas leave a mixed column as text rather than guess.
+- Shipped in the same pull request as the 19:25 run, which was not merged yet.
+
 ## 2026-12-28 (19:25 hourly run): the report on a broken file
 
 - Read the whole report for a file with one year missing. It said 260 rows were absent without saying where, put the mild

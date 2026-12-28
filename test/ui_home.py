@@ -470,6 +470,10 @@ with sync_playwright() as p:
     for odd, said in (("2021-02-30,0.01", "“2021-02-30” where its date should be"), ("2021-01-06,oops", "“return” says “oops”, which is not a number")):
         bent = days60[:]; bent[5] = odd; g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(bent)).encode()})
         wait(g, f"document.querySelector('#result1').textContent.includes({said!r})", 15000); assert "Invalid Date" not in g.inner_text("#result1")
+    # Percents beside plain decimals cannot be read safely: both cells are named, and what to write instead.
+    mixed = [f"{x.split(',')[0]},{float(x.split(',')[1]) * 100:.2f}%" if i % 3 else x for i, x in enumerate(days60)]
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(mixed)).encode()})
+    wait(g, "/Some cells of “return” have a percent sign/.test(document.querySelector('#result1').textContent)", 15000); assert "1.5% in every row" in g.inner_text("#result1")
     # A file with weeks missing: what broke it first, then where the hole is, then only the step that mends it.
     holed = [f"2021-{1 + i // 28:02d}-{1 + i % 28:02d},{(i * 7 % 11 - 4.9) / 1000:.4f}" for i in range(336) if not 100 < i < 220]
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(holed)).encode()})

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseReturnsCsv, isTradeLog, evidenceReport, checkSeries, shortfall, columnKind, formatReport, periodicity, minBacktestYears, holdoutNeeded, ols } from '../validate.js';
 import { PERIODS, mean } from '../risk.js';
+import { tidy } from '../ui/tidy.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
 function gauss(rand) { const u = rand() || 1e-9, v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
@@ -749,6 +750,16 @@ test('a percent sign in the cells means the same as one in the heading', () => {
   same(make('date,return,benchmark', [(i) => `${at(1.7)(i)}%`, (i) => `${at(2.3)(i)}%`]), make('date,return %,benchmark %', [at(1.7), at(2.3)]));
   // Each column is judged by its own cells: a benchmark in decimals beside it stays in decimals.
   same(make('date,return,benchmark', [(i) => `${at(1.7)(i)}%`, (i) => at(2.3)(i) / 100]), make('date,return %,benchmark', [at(1.7), (i) => at(2.3)(i) / 100]));
+});
+
+test('a flat day written 0 beside percents is still a percent, and a real mix is refused', () => {
+  const day = weekdays(140), file = (f, name = 'return') => [`date,${name}`, ...day.map((d, i) => `${d},${f(i)}`)].join('\n'), p = (i) => (Math.sin(i * 1.7) * 1.1 + 0.05).toFixed(2);
+  const both = (text) => [text, tidy(text).csv].map((c) => parseReturnsCsv(c).strategy.r);
+  for (const zero of ['0', '0.00', '0%']) for (const r of both(file((i) => (i % 5 ? zero : `${p(i)}%`)))) assert.deepEqual(r, day.map((_, i) => (i % 5 ? 0 : p(i) / 100)), zero);
+  for (const text of [file((i) => (i % 3 ? (p(i) / 100).toFixed(4) : `${p(i)}%`)), file((i) => (i % 3 ? `${p(i)}%` : (p(i) / 100).toFixed(4)))]) for (const c of [text, tidy(text).csv]) {
+    assert.throws(() => parseReturnsCsv(c), new RegExp(`Some cells of "return" have a percent sign and some don't: "[^"]+" on ${day[0]}, "[^"]+" on ${day[1]}\\.`));
+  }
+  assert.ok(both(file((i) => (i % 3 ? p(i) : `${p(i)}%`), 'return %')).every((r) => r.every((x) => Math.abs(x) < 0.02)), 'a heading that says percent settles it');
 });
 
 test('a cell that cannot be used is named, with what it says', () => {

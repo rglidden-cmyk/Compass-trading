@@ -436,6 +436,12 @@ export function priceFile(names, cells) {
   return rest.some((c) => !price(c) && signal(c)) ? { error: SIGNALS } : { use: [at, ...bench].map((c) => c.j), studies: rest.some(study) };
 }
 
+/** Which rows of a column carry a percent sign and which have a figure without one. Zeros are in neither: 0 and 0% are the same. A loss can stand in brackets: (1.2%). */
+export function percentSigns(cells) {
+  const signed = [], bare = [];
+  cells.forEach((c, i) => { if (/[1-9]/.test(c)) (/%\s*\)?$/.test(c) ? signed : bare).push(i); });
+  return { signed, bare };
+}
 export function parseReturnsCsv(text, opt = {}) {
   if (isTradeLog(text)) {
     const t = tradesToReturnsCsv(text, opt);
@@ -466,7 +472,8 @@ export function parseReturnsCsv(text, opt = {}) {
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
     .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
   // "1.5%" in the cells says percent as clearly as "%" in the heading does; the sign used to be dropped, and 1.5 read as 150%.
-  for (const c of cols) if (!/%|pct|percent/i.test(c.name) && rows.filter((r) => cell(r, c.j).endsWith('%')).length > c.filled / 2) c.name += ' (%)';
+  // A flat day is often written 0 beside them, which says nothing about the unit: 0 and 0% are the same.
+  for (const c of cols) if (!/%|pct|percent/i.test(c.name)) { const { signed, bare } = percentSigns(rows.map((r) => cell(r, c.j))); if (signed.length && !bare.length) c.name += ' (%)'; else if (signed.length) c.mixed = [signed[0], bare[0]].sort((a, b) => a - b); }
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {
     // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:
@@ -480,6 +487,7 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const aside = helperColumns(numeric.map((c) => c.name)), ignored = bars ? header.slice(1).filter((n, j) => n && !bars.use.includes(j)) : numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
+  for (const c of numeric) if (c.mixed) throw new Error(`Some cells of "${c.name}" have a percent sign and some don't: ${c.mixed.map((i) => `"${cell(rows[i], c.j).slice(0, 20)}" on ${dates[i]}`).join(', ')}.`);
   for (const c of numeric) Object.assign(c, figuresOf(c.name, c.raw));
   const kindOf = (c) => (c.running ? 'equity' : c.factors || c.unit ? 'returns' : columnKind(c.name, c.raw));
   const not = notResults(numeric.map((c) => ({ name: c.name, raw: c.raw, kind: c.running ? 'running' : kindOf(c) }))); ignored.push(...numeric.filter((_, i) => not.has(i)).map((c) => c.name));

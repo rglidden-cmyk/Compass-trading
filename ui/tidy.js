@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, TIME_COLUMN, columnKind, columnRole, daySeconds, excelDays, figuresOf, helperColumns, isLog, isOrderList, isTradeLog, marketColumn, monthEnd, notResults, priceFile, readAmount, repeats, sameBets, unixTime } from '../validate.js';
+import { ORDERS, TIME_COLUMN, columnKind, columnRole, daySeconds, excelDays, figuresOf, helperColumns, isLog, isOrderList, isTradeLog, marketColumn, monthEnd, notResults, percentSigns, priceFile, readAmount, repeats, sameBets, unixTime } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -64,11 +64,11 @@ export const BLANK = /^(|[-–—]{1,3}|\.|n\/?a|<na>|nan|null|none|#(n\/a|div\/
 function numberReader(cells) {
   const bare = cells.map((c) => c.replace(/[$€£%\s\u00a0\u202f]/g, '').replace(/[−–]/g, '-').replace(/^\((.*)\)$/, '-$1'));
   const filled = cells.filter((c) => !BLANK.test(c.trim())).length; // a strategy that starts late leaves its first cells blank
-  const pct = cells.filter((c) => /%$/.test(c)).length > filled / 2;
+  const { signed, bare: unsigned } = percentSigns(cells.map((c, i) => (BLANK.test(c.trim()) ? '' : c.trim()))), pct = signed.length > 0 && !unsigned.length;
   // A comma is a decimal comma when some cell can't be read with it as a thousands mark (0,5 or 1.234,5).
   const decimal = bare.some((c) => /^-?[\d.]*,\d+$/.test(c) && !/^-?[1-9]\d{0,2}(,\d{3})+$/.test(c)) || (pct && bare.some((c) => c.includes(',')) && !bare.some((c) => c.includes('.')));
   const plain = bare.map((c) => (decimal ? c.replace(/\./g, '').replace(',', '.') : c.replace(/,(?=\d{3}(\D|$))/g, '')));
-  return { plain, pct, decimal, isNumber: filled > 0 && plain.filter((c) => c !== '' && Number.isFinite(Number(c))).length >= filled / 2 };
+  return { plain, pct, mixed: signed.length > 0 && !pct, decimal, isNumber: filled > 0 && plain.filter((c) => c !== '' && Number.isFinite(Number(c))).length >= filled / 2 };
 }
 
 /** The text as rows of cells. */
@@ -372,7 +372,7 @@ function clean(head, rows, percent, notes) {
     if (c.decimal) notes.push(`“${head[j]}” uses decimal commas.`);
     if (c.pct && !named) notes.push(`“${head[j]}” was read as percents.`);
     if ((c.pct || percent) && !named) head[j] += ' %';
-    body.forEach((r, i) => { r[j] = BLANK.test(c.plain[i]) ? '' : c.plain[i]; });
+    body.forEach((r, i) => { r[j] = BLANK.test(c.plain[i]) ? '' : c.plain[i] + (c.mixed && !named && /%[\s)]*$/.test(r[j]) ? '%' : ''); }); // a mix keeps its signs, so that the checker can say so
   }
   // Read oldest first, which is the order a running total was built in.
   const day = (r) => (/^\d{4}-\d\d-\d\d( |$)/.test(r[0]) ? r[0] : ''), falling = body.length > 1 && day(body[0]) > day(body.at(-1));

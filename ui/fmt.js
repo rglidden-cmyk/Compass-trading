@@ -27,6 +27,8 @@ export function plainProblem(text) {
   if (m) return [`On ${longDay(m[1])}, “${m[2]}” says “${m[3]}”, which is not a number.`, 'Write that day’s own figure there. Put 0 only if nothing changed.'];
   m = String(text).match(/^"(.*)" is (.+) on (\d{4}-\d\d-\d\d)\. (A return can't be worked out from a balance of zero or less\.)$/);
   if (m) return [`“${m[1]}” is ${m[2]} on ${longDay(m[3])}. ${m[4]}`, 'If it is a running profit, add the account’s starting balance to every row. Or export daily returns instead.'];
+  m = String(text).match(/^(Some cells of ".*" have a percent sign and some don't: .*)$/);
+  if (m) return [plainDays(m[1]).replace(/"([^"]*)"/g, '“$1”'), 'Write them all the same way: 1.5% in every row, or 0.015 in every row.'];
   return [plainDays(text)];
 }
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
