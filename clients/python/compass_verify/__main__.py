@@ -236,6 +236,31 @@ def _numbers(col):
     return num
 
 
+def _days(ix):
+    """The first column as days, when pandas left it as text. A cell that is no date is named, as the page does."""
+    if isinstance(ix, pd.DatetimeIndex) and not ix.hasnans: return ix
+    cells = ["" if pd.isna(c) else str(c).strip() for c in ix]
+    if cells and all(re.match(r"^(19|20)\d\d(0[1-9]|1[0-2])$", c) for c in cells): # 201801, as in Ken French's files
+        return pd.to_datetime(cells, format="%Y%m") + pd.offsets.MonthEnd(0)
+    # The hour's distance to UTC changes with summer time ("-05:00", "-04:00"). The day meant is the one written.
+    bare, days = [re.sub(r"(?<=:\d\d)(\.\d+)?\s*(Z|[+-]\d\d:?\d\d)$", "", c) for c in cells], []
+    enough = lambda c: len(re.findall(r"\d", c)) >= 4
+    try:
+        same = pd.DatetimeIndex(pd.to_datetime(bare))
+        if all(map(enough, bare)) and not same.hasnans: return same
+    except ValueError: pass
+    for i, c in enumerate(cells):
+        try: day = pd.Timestamp(bare[i]) if enough(bare[i]) else pd.NaT
+        except ValueError: day = pd.NaT
+        if day is pd.NaT: raise ValueError(f'Row {i + 2}: "{c[:30]}" is not a date (use YYYY-MM-DD).')
+        days.append(day)
+    if not all(re.match(r"^\d{4}-\d\d-\d\d", c) for c in cells): raise ValueError("The dates are not all written the same way. Write them as YYYY-MM-DD.")
+    return pd.DatetimeIndex(days)
+
+
+_SUM = re.compile(r"^((grand |sub ?)?totals?|sum|average|mean|net)\b", re.I) # TOTAL in ui/tidy.js
+
+
 def _open(path):
     """The file with its dates as the index. pandas writes row numbers in front unless told not to: they are left out."""
     how = dict(comment="#", sep=None, engine="python"); at = 0
@@ -246,10 +271,15 @@ def _open(path):
         n, day = head.iloc[:, 0].astype(str), head.iloc[:, 1].astype(str)
         if n.str.fullmatch(r"\d+").all() and (n.astype("int64").diff().dropna() == 1).all() and day.str.match(r"^\d{4}[-/]?\d|^\d{1,2}[./-]\d|^[1-9]\d{9}|^\d{5}(?:\.\d+)?$").all(): at = 1
     if at: head = head.iloc[:, 1:]
+    sums = 0 # totals below the last day
+    while len(head) - sums > 2 and len(head.columns) and _SUM.match(str(head.iloc[-1 - sums, 0]).strip()): sums += 1
+    if sums: print("The totals at the end were left out.", file=sys.stderr); head = head.iloc[:-sums]
     dates = _dates(head.iloc[:, 0], head.columns[0]) if len(head.columns) else None
     df = pd.read_csv(source(), index_col=at, parse_dates=dates is None, **how)
     if at: df = df.iloc[:, 1:]
-    if dates is not None: df.index = dates
+    if sums: df = df.iloc[:-sums]
+    if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
+    df.index = _days(df.index) if dates is None else dates
     ix = df.index
     if isinstance(ix, pd.DatetimeIndex) and len(ix) > 1 and ix.is_monotonic_decreasing and ix.is_unique:
         print("The newest row came first, so the order was turned around.", file=sys.stderr); df = df.iloc[::-1]
@@ -313,11 +343,8 @@ def same_bets(a, b):
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = _open(path)
-    if len(df) and all(re.match(r"^(19|20)\d\d(0[1-9]|1[0-2])$", str(d)) for d in df.index): # 201801, as in Ken French's files
-        df.index = pd.to_datetime(df.index.astype(str), format="%Y%m") + pd.offsets.MonthEnd(0)
     if len(df.columns) and re.match(r"^<?(time|hour|uhrzeit|hora)>?$", str(df.columns[0]).strip(), re.I): # the date and the time in a column each
         df.index = pd.to_datetime([f"{pd.Timestamp(d).date()} {t}" for d, t in zip(df.index, df.iloc[:, 0])]); df = df.iloc[:, 1:]
-    if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
     bars = price_file(df)
     if bars:
         if len(bars) < len(df.columns): print(f"A file of prices: buying and holding “{bars[0]}” is checked.", file=sys.stderr)

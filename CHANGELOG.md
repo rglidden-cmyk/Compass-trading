@@ -22,6 +22,9 @@ Notable changes, newest first.
   The page also reads Excel's day numbers when their column has no heading; it took the heading row for data.
 - **A comma inside quotes no longer splits a column in the API.** A strategy named "my, rule" lost its benchmark and could
   be called "Likely overfit", and a balance written "10,050.20" was read as 10. The page and Python had both right.
+- **The Python client reads three more kinds of files, or says what is wrong.** A "Total" or "Average" row at the end, and
+  dates whose distance to UTC changes with summer time, ended in a Python error; both are now read. A cell that is no date is
+  named with its row, as on the page.
 
 - **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
   "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer

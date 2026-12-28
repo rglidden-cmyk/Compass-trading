@@ -30,6 +30,11 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 - `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
 
+## 2026-12-28 (20:16 hourly run): dates the Python client could not read
+
+- `_days()` in `compass_verify/__main__.py` turns the first column into days or names the cell that is none. Before, pandas left the column as text and the command ended in a traceback about a `DatetimeIndex`.
+- Checked by reading 17 ways of writing dates (SIMULATED), each with and without a "Total" row, with the old and the new client: files that worked before give the same days and figures.
+
 ## 2026-12-28 (19:16 hourly run): commas inside quotes in the API
 
 - `parseReturnsCsv()` in `validate.js` now cuts lines with `splitCsv()`, as the trade-list reader already did. Found by giving 19 unusual files (SIMULATED) to the page, the API and Python.

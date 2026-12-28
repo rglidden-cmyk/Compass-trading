@@ -42,3 +42,25 @@ def test_a_date_with_two_meanings_is_refused(tmp_path, capsys):
     pd.DataFrame({"date": D.strftime("%y-%m-%d"), "return": R}).to_csv(path, index=False)
     assert main([str(path)]) == 1
     assert "can mean more than one date" in capsys.readouterr().out
+
+
+def test_a_cell_that_is_no_date_is_named(tmp_path, capsys):
+    """It ended in a traceback about a DatetimeIndex; the page names the row."""
+    path, iso = tmp_path / "x.csv", list(STYLES["iso"])
+    for k, bad in ((42, "2020-02-31"), (7, "soon"), (0, "12"), (299, "")):
+        pd.DataFrame({"date": iso[:k] + [bad] + iso[k + 1:], "return": R}).to_csv(path, index=False)
+        assert main([str(path)]) == 1
+        said = capsys.readouterr().out
+        assert f"Data problem: Row {k + 2}: " in said and "is not a date" in said and f'"{bad}"' in said, said
+
+
+def test_totals_and_summer_time(tmp_path):
+    path = tmp_path / "x.csv"
+    for style in STYLES:
+        text = pd.DataFrame({"date": STYLES[style], "return": R}).to_csv(index=False)
+        path.write_text(text + f"Average,{R.mean()}\nTotal,{R.sum()}\n"); check(path)
+    # Midnight in New York, as yfinance writes it: the distance to UTC changes twice a year.
+    york = D.tz_localize("America/New_York")
+    df = pd.DataFrame({"Date": [str(d) for d in york], "return": R}); assert df.Date.str[-6:].nunique() == 2
+    df.to_csv(path, index=False); check(path)
+    df[::-1].to_csv(path, index=False); check(path)
