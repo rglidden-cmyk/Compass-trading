@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The Python client reads numbers as the page does
+
+- **Fixed:** returns written with a percent sign ("1.5%") were read a hundred times too large, as a gain of 150%, without a warning. Amounts such as "$1,234.50", "1.234,5" and
+  "(0.4)" were refused, and so was any file with a column of words. All of them are now read as on the page.
+
 ### Dates that Excel saved as numbers
 
 - **Fixed:** files whose dates show as numbers such as 45292 were refused. Excel saves dates this way when the column has lost its date format. The page and the Python

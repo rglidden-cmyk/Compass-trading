@@ -199,6 +199,26 @@ def _dates(cells, name="date"):
     except ValueError: raise ValueError("Some dates have a month above 12. Write dates as YYYY-MM-DD.") from None
 
 
+_BLANK = re.compile(r"^(|-|n/?a|#n/a|nan|null|none)$", re.I)
+
+
+def _numbers(col):
+    """Numbers as people write them: "$1,234.50", "1.234,5", "(0.4)" and "1.5%" (numberReader in ui/tidy.js). None when none is a number."""
+    cells = ["" if pd.isna(c) or _BLANK.match(str(c).strip()) else str(c).strip() for c in col]
+    bare = [re.sub(r"^\((.*)\)$", r"-\1", re.sub("[\u2212\u2013]", "-", re.sub(r"[$\u20ac\u00a3%\s]", "", c))) for c in cells]
+    filled = [c for c in cells if c]; pct = sum(c.endswith("%") for c in filled) > len(filled) / 2
+    # A comma is a decimal comma when some cell can't be read with it as a thousands mark (0,5 or 1.234,5).
+    decimal = any(re.match(r"^-?[\d.]*,\d+$", c) and not re.match(r"^-?[1-9]\d{0,2}(,\d{3})+$", c) for c in bare) or (pct and any("," in c for c in bare) and not any("." in c for c in bare))
+    plain = [c.replace(".", "").replace(",", ".", 1) if decimal else re.sub(r",(?=\d{3}(\D|$))", "", c) for c in bare]
+    num = pd.Series(pd.to_numeric(pd.Series(plain, dtype=object), errors="coerce").to_numpy(dtype=float), index=col.index, name=col.name)
+    if not num.notna().any(): return None
+    if (num.isna().to_numpy() & np.array([bool(c) for c in cells])).any(): raise ValueError(f'Column "{col.name}" has values that are not numbers. Fix or remove those rows.')
+    if decimal: print(f'"{col.name}" uses decimal commas.', file=sys.stderr)
+    if pct and not re.search(r"%|pct|percent", str(col.name), re.I):
+        print(f'"{col.name}" was read as percents.', file=sys.stderr); num = num / 100
+    return num
+
+
 def _open(path):
     """The file with its dates as the index. pandas writes row numbers in front unless told not to: they are left out."""
     how = dict(comment="#", sep=None, engine="python"); at = 0
@@ -231,14 +251,13 @@ def read(path):
     if aside:
         print(f"Not used (working columns, not strategies): {', '.join(map(str, aside))}", file=sys.stderr)
         df = df.drop(columns=aside)
+    words = []
     for c in df.columns:
         if not pd.api.types.is_numeric_dtype(df[c]):
-            raw = df[c].astype("string").str.strip().str.replace("%", "", regex=False)
-            num = pd.to_numeric(raw, errors="coerce")
-            filled = int(raw.fillna("").ne("").sum())
-            if num.notna().sum() < 0.9 * filled or (num.isna() & raw.fillna("").ne("")).any():
-                raise ValueError(f'Column "{c}" has values that are not numbers. Fix or remove those rows.')
-            df[c] = num
+            num = _numbers(df[c])
+            if num is None and df[c].notna().any(): words.append(str(c))
+            df[c] = np.nan if num is None else num
+    if words: print(f"Not used (no numbers in them): {', '.join(words)}", file=sys.stderr)
     cols = [c for c in df.columns if df[c].notna().any() and not FACTOR.match(str(c))]
     bench = next((c for c in cols if BENCH.match(str(c))), None)
     if bench is None and (bench := market(cols)) is not None:

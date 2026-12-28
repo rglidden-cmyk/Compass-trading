@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (numbers in the Python client)
+
+- `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
+
 ## 2026-12-28 (Excel day numbers)
 
 - `excelDays()` in `ui/tidy.js`, and the same rule in the Python client's `_dates()`. It needs a column named as a date (or no name), since a price can look the same.
