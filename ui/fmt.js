@@ -23,6 +23,10 @@ export function plainProblem(text) {
   if (m) return [`${longDay(m[1])} has more than one row.`, 'Keep one row for each date, in order. If each row is a trade, name its columns “Close time” and “Profit”, and the trades of a day are added up.'];
   m = String(text).match(/^(These returns are .* apart, which is too far to check\.) (.*)$/);
   if (m) return [m[1], m[2]];
+  m = String(text).match(/^On (\d{4}-\d\d-\d\d), "(.*)" says "(.*)", which is not a number\.$/);
+  if (m) return [`On ${longDay(m[1])}, “${m[2]}” says “${m[3]}”, which is not a number.`, 'Write that day’s own figure there. Put 0 only if nothing changed.'];
+  m = String(text).match(/^"(.*)" is (.+) on (\d{4}-\d\d-\d\d)\. (A return can't be worked out from a balance of zero or less\.)$/);
+  if (m) return [`“${m[1]}” is ${m[2]} on ${longDay(m[3])}. ${m[4]}`, 'If it is a running profit, add the account’s starting balance to every row. Or export daily returns instead.'];
   return [plainDays(text)];
 }
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');

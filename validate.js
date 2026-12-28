@@ -81,7 +81,12 @@ export function helperColumns(names) {
 const factorKey = (name) => name.toLowerCase().replace(/\s*(%|\(%\))$/, '').replace(/[-_ ]/g, '').replace('mktrf', 'mkt_rf').replace('umd', 'mom').replace('wml', 'mom');
 const GAMMA = 0.5772156649;
 
+/** A day as YYYY-MM-DD, or null: also for a day no calendar has, such as 2021-02-30. */
 function normDate(s) {
+  const d = writtenDate(s), t = d && new Date(`${d}T00:00:00Z`);
+  return t && Number.isFinite(+t) && t.toISOString().slice(0, 10) === d ? d : null;
+}
+function writtenDate(s) {
   const t = String(s).trim().replace(/^"|"$/g, '');
   let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
@@ -145,6 +150,7 @@ export function columnKind(name, values) {
   return 'returns';
 }
 
+const BALANCE_RE = /\b(equity|balance|nav|net liq(uidation)?( value)?|(account|portfolio) value)\b/;
 const RUNNING_RE = /^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$/;
 /** Units a column's name can give besides percent: hundredths of a percent, and logarithmic returns. */
 const BPS_RE = /(^|[^a-z])(bps?|basis[\s_-]*points?)([^a-z]|$)/i, LOG_RE = /(^|[^a-z])(log|ln)[\s_.-]*(rets?|returns?)([^a-z]|$)|(^|[^a-z])(rets?|returns?)[\s_(-]+log([^a-z]|$)/i;
@@ -473,7 +479,15 @@ export function parseReturnsCsv(text, opt = {}) {
   for (const c of [...others, ...(bench ? [bench] : [])]) if (LOG_RE.test(c.name) && !c.running && !c.factors && kindOf(c) !== 'equity') { const by = kindOf(c) === 'percent' ? 100 : 1; c.raw = c.raw.map((x) => Math.expm1(x / by)); c.unit = 'log'; }
   // Dates without a figure for the strategy or its benchmark are left out. Blanks before the first or after the last figure
   // only say when it ran; the ones in between are counted, because they can hide losses. In a balance the change carries over.
-  const need = [others[0], ...(bench ? [bench] : [])], full = rows.map((_, i) => need.every((c) => !c.blank[i]));
+  const need = [others[0], ...(bench ? [bench] : [])];
+  for (const c of need) {
+    const at = c.raw.findIndex((x, i) => !c.blank[i] && !Number.isFinite(x));
+    if (at >= 0) throw new Error(`On ${dates[at]}, "${c.name}" says "${cell(rows[at], c.j).slice(0, 20)}", which is not a number.`);
+    // A balance of zero or less is not a list of returns: "equity" that starts at 0 is a running profit.
+    const low = BALANCE_RE.test(plainName(c.name)) && kindOf(c) === 'returns' && median(c.raw.filter(Number.isFinite).map(Math.abs)) >= 10 ? c.raw.findIndex((x, i) => !c.blank[i] && x <= 0) : -1;
+    if (low >= 0) throw new Error(`"${c.name}" is ${c.raw[low].toLocaleString('en-US')} on ${dates[low]}. A return can't be worked out from a balance of zero or less.`);
+  }
+  const full = rows.map((_, i) => need.every((c) => !c.blank[i]));
   const from = full.indexOf(true), to = full.lastIndexOf(true);
   if (from < 0) throw new Error('No date has a figure for both the strategy and the benchmark.');
   const balances = need.every((c) => kindOf(c) === 'equity');

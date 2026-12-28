@@ -4,6 +4,14 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (18:25 hourly run): failure messages read in full
+
+- **How:** 27 bad or unusual files (SIMULATED) dropped on the page, and every answer read word for word.
+- **Found and fixed:** a date no calendar has, text among the numbers, and a balance of zero or less. All three in `parseReturnsCsv()`, so the API says the same.
+- **Why did a balance end up as "3371972%"?** `columnKind()` calls a column a balance only when every figure is above zero, so one that starts at 0 was taken for returns.
+- **Known limit:** a column where only a few cells carry "%" is still taken for decimals. It ends as a data problem, with advice about units.
+- **Comparable products:** from general knowledge, not looked up this hour: good import screens name the row, quote the cell and say what to write instead.
+
 ## 2026-12-28 (17:25 hourly run): percent signs in cells
 
 - **Why did only the API get it wrong?** `parseReturnsCsv()` in `validate.js` looked for "%" in the heading and threw the sign in a cell away. The page never showed it, because `ui/tidy.js` rewrites the file first.

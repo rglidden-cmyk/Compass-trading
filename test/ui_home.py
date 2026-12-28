@@ -465,6 +465,11 @@ with sync_playwright() as p:
     g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); g.wait_for_selector("#result1 .course span", state="attached")
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
+    # A file that cannot be read says which cell, what it says and what to write instead.
+    days60 = [f"2021-{1 + i // 28:02d}-{1 + i % 28:02d},{(i % 3 - .9) / 100:.4f}" for i in range(120)]
+    for odd, said in (("2021-02-30,0.01", "“2021-02-30” where its date should be"), ("2021-01-06,oops", "“return” says “oops”, which is not a number")):
+        bent = days60[:]; bent[5] = odd; g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(bent)).encode()})
+        wait(g, f"document.querySelector('#result1').textContent.includes({said!r})", 15000); assert "Invalid Date" not in g.inner_text("#result1")
     # On a phone each question keeps its answers on one line, and no date breaks in the middle. What to look into stands with the reasons.
     g.set_viewport_size({"width": 390, "height": 844}); g.set_input_files("#file1", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "trade-log-mt5-simulated.csv"))
     wait(g, "document.querySelectorAll('#result1 .ask-tries').length === 2 && !!document.querySelector('#result1 .why .flag')", 30000)

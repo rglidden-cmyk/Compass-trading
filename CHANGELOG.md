@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A file that can't be read says exactly why.** A day that does not exist gave "comes after Invalid Date"; it now names
+  the row and what it says. Text among the numbers is quoted with its date. A balance of zero or less was answered with
+  "Are these percents? … 3371972%"; it now says so, and what to do if the column is a running profit.
+
 - **"1.5%" in a cell is one and a half percent everywhere.** The page and the Python client read it so, but the API
   dropped the sign, took it for 150% and called the file a data problem. A percent sign in most cells of a column now
   counts like one in its heading, also for the benchmark, other versions and running totals.
