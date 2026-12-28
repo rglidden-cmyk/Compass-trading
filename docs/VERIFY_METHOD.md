@@ -56,6 +56,12 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    5. **Promising:** the evidence report rates it promising or robust.
    6. **Unproven:** everything else.
 
+   Verified and Promising also need a lead that is not only size. On the unseen part, returns are regressed on the
+   benchmark's. If they move more than 1.05 times as much and what is left over is not above zero (one side, 95%), or
+   if they move exactly with the benchmark (correlation above 0.995, nothing left over), the verdict is Unproven.
+   In simulations, twice the benchmark was praised in 22 of 60 records before this rule and in none after it. A real
+   5% a year at 1.5 times the benchmark was praised in 25 of 40, down from 36.
+
    The verdict has the last word. Only 15 of the score's points look at the benchmark (year by year), while 60
    look at the unseen returns alone, so it can be high beside a poor verdict: of 400 seeded records with one version each, 153 of 203 "Unproven" and 20 of 31
    "Underperforming" scored 60 or more. From 60 up, the answer says that the verdict outweighs the score.

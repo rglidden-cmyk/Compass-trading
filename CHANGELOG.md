@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **Holding more of the market is no longer mistaken for skill.** Twice the benchmark's daily returns was praised in 22
+  of 60 simulated records. Now none is. The report says "It moves exactly with the benchmark, 2 times as much. That is
+  more money in the market, not skill." A lead that is only extra market risk is "Unproven", and says why. The Python client agrees.
+- **A rounding speck no longer decides "Underperforming"** when a strategy and its benchmark did equally well for the risk.
+- **Clearer data problems.** Returns that are all the same are refused with that reason, instead of a Sharpe of
+  438226581794565.1. An impossible return is named with its size and day.
+
 ### A losing record is called a losing record
 
 - **Fixed:** a strategy that lost money over its whole record, with too little history to judge, was told "It could be skill and it could be luck" and advised to track it forward. The report, the copied result and the certificate now say first that it lost money, and the first step is to find out when the losses started. The Python client does the same.

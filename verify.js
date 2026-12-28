@@ -237,8 +237,8 @@ export function dataFlags(dates, r, opts = {}) {
   const ppy = per?.ppy ?? 252;
   const daily = per?.name === 'daily';
   // 1. Impossible or extreme single-period returns.
-  const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length;
-  if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period. Either the file has errors, or it is in percent where decimals are expected.` });
+  const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length, top = r.reduce((k, x, i) => (Math.abs(x) > Math.abs(r[k]) ? i : k), 0);
+  if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period, the largest ${(r[top] * 100).toFixed(1)}% on ${dates[top]}. ${r[top] < -1 ? 'Nothing can lose more than 100%. ' : ''}Either the file has errors, or it is in percent where decimals are expected.` });
   // 2. Suspiciously high Sharpe for the frequency: usually look-ahead, stale prices or a bug.
   const s = sharpe(r, ppy);
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.` });
@@ -413,6 +413,26 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
   return out;
 }
 
+/**
+ * How much of a lead over the benchmark is only size? A strategy that holds twice the market beats it in good years without
+ * any skill. { beta, alpha (a year, after allowing for beta), clear (alpha is above zero with 95% confidence, one side),
+ * copy (it moves exactly with the benchmark and adds nothing) }, or null when the benchmark never moves.
+ */
+export function marketSize(r, b, ppy) {
+  const n = r.length, mr = mean(r), mb = mean(b); let sxx = 0, sxy = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const x = b[i] - mb, y = r[i] - mr; sxx += x * x; sxy += x * y; syy += y * y; }
+  if (n < 3 || !(sxx > 0) || !(syy > 0)) return null;
+  const beta = sxy / sxx, alpha = mr - beta * mb, se = Math.sqrt((Math.max(0, syy - beta * sxy) / (n - 2)) * (1 / n + (mb * mb) / sxx));
+  const clear = alpha * ppy > 1e-6 && alpha > 1.645 * se;
+  return { beta, alpha: alpha * ppy, clear, copy: !clear && beta > 0 && sxy / Math.sqrt(sxx * syy) > 0.995 };
+}
+const times = (beta) => String(Number(beta.toFixed(2)));
+/** Why a lead that is only size does not count, in words (size_text in the Python client). */
+export function sizeText({ beta, alpha, copy }) {
+  if (copy) return Math.abs(beta - 1) < 0.005 ? 'Its returns are the same as the benchmark’s, so there is no lead to judge.' : `It moves exactly with the benchmark, ${times(beta)} times as much. That is ${beta > 1 ? 'more' : 'less'} money in the market, not skill.`;
+  return `It moves ${times(beta)} times as much as the benchmark, which alone gives a lead in good years. ${alpha > 0.0005 ? `Allowing for that, its lead is ${(alpha * 100).toFixed(1)}% a year, too little to tell from luck.` : 'Allowing for that, it has no lead.'}`;
+}
+
 /** How long to wait, while waiting is something a person can do. After two years of it, other data is the quicker test. */
 function waitFor(months) {
   if (months <= 24) return `Leave the rules as they are for about ${months} more month${months === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`;
@@ -423,7 +443,7 @@ function waitFor(months) {
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
  */
-export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, lost }) {
+export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, lost, size }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
@@ -441,19 +461,23 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   } else if (key === 'under') {
     add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
     add('purpose', 'If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.');
+  } else if (key === 'unproven' && size?.copy) {
+    add('copy', Math.abs(size.beta - 1) < 0.005 ? 'Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice.' : `Compare it with holding ${times(size.beta)} times the benchmark, which gives the same result without a strategy.`);
+  } else if (key === 'unproven' && size) {
+    add('size', `Compare it with ${times(size.beta)} times the benchmark, so that both take the same market risk.`);
   } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
     add('wait', 'Leave the rules as they are and collect more results. Changing them starts the count again.');
   }
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
-  if (open && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
-  if (open && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
+  if (open && !size && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
+  if (open && !size?.copy && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
   if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
   if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s returns, so it is compared with something fair.');
   if (turnover == null && !perTrade) add('turnover', 'Enter the turnover per year, to see what trading costs would take.');
-  if (open && key !== 'under' && !live && !lost) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
+  if (open && key !== 'under' && !live && !lost && !size?.copy) add('track', 'Track it forward from today. Results that did not exist when you built it are the strongest evidence.');
   return out;
 }
 
@@ -526,24 +550,30 @@ function judge(input, meta, read = null) {
   const decay = isSharpe != null && isSharpe > 1 && oosSharpe < 0.3 * isSharpe;
   // Over days or months a steady edge falls this far by chance up to 4 times in 10, so on its own it needs a year, as praise does.
   const faded = decay && rep.meta.oosReturns / ppy >= 1;
-  const key = critical.length ? 'data'
+  const cut = r.length - rep.meta.oosReturns, market = parsed.benchmark ? marketSize(r.slice(cut), parsed.benchmark.r.slice(cut), ppy) : null;
+  const rung = critical.length ? 'data'
     : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || faded ? 'overfit'
     : rep.evidence.key === 'under' ? 'under'
     : rep.evidence.key === 'robust' && dsr >= 0.95 && !(pboValue >= 0.3) && score.score >= 70 ? 'verified'
     : rep.evidence.key === 'robust' || rep.evidence.key === 'promising' ? 'promising' : 'unproven';
+  // A lead that comes from holding more of the market is not praised, however long it lasted.
+  const size = market && (market.copy || (market.beta > 1.05 && !market.clear && (rung === 'verified' || rung === 'promising'))) ? market : null;
+  const key = size && (rung === 'verified' || rung === 'promising') ? 'unproven' : rung;
   const reasons = whyText({ key, critical, benchmark: !!parsed.benchmark, declared, trials, dsr, pbo: pboValue, decay, isSharpe, oosSharpe, score: score.score,
     years: rep.meta.oosReturns / ppy, excess: rep.stats.excessAnnual, ci: rep.stats.excessCI, share: rep.robustShare });
+
+  if (size && key === 'unproven') reasons.splice(0, reasons.length, sizeText(size)); else if (size && key !== 'data') reasons.push(sizeText(size));
 
   // Too short to judge is one thing; a record that lost money has nothing yet to prove, and the report says that first.
   const total = parsed.benchmark ? 0 : r.reduce((g, x) => g * (1 + x), 1) - 1, lost = key === 'unproven' && total <= -0.0005;
   if (lost) reasons.unshift(`It lost ${(-total * 100).toFixed(1)}% over the whole record, so there is no edge here to prove.`);
 
-  const steps = nextSteps({ key, lost, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
+  const steps = nextSteps({ key, lost, size, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
-  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : lost ? { blurb: 'It lost money overall. There is no edge here to prove yet.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
-  if (!lost) verdict.blurb = overScore(key, score.score, verdict.blurb);
+  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : size && key === 'unproven' ? { blurb: size.copy ? 'It moves exactly with the benchmark, so there is no skill here to judge.' : 'Its lead comes from taking more market risk. That is not proof of skill.' } : lost ? { blurb: 'It lost money overall. There is no edge here to prove yet.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
+  if (size && key === 'unproven') { if (score.score >= HIGH) verdict.blurb += ' That outweighs the score.'; } else if (!lost) verdict.blurb = overScore(key, score.score, verdict.blurb);
 
   return {
     ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],

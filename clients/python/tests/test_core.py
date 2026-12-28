@@ -128,6 +128,9 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         d = pd.date_range("2021-01-01", periods=900); r = 0.0008 + 0.02 * g.standard_normal(900)
         keep = r > np.quantile(r, [0, 0.005, 0.03, 0.2][k])
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.02 * g.standard_normal(900)[keep], index=d[keep]), 1))
+    for k in range(10): # the benchmark itself, more or less of it, and more of it with a little or a lot added
+        g = np.random.default_rng(500 + k); d = pd.bdate_range("2012-01-02", periods=1800); b = 0.0006 + 0.009 * g.standard_normal(1800)
+        cases.append((pd.Series([1, 2, 0.5, 3, 1.5][k % 5] * b + (0 if k < 5 else [0, 0.0001, 0.0006][k % 3] + 0.004 * g.standard_normal(1800)), index=d), pd.Series(b, index=d), 1))
     cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"

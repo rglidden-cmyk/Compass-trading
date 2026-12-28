@@ -348,7 +348,7 @@ export function checkSeries(dates, r, bench) {
   else if (r.length < MIN_ROWS[per.name]) errors.push(`Only ${r.length} ${per.name} returns; need at least ${MIN_ROWS[per.name]}.`);
   if (!errors.length) {
     const m = mean(r), s = Math.sqrt(mean(r.map((x) => (x - m) ** 2)));
-    if (!(s > 0)) errors.push('Returns never change; nothing to test.');
+    if (!(s > 1e-9 * Math.abs(m))) errors.push('Every return is the same, so there is nothing to test.');
     if (r.some((x) => Math.abs(x) > (per.name === 'daily' ? 0.5 : 1))) warnings.push(`Some ${per.name} returns are above ${per.name === 'daily' ? 50 : 100}%. If your column is in percent, name it with "%" or "pct".`);
     if (r.length < per.ppy) warnings.push('Less than a year of data: every statistic here is very uncertain.');
     if (per.ppy === 365) warnings.push('This record includes weekends, so a year is 365 days here, not 252.');

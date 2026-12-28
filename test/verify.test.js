@@ -450,6 +450,21 @@ test('a record that lost money says so first, and is not sent on to be tracked',
   assert.doesNotMatch(at(0.0008).reasons.join(' '), /It lost/); assert.doesNotMatch(at(-0.0004, true).reasons.join(' '), /over the whole record/, 'with a benchmark, a small loss can still be a lead');
 });
 
+test('holding more of the market is not skill, however long it paid', () => {
+  const n = 2500, D = calendar(n, 1), run = (k, add, noise, seed) => { const g = g0(seed), b = D.map(() => 0.0006 + 0.009 * g()); return verify({ dates: D, returns: b.map((x) => k * x + add + noise * g()), benchmark: b }, { trials: 1, holdoutStart: D[1200] }); };
+  for (let seed = 1; seed <= 12; seed++) for (const k of [2, 1.5]) assert.ok(!['verified', 'promising'].includes(run(k, 0, 0, seed).verdict.key), `${k} times the benchmark, seed ${seed}`);
+  const two = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => run(2, 0, 0, s)).find((v) => v.verdict.key === 'unproven'); assert.match(two.reasons.join(' '), /exactly with the benchmark, 2 times as much\. That is more money/); assert.equal(two.reasons.length, 1);
+  assert.equal(two.steps[0].id, 'copy'); assert.ok(!two.steps.some((x) => ['track', 'months', 'wait'].includes(x.id))); assert.match(two.verdict.blurb, /no skill here to judge/);
+  const same = run(1, 0, 0, 3); assert.match(same.reasons[0], /same as the benchmark/); assert.match(same.steps[0].text, /pasted twice/);
+  assert.equal(run(1.3, 0.0008, 0.004, 3).verdict.key, 'verified', 'a real lead on top of more market still counts');
+});
+
+test('returns that are all the same are refused, and an impossible one is named with its day', () => {
+  const D = calendar(600, 1), g = g0(4), r = D.map(() => 0.001 + 0.01 * g()); r[300] = -1.3;
+  assert.deepEqual(verify({ dates: D, returns: D.map(() => 0.0005) }).reasons, ['Every return is the same, so there is nothing to test.']);
+  const f = verify({ dates: D, returns: r }).flags.find((x) => x.id === 'extreme').text; assert.ok(f.includes(`the largest -130.0% on ${D[300]}`) && f.includes('Nothing can lose more than 100%'), f);
+});
+
 test('"many tries" is only said of someone who had them', () => {
   const g = g0(8), D = calendar(1260, 1), shape = Array.from({ length: 1260 }, g), r = shape.map((x, i) => 0.01 * x + (i < 880 ? 0.0012 : -0.0002));
   const once = verify({ dates: D, returns: r }, { trials: 1 }), often = verify({ dates: D, returns: r }, { trials: 200 });

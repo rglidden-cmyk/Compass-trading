@@ -20,6 +20,16 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (06:25 hourly run): more of the market is not skill
+
+- **How:** read ten unusual SIMULATED records as text: a copy of the benchmark, twice the benchmark, all zeros, a loss of more than 100%, monthly returns and others.
+- **Why was plain leverage praised?** The lead over the benchmark was a simple difference, so in good years twice the market "beat" it. The report's own small print said "market exposure, not skill", but the verdict never looked.
+- **Fix:** the unseen part is compared with the benchmark at the same size. Praise for a strategy that moves over 1.05 times the benchmark needs a lead left over after that (95%, one side).
+- **Measured** (simulated): twice the benchmark went from 22 of 60 praised to none. A real 10% a year lead at 1.3 times kept its praise in 39 of 40.
+- **What it costs:** a real but modest lead (5% a year at 1.5 times) is praised in 25 of 40, down from 36. The rest read "Unproven", with the reason.
+- **Not covered:** a file without a benchmark column cannot be checked this way.
+- **Comparable products:** from general knowledge, not looked up this hour: fund reports separate alpha from beta for this reason.
+
 ## 2026-12-28 (05:25 hourly run): a losing record is called a losing record
 
 - **How:** read three whole reports as text: a SIMULATED trade log that wins, one that loses, and a losing weekly record without a benchmark.
