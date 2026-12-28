@@ -12,6 +12,7 @@ STYLES = {
     "iso": D.strftime("%Y-%m-%d"), "month first": D.strftime("%m/%d/%Y"), "day first": D.strftime("%d/%m/%Y"), "dots": D.strftime("%d.%m.%Y"),
     "two digits": D.strftime("%m/%d/%y"), "two digits, day first": D.strftime("%d.%m.%y"), "names": D.strftime("%d-%b-%Y"), "compact": D.strftime("%Y%m%d"),
     "day first with a time": D.strftime("%d/%m/%Y 16:00"), "unix": UNIX, "unix with a time": UNIX + 52200, "milliseconds": UNIX * 1000,
+    "excel days": UNIX // 86400 + 25569, "excel days with a time": UNIX / 86400 + 25569.625,
 }
 
 
@@ -30,7 +31,7 @@ def test_date_styles(style, tmp_path):
 
 def test_row_numbers_and_order(tmp_path):
     path, df = tmp_path / "x.csv", pd.DataFrame({"date": D, "return": R})
-    for x in (df, df.rename_axis("index"), df.assign(date=STYLES["day first"])):
+    for x in (df, df.rename_axis("index"), df.assign(date=STYLES["day first"]), df.assign(date=STYLES["excel days"])):
         x.to_csv(path); check(path)
     df[::-1].to_csv(path, index=False); check(path)
     with open(path) as text, open(path, "rb") as raw: check(text); check(raw)

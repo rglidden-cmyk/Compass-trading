@@ -23,6 +23,15 @@ function unixTime(c) {
   const t = String(c).trim().replace(/\.0+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
   return per ? new Date(Math.floor(Number(t) / per + 1e-4) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
 }
+/**
+ * Excel's own day numbers: 41641 is 2 January 2014, 41641.5 noon that day. A date column that lost its date format is saved like this. Gives the
+ * dates as text, or null. Only for a column named as a date and whole years from 1970 to 2069, since a price can look the same.
+ */
+function excelDays(name, cells) {
+  const n = cells.map((c) => String(c).trim()), filled = n.filter(Boolean);
+  if (!/^$|date|time|day|datum|data|fecha|jour/i.test(String(name).trim()) || filled.length < 2 || !filled.every((c) => /^\d{5}(\.\d+)?$/.test(c) && +c >= 25569 && +c < 62093)) return null;
+  return n.map((c) => { if (!c) return c; const t = new Date(Math.round((+c - 25569) * 86400) * 1000).toISOString(); return c.includes('.') ? t.slice(0, 19).replace('T', ' ') : t.slice(0, 10); });
+}
 const turns = (list, k) => list.filter((m, i) => i && m[k] !== list[i - 1][k]).length;
 /** How a column writes its dates: whether 03/04 is 3 April is decided by the whole column, not cell by cell. */
 function dateReader(raw, likelyDayFirst = false) {
@@ -67,7 +76,7 @@ function table(text) {
 function unnumbered(rows) {
   const [head = [], ...body] = rows; if (head.length < 3 || body.length < 2 || !/^(|index|unnamed: 0)$/i.test(head[0] ?? '')) return rows;
   if (!body.every((r, i) => /^\d+$/.test(r[0] ?? '') && (!i || +r[0] === +body[i - 1][0] + 1))) return rows;
-  const { read } = dateReader(body.map((r) => r[1] ?? '')); return body.every((r) => read(r[1] ?? '') || monthEnd(r[1] ?? '')) ? rows.map((r) => r.slice(1)) : rows;
+  const { read } = dateReader(body.map((r) => r[1] ?? '')); return body.every((r) => read(r[1] ?? '') || monthEnd(r[1] ?? '')) || excelDays(head[1], body.map((r) => r[1] ?? '')) ? rows.map((r) => r.slice(1)) : rows;
 }
 // ---------- lists of trades from trading platforms ----------
 const money = (c) => readAmount(c).value;
@@ -222,6 +231,7 @@ function moneyHeading(name, cells) {
 function clean(head, rows, percent, notes) {
   head = [...head];
   const unix = rows.length > 0 && rows.every((r) => unixTime(r[0])); if (unix) rows = rows.map((r) => [unixTime(r[0]), ...r.slice(1)]);
+  const days = excelDays(head[0], rows.map((r) => r[0])); if (days) { notes.push(`Dates stored as Excel’s day numbers were read as in “${rows[0][0]}” = ${longDate(days[0].slice(0, 10))}.`); rows = rows.map((r, i) => [days[i], ...r.slice(1)]); }
   const d = dateReader(rows.map((r) => r[0])), dates = rows.map((r) => d.read(r[0]));
   if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
   else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
@@ -294,7 +304,7 @@ export function tidy(text, { percent = false } = {}) {
   const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
-    const [head, ...body] = rows, commas = [], named = [], unix = []; let turned = false, rewritten = false;
+    const [head, ...body] = rows, commas = [], named = [], unix = [], excel = []; let turned = false, rewritten = false;
     if (['Entry Time', 'Exit Time', 'Symbols', 'Order Ids'].every((n) => head.includes(n))) notes.push('Read as QuantConnect’s closed trades. “Download Results” on its Overview tab gives a better check: it includes open positions, the benchmark and the real balance.');
     // A file saved with decimal commas ("95,90 $") comes from a place that also writes the day first.
     if (!text.split(/\r?\n/, 1)[0].includes(',')) head.forEach((name, j) => {
@@ -303,7 +313,8 @@ export function tidy(text, { percent = false } = {}) {
     });
     if (commas.length) notes.push(`${commas.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${commas.length === 1 ? 'uses' : 'use'} decimal commas.`);
     head.forEach((_, j) => {
-      const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0);
+      const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0), days = /date|time/i.test(head[j]) && excelDays(head[j], cells);
+      if (days) { body.forEach((r, i) => { if (j < r.length) r[j] = days[i]; }); excel.push(`“${head[j]}”`); rewritten = true; return; }
       // Month names, weekdays and seconds since 1970, in a column named as a time: a long number elsewhere is an order's id.
       const filled = cells.filter((c) => c.trim()), plain = (c) => /^\d{4}[-/.]?\d{1,2}[-/.]?\d{1,2}(?!\d)/.test(c), odd = /date|time|close|exit|entry|open/i.test(head[j]) && !d.numeric && !filled.every(plain) && filled.filter(d.read).length >= 0.5 * filled.length;
       if (odd) {
@@ -315,12 +326,13 @@ export function tidy(text, { percent = false } = {}) {
     });
     if (turned) notes.push('Dates were read with the day first.');
     if (named.length) notes.push(`Dates written with month names were read, in ${named.join(' and ')}.`);
+    if (excel.length) notes.push(`Dates stored as Excel’s day numbers were read, in ${excel.join(' and ')}.`);
     if (unix.length) notes.push(`Times written as seconds since 1970 were read in UTC, in ${unix.join(' and ')}.`);
     return turned || rewritten || commas.length ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes } : { csv: text, notes };
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
   const first = dateReader(rows.map((r) => r[0]));
-  if (first.read(rows[0][0]) || monthEnd(rows[0][0])) {
+  if (first.read(rows[0][0]) || monthEnd(rows[0][0]) || excelDays('', rows.map((r) => r[0]))) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
@@ -341,7 +353,7 @@ const VERSION = /^((v|ver|version|variant|var|param|params|run|trial|config|sett
 export function tidyColumns(text) {
   if (isTradeLog(text) || platformTrades(table(text)) || isOrderList(table(text)[0] ?? [])) return null;
   const [first = [], ...rows] = table(text);
-  if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
+  if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || excelDays('', [first, ...rows].map((r) => r[0])) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);
   let bench = -1; const shared = [], own = [], aside = helperColumns(head.slice(1));
   const market = head.slice(1).some((n) => columnRole(n) === 'benchmark') ? -1 : marketColumn(head.slice(1)) + 1 || -1;

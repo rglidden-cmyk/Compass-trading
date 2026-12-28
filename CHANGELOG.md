@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Dates that Excel saved as numbers
+
+- **Fixed:** files whose dates show as numbers such as 45292 were refused. Excel saves dates this way when the column has lost its date format. The page and the Python
+  client now read them and say which day the first one is.
+
 ### The same strategy under two names counts once
 
 - **Fixed:** screening the same results under two names counted them as two strategies, so "2 of 4 pass" could mean only one did. Exact repeats are now left out, and the

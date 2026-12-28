@@ -175,10 +175,14 @@ _DMY = re.compile(r"^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d\d)(?=$|[\sT])")
 _UNIX = {10: "s", 13: "ms", 16: "us", 19: "ns"}
 
 
-def _dates(cells):
-    """Dates pandas would misread, or None to leave them to it: seconds since 1970, and 31.12.2024, where the whole column says which
+def _dates(cells, name="date"):
+    """Dates pandas would misread, or None to leave them to it: seconds since 1970, Excel's day numbers, and 31.12.2024, where the whole column says which
     number is the day (dateReader in ui/tidy.js)."""
     cells = [re.sub(r"\.0+$", "", str(c).strip()) for c in cells]
+    if len(cells) > 1 and re.search(r"^$|date|time|day|datum|data|fecha|jour", str(name).strip(), re.I) and all(re.fullmatch(r"\d{5}(\.\d+)?", c) and 25569 <= float(c) < 62093 for c in cells):
+        days = pd.DatetimeIndex([pd.Timestamp(round((float(c) - 25569) * 86400), unit="s") for c in cells]) # excelDays in ui/tidy.js
+        print(f'Dates stored as Excel\'s day numbers were read as in "{cells[0]}" = {days[0]:%Y-%m-%d}.', file=sys.stderr)
+        return days
     if cells and all(re.match(r"^[1-9]\d+$", c) and len(c) in _UNIX for c in cells):
         print("Dates written as seconds since 1970 were read as days in UTC.", file=sys.stderr)
         return pd.DatetimeIndex([pd.Timestamp(int(c), unit=_UNIX[len(c)]) for c in cells])
@@ -203,9 +207,9 @@ def _open(path):
     head = pd.read_csv(source(), dtype=str, **how)
     if len(head.columns) > 2 and len(head) > 1 and re.match(r"^(index|unnamed: 0)$", str(head.columns[0]).strip(), re.I):
         n, day = head.iloc[:, 0].astype(str), head.iloc[:, 1].astype(str)
-        if n.str.fullmatch(r"\d+").all() and (n.astype("int64").diff().dropna() == 1).all() and day.str.match(r"^\d{4}[-/]?\d|^\d{1,2}[./-]\d|^[1-9]\d{9}").all(): at = 1
+        if n.str.fullmatch(r"\d+").all() and (n.astype("int64").diff().dropna() == 1).all() and day.str.match(r"^\d{4}[-/]?\d|^\d{1,2}[./-]\d|^[1-9]\d{9}|^\d{5}(?:\.\d+)?$").all(): at = 1
     if at: head = head.iloc[:, 1:]
-    dates = _dates(head.iloc[:, 0]) if len(head.columns) else None
+    dates = _dates(head.iloc[:, 0], head.columns[0]) if len(head.columns) else None
     df = pd.read_csv(source(), index_col=at, parse_dates=dates is None, **how)
     if at: df = df.iloc[:, 1:]
     if dates is not None: df.index = dates

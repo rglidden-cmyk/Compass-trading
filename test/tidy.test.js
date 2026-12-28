@@ -263,3 +263,17 @@ test('the same results under two names are screened once, and anything that diff
   const kept = [{ id: 1, csv: csv(R) }, { id: 2, csv: csv(R, 'date,return %') }, { id: 3, csv: csv(R, 'date,log return') }, { id: 4, csv: csv(R), meta: { accountSize: 5000 } }, { id: 5, csv: 'date,x' }, { id: 6, csv: 'date,x' }];
   assert.deepEqual(withoutRepeats(kept), { items: kept, repeated: [] });
 });
+
+test('dates stored as Excel day numbers are read, and prices that look like them are not', () => {
+  const n = D.map((d) => Date.parse(d) / 864e5 + 25569), rows = n.map((x, i) => `${x},${R[i]}`), dates = (csv) => csv.split('\n').slice(1).map((l) => l.split(',')[0]);
+  for (const text of [['Date,return', ...rows].join('\n'), rows.join('\n'), [',Date,return', ...rows.map((r, i) => `${i},${r}`)].join('\n')]) {
+    const t = tidy(text); assert.deepEqual(dates(t.csv), D, text); assert.match(t.notes.join(' '), new RegExp(`Excel’s day numbers were read as in “${n[0]}” = `));
+  }
+  assert.match(tidy(['date,return', '45292.375,0.01', '45292.5,0.02', '45293.375,-0.01'].join('\n')).csv, /2024-01-01 09:00:00,0.01\n2024-01-01 12:00:00,0.02\n2024-01-02 09:00:00/);
+  // A trade list: the times are read, the prices beside them are left alone.
+  const trades = tidy(['Open time,Close time,Close price,Profit', '45292.375,45292.5,45300,12.5', '45293.375,45293.5,45310,-4'].join('\n'));
+  assert.match(trades.csv, /2024-01-01 09:00:00,2024-01-01 12:00:00,45300,12.5/);
+  assert.ok(!tidy(['price,return', '45292,0.01', '45293,0.02'].join('\n')).csv.includes('2024'));
+  assert.match(tidy(rows.map((r) => `${r},0.01`).join('\n')).error.what, /no names/);
+  assert.equal(tidyColumns(rows.map((r) => `${r},0.01`).join('\n')), null);
+});

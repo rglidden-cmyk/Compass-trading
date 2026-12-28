@@ -4,6 +4,11 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (Excel day numbers)
+
+- `excelDays()` in `ui/tidy.js`, and the same rule in the Python client's `_dates()`. It needs a column named as a date (or no name), since a price can look the same.
+  Old Mac workbooks that count from 1904 would come out four years early; the note names the first date so that this shows. Pull request 126 reads files split by "|".
+
 ## 2026-12-28 (repeats in a screen)
 
 - `withoutRepeats()` in `ui/tidy.js`, used when files are dropped for screening. The API and the Python client still count every strategy they are sent.
