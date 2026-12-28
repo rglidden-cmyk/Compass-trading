@@ -35,6 +35,7 @@ kbd { font-size: var(--fs-xs); border: 1px solid var(--line2); border-bottom-wid
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pos, .pass { color: var(--pos); }
 .neg, .fail { color: var(--neg); }
+.batch .unread { display: block; width: 34ch; white-space: normal; }
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
 .eyebrow { font: 600 var(--fs-xs)/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); margin: 0 0 var(--s2); }
 .top { position: sticky; top: 0; z-index: 40; height: var(--nav-h); background: rgba(9, 11, 15, .92); backdrop-filter: blur(12px) saturate(1.3); border-bottom: 1px solid var(--line); }

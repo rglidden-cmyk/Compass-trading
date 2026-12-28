@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Screening says why a file could not be checked
+
+- **Fixed:** a file that could not be read said only "Could not be verified", in the table and in the export. Both now say what is wrong, such as "Only 20 daily returns;
+  need at least 60", and show no score where they used to say 0. Hovering a failed strategy lists every rule it missed.
+
 ### Accounts smaller than 1 work, such as 0.05 bitcoin
 
 - **Fixed:** a tracked record rounded its balance to two decimals. On an account of 0.004 that turned a true live gain of 9.1% into 4.8%.

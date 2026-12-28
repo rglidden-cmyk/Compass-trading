@@ -1,9 +1,9 @@
 // What people take away from a report: true to it, in plain words, and never more certain than it is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batchCsv, bpsText, markdown, shareText } from '../ui/summary.js';
+import { batchCsv, bpsText, failedText, markdown, shareText } from '../ui/summary.js';
 import { sampleCsv } from '../ui/verify-samples.js';
-import { verify } from '../verify.js';
+import { verify, verifyBatch } from '../verify.js';
 
 const report = (k, meta = {}) => { const s = sampleCsv(k); return verify({ csv: s.csv }, { ...s.meta, ...meta }); };
 
@@ -50,4 +50,11 @@ test('the saved summary gives the yearly figure with its range, small costs, and
   assert.match(markdown(alone, { simulated: true }), /^# Compass Verify: Mine \(simulated\)\n/); assert.doesNotMatch(markdown(alone), /simulated/);
   assert.equal(markdown(report('honest'), { simulated: true }).match(/\(simulated\)/g).length, 1, 'said once');
   assert.deepEqual([0.04, 0.43, 5.26, 42.4, 1500].map(bpsText), ['under 0.1 bps', '0.4 bps', '5.3 bps', '42 bps', 'over 1,000 bps']);
+});
+
+test('the screening CSV says why a file could not be checked, and gives it no score', () => {
+  const D = Array.from({ length: 20 }, (_, i) => `2024-01-${String(i + 1).padStart(2, '0')},0.0${1 + (i % 3)}`), rows = verifyBatch([{ id: 'short', csv: 'date,strategy\n' + D.join('\n') }]).rows;
+  const line = batchCsv(rows).split('\n')[1];
+  assert.match(line, /Data problem,,/); assert.match(line, /"Could not be verified: Only 20 daily returns; need at least 60\."/);
+  assert.equal(failedText({ report: { ok: true }, screen: { failed: ['a', 'b'] } }), 'a; b');
 });

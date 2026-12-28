@@ -76,6 +76,7 @@ kbd { font-size: var(--fs-xs); border: 1px solid var(--line2); border-bottom-wid
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pos, .pass { color: var(--pos); }
 .neg, .fail { color: var(--neg); }
+.batch .unread { display: block; width: 34ch; white-space: normal; }
 .warn-t { color: var(--warn); }
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
 .eyebrow { font: 600 var(--fs-xs)/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); margin: 0 0 var(--s2); }

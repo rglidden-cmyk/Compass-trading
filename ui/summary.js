@@ -33,6 +33,9 @@ export function markdown(rep, { simulated = false } = {}) {
     '## What to do next', ...(rep.steps.length ? rep.steps.map((x, i) => `${i + 1}. ${x.text}`) : ['Keep tracking it forward.']), '', `_${rep.disclaimer}_`, ''].join('\n');
 }
 
+/** Every reason a strategy failed the screen, in full. For a file that could not be read, what was wrong with it. */
+export const failedText = ({ report, screen }) => (report.ok === false && report.errors?.length ? [`Could not be verified: ${report.errors.join(' ')}`] : screen.failed).join('; ');
+
 /**
  * The screening table as a CSV a spreadsheet opens correctly: plain numbers (no thousands commas, which would push every later
  * column along), empty cells where there is no figure, and a mark that says the text is UTF-8. A name that starts like a
@@ -45,6 +48,6 @@ export function batchCsv(rows) {
   return '\uFEFF' + [head, ...rows.map(({ id, report, screen }) => {
     const s = report.stats || {}, ft = report.fromTrades;
     return [text(id), ft?.accountSize ?? '', n(s.totalReturn, 4), n(s.reportedSharpe, 3), n(s.sortino, 3), n(s.fullMaxDrawdown, 3), n(s.profitFactor, 3), ft?.trades ?? '',
-      n(s.haircut?.sharpe, 3), report.verdict.label, report.score.score, n(s.oosSharpe, 3), n(s.dsr, 3), n(s.challenge?.pass, 3), screen.pass, text(screen.failed.join('; ')), report.id || ''].join(',');
+      n(s.haircut?.sharpe, 3), report.verdict.label, report.ok === false ? '' : report.score.score, n(s.oosSharpe, 3), n(s.dsr, 3), n(s.challenge?.pass, 3), screen.pass, text(failedText({ report, screen })), report.id || ''].join(',');
   })].join('\n');
 }

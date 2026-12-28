@@ -15,7 +15,7 @@ import { scrub, touchFirst, reduced } from './fmt.js';
 import { bestSize } from '../stats.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
-import { batchCsv, markdown, shareText, bpsText } from './summary.js';
+import { batchCsv, markdown, shareText, bpsText, failedText } from './summary.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -644,8 +644,8 @@ function batchTbody(res) {
     const rep = r.report, s = rep.stats || {}, ft = rep.fromTrades;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
     return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${balanceText(ft.accountSize)} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
-      <td class="c-v"><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.score.score}</td>
-      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>`}</td>
+      <td class="c-v"><span class="pill ${rep.verdict.tone}">${esc(rep.verdict.label)}</span></td><td class="n">${rep.ok ? rep.score.score : '—'}</td>
+      <td>${r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail" title="${esc(failedText(r))}">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? ` +${r.screen.failed.length - 1} more` : ''}</span>${rep.ok ? '' : `<span class="muted small-note unread">${esc(rep.errors?.[0] || '')}</span>`}`}</td>
       <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${pct(s.totalReturn, 0).replace('-', '−')}`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
       <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? balanceText(ft.accountSize) : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
