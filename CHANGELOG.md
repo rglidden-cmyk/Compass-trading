@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A good certificate is no longer blamed for a bad connection.** When the server was busy, or the visitor offline, the
+  page said the link "may be cut short or changed". It now says Compass could not check it just now, with "Try again".
+- **The luck check is never rounded up.** A result at 94.8% could read "95%, needs 95%" and still fail, and a strong one
+  read "100%". The report, its written summary and the certificate now round down, as the verdict already did.
+- **The certificate page lines up with the rest.** The logo stays put there too, and at the largest text size the score no
+  longer runs off the card.
+
 - **The pages behind the front page now match it.** Privacy, Terms, the QuantConnect page, the certificate page and the
   "off the chart" page had the old look. They now share the front page's buttons, and the three reading pages its width
   and heading size too, so the logo no longer jumps when you open one.

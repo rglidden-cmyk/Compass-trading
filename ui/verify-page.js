@@ -13,7 +13,7 @@ import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
 import { htmlRows, unpack, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
-import { scrub, touchFirst, reduced, longDay, plainDays, plainProblem } from './fmt.js';
+import { scrub, touchFirst, reduced, longDay, luckPct, plainDays, plainProblem } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml, unitOf } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
 import { markdown, shareText } from './summary.js';
@@ -312,7 +312,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Return for the risk taken, before and after tuning stopped${term('Sharpe')}</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
       ${broken ? '' : `<tr><td>Return a year after tuning stopped${m.benchmark ? ', above the benchmark' : ''}${term('95% range')}</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
-      <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${pct(s.dsr, 0)}, needs 95%</td></tr>
+      <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${luckPct(s.dsr)}, needs 95%</td></tr>
       <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>`}
       <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       <tr><td>Years after tuning stopped</td><td class="n">${unseenYears(rep, broken)}</td></tr>
@@ -533,7 +533,7 @@ function whatMoved(was, now, wasMeta, meta) {
   const what = changed.map((k) => { const a = show(wasMeta[k], k), b = show(meta[k], k); return a == null || b == null ? `${SETTING[k]} changed` : `${SETTING[k]}: ${a} → ${b}`; }).join(', ');
   const dd = (r) => (r.stats.challenge ? pct(r.stats.challenge.pass, 0) : '—');
   const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', ...(noScore(was) || noScore(now) ? ['', ''] : [String(was.score.score), String(now.score.score)])], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
-    ['Luck check', pct(was.stats.dsr, 0), pct(now.stats.dsr, 0)], ['Sharpe after tuning stopped', num(was.stats.oosSharpe), num(now.stats.oosSharpe)], ['Worst drawdown', pct(was.stats.fullMaxDrawdown), pct(now.stats.fullMaxDrawdown)], ['Challenge passed', dd(was), dd(now)]].filter(([, a, b]) => a !== b);
+    ['Luck check', luckPct(was.stats.dsr), luckPct(now.stats.dsr)], ['Sharpe after tuning stopped', num(was.stats.oosSharpe), num(now.stats.oosSharpe)], ['Worst drawdown', pct(was.stats.fullMaxDrawdown), pct(now.stats.fullMaxDrawdown)], ['Challenge passed', dd(was), dd(now)]].filter(([, a, b]) => a !== b);
   return { what, moves };
 }
 const movedHtml = ({ what, moves }) => `<div class="rep-delta"><p><strong>${esc(what)}</strong>${moves.length ? '' : ' <span class="muted">The verdict and the main figures did not move.</span>'}</p>${moves.length ? `<dl>${moves.map(([l, a, b]) => `<div><dt>${l}</dt><dd><span class="was">${esc(a)}</span> <span aria-hidden="true">→</span><span class="visually-hidden">to</span> <b>${esc(b)}</b></dd></div>`).join('')}</dl>` : ''}</div>`;

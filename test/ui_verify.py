@@ -315,6 +315,20 @@ with sync_playwright() as p:
         fake = cert.inner_text("#cert"); assert "Do not rely on this certificate" in fake and cert.title().startswith("Not verified"), fake
         for x in ("Steady edge", "99", "Sharpe", "No problems found", "Compass checked", "issued 2", data["id"]): assert x not in fake, (x, fake)
         assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
+        # A busy, broken, silent or unreachable server says nothing about the link, so the page must not blame whoever sent it.
+        # "Try again" checks again on the spot, and the keyboard keeps its place.
+        good = BASE + "/report.html?t=" + urllib.parse.quote(tok); pat = "**/api/verify?card=*"
+        for name, answer in (("busy", lambda r: r.fulfill(status=429, content_type="application/json", body='{"error":"Too many"}')), ("broken", lambda r: r.fulfill(status=500, body="oops")),
+                             ("not Compass", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Log in to the hotel wifi</p>")), ("unreachable", lambda r: r.abort())):
+            cert.route(pat, answer); cert.goto(good, wait_until="networkidle"); cert.wait_for_selector("#certRetry")
+            said = cert.inner_text("#cert"); assert "could not check this just now" in said and "says nothing about the certificate" in said, (name, said)
+            for x in ("cut short", "changed", "NOT verified", "Do not rely"): assert x not in said, (name, x, said)
+            cert.click("#certRetry"); wait(cert, "document.activeElement?.id === 'certRetry'"); cert.unroute(pat)
+        cert.click("#certRetry"); cert.wait_for_selector(".cert-seal"); assert "Signature valid" in cert.inner_text(".cert-sig") and cert.evaluate("document.activeElement.id") == "cert"
+        # At twice the text size the score stays on the certificate.
+        cert.evaluate("document.documentElement.style.fontSize = '32px'"); assert cert.evaluate("document.querySelector('.cert-score').getBoundingClientRect().right <= document.querySelector('.cert').getBoundingClientRect().right - 18"), "the score runs off the certificate"
+        # A link that really is cut short still says so.
+        cert.goto(BASE + "/report.html?t=" + tok[:20], wait_until="networkidle"); assert "cut short" in cert.inner_text("#cert"), cert.inner_text("#cert")
     # A refused clipboard must not be reported as "copied" (the server is stubbed to return a token).
     cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     c2 = cx2.new_page(); c2.route("**/api/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"token":"a.b"}') if r.request.method == "POST" else r.continue_())

@@ -1857,8 +1857,9 @@ with sync_playwright() as p:
               nums: [...document.querySelectorAll('.doc h2')].filter((e) => getComputedStyle(e, '::before').content !== 'none').length }; }""")
             assert k["wide"] <= 0, f"{u} scrolls sideways at {w}px"
             assert all(x[0] == "none" and x[1] == "10px" and "Mono" not in x[2] and x[3] for x in k["btn"]), f"{u} has the old buttons at {w}px: {k['btn']}"
+            assert k["left"] is None or abs(k["left"] - left) <= 1, f"{u} at {w}px: the logo jumps: {k}, home {left}"
             if k["gap"] is not None:
-                assert abs(k["left"] - left) <= 1 and k["gap"] <= 60, f"{u} at {w}px: the logo jumps or a gap opens above the heading: {k}, home {left}"
+                assert k["gap"] <= 60, f"{u} at {w}px: a gap opens above the heading: {k}"
                 assert k["nums"] == (3 if "quant" in u else 0), f"{u}: only steps are numbered: {k['nums']}"
             assert len(set(k["tops"])) <= 1, f"the two buttons should sit side by side at {w}px: {k['tops']}"
         kc.close()

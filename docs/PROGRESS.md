@@ -20,11 +20,19 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (09:25 hourly run): a certificate is not to blame for the network
+
+- **How:** opened a real signed certificate of a SIMULATED record with the server busy, broken, silent and offline, at 32px text and in forced colours.
+- **Why did a busy server read as a tampered link?** Every failure went through one message. Only the server's own "this token can't be read" says anything about the link; the rest now say the check did not happen.
+- **Why "95%, needs 95%"?** The verdict rounded down and the figures table rounded to nearest. All three places now share one helper.
+- **Fine as it was:** forced colours; altered links are still refused without repeating their claims.
+- **Comparable products:** from general knowledge, not looked up this hour: signature and ticket checkers separate "invalid" from "could not check".
+
 ## 2026-12-28 (09:09 nightly run): the pages behind the front page
 
 - **How:** audited the front page at 1440, 1024, 768 and 390px (no errors, sideways scrolling or layout shift), then photographed the five pages it leads to, wide and on a phone.
 - **Why did they look like another site?** The front page was redrawn; these kept the old buttons, a narrow column and room for a header that no longer floats. Earlier checks compared colours only. A new test compares buttons, logo position and the gap above the heading.
-- **Left alone:** the certificate page keeps its narrower width, which suits a certificate. The older research pages keep their own look.
+- **Left alone:** the older research pages keep their own look.
 - **Comparable products:** from general knowledge, not looked up tonight: polished start-up sites give legal pages the same header, type and buttons as the front page.
 
 ## 2026-12-28 (08:25 hourly run): readable with larger text and in high contrast

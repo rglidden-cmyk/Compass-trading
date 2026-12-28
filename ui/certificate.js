@@ -1,6 +1,6 @@
 // Certificate page: /report.html?t=<signed token>. The server checks the HMAC signature (GET /api/verify?card=) and
 // returns the summary; an unsigned or altered token is shown as NOT verified. Everything shown is escaped.
-import { longDay as day } from './fmt.js';
+import { longDay as day, luckPct } from './fmt.js';
 import { mountPlain } from './plain.js';
 mountPlain();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -31,7 +31,7 @@ function facts(s) {
     ['Stopped tuning on', s.holdoutDeclared ? day(s.holdoutStart) : 'Not given'],
     has(s.sharpe) && ['Sharpe (return for the risk taken)', tries ? `${nf(s.sharpe)}, or ${nf(s.haircutSharpe)} after ${s.trials} tries` : nf(s.sharpe)],
     has(s.oosSharpe) && [s.holdoutDeclared ? 'Sharpe after tuning stopped' : `Sharpe from ${esc(day(s.holdoutStart))}, treated as unseen`, nf(s.oosSharpe)],
-    sound && has(s.dsr) && ['Luck check (Deflated Sharpe)', pc(s.dsr)],
+    sound && has(s.dsr) && ['Luck check (Deflated Sharpe)', `${luckPct(s.dsr)}, needs 95%`],
     sound && has(s.pbo) && ['Chance it was overfitted', pc(s.pbo)],
     has(s.maxDD) && ['Worst fall', pc(s.maxDD, 1)],
     sound && has(s.challengePass) && ['Typical prop-firm challenge', `Passed in ${pc(s.challengePass)} of replays`],
@@ -69,12 +69,34 @@ const refused = `<div class="cert t-bad cert-bad">
   </div>
   <p class="cert-act"><a class="btn ghost" href="/">Check a strategy</a></p>`;
 
-async function main() {
+/** The check itself did not happen: no connection, a slow or a busy server. That says nothing about the link, so neither does this. */
+function notChecked(el, t) {
+  document.title = 'Not checked yet · Certificate · Compass';
+  const off = navigator.onLine === false;
+  el.innerHTML = `<div class="cert">
+    <h1 class="cert-name">${off ? 'You seem to be offline' : 'Compass could not check this just now'}</h1>
+    <p class="cert-says">${off ? 'The signature is checked online. Connect, then try again.' : 'The server did not answer. This says nothing about the certificate, so give it a moment and try again.'}</p>
+  </div>
+  <p class="cert-act"><button type="button" class="btn primary" id="certRetry">Try again</button></p>`;
+  document.getElementById('certRetry').addEventListener('click', async () => {
+    el.innerHTML = '<p class="muted">Checking the signature…</p>';
+    await check(el, t);
+    (document.getElementById('certRetry') || el).focus({ preventScroll: true }); // the button pressed is gone: keep the keyboard's place
+  });
+}
+
+function main() {
   const el = document.getElementById('cert');
   const t = new URLSearchParams(location.search).get('t');
   if (!t) { el.innerHTML = empty('No certificate in this link', 'A certificate link carries a signed result in its address. This one has none, so there is nothing to check.'); return; }
-  let body;
-  try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`); body = await r.json(); if (!r.ok) throw new Error(body.error); } catch { el.innerHTML = empty('This certificate could not be read', 'The link may be cut short or changed. Ask whoever sent it for the full link, or check the strategy yourself.', true); return; }
+  return check(el, t);
+}
+
+async function check(el, t) {
+  let body, status = 0;
+  try { const r = await fetch(`/api/verify?card=${encodeURIComponent(t)}`, { signal: AbortSignal.timeout?.(15000) }); status = r.status; body = r.ok ? await r.json() : null; } catch { /* no answer, or not one from Compass */ }
+  if (status === 400) { document.title = 'Unreadable · Certificate · Compass'; el.innerHTML = empty('This certificate could not be read', 'The link may be cut short or changed. Ask whoever sent it for the full link, or check the strategy yourself.', true); return; }
+  if (!body?.summary) { notChecked(el, t); return; }
   if (!body.signed) { document.title = 'Not verified · Certificate · Compass'; el.innerHTML = refused; return; }
   const s = body.summary, tone = TONE[s.verdict] || 'neutral';
   document.title = `${s.name || 'Strategy'}: ${s.label} · Certificate · Compass`;

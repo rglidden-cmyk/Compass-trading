@@ -6,6 +6,8 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 export const num = (x, d = 2) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
 export const pct = (x, d = 1) => (fin(x) ? `${(x * 100).toFixed(d)}%` : '—');
+/** The luck check needs 95%, so it is never rounded up: 94.8% is not a pass, and nothing is 100% sure. */
+export const luckPct = (x) => (fin(x) ? `${Math.min(99, Math.floor(x * 100 + 1e-9))}%` : '—');
 export const spct = (x, d = 1) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(d)}%` : '—');
 export const snum = (x, d = 2) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}` : '—');
 export const tone = (x) => (!fin(x) || x === 0 ? '' : x > 0 ? 'pos' : 'neg');

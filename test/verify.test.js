@@ -542,3 +542,8 @@ test('a file is read once: its report comes with the dates and returns the page 
   const { csv } = sampleCsv('honest', 900); assert.deepEqual(checkFile({ csv }, { holdoutStart: '2099-01-01' }).report, verify({ csv }, {}));
   const none = checkFile({ csv: 'date,return\nyesterday,1\ntoday,2' }, { holdoutStart: '2020-01-01' }); assert.equal(none.report.ok, false); assert.ok(none.report.reasons.length); assert.equal(none.end, undefined); assert.equal(none.series, null);
 });
+
+test('the luck check is never rounded up: just short of 95% does not read as 95%, and nothing is 100% sure', async () => {
+  const { luckPct } = await import('../ui/fmt.js');
+  for (const [x, s] of [[0.948, '94%'], [0.9499, '94%'], [0.95, '95%'], [0.29, '29%'], [0.57, '57%'], [0.9999, '99%'], [1, '99%'], [0, '0%'], [null, '—'], [NaN, '—']]) assert.equal(luckPct(x), s, String(x));
+});
