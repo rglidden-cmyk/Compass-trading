@@ -15,7 +15,7 @@ import { scrub, touchFirst, reduced } from './fmt.js';
 import { bestSize } from '../stats.js';
 import { concentrationHtml, drawdownHtml, triesHtml } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
-import { batchCsv, markdown, shareText } from './summary.js';
+import { batchCsv, markdown, shareText, bpsText } from './summary.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -202,9 +202,8 @@ function yearsHtml(years, benchmark) {
 /** Shown when the turnover is unknown: the cost per side that would erase the return, at a few trading speeds. */
 function costRoomHtml(c) {
   const name = { 2: 'Twice a year', 12: 'Once a month', 52: 'Once a week', 252: 'Every day' };
-  const bps = (x) => (x >= 1000 ? 'over 1,000 bps' : `${x >= 10 ? Math.round(x) : x.toFixed(1)} bps`);
   return `<div class="costs room"><h3>How much trading cost it could take</h3><table><thead><tr><th>Whole account bought or sold</th><th class="n">Cost per side that erases the return</th></tr></thead>
-    <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
+    <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bpsText(x.bps)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }
 function challengeHtml(c, sizes) {
@@ -576,7 +575,7 @@ async function onReportAction(act) {
   const rep = last.report;
   const slug = (rep.meta.name || 'strategy').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); }
-  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); }
+  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep, { simulated: last.source === 'sample' }), 'text/markdown'); }
   if (act === 'copy') {
     const text = shareText(rep, { simulated: last.source === 'sample', url: location.origin });
     if (await navigator.clipboard?.writeText(text).then(() => true, () => false)) return toast('Result copied. Paste it anywhere.');

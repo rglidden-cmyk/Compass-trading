@@ -15,14 +15,18 @@ export function shareText(rep, { simulated = false, url = '' } = {}) {
     `Checked with Compass${url ? `: ${url}` : ''}`].join('\n');
 }
 
-/** The whole report as Markdown. */
-export function markdown(rep) {
-  const s = rep.stats, m = rep.meta;
-  return [`# Compass Verify: ${m.name}`, '', `**${rep.verdict.label}**, skill score **${rep.score.score}/100** (report \`${rep.id}\`, ${rep.engine})`, '',
+/** A cost per side in words, as the report and the saved summary both give it: small ones keep a decimal, so 0.4 is never "0". */
+export const bpsText = (x) => (x >= 1000 ? 'over 1,000 bps' : `${x >= 10 ? Math.round(x) : x < 0.1 ? 'under 0.1' : x.toFixed(1)} bps`);
+
+/** The whole report as Markdown, marked when the returns are a simulated sample, whatever name it was given. */
+export function markdown(rep, { simulated = false } = {}) {
+  const s = rep.stats, m = rep.meta, mark = simulated && !/\(simulated\)$/i.test(m.name) ? ' (simulated)' : '';
+  return [`# Compass Verify: ${m.name}${mark}`, '', `**${rep.verdict.label}**, skill score **${rep.score.score}/100** (report \`${rep.id}\`, ${rep.engine})`, '',
     `${m.from} → ${m.to}, ${m.returns} ${m.frequency} returns, ${versions(m.trials)} tried. ${m.holdoutDeclared ? `Tuning stopped on ${m.holdoutStart}` : `No date given for when tuning stopped, so everything from ${m.holdoutStart} was treated as unseen`}.`, '',
     '## Why', ...rep.reasons.map((x) => `- ${x}`), '', ...(rep.flags.length ? ['## Warnings', ...rep.flags.map((f) => `- ${f.level === 'critical' ? 'Problem' : 'Check'}: ${f.text}`), ''] : []),
-    '## Key numbers', `- Sharpe (return for the risk taken), before and after tuning stopped: ${num(s.inSampleSharpe)}, ${num(s.oosSharpe)}`, `- Luck check (Deflated Sharpe): ${pct(s.dsr, 0)}, needs 95%`, ...(s.pbo == null ? [] : [`- Chance the best version was overfitted (PBO): ${pct(s.pbo, 0)}`]), `- Worst fall from a high: ${pct(s.fullMaxDrawdown)}`,
-    ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: about ${Math.round(s.costRoom.bps)} bps`] : []),
+    '## Key numbers', `- Sharpe (return for the risk taken), before and after tuning stopped: ${num(s.inSampleSharpe)}, ${num(s.oosSharpe)}`,
+    `- ${m.benchmark ? 'Lead over the benchmark' : 'Return'} a year after tuning stopped: ${pct(s.excessAnnual)}${Number.isFinite(s.excessCI?.lo) ? ` (95% range: ${pct(s.excessCI.lo)} to ${pct(s.excessCI.hi)})` : ''}`, `- Luck check (Deflated Sharpe): ${pct(s.dsr, 0)}, needs 95%`, ...(s.pbo == null ? [] : [`- Chance the best version was overfitted (PBO): ${pct(s.pbo, 0)}`]), `- Worst fall from a high: ${pct(s.fullMaxDrawdown)}`,
+    ...(s.costRoom?.bps ? [`- Cost per side that would erase the return: ${bpsText(s.costRoom.bps)}`] : []),
     ...(s.concentration?.toErase != null ? [`- Best periods needed to erase the gain: ${s.concentration.toErase} of ${s.concentration.active}${s.concentration.even == null ? '' : ` (evenly spread returns: about ${s.concentration.even})`}`] : []),
     ...(s.drawdowns ? [`- Worst drawdown in ${s.drawdowns.replays} replays: middle ${pct(s.drawdowns.median)}, 9 in 10 between ${pct(s.drawdowns.low)} and ${pct(s.drawdowns.high)}`] : []), '',
     ...(s.trades ? [...tradesMarkdown(s.trades), ''] : []),

@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The saved summary says what the report says
+
+- **Fixed:** the Markdown summary left out the yearly return after tuning stopped and its range, the figure most verdicts rest on. It is there now.
+- **Fixed:** a strategy that breaks even at 0.4 bps of cost was saved as "about 0 bps". A renamed example lost its "simulated" mark in the saved file.
+
 ### A report id now covers everything behind the verdict
 
 - **Fixed:** the same returns got the same report id with and without a benchmark, or with other versions beside them, although the verdict can differ.
