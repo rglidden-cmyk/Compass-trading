@@ -24,6 +24,8 @@ Notable changes, newest first.
   be called "Likely overfit", and a balance written "10,050.20" was read as 10. The page and Python had both right.
 - **The API reads files with the newest day first.** It called them a data problem ("Dates must increase"), though the page
   and the Python client turn them around. Dates in no order at all are still refused.
+- **The API reads figures as people write them.** "$1,234.50", "1.234,50 €", "(0.4)" for a loss, "0,5" and a typeset minus
+  sign were refused there, though the page and the Python client read them.
 - **The Python client reads three more kinds of files, or says what is wrong.** A "Total" or "Average" row at the end, and
   dates whose distance to UTC changes with summer time, ended in a Python error; both are now read. A cell that is no date is
   named with its row, as on the page.

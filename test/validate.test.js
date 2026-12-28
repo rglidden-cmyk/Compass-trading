@@ -620,6 +620,24 @@ test('bare returns beside a strategy column are the market, not the strategy, an
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c.slice(1, 4))); // skipped where pandas is not installed
 });
 
+test('the API reads figures as people write them, exactly as the page does', async () => {
+  const { verify } = await import('../verify.js'), { tidyFile } = await import('../ui/bare.js'), d = weekdays(400), r = series(400, 5, 0.0006, 0.01).map((x) => +x.toFixed(6));
+  let e = 90000; const eq = r.map((x) => +(e *= 1 + x).toFixed(2)), us = (x) => x.toLocaleString('en-US', { minimumFractionDigits: 2 }), de = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: 2 });
+  const file = (head, f, by = ',') => [head, ...d.map((x, i) => `${x}${by}${f(i)}`)].join('\n'), neg = (x, f) => (x < 0 ? `(${f(-x)})` : f(x)), pc = (x) => +(x * 100).toFixed(4);
+  const bal = file('date,equity', (i) => eq[i]), ret = file('date,return', (i) => r[i]), pct = file('date,return (%)', (i) => pc(r[i]));
+  for (const [text, same] of [
+    [file('date,equity', (i) => `"$${us(eq[i])}"`), bal], [file('date;equity', (i) => `${de(eq[i])} €`, ';'), bal], [file('date\tequity', (i) => `£${us(eq[i])}`, '\t'), bal],
+    [file('date,return', (i) => neg(r[i], String)), ret], [file('date;return', (i) => String(r[i]).replace('.', ','), ';'), ret], [file('date,return', (i) => String(r[i]).replace('-', '−')), ret],
+    [file('date,return', (i) => `${pc(r[i])} %`), pct], [file('date,return', (i) => neg(pc(r[i]), (x) => `${x}%`)), pct], [file('date;return', (i) => `${String(pc(r[i])).replace('.', ',')}%`, ';'), pct],
+  ]) {
+    const api = parseReturnsCsv(text), page = parseReturnsCsv(tidyFile(text).csv), plain = parseReturnsCsv(same), row = text.split('\n')[2];
+    for (const p of /%\)/.test(text) ? [api] : [api, page]) { assert.deepEqual(p.dates, plain.dates, row); // "(1.2%)" on the page: pull request 131
+      p.strategy.r.forEach((x, i) => assert.ok(Math.abs(x - plain.strategy.r[i]) < 1e-9, row)); }
+    assert.equal(verify({ csv: text }).verdict.key, verify({ csv: same }).verdict.key, row);
+  }
+  assert.throws(() => parseReturnsCsv(file('date,return', (i) => (i === 9 ? 'soon' : r[i]))), /"soon", which is not a number/);
+});
+
 test('a file with the newest day first is turned around, a shuffled one is refused', async () => {
   const { verify } = await import('../verify.js'), d = weekdays(400), r = series(400, 5, 0.0006, 0.01), b = series(400, 9, 0.0002, 0.009); let e = 10000;
   const eq = r.map((x) => +(e *= 1 + x).toFixed(2)), excel = (x) => Date.parse(x) / 864e5 + 25569;
@@ -641,7 +659,6 @@ test('a comma inside quotes belongs to the name or the figure', async () => {
   // Balances with thousands marks, a benchmark after them.
   let e = 1000; const eq = r.map((x) => +(e *= 1 + x).toFixed(2)), bal = file('date,equity,SPY', (x, i) => [x, `"${eq[i].toLocaleString('en-US')}"`, b[i]]), same = file('date,equity,SPY', (x, i) => [x, eq[i], b[i]]);
   assert.ok(eq.some((x) => x < 1000) && eq.some((x) => x >= 1000)); assert.deepEqual(parseReturnsCsv(bal), parseReturnsCsv(same));
-  assert.throws(() => parseReturnsCsv(file('date,return', (x, i) => [x, `"0,${100 + i}"`])), /not numbers|No numeric/); // a decimal comma is not a thousands mark
 });
 
 test('Excel day numbers and Unix times are dates in the API too, and a price is not', async () => {
