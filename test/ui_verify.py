@@ -360,6 +360,15 @@ with sync_playwright() as p:
         c2.locator("#certBox").scroll_into_view_if_needed(); c2.screenshot(path=os.path.join(OUT, "certificate-ready.png"))
         with cx2.expect_page() as info: c2.click("#certBox a")
         k = info.value; k.wait_for_selector(".cert-grid"); assert f"{float(fall):.1f}%" in k.inner_text(".cert-grid") and float(fall) > 60, (fall, k.inner_text(".cert-grid"))
+    # A site without a signing key says so, and nobody's returns are sent to find that out.
+    c3 = cx2.new_page(); sent = []
+    def unsigned(route):
+        sent.append(route.request.post_data_json); a = route.fetch(); j = a.json(); j["token"] = None; route.fulfill(response=a, json=j)
+    c3.route("**/api/verify", unsigned); c3.goto(BASE + "/", wait_until="networkidle"); wait(c3, "window.__verifyReady === true")
+    c3.set_input_files("#file1", os.path.join(ROOT, "examples", "trade-log-mt5-simulated.csv")); c3.wait_for_selector("#result1 [data-rfold=save]", timeout=30000)
+    c3.click("#result1 [data-rfold=save]"); assert not sent, "opening a part of the report sends nothing"
+    c3.click("#result1 [data-act=badge]"); wait(c3, "/not switched on for this site yet. Your returns were not sent/.test(document.getElementById('certBox')?.textContent || '')", 20000)
+    assert len(sent) == 1 and sent[0]["name"] == "SIMULATED" and len(sent[0]["returns"]) < 100, sent
     cx2.close()
     cx.close()
 

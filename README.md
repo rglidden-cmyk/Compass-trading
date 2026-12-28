@@ -168,7 +168,7 @@ Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit,
 | --- | --- |
 | **Browser** | Paste two columns from a spreadsheet, or drop a returns file or a **trade log** from TradingView, MetaTrader, NinjaTrader, Interactive Brokers, Tradovate or another broker, as CSV, Excel or a saved report. Practice files are in [`examples/`](examples/). |
 | **Screen many** | Up to 200 strategies or trade logs at once, your own pass rules, ranked results, CSV export. |
-| **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`. |
+| **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`; without it the page says so and sends no returns. |
 | **API** | `POST /api/verify`, single or batch, with API keys and signed badges. Send returns or a plain CSV: it does not read the Interactive Brokers and Tradovate layouts. See [openapi.yaml](docs/api/openapi.yaml). |
 | **Python** | `from compass_verify import verify` in [`clients/python`](clients/python). |
 | **Command line** | `npm run evidence -- returns.csv --trials 20`; for a trade log, add `--account 25000` (the starting balance) |

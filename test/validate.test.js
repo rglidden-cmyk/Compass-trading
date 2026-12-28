@@ -739,3 +739,26 @@ test('basis points and log returns are read by name, alone, beside the same retu
   });
   for (const n of ['backlog return', 'logistic returns', 'bpsx', 'catalog_ret']) assert.equal(parseReturnsCsv(csv(d, { [n]: r })).strategy.unit, undefined, n);
 });
+
+test('a percent sign in the cells means the same as one in the heading', () => {
+  const day = Array.from({ length: 140 }, (_, i) => new Date(Date.UTC(2020, 0, 6 + i))).filter((d) => d.getUTCDay() % 6).map((d) => d.toISOString().slice(0, 10));
+  const at = (k) => (i) => (Math.sin(i * k) * 1.1 + 0.05).toFixed(2), make = (head, cols) => [head, ...day.map((d, i) => [d, ...cols.map((c) => c(i))].join(','))].join('\n');
+  const same = (cells, heading) => { const a = parseReturnsCsv(cells), b = parseReturnsCsv(heading); assert.deepEqual(a.strategy.r, b.strategy.r); assert.deepEqual(a.benchmark?.r, b.benchmark?.r); assert.ok(a.strategy.r.every((x) => Math.abs(x) < 0.02)); };
+  same(make('date,return', [(i) => `${at(1.7)(i)}%`]), make('date,return %', [at(1.7)]));
+  same(make('date,return', [(i) => `"${at(1.7)(i)} %"`]), make('date,return %', [at(1.7)]));
+  same(make('date,return,benchmark', [(i) => `${at(1.7)(i)}%`, (i) => `${at(2.3)(i)}%`]), make('date,return %,benchmark %', [at(1.7), at(2.3)]));
+  // Each column is judged by its own cells: a benchmark in decimals beside it stays in decimals.
+  same(make('date,return,benchmark', [(i) => `${at(1.7)(i)}%`, (i) => at(2.3)(i) / 100]), make('date,return %,benchmark', [at(1.7), (i) => at(2.3)(i) / 100]));
+});
+
+test('a cell that cannot be used is named, with what it says', () => {
+  const day = weekdays(80), file = (head, at, text, base = (i) => (i % 3 - 0.9) / 100) => [head, ...day.map((d, i) => (i === at && text.date ? `${text.date},${base(i)}` : `${d},${i === at ? text.cell : base(i)}`))].join('\n');
+  assert.throws(() => parseReturnsCsv(file('date,return', 5, { date: '2021-13-45' })), /Row 7: "2021-13-45" is not a date/);
+  assert.throws(() => parseReturnsCsv(file('date,return', 40, { date: '2018-02-30' })), /Row 42: "2018-02-30" is not a date/);
+  assert.throws(() => parseReturnsCsv(file('date,return', 9, { cell: 'oops' })), new RegExp(`On ${day[9]}, "return" says "oops", which is not a number`));
+  assert.equal(parseReturnsCsv(file('date,return', 9, { cell: '' })).strategy.r.length, 79, 'a blank is still left out, not refused');
+  // A running profit called "equity" starts at 0 and has no return; a real balance, and small returns under that name, are read as before.
+  assert.throws(() => parseReturnsCsv(file('date,equity', 0, { cell: 0 }, (i) => 1000 + i * 10)), new RegExp(`"equity" is 0 on ${day[0]}\\. A return can't be worked out`));
+  assert.equal(parseReturnsCsv(file('date,equity', -1, {}, (i) => 1000 + i * 10)).strategy.kind, 'equity');
+  assert.equal(parseReturnsCsv(file('date,equity return', -1, {})).strategy.kind, 'returns');
+});
