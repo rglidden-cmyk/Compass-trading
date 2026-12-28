@@ -168,7 +168,7 @@ function toReturns(kind, values) {
  * columns are variants you also tried (they feed the Reality Check and the trial count). Comma, semicolon or tab.
  */
 /** Split one CSV line, honouring double quotes (so "1,234.50" stays one field). */
-function splitCsv(line, delim) {
+export function splitCsv(line, delim) {
   const out = []; let cur = '', q = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];

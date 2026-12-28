@@ -572,3 +572,12 @@ test('report id: a benchmark or other versions can change the verdict, so they c
   assert.equal(new Set(ids).size, ids.length, ids.join(' '));
   assert.equal(id({ benchmark: b }), ids[1]); assert.equal(id({ variants: [] }), ids[0]);
 });
+
+test('splitting a table of many strategies keeps quoted cells whole, wherever they stand', () => {
+  const parts = splitBatchCsv('close time,comment,strategy_id,profit\n2024-01-02,"tp, partial",alpha,"1,234.50"\n2024-01-03,"said ""go"", then",beta,-5\n2024-01-04,,alpha,7\n2024-01-05,x,"gold, long",3');
+  assert.deepEqual(parts, [
+    { id: 'alpha', csv: 'close time,comment,profit\n2024-01-02,"tp, partial","1,234.50"\n2024-01-04,,7' },
+    { id: 'beta', csv: 'close time,comment,profit\n2024-01-03,"said ""go"", then",-5' },
+    { id: 'gold, long', csv: 'close time,comment,profit\n2024-01-05,x,3' },
+  ]);
+});

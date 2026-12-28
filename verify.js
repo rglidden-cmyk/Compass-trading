@@ -8,7 +8,7 @@
 // "Verified" never means "will make money": it means the returns provided pass the statistical checks below.
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
-import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
+import { evidenceReport, parseReturnsCsv, periodicity, splitCsv } from './validate.js';
 import { everyDay, tradeStats } from './trades.js';
 import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, passByLuck, normInv, normCdf } from './stats.js';
 
@@ -613,17 +613,17 @@ export function strategyColumn(head, rows) {
 export function splitBatchCsv(text) {
   const lines = String(text).replace(/\r/g, '').split('\n').filter((l) => l.trim());
   if (lines.length < 2) return [];
-  const head = lines[0].split(',').map((h) => h.trim());
-  const idCol = strategyColumn(head, lines.slice(1, 201).map((l) => l.split(',')));
+  // A quoted cell may hold commas (a comment, "1,234.50"): it stays one cell, and is quoted again on the way out.
+  const cut = (l) => splitCsv(l, ','), join = (cells) => cells.filter((_, i) => i !== idCol).map((c) => (/[",]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',');
+  const head = cut(lines[0]), idCol = strategyColumn(head, lines.slice(1, 201).map(cut));
   if (idCol < 0) return [];
-  const rest = head.filter((_, i) => i !== idCol).join(',');
-  const groups = new Map();
+  const rest = join(head), groups = new Map();
   for (const line of lines.slice(1)) {
-    const cells = line.split(',');
+    const cells = cut(line);
     const id = (cells[idCol] || '').trim();
     if (!id) continue;
     if (!groups.has(id)) groups.set(id, []);
-    groups.get(id).push(cells.filter((_, i) => i !== idCol).join(','));
+    groups.get(id).push(join(cells));
   }
   return [...groups].map(([id, rows]) => ({ id, csv: [rest, ...rows].join('\n') }));
 }

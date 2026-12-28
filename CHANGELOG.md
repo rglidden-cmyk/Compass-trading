@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Trade comments with commas no longer break a screen
+
+- **Fixed:** in a trade log holding many strategies, a comment such as "tp, partial" before the strategy name pushed every later column along: all the strategies became
+  one that could not be read. Quoted cells now stay whole.
+
 ### Screening says why a file could not be checked
 
 - **Fixed:** a file that could not be read said only "Could not be verified", in the table and in the export. Both now say what is wrong, such as "Only 20 daily returns;
