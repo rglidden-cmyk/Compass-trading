@@ -7,6 +7,7 @@ import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
 import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
+import { certify } from './certify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
@@ -655,12 +656,14 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     const { dates = null, returns = null, bench = null } = series || {};
     // Asked about a trade log whose file gives no balance, and still asked when the size chosen could not have survived its losses.
     const sizes = ONE && source !== 'sample' && !input.account && !!(rep.fromTrades || (!rep.ok && meta.accountSize && last?.input === input && last.sizes));
-    last = { input, meta, source, report: rep, returns, end, sizes, at: performance.now() };
+    const same = last?.report?.ok && last.report.id === rep.id ? last : null, box = same && $('#certBox'); // the same report again keeps its certificate
+    last = { input, meta, source, report: rep, returns, series, end, sizes, cert: same?.cert, at: performance.now() };
     if (!stay) triesSaid = false;
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
     out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: (input.standIn && ONE ? askEvery(input.standIn.every) : '') + (sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '') });
+    if (box) $('#result1 [data-act=badge]')?.closest('.actions').after(box);
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
     latestYears();
@@ -708,19 +711,31 @@ async function onReportAction(act) {
     if ($('#track').matches('details')) $('#track').open = true;
     $('#track').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
   }
-  if (act === 'badge') {
-    try {
-      const r = await fetch('/api/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ csv: last.input.csv, ...last.meta }) });
-      const body = await r.json();
-      if (!r.ok) return toast(body.error || 'The server could not sign this report.');
-      if (!body.token) return toast('Badge signing is not set up on this server yet (VERIFY_SIGNING_SECRET).');
-      const badge = `${location.origin}/api/verify?badge=${body.token}`, cert = `${location.origin}/report.html?t=${encodeURIComponent(body.token)}`;
-      // Say "copied" only when it was: the clipboard can refuse (no permission, an insecure page, a browser without it).
-      const copied = await navigator.clipboard?.writeText(`[![Compass Verify](${badge})](${cert})`).then(() => true, () => false) ?? false;
-      window.open(cert, '_blank', 'noopener');
-      toast(copied ? 'Certificate opened in a new tab. Badge Markdown (linking to it) copied.' : 'Certificate opened in a new tab. The badge Markdown could not be copied: copy the address of that page instead.');
-    } catch { toast('Could not reach the server for a signed badge.'); }
+  if (act === 'badge') return sign();
+  if (act === 'certlink' || act === 'certcode') {
+    const { cert, badge } = last.cert, link = act === 'certlink';
+    const ok = await navigator.clipboard?.writeText(link ? cert : `[![Compass Verify](${badge})](${cert})`).then(() => true, () => false) ?? false;
+    toast(!ok ? 'Copying was blocked. Open the certificate and copy its address instead.' : link ? 'Link copied. Anyone who opens it can check the signature.' : 'Badge copied. Paste it into a README.');
   }
+}
+/** A certificate is a link to keep, so it stays under the buttons. A tab opened after the server's answer can be blocked without a word. */
+async function sign() {
+  const mine = last, btn = () => $('#result1 [data-act=badge]');
+  // Settling a field redraws the same report, and the answer must outlive that: it is put wherever the button is now.
+  const put = (html) => {
+    let box = $('#certBox');
+    if (!box) { box = Object.assign(document.createElement('div'), { id: 'certBox', className: 'rep-read' }); box.setAttribute('role', 'status'); btn().closest('.actions').after(box); }
+    box.innerHTML = html;
+  };
+  if (mine.signing) return;
+  mine.signing = true; btn().setAttribute('aria-disabled', 'true'); put('<p class="muted">Signing…</p>');
+  const { token, why } = await certify(mine.input, mine.meta, mine.report, mine.series);
+  mine.signing = false; btn()?.removeAttribute('aria-disabled');
+  if (last?.report.id !== mine.report.id || !btn()) return; // another file was checked meanwhile
+  if (!token) { put(`<p>${esc(why)}</p>`); return; }
+  last.cert = { cert: `${location.origin}/report.html?t=${encodeURIComponent(token)}`, badge: `${location.origin}/api/verify?badge=${token}` };
+  put(`<b>Your certificate is ready</b><p>Anyone with the link sees the verdict and the main figures, not your returns.</p>
+    <div class="actions"><a class="btn primary" href="${esc(last.cert.cert)}" target="_blank" rel="noopener">Open certificate</a><button type="button" data-act="certlink">Copy link</button><button type="button" data-act="certcode">Copy badge for a README</button></div>`);
 }
 
 // ---------- batch ----------

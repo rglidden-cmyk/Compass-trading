@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A certificate now always says what your report says.** The starting balance entered for a trade log never reached the
+  server, which assumed its own. The example log at 2,000 showed a worst fall of 68%, and its certificate 2.8%. Compass
+  now signs the returns behind the report and refuses to hand over a certificate that differs from it.
+- **The certificate link stays on the page.** Browsers can block a tab that opens by itself, yet Compass said it had
+  opened. There are now three buttons: open it, copy the link, or copy a badge. Nothing is copied unless you ask.
+- **Less is sent, and failures are explained.** For most files only dates and returns go, not the file. A busy server, a
+  lost connection and a mismatch each get their own plain sentence.
+
 - **A good certificate is no longer blamed for a bad connection.** When the server was busy, or the visitor offline, the
   page said the link "may be cut short or changed". It now says Compass could not check it just now, with "Try again".
 - **The luck check is never rounded up.** A result at 94.8% could read "95%, needs 95%" and still fail, and a strong one

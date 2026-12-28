@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (10:25 hourly run): the certificate signs the report you saw
+
+- **How:** followed the 09:25 work back to the button that makes a certificate, and compared what the server signs with the report for nine files (SIMULATED).
+- **Why could they differ?** The page sent the raw file and trusted the server to read it the same way. The server reads no starting balance, so it assumed one. Two readers of one file will drift apart again, so the page now sends the returns themselves and compares the answer before showing a link.
+- **Certificates made before this** from a trade log with a balance typed in may carry the wrong figures. They cannot be recalled: a signed link holds its own numbers. **For the owner:** `api/verify.js` could also accept `accountSize`; these runs may not edit `api/`.
+- **Also removed:** a claim that a tab had opened (a blocked one reports nothing), a copy to the clipboard nobody asked for, and an error naming a server setting.
+- **Comparable products:** from general knowledge, not looked up this hour: share dialogs show the link with a copy button and do not open tabs.
+
 ## 2026-12-28 (09:25 hourly run): a certificate is not to blame for the network
 
 - **How:** opened a real signed certificate of a SIMULATED record with the server busy, broken, silent and offline, at 32px text and in forced colours.

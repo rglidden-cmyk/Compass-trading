@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def wait(page, expr, timeout=20000):
     """Poll with page.evaluate: wait_for_function needs eval, which the strict CSP (correctly) blocks."""
@@ -288,13 +289,13 @@ with sync_playwright() as p:
     wide = cp.evaluate("""(() => { const R = document.querySelector('#result1').getBoundingClientRect().right;
       return [...document.querySelectorAll('#result1 table')].filter((t) => t.getBoundingClientRect().right > R + 1).map((t) => (t.className || t.parentElement.className || 'table') + ' ends at ' + Math.round(t.getBoundingClientRect().right) + ' > ' + Math.round(R)); })()""")
     assert not wide, f"report tables run off a phone screen: {wide}"
-    try:
-        with cx.expect_page(timeout=10000) as info:
-            cp.click("#result1 [data-act=badge]")
+    # The link stays on the page: a tab opened after the server's answer can be blocked, and the page used to say it had opened.
+    cp.click("#result1 [data-act=badge]"); wait(cp, "/ready|not switched on/.test(document.getElementById('certBox')?.textContent || '')", 20000)
+    assert cp.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    cert = None
+    if cp.query_selector("#certBox a"):
+        with cx.expect_page(timeout=10000) as info: cp.click("#certBox a")
         cert = info.value
-    except Exception:
-        cert = None
-        assert "VERIFY_SIGNING_SECRET" in cp.inner_text("#vtoast"), "no certificate opened and no reason given"
     if cert:
         cert.wait_for_selector(".cert", timeout=10000)
         assert "Signature valid" in cert.inner_text(".cert-sig")
@@ -329,14 +330,23 @@ with sync_playwright() as p:
         cert.evaluate("document.documentElement.style.fontSize = '32px'"); assert cert.evaluate("document.querySelector('.cert-score').getBoundingClientRect().right <= document.querySelector('.cert').getBoundingClientRect().right - 18"), "the score runs off the certificate"
         # A link that really is cut short still says so.
         cert.goto(BASE + "/report.html?t=" + tok[:20], wait_until="networkidle"); assert "cut short" in cert.inner_text("#cert"), cert.inner_text("#cert")
-    # A refused clipboard must not be reported as "copied" (the server is stubbed to return a token).
-    cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
-    c2 = cx2.new_page(); c2.route("**/api/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"token":"a.b"}') if r.request.method == "POST" else r.continue_())
+    # A trade log checked at another starting balance: the certificate shows the same worst fall as the report. It used to be
+    # signed for a balance nobody had entered. A refused clipboard is not reported as "copied", and a failure has a reason.
+    cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); c2 = cx2.new_page()
     c2.add_init_script("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })")
-    c2.goto(BASE + "/screen.html", wait_until="networkidle"); wait(c2, "window.__verifyReady === true")
-    c2.click("text=Steady edge"); c2.wait_for_selector("#result1 [data-act=badge]", timeout=30000)
-    c2.click("#result1 [data-act=badge]"); wait(c2, "/Certificate opened/.test(document.getElementById('vtoast')?.textContent || '')")
-    assert "could not be copied" in c2.inner_text("#vtoast") and "Markdown (linking to it) copied" not in c2.inner_text("#vtoast"), c2.inner_text("#vtoast")
+    c2.goto(BASE + "/", wait_until="networkidle"); wait(c2, "window.__verifyReady === true")
+    c2.evaluate("document.querySelector('#moreRules').open = true"); c2.fill("#metaForm [name=accountSize]", "2000")
+    c2.set_input_files("#file1", os.path.join(ROOT, "examples", "trade-log-mt5-simulated.csv")); c2.wait_for_selector("#result1 [data-act=badge]", state="attached", timeout=30000)
+    fall = re.search(r"Worst (?:fall|drawdown)[^%]*?([\d.]+)%", c2.evaluate("document.querySelector('#result1').textContent")).group(1)
+    c2.click("#result1 [data-rfold=save]"); c2.route("**/api/verify", lambda r: r.abort()); c2.click("#result1 [data-act=badge]"); wait(c2, "/could not be reached/.test(document.getElementById('certBox').textContent)"); c2.unroute("**/api/verify")
+    c2.fill("#metaForm [name=turnoverPerYear]", ""); c2.evaluate("document.querySelector('#metaForm [name=accountSize]').dispatchEvent(new Event('change', { bubbles: true }))"); c2.wait_for_timeout(1500)
+    assert "could not be reached" in (c2.text_content("#certBox") or ""), "the answer went when the same report was drawn again"
+    c2.click("#result1 [data-act=badge]"); wait(c2, "/ready|not switched on/.test(document.getElementById('certBox').textContent)", 20000)
+    if c2.query_selector("#certBox a"):
+        c2.click("#certBox [data-act=certlink]"); wait(c2, "/Copying was blocked/.test(document.getElementById('vtoast').textContent)")
+        c2.locator("#certBox").scroll_into_view_if_needed(); c2.screenshot(path=os.path.join(OUT, "certificate-ready.png"))
+        with cx2.expect_page() as info: c2.click("#certBox a")
+        k = info.value; k.wait_for_selector(".cert-grid"); assert f"{float(fall):.1f}%" in k.inner_text(".cert-grid") and float(fall) > 60, (fall, k.inner_text(".cert-grid"))
     cx2.close()
     cx.close()
 
