@@ -1542,6 +1542,18 @@ with sync_playwright() as p:
             assert not cut, f"text runs off the screen on {pg} at {px}px default text on a {w}px phone: {cut}"
             bp.close()
         bx.close()
+    # The report itself, with every part open. The Benchmark column used to run off a phone's edge at 20px and 24px, and at
+    # 32px the score's figures did too. More years than fit start at the latest.
+    for px, w in ((20, 320), (24, 390), (32, 390)):
+        bx = p.chromium.launch_persistent_context(big_text(px), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": w, "height": 844}, is_mobile=True, has_touch=True)
+        bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
+        bp.goto(BASE + "/", wait_until="networkidle"); wait(bp, "window.__verifyReady === true")
+        bp.click("[data-sample=honest]"); bp.wait_for_selector("#result1 .actions", state="attached")
+        bp.evaluate("document.querySelectorAll('#result1 [data-rfold][aria-expanded=false]').forEach((x) => x.click())"); bp.wait_for_timeout(400)
+        cut = bp.evaluate(CUT, "#result1")
+        assert not cut and bp.evaluate("document.querySelector('#result1 .conditions td.n').offsetWidth > 0"), f"the report runs off a {w}px screen at {px}px default text: {cut}"
+        assert bp.evaluate("(() => { const o = document.querySelector('.yrs ol').getBoundingClientRect(), y = document.querySelector('.yrs li:last-child .y-yr').getBoundingClientRect(); return y.right <= o.right + 1; })()"), f"the latest year is out of sight at {px}px"
+        bx.close()
     bx = p.chromium.launch_persistent_context(big_text(24), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
     bp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(bp, "window.__landingReady === true")
@@ -1554,6 +1566,18 @@ with sync_playwright() as p:
     # now differ from its neighbours in something the palette keeps (fill, text colour, outline, underline).
     fx = b.new_context(viewport={"width": 1280, "height": 900}, forced_colors="active", reduced_motion="reduce")
     SIG = """(e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color, s.borderBottomColor, s.outlineStyle === 'none' ? '' : s.outlineWidth + s.outlineColor, s.textDecorationLine].join('|'); }"""
+    # The report's drawings kept their numbers but lost every bar, the score inside its ring and the logo's compass.
+    fp = fx.new_page(); fp.on("pageerror", lambda e: errors.append(str(e)))
+    fp.goto(BASE + "/", wait_until="networkidle"); wait(fp, "window.__verifyReady === true")
+    fp.click("[data-sample=honest]"); fp.wait_for_selector("#result1 .actions", state="attached")
+    fp.evaluate("document.querySelectorAll('#result1 [data-rfold][aria-expanded=false]').forEach((x) => x.click())"); fp.wait_for_timeout(300)
+    gone = fp.evaluate("""() => { const page = getComputedStyle(document.body).backgroundColor, out = [];
+      for (const [sel, prop] of [['.y-bar', 'backgroundColor'], ['.y-bm', 'backgroundColor'], ['.cbar i', 'backgroundColor'], ['.clegend b', 'backgroundColor'], ['.ddr-track i', 'backgroundColor'], ['.ddr dt i', 'backgroundColor'], ['.parts .bar i', 'backgroundColor'], ['.gauge text', 'fill'], ['.brand svg path', 'fill'], ['.brand svg circle', 'stroke']]) {
+        const all = [...document.querySelectorAll(sel)]; if (!all.length) out.push('no ' + sel);
+        if (all.some((e) => { const c = getComputedStyle(e)[prop]; return c === page || c === 'rgba(0, 0, 0, 0)'; })) out.push(sel); }
+      return out; }""")
+    assert not gone, f"in forced colours these parts of the report cannot be seen: {gone}"
+    fp.close()
     fp = fx.new_page(); fp.on("pageerror", lambda e: errors.append(str(e)))
     fp.goto(BASE + "/overview.html", wait_until="networkidle"); wait(fp, "window.__pageReady === true")
     on, off = fp.evaluate(SIG, fp.query_selector("#period button[aria-pressed=true]")), fp.evaluate(SIG, fp.query_selector("#period button[aria-pressed=false]"))

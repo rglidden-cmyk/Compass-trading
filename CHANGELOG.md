@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **The report can be read in Windows High Contrast.** That setting removed the score inside its ring, the bars for each
+  year, the score and the prop-firm replays, the whole "worst fall" drawing and the compass in the logo. All are back.
+- **Larger text no longer pushes figures off a phone.** With the browser's text set to 20px or 24px, the Benchmark column
+  ran off the edge; at 32px the score's figures did too. Everything now fits, and "Restore a saved record" wraps.
+- **The latest years come first into view** when a small phone can't fit them all.
+
 - **A loss is no longer called a lucky pick.** With ten or more tries, a strategy that only lost money was told "luck
   alone could produce a result this good". It now reads "After tuning stopped, it lost money", with how much. One that
   shone before tuning stopped and lost afterwards is still "Likely overfit". The Python client agrees.

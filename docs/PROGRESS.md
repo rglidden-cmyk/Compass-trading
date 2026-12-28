@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (08:25 hourly run): readable with larger text and in high contrast
+
+- **How:** opened the page and a whole SIMULATED report on a phone held sideways, a 320px phone, with the browser's text at 20, 24 and 32px, and in forced colours.
+- **Why had the tests missed it?** There was a large-text test and a forced-colours test, but neither opened a report. They checked pages, and the report only exists after a click. Both now open one, with every part unfolded.
+- **Why did the drawings vanish?** Forced colours replace every background with the page's own, and the bars are nothing but backgrounds. They now keep their colours, and white parts take the text's colour.
+- **Fine as it was:** the page held sideways. **Not tested:** a real Windows PC or a real phone.
+- **Comparable products:** from general knowledge, not looked up this hour: government design systems test forced colours and 200% text on the result page, not only the form.
+
 ## 2026-12-28 (07:25 hourly run): a loss is not a lucky pick
 
 - **How:** ranked four awkward sets of SIMULATED files (copies, losers, mixed periods, unreadable) and read each ranking as text.

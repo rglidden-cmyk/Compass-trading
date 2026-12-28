@@ -348,9 +348,12 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
 // screen is folded (verify.css): a printed or saved report always has everything.
 const openFolds = new Set();
 const foldButton = (name, label) => `<button type="button" class="rfold${openFolds.has(name) ? ' shown' : ''}" data-rfold="${name}" aria-expanded="${openFolds.has(name)}">${esc(label)}</button>`;
+/** More years than fit are scrolled sideways: the latest are the ones to see first. */
+const latestYears = () => requestAnimationFrame(() => $$('.yrs ol').forEach((x) => { x.scrollLeft = x.scrollWidth; }));
 function toggleFold(b) {
   const open = !openFolds.has(b.dataset.rfold);
   open ? openFolds.add(b.dataset.rfold) : openFolds.delete(b.dataset.rfold);
+  if (open) latestYears();
   b.classList.toggle('shown', open); b.setAttribute('aria-expanded', String(open));
 }
 /** What to do next, in order (verify.js decides it from the verdict). A step about a field of the form leads to it. */
@@ -660,6 +663,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: (input.standIn && ONE ? askEvery(input.standIn.every) : '') + (sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '') });
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
+    latestYears();
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
     const notes = [late, ...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
