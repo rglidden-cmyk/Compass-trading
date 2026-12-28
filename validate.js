@@ -94,6 +94,21 @@ function normDate(s) {
   return null;
 }
 
+/** Seconds since 1970, also in thousandths, millionths or billionths (TradingView and pandas write these): the time as text, or null. */
+export function unixTime(c) {
+  const t = String(c).trim().replace(/\.\d+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
+  return per ? new Date(Math.floor(Number(t) / per + 1e-4) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+/**
+ * Excel's own day numbers: 41641 is 2 January 2014, 41641.5 noon that day. A date column that lost its date format is saved like this. Gives the
+ * dates as text, or null. Only for a column named as a date and whole years from 1970 to 2069, since a price can look the same.
+ */
+export function excelDays(name, cells) {
+  const n = cells.map((c) => String(c).trim().replace(/^(\d{5}),(?=\d+$)/, '$1.')), filled = n.filter(Boolean);
+  if (!/^$|date|time|day|period|datum|data|fecha|jour/i.test(String(name).trim()) || filled.length < 2 || !filled.every((c) => /^\d{5}(\.\d+)?$/.test(c) && +c >= 25569 && +c < 62093)) return null;
+  return n.map((c) => { if (!c) return c; const t = new Date(Math.round((+c - 25569) * 86400) * 1000).toISOString(); return c.includes('.') ? t.slice(0, 19).replace('T', ' ') : t.slice(0, 10); });
+}
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 /**
  * A month without a day, as funds publish their returns: 2018-01, 2018/01, 201801, 01/2018, Jan 2018, January-2018. Gives the last day
@@ -429,7 +444,11 @@ export function parseReturnsCsv(text, opt = {}) {
   const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
   if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
-  let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
+  let rows = lines.slice(1).map((l) => l.split(delim));
+  // Seconds since 1970 and Excel's day numbers stand for dates when the whole column is written so.
+  const stamps = rows.map((r) => r[0].trim().replace(/^"|"$/g, '')), told = stamps.every(unixTime) ? stamps.map(unixTime) : excelDays(header[0], stamps);
+  if (told) rows = rows.map((r, i) => [told[i], ...r.slice(1)]);
+  let dates = rows.map((r) => normDate(r[0]));
   if (dates.every((d) => !d)) { const months = rows.map((r) => monthEnd(r[0])); if (months.every(Boolean)) dates = months; }
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0 && rows.every((r) => /^"?(19|20)\d\d"?$/.test(r[0].trim()))) throw new Error(tooFar('a year'));
@@ -453,8 +472,6 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const aside = helperColumns(numeric.map((c) => c.name)), ignored = bars ? header.slice(1).filter((n, j) => n && !bars.use.includes(j)) : numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
-  // "1.5%" is 0.015. Most cells must carry the sign, as on the page; under a name that says percent the unit is known already.
-  for (const c of numeric) if (rows.filter((x) => /%$/.test(cell(x, c.j))).length > c.filled / 2 && !/%|pct|percent/i.test(c.name)) { c.raw = c.raw.map((x) => x / 100); c.signs = true; }
   for (const c of numeric) Object.assign(c, figuresOf(c.name, c.raw));
   const kindOf = (c) => (c.running ? 'equity' : c.factors || c.unit ? 'returns' : columnKind(c.name, c.raw));
   const not = notResults(numeric.map((c) => ({ name: c.name, raw: c.raw, kind: c.running ? 'running' : kindOf(c) }))); ignored.push(...numeric.filter((_, i) => not.has(i)).map((c) => c.name));
@@ -488,7 +505,7 @@ export function parseReturnsCsv(text, opt = {}) {
     const equity = kindOf(c) === 'equity'; let last = c.raw[c.blank.indexOf(false)] ?? 0;
     c.raw = c.raw.map((x, i) => (c.blank[i] ? (equity ? last : 0) : (last = x)));
   }
-  const conv = (c) => { const kind = kindOf(c); return { name: c.name, kind, ...(c.running && { running: true }), ...(c.factors && { factors: true }), ...(c.unit && { unit: c.unit }), ...(c.signs && { signs: true }), r: toReturns(kind, c.raw) }; };
+  const conv = (c) => { const kind = kindOf(c); return { name: c.name, kind, ...(c.running && { running: true }), ...(c.factors && { factors: true }), ...(c.unit && { unit: c.unit }), r: toReturns(kind, c.raw) }; };
   const strat = conv(others[0]);
   const variants = [];
   for (const v of others.slice(1).map(conv)) if ([strat, ...variants].some((s) => sameBets(s.r, v.r))) ignored.push(v.name); else variants.push(v);
@@ -687,7 +704,6 @@ export function evidenceReport(parsed, opt = {}) {
   if (trialsIn === 1 && !variants.length) warnings.push('Trials is 1: the Deflated Sharpe assumes this was the only version you ever tried. If you tried others, enter how many.');
   if (parsed.ignored?.length) warnings.push(`Judged "${strategy.name}". Not used: ${parsed.ignored.map((x) => `"${x}"`).join(', ')} (working columns, not strategies).`);
   if (strategy.factors) warnings.push(`"${strategy.name}" was read as growth factors: 1.002 is a gain of 0.2%.`);
-  if (strategy.signs) warnings.push(`"${strategy.name}" was read as percents: 1.5% is a return of 0.015.`);
   if (strategy.running) warnings.push(`"${strategy.name}" is a running total, so each period's return was worked out from it.`);
   if (parsed.market) warnings.push(`Judged "${strategy.name}". "${parsed.market}" was read as the market's own returns and used as the benchmark.`);
   if (!benchmark) warnings.push('No benchmark column, so excess return is measured against cash (0%). Add a "benchmark" column (e.g. SPY daily returns) for a fair comparison.');
