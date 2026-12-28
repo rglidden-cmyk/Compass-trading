@@ -229,3 +229,16 @@ test('two-digit years, Unix times and pandas row numbers are read, and a date th
   // A list of trades is read the same way.
   assert.match(tidy(file((d) => `${us(d)} 15:00`, 'close time,profit')).csv, /\n2023-12-01 15:00,/);
 });
+
+test('a list of trades is read with the same date styles as a table of returns', () => {
+  const M = ['Jan', 'Feb', 'Mar', 'Apr'], rows = [['2024-01-30', 120], ['2024-01-31', -80.5], ['2024-02-01', 40], ['2024-02-02', 15]], p = (d) => d.split('-');
+  const file = (f, head = 'close time,profit') => [head, ...rows.map(([d, x], i) => `${f(d, i)},${x}`)].join('\n'), read = (t) => { const r = tidy(t); return [parseReturnsCsv(r.csv).trades.map((x) => [x.d, x.pnl]), r.notes.join(' ')]; };
+  const styles = { named: [(d) => `${p(d)[2]}-${M[p(d)[1] - 1]}-2024 15:00`, /month names/], short: [(d) => `${p(d)[2]}-${M[p(d)[1] - 1]}-24`, /month names/], words: [(d) => `"${M[p(d)[1] - 1]} ${+p(d)[2]}, 2024 3:05 PM"`, /month names/], weekday: [(d) => `"${new Date(d).toUTCString().slice(0, 16)}"`, /month names/],
+    unix: [(d) => Date.parse(d) / 1000 + 54000, /UTC/], ms: [(d) => Date.parse(d) + 54000000, /UTC/] };
+  for (const [k, [f, note]] of Object.entries(styles)) { const [list, said] = read(file(f)); assert.deepEqual(list, rows, k); assert.match(said, note, k); }
+  assert.match(tidy(file(styles.words[0])).csv, /\n2024-01-30 15:05:00,120/); // the time of day is kept
+  // Both ends of a trade share one note, and an order's long number is not a time.
+  const both = tidy(file((d, i) => `170000000${i},${styles.named[0](d)},${styles.named[0](d)}`, 'order id,entry time,exit time,profit'));
+  assert.equal(both.notes.length, 1); assert.match(both.notes[0], /“entry time” and “exit time”/); assert.match(both.csv, /\n1700000000,2024-01-30 15:00:00,2024-01-30 15:00:00,120/);
+  const plain = file((d) => `${d} 15:00`); assert.deepEqual(tidy(plain), { csv: plain, notes: [] });
+});

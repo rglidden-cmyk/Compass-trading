@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Trade lists accept the same dates as returns
+
+- **Fixed:** a list of trades with dates like 02-Jan-2024 or "Jan 2, 2024", with a weekday in front, or with Unix times (as many crypto exports have) was refused. These are
+  read now, and the page says how. A weekday in front is also accepted in a table of returns.
+
 ### Basis points and log returns are read correctly
 
 - **Fixed:** a column named "return (bps)" was read as returns of thousands of percent and called a data problem. A column named "log return" was compounded as if it held

@@ -17,6 +17,7 @@ function split(line, delim) {
 }
 const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d\d)(?=$|[\sT])/, NAMED_DATE = /^(\d{1,2})[\s-]([a-z]{3})[a-z]*\.?,?[\s-](\d{4}|\d\d)(?=$|[\sT,])/i;
 const fullYear = (y) => (y.length > 2 ? y : String(+y < 70 ? 2000 + +y : 1900 + +y));
+const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(?=[a-z\d])/i;
 /** Seconds since 1970, also in thousandths, millionths or billionths (TradingView and pandas write these): the time as text, or null. */
 function unixTime(c) {
   const t = String(c).trim().replace(/\.0+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
@@ -24,15 +25,16 @@ function unixTime(c) {
 }
 const turns = (list, k) => list.filter((m, i) => i && m[k] !== list[i - 1][k]).length;
 /** How a column writes its dates: whether 03/04 is 3 April is decided by the whole column, not cell by cell. */
-function dateReader(cells, likelyDayFirst = false) {
+function dateReader(raw, likelyDayFirst = false) {
+  const bare = (c) => c.replace(WEEKDAY, ''), cells = raw.map(bare);
   // 24-01-02 can put the year first or last. It is read only when the column settles it: the year is the part that changes least.
   const all = cells.map((c) => c.match(NUMERIC_DATE)).filter(Boolean), short = all.some((m) => m[4].length < 4), last = turns(all, 4), known = !short || (last < turns(all, 1) && last < turns(all, 3));
   const parts = known ? all : [], named = cells.map((c) => c.match(NAMED_DATE)).filter((m) => m?.[3].length === 2), namedOk = turns(named, 3) <= turns(named, 1);
   // With no day above 12 to go by: dots mean day first (as in Germany); slashes and dashes are read month first.
   const dayFirst = parts.some((m) => +m[1] > 12) || (!parts.some((m) => +m[3] > 12) && parts.length > 0 && (likelyDayFirst || parts.every((m) => m[2] === '.')));
   const unsure = parts.length > 0 && !parts.some((m) => +m[1] > 12 || +m[3] > 12);
-  const read = (c) => {
-    let m = c.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return iso(m[1], +m[2], +m[3]);
+  const read = (cell) => {
+    const c = bare(cell); let m = c.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return iso(m[1], +m[2], +m[3]);
     m = c.match(/^(\d{4})(\d{2})(\d{2})$/); if (m) return iso(m[1], +m[2], +m[3]);
     m = known && c.match(NUMERIC_DATE); if (m) return dayFirst ? iso(fullYear(m[4]), +m[3], +m[1]) : iso(fullYear(m[4]), +m[1], +m[3]);
     m = c.match(NAMED_DATE); if (m && (namedOk || m[3].length > 2)) return iso(fullYear(m[3]), MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
@@ -281,7 +283,7 @@ export function tidy(text, { percent = false } = {}) {
   const notes = [], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
-    const [head, ...body] = rows, commas = []; let turned = false, rewritten = false;
+    const [head, ...body] = rows, commas = [], named = [], unix = []; let turned = false, rewritten = false;
     if (['Entry Time', 'Exit Time', 'Symbols', 'Order Ids'].every((n) => head.includes(n))) notes.push('Read as QuantConnect’s closed trades. “Download Results” on its Overview tab gives a better check: it includes open positions, the benchmark and the real balance.');
     // A file saved with decimal commas ("95,90 $") comes from a place that also writes the day first.
     if (!text.split(/\r?\n/, 1)[0].includes(',')) head.forEach((name, j) => {
@@ -291,10 +293,18 @@ export function tidy(text, { percent = false } = {}) {
     if (commas.length) notes.push(`${commas.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${commas.length === 1 ? 'uses' : 'use'} decimal commas.`);
     head.forEach((_, j) => {
       const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0);
+      // Month names, weekdays and seconds since 1970, in a column named as a time: a long number elsewhere is an order's id.
+      const filled = cells.filter((c) => c.trim()), plain = (c) => /^\d{4}[-/.]?\d{1,2}[-/.]?\d{1,2}(?!\d)/.test(c), odd = /date|time|close|exit|entry|open/i.test(head[j]) && !d.numeric && !filled.every(plain) && filled.filter(d.read).length >= 0.5 * filled.length;
+      if (odd) {
+        (filled.some(unixTime) ? unix : named).push(`“${head[j]}”`); body.forEach((r) => { const c = r[j] ?? '', to = d.read(c), s = daySeconds(c); if (to) r[j] = unixTime(c) ?? (s > 0 ? `${to} ${new Date(s * 1000).toISOString().slice(11, 19)}` : to); });
+        rewritten = true; return;
+      }
       if (!d.numeric || !(d.dayFirst || d.short)) return;
       body.forEach((r) => { const to = d.read(r[j] ?? ''); if (to) r[j] = r[j].replace(NUMERIC_DATE, to); }); if (d.dayFirst) turned = true; else rewritten = true;
     });
     if (turned) notes.push('Dates were read with the day first.');
+    if (named.length) notes.push(`Dates written with month names were read, in ${named.join(' and ')}.`);
+    if (unix.length) notes.push(`Times written as seconds since 1970 were read in UTC, in ${unix.join(' and ')}.`);
     return turned || rewritten || commas.length ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes } : { csv: text, notes };
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };

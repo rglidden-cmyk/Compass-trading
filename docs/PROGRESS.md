@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (dates in trade lists)
+
+- The trade branch of `tidy()` in `ui/tidy.js` rewrites such columns, only when their name is about time, so an order's id is left alone.
+
 ## 2026-12-28 (units by name)
 
 - `BPS_RE` and `LOG_RE` in `validate.js`, `_BPS` and `_LOG` in the Python client. Log returns are converted after `repeats()`, which still finds the same returns in two forms.
