@@ -94,6 +94,21 @@ function normDate(s) {
   return null;
 }
 
+/** Seconds since 1970, also in thousandths, millionths or billionths (TradingView and pandas write these): the time as text, or null. */
+export function unixTime(c) {
+  const t = String(c).trim().replace(/\.\d+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
+  return per ? new Date(Math.floor(Number(t) / per + 1e-4) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+/**
+ * Excel's own day numbers: 41641 is 2 January 2014, 41641.5 noon that day. A date column that lost its date format is saved like this. Gives the
+ * dates as text, or null. Only for a column named as a date and whole years from 1970 to 2069, since a price can look the same.
+ */
+export function excelDays(name, cells) {
+  const n = cells.map((c) => String(c).trim().replace(/^(\d{5}),(?=\d+$)/, '$1.')), filled = n.filter(Boolean);
+  if (!/^$|date|time|day|period|datum|data|fecha|jour/i.test(String(name).trim()) || filled.length < 2 || !filled.every((c) => /^\d{5}(\.\d+)?$/.test(c) && +c >= 25569 && +c < 62093)) return null;
+  return n.map((c) => { if (!c) return c; const t = new Date(Math.round((+c - 25569) * 86400) * 1000).toISOString(); return c.includes('.') ? t.slice(0, 19).replace('T', ' ') : t.slice(0, 10); });
+}
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 /**
  * A month without a day, as funds publish their returns: 2018-01, 2018/01, 201801, 01/2018, Jan 2018, January-2018. Gives the last day
@@ -429,7 +444,11 @@ export function parseReturnsCsv(text, opt = {}) {
   const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
   if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
-  let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
+  let rows = lines.slice(1).map((l) => l.split(delim));
+  // Seconds since 1970 and Excel's day numbers stand for dates when the whole column is written so.
+  const stamps = rows.map((r) => r[0].trim().replace(/^"|"$/g, '')), told = stamps.every(unixTime) ? stamps.map(unixTime) : excelDays(header[0], stamps);
+  if (told) rows = rows.map((r, i) => [told[i], ...r.slice(1)]);
+  let dates = rows.map((r) => normDate(r[0]));
   if (dates.every((d) => !d)) { const months = rows.map((r) => monthEnd(r[0])); if (months.every(Boolean)) dates = months; }
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0 && rows.every((r) => /^"?(19|20)\d\d"?$/.test(r[0].trim()))) throw new Error(tooFar('a year'));

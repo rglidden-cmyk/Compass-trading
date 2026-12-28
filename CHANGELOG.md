@@ -6,6 +6,9 @@ Notable changes, newest first.
 
 - **Several stocks in one column are refused.** Rows for three stocks, each at its own hour of the day, were compounded
   into one daily return. They are now refused with a reason. Hours of one strategy are still combined.
+- **The API reads two more kinds of dates.** Files with Excel's day numbers (45292) or Unix times (1704067200) were
+  refused there, though the page and the Python client read them. All three now give the same verdict.
+  The page also reads Excel's day numbers when their column has no heading; it took the heading row for data.
 
 - **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
   "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer

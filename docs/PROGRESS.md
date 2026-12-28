@@ -14,6 +14,11 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 - `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
 
+## 2026-12-28 (18:16 hourly run): Excel's day numbers and Unix times in the API
+
+- `excelDays()` and `unixTime()` moved from `ui/tidy.js` to `validate.js`; `parseReturnsCsv()` and the page now share them. Python has its own copy of the rule in `_dates()`.
+- Still page and Python only: dates with the day first or a two-digit year, and month names with a day.
+
 ## 2026-12-28 (Excel day numbers)
 
 - `excelDays()` in `ui/tidy.js`, and the same rule in the Python client's `_dates()`. It needs a column named as a date (or no name), since a price can look the same.
