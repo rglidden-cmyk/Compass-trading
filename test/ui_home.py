@@ -125,6 +125,10 @@ with sync_playwright() as p:
     g.click("[data-bact=full]"); wait(g, f"document.querySelector('#result1 .verdict')?.innerText.includes({json.dumps(name)})", 30000)
     assert "simulated" in g.inner_text("#result1 .verdict") and g.input_value("#mTrials") == "10", "a sample stays labelled, with the versions it was screened with"
     assert g.get_attribute("#result1 .gauge", "aria-label") == f"Skill score {row.strip()} out of 100" and g.locator("#result1 [data-act=register]").count(), "the full check agrees with the list"
+    # The number of tries behind every verdict is said, leads to its setting, and follows it.
+    tried = lambda: g.inner_text("#bTried"); assert tried() == "Each is judged as the best of 10 versions tried.", tried(); fit = lambda: g.locator("#result2 tbody [data-verdict], #result2 tbody tr", has_text="Likely overfit").count(); was = fit()
+    g.click("#result2 [data-bact=tries]"); assert g.evaluate("document.activeElement.id === 'bTrials' && (() => { const t = document.activeElement.getBoundingClientRect(); return t.top > 0 && t.bottom < innerHeight; })()")
+    g.keyboard.type("1"); g.keyboard.press("Tab"); wait(g, "/only version tried/.test(document.querySelector('#bTried').textContent)", 60000); assert fit() < was, (was, fit())
     g.fill("#thresholds [name=minScore]", "100"); g.press("#thresholds [name=minScore]", "Tab"); assert g.inner_text("#bWhy") != why, "the reasons follow the rules"
     for u in ("/privacy.html", "/terms.html", "/report.html"):
         g.goto(BASE + u, wait_until="networkidle"); assert g.locator("#top nav").count() == 0 and g.is_visible("#top .brand"), f"{u} has the plain frame"
@@ -652,6 +656,9 @@ with sync_playwright() as p:
     sizes = g.evaluate("[...document.querySelectorAll('#result1 .csizes tbody tr')].map((r) => [parseInt(r.cells[1].textContent), parseInt(r.cells[2].textContent), !!r.querySelector('.pill')])")
     assert len(sizes) == 4 and all(not best or (ok >= 50 and out <= 15) for ok, out, best in sizes), sizes
     assert "so 100,000 is assumed, and these odds depend on it" in g.evaluate("document.querySelector('#result1 .challenge').textContent")
+    # Ten years scored 0 of 10 for length: the reason is beside it.
+    g.click("[data-sample=overfit]"); wait(g, "/Likely overfit/.test(document.querySelector('#result1 [data-verdict]')?.textContent)", 30000)
+    assert g.evaluate("[...document.querySelectorAll('#result1 .parts tr')].some((r) => /Length of the whole record.*did not make money after tuning stopped.*0\\.0 \\/ 10/.test(r.textContent.replace(/\\s+/g, ' ')))")
     odd = g.evaluate("""() => [...document.querySelectorAll('#result1 *')].filter((e) => { const s = getComputedStyle(e), m = s.backgroundColor.match(/^rgb\\((\\d+), (\\d+), (\\d+)\\)$/);
       return (!e.matches('.i-tip') && /Iowan|Palatino|Georgia/.test(s.fontFamily)) || (m && +m[1] < 60 && m[3] - m[1] < 6); }).map((e) => e.tagName + '.' + e.className)""")
     steps = g.evaluate("getComputedStyle(document.querySelector('#result1 .next li'), '::before').fontFamily"); assert not re.search("Iowan|Palatino|Georgia", steps), ("the step numbers", steps)

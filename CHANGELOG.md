@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **The ranking says how many tries it assumes.** Every ranked strategy is judged as the best of 10 versions, while a
+  single check starts at one, so the same file could be "Likely overfit" in one and "Underperforming" in the other. The
+  number now stands above the ranking, with a button that leads to it.
+- **A low mark for length has a reason.** A ten-year record could score 0 of 10 for its length. The score now says how
+  many years were needed, or that no length is enough when it lost money after tuning stopped.
+
 - **Whether it lowered risk is answered, not asked.** A strategy behind its benchmark was told to "check that its falls
   were smaller", though Compass had both records. The report now gives both worst falls, and says which was deeper.
 - **The benchmark's worst fall** stands beside the strategy's in the key numbers and the downloaded summary.

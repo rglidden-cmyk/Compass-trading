@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (13:25 hourly run): say what is assumed
+
+- **How:** read the overfit and data-problem examples and a ranking of every example file in full (all SIMULATED).
+- **Why did one file get two verdicts?** The ranking counts 10 tries for each strategy and a single check counts 1. Ten is the careful choice for many applicants, so it stays; saying nothing about it was the fault.
+- **Why did ten years score 0 of 10 for length?** That mark compares the length with what the result needs, and a loss after tuning can never have enough. The new name from 11:25 made this easier to misread.
+- **Verdicts and scores are unchanged.**
+- **Comparable products:** from general knowledge, not looked up this hour: screening tools show their active settings above the results.
+
 ## 2026-12-28 (12:25 hourly run): answer it, do not assign it
 
 - **How:** read the QuantConnect example and a made-up monthly fund (SIMULATED) in full, beside their written summaries.

@@ -210,6 +210,8 @@ function costRoomHtml(c) {
     <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }
+/** Why a record's length did not earn full marks: ten years scored 0 of 10 without a word when the unseen part lost money. */
+const lengthNote = (s) => (s.minBacktestYears > 0 && Number.isFinite(s.minBacktestYears) ? `This Sharpe and number of tries need ${num(Math.ceil(s.minBacktestYears * 10) / 10, 1)} years.` : 'No length is enough, because it did not make money after tuning stopped.');
 /** How long the unseen part is, and how long it would have to be for its lead to be clear: the same sum as under “What to do next”.
  *  The verdict asks for a year whatever the sum says, so no less is ever named here; and a time that falls short never rounds up to what it needs. */
 function unseenYears(rep, broken) {
@@ -290,7 +292,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
   const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
   const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? `, with ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(' and ')} counted in` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
-  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15, s.robustShare == null && 'Half marks: it takes 3 full years to check.'], ['Not overfitted', rep.score.parts.pbo, 15, s.pbo == null && 'Half marks: add your other versions as columns to check.'], ['Length of the whole record', rep.score.parts.length, 10]];
+  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15, s.robustShare == null && 'Half marks: it takes 3 full years to check.'], ['Not overfitted', rep.score.parts.pbo, 15, s.pbo == null && 'Half marks: add your other versions as columns to check.'], ['Length of the whole record', rep.score.parts.length, 10, rep.score.parts.length < 9.95 && lengthNote(s)]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
     ${broken ? '' : gauge(rep.score.score, rep.verdict.tone)}
@@ -788,7 +790,7 @@ function batchTbody(res) {
 }
 function batchHtml(res) {
   return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted b-hint">${res.rows.every((x) => !x.report.ok) ? `${touchFirst() ? 'Tap' : 'Click'} a row to see why.` : `Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.`}</span></p>
-  ${ONE ? `<p id="bWhy" class="muted small-note">${whyFailed(res)}</p>` : ''}
+  ${ONE ? `<p id="bWhy" class="muted small-note">${whyFailed(res)}</p><p class="muted small-note"><span id="bTried">${triedText(res)}</span> <button type="button" class="link b-hint" data-bact="tries">Change the number</button></p>` : ''}
   <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" />${ONE ? '' : `<span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span>`}<span style="margin-left:auto"></span>${ONE ? '<button type="button" class="btn sm" data-bact="cols" aria-pressed="false">All columns</button>' : ''}<button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}${ONE ? ' lite' : ''}"><thead><tr><th data-sort="id">Strategy</th><th class="c-v" data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n c-r" data-sort="total">Total return</th><th class="n c-x" data-sort="sharpe">Sharpe</th><th class="n c-x" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n c-x" data-sort="sortino">Sortino</th><th class="n c-x" data-sort="dd">Max DD</th><th class="n c-x" data-sort="pf">Profit factor</th><th class="n c-x" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-x c-tl" data-sort="acct">Account</th><th class="n c-x c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}
@@ -803,6 +805,11 @@ function batchHtml(res) {
     <dt>Challenge</dt><dd>How often resampled histories of this strategy would have passed a typical prop-firm challenge. A simulation, not a promise.</dd>
   </dl></details>
   <div id="batchDetail"></div>`;
+}
+/** How many tries each strategy is judged by. The same file checked on its own starts at one, so its verdict there can differ. */
+function triedText(res) {
+  const n = batchJob.set.trials, more = res.rows.some((r) => r.report.ok && r.report.meta.trials > n);
+  return `Each is judged as ${n === 1 ? 'the only version tried' : `the best of ${n.toLocaleString('en-US')} versions tried`}.${more ? ' Files that hold more versions are judged by their own number.' : ''}`;
 }
 /** One line on why the rest failed: how many stopped at each rule, counting the first rule each one missed. */
 function whyFailed(res) {
@@ -826,7 +833,7 @@ function showAgain(rows) {
     [...$$('#result2 tr[data-id]')].find((tr) => tr.dataset.id === open)?.classList.add('sel');
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
-  $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) $('#bWhy').innerHTML = whyFailed(lastBatch);
+  $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) { $('#bWhy').innerHTML = whyFailed(lastBatch); $('#bTried').textContent = triedText(lastBatch); }
   say(summaryText(lastBatch, was));
 }
 function openRow(id, animate = true) {
@@ -1358,6 +1365,7 @@ async function init() {
     }
     const b = e.target.closest('[data-bact]');
     if (b?.dataset.bact === 'cols') { const lite = $('#result2 .batch').classList.toggle('lite'); b.setAttribute('aria-pressed', String(!lite)); return; }
+    if (b?.dataset.bact === 'tries') { const f = $('#bTrials'); f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); f.focus({ preventScroll: true }); return f.select(); }
     if (b?.dataset.bact === 'full') return openFull($('#result2 tr.sel')?.dataset.id);
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
