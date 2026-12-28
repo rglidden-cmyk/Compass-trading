@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The Python client reads dates as the page does
+
+- **Fixed:** `python -m compass_verify` stopped with an error on dates like 31.12.2024 and on Unix times, and refused files saved with pandas' own `to_csv()`, which puts row
+  numbers in front, and files with the newest row first. It reads them all now, and says how. A date that can mean two days is refused with a reason.
+
 ### Profit in money per strategy
 
 - **Fixed:** a file with a column of profit in money for each strategy ("alpha pnl", "beta pnl") was read as returns of thousands of percent, and every strategy was called

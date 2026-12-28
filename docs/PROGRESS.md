@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (dates in the Python client)
+
+- `_open()` and `_dates()` in `clients/python/compass_verify/__main__.py`, with `tests/test_dates.py`. Excel's day numbers are still refused, on the page too.
+
 ## 2026-12-28 (profit in money per strategy)
 
 - `moneyHeading()` in `ui/tidy.js` gives such a column the heading of a list of trades. Only the page does this; the API still wants a plain "pnl".

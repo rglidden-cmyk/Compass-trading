@@ -2,7 +2,7 @@
 The CSV needs a date column first, then the strategy's returns (decimals, a "%" column or an account balance). A column
 named like a benchmark is the benchmark; working columns (a price, a position, a drawdown) are left out; other numeric
 columns are versions you also tried."""
-import argparse, json, math, re, sys
+import argparse, io, json, math, re, sys
 import numpy as np
 import pandas as pd
 from .core import verify
@@ -171,9 +171,53 @@ def _has_hours(ix) -> bool:
     return True
 
 
+_DMY = re.compile(r"^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d\d)(?=$|[\sT])")
+_UNIX = {10: "s", 13: "ms", 16: "us", 19: "ns"}
+
+
+def _dates(cells):
+    """Dates pandas would misread, or None to leave them to it: seconds since 1970, and 31.12.2024, where the whole column says which
+    number is the day (dateReader in ui/tidy.js)."""
+    cells = [re.sub(r"\.0+$", "", str(c).strip()) for c in cells]
+    if cells and all(re.match(r"^[1-9]\d+$", c) and len(c) in _UNIX for c in cells):
+        print("Dates written as seconds since 1970 were read as days in UTC.", file=sys.stderr)
+        return pd.DatetimeIndex([pd.Timestamp(int(c), unit=_UNIX[len(c)]) for c in cells])
+    parts = [_DMY.match(c) for c in cells]
+    if not cells or not all(parts): return None
+    turns = lambda k: sum(a[k] != b[k] for a, b in zip(parts, parts[1:]))
+    if any(len(m[4]) < 4 for m in parts) and not (turns(4) < turns(1) and turns(4) < turns(3)): # 24-01-02 can put the year first
+        raise ValueError(f'"{cells[0]}" can mean more than one date. Write dates as YYYY-MM-DD.')
+    first = any(int(m[1]) > 12 for m in parts) or (not any(int(m[3]) > 12 for m in parts) and all(m[2] == "." for m in parts))
+    if not first: return None
+    print("Dates were read with the day first.", file=sys.stderr)
+    year = lambda y: y if len(y) > 2 else str((2000 if int(y) < 70 else 1900) + int(y))
+    try: return pd.DatetimeIndex(pd.to_datetime([f"{year(m[4])}-{int(m[3]):02d}-{int(m[1]):02d}{c[m.end():]}" for c, m in zip(cells, parts)]))
+    except ValueError: raise ValueError("Some dates have a month above 12. Write dates as YYYY-MM-DD.") from None
+
+
+def _open(path):
+    """The file with its dates as the index. pandas writes row numbers in front unless told not to: they are left out."""
+    how = dict(comment="#", sep=None, engine="python"); at = 0
+    text = path.read() if hasattr(path, "read") else None # an open file can be read only once
+    source = lambda: path if text is None else io.BytesIO(text) if isinstance(text, bytes) else io.StringIO(text)
+    head = pd.read_csv(source(), dtype=str, **how)
+    if len(head.columns) > 2 and len(head) > 1 and re.match(r"^(index|unnamed: 0)$", str(head.columns[0]).strip(), re.I):
+        n, day = head.iloc[:, 0].astype(str), head.iloc[:, 1].astype(str)
+        if n.str.fullmatch(r"\d+").all() and (n.astype("int64").diff().dropna() == 1).all() and day.str.match(r"^\d{4}[-/]?\d|^\d{1,2}[./-]\d|^[1-9]\d{9}").all(): at = 1
+    if at: head = head.iloc[:, 1:]
+    dates = _dates(head.iloc[:, 0]) if len(head.columns) else None
+    df = pd.read_csv(source(), index_col=at, parse_dates=dates is None, **how)
+    if at: df = df.iloc[:, 1:]
+    if dates is not None: df.index = dates
+    ix = df.index
+    if isinstance(ix, pd.DatetimeIndex) and len(ix) > 1 and ix.is_monotonic_decreasing and ix.is_unique:
+        print("The newest row came first, so the order was turned around.", file=sys.stderr); df = df.iloc[::-1]
+    return df
+
+
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
-    df = pd.read_csv(path, index_col=0, parse_dates=True, comment="#", sep=None, engine="python")
+    df = _open(path)
     if len(df) and all(re.match(r"^(19|20)\d\d(0[1-9]|1[0-2])$", str(d)) for d in df.index): # 201801, as in Ken French's files
         df.index = pd.to_datetime(df.index.astype(str), format="%Y%m") + pd.offsets.MonthEnd(0)
     if len(df.columns) and re.match(r"^time$", str(df.columns[0]).strip(), re.I): # the date and the time in a column each
