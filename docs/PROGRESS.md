@@ -4,6 +4,35 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (21:25 hourly run): dates that have not come yet
+
+- Read what eleven more odd files get. One with dates in 2031 to 2033 was judged as if they had happened. Why: no check
+  knew what day it was. It is now passed in, so stand-in dates (26 years of undated daily returns reach 2027) are left alone.
+- Weeks and months are often dated by their last day, so up to 31 days ahead is allowed there, and 2 for days (time zones).
+- Comparable products, from general knowledge, not looked up this hour: bookkeeping and tax software warns about entries
+  dated ahead, usually because a year was mistyped.
+- Shipped in the same pull request as the 19:25 and 20:25 runs, which was not merged yet.
+
+## 2026-12-28 (20:25 hourly run): percents beside plain zeros
+
+- A strategy flat on 80% of days, written "0", with the other days as "1.2%", showed a worst fall of 122.5%. Why: a column
+  counted as percent only when most cells had the sign, and a bare 0 counted against it. Zeros no longer vote.
+- With them gone, any other mix is a real one, and it can't be read safely ("0.8" may be 0.8% or 80%). It is refused with an
+  example of each. Before, a mix with mostly signs was read silently and wrongly.
+- Comparable products, from general knowledge, not looked up this hour: spreadsheets store 0 and 0% as the same number,
+  and importers such as pandas leave a mixed column as text rather than guess.
+- Shipped in the same pull request as the 19:25 run, which was not merged yet.
+
+## 2026-12-28 (19:25 hourly run): the report on a broken file
+
+- Read the whole report for a file with one year missing. It said 260 rows were absent without saying where, put the mild
+  note above the real problem, and asked for four more details although no verdict counts until the file is mended.
+  All three are fixed, in the Python client too.
+- Why did it ask? The steps about details were added for every verdict, and only the first step looked at which one it was.
+- Comparable products, from general knowledge, not looked up this hour: data checkers such as Great Expectations point at
+  the rows that failed, because a count alone sends people searching.
+- Pull request 128 is live and was checked on the live site. The live site still has no signing key (needs the owner).
+
 ## 2026-12-28 (18:25 hourly run): failure messages read in full
 
 - **How:** 27 bad or unusual files (SIMULATED) dropped on the page, and every answer read word for word.

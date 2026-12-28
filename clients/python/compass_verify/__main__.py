@@ -223,15 +223,20 @@ def _numbers(col):
     """Numbers as people write them: "$1,234.50", "1.234,5", "(0.4)" and "1.5%" (numberReader in ui/tidy.js). None when none is a number."""
     cells = ["" if pd.isna(c) or _BLANK.match(str(c).strip()) else str(c).strip() for c in col]
     bare = [re.sub(r"^\((.*)\)$", r"-\1", re.sub("[\u2212\u2013]", "-", re.sub(r"[$\u20ac\u00a3%\s]", "", c))) for c in cells]
-    filled = [c for c in cells if c]; pct = sum(c.endswith("%") for c in filled) > len(filled) / 2
+    # A flat day written 0 says nothing about the unit: 0 and 0% are the same (percentSigns in validate.js).
+    told = [i for i, c in enumerate(cells) if re.search("[1-9]", c)]; signed = [i for i in told if re.search(r"%\s*\)?$", cells[i])]; pct = 0 < len(signed) == len(told)
     # A comma is a decimal comma when some cell can't be read with it as a thousands mark (0,5 or 1.234,5).
     decimal = any(re.match(r"^-?[\d.]*,\d+$", c) and not re.match(r"^-?[1-9]\d{0,2}(,\d{3})+$", c) for c in bare) or (pct and any("," in c for c in bare) and not any("." in c for c in bare))
     plain = [c.replace(".", "").replace(",", ".", 1) if decimal else re.sub(r",(?=\d{3}(\D|$))", "", c) for c in bare]
     num = pd.Series(pd.to_numeric(pd.Series(plain, dtype=object), errors="coerce").to_numpy(dtype=float), index=col.index, name=col.name)
     if not num.notna().any(): return None
     if (num.isna().to_numpy() & np.array([bool(c) for c in cells])).any(): raise ValueError(f'Column "{col.name}" has values that are not numbers. Fix or remove those rows.')
+    says = re.search(r"%|pct|percent", str(col.name), re.I)
+    if signed and not pct and not says:
+        a, b = sorted((signed[0], next(i for i in told if i not in set(signed)))); on = lambda i: f'"{cells[i]}" on {str(col.index[i])[:10]}'
+        raise ValueError(f'Some cells of "{col.name}" have a percent sign and some don\'t: {on(a)}, {on(b)}. Write them all the same way.')
     if decimal: print(f'"{col.name}" uses decimal commas.', file=sys.stderr)
-    if pct and not re.search(r"%|pct|percent", str(col.name), re.I):
+    if pct and not says:
         print(f'"{col.name}" was read as percents.', file=sys.stderr); num = num / 100
     return num
 

@@ -4,6 +4,19 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **Results from the future are noticed.** A file with dates in 2033 got an ordinary report. It is now a data problem, with
+  how many returns are dated after today and what to check. A month or week dated by its last day is fine, and so are
+  lists without dates. A file that holds only a benchmark is told how to add its own returns or rename the column.
+
+- **A strategy that is often flat is read right when its returns carry percent signs.** Flat days written "0" outvoted the
+  few cells with a sign, so 1.2% was read as 120% and the file was called a data problem. A zero now says nothing about the
+  unit. When some figures carry a sign and others do not, the file is refused with one of each and its date; the unsigned
+  ones used to be divided by 100 without a word if most cells had a sign. The page, the API and the Python client agree.
+
+- **A file with days missing says where they are.** The report counted the missing rows but left you to find them; it now
+  names the dates on each side of the longest gap. What broke the file comes before what is only worth a look, and a
+  broken file is no longer followed by questions about tuning, versions and costs, which could not change its verdict.
+
 - **A file that can't be read says exactly why.** A day that does not exist gave "comes after Invalid Date"; it now names
   the row and what it says. Text among the numbers is quoted with its date. A balance of zero or less was answered with
   "Are these percents? … 3371972%"; it now says so, and what to do if the column is a running profit.

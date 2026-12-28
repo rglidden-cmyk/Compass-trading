@@ -253,6 +253,11 @@ export function dataFlags(dates, r, opts = {}) {
   const per = periodicity(dates);
   const ppy = per?.ppy ?? 252;
   const daily = per?.name === 'daily';
+  // 0. Results from days that have not come. A week or month is often dated by its last day, so those may run a little ahead.
+  if (opts.today && Date.parse(dates.at(-1)) - Date.parse(opts.today) > (daily ? 2 : 31) * 864e5) {
+    const ahead = dates.filter((d) => d > opts.today).length;
+    flags.push({ id: 'future', level: 'critical', text: `${ahead === dates.length ? 'All' : `${ahead} of`} ${dates.length} returns ${ahead === 1 ? 'is' : 'are'} dated after today, the last on ${dates.at(-1)}. Nobody has those results yet. Check the years, and whether day and month were swapped.` });
+  }
   // 1. Impossible or extreme single-period returns.
   const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length, top = r.reduce((k, x, i) => (Math.abs(x) > Math.abs(r[k]) ? i : k), 0);
   if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period, the largest ${(r[top] * 100).toFixed(1)}% on ${dates[top]}. ${r[top] < -1 ? 'Nothing can lose more than 100%. ' : ''}Either the file has errors, or it is in percent where decimals are expected.` });
@@ -311,7 +316,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (daily) {
     let gaps = 0;
     for (let i = 1; i < dates.length; i++) if ((Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 864e5 > 10) gaps++;
-    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap${gaps === 1 ? '' : 's'} of more than 10 days between rows. Missing periods can hide losses.` });
+    const where = longestGap(dates);
+    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps === 1 ? `Nothing between ${where}, a gap of more than 10 days.` : `${gaps} gaps of more than 10 days, the longest between ${where}.`} Missing periods can hide losses.` });
   }
   // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
@@ -324,7 +330,7 @@ export function dataFlags(dates, r, opts = {}) {
       const sure = absent.unusual > 0.05;
       flags.push({ id: 'missing-rows', level: sure ? 'critical' : 'warning', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short${sure ? ' in a way real results rarely do. Losing days may have been removed.' : '. A stop-loss and moving holidays can explain that; so can losing days left out.'} Include every trading day, with 0 for a day with no change.` });
     }
-    else if (!daily || seven) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${unit}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${unit}${seven ? ', weekends too' : ''}, with 0 when nothing changed.` });
+    else if (!daily || seven) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${unit}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${unit}${seven ? ', weekends too' : ''}, with 0 when nothing changed.${daily || opts.blanks ? '' : ` The longest gap is between ${longestGap(dates)}.`}` });
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
   const limit = daily ? 0.5 : 1, wild = (opts.benchmark || []).filter((x) => Math.abs(x) > limit).length;
@@ -468,6 +474,12 @@ function fallsText(mine, theirs) {
   const [a, b] = [mine, theirs].map((x) => `${(x * 100).toFixed(1)}%`), both = `its worst fall after tuning stopped was ${a}, against ${b} for the benchmark.`;
   return mine < theirs && a !== b ? `If it is meant to lower risk, it did: ${both}` : `It did not lower risk either: ${both}`;
 }
+/** Where the longest stretch without a row is, so that nobody has to search the file for it: "2021-12-31 and 2023-01-02". */
+function longestGap(dates) {
+  let at = 1, most = 0;
+  for (let i = 1; i < dates.length; i++) { const d = Date.parse(dates[i]) - Date.parse(dates[i - 1]); if (d > most) { most = d; at = i; } }
+  return `${dates[at - 1]} and ${dates[at]}`;
+}
 /**
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
@@ -475,6 +487,7 @@ function fallsText(mine, theirs) {
 export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, years = 1, lost, size }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
+    if (bad.includes('future')) add('dates', 'Correct the dates that have not come yet, then check it again.');
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
     if (bad.includes('missing-rows')) add('rows', 'Export every period, the flat and losing ones too, then check it again.');
     if (bad.includes('extreme') || bad.includes('benchmark-units')) add('units', 'Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.');
@@ -506,6 +519,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   else if (open && years >= 1 && !size && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
   if (open && !size?.copy && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
+  if (key === 'data') return out; // more details about a broken file would not change its verdict
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
   if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
   if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s returns, so it is compared with something fair.');
@@ -518,7 +532,8 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
  * Verify one strategy.
  * input: { csv } or { dates, returns, benchmark?, variants?: [{name, returns}] }
  * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices,
- *         accountSize (trade logs only: starting balance used to turn profits into returns; default 100,000) }
+ *         accountSize (trade logs only: starting balance used to turn profits into returns; default 100,000),
+ *         undated (bool: the dates are stand-ins, so they are not compared with today) }
  */
 export function verify(input, meta = {}) { return judge(input, meta); }
 
@@ -568,7 +583,7 @@ function judge(input, meta, read = null) {
   const id = reportId(dates, r, cleanMeta, { benchmark: parsed.benchmark?.r, variants: parsed.variants?.map((v) => v.r) });
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r, today: meta.undated ? null : new Date().toISOString().slice(0, 10) });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;

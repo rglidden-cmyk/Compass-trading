@@ -470,6 +470,22 @@ with sync_playwright() as p:
     for odd, said in (("2021-02-30,0.01", "“2021-02-30” where its date should be"), ("2021-01-06,oops", "“return” says “oops”, which is not a number")):
         bent = days60[:]; bent[5] = odd; g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(bent)).encode()})
         wait(g, f"document.querySelector('#result1').textContent.includes({said!r})", 15000); assert "Invalid Date" not in g.inner_text("#result1")
+    # Percents beside plain decimals cannot be read safely: both cells are named, and what to write instead.
+    mixed = [f"{x.split(',')[0]},{float(x.split(',')[1]) * 100:.2f}%" if i % 3 else x for i, x in enumerate(days60)]
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(mixed)).encode()})
+    wait(g, "/Some cells of “return” have a percent sign/.test(document.querySelector('#result1').textContent)", 15000); assert "1.5% in every row" in g.inner_text("#result1")
+    # A file that holds only the market says so, and what to do when it is the reader's own.
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,benchmark\n" + "\n".join(days60)).encode()})
+    wait(g, "/only results here are in “benchmark”/.test(document.querySelector('#result1').textContent)", 15000); assert "name the column “return”" in g.inner_text("#result1")
+    # Dates that have not come yet are the first thing said.
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(x.replace("2021-", "2091-") for x in days60)).encode()})
+    wait(g, "document.querySelector('#result1 .flag')", 15000); assert "All 120 returns are dated after today" in g.inner_text("#result1 .flag") and "Correct the dates" in g.inner_text("#result1 .next li"), g.inner_text("#result1")
+    # A file with weeks missing: what broke it first, then where the hole is, then only the step that mends it.
+    holed = [f"2021-{1 + i // 28:02d}-{1 + i % 28:02d},{(i * 7 % 11 - 4.9) / 1000:.4f}" for i in range(336) if not 100 < i < 220]
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(holed)).encode()})
+    wait(g, "document.querySelector('#result1 .flag')", 15000); boxes = g.eval_on_selector_all("#result1 .flag", "(b) => b.map((x) => x.textContent)")
+    assert boxes[0].startswith("Problem") and any("17 Apr 2021 and 25 Aug 2021" in x for x in boxes), boxes
+    todo = g.inner_text("#result1 .next"); assert "Export every period" in todo and "tuning" not in todo and "version" not in todo, todo
     # On a phone each question keeps its answers on one line, and no date breaks in the middle. What to look into stands with the reasons.
     g.set_viewport_size({"width": 390, "height": 844}); g.set_input_files("#file1", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "trade-log-mt5-simulated.csv"))
     wait(g, "document.querySelectorAll('#result1 .ask-tries').length === 2 && !!document.querySelector('#result1 .why .flag')", 30000)

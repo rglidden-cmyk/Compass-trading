@@ -286,7 +286,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   }
   const s = rep.stats, m = rep.meta, broken = noScore(rep);
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
-  const above = rep.flags.filter((f) => f.level === 'critical' || !why.length); // something to look into is one more reason, and stands with them
+  const above = ['critical', 'warning'].flatMap((l) => rep.flags.filter((f) => f.level === l && (l === 'critical' || !why.length))); // what broke the file first; something to look into is one more reason, and stands with them
   const details = `${m.returns.toLocaleString('en-US')} ${esc(m.frequency)} returns · ${m.trials.toLocaleString('en-US')} version${m.trials === 1 ? '' : 's'} tried · ${m.holdoutDeclared ? 'tuning stopped on' : 'treated as unseen from'} ${esc(longDay(m.holdoutStart))}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
   // After an example the next thing to do is your own file. A strategy that failed is not offered for tracking first.
   const own = ONE && sample, failed = rep.verdict.tone === 'bad' || (rep.verdict.key === 'unproven' && ['when', 'copy'].includes(rep.steps[0]?.id)), lead = ONE && (own || failed);
@@ -651,7 +651,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
-    const { report: rep, end, series } = await run({ type: 'file', input, meta });
+    const { report: rep, end, series } = await run({ type: 'file', input, meta: input.standIn ? { ...meta, undated: true } : meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
     late ||= dateNotUsed(input, meta, end); if (late) meta = { ...meta, holdoutStart: undefined };
     if (source !== 'sample') fieldSays($('#mHoldout'), late);
@@ -903,7 +903,7 @@ let dropped = null; // the files on screen, kept so that a file's columns can be
 function filesToItems({ files, as }) {
   const items = [], reads = new Map(), names = new Set(), choices = [];
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
-  const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}), ...(standIn ? { standIn } : {}) }); };
+  const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account || standIn ? { meta: { ...(account ? { accountSize: account } : {}), ...(standIn ? { undated: true } : {}) } } : {}), ...(standIn ? { standIn } : {}) }); };
   files.forEach(({ name, text, notes = [], account }, i) => {
     const whole = oneTable(text), cols = whole ? null : tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });

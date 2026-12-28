@@ -155,6 +155,14 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
 
 
+def test_results_that_have_not_come_yet_are_a_data_problem():
+    r = np.sin(np.arange(300) * 12.9898) / 100 + 0.0004; now = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
+    run = lambda ahead: verify(pd.Series(r, index=pd.date_range(end=now + pd.Timedelta(days=ahead), periods=300)))
+    late = run(40); assert late["verdict"]["key"] == "data" and late["steps"][0]["id"] == "dates"
+    assert any(f["text"].startswith("40 of 300 returns are dated after today, the last on ") for f in late["flags"])
+    assert not any(f["id"] == "future" for f in run(2)["flags"])
+
+
 def test_months_written_as_numbers_are_dates(tmp_path):
     from compass_verify.__main__ import read
     f = tmp_path / "m.csv"; f.write_text("date,strategy\n201801,0.01\n201802,-0.02\n201803,0.03\n")
