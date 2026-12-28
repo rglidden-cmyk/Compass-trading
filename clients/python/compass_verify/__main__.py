@@ -93,10 +93,19 @@ def is_orders(names):
 
 _RUNNING = re.compile(r"^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$")
 
+# The same with a strategy's name on either side, and a running profit in percent (NAMED_SUM_RE, MADE_SUM_RE in validate.js).
+_NAMED_SUM = re.compile(r"^(.+ )?(cum(ulative)? ((net|total) )?(rets?|returns?)|cum(ret|returns?))( .+)?$")
+_MADE_SUM = re.compile(r"^(.+ )?cum(ulative)? ((net|total|gross) )?(pnl|p ?[&/] ?l|profit|gains?)$")
+
+
+def _is_running(name) -> bool:
+    n = re.sub(r" ?\b(pct|percent(age)?)\b", "", re.sub(r"\bcum\.", "cum", _plain(name))).strip()
+    return any(x.match(n) for x in (_RUNNING, _OWN_SUM, _MARKET_SUM, _NAMED_SUM)) or bool(_MADE_SUM.match(n) and re.search(r"%|pct|percent", str(name), re.I))
+
 
 def _balance(col: pd.Series):
     """A cumulative return as the balance it stands for (runningBalance in validate.js), or None."""
-    if not any(x.match(_plain(col.name)) for x in (_RUNNING, _OWN_SUM, _MARKET_SUM)) or col.dropna().empty: return None
+    if not _is_running(col.name) or col.dropna().empty: return None
     unit = 100 if re.search(r"%|pct|percent", str(col.name), re.I) else 1
     return (1 if abs(col.dropna().iloc[0]) < unit / 2 else 0) + col / unit
 

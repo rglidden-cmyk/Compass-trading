@@ -567,6 +567,9 @@ test('a cumulative return is a running total, never judged as daily returns, and
   const d = weekdays(400), r = series(400, 9, 0.0006, 0.008); let v = 1; const worth = r.map((x) => (v *= 1 + x));
   const cases = [
     { cumulative_return: worth.map((x) => x - 1) }, { 'Cumulative Return %': worth.map((x) => (x - 1) * 100) }, { cum_returns: worth }, { 'Cumulative Strategy Returns (%)': worth.map((x) => x * 100) },
+    // With the strategy's own name, "pct" for "%", or as a running profit in percent.
+    ...['alpha cumulative return', 'Gold_trend_cum_returns', 'Cumulative Return - Alpha', 'alpha cumret'].map((n) => ({ [n]: worth.map((x) => x - 1) })),
+    ...['alpha cumulative return %', 'Cumulative return pct', 'cum pnl %', 'Cumulative P&L (%)', 'Cum. Profit %', 'Alpha cumulative net profit %'].map((n) => ({ [n]: worth.map((x) => (x - 1) * 100) })),
   ];
   const dir = mkdtempSync(join(tmpdir(), 'cum-')), close = (a, b, why) => { assert.equal(a.length, b.length, why); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9, why)); };
   const files = cases.map((cols, i) => { const f = join(dir, `${i}.csv`); writeFileSync(f, csv(d, cols)); return f; });
@@ -576,7 +579,7 @@ test('a cumulative return is a running total, never judged as daily returns, and
   close(parseReturnsCsv(csv(d, { cumulative_return: total })).strategy.r, big.slice(1), 'large gain');
   // Beside daily returns it is only a working column; "total return" can be one day's, dividends included, so it is not touched.
   assert.deepEqual(parseReturnsCsv(csv(d, { returns: r, cumulative_return: total })).strategy.r, r);
-  assert.deepEqual(parseReturnsCsv(csv(d, { 'total return': r })).strategy.r, r);
+  for (const n of ['total return', 'Cumulus return', 'document return', 'Accumulator', 'cum pnl']) assert.deepEqual(parseReturnsCsv(csv(d, { [n]: r })).strategy.r, r, n);
   const rep = verify({ csv: csv(d, cases[0]) }); assert.equal(rep.running, true); assert.ok(Math.abs(rep.stats.reportedSharpe) < 5);
   assert.match(formatReport(evidenceReport(parseReturnsCsv(csv(d, cases[0])))), /is a running total/);
   const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nprint(json.dumps([list(map(float, read(f)[1])) for f in sys.argv[1:]]))', ...files], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });

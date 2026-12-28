@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Running totals with a strategy's name are recognised
+
+- **Fixed:** "alpha cumulative return %", "Cumulative return pct" and "cum pnl %" were read as if each running total were one day's return, so an ordinary strategy could
+  show a 100% loss. Each day's return is now worked out from the total, as it already was for "cumulative return %". The Python client does the same.
+
 ### Trade comments with commas no longer break a screen
 
 - **Fixed:** in a trade log holding many strategies, a comment such as "tp, partial" before the strategy name pushed every later column along: all the strategies became

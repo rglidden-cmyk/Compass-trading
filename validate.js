@@ -134,12 +134,18 @@ export function columnKind(name, values) {
 }
 
 const RUNNING_RE = /^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$/;
+/** The same with a strategy's name on either side, and a running profit in percent. In money, a running profit needs the account's size. */
+const NAMED_SUM_RE = /^(.+ )?(cum(ulative)? ((net|total) )?(rets?|returns?)|cum(ret|returns?))( .+)?$/, MADE_SUM_RE = /^(.+ )?cum(ulative)? ((net|total|gross) )?(pnl|p ?[&\/] ?l|profit|gains?)$/;
+function isRunning(name) {
+  const n = plainName(name).replace(/\bcum\./, 'cum').replace(/ ?\b(pct|percent(age)?)\b/g, '').trim();
+  return [RUNNING_RE, OWN_SUM_RE, MARKET_SUM_RE, NAMED_SUM_RE].some((re) => re.test(n)) || MADE_SUM_RE.test(n) && columnKind(name, []) === 'percent';
+}
 /**
  * A cumulative return is a running total since the start, not a day's return. Gives the balance it stands for (1 = the start),
  * or null when the name says something else. One that starts near 1 (or 100 in percent) already is a balance.
  */
 function runningBalance(name, values) {
-  if (![RUNNING_RE, OWN_SUM_RE, MARKET_SUM_RE].some((re) => re.test(plainName(name)))) return null;
+  if (!isRunning(name)) return null;
   const unit = columnKind(name, []) === 'percent' ? 100 : 1, first = values.find(Number.isFinite);
   return values.map((x) => (Math.abs(first) < unit / 2 ? 1 : 0) + x / unit);
 }
