@@ -21,8 +21,8 @@ test('the method page tells the truth about which column is judged, compared wit
 test('the method page tells the truth about how figures are read', () => {
   const file = (head, ...rows) => parseReturnsCsv([head, ...rows].join('\n')), near = (a, b) => assert.deepEqual(a.map((x) => +x.toFixed(6)), b);
   near(file('date,equity', '2024-01-02,100', '2024-01-03,110', '2024-01-04,99').strategy.r, [0.1, -0.1]);
-  const growth = (n) => file('date,growth', ...Array.from({ length: n }, (_, i) => `${new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10)},${i % 2 ? 1.002 : 0.999}`)).strategy;
-  near(growth(120).r.slice(0, 2), [-0.001, 0.002]); assert.equal(growth(119).kind, 'equity');
+  const growth = (n, name = 'my rule') => file(`date,${name}`, ...Array.from({ length: n }, (_, i) => `${new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10)},${i % 2 ? 1.002 : 0.999}`)).strategy;
+  near(growth(120).r.slice(0, 2), [-0.001, 0.002]); assert.equal(growth(119).kind, 'equity'); assert.equal(growth(20, 'growth').kind, 'returns'); assert.equal(growth(19, 'growth').kind, 'equity');
   for (const m of [['2024-01', '2024-02', '2024-03'], ['Jan 2024', 'Feb 2024', 'Mar 2024'], ['202401', '202402', '202403']]) assert.deepEqual(file('date,ret', ...m.map((x) => `${x},0.01`)).dates, ['2024-01-31', '2024-02-29', '2024-03-31']);
   for (const w of ['NaN', 'NA', 'null', '#N/A']) assert.equal(file('date,ret', '2024-01-02,0.01', `2024-01-03,${w}`, '2024-01-04,0.02').blanks, 1, w);
 });

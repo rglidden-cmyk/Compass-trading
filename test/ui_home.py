@@ -57,7 +57,8 @@ with sync_playwright() as p:
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => !e.offsetParent)"), "folded parts start closed"
         assert g.locator("#result1 .next li:visible").count() == 4 and g.is_visible("#result1 [data-act=register].primary")
         assert "Days counted as a year" in g.text_content("#result1"), "trades that close on weekends too: a year is 365 days"
-        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (3020 if w < 360 else 2920 if w < 500 else 2190 if w < 900 else 2040), f"the closed report is {high}px long at {w}"
+        # At 320px the sentence about luck takes four lines (90px); every other width keeps its limit.
+        high = g.evaluate("document.querySelector('#result1').offsetHeight"); assert high < (3110 if w < 360 else 2920 if w < 500 else 2190 if w < 900 else 2040), f"the closed report is {high}px long at {w}"
         # The strategy's own line runs along the foot of the answer, clear of its words, and is not read out twice.
         assert g.evaluate("(() => { const c = document.querySelector('#result1 .verdict > .course'), r = c.getBoundingClientRect(), v = c.parentElement.getBoundingClientRect(); return c.getAttribute('aria-hidden') === 'true' && Math.abs(r.width - v.width) < 2 && Math.abs(r.bottom - v.bottom) < 2 && [...c.parentElement.querySelectorAll('p, .vlabel, .gauge')].every((e) => e.getBoundingClientRect().bottom <= r.top + 1); })()"), f"the answer's line at {w}"
         g.click("#result1 [data-rfold=trades]"); t = g.inner_text("#result1 .trades")
@@ -65,7 +66,7 @@ with sync_playwright() as p:
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
         assert g.evaluate("(() => { const box = document.querySelector('.trades').getBoundingClientRect(), t = document.querySelector('.trades table'); return t.getBoundingClientRect().right <= box.right && t.scrollWidth <= t.clientWidth + 1; })()"), f"the trades table is cut off at {w}"
         g.click("#result1 [data-rfold=save]"); assert g.locator("#result1 .rep-part [data-act]:visible").count() == 4, "save, print and share"
-        t = g.evaluate("document.querySelector('#result1').textContent"); assert "Return a year after holdout" in t and "Excess return" not in t, "a log without a benchmark has no excess return"
+        t = g.evaluate("document.querySelector('#result1').textContent"); assert "Return a year after tuning stopped" in t and "tuning stopped, above the benchmark" not in t, "a log without a benchmark has no excess return"
         g.emulate_media(media="print"); under = g.evaluate("[...document.querySelectorAll('#result1 .growth .g-under')].map((e) => Number(getComputedStyle(e).fillOpacity))"); g.emulate_media(media="screen")
         assert len(under) == 1 and under[0] < 0.3, f"the area under the growth line must not print solid over the benchmark: {under}"
         g.click("#result1 [data-rfold=checked]"); t = g.inner_text("#result1"); assert "Read as a trade log" in t and "report cv-" in t, t
@@ -93,6 +94,9 @@ with sync_playwright() as p:
     g.click("#result1 .next [data-act=register]"); wait(g, "document.querySelector('#track').open && !!document.querySelector('#trackList').innerText.trim()")
     # Printing keeps the whole report and nothing else.
     g.evaluate("document.body.classList.add('print-report')"); g.emulate_media(media="print")
+    # A shape with no fill of its own prints solid black: the area under the growth line did.
+    black = g.evaluate("[...document.querySelectorAll('#result1 .growth path, #result1 .growth polygon')].filter((e) => { const c = getComputedStyle(e); return c.fill === 'rgb(0, 0, 0)' && c.fillOpacity > .5; }).map((e) => e.getAttribute('class'))")
+    assert g.query_selector("#result1 .growth .g-under") and not black, f"printed solid black: {black}"
     assert g.is_visible("#result1 .pairs") and not g.is_visible("#batch") and not g.is_visible("#oneTitle"); g.emulate_media(media="screen")
 
     g.goto(BASE + "/privacy.html"); g.goto(BASE + "/#batch", wait_until="networkidle"); wait(g, "document.querySelector('#batchBox').open")
@@ -124,6 +128,10 @@ with sync_playwright() as p:
     g.click("[data-bact=full]"); wait(g, f"document.querySelector('#result1 .verdict')?.innerText.includes({json.dumps(name)})", 30000)
     assert "simulated" in g.inner_text("#result1 .verdict") and g.input_value("#mTrials") == "10", "a sample stays labelled, with the versions it was screened with"
     assert g.get_attribute("#result1 .gauge", "aria-label") == f"Skill score {row.strip()} out of 100" and g.locator("#result1 [data-act=register]").count(), "the full check agrees with the list"
+    # The number of tries behind every verdict is said, leads to its setting, and follows it.
+    tried = lambda: g.inner_text("#bTried"); assert tried() == "Each is judged as the best of 10 versions tried.", tried(); fit = lambda: g.locator("#result2 tbody [data-verdict], #result2 tbody tr", has_text="Likely overfit").count(); was = fit()
+    g.click("#result2 [data-bact=tries]"); assert g.evaluate("document.activeElement.id === 'bTrials' && (() => { const t = document.activeElement.getBoundingClientRect(); return t.top > 0 && t.bottom < innerHeight; })()")
+    g.keyboard.type("1"); g.keyboard.press("Tab"); wait(g, "/only version tried/.test(document.querySelector('#bTried').textContent)", 60000); assert fit() < was, (was, fit())
     g.fill("#thresholds [name=minScore]", "100"); g.press("#thresholds [name=minScore]", "Tab"); assert g.inner_text("#bWhy") != why, "the reasons follow the rules"
     for u in ("/privacy.html", "/terms.html", "/report.html"):
         g.goto(BASE + u, wait_until="networkidle"); assert g.locator("#top nav").count() == 0 and g.is_visible("#top .brand"), f"{u} has the plain frame"
@@ -154,7 +162,7 @@ with sync_playwright() as p:
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,close,returns\n" + "\n".join(f"{d},{100 + k / 10},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
     wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
     assert g.evaluate(seen) == right, f"the price must not be judged: {g.evaluate(seen)} {right}"
-    assert "“returns” was judged. “close” is a working column and was not used." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    assert "“returns” was judged. “close” was not used, and does not count as a version you tried." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
     # A tutorial's layout: "returns" is what the market did, so the strategy beside it is judged, and the page says so.
     g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,returns,strategy\n" + "\n".join(f"{d},{(k % 7 - 3) / 400:.6f},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
@@ -221,10 +229,12 @@ with sync_playwright() as p:
     g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
     log = "close time,profit\n" + "\n".join(f"{d} 15:00,{x * 60:.2f}" for d, x in pairs)
     g.set_input_files("#file1", {"name": "log.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .ask-size')", 30000)
+    fell = lambda: re.search(r"the worst fall was (\d+\.\d)%", g.inner_text(".ask-size"))[1]; first = fell()
     assert "100,000 is assumed" in g.inner_text(".ask-size") and g.locator(".ask-size [aria-pressed=true]").count() == 0
     assert "account size" not in g.inner_text("#result1 .next"), "asked once"
     grew = "document.querySelector('#result1 .growth svg').getAttribute('aria-label')"; was = g.evaluate(grew)
     g.click("[data-act=size][data-n='10000']"); wait(g, "document.querySelector('[data-act=size][data-n=\"10000\"]')?.getAttribute('aria-pressed') === 'true'", 30000)
+    assert float(fell()) > float(first) and f"-{fell()}%" in g.inner_text("#result1 .growth"), ("the balance decides the fall, and the chart agrees", first, fell())
     assert "starting balance of 10,000" in g.inner_text(".ask-size") and "100,000 (assumed) → 10,000" in g.inner_text("#result1 .rep-delta") and "Worst drawdown" in g.inner_text("#result1 .rep-delta") and g.input_value("#mAccount") == "10000"
     now = g.evaluate(grew); fall = float(now.split("worst drop ")[1].split("%")[0].lstrip("-"))
     assert now != was and any(f"{fall:.1f}%" == t.strip() for t in g.evaluate("[...document.querySelectorAll('#result1 td.n')].map((x) => x.textContent)")), ("the chart and the table agree", now)
@@ -247,7 +257,14 @@ with sync_playwright() as p:
         g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
         held = "Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0]"; start = g.evaluate(held + ".balance ?? null")
         g.set_input_files("#trackList [data-append]", {"name": "typo.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"}); g.wait_for_timeout(300)
-        assert "dated after today" in g.inner_text("#vtoast") and g.locator(".trackask").count() == 0
+        g.wait_for_selector(".trackask.refused"); g.wait_for_timeout(3000); why = g.inner_text(".trackask.refused")
+        assert why.startswith("Nothing was added.") and "dated after today" in why and g.evaluate("document.querySelector('#trackList [data-append]').value") == "", f"the reason stays on the card, and the same file can be chosen again: {why}"
+        g.click(".trackask.refused [data-tclose]"); assert g.locator(".trackask").count() == 0
+        # A week's return is not a day's: results at another pace are refused, with what to add instead.
+        now = g.evaluate("Date.now()"); g.clock.set_fixed_time("2099-12-31T12:00:00Z")
+        g.set_input_files("#trackList [data-append]", {"name": "weekly.csv", "mimeType": "text/csv", "buffer": b"date,return\n2099-01-09,0.01\n2099-01-16,0.02\n2099-01-23,0.01"})
+        g.wait_for_selector(".trackask.refused"); why = g.inner_text(".trackask.refused"); assert "checked on daily returns, but these are 7 or more days apart" in why and g.evaluate(SIDE) and not g.is_visible("#vtoast"), why
+        g.locator(".trackcard").screenshot(path=os.path.join(OUT, f"pace-{kind}.png")); g.click(".trackask.refused [data-tclose]"); g.clock.set_fixed_time(now / 1000)
         g.clock.set_fixed_time("2099-12-31T12:00:00Z")
         g.set_input_files("#trackList [data-append]", {"name": "new.csv", "mimeType": "text/csv", "buffer": b"close time,profit\n2099-01-05 15:00,100"})
         g.wait_for_timeout(400); assert g.locator(".trackask").count(), (kind, g.inner_text("#vtoast"), errors)
@@ -261,7 +278,7 @@ with sync_playwright() as p:
         # A running total has to reach back to the last recorded day, or its first new profit would be a guess.
         send = lambda text: (g.set_input_files("#trackList [data-append]", {"name": "more.csv", "mimeType": "text/csv", "buffer": text.encode()}), g.wait_for_timeout(300))
         head = "date,Cumulative P&L ($)\n"; send(head + "2099-01-06,5150\n2099-01-07,5120\n2099-01-08,5180")
-        assert "is a running total" in g.inner_text("#vtoast") and "5 Jan 2099" in g.inner_text("#vtoast") and g.locator(".trackask").count() == 0, g.inner_text("#vtoast")
+        said = g.inner_text(".trackask.refused"); assert "is a running total" in said and "5 Jan 2099" in said and g.locator("[data-tadd]").count() == 0, said
         send(head + "2099-01-05,5100\n2099-01-06,5150\n2099-01-07,5120\n2099-01-08,5180"); said = g.inner_text(".trackask"); assert f"6 Jan 2099: +{50 / (start + 100) * 100:.2f}%" in said and "3 periods" in said, said
         g.click("[data-tcancel]")
         # Balances that start on a new day say that the first has no return; from the last recorded day on nothing is missing, so they are added.
@@ -277,16 +294,22 @@ with sync_playwright() as p:
     for w in (1280, 320):
         cx = b.new_context(viewport={"width": w, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
         body = "date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in pairs)
-        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Keeping up"), (0, 5, "Too early")):
+        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Too close to call"), (None, 25, "Keeping up"), (0, 5, "Too early"), (-.05, 5, "Too early")):
             g.goto(BASE + "/", wait_until="networkidle"); g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true")
             g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
             g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
             t0 = g.evaluate("Date.now()"); g.clock.set_fixed_time(t0 / 1000 + 90 * 86400)
-            rows = [__import__("datetime").datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), __import__("datetime").timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
+            if shift is None: # inside the range, and more than luck would give
+                e = g.evaluate("Object.values(JSON.parse(localStorage.getItem('compass-verify-tracks-v1')))[0].expected"); shift = e["mean"] / 2 + 1.645 * e["sd"] / n ** .5
+            rows = [datetime.datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), datetime.timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
             g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
-            if title == "Falling short": assert "less than 1 time in 500" in g.inner_text('.tsaid') and "1 sound strategy in 20" not in g.inner_text('.tsaid'), g.inner_text('.tsaid')
+            if title == "Falling short": assert "Fewer than 1 in 100 strategies as good as the backtest" in g.inner_text('.tsaid') and "1 in 20" not in g.inner_text('.tsaid'), g.inner_text('.tsaid')
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
+            assert ("no edge could be here too" in said) == (title == "Too close to call"), said
+            if title == "Falling short": assert "Fewer than 1 in 100" in said and "1 sound strategy in 20" not in said, said
+            assert "period" not in g.inner_text("#vtoast"), g.inner_text("#vtoast")
+            assert ("already far below" in said) == (n == 5 and shift < 0), said
             tops = g.evaluate("[...document.querySelectorAll('.tb-ends span')].map((e) => [e.textContent, e.getBoundingClientRect().top, e.getBoundingClientRect().right])")
             assert all(t in said for t, _, _ in tops) and all(y[1] - x[1] >= 12 for x, y in zip(tops, tops[1:])), ("labels match the words and never overlap", tops, said)
             assert g.evaluate(SIDE) and not errors, errors
@@ -308,7 +331,7 @@ with sync_playwright() as p:
     for to in ("#trackList [data-trestore]", "#file1"):  # its own button, or simply where returns go
         g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true"); assert g.evaluate(held) is None
         g.evaluate("document.querySelector('#track').open = true"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-empty.png"))
-        put(to, copy.replace(b"-0.002", b"0.002")); wait(g, "/changed or damaged/.test(document.querySelector('#vtoast').textContent)"); assert g.evaluate(held) is None
+        put(to, copy.replace(b"-0.002", b"0.002")); wait(g, "/Nothing was restored.*changed or damaged/s.test(document.querySelector('.track-keep .refused')?.innerText)"); assert g.evaluate(held) is None
         put(to, copy); wait(g, "/is back, with 2 live results/.test(document.querySelector('#vtoast').textContent)")
         assert __import__("json").loads(g.evaluate(held)) == __import__("json").loads(kept) and g.evaluate("document.activeElement.matches('.trackcard')") and g.evaluate(SIDE)
     put("#file1", copy); wait(g, "/are the same/.test(document.querySelector('#vtoast').textContent)"); g.locator("#track").screenshot(path=os.path.join(OUT, "track-back.png"))
@@ -361,9 +384,12 @@ with sync_playwright() as p:
     g.evaluate("document.querySelector('#result1').innerHTML = ''"); g.set_input_files("#file1", {"name": "statement.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .rep-read')", 30000)
     assert f"{len(days)} closing orders" in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE), g.inner_text("#result1 .rep-read")
     g.set_viewport_size({"width": 390, "height": 844}); g.click("[data-sample=peek]"); wait(g, "/Data problem/.test(document.querySelector('#result1').textContent)", 30000)
+    # A score made of wrong figures says nothing about the strategy, so none is shown, open or folded; the verdict leads.
+    assert "score" not in g.text_content("#result1").lower() and not g.locator("#result1 .gauge, #result1 .haircut, #result1 .parts").count(), g.text_content("#result1")[:600]
+    assert g.evaluate("document.querySelector('#result1 .vlabel').getBoundingClientRect().bottom <= document.querySelector('#result1 .verdict p').getBoundingClientRect().top")
     assert not g.evaluate("[...document.querySelectorAll('.growth .g-ax')].filter((t) => t.getBoundingClientRect().left < t.ownerSVGElement.getBoundingClientRect().left - 1).length"), "very large percents fit beside the chart"
     # Your own file with many things to do shows three, with the rest one press away.
-    csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('martingale').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
+    csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('overfit').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": csv.encode()}); g.click("#result1 [data-rfold=steps]")
     assert g.locator("#result1 .next li:visible").count() > 4 and not g.locator("#result1 [data-act=own]").count(), "the later steps are one press away"; b.close()
 
@@ -418,6 +444,7 @@ with sync_playwright() as p:
     for motion in ("no-preference", "reduce"):
         cx = b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
         g.goto(BASE + "/", wait_until="networkidle"); g.wait_for_timeout(3200); hold = g.locator(".fan button").nth(1)
+        mask = g.evaluate("getComputedStyle(document.querySelector('.fan canvas')).maskImage"); assert mask.count("linear-gradient") == 2, ("the light under the picture fades before the words below it", mask)
         one = g.evaluate(look); g.wait_for_timeout(500); moved = g.evaluate(look) != one
         assert moved == (motion != "reduce"), (motion, moved); assert hold.is_visible() == (motion != "reduce"), motion
         if motion != "reduce":
@@ -438,9 +465,169 @@ with sync_playwright() as p:
     g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); g.wait_for_selector("#result1 .course span", state="attached")
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
+    # On a phone each question keeps its answers on one line, and no date breaks in the middle. What to look into stands with the reasons.
+    g.set_viewport_size({"width": 390, "height": 844}); g.set_input_files("#file1", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "trade-log-mt5-simulated.csv"))
+    wait(g, "document.querySelectorAll('#result1 .ask-tries').length === 2 && !!document.querySelector('#result1 .why .flag')", 30000)
+    lines = g.evaluate("[...document.querySelectorAll('#result1 .ask-tries')].map((a) => new Set([...a.lastElementChild.children].map((c) => Math.round((c.getBoundingClientRect().top + c.getBoundingClientRect().bottom) / 2))).size)"); assert lines == [1, 1], lines
+    assert g.evaluate("[...document.querySelectorAll('#result1 .verdict .day')].map((d) => d.getClientRects().length).join()") == "1,1"
+    assert g.evaluate("(() => { const w = document.querySelector('#result1 .why > div'); return w.querySelector('h3').textContent === 'Why' && w.querySelectorAll('.flag').length === document.querySelectorAll('#result1 .flag').length; })()")
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
+    # Numbers copied without their dates are read; what each covers is asked, and the dates are called stand-ins throughout.
+    q = g.context.browser.new_page(viewport={"width": 390, "height": 844}); q.goto(g.url.split("#")[0], wait_until="networkidle"); q.click("#paste1")
+    assert not q.is_visible("#pasteEvery")
+    q.fill("#pasteText", "\n".join(f"{((i * 37) % 41 - 19) / 10:.1f}%" for i in range(72))); q.wait_for_selector("#pasteEvery", state="visible"); q.select_option("#pasteEvery", "month"); q.wait_for_timeout(300)
+    said = q.inner_text("#pasteRead"); assert "72 monthly returns" in said and "No dates were given" in said and "2001 to" not in said, said
+    assert q.evaluate(SIDE); q.click("#pasteGo"); q.wait_for_selector("#result1 .verdict"); t = q.inner_text("#result1")
+    assert "(stand-in dates)" in t and "each number counts as one month" in t, t[:400]
+    q.fill("#pasteText", "2024-01-02 0.4%\n2024-01-03 -0.2%\n2024-01-04 0.1%"); q.wait_for_timeout(500); assert not q.is_visible("#pasteEvery"), "dates that are given are used"
+    assert q.inner_text("#pasteRead") == "Found 3 daily returns, read as percents. 2 Jan 2024 to 4 Jan 2024.", q.inner_text("#pasteRead")
+    # A clock's seconds are dates. Six bad days after tuning are a warning, not a verdict, and their label stays on the chart.
+    bal = [10000 * 1.0012 ** i * (1 + 0.012 * ((i * i * 7 + i * 3) % 23 - 11) / 11) for i in range(760)]; bal[-6:] = [bal[-7] * x for x in (0.99, 0.994, 0.981, 0.986, 0.97, 0.965)]
+    q.fill("#pasteText", "\n".join(f"{1609718400 + 86400 * (i // 5 * 7 + i % 5)},{x:.2f}" for i, x in enumerate(bal))); q.wait_for_function("() => /Found 759 daily returns, an account balance/.test(document.querySelector('#pasteRead').textContent)")
+    q.click("#pasteGo"); q.wait_for_function("() => /4 Jan 2021|5 Jan 2021/.test(document.querySelector('#result1 .verdict')?.textContent)"); q.evaluate("document.querySelector('#moreRules').open = true"); q.fill("#mHoldout", "2023-11-24"); q.press("#mHoldout", "Tab")
+    q.wait_for_function("() => /too short to tell/.test(document.querySelector('#result1 .reasons')?.textContent)"); assert q.inner_text("#result1 .vlabel") == "Unproven", q.inner_text("#result1 .vlabel")
+    assert q.evaluate("(() => { const t = document.querySelector('#result1 .g-lbl').getBoundingClientRect(); return t.width > 20 && t.right <= innerWidth && t.right <= document.querySelector('#result1 .growth').getBoundingClientRect().right + 1; })()"), "the chart's Unseen label is cut off"
+    q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab")
+    # A record that lost money, too short to judge: the loss comes first, and it is not sent on to be tracked.
+    q.fill("#pasteText", "\n".join(f"{(datetime.date(2022, 1, 3) + datetime.timedelta(i // 5 * 7 + i % 5)).isoformat()}\t{((i * i * 7 + i * 3) % 23 - 11) / 10 - 0.06:.3f}%" for i in range(300)))
+    q.wait_for_function("() => /300 daily returns/.test(document.querySelector('#pasteRead').textContent)"); q.click("#pasteGo"); q.wait_for_function("() => /It lost money overall/.test(document.querySelector('#result1 .verdict')?.textContent)")
+    t = q.evaluate("document.querySelector('#result1').textContent"); assert "could be skill" not in t and re.match(r"It lost \d+\.\d% over the whole record", q.inner_text("#result1 .reasons li")), t[:600]
+    years = q.evaluate("document.querySelector('#result1 .yrs')?.textContent || ''"); assert "Track it forward" not in t and "behind" not in years and "Ahead" not in years, years
+    assert q.locator("#result1 [data-act=register]").count() == 1 and q.locator("#result1 [data-act=register].primary").count() == 0, "tracking is not the first thing offered to a losing strategy"
+    # The form under the tool: names of 14px or more, fields in line with each other, and no choice cut short.
+    for w in (320, 390, 1280):
+        q.set_viewport_size({"width": w, "height": 844}); q.evaluate("document.querySelectorAll('#moreRules, #moreRules details').forEach((d) => { d.open = true; })"); q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); q.wait_for_selector("#bad-trials")
+        small = q.evaluate("[...document.querySelectorAll('.meta label, .paste > label')].filter((e) => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 14).map((e) => e.textContent)"); assert not small, (w, small)
+        tops = q.evaluate("['[name=name]', '#mTrials'].map((s) => document.querySelector(s).getBoundingClientRect().top)"); assert abs(tops[0] - tops[1]) < 8, f"a message under one field should not push its neighbour down at {w}: {tops}"
+        room = q.evaluate("""(() => { const s = document.querySelector('[name=cDrawdown]'), c = getComputedStyle(s), x = document.createElement('canvas').getContext('2d'); x.font = c.font;
+          return s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - Math.max(...[...s.options].map((o) => x.measureText(o.text).width)); })()"""); assert room > 16, f"the loss limit is cut short at {w}: {room}"
+        assert q.evaluate(SIDE)
+    q.set_viewport_size({"width": 390, "height": 844}); q.fill("#mTrials", "1"); q.press("#mTrials", "Tab"); q.evaluate("document.querySelector('#moreRules').open = false")
+    q.evaluate("document.querySelectorAll('#main details').forEach((d) => { d.open = true; })")
+    hang = q.evaluate("[...document.querySelectorAll('#main details > ul')].filter((u) => u.getBoundingClientRect().left + parseFloat(getComputedStyle(u).paddingLeft) - u.parentElement.getBoundingClientRect().left < 16).length"); assert hang == 0, "a list's dots stay inside its column"
+    q.evaluate("document.querySelectorAll('#main details').forEach((d) => { d.open = false; })")
+    # Several files given to the main box are all ranked, in view, and never cut down to the first without a word.
+    many = [(f"many{k}.csv", "date,return\n" + "\n".join(f"{2010 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{((i * k) % 41 - 19) / 1000}" for i in range(700))) for k in (7, 11, 13)]
+    SEEN = "() => { const o = document.querySelector('#result2'); return o.querySelectorAll('tbody tr').length === 3 && o.offsetParent && o.getBoundingClientRect().top >= -2 && o.getBoundingClientRect().top < innerHeight / 2; }"
+    for how in ("box", "page", "picker"):
+        r = g.context.browser.new_page(viewport={"width": 390, "height": 844}); r.goto(g.url.split("#")[0], wait_until="networkidle")
+        if how == "picker": r.set_input_files("#file1", [{"name": n, "mimeType": "text/csv", "buffer": t.encode()} for n, t in many])
+        else: r.evaluate("""([fs, at]) => { const d = new DataTransfer(); fs.forEach(([n, t]) => d.items.add(new File([t], n, { type: 'text/csv' })));
+          document.querySelector(at).dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }""", [many, "#drop1" if how == "box" else "h1"])
+        r.wait_for_function(SEEN, timeout=20000); assert not r.inner_text("#result1").strip() and all(n[:-4] in r.inner_text("#result2") for n, _ in many), how
+        assert r.evaluate(SIDE)
+        if how == "picker": # a ranked strategy's report looks like the main one, and tracking names the part of the backtest it is measured against
+            LOOK = "(s) => ['.vlabel', '.verdict p', '.why h3', '.why li', '.next h3', '.rfold'].flatMap((x) => { const e = document.querySelector(s + ' ' + x); if (!e) return []; const c = getComputedStyle(e); return [[x, c.fontSize, c.fontFamily, c.textTransform].join()]; })"
+            r.click("#result2 tbody tr >> nth=0"); r.wait_for_selector("#batchDetail .verdict"); ranked = r.evaluate(LOOK, "#batchDetail"); assert r.evaluate(SIDE)
+            r.click("#batchDetail [data-bact=full]"); r.wait_for_selector("#result1 .verdict"); full = r.evaluate(LOOK, "#result1"); both = {x.split(",")[0] for x in ranked} & {x.split(",")[0] for x in full}; assert len(both) >= 3 and [x for x in ranked if x.split(",")[0] in both] == [x for x in full if x.split(",")[0] in both], (ranked, full)
+            r.click("#result1 [data-act=register] >> nth=-1"); r.wait_for_selector("#trackList .trackcard"); assert "the unseen part of its backtest, which had a Sharpe" in r.inner_text("#trackList"), r.inner_text("#trackList")
+        r.close()
+    # The same column as a file, with row numbers as pandas saves them: read at once, and the period is asked in the report.
+    q.set_input_files("#file1", [{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",returns\n" + "\n".join(f"{i},{((i * 37) % 41 - 19) / 1000}" for i in range(72))).encode()}])
+    q.wait_for_function("() => /mine/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.inner_text("#result1"); assert "mine (stand-in dates)" in t and "counted as one trading day" in t and "you stopped tuning" not in t.lower().split("what to do next")[1][:900], t[:400]
+    q.click("#result1 [data-act=every][data-n=month]"); q.wait_for_selector("#result1 [data-act=every][data-n=month][aria-pressed=true]"); t = q.inner_text("#result1")
+    assert "31 Jan 2001" in t and "Each number covers one: trading day → month" in t and q.evaluate("document.activeElement.dataset.n") == "month" and q.evaluate(SIDE), t[:600]
+    q.click("#result1 [data-act=tries][data-n='10']"); q.wait_for_selector("#result1 [data-act=tries][data-n='10'][aria-pressed=true]"); assert q.is_visible("#result1 [data-act=every][data-n=month][aria-pressed=true]"), "the period is kept"
+    # Many files at once: one without dates is ranked too, and called so.
+    q.evaluate("document.querySelector('#file2').closest('details').open = true"); q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": ("ret\n" + "\n".join(str(((i * k) % 41 - 19) / 1000) for i in range(300))).encode()} for n, k in (("a", 37), ("b", 29))])
+    q.wait_for_function("() => /a \\(stand-in dates\\)/.test(document.querySelector('#result2').textContent)")
+    # An answer that can't be right is explained under its field, and never costs the report.
+    q.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    q.fill("#mHoldout", "2010-01-01"); q.wait_for_selector("#bad-holdoutStart"); assert "came without dates" in q.inner_text("#bad-holdoutStart")
+    q.fill("#mHoldout", ""); rnd = random.Random(5); day0 = datetime.date(2015, 1, 1); days = [d for d in (day0 + datetime.timedelta(i) for i in range(1500)) if d.weekday() < 5]
+    q.set_input_files("#file1", [{"name": "dated.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{rnd.gauss(0.0005, 0.01):.5f}" for d in days)).encode()}])
+    q.wait_for_function("() => /dated/.test(document.querySelector('#result1 .verdict')?.textContent)"); was = q.inner_text("#result1 .vlabel")
+    q.fill("#mHoldout", "2090-01-01"); q.wait_for_selector("#bad-holdoutStart")
+    assert "These results end on" in q.inner_text("#bad-holdoutStart") and "1 Jan 2090" in q.inner_text("#bad-holdoutStart")
+    q.wait_for_function("() => /that date was not used/.test(document.querySelector('#result1 .rep-read')?.textContent)"); assert q.inner_text("#result1 .vlabel") == was != "Data problem"
+    q.fill("#mTrials", "-5"); q.press("#mTrials", "Tab"); assert q.inner_text("#bad-trials") == "Enter 1 or more." and q.is_visible("#bad-holdoutStart") and q.inner_text("#result1 .vlabel") == was
+    assert q.get_attribute("#mTrials", "aria-describedby") == "bad-trials" and q.evaluate(SIDE)
+    q.fill("#mTrials", "1"); q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => !document.querySelector('.fld-bad') && !/that date was not used/.test(document.querySelector('#result1').textContent)")
+    q.fill("#thresholds [name=minScore]", "500"); q.press("#thresholds [name=minScore]", "Tab"); assert "or less" in q.inner_text("#bad-minScore")
+    q.fill("#thresholds [name=minScore]", "60"); q.press("#thresholds [name=minScore]", "Tab"); assert not q.query_selector(".fld-bad")
+    # A report writes dates the way people do, in its text, its drawings' descriptions and its folded parts.
+    q.fill("#mHoldout", "2017-06-01"); q.press("#mHoldout", "Tab"); q.wait_for_function("() => /Stopped tuning on: not given → 1 Jun 2017/.test(document.querySelector('.rep-delta')?.textContent)")
+    raw = q.evaluate("(document.querySelector('#result1').textContent + [...document.querySelectorAll('#result1 [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ')).match(/.{0,40}\\d{4}-\\d\\d-\\d\\d.{0,20}/g)")
+    assert not raw and "1 Jan 2015 to " in q.inner_text("#result1 .verdict"), raw
+    q.fill("#mHoldout", ""); q.press("#mHoldout", "Tab"); q.wait_for_function("() => /1 Jun 2017 → not given/.test(document.querySelector('.rep-delta')?.textContent)")
+    # Python writes NaN for the first day's return; a trade list without its dates is told what is missing.
+    q.set_input_files("#file1", [{"name": "nan.csv", "mimeType": "text/csv", "buffer": ("Month,Return\n2014-12,NaN\n" + "\n".join(f"{2015 + i // 12}-{i % 12 + 1:02d},{((i * 37) % 41 - 19) / 1000}" for i in range(80))).encode()}])
+    q.wait_for_function("() => /nan · 31 Jan 2015/.test(document.querySelector('#result1 .verdict')?.textContent)")
+    q.set_input_files("#file1", [{"name": "trades.csv", "mimeType": "text/csv", "buffer": ("Trade,Profit,Size\n" + "\n".join(f"{i * 3},{i * 37 % 41 - 19},2" for i in range(80))).encode()}])
+    q.wait_for_function("() => /The first column should hold dates, but it starts with “0”/.test(document.querySelector('#result1')?.textContent)"); assert "Put the date of each result first" in q.inner_text("#result1") and "YYYY" not in q.inner_text("#result1") and q.evaluate(SIDE)
+    # A table that Python saved as JSON, and one it printed: whole, it is read; shortened, it is refused with the reason.
+    days = [f"{2015 + i // 12}-{i % 12 + 1:02d}-28" for i in range(80)]; val = lambda i: ((i * 37) % 41 - 19) / 1000
+    q.set_input_files("#file1", [{"name": "frame.json", "mimeType": "application/json", "buffer": json.dumps({"strategy": {d: val(i) for i, d in enumerate(days)}, "SPY": {d: val(i) / 2 for i, d in enumerate(days)}}).encode()}])
+    q.wait_for_function("() => /frame · 28 Jan 2015/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "exactly with the benchmark, 2 times as much" in q.text_content("#result1")
+    q.set_input_files("#file1", [{"name": "print.txt", "mimeType": "text/plain", "buffer": ("Date\n" + "\n".join(f"{d}   {val(i):.6f}" for i, d in enumerate(days)) + "\nName: returns, Length: 900, dtype: float64").encode()}])
+    q.wait_for_function("() => /Some rows or columns are missing/.test(document.querySelector('#result1')?.textContent)"); assert "to_csv('returns.csv')" in q.inner_text("#result1") and q.evaluate(SIDE)
+    # Hourly results are put together by day, and the report says so.
+    q.set_input_files("#file1", [{"name": "hourly.csv", "mimeType": "text/csv", "buffer": ("time,return\n" + "\n".join(f"{datetime.date(2021, 1, 1) + datetime.timedelta(i)} {h}:00,{((i * 37 + h) % 41 - 19) / 3000}" for i in range(80) for h in (10, 12, 14))).encode()}])
+    q.wait_for_function("() => /hourly · 1 Jan 2021 to 21 Mar 2021/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "its 240 rows were combined into daily returns" in q.text_content("#result1") and q.evaluate(SIDE)
+    # Two columns without dates: named, they are compared; unnamed, Compass asks which is which and never mixes them.
+    two = [f"{((i * 37) % 41 - 19) / 1000}\t{((i * 53) % 37 - 17) / 1000}" for i in range(90)]
+    if not q.is_visible("#pasteText"): q.click("#paste1")
+    q.fill("#pasteText", "\n".join(two)); q.wait_for_function("() => /no dates and no names/.test(document.querySelector('#pasteRead').textContent)"); assert q.is_disabled("#pasteGo")
+    q.fill("#pasteText", "My algo\tSPY\n" + "\n".join(two)); q.wait_for_function("() => /90 (daily|monthly) returns/.test(document.querySelector('#pasteRead').textContent)"); assert "“My algo” was read as the strategy, compared with “SPY”." in q.inner_text("#pasteRead")
+    q.click("#pasteGo"); q.wait_for_function("() => /compared with “SPY”/.test(document.querySelector('#result1').textContent)"); assert q.evaluate(SIDE)
+    # A date that gives only the month, as most monthly records do.
+    q.set_input_files("#file1", [{"name": "months.csv", "mimeType": "text/csv", "buffer": ("Month,Return\n" + "\n".join(f"{2015 + i // 12}-{i % 12 + 1:02d},{((i * 37) % 41 - 19) / 1000}" for i in range(130))).encode()}])
+    q.wait_for_function("() => /31 Jan 2015 to 31 Oct 2025/.test(document.querySelector('#result1 .verdict')?.textContent)"); t = q.text_content("#result1"); assert "The dates give only the month" in t and "Without its best months" in t and "best days" not in t and "daily returns" not in t.split("What Compass reads")[0], "a monthly record is spoken of in months"
+    # Monthly returns as fact sheets print them: a row for each year. Among several files too, where a month is not a strategy.
+    mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    sheet = {"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year," + ",".join(mon) + ",YTD\n" + "\n".join(f"{y}," + ",".join("" if y == 2023 and m > 7 else f"{(y * 7 + m * 13) % 90 / 10 - 3.15:.2f}" for m in range(12)) + ",5" for y in range(2023, 2011, -1))).encode()}
+    q.set_input_files("#file1", [sheet]); q.wait_for_function("() => /31 Jan 2012 to 31 Aug 2023/.test(document.querySelector('#result1 .verdict')?.textContent)")
+    assert "Read as a table of months: 140 monthly returns, Jan 2012 to Aug 2023." in q.inner_text("#result1")
+    q.set_input_files("#file2", [sheet, {**sheet, "name": "fund2.csv", "buffer": sheet["buffer"].replace(b".85,", b".25,")}]); q.wait_for_function("() => /of 2 strategies|2 strategies|None of (these|2)/.test(document.querySelector('#bSum')?.textContent)")
+    # Nothing could be read: say why for each file, and claim no ranking.
+    q.set_input_files("#file2", [{"name": "empty.csv", "mimeType": "text/csv", "buffer": b"\n"}, {"name": "words.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
+    q.wait_for_function("() => /None of these files could be checked/.test(document.querySelector('#bSum')?.textContent)")
+    assert "Ranked" not in q.inner_text("#result2 .b-hint") and "to see why" in q.inner_text("#result2 .b-hint") and "This file is empty" in q.inner_text("#result2 tr[data-id=empty]"), q.inner_text("#result2")
+    # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
+    q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
+    q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")
+    t = q.inner_text("#result2 tr[data-id=bad]"); assert "Not checked" in t and "This does not read as returns yet" in t and "Open to see why" not in t and "—" in t and "0" not in t, t
+    assert q.evaluate("(() => { const r = document.querySelector('#result2 tr[data-id=good]'), v = r.querySelector('.c-v').textContent; return !r.querySelector('.c-v').offsetParent && r.lastElementChild.parentElement.innerText.includes(v); })()"), q.inner_text("#result2 tr[data-id=good]")
+    with q.expect_download() as d: q.click("#result2 [data-bact=csv]")
+    row = next(x for x in open(d.value.path(), encoding="utf-8-sig").read().splitlines() if x.startswith('"bad"')); assert ",Not checked,," in row and "a date and a return on each line" in row, row
+    # Printed, a ranking is the table alone, whole, with its rules and every reason; the page around it stays off the paper.
+    q.evaluate("window.dispatchEvent(new Event('beforeprint'))"); q.emulate_media(media="print"); assert q.title().startswith("Compass ranking"), q.title()
+    pr = q.evaluate("""() => ({ h1: !!document.querySelector('h1').offsetParent, form: !!document.querySelector('#thresholds').offsetParent, tools: !!document.querySelector('#result2 .tbl-tools').offsetParent, rows: [...document.querySelectorAll('#result2 tbody tr')].filter((r) => r.offsetParent).length,
+      cut: (() => { const w = document.querySelector('#result2 .tablewrap'); return w.scrollHeight > w.clientHeight + 1; })(), more: [...document.querySelectorAll('#result2 .r-n')].some((x) => x.offsetParent), head: getComputedStyle(document.querySelector('#result2'), '::before').content })""")
+    assert not (pr["h1"] or pr["form"] or pr["tools"] or pr["cut"] or pr["more"]) and pr["rows"] == 2 and "at least 2 years, skill score 60" in pr["head"], pr
+    q.emulate_media(media="screen"); q.evaluate("window.dispatchEvent(new Event('afterprint'))"); assert q.is_visible("h1") and not q.title().startswith("Compass ranking")
+    q.set_input_files("#file2", [{"name": f"{n}.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"} for n in ("one", "two")])
+    q.wait_for_function("() => document.querySelector('#bSum')?.textContent === 'None of these files could be checked.'")
+    # Following a strategy: results from before the record began don't count, and the card says why, not a passing message.
+    q.click("#result1 .actions [data-act=register] >> nth=-1"); q.wait_for_selector("#trackList [data-append]", state="attached")
+    q.set_input_files("#trackList [data-append]", [{"name": "old.csv", "mimeType": "text/csv", "buffer": b"date,return\n2002-01-02,0.01\n2002-01-03,0.02\n"}]); q.wait_for_selector("#trackList .trackask")
+    t = q.inner_text("#trackList .trackask"); assert "Nothing new to add" in t and "This record began on" in t and "Only later results count" in t and "Close" in t and "Cancel" not in t, t
+    q.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    small = q.evaluate("[...document.querySelectorAll('.meta input:not([type=checkbox]), .meta select, .paste-go .btn, #sampleBatch, #trackList .actions :is(button, .abtn)')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map((e) => e.name || e.innerText)")
+    assert not small, f"too small for a finger: {small}"; assert q.evaluate(SIDE); q.close()
+    # Nothing moves while the page loads: the script fills the header and shows the picture's buttons in room kept for them.
+    for w, h in ((390, 844), (1440, 900)):
+        q = g.context.browser.new_page(viewport={"width": w, "height": h})
+        q.add_init_script("window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });")
+        q.goto(g.url.split("#")[0], wait_until="networkidle"); q.wait_for_timeout(500); moved = q.evaluate("window.__cls"); assert moved < 0.002, f"the page moved {moved} while loading at {w}"; q.close()
+    # The words beside the dashed line never lie on the record's own line, which can run along the foot of the chart.
+    for k in ("overfit", "martingale", "honest"):
+        g.click(f".ex[data-sample={k}]"); g.wait_for_timeout(1500)
+        hit = g.evaluate('''(() => { const c = document.querySelector('#result1 .course'), box = c.getBoundingClientRect(), s = c.querySelector('span'), t = document.createRange(); t.selectNodeContents(s); const r = t.getBoundingClientRect();
+          return c.querySelector('path.was:not(.u)').getAttribute('d').split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number)).filter(([x, y]) => { const X = box.left + x / 1000 * box.width, Y = box.top + y / 100 * box.height; return X > r.left && X < r.right && Y > r.top + 3 && Y < r.bottom - 3; }).length; })()''')
+        assert hit == 0, f"{k}: {hit} points of the line run through the words"
+    small = g.evaluate('''[...document.querySelectorAll('#result1 *')].filter((e) => e.offsetParent !== null && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.matches('.sim-stamp') && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.className + e.textContent.slice(0, 20))''')
+    assert not small, f"text under 12px in the report: {small[:5]}"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
+    # Strategies with no edge race the record from the day tuning stopped; the words count the lines that are drawn.
+    race = g.evaluate("(() => { const d = document.querySelector('#result1 .rival').getAttribute('d'), x = d.match(/M[0-9.]+/g); return [x.length, new Set(x).size, document.querySelector('#result1 .race').textContent]; })()")
+    assert race[0] == 40 and race[1] == 1 and "40 strategies with no edge" in race[2] and "SIMULATED" in race[2], race
+    g.click(".ex[data-sample=peek]"); g.wait_for_timeout(1500); assert not g.locator("#result1 .race, #result1 .rival").count(), "returns with a data problem are not raced"
+    g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500)
     g.set_input_files("#file1", files=[{"name": "x.csv", "mimeType": "text/csv", "buffer": b"hello,world\nfoo,bar\n"}]); g.wait_for_selector("#result1 .unread")
-    assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"); g.close()
+    for w in (1280, 390):  # the heading comes before its explanation, on a phone too
+        g.set_viewport_size({"width": w, "height": 844}); assert g.evaluate("document.querySelector('.unread .reasons').getBoundingClientRect().top >= document.querySelector('.unread .vlabel').getBoundingClientRect().bottom"), w
+    g.close()
     # On a graphics chip the sea is drawn in full 3D and turns when it is dragged. If the chip's drawing fails, there is still a picture.
     # This machine only imitates a chip, so its name is hidden to see that drawing.
     CHIP = "const o = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return n === 'WEBGL_debug_renderer_info' ? null : o.call(this, n); };"
@@ -461,15 +648,24 @@ with sync_playwright() as p:
         for name, says in (("honest", "You spotted it. C is the real one."), ("overfit", "Fooled. A was only lucky."), ("martingale", "Fooled. B hides its big losses."), ("peek", "Fooled. D uses tomorrow’s prices.")):
             q = b.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce"); q.goto(BASE + "/", wait_until="networkidle"); wait(q, "window.__verifyReady === true")
             cards = "[...document.querySelectorAll('.ex')]"
-            assert q.evaluate(f"{cards}.map((e) => e.innerText.trim())") == [f"Strategy {x}" for x in "ABCD"], "no card says what it is before a pick"
+            assert q.evaluate(f"{cards}.map((e) => e.innerText.trim().split(/\\s*\\n\\s*/).join(', '))") == [f"Strategy {x}, Check it" for x in "ABCD"], "no card says what it is before a pick"
             assert q.evaluate(f"new Set({cards}.map((e) => getComputedStyle(e.querySelector('.hl')).stroke)).size") == 1 and q.evaluate("[...document.querySelectorAll('.ex .bg, .ex .cut')].every((e) => getComputedStyle(e).opacity === '0')"), "nor does its drawing"
             box = "(() => { const r = document.querySelector('.exs').getBoundingClientRect(); return [r.width, r.height]; })()"; was = q.evaluate(box)
             q.click(f".ex[data-sample={name}]"); q.wait_for_selector("#result1 [data-verdict]")
             assert q.inner_text(".ex-q") == says and q.evaluate(box) == was, (q.inner_text(".ex-q"), was, q.evaluate(box))
             assert q.evaluate(f"{cards}.every((e) => !e.innerText.includes('Strategy'))") and q.locator(".ex-you").count() == 1 and q.locator(".ex[aria-pressed=true]").count() == 1
             assert q.is_visible(".ex-hint .sim-stamp") and q.evaluate("(() => { const a = document.querySelector('.ex-q').getBoundingClientRect(), v = document.querySelector('#result1 .verdict').getBoundingClientRect(); return a.top >= 0 && v.top < innerHeight; })()"), "the unmasked cards and the answer are seen together"
+            assert q.locator(".ex-go:visible").count() == 0, "a card that has given its answer still asks to be checked"
             q.click(".ex[data-sample=honest]"); wait(q, "document.querySelector('#result1 [data-verdict]')?.textContent === 'Verified'"); assert q.inner_text(".ex-q") == says and q.locator(".ex-you").count() == 1, "only the first pick is the guess"
+            # The report of an example leads on to the visitor's own file; their result then stands apart from the guess.
+            assert q.evaluate("document.querySelector('.ask-own').getBoundingClientRect().top - document.querySelector('#result1 .verdict').getBoundingClientRect().bottom < 40") and q.evaluate("[...document.querySelectorAll('.ask-own button')].every((e) => e.offsetHeight >= 44)")
+            with q.expect_file_chooser() as pick: q.click(".ask-own [data-act=own]")
+            pick.value.set_files(files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": (",date,return\n" + "\n".join(f"{i},{x}" for i, x in enumerate(rows.split()))).encode()}]); wait(q, "/mine/.test(document.querySelector('#result1 .verdict')?.textContent) && !document.querySelector('.ask-own')")
+            assert q.inner_text(".ex-q") == "The real edge was C." and q.locator(".ex:is(.on, [aria-pressed])").count() == 0, "no words about the guess stand above their own answer"
+            assert "only numbers the rows" in q.inner_text("#result1 .rep-read"), "a pandas file with its row numbers is read, and the page says so"
             q.close()
+    g.emulate_media(media="print"); paper = g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"); g.wait_for_timeout(500)
+    assert paper == g.evaluate("getComputedStyle(document.querySelector('.ex')).backgroundColor"), "printing does not catch the cards mid-fade"; g.emulate_media(media="screen")
     with g.expect_file_chooser(): g.click("#tryOwn")  # the last button on the page opens the same file window
     g.evaluate("scrollTo(0, 0)"); g.wait_for_timeout(700)
     # The example cards lean towards the pointer, and stand straight again after it.
@@ -484,4 +680,43 @@ with sync_playwright() as p:
 
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}
 for page in ("classic", "overview", "lab", "backtest", "evidence", "screen"): assert to_home.get(f"/{page}.html") == "/", f"{page} should lead home"
+
+# The parts of an opened report agree with its verdict and its advice, and wear the page's own font and colours.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    rnd = random.Random(4); day = datetime.date(2018, 1, 2); rows = ["Symbol,Entry time,Exit time,Profit"]
+    while len(rows) < 2200:
+        if day.weekday() < 5: rows.append(f"ES,{day} 09:00,{day} 10:00,{rnd.gauss(22, 520):.2f}")
+        day += datetime.timedelta(1)
+    g = b.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+    g.goto(BASE + "/", wait_until="networkidle"); g.set_input_files("#file1", files=[{"name": "log.csv", "mimeType": "text/csv", "buffer": "\n".join(rows).encode()}]); g.wait_for_selector("#result1 .actions", state="attached")
+    t = g.evaluate("document.querySelector('#result1').textContent")
+    assert "Years needed to be 95% sure" not in t, "a wait measured on the tuned part too says less than the advice does"
+    row = g.evaluate("[...document.querySelectorAll('#result1 tr')].find((r) => r.cells[0].textContent === 'Years after tuning stopped').cells[1].textContent")
+    assert re.fullmatch(r"\d+\.\d(, needs \d+\.\d)?", row), row
+    wait_for = re.search(r"Waiting would take about (\d+) years", t)
+    if wait_for: have, need = map(float, row.split(", needs ")); assert abs(need - have - int(wait_for[1])) <= 0.7, (row, wait_for[0])
+    # The table asks for no less than the verdict does: "needs at least 12 months" stood above "0.7, needs 0.1". Half marks have a reason.
+    g.set_input_files("#file1", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "trade-log-mt5-simulated.csv"))
+    wait(g, "/Only 8 months/.test(document.querySelector('#result1 .why')?.textContent || '')", 30000)
+    assert g.evaluate("[...document.querySelectorAll('#result1 tr')].find((r) => r.cells[0].textContent === 'Years after tuning stopped').cells[1].textContent") == "0.7, needs 1.0"
+    marks = g.evaluate("[...document.querySelectorAll('#result1 .parts tr')].map((r) => r.textContent.replace(/\\s+/g, ' '))")
+    assert any("3 full years" in m and "7.5 / 15" in m for m in marks) and any("other versions as columns" in m and "7.5 / 15" in m for m in marks) and not any("Enough data" in m for m in marks), marks
+    # A size that mostly fails is never marked as best, and an assumed balance is said where the odds are.
+    sizes = g.evaluate("[...document.querySelectorAll('#result1 .csizes tbody tr')].map((r) => [parseInt(r.cells[1].textContent), parseInt(r.cells[2].textContent), !!r.querySelector('.pill')])")
+    assert len(sizes) == 4 and all(not best or (ok >= 50 and out <= 15) for ok, out, best in sizes), sizes
+    assert "so 100,000 is assumed, and these odds depend on it" in g.evaluate("document.querySelector('#result1 .challenge').textContent")
+    # Ten years scored 0 of 10 for length: the reason is beside it.
+    g.click("[data-sample=overfit]"); wait(g, "/Likely overfit/.test(document.querySelector('#result1 [data-verdict]')?.textContent)", 30000)
+    assert g.evaluate("[...document.querySelectorAll('#result1 .parts tr')].some((r) => /Length of the whole record.*did not make money after tuning stopped.*0\\.0 \\/ 10/.test(r.textContent.replace(/\\s+/g, ' ')))")
+    odd = g.evaluate("""() => [...document.querySelectorAll('#result1 *')].filter((e) => { const s = getComputedStyle(e), m = s.backgroundColor.match(/^rgb\\((\\d+), (\\d+), (\\d+)\\)$/);
+      return (!e.matches('.i-tip') && /Iowan|Palatino|Georgia/.test(s.fontFamily)) || (m && +m[1] < 60 && m[3] - m[1] < 6); }).map((e) => e.tagName + '.' + e.className)""")
+    steps = g.evaluate("getComputedStyle(document.querySelector('#result1 .next li'), '::before').fontFamily"); assert not re.search("Iowan|Palatino|Georgia", steps), ("the step numbers", steps)
+    assert g.evaluate("[...document.querySelectorAll('#result1 .y-yr')].every((e) => e.scrollHeight < 24)"), "a year and its star stay on one line"
+    # Printed from a phone, the chart is drawn for the sheet instead of stretched to it, and goes back afterwards.
+    seen = "document.querySelector('#result1 .growth svg').viewBox.baseVal.width"; small = g.evaluate(seen); assert small < 400, small
+    g.evaluate("window.dispatchEvent(new Event('beforeprint'))"); assert g.evaluate(seen) == 700, g.evaluate(seen)
+    g.evaluate("window.dispatchEvent(new Event('afterprint'))"); assert g.evaluate(seen) == small, g.evaluate(seen)
+    assert not odd, ("text in another font, or boxes in black instead of navy", odd[:8]); assert not errors, errors
+    b.close()
 print("ui_home ok")

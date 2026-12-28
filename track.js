@@ -6,9 +6,9 @@
 // probably overfit (or something changed).
 // Pure: no DOM, no clock (the caller passes today's date), no storage (the UI keeps records in the browser).
 // The hash (FNV-1a) makes accidental or casual edits evident; it is not a cryptographic signature.
-import { normCdf } from './stats.js';
 import { fnv1a, publicSummary } from './verify.js';
 import { dailyReturns } from './trades.js';
+import { normCdf } from './stats.js';
 
 export const TRACK_VERSION = 'track-1';
 
@@ -92,6 +92,20 @@ export function append(record, rows) {
   return { record: rec, added, skipped };
 }
 
+/**
+ * Whether new rows come at another pace than the backtest's. The band counts rows, so a week's return would be judged as one
+ * day's. Returns null when they fit, { slow: days } when every gap is too long (days: the shortest), or { fast: [date, date] }
+ * with the first two that are too close. Skipped days are normal, so slow needs three dates, none of them near another.
+ */
+export function wrongPace(record, rows) {
+  const ppy = record.periodsPerYear, last = record.rows.at(-1)?.date || (record.registeredAt > record.lastDate ? record.registeredAt : record.lastDate);
+  const [least, most] = ppy > 200 ? [1, 5] : ppy > 40 && ppy < 60 ? [4, 20] : ppy === 12 ? [20, 80] : [0, Infinity];
+  const fresh = [...new Set(rows.map((r) => r.date).filter((d) => d > last))].sort(); if (!fresh.length) return null;
+  const dates = [...record.rows.slice(-3).map((r) => r.date), ...fresh], gaps = dates.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(dates[i])) / 864e5));
+  const near = gaps.findIndex((g, i) => g < least && dates[i + 1] > last); if (near >= 0) return { fast: [dates[near], dates[near + 1]] };
+  return gaps.length > 1 && Math.min(...gaps) >= most ? { slow: Math.min(...gaps) } : null;
+}
+
 /** True when every row's hash matches the chain from the genesis hash (no row was edited, removed or reordered). */
 export function checkChain(record) {
   let h = record.genesis;
@@ -139,8 +153,9 @@ function periodsBehind(record) {
  * Live results vs the backtest's expectation. Cumulative log-ish sum of returns vs a normal band:
  * expected mean × n ± z × sd × √(n × (1 + n / m)) (z = 1.645 for 90%). The mean is itself an estimate from m returns, and
  * its error adds up with every live one: without n / m, a sound strategy looked too low far more often than 1 time in 20. status: 'inside' | 'above' | 'below' | 'too-early'.
- * oneIn, for a record below the band: about 1 sound strategy in this many would be as low by bad luck (one figure, 500 at
- * most). Infinity past 1,000: in simulations with uneven returns that was still rarer than 1 in 500, which is what the page says.
+ * Being inside the band is not evidence of an edge: early on the band holds zero too. beatsLuck says whether the total is
+ * more than a strategy with no edge and the same swings would reach 19 times in 20, and clearAfter is the number of
+ * periods it takes to get there at the backtest's own pace (null when the backtest made nothing).
  */
 export function band(record, z = 1.645) {
   const r = record.rows.map((x) => x.r);
@@ -151,15 +166,13 @@ export function band(record, z = 1.645) {
   r.forEach((x, i) => { cum += x; const k = i + 1, reach = z * s * Math.sqrt(k * (1 + k / m)); path.push({ date: record.rows[i].date, cum, lo: mu * k - reach, hi: mu * k + reach }); });
   const liveSharpe = n > 1 && sd(r) > 0 ? (mean(r) / sd(r)) * Math.sqrt(ppy) : null;
   const expectedSharpe = s > 0 ? (mu / s) * Math.sqrt(ppy) : null;
+  const beatsLuck = n > 0 && cum > z * s * Math.sqrt(n), clearAfter = mu > 0 && s > 0 ? Math.floor((z * s / mu) ** 2) + 1 : null;
+  // How often a strategy as good as its backtest would be this low or lower by now.
+  const lowOdds = n > 0 && s > 0 ? normCdf((cum - mu * n) / (s * Math.sqrt(n * (1 + n / m)))) : null;
   let status = 'too-early';
   if (n >= 20) {
     const p = path.at(-1);
     status = p.cum < p.lo ? 'below' : p.cum > p.hi ? 'above' : 'inside';
   }
-  let oneIn = null;
-  if (status === 'below') {
-    const p = path.at(-1), odds = 1 / normCdf((p.cum - (p.lo + p.hi) / 2) / ((p.hi - p.lo) / 2 / z)), unit = 10 ** Math.floor(Math.log10(odds));
-    oneIn = odds < 1000 ? Math.min(500, Math.round(odds / unit) * unit) : Infinity;
-  }
-  return { n, oneIn, months: n / (ppy / 12), path, status, liveSharpe, expectedSharpe, chainOk: checkChain(record) };
+  return { n, months: n / (ppy / 12), path, status, beatsLuck, clearAfter, lowOdds, liveSharpe, expectedSharpe, chainOk: checkChain(record) };
 }

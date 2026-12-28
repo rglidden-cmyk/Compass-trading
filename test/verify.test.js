@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSteps, whyText, verify, verifyBatch, luckyPasses, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
+import { overScore, nextSteps, whyText, verify, verifyBatch, luckyPasses, screen, splitBatchCsv, publicSummary, badgeSvg, dataFlags, skillScore, fnv1a, lossFloor, missingPeriods } from '../verify.js';
+import { sampleCsv } from '../ui/verify-samples.js';
 import { pbo, normInv, deflatedSharpe, passByLuck } from '../stats.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
@@ -186,7 +187,8 @@ test('challenge rules: trailing limits breach at least as often; consistency onl
   assert.ok(tr.breach >= st.breach);
   assert.ok(co.pass <= st.pass && co.inconsistent > 0);
   assert.ok(Math.abs(co.pass + co.breach + co.inconsistent + co.timeout - 1) < 1e-9);
-  const z = challengeSizes(r);
+  const z = challengeSizes(r), whole = challengeSim(r), given = z.find((x) => x.size === 1);
+  assert.deepEqual([given.pass, given.breach], [whole.pass, whole.breach], 'the size as given says what the main result says');
   assert.ok(z[0].breach <= z.at(-1).breach && z[0].pass <= z.at(-1).pass);
 });
 
@@ -321,6 +323,18 @@ test('blank cells: never a 0% day, flagged inside the record, and an empty colum
   assert.equal(verify({ dates: days, returns: r.map((x, i) => (i === 9 ? null : x)) }, { trials: 1 }).ok, false);
 });
 
+// Both records are in the file, so the report says whose fall was deeper instead of asking the reader to look.
+test('a strategy behind its benchmark is told whether it at least fell less', () => {
+  const by = (k, drop) => { const b = bench.map((x) => x + 0.0006); return verify({ dates: D, returns: b.map((x) => x * k - drop), benchmark: b }, { trials: 1 }); };
+  const worst = (r) => { let e = 1, p = 1, d = 0; for (const x of r) { e *= 1 + x; p = Math.max(p, e); d = Math.max(d, 1 - e / p); } return `${(d * 100).toFixed(1)}%`; };
+  const less = by(0.5, 0), more = by(1.2, 0.0008), said = (rep) => rep.reasons.find((x) => /lower risk/.test(x));
+  for (const rep of [less, more]) { assert.equal(rep.verdict.key, 'under'); assert.equal(`${(rep.stats.benchMaxDrawdown * 100).toFixed(1)}%`, worst(bench.map((x) => x + 0.0006))); }
+  assert.match(said(less), /lower risk, it did: its worst fall after tuning stopped was \d/); assert.match(said(more), /^It did not lower risk either: /);
+  const [a, b] = said(less).match(/\d+\.\d(?=%)/g).map(Number); assert.ok(a < b);
+  assert.equal(verify({ dates: D, returns: bench }, { trials: 1 }).stats.benchMaxDrawdown, null, 'no benchmark, no figure');
+  assert.ok(!less.steps.some((x) => /falls/.test(x.text)), 'nobody is sent to look it up');
+});
+
 // The advice starts from the verdict: a result that looks lucky is not told that filling in a field would make it convincing.
 test('next steps: the first one answers the verdict, and only sound results are sent to be tracked', () => {
   const base = { sufficiency: { enough: true, moreMonthsNeeded: 0 }, holdoutStart: '2020-01-02', trials: 1, benchmark: false, turnover: null };
@@ -333,9 +347,9 @@ test('next steps: the first one answers the verdict, and only sound results are 
   assert.equal(ids({ key: 'under', flags: [{ id: 'pennies', level: 'warning' }] })[0], 'tail');
   assert.equal(ids({ key: 'unproven' })[0], 'wait');
   assert.equal(ids({ key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: 7 } })[0], 'months');
-  // A wait of more than five years is not a plan, so it is not given as one.
-  const wait = (n) => nextSteps({ flags: [], ...base, key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: n } }).find((s) => s.id === 'months').text;
-  assert.match(wait(60), /about 60 more months/); assert.match(wait(61), /Waiting will not settle this\. .* about 5 more years/); assert.match(wait(509), /about 42 more years/); assert.match(wait(18000), /about 1,500 more years/);
+  // Nobody can act on "249 more months": past two years the advice is other data, and past thirty no number is given.
+  const wait = (n) => nextSteps({ ...base, key: 'unproven', sufficiency: { enough: true, moreMonthsNeeded: n } })[0].text;
+  assert.match(wait(1), /about 1 more month\./); assert.match(wait(24), /about 24 more months\./); assert.match(wait(25), /^Test it, unchanged.*about 2 years/); assert.match(wait(249), /about 21 years/); assert.match(wait(33016), /more than 30 years/); assert.doesNotMatch(wait(33016), /2751|33016/);
   for (const key of ['data', 'overfit']) assert.ok(!ids({ key, sufficiency: { enough: false, minBacktestYears: 20, haveYears: 5, moreMonthsNeeded: 3 } }).some((x) => ['track', 'months', 'years'].includes(x)), key);
   const done = { declared: true, trials: 5, benchmark: true, turnover: 4 };
   assert.deepEqual(ids({ key: 'verified', ...done }), ['track']);
@@ -351,6 +365,12 @@ test('a good monthly record may win most months; one that wins more than its ret
   // 85% of months up, with an average that explains it (evenly spread around it).
   const honest = months.map((_, i) => 0.01 * (1.05 + Math.sqrt(2) * erfInv(2 * ((i * 37) % 60 + 0.5) / 60 - 1)));
   assert.equal(win(honest), undefined);
+  // An ordinary good month-by-month record (75% of months up, as its average and swings give) is not called suspicious.
+  const good = months.map((_, i) => 0.03 * (0.6745 + Math.sqrt(2) * erfInv(2 * ((i * 37) % 60 + 0.5) / 60 - 1))), high = (d, r) => dataFlags(d, r).find((f) => f.id === 'win-rate-high');
+  assert.equal(high(months, good), undefined);
+  const weeks = months.map((_, i) => new Date(Date.UTC(2015, 0, 2 + 7 * i)).toISOString().slice(0, 10)); assert.match(high(weeks, good).text, /^75% of the weeks that moved are gains/);
+  // The same share of gains from an average too small to give it still is.
+  const lifted = months.map((_, i) => (i % 4 ? 0.01 : -0.024)); assert.match(high(months, lifted).text, /^75% of the months that moved are gains/);
   // Peeking: most losses turned into gains, so the average stays too small for the share of gains.
   const peeked = raw.map((x, i) => (i % 4 ? Math.abs((x - m) / s) : (x - m) / s) * 0.02);
   assert.equal(win(peeked), 'critical');
@@ -428,12 +448,78 @@ test('reasons: a benchmark is only spoken of when there is one, and a missed lim
   const base = { key: 'promising', benchmark: true, declared: true, trials: 1, dsr: 0.9499, score: 80, years: 3, excess: 0.1, ci: { lo: 0.02, hi: 0.2 }, share: 0.6999 };
   const near = whyText(base).join(' ');
   assert.match(near, /scores 94% on the luck check, counting 1 version tried\. It needs 95%/); assert.match(near, /only 69% of full calendar years\. It needs 70%/);
-  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 11 months/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 0.98 })[0], /^Only 11 months of results/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 0.1 })[0], /^Only 1 month of/); assert.match(whyText({ ...base, key: 'unproven', years: 0.05 })[0], /^Less than a month of/);
+  assert.match(whyText({ ...base, key: 'unproven', years: 3, benchmark: true, excess: 0, ci: { lo: 0, hi: 0 } })[0], /same as the benchmark/);
   // Whatever keeps a sound result from "Verified" is named.
   const sound = { ...base, dsr: 0.99, share: 0.9 };
   assert.match(whyText({ ...sound, declared: false }).at(-1), /needs that date/); assert.match(whyText({ ...sound, pbo: 0.35 }).at(-1), /needs under 30%/); assert.match(whyText({ ...sound, score: 66 }).at(-1), /needs 70\.$/);
+  // Falling away alone is weaker evidence, and the report says so; beside a failed luck check it is not softened.
+  const fell = { ...base, key: 'overfit', dsr: 0.7, decay: true, isSharpe: 2, oosSharpe: 0.1 };
+  assert.match(whyText(fell).at(-1), /real edge can do this too/); assert.doesNotMatch(whyText({ ...fell, trials: 40, dsr: 0.2 }).join(' '), /real edge can/);
+  assert.match(whyText({ ...fell, key: 'unproven', years: 0.4 }).at(-1), /fell from 2\.00 before tuning stopped to 0\.10 after\. .*too short to tell/); assert.match(whyText({ ...fell, years: 1.5 }).at(-1), /simulations, up to about 1 in 6 fell/);
   // No statistics terms without an explanation.
   for (const key of ['promising', 'verified', 'unproven', 'overfit', 'under']) assert.doesNotMatch(whyText({ ...base, key, trials: 40, dsr: 0.2, pbo: 0.6, decay: true, isSharpe: 2, oosSharpe: 0.1 }).join(' '), /deflated|out.of.sample|holdout|in.sample|interval/i, key);
+});
+
+test('a few bad days or months are not called overfitting; a year of them is', () => {
+  const g = g0(5), D = calendar(1260, 1), z = Array.from({ length: 1260 }, g), at = (n) => { const r = z.map((x, i) => 0.01 * x + (i < 1260 - n ? 0.0016 : -0.0012)); return verify({ dates: D, returns: r }, { trials: 1, holdoutStart: D[1260 - n] }); };
+  for (const n of [6, 60, 180]) { const v = at(n); assert.equal(v.verdict.key, 'unproven', `${n} days`); assert.match(v.reasons[0], /needs at least 12 months/); }
+  assert.match(at(60).reasons[1], /too short to tell/); assert.equal(at(300).verdict.key, 'overfit');
+});
+
+test('a record that lost money says so first, and is not sent on to be tracked', () => {
+  const g = g0(6), D = calendar(260, 1), z = Array.from({ length: 260 }, g), m = z.reduce((a, b) => a + b, 0) / 260, at = (mu, bench) => verify({ dates: D, returns: z.map((x) => mu + 0.01 * (x - m)), ...(bench ? { benchmark: z.map((x) => -0.002 + 0.01 * x) } : {}) }, { trials: 1 });
+  const bad = at(-0.0004); assert.equal(bad.verdict.key, 'unproven'); assert.match(bad.reasons[0], /^It lost \d+\.\d% over the whole record/); assert.match(bad.verdict.blurb, /lost money overall/); assert.doesNotMatch(bad.verdict.blurb, /could be skill/);
+  assert.equal(bad.steps[0].id, 'when'); assert.ok(!bad.steps.some((x) => x.id === 'track' || x.id === 'wait'));
+  assert.doesNotMatch(at(0.0008).reasons.join(' '), /It lost/); assert.doesNotMatch(at(-0.0004, true).reasons.join(' '), /over the whole record/, 'with a benchmark, a small loss can still be a lead');
+});
+
+test('holding more of the market is not skill, however long it paid', () => {
+  const n = 2500, D = calendar(n, 1), run = (k, add, noise, seed) => { const g = g0(seed), b = D.map(() => 0.0006 + 0.009 * g()); return verify({ dates: D, returns: b.map((x) => k * x + add + noise * g()), benchmark: b }, { trials: 1, holdoutStart: D[1200] }); };
+  for (let seed = 1; seed <= 12; seed++) for (const k of [2, 1.5]) assert.ok(!['verified', 'promising'].includes(run(k, 0, 0, seed).verdict.key), `${k} times the benchmark, seed ${seed}`);
+  const two = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => run(2, 0, 0, s)).find((v) => v.verdict.key === 'unproven'); assert.match(two.reasons.join(' '), /exactly with the benchmark, 2 times as much\. That is more money/); assert.equal(two.reasons.length, 1);
+  assert.equal(two.steps[0].id, 'copy'); assert.ok(!two.steps.some((x) => ['track', 'months', 'wait'].includes(x.id))); assert.match(two.verdict.blurb, /no skill here to judge/);
+  const same = run(1, 0, 0, 3); assert.match(same.reasons[0], /same as the benchmark/); assert.match(same.steps[0].text, /pasted twice/);
+  assert.equal(run(1.3, 0.0008, 0.004, 3).verdict.key, 'verified', 'a real lead on top of more market still counts');
+});
+
+test('returns that are all the same are refused, and an impossible one is named with its day', () => {
+  const D = calendar(600, 1), g = g0(4), r = D.map(() => 0.001 + 0.01 * g()); r[300] = -1.3;
+  assert.deepEqual(verify({ dates: D, returns: D.map(() => 0.0005) }).reasons, ['Every return is the same, so there is nothing to test.']);
+  const f = verify({ dates: D, returns: r }).flags.find((x) => x.id === 'extreme').text; assert.ok(f.includes(`the largest -130.0% on ${D[300]}`) && f.includes('Nothing can lose more than 100%'), f);
+});
+
+test('a fund that follows the benchmark closely is not said to be the same file', () => {
+  const D = calendar(1500, 1), near = (seed) => { const g = g0(seed), b = D.map(() => 0.0006 + 0.01 * g()); return verify({ dates: D, returns: b.map((x) => x + 0.0007 * g()), benchmark: b }, { trials: 1, holdoutStart: D[900] }); };
+  const v = [1, 2, 3, 4, 5, 6, 7, 8].map(near).find((x) => x.verdict.key === 'unproven');
+  assert.match(v.reasons[0], /nearly the same as the benchmark/); assert.match(v.verdict.blurb, /almost exactly/); assert.match(v.steps[0].text, /holding the benchmark, which gives nearly the same/);
+});
+
+test('a loss is not called a lucky pick, however many tries it took', () => {
+  const D = calendar(1500, 1);
+  for (let seed = 1; seed <= 10; seed++) {
+    const g = g0(seed), r = D.map(() => -0.0006 + 0.008 * g()), v = verify({ dates: D, returns: r }, { trials: 40, holdoutStart: D[900] });
+    if (v.stats.oosSharpe > 0) continue;
+    assert.equal(v.verdict.key, 'under', `seed ${seed}`); assert.doesNotMatch(JSON.stringify([v.verdict, v.reasons, v.steps]), /lucky|this good/); assert.match(v.reasons[0], /it lost/);
+  }
+});
+
+test('the rounding in a real file does not make a copy of the benchmark look worse', () => {
+  const D = calendar(1500, 1), round = (x, k) => Number(x.toFixed(k));
+  for (let seed = 1; seed <= 12; seed++) for (const k of [4, 6]) {
+    const g = g0(seed), b = D.map(() => 0.0008 + 0.009 * g()), v = verify({ dates: D, returns: b.map((x) => round(2 * x, k)), benchmark: b.map((x) => round(x, k)) }, { trials: 1, holdoutStart: D[900] });
+    assert.ok(!/less for the risk taken|0\.0% a year less/.test(v.reasons.join(' ')), `seed ${seed}, ${k} decimals: ${v.reasons}`);
+    if (v.verdict.key === 'unproven') assert.match(v.reasons[0], /exactly with the benchmark, 2 times/);
+  }
+});
+
+test('"many tries" is only said of someone who had them', () => {
+  const g = g0(8), D = calendar(1260, 1), shape = Array.from({ length: 1260 }, g), r = shape.map((x, i) => 0.01 * x + (i < 880 ? 0.0012 : -0.0002));
+  const once = verify({ dates: D, returns: r }, { trials: 1 }), often = verify({ dates: D, returns: r }, { trials: 200 });
+  assert.equal(once.verdict.key, 'overfit'); assert.equal(often.verdict.key, 'overfit');
+  assert.doesNotMatch(once.verdict.blurb, /tries|lucky/); assert.match(once.verdict.blurb, /edge mostly faded/); assert.match(once.reasons.at(-1), /never seen would settle it/);
+  assert.match(often.verdict.blurb, /lucky pick from many tries/); assert.doesNotMatch(often.reasons.join(' '), /real edge can|a result this good/); assert.match(often.reasons.at(-1), /look this good before tuning stops by luck alone/);
 });
 
 test('a record that runs seven days a week has 365 days a year, and its missing days are seen', async () => {
@@ -471,16 +557,15 @@ test('money paid into an account is pointed out, and a market shock or a returns
 });
 
 test('holding the benchmark at another size is not called skill', () => {
-  const z = g0(31), D = calendar(2500, 1), b = D.map(() => 0.0007 + 0.009 * z()), noise = D.map(() => 0.0005 * z()), round = (x) => Math.round(x * 1e5) / 1e5;
-  const copy = (r) => verify({ dates: D, returns: r, benchmark: b }), flag = (rep) => rep.flags.find((f) => f.id === 'benchmark-copy');
-  for (const [size, words] of [[1, /practically the same returns/], [2, /about 2 times the size/], [1.5, /about 1\.5 times/], [0.5, /about 0\.5 times/]]) {
-    for (const r of [b.map((x) => size * x), b.map((x) => round(size * x)), b.map((x) => size * x - 0.00006)]) {
-      const rep = copy(r); assert.equal(rep.verdict.key, 'data', String(size)); assert.match(flag(rep).text, words); assert.equal(rep.steps[0].id, 'copy');
+  const z = g0(31), D = calendar(2500, 1), b = D.map(() => 0.0007 + 0.009 * z()), round = (x) => Math.round(x * 1e5) / 1e5;
+  const copy = (r) => verify({ dates: D, returns: r, benchmark: b });
+  for (const [size, words] of [[1, /the same as the benchmark’s/], [2, /with the benchmark, 2 times as much/], [1.5, /1\.5 times as much/], [0.7, /0\.7 times as much/]]) {
+    for (const r of [b.map((x) => size * x), b.map((x) => round(size * x)), b.map((x) => size * x - 0.000001)]) {
+      const rep = copy(r); assert.equal(rep.verdict.key, size < 1 ? 'under' : 'unproven', String(size)); assert.match(rep.reasons.join(' '), words); if (size >= 1) assert.equal(rep.steps[0].id, 'copy');
     }
   }
-  // A real fund that tracks the index, a strategy out of the market for a few days, and the index sold short are not copies.
-  for (const r of [b.map((x, i) => x + noise[i]), b.map((x, i) => (i % 500 < 3 ? 0 : x)), b.map((x) => -x)]) assert.equal(flag(copy(r)), undefined);
-  assert.equal(flag(verify({ dates: D, returns: b })), undefined, 'without a benchmark there is nothing to copy');
+  // Sold short, or with nothing to compare it with, it is not a copy.
+  for (const rep of [copy(b.map((x) => -x)), verify({ dates: D, returns: b })]) assert.doesNotMatch(rep.reasons.join(' '), /benchmark’s|times as much/);
 });
 
 test('a fall in results over less than a year is reported, not called overfitting', () => {
@@ -489,7 +574,7 @@ test('a fall in results over less than a year is reported, not called overfittin
     return { dates: D.slice(0, n), returns: [...part(k, before), ...part(n - k, after)] };
   };
   const short = verify(shape(500, 2, 0.1)), long = verify(shape(1260, 2, 0.1));
-  assert.equal(short.verdict.key, 'unproven'); assert.match(short.reasons[0], /^Only 7 months/); assert.match(short.reasons[1], /fell from 2\.\d+ to 0\.\d+ in that time.*can be chance or a rule fitted/);
+  assert.equal(short.verdict.key, 'unproven'); assert.match(short.reasons[0], /^Only 7 months/); assert.match(short.reasons[1], /fell from 2\.\d+ before tuning stopped to 0\.\d+ after.*too short to tell/);
   assert.equal(long.verdict.key, 'overfit'); assert.match(long.reasons.join(), /typical of a rule fitted to the past/);
   assert.equal(verify(shape(500, 2, 1.8)).reasons.length, 1, 'no fall, nothing to report');
   const many = verify(shape(500, 2, 0.1), { trials: 200 }); assert.equal(many.verdict.key, 'overfit', 'declared tries still count at any length'); assert.doesNotMatch(many.reasons.join(), /typical of/);
@@ -526,10 +611,10 @@ test('a file of a few rows is told it is too short, not that its dates are irreg
 
 test('the waiting step promises only what waiting can do: a lead that keeps its size is usually, not always, clear by then', () => {
   const z = g0(9), D = calendar(4200, 1); let clear = 0, cases = 0;
-  for (let k = 0; k < 200 && cases < 60; k++) {
+  for (let k = 0; k < 600 && cases < 60; k++) {
     const r = Array.from({ length: 700 }, () => 0.0006 + 0.01 * z()), h = r.slice(400), m = h.reduce((a, x) => a + x, 0) / 300;
     const rep = verify({ dates: D.slice(0, 700), returns: r }, { holdoutStart: D[400] }), step = rep.steps.find((x) => x.id === 'months');
-    if (!step || /^Waiting will not/.test(step.text)) continue;
+    if (!step || /^Test it/.test(step.text)) continue;
     assert.match(step.text, /it will probably be statistically clear by then/);
     const add = Math.ceil((Number(step.text.match(/about (\d+)/)[1]) * 252) / 12); if (700 + add > D.length) continue;
     const q = Array.from({ length: add }, () => 0.01 * z()), qm = q.reduce((a, x) => a + x, 0) / add;
@@ -552,7 +637,7 @@ test('under a year after tuning stopped, the reason and the next step ask for th
   for (const [rows, have] of [[1, 0], [5, 0], [21, 1], [50, 2], [240, 11], [251, 11]]) {
     const v = verify({ dates: D, returns: r }, { trials: 3, holdoutStart: D[1000 - rows] }), steps = v.steps.filter((x) => ['months', 'wait'].includes(x.id)), left = 12 - have;
     assert.equal(v.verdict.key, 'unproven');
-    assert.equal(v.reasons[0], `${have ? `Only ${have} month${have === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12.`);
+    assert.equal(v.reasons[0], `${have ? `Only ${have} month${have === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`);
     assert.deepEqual(steps.map((x) => x.text), [`Leave the rules as they are for about ${left} more month${left === 1 ? '' : 's'}. A verdict needs a full year of results after tuning stopped.`], `${rows} rows`);
   }
 });
@@ -560,9 +645,9 @@ test('under a year after tuning stopped, the reason and the next step ask for th
 test('no position size is called best when it breaches 15% of the time, or more often than it passes', async () => {
   const { bestSize } = await import('../stats.js'), z = (...rows) => rows.map(([size, pass, breach]) => ({ size, pass, breach }));
   assert.equal(bestSize(z([0.5, 0.42, 0.55], [1, 0.41, 0.6], [2, 0.45, 0.55])), null, 'a coin flip at double size');
-  assert.equal(bestSize(z([0.5, 0, 0], [1, 0.02, 0.13], [2, 0.17, 0.52])), null, 'a losing strategy');
+  assert.equal(bestSize(z([0.5, 0, 0], [1, 0.02, 0.13], [2, 0.17, 0.52])), null, 'a losing strategy'); assert.equal(bestSize(z([1, 0.23, 0.04])), null, 'one that mostly runs out of time');
   assert.equal(bestSize(z([1, 0, 0], [2, 0.001, 0])), null, 'nothing passes');
-  assert.equal(bestSize(z([0.5, 0.01, 0], [1, 0.23, 0.04], [1.5, 0.43, 0.16])).size, 1);
+  assert.equal(bestSize(z([0.5, 0.01, 0], [1, 0.53, 0.04], [1.5, 0.63, 0.16])).size, 1);
 });
 
 test('report id: a benchmark or other versions can change the verdict, so they change the id', () => {
@@ -580,4 +665,35 @@ test('splitting a table of many strategies keeps quoted cells whole, wherever th
     { id: 'beta', csv: 'close time,comment,profit\n2024-01-03,"said ""go"", then",-5' },
     { id: 'gold, long', csv: 'close time,comment,profit\n2024-01-05,x,3' },
   ]);
+});
+
+test('a high score beside a poor verdict says which of the two counts', () => {
+  const s = sampleCsv('martingale'), rep = verify({ csv: s.csv }, s.meta);
+  assert.equal(rep.verdict.key, 'under'); assert.ok(rep.score.score >= 60);
+  assert.equal(rep.verdict.blurb, 'After tuning stopped, it did worse than the benchmark. That outweighs the score.');
+  const good = sampleCsv('honest'), bad = sampleCsv('overfit');
+  for (const x of [verify({ csv: good.csv }, good.meta), verify({ csv: bad.csv }, bad.meta)]) assert.doesNotMatch(x.verdict.blurb, /score/, 'no contradiction, nothing to explain');
+  assert.match(overScore('unproven', 92, 'x'), /even with a score of 92/);
+  for (const [k, n] of [['verified', 92], ['promising', 92], ['data', 60], ['under', 59], ['unproven', 0]]) assert.equal(overScore(k, n, 'x'), 'x');
+});
+
+test('a file is read once: its report comes with the dates and returns the page draws', async () => {
+  const { checkFile } = await import('../verify.js'), { sampleCsv } = await import('../ui/verify-samples.js'), { parseReturnsCsv } = await import('../validate.js');
+  for (const kind of ['honest', 'overfit', 'martingale', 'peek']) {
+    const { csv, meta } = sampleCsv(kind, 900), out = checkFile({ csv }, meta), p = parseReturnsCsv(csv);
+    assert.deepEqual(out.report, verify({ csv }, meta), kind);
+    assert.deepEqual(out.series, { dates: p.dates, returns: p.strategy.r, bench: p.benchmark.r }); assert.equal(out.end, p.dates.at(-1));
+  }
+  // A trade log too, at the account size given. What the caller passes in is never taken for a file already read.
+  const log = ['Entry time,Exit time,Profit', ...calendar(200, 1).map((d, i) => `${d} 10:00,${d} 15:00,${(i * 37) % 11 - 4}`)].join('\n'), big = checkFile({ csv: log }, { accountSize: 5000 });
+  assert.deepEqual(big.report, verify({ csv: log }, { accountSize: 5000 })); assert.equal(big.series.returns.length, big.series.dates.length);
+  assert.equal(verify({ csv: 'nonsense', parsed: {}, read: {} }).ok, false);
+  // A date after the results end is set aside; an unreadable file has its reasons and nothing else.
+  const { csv } = sampleCsv('honest', 900); assert.deepEqual(checkFile({ csv }, { holdoutStart: '2099-01-01' }).report, verify({ csv }, {}));
+  const none = checkFile({ csv: 'date,return\nyesterday,1\ntoday,2' }, { holdoutStart: '2020-01-01' }); assert.equal(none.report.ok, false); assert.ok(none.report.reasons.length); assert.equal(none.end, undefined); assert.equal(none.series, null);
+});
+
+test('the luck check is never rounded up: just short of 95% does not read as 95%, and nothing is 100% sure', async () => {
+  const { luckPct } = await import('../ui/fmt.js');
+  for (const [x, s] of [[0.948, '94%'], [0.9499, '94%'], [0.95, '95%'], [0.29, '29%'], [0.57, '57%'], [0.9999, '99%'], [1, '99%'], [0, '0%'], [null, '—'], [NaN, '—']]) assert.equal(luckPct(x), s, String(x));
 });

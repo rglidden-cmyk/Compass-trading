@@ -24,7 +24,7 @@ are left out, and the rest count as versions tried. The report names what it lef
 | `returns, strategy` | `strategy` | `returns` | | |
 | `strategy, buy_hold` | `strategy` | `buy_hold` | | |
 | `gross_returns, net_returns` | `net_returns` | | `gross_returns` | |
-| `equity, cash, num_trades` | `equity` | | `cash, num_trades` | |
+| `equity, cash balance, num_trades` | `equity` | | `cash balance, num_trades` | |
 | `rsi, close, position, returns` | `returns` | | `rsi, close, position` | |
 | `RSI, MACD, SMA 50` | `RSI` | | | `MACD, SMA 50` |
 | `returns, benchmark, excess_return, alpha` | `returns` | `benchmark` | `excess_return, alpha` | |
@@ -36,7 +36,8 @@ A name that can also be a strategy (QQQ, RSI, alpha) only counts as something el
 How the figures are read:
 - **The same returns twice**, in decimals and in percent or simple and logarithmic, are one version. The simple ones are judged.
 - **A balance or a running total** is turned into the return of each period. **Growth factors** (1.002 for a gain of 0.2%) are read
-  as returns from 120 rows on; a shorter file can't be told from a balance, and is read as one.
+  as returns from 120 rows on, or from 20 when the column's name says returns, growth or factor. Any
+  shorter file can't be told from a balance, and is read as one.
 - **Months** written as `2024-01`, `Jan 2024` or `202401` are dated at the end of the month.
 - **`NaN`, `NA`, `null` and `#N/A`** are blank cells. `inf`, `-` and other text stop the check, with the row named.
 - **A list of trades** is added up by closing date and divided by the starting balance. Profits after costs are used when the file has both;
@@ -58,11 +59,12 @@ How the figures are read:
      active periods are gains (in monthly data only if the share is also over 90%, or more than 5 points above what
      the record's own average and swings would give); gains matching the instrument's same-day direction over 75% of the time, including
      when short (only checked when prices are given); more than 1% of dates with a blank cell for the strategy or its
-     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent); a strategy that is only its
-     benchmark at some size (all but 0.01% of its movement is the benchmark's); rows missing from
+     benchmark; a benchmark that moves more than the extreme-return limit (it is usually in percent);
+     rows missing from
      the file (more than 1% of weeks or months; in daily data, see below).
    - **Warnings:** a balance that moves more than 5% and more than 10 times a strong day (the 95th percentile of its
-     moves), which is usually money paid in or taken out; Sharpe over 2.5; more than 68% winning periods; return autocorrelation over 0.4; calendar gaps of
+     moves), which is usually money paid in or taken out; Sharpe over 2.5; more than 68% winning periods (for monthly records,
+     only when the average and swings do not explain it); return autocorrelation over 0.4; calendar gaps of
      more than 10 days; any blank cell, up to 1% of dates; any missing week or month, up to 1%.
    - Dates with a blank cell are left out, never read as 0%. Blanks before the first or after the last figure are not
      counted, and in a balance column the change carries over to the next figure. An empty column is ignored.
@@ -85,12 +87,24 @@ How the figures are read:
 5. **Verdict**, in this order:
    1. **Data problem:** any critical flag.
    2. **Likely overfit:** PBO > 50%, or Deflated Sharpe < 50% after 10+ tries, or Sharpe falling from above 1
-      before the holdout to under 30% of that after it, when there is at least a year after it. With less, the fall is
-      reported and the verdict is Unproven.
-   3. **Underperforming:** the evidence report says it lagged the benchmark out of sample.
+      before the holdout to under 30% of that after it, when the holdout is a year or longer. In a shorter one the
+      fall is reported as a warning beside "Unproven". The Deflated Sharpe rule needs a gain after tuning: tries can
+      explain a good result, not a loss. A loss that fails it can't be Promising or Verified either.
+   3. **Underperforming:** the evidence report says it lagged the benchmark out of sample. Gaps under 0.05% a year, or 0.005 of Sharpe,
+      are treated as rounding.
    4. **Verified:** the evidence report rates it robust, Deflated Sharpe ≥ 95%, PBO < 30% (if known) and score ≥ 70.
    5. **Promising:** the evidence report rates it promising or robust.
    6. **Unproven:** everything else.
+
+   Verified and Promising also need a lead that is not only size. On the unseen part, returns are regressed on the
+   benchmark's. If they move more than 1.05 times as much and what is left over is not above zero (one side, 95%), or
+   if they move exactly with the benchmark (correlation above 0.995, under 0.2% a year left over or not clear), the verdict is Unproven.
+   In simulations, twice the benchmark was praised in 22 of 60 records before this rule and in none after it. A real
+   5% a year at 1.5 times the benchmark was praised in 25 of 40, down from 36.
+
+   The verdict has the last word. Only 15 of the score's points look at the benchmark (year by year), while 60
+   look at the unseen returns alone, so it can be high beside a poor verdict: of 400 seeded records with one version each, 153 of 203 "Unproven" and 20 of 31
+   "Underperforming" scored 60 or more. From 60 up, the answer says that the verdict outweighs the score.
 
 ## Determinism and records
 - **Report id:** a hash of the engine version, the dates, the returns (rounded to 1e-10), the claims and, when given, the
@@ -114,6 +128,18 @@ How the figures are read:
 - **Honest strategies called "Likely overfit":** the fall-after-the-holdout rule does this to 7–17% of simulated
   records with a true Sharpe of 0.5 to 2 (normal daily returns, 3 and 7 years, 300 each), because a Sharpe measured
   over one or two years is very noisy. The same rule is what catches most best-of-many picks that understate the tries.
+  Measured again on 2026-12-26 (seeded, 4,000 each, last 30% unseen): 9–16% over 3 years, 4–12% over 5, 3–10% over 7 and 1–8% over 10.
+  It catches the best of 40 without an edge 66%, 51%, 30% and 10% of the time (400 each). Where it is the only ground, the report says that a real edge can do this too.
+  Shorter records, measured on 2026-12-27 (seeded, normal daily returns, last 30% unseen, true Sharpe 0.5 to 3, 4,000 each):
+  20–24% over 6 months, 12–22% over 1 year, 8–19% over 1.5 and 5–18% over 2. It still catches the best of 40 picked before
+  tuning stopped 65–69% of the time (500 each).
+  **Changed on 2026-12-28:** on its own, the rule now needs a year of unseen results. Drawing the two Sharpes directly
+  (seeded, 60,000 each, true Sharpe 0.5 to 2, 2 and 5 years of tuning), a steady edge fell this far in up to 40% of records
+  with about 10 unseen days, 27% with 3 months, 21% with 6, 17% with 9, 15% with 12 and 11% with 36. The cost: a lucky pick
+  with a short holdout and its tries understated is now "Unproven", with the fall reported, instead of "Likely overfit".
+- **Strategies without an edge that are praised:** of 300 each with fat-tailed returns, tested once, none was "Promising" or
+  "Verified" over 1 or 3 years, and 2.7% were "Promising" over 7. The best of 50 on all the data, with the tries not
+  given, was "Promising" 21% of the time over 7 years (100 records). Compass can't see tries it is not told about.
 - **Honest monthly strategies called "Data problem":** under the plain 80% limit, simulated records of 3 to 10 years
   with a true Sharpe of 2.5 were flagged as look-ahead 15% of the time (11% at Sharpe 2 with fat tails). Asking the
   share to also exceed what the record's average and swings explain brings that to 2% and 6%. Simulated records that

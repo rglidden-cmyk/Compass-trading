@@ -25,7 +25,7 @@ VERDICTS = {
     "verified": ("Verified", "good"), "promising": ("Promising", "ok"), "unproven": ("Unproven", "neutral"),
     "overfit": ("Likely overfit", "bad"), "data": ("Data problem", "bad"), "under": ("Underperforming", "bad"),
 }
-DISCLAIMER = ("Compass verified the returns provided. It did not see the code and cannot confirm the returns came from "
+DISCLAIMER = ("Compass checked the returns it was given. It did not see the code and cannot confirm the returns came from "
               "real trading unless forward-tracked. Past results do not predict future results. Research and paper "
               "trading only; not investment advice.")
 
@@ -268,26 +268,19 @@ def _money_moves(r: np.ndarray) -> list[int]:
     return [int(i) for i in np.flatnonzero(np.abs(r) > limit)]
 
 
-def _size_of_benchmark(r, b):
-    """How large the strategy is beside its benchmark when it is only the benchmark at another size, else None (sizeOfBenchmark in verify.js)."""
-    if b is None or len(b) != len(r) or len(r) < 30: return None
-    x = r - r.mean(); y = np.asarray(b, float); y = y - y.mean()
-    rr, bb, rb = float(x @ x), float(y @ y), float(x @ y)
-    return max(0.01, _js_round(rb / bb * 100) / 100) if rb > 0 and 1 - rb * rb / (rr * bb) < 1e-4 else None
-
-
 def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
     limit = 0.5 if daily else 1.0
     add = lambda i, level, text: flags.append({"id": i, "level": level, "text": text})
     extreme = int((np.abs(r) > limit).sum())
-    if extreme: add("extreme", "critical", f"{extreme} return{'' if extreme == 1 else 's'} of more than {limit:.0%} in a single period. Either the file has errors, or it is in percent where decimals are expected.")
+    top = int(np.argmax(np.abs(r))) if len(r) else 0
+    if extreme: add("extreme", "critical", f"{extreme} return{'' if extreme == 1 else 's'} of more than {limit:.0%} in a single period, the largest {r[top]:.1%} on {pd.Timestamp(dates[top]).date()}. {'Nothing can lose more than 100%. ' if r[top] < -1 else ''}Either the file has errors, or it is in percent where decimals are expected.")
     moved = _money_moves(r) if balances else []
     if moved:
-        top = max(moved, key=lambda i: abs(r[i]))
+        at = max(moved, key=lambda i: abs(r[i]))
         more = "" if len(moved) == 1 else f" and moved as unusually on {len(moved) - 1} other date{'' if len(moved) == 2 else 's'}"
-        add("money-moved", "warning", f"The balance {'rose' if r[top] > 0 else 'fell'} {abs(r[top]) * 100:.1f}% on {pd.Timestamp(dates[top]).date()}{more}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.")
+        add("money-moved", "warning", f"The balance {'rose' if r[at] > 0 else 'fell'} {abs(r[at]) * 100:.1f}% on {pd.Timestamp(dates[at]).date()}{more}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.")
     s = _sharpe(r, ppy)
     if s > 4: add("sharpe-too-high", "critical", f"A Sharpe of {s:.1f} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.")
     elif s > 2.5: add("sharpe-high", "warning", f"A Sharpe of {s:.1f} (return for the risk taken) is unusually high. Before trusting it, make sure no price was used before it was known.")
@@ -298,11 +291,13 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
         asd = active.std(ddof=1)
         skew = float((((active - active.mean()) / asd) ** 3).mean()) if asd > 0 else 0.0
         ratio = -l.mean() / g.mean() if len(g) and len(l) else 0.0
+        unit = "days" if daily else "weeks" if ppy == 52 else "months"
+        # A month adds up many days, so honest records win far more months: there the share must also beat what their average and swings explain.
+        explained = lambda by: ppy == 12 and win <= 0.9 and asd > 0 and win - _norm_cdf(active.mean() / asd) <= by
         if win > 0.6 and skew < -1 and ratio > 2.5:
             add("pennies", "warning", f"{_js_round(win * 100)}% of periods are gains, but the average loss is {ratio:.1f} times the average gain. Small steady wins until one large loss is the pattern of martingale, grid and option-selling systems. The worst single period lost {-l.min():.1%}. The Sharpe hides this risk, so plan for the worst loss, not the usual swings.")
-        # Monthly records can honestly win over 80% of months: there it must also beat what their average and swings explain.
-        elif win > 0.8 and (ppy != 12 or win > 0.9 or not asd > 0 or win - _norm_cdf(active.mean() / asd) > 0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of the periods that moved are gains. Real strategies rarely pass 65%. It probably uses prices before they were known, or the prices are wrong.")
-        elif win > 0.68: add("win-rate-high", "warning", f"{_js_round(win * 100)}% of the periods that moved are gains, which is unusually high.")
+        elif win > 0.8 and not explained(0.05): add("win-rate", "critical", f"{_js_round(win * 100)}% of the {unit} that moved are gains. {'That is more than its average and its swings explain.' if ppy == 12 else 'Real strategies rarely pass 65%.'} It probably uses prices before they were known, or the prices are wrong.")
+        elif win > 0.68 and not explained(0.04): add("win-rate-high", "warning", f"{_js_round(win * 100)}% of the {unit} that moved are gains, which is unusually high.")
     if len(r) >= 60:
         m = r.mean(); den = ((r - m) ** 2).sum(); ac = float(((r[1:] - m) * (r[:-1] - m)).sum() / den) if den > 0 else 0.0
         if ac > 0.4: add("autocorr", "warning", f"Each return is unusually like the one before it ({ac:.2f}, where 0 is normal and 1 is identical). That usually means old or smoothed prices, so the Sharpe is probably too high.")
@@ -333,9 +328,6 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
             add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}{', weekends too' if seven else ''}, with 0 when nothing changed.")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
     if wild: add("benchmark-units", "critical", f"The benchmark moved more than {limit:.0%} in {wild} single period{'' if wild == 1 else 's'}. Either it has errors, or it is in percent where decimals are expected.")
-    size = _size_of_benchmark(r, benchmark)
-    if size: add("benchmark-copy", "critical", "The strategy and its benchmark have practically the same returns, so there is nothing to compare." if size == 1
-                 else f"The strategy moves exactly like its benchmark, at about {size:g} times the size. Any lead comes from the size, not from skill.")
     if blanks: add("blanks", "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", _blank_text(blanks))
     return flags
 
@@ -347,13 +339,16 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
     if key == "data": return [f["text"] for f in critical]
     if key == "overfit":
         if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
-        if trials >= 10 and dsr < 0.5: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
+        if trials >= 10 and dsr < 0.5 and oos_sharpe > 0: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
         if decay and years >= 1: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
+        if decay and trials >= 10 and dsr < 0.5 and not oos_sharpe > 0: out.append(f"With {tried}, the best of them can look this good before tuning stops by luck alone.")
+        elif decay and years >= 1 and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
         return out
-    months = math.floor(years * 12)
-    if years < 1: return [(f"Only {months} month{'' if months == 1 else 's'}" if months else "Less than a month") + " of results after tuning stopped. It needs at least 12."] + (
-        [f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} to {oos_sharpe:.2f} in that time. Over less than a year, that can be chance or a rule fitted to the past."] if decay else [])
-    if excess < 0: return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
+    if years < 1:
+        m = math.floor(years * 12)
+        return [("Less than a month" if not m else f"Only {m} month{'' if m == 1 else 's'}") + " of results after tuning stopped. It needs at least 12 months."] + ([f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. It could be a rule fitted to the past or a bad spell: this is too short to tell."] if decay else [])
+    if benchmark and max(abs(ci[0]), abs(ci[1])) < 1e-9: return ["Its returns are the same as the benchmark’s, so there is no lead to judge."]
+    if excess < (-0.0005 if benchmark else 0): return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
     if key == "under": return ["After tuning stopped, it fell further than the benchmark and made less for the risk taken."]
     what = "lead over the benchmark" if benchmark else "return"; span = f"{ci[0]:.1%} to {ci[1]:.1%}"
     if not ci[0] > 0: return [f"The likely range for its {what} is {span} a year. That includes zero, so there may be no edge at all."]
@@ -371,7 +366,43 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
     return out
 
 
-def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover, years=1.0) -> list[dict]:
+def _wait_for(months) -> str:
+    """How long to wait, while waiting is something a person can do (waitFor in verify.js)."""
+    if months <= 24: return f"Leave the rules as they are for about {months} more month{'' if months == 1 else 's'}. If the lead lasts, it will probably be statistically clear by then."
+    years = math.floor(months / 12 + 0.5)
+    return f"Test it, unchanged, on other markets. Waiting would take {'more than 30' if years > 30 else f'about {years}'} years to settle it."
+
+
+def market_size(r, b, ppy: int) -> dict | None:
+    """How much of a lead over the benchmark is only size (marketSize in verify.js)."""
+    r, b = np.asarray(r, float), np.asarray(b, float); n = len(r); mr, mb = r.mean(), b.mean()
+    sxx, sxy, syy = float(((b - mb) ** 2).sum()), float(((b - mb) * (r - mr)).sum()), float(((r - mr) ** 2).sum())
+    if n < 3 or not sxx > 0 or not syy > 0: return None
+    beta = sxy / sxx; alpha = float(mr - beta * mb); se = math.sqrt(max(0.0, syy - beta * sxy) / (n - 2) * (1 / n + mb * mb / sxx))
+    clear = alpha * ppy > 0.002 and alpha > 1.645 * se; corr = sxy / math.sqrt(sxx * syy)
+    return {"beta": beta, "alpha": alpha * ppy, "clear": clear, "copy": not clear and beta > 0 and corr > 0.995, "exact": corr > 0.9999}
+
+
+def _times(beta: float) -> str:
+    return f"{beta:.2f}".rstrip("0").rstrip(".")
+
+
+def size_text(size: dict) -> str:
+    """Why a lead that is only size does not count (sizeText in verify.js, word for word)."""
+    beta, alpha = size["beta"], size["alpha"]
+    if size["copy"]:
+        if abs(beta - 1) < 0.005: return f"Its returns are {'' if size['exact'] else 'nearly '}the same as the benchmark’s, so there is no lead to judge."
+        return f"It moves {'' if size['exact'] else 'almost '}exactly with the benchmark, {_times(beta)} times as much. That is {'more' if beta > 1 else 'less'} money in the market, not skill."
+    return f"It moves {_times(beta)} times as much as the benchmark, which alone gives a lead in good years. " + (f"Allowing for that, its lead is {alpha:.1%} a year, too little to tell from luck." if alpha > 0.0005 else "Allowing for that, it has no lead.")
+
+
+def falls_text(mine, theirs) -> str:
+    """Whether a strategy behind its benchmark at least lowered risk (fallsText in verify.js)."""
+    a, b = f"{mine:.1%}", f"{theirs:.1%}"; both = f"its worst fall after tuning stopped was {a}, against {b} for the benchmark."
+    return f"If it is meant to lower risk, it did: {both}" if mine < theirs and a != b else f"It did not lower risk either: {both}"
+
+
+def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover, years=1.0, lost=False, size=None) -> list[dict]:
     """What to do next, the step that matters most first (nextSteps in verify.js)."""
     out = []; add = lambda i, text: out.append({"id": i, "text": text})
     bad = [f["id"] for f in flags if f["level"] == "critical"]
@@ -380,7 +411,6 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         if "blanks" in bad: add("fill", "Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.")
         if "missing-rows" in bad: add("rows", "Export every period, the flat and losing ones too, then check it again.")
         if "extreme" in bad or "benchmark-units" in bad: add("units", "Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.")
-        if "benchmark-copy" in bad: add("copy", "Check that you exported the strategy’s own returns, not the benchmark’s. If it holds the benchmark all the time, there is no decision to test.")
         if any(i in bad for i in ("sharpe-too-high", "win-rate", "same-day")): add("lookahead", "Look for tomorrow's prices in today's decision. Make each trade wait until the bar after its signal, then run the backtest again.")
         if not out: add("data", "Fix the problem named above, then check it again.")
         add("ignore", "Ignore the score until then. It describes the error, not the strategy.")
@@ -388,27 +418,31 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("stop", "Stop adjusting it on these dates. Each new version is one more try, and one more chance to be lucky.")
         add("unseen", "Test it, unchanged, on data it has never seen: other markets, or earlier years.")
         add("simpler", "If it fails there too, let it go. Start again with a simpler idea, and count every version from the first.")
-    elif key == "under" and not benchmark:
+    elif (key == "under" and not benchmark) or (key == "unproven" and lost):
         add("when", "Find out when it started losing. One bad spell and a slow loss the whole time have different causes.")
     elif key == "under":
         add("compare", "Compare it with simply holding the benchmark, which did better after tuning stopped.")
-        add("purpose", "If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.")
+    elif key == "unproven" and size and size["copy"]:
+        same = abs(size["beta"] - 1) < 0.005; much = "" if same else f"{_times(size['beta'])} times "
+        add("copy", "Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice." if same and size["exact"] else f"Compare it with holding {much}the benchmark, which gives {'' if size['exact'] else 'nearly '}the same result without a strategy.")
+    elif key == "unproven" and size:
+        add("size", f"Compare it with {_times(size['beta'])} times the benchmark, so that both take the same market risk.")
     elif key == "unproven" and years >= 1 and not more > 0:
         add("wait", "Leave the rules as they are and collect more results. Changing them starts the count again.")
     if any(f["id"] == "money-moved" for f in flags): out.insert(0, {"id": "money", "text": "Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those."})
     if key != "data" and any(f["id"] == "pennies" for f in flags):
         out.insert(0, {"id": "tail", "text": "Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash."})
     opened = key not in ("data", "overfit")
+    copy = bool(size and size["copy"])
     to_year = 12 - math.floor(years * 12)
-    if opened and years < 1: add("months", f"Leave the rules as they are for about {to_year} more month{'' if to_year == 1 else 's'}. A verdict needs a full year of results after tuning stopped.")
-    elif opened and more > 60: add("months", f"Waiting will not settle this. At its present size, the lead would take about {(more + 6) // 12:,} more years to be statistically clear. Test it, unchanged, on other markets or earlier years.")
-    elif opened and more > 0: add("months", f"Leave the rules as they are for about {more} more month{'' if more == 1 else 's'}. If the lead lasts, it will probably be statistically clear by then.")
-    if opened and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
+    if opened and not size and not lost and years < 1: add("months", f"Leave the rules as they are for about {to_year} more month{'' if to_year == 1 else 's'}. A verdict needs a full year of results after tuning stopped.")
+    elif opened and years >= 1 and not size and more > 0: add("months", _wait_for(more))
+    if opened and not copy and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
-    if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's daily returns, so it is compared with something fair.")
+    if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's returns, so it is compared with something fair.")
     if turnover is None: add("turnover", "Enter the turnover per year, to see what trading costs would take.")
-    if opened and key != "under" and not live: add("track", "Track it forward from today. Results that did not exist when you built it are the strongest evidence.")
+    if opened and key != "under" and not live and not lost and not copy: add("track", "Track it forward from today. Results that did not exist when you built it are the strongest evidence.")
     return out
 
 
@@ -517,7 +551,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     if per is None: return _failure([_spacing_text(s.index.normalize())])
     freq, ppy, min_rows = per
     if n < min_rows: return _failure([f"Only {n} {freq} returns; need at least {min_rows}."])
-    if not r.std() > 1e-9 * abs(r.mean()): return _failure(["Returns never change; nothing to test."])
+    if not r.std() > 1e-9 * abs(r.mean()): return _failure(["Every return is the same, so there is nothing to test."])
     trials = max(1, int(trials or 1), 1 + (len(columns) if columns else 0))
     if holdout_start:
         h = pd.Timestamp(holdout_start)
@@ -549,24 +583,34 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     # The evidence ladder (classifyEvidence in stats.js).
     strong, dd, bdd, years = False, _max_dd(oos), _max_dd(oos_b), len(oos) / ppy
     if years < 1: level = "unproven"
-    elif ex_ann < 0 or (dd > bdd and oos_sh < _sharpe(oos_b, ppy)): level = "under"
+    elif ex_ann < (-0.0005 if bdd > 0 else 0) or (dd > bdd and oos_sh < _sharpe(oos_b, ppy) - 0.005): level = "under"
     elif not ci[0] > 0: level = "unproven"
     else:
         level = "promising"
         strong = bool(dsr >= 0.95 and robust is not None and robust >= 0.7 and holdout_start)
 
+    weak = trials >= 10 and dsr < 0.5  # many tries explain a good result, not a loss
     if critical: key = "data"
-    elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or (decay and years >= 1): key = "overfit"
+    elif (pbo_v is not None and pbo_v > 0.5) or (weak and oos_sh > 0) or (decay and years >= 1): key = "overfit"
     elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key = "verified"
-    else: key = level
+    else: key = "unproven" if weak and level == "promising" else level
+    # A lead that comes from holding more of the market is not praised, however long it lasted.
+    size = None if bs is None else market_size(oos, oos_b, ppy); praised = key in ("verified", "promising")
+    if size and not (size["copy"] or (size["beta"] > 1.05 and not size["clear"] and praised)): size = None
+    if size and (praised or (key == "under" and size["copy"] and ex_ann >= -0.0005)): key = "unproven"  # more of the benchmark falls further, and that is all
     reasons = why_text(key, critical, bs is not None, bool(holdout_start), trials, dsr, pbo_v, decay, is_sh, oos_sh, score["score"], years, ex_ann, ci, robust)
+    if key == "under" and bs is not None: reasons.append(falls_text(dd, bdd))
+    if size and key == "unproven": reasons = [size_text(size)]
+    elif size and key != "data": reasons.append(size_text(size))
+    total = 0.0 if bs is not None else float(np.prod(1 + np.asarray(r, float)) - 1); lost = key == "unproven" and total <= -0.0005
+    if lost: reasons.insert(0, f"It lost {-total:.1%} over the whole record, so there is no edge here to prove.")
 
     holdout_shown = str(s.index[min(m, n - 1)].date())
     mean_a = active.mean(); sd_a = active.std(ddof=1)
     needed = math.ceil((1.96 * sd_a / mean_a) ** 2) if mean_a > 0 and sd_a > 0 else None
     sufficiency = {"minBacktestYears": need, "haveYears": have, "enough": need <= have,
                    "moreMonthsNeeded": None if needed is None else max(0, math.ceil((needed - (n - m)) / ppy * 12))}
-    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year, years)
+    steps = next_steps(key, flags, sufficiency, bool(holdout_start), holdout_shown, trials, live, bs is not None, turnover_per_year, years, lost, size)
     label, tone = VERDICTS[key]
     return {
         "ok": True, "engine": ENGINE_VERSION, "verdict": {"key": key, "label": label, "tone": tone}, "reasons": reasons, "flags": flags, "score": score,

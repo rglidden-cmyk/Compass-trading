@@ -6,10 +6,25 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 export const num = (x, d = 2) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
 export const pct = (x, d = 1) => (fin(x) ? `${(x * 100).toFixed(d)}%` : '—');
+/** The luck check needs 95%, so it is never rounded up: 94.8% is not a pass, and nothing is 100% sure. */
+export const luckPct = (x) => (fin(x) ? `${Math.min(99, Math.floor(x * 100 + 1e-9))}%` : '—');
 export const spct = (x, d = 1) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(d)}%` : '—');
 export const snum = (x, d = 2) => (fin(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}` : '—');
 export const tone = (x) => (!fin(x) || x === 0 ? '' : x > 0 ? 'pos' : 'neg');
 export const price = (x) => (fin(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: x < 10 ? 4 : 2 }) : '—');
+// Dates as people write them: 16 Nov 2021. Text from the checker carries 2021-11-16, which plainDays puts right.
+export const longDay = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) ? new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : String(d ?? ''));
+export const plainDays = (text) => String(text ?? '').replace(/\b\d{4}-\d\d-\d\d\b/g, longDay);
+/** The checker's commonest refusals, said as what was found and what to do about it. Any other is passed on as it is. */
+export function plainProblem(text) {
+  let m = String(text).match(/^Row (\d+): "(.*)" is not a date/);
+  if (m) return m[1] === '2' ? [`The first column should hold dates, but it starts with “${m[2]}”.`, 'Put the date of each result first, with its year: 2024-01-31, for example.'] : [`Row ${m[1]} has “${m[2]}” where its date should be.`, 'Correct that row or remove it, then check the file again.'];
+  m = String(text).match(/^(\d{4}-\d\d-\d\d) has more than one row\. Give each day/);
+  if (m) return [`${longDay(m[1])} has more than one row.`, 'Keep one row for each date, in order. If each row is a trade, name its columns “Close time” and “Profit”, and the trades of a day are added up.'];
+  m = String(text).match(/^(These returns are .* apart, which is too far to check\.) (.*)$/);
+  if (m) return [m[1], m[2]];
+  return [plainDays(text)];
+}
 export const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Phones and tablets can't hover, so there the hints say "tap" and "slide" instead of "hover" and "click".

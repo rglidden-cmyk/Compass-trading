@@ -381,7 +381,7 @@ test('buy and hold is the benchmark in any order, never the strategy or a versio
   }
   assert.equal(parseReturnsCsv(['date,buy_and_hold', ...d.map((x, i) => `${x},${m[i]}`)].join('\n')).strategy.name, 'buy_and_hold'); // alone, it can still be checked
   for (const name of ['buy and hold filtered', 'BH momentum', 'hold']) assert.equal(parseReturnsCsv([`date,my rule,${name}`, ...rows(s, m)].join('\n')).variants.length, 1, name);
-  const several = tidyColumns(['date,buy_and_hold,rule A,rule B', ...d.map((x, i) => `${x},${m[i]},${s[i]},${s[i] / 2}`)].join('\n'));
+  const several = tidyColumns(['date,buy_and_hold,rule A,rule B', ...d.map((x, i) => `${x},${m[i]},${s[i]},${s[i] / 2 + m[i] / 3}`)].join('\n'));
   assert.deepEqual(several.names, ['rule A', 'rule B']); for (const x of several.items) assert.deepEqual(parseReturnsCsv(x.csv).benchmark.r, m);
   const sets = [['buy_and_hold', 'rule'], ['rule', 'S&P 500'], ['buy_and_hold'], ['BH momentum', 'rule'], ['returns', 'strategy', 'hodl']], want2 = ['buy_and_hold', 'S&P 500', null, null, 'hodl'];
   const { marketColumn } = await import('../validate.js'); assert.deepEqual(sets.map((x) => x[marketColumn(x)] ?? null), want2);
@@ -440,8 +440,8 @@ test('the same returns in decimals, percent or logs are one version, and the sim
     ['return,return_pct', (x) => [f(x), pct(x)], 'return', 'return_pct', ''], ['return_pct,return', (x) => [pct(x), f(x)], 'return_pct', 'return', ''], ['strategy,in hundreds', (x) => [f(x), (x * 100).toFixed(4)], 'strategy', 'in hundreds', ''],
     ['returns,log_returns', (x) => [f(x), log(x)], 'returns', 'log_returns', ''], ['log_return,simple_return', (x) => [log(x), f(x)], 'simple_return', 'log_return', ''],
     ['log_return,v2,simple_return', (x, y) => [log(x), f(y), f(x)], 'simple_return', 'log_return', 'v2'], ['v1,v1 log,v2,v2 log', (x, y) => [f(x), log(x), f(y), log(y)], 'v1', 'v1 log,v2 log', 'v2'],
-    // Versions that only look alike: the same result twice, one with a small cost, one with twice the money.
-    ['v1,v2', (x) => [f(x), f(x)], 'v1', '', 'v2'], ['v1,v2', (x) => [f(x), f(x - 0.00005)], 'v1', '', 'v2'], ['v1,v2', (x) => [f(x), f(2 * x)], 'v1', '', 'v2']];
+    // The same bets twice, or with twice the money, are one try. One with a cost is another.
+    ['v1,v2', (x) => [f(x), f(x)], 'v1', 'v2', ''], ['v1,v2', (x) => [f(x), f(x - 0.0002)], 'v1', '', 'v2'], ['v1,v2', (x) => [f(x), f(2 * x)], 'v1', 'v2', '']];
   for (const [head, row, judged, out, left] of cases) {
     const p = parseReturnsCsv(file(head, row)); assert.deepEqual([p.strategy.name, p.ignored.join(), p.variants.map((v) => v.name).join()], [judged, out, left], head);
     assert.equal(tidyColumns(file(head, row))?.items.length ?? 1, 1 + (left ? left.split(',').length : 0), head);
@@ -464,7 +464,7 @@ test('dates that are not daily, weekly or monthly say what is wrong and what to 
 
 test('returns that never change are refused whatever the figure, not given an enormous Sharpe', () => {
   const d = Array.from({ length: 700 }, (_, i) => new Date(Date.UTC(2015, 0, 5 + i)).toISOString().slice(0, 10));
-  for (const c of [0, 0.0004, 0.0001, 0.0833, -0.01]) assert.deepEqual(checkSeries(d, d.map(() => c)).errors, ['Returns never change; nothing to test.'], String(c));
+  for (const c of [0, 0.0004, 0.0001, 0.0833, -0.01]) assert.deepEqual(checkSeries(d, d.map(() => c)).errors, ['Every return is the same, so there is nothing to test.'], String(c));
   assert.deepEqual(checkSeries(d, d.map((_, i) => 0.0004 + (i % 2) * 1e-6)).errors, []); // very steady is not the same as constant
 });
 
@@ -618,6 +618,29 @@ test('bare returns beside a strategy column are the market, not the strategy, an
   const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor f in sys.argv[1:]:\n    n,s,b,v,_=read(f)\n    out.append([n,None if b is None else b.name,"" if v is None else ",".join(v.columns)])\nprint(json.dumps(out))', ...files.map((f) => f.file)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
   rmSync(dir, { recursive: true });
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c.slice(1, 4))); // skipped where pandas is not installed
+});
+
+test('indicators, flags and settings are told from returns by their figures, and the Python client agrees', async () => {
+  const { tidyColumns } = await import('../ui/tidy.js'), { spawnSync } = await import('node:child_process'), { writeFileSync, mkdtempSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const N = 300, d = weekdays(N), r = series(N, 3, 0.0005, 0.01), z = series(N, 9, 0, 1), wave = r.map((_, i) => 100 + 10 * Math.sin(i / 40)), v2 = r.map((x, i) => 0.7 * x + 0.007 * z[i]), grow = (x) => x.reduce((a, y) => [...a, a.at(-1) * (1 + y)], [1000]).slice(1), eq = grow(r);
+  const cases = [
+    [{ sma_50: wave, rsi_14: z.map((x) => 50 + 9 * x), strategy_return: r }, 'strategy_return', '', 'sma_50,rsi_14'], [{ buy_flag: z.map(Math.sign), returns: r }, 'returns', '', 'buy_flag'], [{ returns: r, macd: z.map((x) => 1.4 * x), threshold: r.map(() => 0.02) }, 'returns', '', 'macd,threshold'],
+    [{ equity: eq, cash: eq.map((x) => x * 0.3), holdings: eq.map((x) => x * 0.7) }, 'equity', '', 'cash,holdings'], [{ 'my idea': r, stop: r.map(() => 0.05) }, 'my idea', '', 'stop'],
+    // The same strategy at another size is one try, in any unit; one with a cost, a delay or the other side of the trade is not the same.
+    [{ returns: r, returns_2x: r.map((x) => 2 * x), v2, v2_half: v2.map((x) => x / 2) }, 'returns', 'v2', 'returns_2x,v2_half', 'returns,returns_2x,v2,v2_half'], [{ base: r.map((x) => +x.toFixed(4)), 'base %': r.map((x) => (100 * x).toFixed(2)), copy: r }, 'base', '', 'base %,copy'],
+    [{ base: r, costly: r.map((x) => x - 0.0004), late: [0, ...r.slice(0, -1)], inverse: r.map((x) => -x), filtered: r.map((x, i) => (i % 25 ? x : 0)) }, 'base', 'costly,late,inverse,filtered', ''],
+    // Real versions stay, in returns or as balances, and so do asset classes that share a name with part of an account.
+    [{ base: r, v2 }, 'base', 'v2', ''], [{ returns: r, v2 }, 'returns', 'v2', ''], [{ returns: r, 'v2 equity': grow(v2) }, 'returns', 'v2 equity', ''], [{ returns: r, 'copy equity': eq }, 'returns', '', 'copy equity', 'returns,copy equity'], [{ equity: r, cash: v2 }, 'equity', 'cash', ''], [{ 'A': eq, 'B': wave }, 'A', 'B', ''],
+  ];
+  for (const [cols, judged, versions, ignored, listed = versions ? `${judged},${versions}` : ''] of cases) {
+    const p = parseReturnsCsv(csv(d, cols)); assert.deepEqual([p.strategy.name, p.variants.map((v) => v.name).join(), p.ignored.join()], [judged, versions, ignored], Object.keys(cols).join());
+    assert.equal(tidyColumns(csv(d, cols))?.names.join() ?? '', listed, 'nor offered as strategies of their own');
+  }
+  assert.equal(parseReturnsCsv(csv(d.slice(0, 10), { returns: r.slice(0, 10), v2: r.slice(0, 10).map(() => 0.1) })).variants.length, 1, 'a few rows prove nothing');
+  const dir = mkdtempSync(join(tmpdir(), 'cols-')); cases.forEach(([c], i) => writeFileSync(join(dir, `${i}.csv`), csv(d, c)));
+  const py = spawnSync('python3', ['-c', 'import json,sys\nfrom compass_verify.__main__ import read\nout=[]\nfor i in range(int(sys.argv[2])):\n    s,_,_,v,_=read(f"{sys.argv[1]}/{i}.csv"); out.append([s, "" if v is None else ",".join(v.columns)])\nprint(json.dumps(out))', dir, String(cases.length)], { cwd: new URL('../clients/python', import.meta.url).pathname, encoding: 'utf8' });
+  rmSync(dir, { recursive: true });
+  if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => [c[1], c[2]])); // skipped where pandas is not installed
   else assert.match(py.error?.message ?? py.stderr, /ENOENT|No module named/);
 });
 
@@ -628,11 +651,11 @@ test('working columns are neither judged nor counted as versions tried, and the 
     ['returns,equity', 'equity'], ['returns,cum_returns,Drawdown (%)', 'cum_returns,Drawdown (%)'], ['Adj Close,SPY,ret', 'Adj Close'],
     // The same result before and after costs: only what was kept is judged.
     ['gross_return,net_return', 'gross_return'], ['Net,Gross,SPY', 'Gross'], ['strategy_gross,strategy', 'strategy_gross'], ['Return before costs (%),Return after costs (%)', 'Return before costs (%)'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'],
-    ['gross_return', ''], ['gross_return,strategy', ''], ['gross A,net B', ''],
+    ['gross_return', ''], ['gross_return,strategy', 'gross_return'], ['gross A,net B', ''],
     // Buy and hold is the benchmark, or not used when one is named. It is never a version.
     ['strategy,buy_and_hold', ''], ['strategy,buy_and_hold,SPY', 'buy_and_hold'], ['buy_and_hold,returns,strategy', 'returns'], ['strategy,Buy & Hold,S&P 500', 'S&P 500'], ['buy_and_hold,close', 'close'],
     // What backtesters write beside the result: indicators, cash, counts, costs, the profit in money, rolling figures.
-    ['rsi,close,strategy_returns', 'rsi,close'], ['sma_20,sma_50,close,position,returns', 'sma_20,sma_50,close,position'], ['returns,MACD,MACD Signal,Upper Band', 'MACD,MACD Signal,Upper Band'], ['cash,equity', 'cash'],
+    ['rsi,close,strategy_returns', 'rsi,close'], ['sma_20,sma_50,close,position,returns', 'sma_20,sma_50,close,position'], ['returns,MACD,MACD Signal,Upper Band', 'MACD,MACD Signal,Upper Band'], ['cash,equity', ''], ['ending_cash,equity', 'ending_cash'],
     ['num_trades,returns', 'num_trades'], ['returns,rolling_sharpe,Volatility', 'rolling_sharpe,Volatility'], ['daily_pnl,equity', 'daily_pnl'], ['ending_cash,ending_value,returns,pnl', 'ending_cash,ending_value,pnl'],
     ['starting_value,ending_value', 'starting_value'], ['returns,transaction_costs,max_drawdown', 'transaction_costs,max_drawdown'],
     // The lead over the benchmark, wherever it stands. On its own it is the result, and Alpha can be the name of a strategy.
@@ -645,6 +668,12 @@ test('working columns are neither judged nor counted as versions tried, and the 
     ['strategy_return,cumulative_market', ''], ['cumulative_market,cumulative_strategy', ''], ['cumulative_strategy', ''], ['cum_returns,buy_and_hold', ''], ['Cumulative Strategy Returns,Cumulative Market Returns', ''],
     // Left alone: nothing else to judge, risk levels, real strategy names, and an account beside other strategies.
     ['close', ''], ['close,SPY', ''], ['equity', ''], ['equity,drawdown', 'drawdown'], ['low,medium,high', ''], ['Position trading,Signal A', ''], ['equity,bonds', ''], ['strategy,v1,v2', ''],
+    // What a strategy is compared with, or costs, is no version of it.
+    ['Portfolio Return,Benchmark Return,Excess Return', 'Excess Return'], ['Return,Risk Free,Alpha', 'Risk Free,Alpha'], ['returns,rolling_sharpe,fees,trades', 'rolling_sharpe,fees,trades'], ['Fund,SPY,Active return,T-bill rate', 'Active return,T-bill rate'],
+    // Before costs beside after costs, and two halves beside their sum.
+    ['Gross Return,Net Return', 'Gross Return'], ['Return (gross),Return (net)', 'Return (gross)'], ['returns_before_costs,returns', 'returns_before_costs'], ['v1 gross,v1 net,v2 gross,v2 net', 'v1 gross,v2 gross'], ['Long,Short,Total', 'Long,Short'], ['Long return,Short return,Total return', 'Long return,Short return'], ['long,short,returns,total_return', 'long,short'],
+    // Left alone: names of strategies, and results with nothing better beside them.
+    ['alpha,beta,gamma', ''], ['Long,Short', ''], ['Gross return', ''], ['Gross,SPY', ''], ['SPY,Excess Return', ''], ['Long volatility,Short volatility,Total', ''], ['Net momentum,Value', ''],
   ];
   for (const [names, out] of cases) { const h = names.split(','), s = helperColumns(h); assert.equal(h.filter((_, i) => s.has(i)).join(','), out, names); }
   const d = weekdays(300), r = series(300, 3, 0.0005, 0.01), price = r.map((_, i) => 100 + i / 10);
@@ -652,6 +681,11 @@ test('working columns are neither judged nor counted as versions tried, and the 
   for (const text of [file, tidy(file).csv]) {
     const p = parseReturnsCsv(text);
     assert.equal(p.strategy.name, 'returns'); assert.deepEqual(p.variants, []); assert.deepEqual(p.ignored, ['close', 'drawdown']); assert.deepEqual(p.strategy.r, r);
+  }
+  // The same returns get the same answer whatever stands beside them.
+  const only = evidenceReport(parseReturnsCsv(csv(d, { returns: r })));
+  for (const beside of [{ 'Risk Free': r.map(() => 0.0001), returns: r, Alpha: r.map((x) => x - 0.0001) }, { 'Gross Return': r.map((x) => x + 0.0002), 'Net Return': r }, { Long: r.map((x) => x * 0.6), Short: r.map((x) => x * 0.4), Total: r }]) {
+    const p = parseReturnsCsv(csv(d, beside)), rep = evidenceReport(p); assert.deepEqual(p.strategy.r, r); assert.deepEqual(p.variants, []); assert.equal(rep.stats.trials, 1); assert.equal(rep.stats.dsr, only.stats.dsr);
   }
   assert.equal(tidyColumns(file), null); // one strategy, so there is nothing to choose between
   assert.match(formatReport(evidenceReport(parseReturnsCsv(file))), /Judged "returns"\. Not used: "close", "drawdown"/);

@@ -11,10 +11,10 @@ BENCH = re.compile(r"^(bench(mark)?|spy|market|index|bm)(\b|_((log|daily|adj)_)?
 FACTOR = re.compile(r"^(mkt[-_ ]?rf|mktrf|smb|hml|rmw|cma|mom|umd|wml|rf)\s*(%|\(%\))?$", re.I)
 
 _PRICE = re.compile(r"^((adj(usted)?\.? )?close|price)$")
-_HELPER = re.compile(r"^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|draw ?downs?|dd|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl))$")
+_HELPER = re.compile(r"^((adj(usted)?\.? )?close|price|volume|vwap|positions?|signals?|weights?|exposure|leverage|turnover|(max(imum)? )?draw ?downs?( (pct|percent(age)?|duration|days))?|dd|(algorithm|benchmark) period returns?|(cum(ulative)?|total)( strategy)? (returns?|rets?|pnl|profit)|cum(ret|returns?|pnl)|(excess|active|relative|abnormal)( (returns?|rets?))?|(risk ?free|t ?bills?)( (rate|returns?|rets?))?)$")
 _BAR = re.compile(r"^(open|high|low|last)$")
 _WORTH = re.compile(r"^((account|portfolio|total|ending|closing) )*(equity|balance|nav|value)( curve)?$")
-_SIDE = re.compile(r"^((starting|ending|available|free|idle) )?cash( balance)?$|^(starting|start|beginning|opening) (value|balance|equity)$|^(positions?|holdings?|invested) (value|exposure)|^(gross|net|long|short) exposure$|^((num(ber)?( of)?|n|no|#|total|open|daily) )?(trades|orders|positions held)$|^(trade|order) count$|^rolling .+|^.+ rolling( \d+d?)?$|^max( daily)? ?(draw ?down|dd)$|^win ?rate$|^((transaction|trading|total) )?(costs?|fees?|commissions?|slippage)$")
+_SIDE = re.compile(r"^(starting|ending|available|free|idle) cash( balance)?$|^cash balance$|^(starting|start|beginning|opening) (value|balance|equity)$|^(positions?|holdings?|invested) (value|exposure)|^(gross|net|long|short) exposure$|^((num(ber)?( of)?|n|no|#|total|open|daily) )?(trades|orders|positions held)$|^(trade|order) count$|^rolling .+|^.+ rolling( \d+d?)?$|^max( daily)? ?(draw ?down|dd)$|^win ?rate$|^((transaction|trading|total) )?(costs?|fees?|commissions?|slippage|interest)$")
 _INDICATOR = re.compile(r"^(sma|ema|wma|ma|rsi|macd|atr|adx|cci|roc|obv|stoch|z ?score|bb|bollinger|upper|lower|middle)( ?\d+)*( (signal|line|hist(ogram)?|band|upper|lower|middle|k|d|fast|slow))*$|^(fast|slow|short|long) (sma|ema|ma)$|^(k|d) ?\d+$|^((annuali[sz]ed|realized|daily|\d+d) )?(volatility|vol|sharpe( ratio)?|sortino( ratio)?)$")
 _LEAD = re.compile(r"^((daily|cum(ulative)?) )?(excess|active|relative|abnormal)( strategy)?( (rets?|returns?))?( (vs|over) .+)?$|^(alpha|beta|outperformance|difference|diff|tracking (error|difference))$|^(strat(egy)?|returns?|portfolio) (minus|less|vs) (the )?(bench(mark)?|market|index|spy)$")
 _RESULT = re.compile(r"^((strat(egy)?|portfolio|fund|account|daily|net|log|simple) )*(rets?|returns?)( net)?$|^strat(egy)?( net)?$")
@@ -26,7 +26,8 @@ _MARKET = re.compile(r"^((asset|stock|underlying|log|daily|simple) )*(rets?|retu
 
 
 def _plain(n):
-    return re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", str(n).lower())).strip()
+    n = re.sub(r"([a-z]{2,})(?=[A-Z][a-z]{2,})", r"\1 ", str(n)) # "DrawdownPct" as "Drawdown Pct" (apart in validate.js)
+    return re.sub(r"[_\s-]+", " ", re.sub(r"\(?%\)?|\(.*\)", "", n.lower())).strip()
 
 
 _HOLD = re.compile(r"^(daily )?(buy ?(and|&|n)? ?hold|b ?& ?h|bh|hodl|s ?& ?p ?500|sp ?500|spx|\^?gspc)( (strategy|index|log|daily))*( (rets?|returns?|equity|balance|nav|value|close|price|curve))*$")
@@ -56,14 +57,23 @@ def market(names):
     return next(iter(markets(names)), None)
 
 
-_GROSS = re.compile(r"\bgross\b|\b(before|pre|excl(uding)?) (costs?|fees?|commissions?)\b")
-_NET = re.compile(r"\bnet\b|\b(after|incl(uding)?) (costs?|fees?|commissions?)\b")
+_UNCOSTED = re.compile(r"\bgross\b|\b(before|pre|excl(uding)?) (costs?|fees?|commissions?)\b")
+_COSTED = re.compile(r"\bnet\b|\b(after|incl(uding)?) (costs?|fees?|commissions?)\b")
+
+
+def _costless(x):
+    return re.sub(r" +", " ", _COSTED.sub("", _UNCOSTED.sub("", x, count=1), count=1)).strip()
 
 
 def _before_costs(n, plain):
     """The same result before costs as another column holds after them (beforeCosts in validate.js)."""
-    base = lambda x: re.sub(r" +", " ", _NET.sub("", _GROSS.sub("", x, count=1), count=1)).strip()
-    return bool(_GROSS.search(n)) and any(not _GROSS.search(x) and base(x) == base(n) for x in plain)
+    return bool(_UNCOSTED.search(n)) and any(not _UNCOSTED.search(x) and _costless(x) == _costless(n) for x in plain)
+_GROSS = re.compile(r"^gross\b|\bgross$|\bbefore (costs?|fees?)$")
+_NET = re.compile(r"^net\b|\bnet$|\bafter (costs?|fees?)$")
+_LEG = re.compile(r"^(long|short)( (only|leg|side|book))?( (returns?|rets?|pnl|profit))?$")
+_WHOLE = re.compile(r"^(total|net|combined|overall|portfolio|long short)( (returns?|rets?|pnl|profit))?$")
+_START = re.compile(r"^(start(ing)?|open(ing)?|begin(ning)?|initial) (equity|balance|nav|value|capital)$")
+_END = re.compile(r"^(end(ing)?|clos(e|ing)|final) (equity|balance|nav|value|capital)$")
 
 
 def helpers(names):
@@ -72,11 +82,18 @@ def helpers(names):
     every = markets(names)
     own = every[0 if any(BENCH.match(str(n)) for n in names) else 1:] # one benchmark is enough
     priced = any(_PRICE.match(n) for n in plain)
-    returns = any(not _HELPER.match(n) and not _SIDE.match(n) and not BENCH.match(n) and not _HOLD.match(n) and not _MARKET_SUM.match(n) and not _OWN_SUM.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n) for n in plain)
-    worth = any(_WORTH.match(n) for n in plain)
-    result = any(_RESULT.match(n) for n in plain)
-    found = [n for n, p in zip(names, plain) if n in own or _before_costs(p, plain) or _OWN_SUM.match(p) or _HELPER.match(p) or _SIDE.match(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))
-             or ((priced or returns) and _INDICATOR.match(p)) or ((returns or worth) and _MADE_MONEY.match(p)) or (result and _LEAD.match(p))]
+    result = lambda n: bool(not _HELPER.match(n) and not _SIDE.match(n) and not BENCH.match(n) and not _HOLD.match(n) and not _MARKET_SUM.match(n) and not _OWN_SUM.match(n) and re.search(r"(^| )(rets?|returns?)$|^strat(egy)?$", n))
+    returns = any(result(n) for n in plain); worth = any(_WORTH.match(n) for n in plain); mine = any(_RESULT.match(n) for n in plain)
+    words = [re.sub(r"[()%_\s-]+", " ", str(n).lower()).strip() for n in names]
+    gross = [bool(_GROSS.search(w) and not BENCH.match(w)) for w in words]
+    net = any(not g and ((_NET.search(w) and not BENCH.match(w)) or result(p)) for w, p, g in zip(words, plain, gross))
+    halves = all(any(n.startswith(s) and _LEG.match(n) for n in plain) for s in ("long", "short"))
+    whole = halves and any(_WHOLE.match(n) or (result(n) and not _LEG.match(n)) for n in plain)
+    ends = any(_END.match(n) for n in plain)
+    helper = lambda p: (_LEG.match(p) or (_HELPER.match(p) and not _WHOLE.match(p))) if whole else _HELPER.match(p)
+    found = [n for n, p, w, g in zip(names, plain, words, gross) if n in own or _before_costs(w, words) or (net and g and re.match(r"^(rets?|returns?|pnl|profit)?$", _costless(w))) or _OWN_SUM.match(p) or _SIDE.match(p) or (ends and _START.match(p))
+             or helper(p) or (priced and _BAR.match(p)) or (returns and _WORTH.match(p))
+             or ((priced or returns) and _INDICATOR.match(p)) or ((returns or worth) and _MADE_MONEY.match(p)) or (mine and _LEAD.match(p))]
     left = [n for n in names if n not in found and n not in every and not BENCH.match(str(n)) and not FACTOR.match(str(n))]
     return found if left else []
 
@@ -124,7 +141,7 @@ def _kind(col: pd.Series) -> str:
 def _is_factors(col: pd.Series) -> bool:
     """Growth factors (1.002 is a gain of 0.2%), not a balance (factorReturns in validate.js)."""
     v = col.dropna()
-    if len(v) < 120 or _kind(col) != "equity" or not 0.8 <= v.median() <= 1.25: return False
+    if len(v) < (20 if re.search("ret|growth|factor", str(col.name), re.I) else 120) or _kind(col) != "equity" or not 0.8 <= v.median() <= 1.25: return False
     x = (v - v.mean()).to_numpy(); swing = float((x * x).sum())
     return swing > 0 and float((x[1:] * x[:-1]).sum()) / swing < 0.2
 
@@ -239,39 +256,100 @@ def _open(path):
     return df
 
 
+_NAMED = re.compile(r"(^| )(rets?|returns?)$|^strat(egy)?$")
+_BOOK = re.compile(r"^(cash|holdings?|invested|(stock|positions?|market) value|margin( used)?|buying power)$")
+_TOTAL = re.compile(r"^(total|net liq(uidation)?|net liquidation value|total( (account|portfolio))? (value|equity|assets)|(account|portfolio) total)$")
+
+
+def not_results(df, cols, known=None):
+    """Columns whose figures cannot be results, by the same rule as notResults in validate.js."""
+    plain = {c: _plain(c) for c in cols}
+    own = [c for c in cols if not BENCH.match(str(c)) and not FACTOR.match(str(c))]
+    v = {c: df[c].dropna() for c in cols}; kind = {c: (known or {}).get(c) or _kind(df[c]) for c in cols}
+    def typical(c):
+        x = sorted(v[c][v[c] != 0].abs()); return x[len(x) // 2] / (100 if kind[c] == "percent" else 1) if x else math.nan
+    still = lambda c: len(v[c]) > 1 and v[c].nunique() == 1
+    at = next((c for c in own if _NAMED.search(plain[c]) and not _HELPER.match(plain[c]) and not still(c)), None)
+    small = at is not None and kind[at] != "equity" and typical(at) < 0.05
+    parts = any(_BOOK.match(plain[c]) for c in own); account = any(kind[c] == "equity" and (_WORTH.match(plain[c]) or (parts and _TOTAL.match(plain[c]))) for c in own)
+    def out(c):
+        if c == at or len(v[c]) < 20: return False
+        if still(c) or (account and _BOOK.match(plain[c])): return True
+        if not small: return False
+        if kind[c] == "equity": return not re.search(r"(equity|balance|nav|value)$", plain[c])
+        return kind[c] == "returns" and bool((v[c] % 1 == 0).all() or typical(c) > 0.5)
+    found = [c for c in own if out(c)]
+    return found if len(found) < len(own) else []
+
+
+_PRICES = re.compile(r"^(open|high|low|close|price|adj(usted)?\.? close|volume|dividends|stock splits|capital gains)$")
+_STUDY = re.compile(r"^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$")
+_HELD = re.compile(r"^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$")
+
+
+def price_file(df):
+    """The price and a benchmark in a table of prices with no result, or None (priceFile in validate.js). Signals raise."""
+    cols = [c for c in df.columns if df[c].notna().any()]
+    plain = {c: re.sub(r"[()_\s-]+", " ", str(c).lower()).strip() for c in cols}
+    price, study = (lambda c: bool(_PRICES.match(plain[c]))), (lambda c: bool(_STUDY.match(plain[c])))
+    flag = lambda c: all(re.match(r"^(-?[01](\.0+)?|true|false)$", str(x).strip(), re.I) for x in df[c].dropna().unique())
+    signal = lambda c: not study(c) and (bool(_HELD.match(plain[c])) or flag(c))
+    bench = [c for c in cols if not price(c) and BENCH.match(str(c)) and not FACTOR.match(str(c))][:1]
+    rest = [c for c in cols if c not in bench]
+    at = next((c for c in rest if re.match(r"^adj(usted)?\.? close$", plain[c])), None) or next((c for c in rest if plain[c] in ("close", "price")), None)
+    if at is None or len(rest) < 2 or not all(price(c) or study(c) or signal(c) for c in rest): return None
+    if any(not price(c) and signal(c) for c in rest): raise ValueError("This file has prices and signals, but not what the strategy made. Add a column with its daily returns or its balance, then check it again.")
+    return [at, *bench]
+
+
+def same_bets(a, b):
+    """The same returns at another size, within rounding (sameBets in validate.js)."""
+    n = min(len(a), len(b)); x, y = a.to_numpy(float)[len(a) - n:], b.to_numpy(float)[len(b) - n:]
+    if n < 20: return False
+    xx, xy, yy = float((x * x).sum()), float((x * y).sum()), float((y * y).sum())
+    return xy > 0 and xx > 0 and yy - xy * xy / xx < 1e-4 * yy
+
+
 def read(path):
     """The strategy, benchmark and versions in a CSV, as decimal returns."""
     df = _open(path)
     if len(df) and all(re.match(r"^(19|20)\d\d(0[1-9]|1[0-2])$", str(d)) for d in df.index): # 201801, as in Ken French's files
         df.index = pd.to_datetime(df.index.astype(str), format="%Y%m") + pd.offsets.MonthEnd(0)
-    if len(df.columns) and re.match(r"^time$", str(df.columns[0]).strip(), re.I): # the date and the time in a column each
+    if len(df.columns) and re.match(r"^<?(time|hour|uhrzeit|hora)>?$", str(df.columns[0]).strip(), re.I): # the date and the time in a column each
         df.index = pd.to_datetime([f"{pd.Timestamp(d).date()} {t}" for d, t in zip(df.index, df.iloc[:, 0])]); df = df.iloc[:, 1:]
     if is_orders(df.columns): raise ValueError("This is a list of orders. It shows what was bought and sold, but not what was made or lost. Export daily returns or the account's value instead.")
-    aside = helpers([c for c in df.columns if df[c].notna().any()])
+    bars = price_file(df)
+    if bars:
+        if len(bars) < len(df.columns): print(f"A file of prices: buying and holding “{bars[0]}” is checked.", file=sys.stderr)
+        df = df[bars]
+    aside = [] if bars else helpers([c for c in df.columns if df[c].notna().any()])
     if aside:
         print(f"Not used (working columns, not strategies): {', '.join(map(str, aside))}", file=sys.stderr)
         df = df.drop(columns=aside)
-    words = []
+    words, named = [], False # names that repeat: the rows of a day belong to different stocks
     for c in df.columns:
         if not pd.api.types.is_numeric_dtype(df[c]):
             num = _numbers(df[c])
-            if num is None and df[c].notna().any(): words.append(str(c))
+            if num is None and df[c].notna().any(): words.append(str(c)); named = named or 1 < df[c].nunique() <= len(df) / 2
             df[c] = np.nan if num is None else num
     if words: print(f"Not used (no numbers in them): {', '.join(words)}", file=sys.stderr)
     cols = [c for c in df.columns if df[c].notna().any() and not FACTOR.match(str(c))]
+    running = {c: b for c in cols if (b := _balance(df[c])) is not None}
+    for c, b in running.items(): df[c] = b
+    bps = [c for c in cols if c not in running and _BPS.search(str(c))]
+    for c in bps: df[c] = df[c] / 10_000
+    factors = [c for c in cols if c not in running and c not in bps and _is_factors(df[c])]
+    for c in factors: df[c] = df[c] - 1
+    odd = not_results(df, cols, {**{c: "running" for c in running}, **{c: "returns" for c in bps + factors}})
+    if odd: print(f"Not used (these figures are not returns): {', '.join(map(str, odd))}", file=sys.stderr)
+    cols = [c for c in cols if c not in odd]
     bench = next((c for c in cols if BENCH.match(str(c))), None)
     if bench is None and (bench := market(cols)) is not None:
         print(f'"{bench}" was read as the market\'s own returns and used as the benchmark.', file=sys.stderr)
     others = [c for c in cols if c != bench]
     if not others: raise ValueError("Only a benchmark column was found; add your strategy returns.")
-    running = {c: b for c in cols if (b := _balance(df[c])) is not None}
-    for c, b in running.items(): df[c] = b
     if others[0] in running: print(f'"{others[0]}" is a running total, so each period\'s return was worked out from it.', file=sys.stderr)
-    bps = [c for c in cols if c not in running and _BPS.search(str(c))]
-    for c in bps: df[c] = df[c] / 10_000
     if others[0] in bps: print(f'"{others[0]}" was read as basis points: 25 is a gain of 0.25%.', file=sys.stderr)
-    factors = [c for c in cols if c not in running and c not in bps and _is_factors(df[c])]
-    for c in factors: df[c] = df[c] - 1
     if others[0] in factors: print(f'"{others[0]}" was read as growth factors: 1.002 is a gain of 0.2%.', file=sys.stderr)
     kinds = {c: "equity" if c in running else "returns" if c in factors or c in bps else _kind(df[c]) for c in cols}
     if all(kinds[c] != "equity" for c in others):
@@ -289,10 +367,13 @@ def read(path):
         elif kinds[c] == "equity": df[c] = df[c].ffill() / df[c].ffill().shift() - 1
     if not balances: df = df[~df.index.duplicated()].reindex(dates) if df.index.is_unique and dates.is_unique else df # dates left out are counted
     if "equity" in kinds.values(): df = df.iloc[1:]
-    if _has_hours(df.index):
+    if not named and _has_hours(df.index):
         print(f"The file has several rows a day, so its {len(df):,} rows were combined into daily returns.", file=sys.stderr)
         df = (1 + df).groupby(df.index.tz_localize(None).normalize()).prod(min_count=1) - 1 # hours compounded (sameDay in validate.js)
-    variants = df[others[1:]] if len(others) > 1 else None
+    kept, copies = [], []
+    for c in others[1:]: (copies if any(same_bets(df[k], df[c].fillna(0)) for k in [others[0], *kept]) else kept).append(c)
+    if copies: print(f"Not used (the same strategy at another size): {', '.join(map(str, copies))}", file=sys.stderr)
+    variants = df[kept] if kept else None
     return str(others[0]), df[others[0]], None if bench is None else df[bench], variants, balances
 
 

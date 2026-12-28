@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify } from '../verify.js';
-import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive, sameStrategy } from '../track.js';
+import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive, sameStrategy, wrongPace } from '../track.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -35,6 +35,9 @@ test('band: same-process live data sits inside; a collapse falls below', () => {
   assert.ok(['inside', 'above'].includes(b.status), b.status);
   const bad = append(register(rep, backR, { today: back.at(-1) }), live.map((x) => ({ ...x, r: x.r - 0.004 }))).record;
   assert.equal(band(bad).status, 'below');
+  // How rare a shortfall is depends on how far it goes: 1 in 20 at the edge of the range, far less beyond it.
+  const { mean, sd } = rec.expected, low = (z) => band({ ...rec, report: {}, rows: Array.from({ length: 25 }, (_, i) => ({ date: `d${i}`, r: mean + (z * sd) / 5, h: '' })) }).lowOdds;
+  assert.ok(Math.abs(low(-1.645) - 0.05) < 1e-3 && Math.abs(low(-2.326) - 0.01) < 1e-3 && low(-5) < 1e-6 && Math.abs(low(0) - 0.5) < 1e-6);
   assert.equal(band(append(register(rep, backR, { today: back.at(-1) }), live.slice(0, 5)).record).status, 'too-early');
 });
 
@@ -110,8 +113,7 @@ test('band: how rare a shortfall is depends on its size', () => {
   const weekdays = Array.from({ length: 1100 }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i))).filter((d) => d.getUTCDay() % 6).map((d) => d.toISOString().slice(0, 10));
   const n = 60, m = 700, mean = 0.0005, sd = 0.01, reach = sd * Math.sqrt(n * (1 + n / m));
   const at = (z) => band({ report: { holdoutStart: weekdays[0], to: weekdays[m - 1] }, periodsPerYear: 252, expected: { mean, sd }, rows: weekdays.slice(m, m + n).map((date) => ({ date, r: mean + (z * reach) / n })) });
-  assert.equal(at(-1).oneIn, null); assert.equal(at(2).oneIn, null);
-  for (const [z, want] of [[-1.7, 20], [-2.33, 100], [-2.9, 500], [-3.05, 500], [-3.2, Infinity], [-9, Infinity], [-60, Infinity]]) assert.equal(at(z).oneIn, want, `z ${z}`);
+  for (const [z, want] of [[0, 0.5], [-1.645, 0.05], [-2.326, 0.01], [-3, 0.00135]]) assert.ok(Math.abs(at(z).lowOdds - want) < 1e-3, `z ${z}: the backtest’s own error counts too`);
 });
 
 test('sameStrategy: a record saved under an older report id is still recognised, and other claims are not', () => {
@@ -130,4 +132,29 @@ test('an account in bitcoin keeps its balance: live returns are the same whateve
   };
   const want = live(100000); assert.ok(Math.abs(want) > 0.001);
   for (const acct of [1.2345, 0.05, 0.004]) assert.ok(Math.abs(live(acct) - want) < 1e-4, `${acct}: ${live(acct)} is not ${want}`);
+});
+
+test('inside the band is not called an edge until the total is clear of luck', () => {
+  const rec = { rows: [], expected: { mean: 0.001, sd: 0.01 }, periodsPerYear: 252, genesis: 'g', head: 'g' };
+  const at = (n, r) => band({ ...rec, rows: Array.from({ length: n }, (_, i) => ({ date: `d${i}`, r: r + (i % 2 ? 1e-6 : -1e-6), h: '' })) });
+  const flat = at(40, 0); assert.equal(flat.status, 'inside'); assert.equal(flat.beatsLuck, false, 'flat results fit the band and prove nothing');
+  assert.equal(at(40, 0.003).status, 'inside'); assert.equal(at(40, 0.003).beatsLuck, true);
+  const k = flat.clearAfter; assert.equal(k, 271); assert.equal(at(k, 0.001).beatsLuck, true); assert.equal(at(k - 2, 0.001).beatsLuck, false);
+  assert.equal(band({ ...rec, expected: { mean: -0.001, sd: 0.01 } }).clearAfter, null);
+});
+
+test('results at another pace than the backtest are caught, and skipped days are not', () => {
+  const rec = (ppy, dates = []) => ({ rows: dates.map((date) => ({ date, r: 0 })), periodsPerYear: ppy, registeredAt: '2026-01-01', lastDate: '2025-12-31' });
+  const p = (r, ...d) => wrongPace(r, d.map((date) => ({ date, r: 0 })));
+  assert.deepEqual(p(rec(252), '2026-01-09', '2026-01-16', '2026-01-23'), { slow: 7 });
+  assert.deepEqual(p(rec(252, ['2026-01-09', '2026-01-16']), '2026-01-23'), { slow: 7 }, 'one at a time is caught too');
+  assert.equal(p(rec(252), '2026-01-02', '2026-01-05', '2026-01-19', '2026-01-26'), null, 'skipped days are normal');
+  assert.equal(p(rec(252), '2026-01-09', '2026-01-23'), null, 'two dates say too little');
+  assert.equal(p(rec(252, ['2026-01-05', '2026-01-06']), '2026-02-02'), null, 'a long pause is not a new pace');
+  assert.deepEqual(p(rec(52), '2026-01-09', '2026-01-10'), { fast: ['2026-01-09', '2026-01-10'] });
+  assert.equal(p(rec(52), '2026-01-09', '2026-01-15', '2026-01-23'), null, 'a week that ends early for a holiday fits');
+  assert.deepEqual(p(rec(52), '2026-01-30', '2026-02-27', '2026-03-31'), { slow: 28 });
+  assert.equal(p(rec(12), '2026-01-31', '2026-02-28', '2026-03-31'), null);
+  assert.deepEqual(p(rec(12, ['2026-01-31']), '2026-02-10'), { fast: ['2026-01-31', '2026-02-10'] });
+  assert.equal(p(rec(12, ['2026-01-31']), '2026-01-02', '2026-01-03'), null, 'dates already covered do not count');
 });

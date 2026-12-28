@@ -2,6 +2,210 @@
 
 Notable changes, newest first.
 
+## 2026-12-28
+
+- **Several stocks in one column are refused.** Rows for three stocks, each at its own hour of the day, were compounded
+  into one daily return. They are now refused with a reason. Hours of one strategy are still combined.
+
+- **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
+  "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer
+  that fills an empty space beside the next steps. Dates under the verdict no longer break in the middle.
+
+- **LibreOffice and Google Sheets files open.** An `.ods` workbook used to be refused with advice to convert it. It is
+  now read like an Excel one: dates, percents, notes, several sheets, also inside a ZIP.
+- **A workbook with a password says so.** A locked `.xlsx` was called "an older Office file".
+
+- **The ranking says how many tries it assumes.** Every ranked strategy is judged as the best of 10 versions, while a
+  single check starts at one, so the same file could be "Likely overfit" in one and "Underperforming" in the other. The
+  number now stands above the ranking, with a button that leads to it.
+- **A low mark for length has a reason.** A ten-year record could score 0 of 10 for its length. The score now says how
+  many years were needed, or that no length is enough when it lost money after tuning stopped.
+
+- **Whether it lowered risk is answered, not asked.** A strategy behind its benchmark was told to "check that its falls
+  were smaller", though Compass had both records. The report now gives both worst falls, and says which was deeper.
+- **The benchmark's worst fall** stands beside the strategy's in the key numbers and the downloaded summary.
+
+- **The report no longer contradicts itself on time.** It could say "Only 8 months. It needs at least 12" and, further
+  down, "0.7 years, needs 0.1". Both now ask for a year at least, and a time that falls short never rounds up to enough.
+- **Half marks have a reason.** Two rows of the score gave 7.5 out of 15 without a word when there was nothing to check
+  them with. Each now says what is missing. "Enough data", full marks beside "not enough evidence", is now "Length of
+  the whole record", which is what it measures.
+- **The balance you pick shows its worst fall at once.** The example trade log falls 2.8% on 100,000 and 68% on 2,000.
+
+- **A certificate now always says what your report says.** The starting balance entered for a trade log never reached the
+  server, which assumed its own. The example log at 2,000 showed a worst fall of 68%, and its certificate 2.8%. Compass
+  now signs the returns behind the report and refuses to hand over a certificate that differs from it.
+- **The certificate link stays on the page.** Browsers can block a tab that opens by itself, yet Compass said it had
+  opened. There are now three buttons: open it, copy the link, or copy a badge. Nothing is copied unless you ask.
+- **Less is sent, and failures are explained.** For most files only dates and returns go, not the file. A busy server, a
+  lost connection and a mismatch each get their own plain sentence.
+
+- **A good certificate is no longer blamed for a bad connection.** When the server was busy, or the visitor offline, the
+  page said the link "may be cut short or changed". It now says Compass could not check it just now, with "Try again".
+- **The luck check is never rounded up.** A result at 94.8% could read "95%, needs 95%" and still fail, and a strong one
+  read "100%". The report, its written summary and the certificate now round down, as the verdict already did.
+- **The certificate page lines up with the rest.** The logo stays put there too, and at the largest text size the score no
+  longer runs off the card.
+
+- **The pages behind the front page now match it.** Privacy, Terms, the QuantConnect page, the certificate page and the
+  "off the chart" page had the old look. They now share the front page's buttons, and the three reading pages its width
+  and heading size too, so the logo no longer jumps when you open one.
+- **Less scrolling to the point.** The empty gap above those headings is gone, the boxes are plain text, and on a wide
+  screen each heading sits beside its text. On a phone the QuantConnect page's two buttons fit side by side.
+- **Only real steps are numbered.** Privacy and Terms counted their sections as if they were steps. Terms also said
+  everything twice, so the repeated summary is gone. Privacy says "signed certificate", the name on the button itself.
+
+- **The report can be read in Windows High Contrast.** That setting removed the score inside its ring, the bars for each
+  year, the score and the prop-firm replays, the whole "worst fall" drawing and the compass in the logo. All are back.
+- **Larger text no longer pushes figures off a phone.** With the browser's text set to 20px or 24px, the Benchmark column
+  ran off the edge; at 32px the score's figures did too. Everything now fits, and "Restore a saved record" wraps.
+- **The latest years come first into view** when a small phone can't fit them all.
+
+- **A loss is no longer called a lucky pick.** With ten or more tries, a strategy that only lost money was told "luck
+  alone could produce a result this good". It now reads "After tuning stopped, it lost money", with how much. One that
+  shone before tuning stopped and lost afterwards is still "Likely overfit". The Python client agrees.
+- **A copy of the benchmark is recognised in real files,** where figures are rounded. Twice the benchmark could still be
+  called "Underperforming" over a gap that was only rounding. A fund that follows its benchmark closely is said to be
+  "nearly the same", not the same file.
+- **Clearer rankings:** when no file could be checked, the page no longer says they are ranked, and an empty file is called empty.
+
+- **Holding more of the market is no longer mistaken for skill.** Twice the benchmark's daily returns was praised in 22
+  of 60 simulated records. Now none is. The report says "It moves exactly with the benchmark, 2 times as much. That is
+  more money in the market, not skill." A lead that is only extra market risk is "Unproven", and says why. The Python client agrees.
+- **A rounding speck no longer decides "Underperforming"** when a strategy and its benchmark did equally well for the risk.
+- **Clearer data problems.** Returns that are all the same are refused with that reason, instead of a Sharpe of
+  438226581794565.1. An impossible return is named with its size and day.
+
+### A losing record is called a losing record
+
+- **Fixed:** a strategy that lost money over its whole record, with too little history to judge, was told "It could be skill and it could be luck" and advised to track it forward. The report, the copied result and the certificate now say first that it lost money, and the first step is to find out when the losses started. The Python client does the same.
+- **Fixed:** without a benchmark, yearly results were "ahead" and "behind" of nothing. They now say that the year made or lost money.
+- **Polish:** the score's "Enough data" is now "Enough data for this result", since a long record that loses money still scores 0 there. The line on how a trade log was read is a whole sentence.
+
+### A few bad days are not called overfitting
+
+- **Fixed:** a strategy with only days or months of results after tuning stopped could be called "Likely overfit" because of a bad spell. In simulations, a steady edge with ten unseen days met that fate up to 4 times in 10. That verdict now needs a year of unseen results, as praise does. In a shorter record the fall is still reported, as too short to judge. The Python client does the same.
+- **Fixed:** balances or returns pasted beside Unix timestamps, with no column names, were refused as having no dates. They are now read as dates, as they already were in a file.
+- **Fixed:** when tuning stopped near the end of a record, the chart's "Unseen" label was cut off at the edge.
+
+### Faulty returns no longer earn good news
+
+- **Fixed:** a report that said "Something is wrong with these returns" still went on to say "Prop-firm challenge: 100% of replays pass", marked a "best balance" position size and gave the returns 100% on the luck check. Those parts, with costs, best days and market conditions, are now left out, and the report says why. The saved summary and the certificate do the same.
+- **Fixed:** a record with no real fall showed "Deepest fall +0.0%", and large returns in "Without its best days" had no thousands separators.
+- **Fixed:** on a phone, yearly returns above 100% ran into each other under "Year by year".
+
+### A forged certificate shows nothing it claims
+
+- **Fixed:** a certificate link that had been altered said "Not verified", then still listed the altered figures with "No problems found in the data" and "Compass verified the returns provided". It now says not to rely on it, why, and what to ask for, and repeats nothing from the link.
+- **Added:** a printed or saved certificate says that a printout can be altered, and links to the signed one online.
+- **Polish:** the certificate, Privacy and Terms line up with the top and foot of their page on a computer.
+
+### A tracked strategy says how bad it really is
+
+- **Fixed:** any strategy below its likely range was told "About 1 sound strategy in 20 is this low by bad luck", even at 51% down. The figure now depends on how far below it is, down to "Fewer than 1 in 100".
+- **Improved:** a strategy that falls far below its range before its first 20 results is told to look for the cause now, instead of only "Too early to judge".
+- **Polish:** a tracked card and the growth chart say day, week or month to suit the file. The column headings of a printed ranking line up.
+
+### A ranking you can print
+
+- **Fixed:** printing a ranking of many strategies printed the whole website, with the table on the last page and cut off after about a dozen rows. It now prints the table alone, whole, with the rules used and every reason a strategy failed.
+- **Improved:** a file that could not be checked says why in its own row ("Only 40 daily returns; need at least 60") instead of "Open to see why". The exported CSV says it too.
+- **Polish:** very large returns in the ranking have thousands separators.
+
+## 2026-12-27
+
+### A report printed from a phone looks like one printed from a computer
+
+- **Fixed:** the growth chart was stretched to more than twice its size on paper, and left most of the first page empty. It is now drawn again for the sheet, then put back.
+- **Fixed:** the step numbers under "What to do next" now really use the page's font. The rule added in the entry below had no effect on them.
+- **Fixed:** on a phone, the star after a part year stays beside the year.
+
+### A report no longer contradicts itself
+
+- **Fixed:** the prop-firm table could put a green "Best balance" on a position size that passed 1% of the time. A size is now marked only when at least half of its replays pass, with breaches under 15%.
+- **Fixed:** "Years needed" could say 1.7 beside 9.1 years of data and the verdict "Unproven", because it counted the tuned part too. The row now says how long the unseen part is and how long it needs to be, which matches the advice above it.
+- **Added:** when a trade log gives no balance, the prop-firm odds say which balance is assumed.
+- **Polish:** table heads, the cost box, the step numbers and the sentence about luck now use the page's own colours and font.
+
+### ZIP files are opened
+
+- **Added:** ZIP and gzip files are unpacked in the browser. If only one file inside holds results, that one is checked and the report says so. If several do, they are ranked. This works in the main box, the ranking and on tracked strategies. Locked, damaged or oversized files get a clear reason.
+- **Added:** Freqtrade results are read, with their starting balance. So is JSON with one record on each line.
+- **Fixed:** every report ended with "Compass verified the returns provided", even one that said "Unproven". It now says "Compass checked the returns it was given", also in the Python client.
+
+### Reports open without freezing the page
+
+- **Faster:** opening a report no longer locks a slow phone for half a second, twice. On a simulated slow phone, the two freezes fell from 516 and 458 ms to 198 and 146 ms. The page read each file three times, two of them while nothing else could move. It now reads it once, in the background.
+- **Polish:** on wide screens, the golden light under the opening picture fades out before the words below it. It used to end in a hard edge there.
+
+### Honest about short records
+
+- **Fixed:** when a strategy is called "Likely overfit" only because its results faded, the report says how often a real edge does that by chance. It said up to about 1 in 6. With under six months of unseen results it is about 1 in 4, and the report and the Python client now say so. The verdict rule is unchanged, because it still catches lucky picks about three times as often.
+- **Added:** dates kept in separate year, month and day columns are read.
+
+### The right column is judged
+
+- **Fixed:** a running total of a flat strategy was read as daily returns, even when the column was called "Cumulative Return". In a test, a gain of 5.75% became 4,781%.
+- **Fixed:** in a table of cash, holdings and total, the cash or the holdings were judged as the strategy. The total is now used.
+- **Fixed:** beside "Starting Equity" and "Ending Equity", the first was judged and the second counted as another version. Only the end of the day is used now.
+- **Fixed:** backtesting.py's "DrawdownPct" counted as another version tried, which can lower the score.
+- **Added:** tables drawn with bars (`| date | return |`), as chat assistants and databases print them.
+
+### More platforms' trades, on the day they closed
+
+- **Added:** closed trades in the layouts of Bybit, Topstep and cTrader are read as they are. Bybit's and Topstep's were refused, and cTrader's was read as a balance dated by when each trade opened.
+- **Added:** when no column name says when a trade closed, Compass uses the column that is never earlier than the others, and says which one it used.
+- **Fixed:** a table whose first column is called "#" lost its row of names and was refused.
+- **Fixed:** a list of trades without a closing date was told it had no profit column. It is now told what is missing.
+
+### Weekly results are no longer judged as daily ones
+
+- **Fixed:** a strategy checked on daily returns accepted weekly results, and counted each week as one day. A strategy doing exactly what its backtest promised was called "Ahead of its backtest", and monthly records given daily results were called "Falling short". Added results can't be taken back, so the record stayed wrong. These are now refused, with what to add instead. Skipped days are still fine.
+
+### A tracked strategy is no longer praised for luck
+
+- **Fixed:** a tracked strategy inside its likely range was called "Keeping up with its backtest" in green, even with flat results. Early on, that range is so wide that a strategy with no edge fits it too. The card now says "Too close to call" until the results are more than luck would usually give, and about how long that takes.
+- **Fixed:** the dots in the "How do I get my file?" list hung outside the column.
+
+### A refused file says why, and keeps saying it
+
+- **Fixed:** when new results for a tracked strategy were refused, for example for a date in the future, the reason showed in a corner for under three seconds and the card looked as if nothing had happened. It now stays on the card until you close it. A saved record that can't be restored does the same.
+- **Fixed:** choosing the same file again after correcting it did nothing. It is now read again.
+- **Changed:** other corner messages stay long enough to read, and the ranking's rows have more room.
+
+### One report, wherever it opens
+
+- **Changed:** a strategy opened from the ranking had a small, plain version of the report. It now looks the same as the main one.
+- **Fixed:** a tracked strategy's card said "its backtest had a Sharpe of 2.04" when the report said 2.61. The figure is the unseen part of the backtest, which is what tracking is measured against, and the card now says so.
+
+### Every file you drop is checked
+
+- **Fixed:** several files dropped on the main box were cut down to the first one, without a word. They are now all checked and ranked, and the page opens the ranking for you. "Choose a file" takes several files too.
+- **Changed:** the ranking's filter box and table heading match the rest of the page.
+
+### A form you can read
+
+- **Changed:** the fields under "Add details" had small grey names and black boxes. The names are larger, the fields are taller and match the page, and "From the starting balance" is no longer cut off on a phone.
+- **Changed:** the prop-firm rules' title and its usual values were squeezed into two columns. The values now sit under the title.
+- **Changed:** the paste box says what it found in one line, without giving the unit twice.
+- **Fixed:** a message under one field no longer pushes the field beside it down.
+
+### The chart says how it ended
+
+- **Changed:** the line under the growth chart only said to hover. It now gives the whole record, the benchmark and the deepest fall, until you pick a day.
+- **Changed:** the report's folded parts open with the same small arrow as the questions on the page, and their titles line up with the text around them.
+
+### The API and the Python client no longer grade a price as a strategy
+
+- **Fixed:** the website already refused a file with prices and signals but no returns. The API, the command line and the Python client still graded it. All four now follow one rule and say what is missing. **Check earlier results from such files again.**
+- Prices beside indicators, or daily bars with open, high and low, are checked there as buying and holding too.
+
+### Cards that say what they do
+
+- **Changed:** the four example strategies had a blank space under their names. Each now says "Check it" there, until its answer takes the place.
+- **Changed:** the drawing for "Luck" fills its tile, on phones too.
+- **Fixed:** on a phone, "Draw 40 more" and "Pause" sat alone at the right edge. They line up with the caption now.
+
 ## 2026-12-26
 
 ### The Python client reads numbers as the page does
@@ -306,6 +510,173 @@ Notable changes, newest first.
   works on the site, when screening many files, and on the command line. A new page, `/quantconnect.html`, shows how, with an example.
 - **Fixed:** a list of orders (QuantConnect's "Download Orders", for one) was judged by its share counts, as if they were
   returns. It is now refused, with what to export instead. **Ignore any earlier result from such a file.**
+
+### Twice the size is not a second try
+
+- **Fixed:** the same strategy at two sizes in one file, such as `returns` and `returns_2x`, or in decimals and in percents, counted as two versions tried and lowered the score. Size changes neither skill nor luck, so it now counts once, and the report names the column it left out.
+- A version with costs, a delay, a filter or the opposite trades still counts. Same rule in the API, the command line and the Python client.
+
+### Prices and signals are not a result
+
+- **Fixed:** a file with a price and a buy signal or a position, but no returns, was graded as if the price were the strategy, and nothing said so. The page now says what is missing. **Check such files again.**
+- A price with moving averages, bands or an RSI is read as what it is, a file of prices, and checked as buying and holding. Before, the first indicator was judged.
+
+### A moving average is never judged as the strategy
+
+- **Fixed:** with an indicator, a buy flag or a setting in front of the returns, Compass judged that column and counted the real returns as another version tried. Behind the returns, each one counted as a version. **Check such files again.**
+- They are now told from returns by their figures, whatever they are called: a price level, whole numbers, a value that never changes, or moves of over 50% at a time. The report names each one.
+- Cash and holdings beside an account's total are left out too. Same rule in the API, the command line and the Python client.
+
+### Extra columns no longer change the verdict
+
+- **Fixed:** an “Excess Return”, “Risk Free” or “Alpha” column, or long and short halves beside their total, counted as other versions tried. The same returns could then be called “Likely overfit”. **Check such files again.**
+- **Fixed:** with returns before and after costs in one file, the ones before costs could be judged. The ones after costs are now.
+- The report still names every column that it did not use. The API, the command line and the Python client follow the same rule.
+- A “P/L Day” column is read as money, not as returns.
+
+### Yearly and quarterly results are named, not misread
+
+- A file with one return a year was read as that many trading days in 2001: the years looked like row numbers and were dropped. The page now says that it has one result for each year, and what to export instead. The same for quarters, however they are written.
+
+### The chart from the keyboard, and a clearer market table
+
+- The growth chart can be read with the arrow, Page, Home and End keys, and a screen reader hears each day's figures. Before, only a pointer or a finger could reach them.
+- The market table has column headings, and no longer uses the word “capture”. The sentence under it still says when the record only follows the market.
+
+### The report's tables in plain words
+
+- “Sharpe before → after holdout”, “Not overfit (1 − PBO)”, “Hansen SPA p” and the rest now say what they measure. The expert's name for a figure follows in small type.
+- The yearly return in the key numbers covers only the time after tuning stopped. The label did not say so; it does now.
+- The luck check shows the 95% it needs, chances are percentages, and the cost table explains a basis point.
+
+### No score when the data is wrong
+
+- With a problem in the data, the report showed a large skill score and then said to ignore it. It now shows none: not in the report, the list of strategies and its download, the saved summary, the certificate or a saved record. The verdict comes first and says what to fix.
+
+### Hourly results
+
+- A file with several results a day is now read: returns are compounded and a balance is taken at the day's end, and the report says so. It was refused before, because its dates repeat. A date that repeats with no time to tell the rows apart is still refused.
+- Fixed: a column of log returns was read as plain returns, which made gains look smaller and losses larger than they were.
+
+### Tables straight from Python
+
+- JSON is now read in every layout pandas saves, and as lists of dates and values from charting tools. Before, Compass read JSON only from QuantConnect, or as the simplest lists.
+- A table that Python printed can be pasted or saved as text. If Python shortened it, Compass says that rows are missing and how to save them all, instead of judging a part.
+- Files joined end to end, with the column names repeated between them, are read.
+
+### Empty cells, however they are written
+
+- Fixed: one “NaN” or “#N/A” refused a whole file, though an empty cell did not. Python and Excel often write it for the first day, which has no return yet. All of these are now read as empty; one before the first result is left out, and one in the middle is still counted, because it can hide a loss.
+- When dates are missing or repeat, Compass now says what it found and what to do, instead of “use YYYY-MM-DD”.
+- Fixed: on a phone, the heading “Data problem” stood below its own explanation.
+
+### Monthly records are judged, and described, as monthly
+
+- Fixed a false alarm: a good monthly record was told that its share of gains is “unusually high”. A strategy with a yearly Sharpe of 2 gains on about 55% of days but in 72% of months, and one limit was used for both. In simulations the warning now appears for about 6% of such records, down from 83%. It also catches somewhat fewer records with losses turned into gains: 78% instead of 92% when 40% of the losses were changed.
+- The report and the saved summary speak of months or weeks when that is what the record holds. The Python client matches.
+
+### More ways to write a date
+
+- Dates that give only the month are read: 2015-01, 01/2015, Jan 2015, Jan-15 and similar. Each result is put at the month's end, and the report says so.
+- Excel's day numbers, such as 43831 for 1 January 2020, are read as dates under a heading like “Date”.
+- Fixed: a date column that could not be read was, since the change below, taken for the strategy.
+
+### Columns side by side, without dates
+
+- Fixed: two columns of numbers with no dates and no names, such as a strategy beside its benchmark, were mixed into one list twice as long. Compass now asks for a name above each column.
+- With names, the columns are read together, and the report says which one it took for the strategy, what it was compared with, and how many count as other versions tried.
+
+### Monthly returns, the way fact sheets print them
+
+- A table with a row for each year and a column for each month is now read, from CSV, Excel, a web page or a paste, alone or among several files. So is a file with the year and the month in columns of their own.
+- Yearly totals are left out, and so are empty months before the first result and after the last. If a month is missing in between, a year appears twice or a cell is no number, Compass says so instead of guessing.
+- Fixed: such a table pasted with only spaces between its cells could be read as one long list, with the years counted as returns.
+
+### Dates as people write them
+
+- The report, its chart, the saved summary and the copied result now write "16 Nov 2021", like the certificate, instead of "2021-11-16". Files, the exported table and the API keep the sortable form.
+- The saved summary now says what its verdict means, and "holdout" and "Deflated Sharpe" gave way to plain words when a setting changes.
+
+### A certificate anyone can read, and a chart that prints
+
+- The certificate page now says what its verdict means, uses the report's words and ordinary dates, and leaves out figures that were not measured. It was written for the person who ran the check, but read by the person they sent it to.
+- In a printed or saved PDF report, the growth chart was a solid black shape. It now prints as a line over a light area.
+
+### A wrong answer is explained, and the report stays
+
+- A mistyped "Stopped tuning on" date replaced the whole report with "Data problem" and help about file formats. The record is now checked without that date, and the page says why the date was not used. It says so too for numbers pasted without dates.
+- An impossible number, such as −5 versions tried, was ignored without a word. Each field now says what it needs, right underneath.
+
+### Many strategies at once: every verdict, on every screen
+
+- On a phone the ranking left out the verdict, so "pass" could mean Verified or only Promising. It now stands beside the rules.
+- A file that could not be checked was ranked as a failed strategy with a score of 0. It now has no score, is counted on its own ("1 file could not be checked"), and says to open it for the reason. The exported file matches.
+
+### Following a strategy: say why, and room for a finger
+
+- Adding results from before a record began showed "Added 0 new periods" for a moment and nothing else. The card now says when the record began and why only later results count.
+- Its buttons look like the rest of the page. On phones, the fields and buttons in the forms are at least 44px tall.
+
+### Figures that agree with each other
+
+- The challenge table's "as given" row now matches the challenge result above it; one record showed 4% and 3% for the same thing. The shares add up to 100%.
+- "Only 0.1 years of results" is now "Only 1 month". "Years needed: 0.0" and "∞" are said in words, a small year reads "-0.3%" instead of "-0%", and a record that is the same as its benchmark is told so.
+
+### Advice a person can act on
+
+- "What to do next" could say to wait "about 249 more months", and in one test 33,016. When waiting would take more than two years, it now says to test the strategy on other markets first, with the wait in years, or simply "more than 30 years". The Python client says the same.
+- A file without dates is no longer asked for the date tuning stopped, which could not be used, and a date in the advice stays on one line.
+
+### Files without dates are read too
+
+- A file with one column of results and no dates, or with row numbers beside it as pandas and Excel save them, was refused. It is checked now, as CSV, Excel or JSON, one file or many.
+- The report asks what each number covers, a trading day, a week or a month, and changes at once with the answer.
+
+### Paste numbers, just the numbers
+
+- "Paste numbers" needed a date beside every number. A plain list works now: one column from a spreadsheet, a list from Python, JSON or a Markdown table, as returns, percents, a balance or profits in money.
+- Without dates, the page asks whether each number covers a trading day, a week or a month. The report shows stand-in dates and says so beside the name, wherever the result is copied or saved.
+
+### Nightly polish: steadier and easier to read
+
+- **Fixed:** the page moved down a little while it loaded. The header and the picture's buttons now have their room from the start, so nothing moves.
+- **Fixed:** "Assumed end of tuning" was printed over the chart's own line. It moves to the top when the line runs low.
+- Labels in the report and its charts are at least 12px (they were 11px).
+- No word is left alone on a last line, and the report's id is no longer cut in two.
+
+### When the score and the verdict disagree
+
+- A strategy could be called "Underperforming" next to a score of 80, with no word on which to believe. The answer now says it: "That outweighs the score." An "Unproven" record with a high score says so too. No score or verdict changed.
+
+### See your record race luck
+
+- The chart on the answer now shows strategies with no edge, as faint lines leaving from the day tuning stopped. They move as much as yours did: 40 of them, or one for each version you tried, up to 200.
+- One sentence counts how many ended higher. They are simulated, and labelled so. The score and the verdict are unchanged.
+
+### Running totals are not mistaken for returns
+
+- **Fixed:** returns written as growth (1.004 for a gain of 0.4%) were read as a balance and got the wrong verdict. They are read as returns now.
+- **Running totals** ("cumulative_return", "total return", "cumulative_pnl") were called a data problem and blamed on tomorrow's prices. Each day's result is now worked out from them. Returns in basis points are read too.
+- **Fixed:** a file with only a drawdown or a position was judged as if it held returns. The page now asks for the returns, the balance or the trades.
+- The report says how the figures were read. Ordinary returns are left exactly as they are.
+
+### "Likely overfit" says what was found
+
+- **Fixed:** someone who had tried one version could be told "This looks like a lucky pick from many tries". That sentence now appears only when many tries were counted. Otherwise the report says what happened: it did well at first, then the edge mostly faded.
+- **Honest about its limits:** when that fall is the only evidence, the report adds that a real edge can do this too, up to about 1 in 6 times in our simulations. The rule for the verdict is unchanged. The Python client says the same.
+
+### Files are read the way your tools write them
+
+- **Python files with row numbers** (what `df.to_csv()` writes) used to stop at `"0" is not a date`. They are read now. So are two-digit years (1/4/21), short Excel dates (4-Jan-21), weekday names, times as seconds since 1970, lines above the table, totals below it, and dates that are not in the first column.
+- **Closed trades** are found under more names: "Closed Date" with "Gain/Loss ($)", "Closing time (UTC+0)" with "Net USD", `close_date` with `profit_abs`, and "Daily P&L".
+- **Fixed:** in a file of prices (Date, Open, High, Low, Close, Adj Close) the opening price was judged and the others counted as versions tried. It is now judged as buying and holding, on the adjusted close, and the report says so.
+- What a file leaves open is still asked, not guessed, and every change is listed under "How your data was read".
+
+### From the game to your own file
+
+- **"Now, what about yours?"** stands right under an example's answer, with the buttons to check a file or paste numbers. Before, the way on was at the very end of the report.
+- **Fixed:** after you checked your own file, the words about your guess ("Fooled. A was only lucky.") still stood above your own answer, and the example was still marked as chosen.
+- **Fixed:** a printed page could catch the example cards halfway between their screen and paper colours.
 
 ### Can you spot the real one?
 

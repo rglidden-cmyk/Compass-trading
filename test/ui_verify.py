@@ -1,10 +1,11 @@
 """Compass Verify page: hero cloud, single checks on the three samples, register + track, batch screen of 30,
 sorting and detail, mobile layout, CSP intact (no bypass), and no upload of the user's data."""
-import base64, datetime, json, math, os, sys, time, urllib.parse
+import base64, datetime, json, math, os, re, sys, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def wait(page, expr, timeout=20000):
     """Poll with page.evaluate: wait_for_function needs eval, which the strict CSP (correctly) blocks."""
@@ -42,6 +43,22 @@ with sync_playwright() as p:
     txt = page.inner_text("#result1")
     for s in ("Why", "What to do next", "Key numbers", "How the score is made", "Without its best days", "Trading costs", "simulated"):
         assert s.lower() in txt.lower(), f"missing {s}"
+    # The tables say what a figure is in plain words; the expert's name for it is small, after the words, never the label itself.
+    plain = page.evaluate("[...document.querySelectorAll('#result1 td:first-child, #result1 h3')].map((e) => { const c = e.cloneNode(true); c.querySelectorAll('.term').forEach((t) => t.remove()); return c.textContent.trim(); })")
+    assert len(plain) > 20 and not [t for t in plain if not t or any(w in t for w in ("holdout", "Out-of-sample", "Deflated", "PBO", "SPA", "Reality Check", "Data-flag"))], plain
+    assert any(t.startswith("Return a year after tuning stopped") for t in plain), f"says which stretch the return covers: {plain}"
+    assert "1 bps is 0.01% of each trade" in page.text_content("#result1")
+    market = page.evaluate("[...document.querySelectorAll('#result1 .conditions tr')].map((r) => [...r.cells].map((c) => c.textContent.trim()))")
+    assert market[0] == ["Average month", "Strategy", "Benchmark"] and len(market) == 6 and all(len(r) in (2, 3) and all(r) for r in market) and "capture" not in page.text_content("#result1 .conditions").replace("captured", ""), market
+    # The chart is read from the keyboard as with a pointer, and says the same to a screen reader.
+    # Until a day is picked, the line under it gives the whole record: where the last day ends, and the deepest fall.
+    whole = page.inner_text("#result1 .g-read"); assert whole.startswith("Whole record") and "Deepest fall" in whole and "-" in whole.split("Deepest fall")[1], whole
+    chart = page.locator("#result1 .growth svg"); chart.focus(); page.keyboard.press("End"); last = page.inner_text("#result1 .g-read"); page.keyboard.press("Home"); first = page.inner_text("#result1 .g-read")
+    assert "Strategy 0.0%" in first and "+0.0%" not in first and "Strategy" in last and first != last, (first, last)
+    ends = lambda t: re.findall(r"(?:Strategy|Benchmark)\s+(\S+%)", t); assert len(ends(whole)) == 2 and ends(whole) == ends(last), (whole, last)
+    page.keyboard.press("ArrowRight"); said = chart.get_attribute("aria-valuetext"); shown = page.inner_text("#result1 .g-read")
+    assert shown != first and said.split(":")[0] in shown and "strategy" in said and "below peak" in said and int(chart.get_attribute("aria-valuenow")) > 0, (said, shown)
+    page.keyboard.press("Tab"); assert page.inner_text("#result1 .g-read") == whole, "the reading clears when the chart is left"
     page.screenshot(path=f"{OUT}/verify_report.png", full_page=False)
     # What to do next follows the verdict, and a step about a form field leads to that field.
     page.click(".samples [data-sample=overfit]")
@@ -83,9 +100,9 @@ with sync_playwright() as p:
     mine = page.inner_text("#result1")
     assert "1 version tried" in mine, "the sample's versions tried should not carry over to a real file"
     low = mine.lower()
-    assert "how much trading cost it could take" in low and "trading costs · turnover" not in low, "unknown turnover should show the break-even cost, not a flat table"
+    assert "how much trading cost it could take" in low and "with the whole account traded" not in low, "unknown turnover should show the break-even cost, not a flat table"
     page.fill("#mTrials", "30"); page.fill("#mTurnover", "12"); page.press("#mTurnover", "Tab")
-    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('30 versions tried') && /turnover 12/i.test(document.querySelector('#result1').textContent)", 20000)
+    wait(page, "document.querySelector('#result1 .verdict')?.textContent.includes('30 versions tried') && /account traded 12 times a year/.test(document.querySelector('#result1').textContent)", 20000)
     assert "mine ·" in page.inner_text("#result1 .verdict"), "the file keeps its name when a setting changes"
     # The report says what the change did, before and after, and tells a screen reader in one line.
     page.fill("#mTrials", "60"); page.press("#mTrials", "Tab")
@@ -99,13 +116,51 @@ with sync_playwright() as p:
     wait(page, "document.querySelector('#result1 [data-verdict]') && document.querySelector('#result1').innerText.includes('Best of 40')", 30000)
     v2 = page.inner_text("#result1 [data-verdict]").strip()
     assert v2 in ("Likely overfit", "Unproven", "Underperforming"), v2
-    assert "needs variant columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
+    assert "not checked" not in page.inner_text("#result1") and "other versions as columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
 
+    # A risk-free rate and an excess return beside the returns change nothing in the answer.
+    def judged(cols):
+        t = "date," + ",".join(c for c, _ in cols) + "\n" + "\n".join(f"{datetime.date(2019, 1, 7) + datetime.timedelta(days=i // 5 * 7 + i % 5)}," + ",".join(f"{f(0.0006 + 0.008 * ((i * 7919 % 101) / 50 - 1)):.6f}" for _, f in cols) for i in range(900))
+        z = b.new_page(viewport={"width": 390, "height": 844}); z.goto(page.url.split("#")[0], wait_until="networkidle"); wait(z, "window.__verifyReady === true")
+        z.set_input_files("#file1", files=[{"name": "same.csv", "mimeType": "text/csv", "buffer": t.encode()}]); wait(z, "!!document.querySelector('#result1 .gauge')", 20000)
+        got = z.evaluate("[document.querySelector('#result1 [data-verdict]').textContent, document.querySelector('#result1 .gauge').getAttribute('aria-label')]"); note = z.text_content("#result1 .rep-read") if z.locator("#result1 .rep-read").count() else ""; z.close(); return got, note
+    alone, beside = judged([("return", lambda x: x)]), judged([("Risk Free", lambda x: .0001), ("return", lambda x: x), ("Excess Return", lambda x: x - .0001)])
+    assert alone[0] == beside[0] and "were not used, and do not count as versions you tried" in beside[1], (alone, beside)
+    # Nor does an indicator in front of them, which was once judged as the strategy.
+    led = judged([("sma_50", lambda x: 100 + 1000 * x), ("buy_flag", lambda x: 1 if x > 0 else -1), ("return", lambda x: x)])
+    assert led[0] == alone[0] and "“return” was judged" in led[1] and "sma_50" in led[1], (alone, led)
+    # The same strategy at twice the size is one try, and the report says so.
+    twice = judged([("return", lambda x: x), ("return_2x", lambda x: 2 * x)])
+    assert twice[0] == alone[0] and "“return_2x” was not used" in twice[1], (alone, twice)
+    # Prices with a signal hold no result: the page says so and gives no verdict on the price.
+    z = b.new_page(viewport={"width": 390, "height": 844}); z.goto(page.url.split("#")[0], wait_until="networkidle"); wait(z, "window.__verifyReady === true")
+    z.set_input_files("#file1", files=[{"name": "bars.csv", "mimeType": "text/csv", "buffer": ("date,close,signal\n" + "\n".join(f"{datetime.date(2019, 1, 7) + datetime.timedelta(days=i // 5 * 7 + i % 5)},{100 + i % 17},{i % 2}" for i in range(300))).encode()}])
+    wait(z, "/Data problem/.test(document.querySelector('#result1').textContent)"); assert "not what the strategy made" in z.inner_text("#result1") and z.locator("#result1 .gauge").count() == 0; z.close()
+    # One return a year is named as such: its years are not taken for row numbers, nor its results for days.
+    y = b.new_page(viewport={"width": 390, "height": 844}); y.goto(page.url.split("#")[0], wait_until="networkidle"); wait(y, "window.__verifyReady === true")
+    y.set_input_files("#file1", files=[{"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year,Return\n" + "\n".join(f"{1990 + i},{(i * 37 % 23) - 9}.5%" for i in range(34))).encode()}])
+    wait(y, "/Data problem/.test(document.querySelector('#result1').textContent)"); said = y.inner_text("#result1")
+    assert "one result for each year" in said and "by month or by day" in said and "2001" not in said and "daily returns" not in said, said[:400]
+    y.close()
     # Look-ahead sample → data problem with a flag.
     page.click(".samples [data-sample=peek]")
     wait(page, "document.querySelector('#result1').innerText.includes('Peeks at the future')", 20000)
     assert page.inner_text("#result1 [data-verdict]").strip() == "Data problem"
     assert page.query_selector("#result1 .flag"), "no flag shown"
+    # Nothing that reads like good news is worked out from returns that can't be trusted: on the page, in the saved
+    # summary or on the certificate.
+    all_said = page.evaluate("document.querySelector('#result1').textContent"); assert "are left out" in all_said
+    for x in ("Prop-firm challenge", "Best balance", "Luck check, after", "Trading costs", "Without its best", "erase the whole", "needs 95%", "+0.0%"): assert x not in all_said, f"a data problem still shows: {x}"
+    vp = page.viewport_size; page.set_viewport_size({"width": 390, "height": 844})
+    for f in page.query_selector_all("#result1 [data-rfold]"):
+        if f.get_attribute("aria-expanded") != "true": f.click()
+    gaps = page.evaluate("[...document.querySelectorAll('#result1 .y-plot b')].map((b) => { const q = document.createRange(); q.selectNodeContents(b); return q.getBoundingClientRect(); }).map((r, i, a) => (i ? r.left - a[i - 1].right : 9))")
+    assert len(gaps) > 8 and min(gaps) > 0, f"the year figures run into each other on a phone: {gaps}"
+    page.set_viewport_size(vp)
+    assert page.evaluate("""async () => { const [{ markdown }, { verify }, { concentrationHtml }] = await Promise.all([import('/ui/summary.js'), import('/verify.js'), import('/ui/robust.js')]);
+      const n = 600, dates = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10)), rep = verify({ returns: Array.from({ length: n }, (_, i) => 0.004 + (i % 5) * 0.001), dates });
+      const md = markdown(rep), t = concentrationHtml({ toErase: null, rows: [{ drop: 0, totalReturn: 12.875, sharpe: 1.49 }] });
+      return rep.verdict.key === 'data' && !/Luck check|erase the return|whole gain is gone|replays/.test(md) && /Worst fall/.test(md) && t.includes('+1,287.5%') || md; }""") is True
 
     # Register the honest one and see it in Track forward with an intact chain.
     page.click(".samples [data-sample=honest]")
@@ -200,6 +255,8 @@ with sync_playwright() as p:
     first = page.inner_text("#result2 tbody tr:first-child")
     assert "verified" in first.lower() or "promising" in first.lower(), first
     assert "data problem" in page.inner_text("#result2").lower(), "the two broken applicants should be flagged"
+    cells = page.evaluate("[...document.querySelectorAll('#result2 tbody tr[data-id]')].map((r) => [r.cells[1].textContent.trim(), r.cells[2].textContent.trim()])")
+    assert all((s == "—") == (v in ("Data problem", "Not checked")) for v, s in cells) and ["Data problem", "—"] in cells, f"broken data gets no score: {cells}"
     # Columns follow the ranking (verdict and score next to the name); trade-log columns hide when no file was a trade log.
     heads = page.evaluate("[...document.querySelectorAll('#result2 thead th')].filter((t) => t.offsetParent).map((t) => t.innerText.trim().toLowerCase())")
     assert heads[:3] == ["strategy", "verdict", "score"], heads
@@ -245,32 +302,64 @@ with sync_playwright() as p:
     wide = cp.evaluate("""(() => { const R = document.querySelector('#result1').getBoundingClientRect().right;
       return [...document.querySelectorAll('#result1 table')].filter((t) => t.getBoundingClientRect().right > R + 1).map((t) => (t.className || t.parentElement.className || 'table') + ' ends at ' + Math.round(t.getBoundingClientRect().right) + ' > ' + Math.round(R)); })()""")
     assert not wide, f"report tables run off a phone screen: {wide}"
-    try:
-        with cx.expect_page(timeout=10000) as info:
-            cp.click("#result1 [data-act=badge]")
+    # The link stays on the page: a tab opened after the server's answer can be blocked, and the page used to say it had opened.
+    cp.click("#result1 [data-act=badge]"); wait(cp, "/ready|not switched on/.test(document.getElementById('certBox')?.textContent || '')", 20000)
+    assert cp.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    cert = None
+    if cp.query_selector("#certBox a"):
+        with cx.expect_page(timeout=10000) as info: cp.click("#certBox a")
         cert = info.value
-    except Exception:
-        cert = None
-        assert "VERIFY_SIGNING_SECRET" in cp.inner_text("#vtoast"), "no certificate opened and no reason given"
     if cert:
         cert.wait_for_selector(".cert", timeout=10000)
         assert "Signature valid" in cert.inner_text(".cert-sig")
         assert "Steady edge" in cert.title() and cert.title().endswith("· Certificate · Compass"), cert.title()
         assert cert.query_selector(".cert .cert-seal") and cert.is_visible("#certPrint")
         assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1, "certificate overflows a phone"
+        # Whoever was sent the link reads what the verdict means, in the report's own words, with nothing left blank.
+        said = cert.inner_text(".cert"); assert len(cert.inner_text(".cert-says")) > 40 and "Worst fall" in said and "Luck check" in said, said
+        assert not re.search(r"Holdout|Out-of-sample|null|undefined|NaN|\d{4}-\d\d-\d\d|–", said), said
+        assert "Compass checked the returns it was given" in said and not cert.is_visible(".cert-paper"), said
+        cert.emulate_media(media="print"); assert cert.is_visible(".cert-paper") and cert.get_attribute(".cert-paper a", "href") == cert.url, "a printout says where its signature is checked"; cert.emulate_media(media="screen")
         tok = urllib.parse.unquote(cert.url.split("t=", 1)[1]); body, sig = tok.split(".", 1)
         data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))); data["score"] = 99
         forged = base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=") + "." + sig
         cert.goto(BASE + "/report.html?t=" + urllib.parse.quote(forged), wait_until="networkidle"); cert.wait_for_selector(".cert")
         assert "NOT verified" in cert.inner_text(".cert-sig") and not cert.query_selector(".cert-seal"), "an edited certificate must not carry the seal"
-    # A refused clipboard must not be reported as "copied" (the server is stubbed to return a token).
-    cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
-    c2 = cx2.new_page(); c2.route("**/api/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"token":"a.b"}') if r.request.method == "POST" else r.continue_())
+        # Anyone could have typed what a forged link holds, so none of it is repeated beside "NOT verified".
+        fake = cert.inner_text("#cert"); assert "Do not rely on this certificate" in fake and cert.title().startswith("Not verified"), fake
+        for x in ("Steady edge", "99", "Sharpe", "No problems found", "Compass checked", "issued 2", data["id"]): assert x not in fake, (x, fake)
+        assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
+        # A busy, broken, silent or unreachable server says nothing about the link, so the page must not blame whoever sent it.
+        # "Try again" checks again on the spot, and the keyboard keeps its place.
+        good = BASE + "/report.html?t=" + urllib.parse.quote(tok); pat = "**/api/verify?card=*"
+        for name, answer in (("busy", lambda r: r.fulfill(status=429, content_type="application/json", body='{"error":"Too many"}')), ("broken", lambda r: r.fulfill(status=500, body="oops")),
+                             ("not Compass", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Log in to the hotel wifi</p>")), ("unreachable", lambda r: r.abort())):
+            cert.route(pat, answer); cert.goto(good, wait_until="networkidle"); cert.wait_for_selector("#certRetry")
+            said = cert.inner_text("#cert"); assert "could not check this just now" in said and "says nothing about the certificate" in said, (name, said)
+            for x in ("cut short", "changed", "NOT verified", "Do not rely"): assert x not in said, (name, x, said)
+            cert.click("#certRetry"); wait(cert, "document.activeElement?.id === 'certRetry'"); cert.unroute(pat)
+        cert.click("#certRetry"); cert.wait_for_selector(".cert-seal"); assert "Signature valid" in cert.inner_text(".cert-sig") and cert.evaluate("document.activeElement.id") == "cert"
+        # At twice the text size the score stays on the certificate.
+        cert.evaluate("document.documentElement.style.fontSize = '32px'"); assert cert.evaluate("document.querySelector('.cert-score').getBoundingClientRect().right <= document.querySelector('.cert').getBoundingClientRect().right - 18"), "the score runs off the certificate"
+        # A link that really is cut short still says so.
+        cert.goto(BASE + "/report.html?t=" + tok[:20], wait_until="networkidle"); assert "cut short" in cert.inner_text("#cert"), cert.inner_text("#cert")
+    # A trade log checked at another starting balance: the certificate shows the same worst fall as the report. It used to be
+    # signed for a balance nobody had entered. A refused clipboard is not reported as "copied", and a failure has a reason.
+    cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); c2 = cx2.new_page()
     c2.add_init_script("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })")
-    c2.goto(BASE + "/screen.html", wait_until="networkidle"); wait(c2, "window.__verifyReady === true")
-    c2.click("text=Steady edge"); c2.wait_for_selector("#result1 [data-act=badge]", timeout=30000)
-    c2.click("#result1 [data-act=badge]"); wait(c2, "/Certificate opened/.test(document.getElementById('vtoast')?.textContent || '')")
-    assert "could not be copied" in c2.inner_text("#vtoast") and "Markdown (linking to it) copied" not in c2.inner_text("#vtoast"), c2.inner_text("#vtoast")
+    c2.goto(BASE + "/", wait_until="networkidle"); wait(c2, "window.__verifyReady === true")
+    c2.evaluate("document.querySelector('#moreRules').open = true"); c2.fill("#metaForm [name=accountSize]", "2000")
+    c2.set_input_files("#file1", os.path.join(ROOT, "examples", "trade-log-mt5-simulated.csv")); c2.wait_for_selector("#result1 [data-act=badge]", state="attached", timeout=30000)
+    fall = re.search(r"Worst (?:fall|drawdown)[^%]*?([\d.]+)%", c2.evaluate("document.querySelector('#result1').textContent")).group(1)
+    c2.click("#result1 [data-rfold=save]"); c2.route("**/api/verify", lambda r: r.abort()); c2.click("#result1 [data-act=badge]"); wait(c2, "/could not be reached/.test(document.getElementById('certBox').textContent)"); c2.unroute("**/api/verify")
+    c2.fill("#metaForm [name=turnoverPerYear]", ""); c2.evaluate("document.querySelector('#metaForm [name=accountSize]').dispatchEvent(new Event('change', { bubbles: true }))"); c2.wait_for_timeout(1500)
+    assert "could not be reached" in (c2.text_content("#certBox") or ""), "the answer went when the same report was drawn again"
+    c2.click("#result1 [data-act=badge]"); wait(c2, "/ready|not switched on/.test(document.getElementById('certBox').textContent)", 20000)
+    if c2.query_selector("#certBox a"):
+        c2.click("#certBox [data-act=certlink]"); wait(c2, "/Copying was blocked/.test(document.getElementById('vtoast').textContent)")
+        c2.locator("#certBox").scroll_into_view_if_needed(); c2.screenshot(path=os.path.join(OUT, "certificate-ready.png"))
+        with cx2.expect_page() as info: c2.click("#certBox a")
+        k = info.value; k.wait_for_selector(".cert-grid"); assert f"{float(fall):.1f}%" in k.inner_text(".cert-grid") and float(fall) > 60, (fall, k.inner_text(".cert-grid"))
     cx2.close()
     cx.close()
 
@@ -302,8 +391,9 @@ with sync_playwright() as p:
     rep = q.inner_text("#result1")
     assert "Pasted returns" in rep and "How your data was read" in rep and "decimal commas" in rep, rep[:600]
     q.fill("#mTrials", "9"); q.press("#mTrials", "Tab"); wait(q, "document.querySelector('#result1 .verdict').textContent.includes('9 versions tried') && !!document.querySelector('#result1 .rep-read')", 20000)
-    q.fill("#pasteText", "0.1\n0.2\n0.3"); wait(q, "/Only one column/.test(document.getElementById('pasteRead').textContent)")
-    assert q.is_disabled("#pasteGo"), "numbers without dates can't be checked"
+    q.fill("#pasteText", "0.1\n0.2\n0.3"); wait(q, "/No dates were given/.test(document.getElementById('pasteRead').textContent)")
+    assert not q.is_disabled("#pasteGo"), "numbers without dates can be checked, on stand-in dates"
+    q.fill("#pasteText", "it made 40% last year"); wait(q, "document.getElementById('pasteGo').disabled")
     q.click("#pasteClear"); q.click("#paste1"); assert not q.is_visible("#pasteBox")
     paste = "(t, on) => document.querySelector(on).dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: (() => { const d = new DataTransfer(); d.setData('text/plain', t); return d; })() }))"
     q.evaluate(f"([t, on]) => ({paste})(t, on)", ["a\nb", "#mTrials"]); assert not q.is_visible("#pasteBox"), "pasting into a field stays in the field"
@@ -318,7 +408,7 @@ with sync_playwright() as p:
     assert order == sorted(order), f"verdict, why and next, chart, tries: {order}"
     tables = "[...document.querySelectorAll('#result1 :is(.cols:not(.why), .pairs, .challenge)')].map((e) => !!e.offsetParent)"
     assert f.evaluate(tables) == [False] * 3 and f.locator("#result1 .rfold").count() == 3, f.evaluate(tables)
-    assert "Tap or slide" in f.inner_text("#result1 .g-read")
+    assert "Tap or slide" in f.inner_text("#result1 .g-hint")
     f.emulate_media(media="print"); assert f.evaluate(tables) == [True] * 3 and not f.is_visible("#result1 .rfold"), "print keeps everything"; f.emulate_media(media="screen")
     f.click("#result1 [data-rfold=numbers]")
     assert f.evaluate(tables) == [True, False, False] and f.get_attribute("#result1 [data-rfold=numbers]", "aria-expanded") == "true"

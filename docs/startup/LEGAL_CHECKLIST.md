@@ -32,7 +32,7 @@ you and your first customers are in.]
 
 ## Wording already in the product (for the lawyer to review)
 
-- On every report and badge: "Compass verified the returns provided. It did not see the code and cannot confirm the
+- On every report and badge: "Compass checked the returns it was given. It did not see the code and cannot confirm the
   returns came from real trading unless forward-tracked. Past results do not predict future results. Research and
   paper trading only; not investment advice."
 - On the Verify page footer: "'Verified' means the statistics passed, not that the strategy will make money."

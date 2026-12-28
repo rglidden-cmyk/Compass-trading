@@ -134,6 +134,13 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         g = np.random.default_rng(600 + k); n = [300, 500, 1300][k % 3]; d = pd.bdate_range("2015-01-01", periods=n)
         r = 0.01 * g.standard_normal(n) + np.where(np.arange(n) < 0.7 * n, 0.0016, -0.0003)
         cases.append((pd.Series(r, index=d), pd.Series(0.01 * g.standard_normal(n), index=d), 1))
+    for k in range(10): # the benchmark itself, more or less of it, and more of it with a little or a lot added
+        g = np.random.default_rng(500 + k); d = pd.bdate_range("2012-01-02", periods=1800); b = 0.0006 + 0.009 * g.standard_normal(1800)
+        cases.append((pd.Series([1, 2, 0.5, 3, 1.5][k % 5] * b + (0 if k < 5 else [0, 0.0001, 0.0006][k % 3] + 0.004 * g.standard_normal(1800)), index=d), pd.Series(b, index=d), 1))
+    for k in range(12): # close followers, copies rounded as a file rounds them, and losses after many tries
+        g = np.random.default_rng(600 + k); d = pd.bdate_range("2012-01-02", periods=1500); b = 0.0006 + 0.009 * g.standard_normal(1500); m = [1, 2, 0.7][k % 3]
+        r = m * b + 0.0005 * g.standard_normal(1500) if k < 3 else np.round(m * b, 4 + 2 * (k % 2)) if k < 7 else [-0.0006, 0.0014][k % 2] * (np.arange(1500) < 1050) - 0.0004 + 0.008 * g.standard_normal(1500)
+        cases.append((pd.Series(r, index=d), pd.Series(np.round(b, 6), index=d), 1 if k < 7 else 60))
     cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
@@ -181,7 +188,7 @@ def test_a_repeated_hour_is_named(tmp_path):
 def test_returns_that_never_change_are_refused():
     d = pd.bdate_range("2018-01-01", periods=700)
     for c in (0.0, 0.0004, 0.0833, -0.01):
-        assert verify(pd.Series(c, index=d))["reasons"] == ["Returns never change; nothing to test."]
+        assert verify(pd.Series(c, index=d))["reasons"] == ["Every return is the same, so there is nothing to test."]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -223,7 +230,30 @@ def test_under_a_year_the_reason_and_the_step_agree():
     d = pd.bdate_range("2014-01-02", periods=1000); r = pd.Series(np.random.default_rng(5).normal(0.0008, 0.01, 1000), index=d)
     for rows, have in ((5, "Less than a month"), (21, "Only 1 month"), (240, "Only 11 months")):
         rep = verify(r, trials=3, holdout_start=str(d[1000 - rows].date()))
-        assert rep["reasons"][0] == f"{have} of results after tuning stopped. It needs at least 12.", rep["reasons"]
+        assert rep["reasons"][0] == f"{have} of results after tuning stopped. It needs at least 12 months.", rep["reasons"]
         left = 12 - int("".join(c for c in have if c.isdigit()) or 0)
         text = [s["text"] for s in rep["steps"] if s["id"] in ("months", "wait")]
         assert text == [f"Leave the rules as they are for about {left} more month{'' if left == 1 else 's'}. A verdict needs a full year of results after tuning stopped."], text
+
+
+def test_a_fade_alone_needs_a_year_of_unseen_results():
+    from compass_verify.core import why_text
+    say = lambda key, years: why_text(key, [], False, True, 1, 0.7, None, True, 2.0, 0.1, 50, years, 0.01, {"lo": -0.1, "hi": 0.2}, None)[-1]
+    assert "fell from 2.00 before tuning stopped to 0.10 after" in say("unproven", 0.4) and "too short to tell" in say("unproven", 0.4)
+    assert "simulations, up to about 1 in 6 fell" in say("overfit", 1.5)
+
+
+def test_a_few_bad_days_are_not_called_overfitting():
+    rng = np.random.default_rng(3); x = rng.normal(0, 1, 760); x = (x - x[:754].mean()) / x[:754].std()
+    r = 0.0012 + 0.01 * x; r[754:] = -0.004 + 0.001 * np.arange(6)
+    s = pd.Series(r, index=pd.bdate_range("2021-01-04", periods=760))
+    few = verify(s, holdout_start=str(s.index[754].date()))
+    assert few["verdict"]["key"] == "unproven" and "too short to tell" in few["reasons"][1]
+    r[300:] = -0.0002 + 0.01 * (x[300:] - x[300:].mean())
+    assert verify(pd.Series(r, index=s.index), holdout_start=str(s.index[300].date()))["verdict"]["key"] == "overfit"
+
+
+def test_a_record_that_lost_money_says_so_first():
+    s = pd.Series(np.random.default_rng(5).normal(0, 0.01, 260), index=pd.bdate_range("2022-01-03", periods=260)); s -= s.mean() + 0.0004
+    mine = verify(s); assert mine["verdict"]["key"] == "unproven"
+    assert mine["reasons"][0].startswith("It lost ") and [x["id"] for x in mine["steps"]][0] == "when" and "track" not in [x["id"] for x in mine["steps"]]
