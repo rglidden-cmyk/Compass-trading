@@ -4,6 +4,9 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **The API reads "1.5%" as 1.5%.** A file with percent signs in its cells was read a hundred times too large and called a
+  data problem. It now gives the same verdict as the page and the Python client.
+
 - **Several stocks in one column are refused.** Rows for three stocks, each at its own hour of the day, were compounded
   into one daily return. They are now refused with a reason. Hours of one strategy are still combined.
 

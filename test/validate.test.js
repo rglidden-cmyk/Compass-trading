@@ -725,3 +725,20 @@ test('basis points and log returns are read by name, alone, beside the same retu
   });
   for (const n of ['backlog return', 'logistic returns', 'bpsx', 'catalog_ret']) assert.equal(parseReturnsCsv(csv(d, { [n]: r })).strategy.unit, undefined, n);
 });
+
+test('percent signs in the cells count once, whatever the heading, and give the same report as decimals', async () => {
+  const { verify } = await import('../verify.js'), { tidy } = await import('../ui/tidy.js');
+  const d = weekdays(400), r = series(400, 5, 0.0006, 0.01).map((x) => +x.toFixed(6)), b = series(400, 9, 0.0002, 0.009).map((x) => +x.toFixed(6)), pct = (x) => `${(x * 100).toFixed(4)}%`;
+  const file = (head, row) => [`date,${head}`, ...d.map((x, i) => `${x},${row(i)}`)].join('\n'), near = (got, want, why) => got.forEach((x, i) => assert.ok(Math.abs(x - want[i]) < 1e-9, `${why} ${i}`));
+  const plain = verify({ csv: file('return,SPY', (i) => `${r[i]},${b[i]}`) });
+  for (const head of ['return,SPY', 'return %,SPY', 'my rule,benchmark']) {
+    const text = file(head, (i) => `${pct(r[i])},${pct(b[i])}`);
+    for (const t of [text, tidy(text).csv]) { const p = parseReturnsCsv(t); near(p.strategy.r, r, head); near(p.benchmark.r, b, `${head}, benchmark`); }
+    const rep = verify({ csv: text }); assert.equal(rep.verdict.key, plain.verdict.key); assert.equal(rep.score.score, plain.score.score);
+  }
+  // Each column has its own unit: signs on one say nothing about the other.
+  const mixed = parseReturnsCsv(file('return,SPY', (i) => `${pct(r[i])},${b[i]}`)); near(mixed.strategy.r, r, 'mixed'); near(mixed.benchmark.r, b, 'mixed, benchmark');
+  // A running total in percents.
+  let e = 1; const sum = parseReturnsCsv(file('cumulative_return', (i) => pct((e *= 1 + r[i]) - 1))); assert.ok(Math.abs(sum.strategy.r.at(-1) - r.at(-1)) < 1e-5);
+  assert.match(evidenceReport(parseReturnsCsv(file('return', (i) => pct(r[i])))).warnings.join(' '), /"return" was read as percents/);
+});

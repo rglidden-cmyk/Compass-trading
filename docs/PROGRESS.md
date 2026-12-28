@@ -4,11 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (percent signs in the API)
+
+- `parseReturnsCsv()` in `validate.js` divides a column by 100 when most of its cells end in "%", the rule the page and the Python client already had. The page rewrites such files first, so nothing is divided twice.
+
 ## 2026-12-28 (pull requests 125 and 126 combined)
 
 - Both had rewritten the file reader, so where they overlapped one rule was kept. `figuresOf()` in `validate.js` turns running totals, growth, basis points and logs into returns; `ui/tidy.js` only settles dates, numbers and headings, so nothing is converted twice.
   Python's `read()` does the same steps in the same order. After a change, compare the page, the API and Python on one file of each kind.
-- Still different: the API reads "1.5%" in a cell as 150% and refuses Excel's day numbers. The page and Python handle both.
+- Still different: the API refuses Excel's day numbers. The page and Python read them.
 
 ## 2026-12-28 (numbers in the Python client)
 
