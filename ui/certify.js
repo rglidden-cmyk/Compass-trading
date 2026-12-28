@@ -25,6 +25,21 @@ export function matches(report, answer) {
     && near(a.score, b.score, 1) && near(a.maxDD, b.maxDD, 0.0011) && ['sharpe', 'haircutSharpe', 'oosSharpe', 'pbo'].every((k) => near(a[k], b[k], 0.011));
 }
 
+/**
+ * Can this site sign at all? It is asked with a short made-up series, never a visitor's returns: without a signing key
+ * pressing the button used to send the returns and then say no. True, false, or null when there was no clear answer.
+ */
+export async function canSign(post = fetch) {
+  const dates = Array.from({ length: 90 }, (_, i) => new Date(Date.UTC(2020, 0, 6 + i)).toISOString().slice(0, 10)).filter((d) => new Date(d).getUTCDay() % 6);
+  const made = { name: 'SIMULATED', dates, returns: dates.map((_, i) => (i % 2 ? 0.002 : -0.0015)) };
+  try {
+    const r = await post('/api/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(made), signal: AbortSignal.timeout?.(8000) });
+    if (r.status === 401) return false; // only for people with a key of their own
+    const answer = await r.json();
+    return r.ok && answer?.verdict ? !!answer.token : null;
+  } catch { return null; }
+}
+
 /** Resolves to { token } or { why }: a sentence for the visitor. */
 export async function certify(input, meta, report, series, post = fetch) {
   let why = 'The server read this file differently from your browser, so no certificate was made. The report here still stands.';

@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **Your returns are never sent for nothing.** Pressing "Get a signed certificate" on a site without a signing key used
+  to send the returns to the server and then say certificates were not switched on. The page now asks first, with a
+  short made-up series, and sends the returns only if the site can sign.
+
 - **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
   "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer
   that fills an empty space beside the next steps. Dates under the verdict no longer break in the middle.

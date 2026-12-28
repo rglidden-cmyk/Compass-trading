@@ -20,6 +20,16 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (16:25 hourly run): returns are never sent for nothing
+
+- **Found:** right after PR 126 went live, by asking the live site for a certificate. Every local test runs with a signing key; the live site has none.
+- **Why was it missed?** The tests accepted "not switched on" as a fine answer. It is not: the returns had been sent for nothing.
+- **Now:** pressing the button first asks with a made-up series (named SIMULATED). The returns follow only on a yes.
+- **Tried and dropped:** asking when "Save or share" opens, to hide the button. It sent a request nobody had asked for, against the page's own promise; an existing test caught it.
+- **Correction:** earlier notes said the live site could sign a certificate that contradicted its report. It could not sign any.
+- **Needs the owner:** whether to add `VERIFY_SIGNING_SECRET` in Vercel. The button then works by itself.
+- **Comparable products:** from general knowledge, not looked up this hour: an action that is unavailable is hidden or explained before it is pressed.
+
 ## 2026-12-28 (15:25 hourly run): the reasons sooner
 
 - **How:** looked at the closed report for a trade log and a QuantConnect result (SIMULATED), phone and desktop, as it first appears.
