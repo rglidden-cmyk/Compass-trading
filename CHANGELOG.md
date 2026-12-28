@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### More dates can be read
+
+- **Fixed:** files with dates like 01/02/14 or 02-Jan-14, with Unix times (as TradingView's chart export writes them), or with the row numbers that pandas adds in front were
+  refused. They are read now, and the page says how. Two-digit years are read only when the column shows which part is the year.
+
 ### Adding to a tracked strategy never loses the first day
 
 - **Fixed:** a running profit in money that started after the last recorded day put a wrong profit, often 0%, on its first day, for good. It now asks for the last recorded

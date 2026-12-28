@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (more dates)
+
+- `dateReader()`, `unixTime()` and `unnumbered()` in `ui/tidy.js`. Still refused: Excel's day numbers, and pandas row numbers in the Python client.
+
 ## 2026-12-28 (first day of what is added)
 
 - `tradesToReturnsCsv()` returns `runningFrom`; `liveTrades()` and `readLive()` in `ui/verify-page.js` compare the first day with the last recorded one.

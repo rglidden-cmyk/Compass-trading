@@ -214,3 +214,18 @@ test('trade logs with decimal commas: "1.095,90 $" is money, and such a file put
   assert.deepEqual(t.csv.split('\n').slice(1), ['1,2024-01-02 09:45:00,1095.90,4.10', '2,2024-01-03 09:45:00,-104.10,4.10']);
   assert.match(t.notes.join(' '), /“Profit” and “Commission” use decimal commas/);
 });
+
+test('two-digit years, Unix times and pandas row numbers are read, and a date that could mean two days is not', () => {
+  const D = Array.from({ length: 70 }, (_, i) => new Date(Date.UTC(2023, 11, 1) + i * 864e5).toISOString().slice(0, 10)), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const file = (f, head = 'date,return') => [head, ...D.map((d, i) => `${f(d, i)},${(i % 7) / 1000}`)].join('\n'), want = tidy(file((d) => d)).csv, us = (d) => `${d.slice(5, 7)}/${d.slice(8)}/${d.slice(2, 4)}`;
+  const same = { us, eu: (d) => `${d.slice(8)}.${d.slice(5, 7)}.${d.slice(2, 4)}`, named: (d) => `${d.slice(8)}-${M[+d.slice(5, 7) - 1]}-${d.slice(2, 4)}`, unix: (d) => Date.parse(d) / 1000 + 52200, float: (d) => `${Date.parse(d) / 1000}.0`, ms: (d) => Date.parse(d), ns: (d) => `${Date.parse(d)}000000` };
+  for (const [k, f] of Object.entries(same)) { const t = tidy(file(f)); assert.equal(t.csv, want, k); assert.ok(t.notes.length, `${k} says how the dates were read`); }
+  for (const head of [',date,return', 'index,date,return', 'Unnamed: 0,date,return']) assert.equal(tidy(file((d, i) => `${i},${d}`, head)).csv, want, head);
+  // The year first, or too few days to tell: left as written, for the checker to refuse.
+  assert.match(tidy(file((d) => d.slice(2))).csv, /\n23-12-01,/); assert.match(tidy('date,return\n01/02/24,0.1').csv, /\n01\/02\/24,/);
+  // Hours of one day keep their time. A numbered column with a name of its own stays.
+  assert.match(tidy('time,return\n1700000000,0.1\n1700003600,0.2').csv, /2023-11-14 22:13:20,0\.1\n2023-11-14 23:13:20/);
+  assert.match(tidy('id,date,return\n0,2024-01-02,0.1\n1,2024-01-03,0.2').csv, /^id,date,return/);
+  // A list of trades is read the same way.
+  assert.match(tidy(file((d) => `${us(d)} 15:00`, 'close time,profit')).csv, /\n2023-12-01 15:00,/);
+});
