@@ -8,9 +8,9 @@
 // "Verified" never means "will make money": it means the returns provided pass the statistical checks below.
 // Compass verifies the data it is given. It does not see the code, and it cannot confirm the returns came from real
 // trading unless the strategy is forward-tracked (see track.js).
-import { evidenceReport, parseReturnsCsv, periodicity } from './validate.js';
+import { evidenceReport, parseReturnsCsv, periodicity, splitCsv } from './validate.js';
 import { everyDay, tradeStats } from './trades.js';
-import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, normInv, normCdf } from './stats.js';
+import { pbo, haircutSharpe, challengeSim, challengeSizes, drawdownRange, triesRoom, passByLuck, normInv, normCdf } from './stats.js';
 
 export const ENGINE_VERSION = 'verify-1.0';
 
@@ -49,9 +49,13 @@ export function fnv1a(str) {
   return h.toString(16).padStart(8, '0');
 }
 
-/** Report id: engine version + a hash of every input that affects the result. */
-export function reportId(dates, r, meta) {
-  const body = JSON.stringify({ v: ENGINE_VERSION, d: dates, r: r.map((x) => Math.round(x * 1e10) / 1e10), m: meta });
+/**
+ * Report id: engine version + a hash of the dates, returns, claims and, when given, the benchmark and the other versions:
+ * each can change the verdict. A report without them keeps the id it always had.
+ */
+export function reportId(dates, r, meta, { benchmark, variants = [] } = {}) {
+  const round = (a) => a.map((x) => Math.round(x * 1e10) / 1e10);
+  const body = JSON.stringify({ v: ENGINE_VERSION, d: dates, r: round(r), m: meta, b: benchmark ? round(benchmark) : undefined, o: variants.length ? variants.map(round) : undefined });
   return `cv-${fnv1a(body)}${fnv1a(body.split('').reverse().join(''))}`;
 }
 
@@ -225,11 +229,24 @@ export function lossFloor(r) {
 }
 
 /**
+ * Days on which an account balance moved so far that money was probably paid in or taken out: more than 5%, and more than
+ * 10 times a strong day (the 95th percentile of its moves). No three-year stretch of ten US funds and stocks, crashes
+ * included, has such a day. Gives their places. Smaller payments can't be told from results.
+ */
+export function moneyMoves(r) {
+  const a = r.filter((x) => x !== 0).map(Math.abs).sort((x, y) => x - y);
+  if (a.length < 60) return [];
+  const limit = Math.max(0.05, 10 * a[Math.floor(0.95 * (a.length - 1))]);
+  return r.flatMap((x, i) => (Math.abs(x) > limit ? [i] : []));
+}
+
+/**
  * Data-quality and look-ahead flags that statistics alone would miss.
  * level 'critical' forces the "Data problem" verdict; 'warning' lowers the score.
  * opts.prices: optional aligned daily returns of the instrument traded (same dates), for the look-ahead check.
  * opts.benchmark: the benchmark's returns, checked for wrong units. opts.balances: the file held account balances,
- * where a missing row loses nothing because the change carries over to the next one.
+ * where a missing row loses nothing because the change carries over to the next one. opts.rows: how many rows were combined
+ * into these days, when the file had several a day; opts.blanks then counts rows, not days.
  */
 export function dataFlags(dates, r, opts = {}) {
   const flags = [];
@@ -239,6 +256,12 @@ export function dataFlags(dates, r, opts = {}) {
   // 1. Impossible or extreme single-period returns.
   const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length, top = r.reduce((k, x, i) => (Math.abs(x) > Math.abs(r[k]) ? i : k), 0);
   if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period, the largest ${(r[top] * 100).toFixed(1)}% on ${dates[top]}. ${r[top] < -1 ? 'Nothing can lose more than 100%. ' : ''}Either the file has errors, or it is in percent where decimals are expected.` });
+  // 1b. Money paid into or out of an account, which a balance shows as a gain or a loss.
+  const moved = opts.balances ? moneyMoves(r) : [];
+  if (moved.length) {
+    const at = moved.reduce((a, i) => (Math.abs(r[i]) > Math.abs(r[a]) ? i : a)), one = moved.length === 1;
+    flags.push({ id: 'money-moved', level: 'warning', text: `The balance ${r[at] > 0 ? 'rose' : 'fell'} ${(Math.abs(r[at]) * 100).toFixed(1)}% on ${dates[at]}${one ? '' : ` and moved as unusually on ${moved.length - 1} other date${moved.length === 2 ? '' : 's'}`}, more than 10 times a strong day. If money was paid in or taken out, it was counted as a gain or a loss.` });
+  }
   // 2. Suspiciously high Sharpe for the frequency: usually look-ahead, stale prices or a bug.
   const s = sharpe(r, ppy);
   if (s > 4) flags.push({ id: 'sharpe-too-high', level: 'critical', text: `A Sharpe of ${s.toFixed(1)} (return for the risk taken) is far above what real strategies achieve. Look for prices used before they were known, failed companies left out, or a bug in the backtest.` });
@@ -292,7 +315,7 @@ export function dataFlags(dates, r, opts = {}) {
   }
   // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
-  const lost = absent ? absent.missing - (opts.blanks || 0) : 0;
+  const lost = absent ? absent.missing - (opts.rows ? 0 : opts.blanks || 0) : 0;
   if (lost > 0) {
     const share = lost / (dates.length + lost), seven = ppy === 365, unit = daily ? 'day' : per.name.replace('ly', '');
     if (daily && !seven && share > 0.1) flags.push({ id: 'missing-rows', level: 'critical', text: `${lost} weekdays have no row, far more than market holidays explain; missing days can hide losses. Include every trading day, with 0 for a day with no change.` });
@@ -308,8 +331,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (wild) flags.push({ id: 'benchmark-units', level: 'critical', text: `The benchmark moved more than ${limit * 100}% in ${wild} single period${wild === 1 ? '' : 's'}. Either it has errors, or it is in percent where decimals are expected.` });
   // 6. Dates with no figure: nobody can tell a flat day from a bad one left out, so more than a few make the file unusable.
   if (opts.blanks > 0) {
-    const n = opts.blanks, many = n > 0.01 * (r.length + n), one = n === 1;
-    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} date${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
+    const n = opts.blanks, many = n > 0.01 * ((opts.rows || r.length) + n), one = n === 1;
+    flags.push({ id: 'blanks', level: many ? 'critical' : 'warning', text: `${n} ${opts.rows ? 'row' : 'date'}${one ? ' has' : 's have'} no figure for the strategy or its benchmark and ${one ? 'was' : 'were'} left out; missing periods can hide losses. Write 0 for a day with no change, and fill in the rest.` });
   }
   // 7. Look-ahead against the traded instrument's own prices: a daily strategy's sign should not match the same
   //    day's price move far more often than chance allows.
@@ -345,7 +368,7 @@ export function costSensitivity(r, ppy, turnoverPerYear, bpsList = [0, 5, 10, 20
 
 /**
  * How much trading cost could the return take before it is gone? Works without knowing the turnover: for a few trading
- * speeds (account traded per year) it gives the cost per side, in bps, that would erase the average yearly return.
+ * speeds (bought plus sold per year, ÷ account) it gives the cost per side, in bps, that would erase the average yearly return.
  * With the turnover given, `bps` is the figure for this strategy. null when there is no return to erase.
  */
 export function costRoom(r, ppy, turnoverPerYear = null, speeds = [2, 12, 52, 252]) {
@@ -391,9 +414,9 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
   if (key === 'overfit') {
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
     if (trials >= 10 && dsr < 0.5 && oosSharpe > 0) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
-    if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
+    if (decay && years >= 1) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
     if (decay && trials >= 10 && dsr < 0.5 && !(oosSharpe > 0)) out.push(`With ${tried}, the best of them can look this good before tuning stops by luck alone.`);
-    else if (decay && out.length === 1) out.push(DECAY_ALONE);
+    else if (decay && years >= 1 && out.length === 1) out.push(DECAY_ALONE);
     return out;
   }
   if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`, ...(decay ? [`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. It could be a rule fitted to the past or a bad spell: this is too short to tell.`] : [])]; }
@@ -436,7 +459,7 @@ export function sizeText({ beta, alpha, copy, exact }) {
 
 /** How long to wait, while waiting is something a person can do. After two years of it, other data is the quicker test. */
 function waitFor(months) {
-  if (months <= 24) return `Leave the rules as they are for about ${months} more month${months === 1 ? '' : 's'}. If the lead continues, that is enough for it to be statistically clear.`;
+  if (months <= 24) return `Leave the rules as they are for about ${months} more month${months === 1 ? '' : 's'}. If the lead lasts, it will probably be statistically clear by then.`;
   const years = Math.round(months / 12);
   return `Test it, unchanged, on other markets. Waiting would take ${years > 30 ? 'more than 30' : `about ${years}`} years to settle it.`;
 }
@@ -449,7 +472,7 @@ function fallsText(mine, theirs) {
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
  */
-export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, lost, size }) {
+export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, years = 1, lost, size }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
@@ -471,12 +494,16 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
     add('copy', same && size.exact ? 'Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice.' : `Compare it with holding ${same ? '' : `${times(size.beta)} times `}the benchmark, which gives ${size.exact ? '' : 'nearly '}the same result without a strategy.`);
   } else if (key === 'unproven' && size) {
     add('size', `Compare it with ${times(size.beta)} times the benchmark, so that both take the same market risk.`);
-  } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
+  } else if (key === 'unproven' && years >= 1 && !(su.moreMonthsNeeded > 0)) {
     add('wait', 'Leave the rules as they are and collect more results. Changing them starts the count again.');
   }
+  if (flags.some((f) => f.id === 'money-moved')) out.unshift({ id: 'money', text: 'Check whether money was paid in or taken out on the dates named above. If so, export returns instead of the balance, and check those.' });
   if (key !== 'data' && flags.some((f) => f.id === 'pennies')) out.unshift({ id: 'tail', text: 'Find out what one bad run costs. Many small gains can hide a rare loss that takes them all back, so test it through a crash.' });
   const open = key !== 'data' && key !== 'overfit';
-  if (open && !size && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
+  // Under a year after tuning stopped there is no verdict yet, and its size so far says little about how long proof would take.
+  const toYear = 12 - Math.floor(years * 12);
+  if (open && !size && !lost && years < 1) add('months', `Leave the rules as they are for about ${toYear} more month${toYear === 1 ? '' : 's'}. A verdict needs a full year of results after tuning stopped.`);
+  else if (open && years >= 1 && !size && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
   if (open && !size?.copy && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
@@ -518,6 +545,14 @@ function judge(input, meta, read = null) {
     const num = (x) => (x == null || x === '' ? NaN : Number(x)); // no figure is not a 0% day
     const r = (input.returns || []).map(num);
     if (!dates.length || dates.length !== r.length) return failure(['dates and returns must be arrays of the same, non-zero length.'], meta);
+    // Lists have no dates of their own, so one value too many or too few would set every figure beside the wrong day.
+    const lists = [...(input.benchmark == null ? [] : [['The benchmark', input.benchmark]]), ...(input.variants || []).map((v, i) => [`Version “${v?.name || `variant ${i + 1}`}”`, v?.returns])];
+    for (const [what, list] of lists) {
+      if (!Array.isArray(list)) return failure([`${what} needs a list of returns, one for each date.`], meta);
+      if (list.length !== dates.length) return failure([`${what} has ${list.length} returns for ${dates.length} dates. Send one for each date, in the same order.`], meta);
+    }
+    const odd = (input.variants || []).find((v) => v.returns.some((x) => Number.isNaN(Number(x))));
+    if (odd) return failure([`Version “${odd.name || `variant ${input.variants.indexOf(odd) + 1}`}” has a return that is not a number.`], meta);
     parsed = {
       dates,
       strategy: { name: meta.name || 'strategy', r, kind: 'returns' },
@@ -530,10 +565,10 @@ function judge(input, meta, read = null) {
   const r = parsed.strategy.r;
   const rep = evidenceReport(parsed, { trials: meta.trials, holdoutStart: meta.holdoutStart, seed: 11 });
   const cleanMeta = { name: meta.name || parsed.strategy.name, trials: rep.ok ? rep.meta.trials : Math.max(1, Number(meta.trials) || 1), holdoutStart: meta.holdoutStart || null, turnoverPerYear: meta.turnoverPerYear ?? null, live: !!meta.live, symbol: meta.symbol || null };
-  const id = reportId(dates, r, cleanMeta);
+  const id = reportId(dates, r, cleanMeta, { benchmark: parsed.benchmark?.r, variants: parsed.variants?.map((v) => v.r) });
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;
@@ -578,7 +613,7 @@ function judge(input, meta, read = null) {
   const total = parsed.benchmark ? 0 : r.reduce((g, x) => g * (1 + x), 1) - 1, lost = key === 'unproven' && total <= -0.0005;
   if (lost) reasons.unshift(`It lost ${(-total * 100).toFixed(1)}% over the whole record, so there is no edge here to prove.`);
 
-  const steps = nextSteps({ key, lost, size, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live,
+  const steps = nextSteps({ key, lost, size, flags, sufficiency: rep.sufficiency, declared: rep.meta.holdoutDeclared, holdoutStart: rep.meta.holdoutStart, trials: cleanMeta.trials, live: cleanMeta.live, years: rep.meta.oosReturns / ppy,
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
@@ -586,7 +621,7 @@ function judge(input, meta, read = null) {
   if (size && key === 'unproven') { if (score.score >= HIGH) verdict.blurb += ' That outweighs the score.'; } else if (!lost) verdict.blurb = overScore(key, score.score, verdict.blurb);
 
   return {
-    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [],
+    ok: true, id, engine: ENGINE_VERSION, fromTrades: parsed.fromTrades || null, column: parsed.strategy.name, ignored: parsed.ignored || [], market: parsed.market || null, running: !!parsed.strategy.running, factors: !!parsed.strategy.factors, unit: parsed.strategy.unit || null, intraday: parsed.intraday ?? null,
     verdict, reasons, steps, improve: steps.map((x) => x.text), flags,
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
@@ -652,20 +687,23 @@ export function strategyColumn(head, rows) {
 export function splitBatchCsv(text) {
   const lines = String(text).replace(/\r/g, '').split('\n').filter((l) => l.trim());
   if (lines.length < 2) return [];
-  const head = lines[0].split(',').map((h) => h.trim());
-  const idCol = strategyColumn(head, lines.slice(1, 201).map((l) => l.split(',')));
+  // A quoted cell may hold commas (a comment, "1,234.50"): it stays one cell, and is quoted again on the way out.
+  const cut = (l) => splitCsv(l, ','), join = (cells) => cells.filter((_, i) => i !== idCol).map((c) => (/[",]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',');
+  const head = cut(lines[0]), idCol = strategyColumn(head, lines.slice(1, 201).map(cut));
   if (idCol < 0) return [];
-  const rest = head.filter((_, i) => i !== idCol).join(',');
-  const groups = new Map();
+  const rest = join(head), groups = new Map();
   for (const line of lines.slice(1)) {
-    const cells = line.split(',');
+    const cells = cut(line);
     const id = (cells[idCol] || '').trim();
     if (!id) continue;
     if (!groups.has(id)) groups.set(id, []);
-    groups.get(id).push(cells.filter((_, i) => i !== idCol).join(','));
+    groups.get(id).push(join(cells));
   }
   return [...groups].map(([id, rows]) => ({ id, csv: [rest, ...rows].join('\n') }));
 }
+
+/** How many rows of a batch would clear the luck check on average if none had an edge. */
+export const luckyPasses = (rows, t) => rows.reduce((n, { report }) => n + (report.ok ? passByLuck(report.meta.trials, t.minDsr) : 0), 0);
 
 /** Verify many strategies and rank them: verdict order, then skill score. items: [{ id, csv | dates+returns, meta }]. */
 export function verifyBatch(items, thresholds = DEFAULT_THRESHOLDS) {

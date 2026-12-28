@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify } from '../verify.js';
-import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
+import { register, append, checkChain, band, mergeRecord, readRecord, tradesToLive, sameStrategy, wrongPace } from '../track.js';
 import { parseReturnsCsv } from '../validate.js';
 import { lcg, gauss } from './helpers/synthetic.js';
 
@@ -36,9 +36,25 @@ test('band: same-process live data sits inside; a collapse falls below', () => {
   const bad = append(register(rep, backR, { today: back.at(-1) }), live.map((x) => ({ ...x, r: x.r - 0.004 }))).record;
   assert.equal(band(bad).status, 'below');
   // How rare a shortfall is depends on how far it goes: 1 in 20 at the edge of the range, far less beyond it.
-  const { mean, sd } = rec.expected, low = (z) => band({ ...rec, rows: Array.from({ length: 25 }, (_, i) => ({ date: `d${i}`, r: mean + (z * sd) / 5, h: '' })) }).lowOdds;
+  const { mean, sd } = rec.expected, low = (z) => band({ ...rec, report: {}, rows: Array.from({ length: 25 }, (_, i) => ({ date: `d${i}`, r: mean + (z * sd) / 5, h: '' })) }).lowOdds;
   assert.ok(Math.abs(low(-1.645) - 0.05) < 1e-3 && Math.abs(low(-2.326) - 0.01) < 1e-3 && low(-5) < 1e-6 && Math.abs(low(0) - 0.5) < 1e-6);
   assert.equal(band(append(register(rep, backR, { today: back.at(-1) }), live.slice(0, 5)).record).status, 'too-early');
+});
+
+test('band: a sound strategy is called too low about 1 time in 20, however short its backtest', () => {
+  const day = (n) => new Date(Date.UTC(2010, 0, 4) + n * 864e5).toISOString().slice(0, 10), weekdays = Array.from({ length: 1400 }, (_, i) => day(i)).filter((d) => new Date(d).getUTCDay() % 6), g = lcg(61);
+  for (const m of [76, 252]) {
+    let low = 0, high = 0; const runs = 1500, k = 252;
+    for (let i = 0; i < runs; i++) {
+      const x = Array.from({ length: m + k }, () => 0.0006 + 0.01 * gauss(g)), seen = x.slice(0, m), mu = seen.reduce((a, b) => a + b, 0) / m, sd = Math.sqrt(seen.reduce((a, b) => a + (b - mu) ** 2, 0) / (m - 1));
+      const s = band({ report: { holdoutStart: weekdays[0], to: weekdays[m - 1] }, periodsPerYear: 252, expected: { mean: mu, sd }, rows: x.slice(m).map((r, j) => ({ date: weekdays[m + j], r })) }).status;
+      if (s === 'below') low++; if (s === 'above') high++;
+    }
+    for (const share of [low / runs, high / runs]) assert.ok(share > 0.03 && share < 0.075, `${m}: ${share}`);
+  }
+  // A record without those dates still gets the plain band.
+  const p = band({ periodsPerYear: 252, expected: { mean: 0, sd: 0.01 }, rows: [{ date: weekdays[0], r: 0 }] }).path[0];
+  assert.ok(Math.abs(p.hi - 0.01645) < 1e-9 && Math.abs(p.lo + 0.01645) < 1e-9);
 });
 
 test('only successful reports can be registered; today must be a date', () => {
@@ -91,6 +107,31 @@ test('restoring keeps the longer copy and never joins two that part ways', () =>
   const state = (a, b) => { const m = mergeRecord(a, b); return [m.state, m.record]; };
   assert.deepEqual(state(undefined, five), ['new', five]); assert.deepEqual(state(five, nine), ['longer', nine]); assert.deepEqual(state(nine, five), ['older', nine]);
   assert.deepEqual(state(five, five), ['same', five]); assert.deepEqual(state(five, other), ['split', five]); assert.deepEqual(state(rec, five), ['longer', five]);
+});
+
+test('band: how rare a shortfall is depends on its size', () => {
+  const weekdays = Array.from({ length: 1100 }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i))).filter((d) => d.getUTCDay() % 6).map((d) => d.toISOString().slice(0, 10));
+  const n = 60, m = 700, mean = 0.0005, sd = 0.01, reach = sd * Math.sqrt(n * (1 + n / m));
+  const at = (z) => band({ report: { holdoutStart: weekdays[0], to: weekdays[m - 1] }, periodsPerYear: 252, expected: { mean, sd }, rows: weekdays.slice(m, m + n).map((date) => ({ date, r: mean + (z * reach) / n })) });
+  for (const [z, want] of [[0, 0.5], [-1.645, 0.05], [-2.326, 0.01], [-3, 0.00135]]) assert.ok(Math.abs(at(z).lowOdds - want) < 1e-3, `z ${z}: the backtest’s own error counts too`);
+});
+
+test('sameStrategy: a record saved under an older report id is still recognised, and other claims are not', () => {
+  const rec = { name: 'x', periodsPerYear: 252, expected: { mean: 0.001, sd: 0.01 }, report: { id: 'cv-new', from: 'a', to: 'b', holdoutStart: 'h', trials: 3 }, rows: [] };
+  const old = JSON.parse(JSON.stringify({ ...rec, lastDate: 'later', rows: [{ date: 'c', r: 0.01 }], report: { ...rec.report, id: 'cv-old' } }));
+  assert.ok(sameStrategy(old, rec));
+  assert.ok(!sameStrategy({ ...old, report: { ...old.report, trials: 50 } }, rec)); assert.ok(!sameStrategy({ ...old, name: 'y' }, rec)); assert.ok(!sameStrategy({ ...old, expected: { mean: 0.002, sd: 0.01 } }, rec));
+});
+
+test('an account in bitcoin keeps its balance: live returns are the same whatever the unit', () => {
+  const rnd = lcg(9), pct = D.slice(0, 400).map(() => 0.0004 + 0.006 * gauss(rnd)), live = (acct) => {
+    const csv = 'close time,profit\n' + pct.slice(0, 300).map((x, i) => `${D[i]},${(x * acct).toFixed(10)}`).join('\n'), size = { accountSize: acct };
+    let rec = register(verify({ csv }, size), parseReturnsCsv(csv, size).strategy.r, { name: 't', today: D[299] });
+    for (let k = 300; k < 400; k += 5) { const x = tradesToLive(rec, D.slice(k, k + 5).map((d, i) => ({ d, pnl: pct[k + i] * acct }))); rec = { ...append(rec, x.rows).record, balance: x.to }; }
+    return rec.rows.reduce((s, r) => s + r.r, 0);
+  };
+  const want = live(100000); assert.ok(Math.abs(want) > 0.001);
+  for (const acct of [1.2345, 0.05, 0.004]) assert.ok(Math.abs(live(acct) - want) < 1e-4, `${acct}: ${live(acct)} is not ${want}`);
 });
 
 test('inside the band is not called an edge until the total is clear of luck', () => {

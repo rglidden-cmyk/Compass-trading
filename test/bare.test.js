@@ -126,7 +126,7 @@ test('an empty cell is the same however a program writes it, and only the first 
 test('a refusal says what was found and what to do', () => {
   assert.deepEqual(plainProblem('Row 2: "0.0012" is not a date (use YYYY-MM-DD).')[0], 'The first column should hold dates, but it starts with “0.0012”.');
   assert.match(plainProblem('Row 9: "x" is not a date (use YYYY-MM-DD).').join(' '), /^Row 9 has “x” where its date should be\. Correct that row/);
-  assert.match(plainProblem('Dates must increase with no duplicates (row with 2021-03-04).').join(' '), /repeat or go back at 4 Mar 2021\. Keep one row for each date/);
+  assert.match(plainProblem('2021-03-04 has more than one row. Give each day one row, and each stock or strategy a column of its own.').join(' '), /^4 Mar 2021 has more than one row\. Keep one row for each date/);
   assert.deepEqual(plainProblem('Something else on 2021-03-04.'), ['Something else on 4 Mar 2021.']);
   // The checker still says these in the words the page looks for.
   assert.throws(() => parseReturnsCsv('date,return\nx1,0.1\nx2,0.2\nx3,0.1'), (e) => plainProblem(e.message).length === 2);
@@ -145,7 +145,7 @@ test('one result a year or a quarter is named as such, never turned into days', 
   assert.equal(bare('2000\n2001\n2002\n2003').list.length, 4); assert.equal(bare('2000.5\n2010.2\n1999.1').list.length, 3);
   // With whole dates the checks find the gaps themselves, and the page says so in the same words.
   const ends = Q.map(([y, q], i) => [new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10), +ret(i) / 100]), rep = verify({ dates: ends.map((r) => r[0]), returns: ends.map((r) => r[1]) });
-  assert.equal(rep.ok, false); assert.match(rep.reasons.flatMap(plainProblem).join(' '), /quarterly or yearly, export the same record by month/);
+  assert.equal(rep.ok, false); assert.match(rep.reasons.flatMap(plainProblem).join(' '), /three months apart, which is too far to check\. Export daily, weekly or monthly returns/);
 });
 
 test('balances beside a clock count of seconds are read as dated, though nothing has a name', () => {

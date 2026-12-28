@@ -66,6 +66,9 @@ with sync_playwright() as p:
         assert g.evaluate("[...document.querySelectorAll('#result1 .rfold')].every((x) => x.offsetParent) && !document.querySelector('#result1 .pairs').offsetParent"), "long tables wait behind a button at every width"
         assert g.evaluate("(() => { const box = document.querySelector('.trades').getBoundingClientRect(), t = document.querySelector('.trades table'); return t.getBoundingClientRect().right <= box.right && t.scrollWidth <= t.clientWidth + 1; })()"), f"the trades table is cut off at {w}"
         g.click("#result1 [data-rfold=save]"); assert g.locator("#result1 .rep-part [data-act]:visible").count() == 4, "save, print and share"
+        t = g.evaluate("document.querySelector('#result1').textContent"); assert "Return a year after tuning stopped" in t and "tuning stopped, above the benchmark" not in t, "a log without a benchmark has no excess return"
+        g.emulate_media(media="print"); under = g.evaluate("[...document.querySelectorAll('#result1 .growth .g-under')].map((e) => Number(getComputedStyle(e).fillOpacity))"); g.emulate_media(media="screen")
+        assert len(under) == 1 and under[0] < 0.3, f"the area under the growth line must not print solid over the benchmark: {under}"
         g.click("#result1 [data-rfold=checked]"); t = g.inner_text("#result1"); assert "Read as a trade log" in t and "report cv-" in t, t
         g.emulate_media(media="print"); assert g.evaluate("[...document.querySelectorAll('#result1 .rfold + *')].every((e) => e.offsetParent || !e.textContent.trim())"), "print has every part"; g.emulate_media(media="screen")
         ch = g.evaluate("document.querySelector('#result1 .challenge').textContent"); assert "Almost no replay passes" in ch and "best balance" not in ch.lower(), "no size is best when none passes"
@@ -160,6 +163,36 @@ with sync_playwright() as p:
     wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
     assert g.evaluate(seen) == right, f"the price must not be judged: {g.evaluate(seen)} {right}"
     assert "“returns” was judged. “close” was not used, and does not count as a version you tried." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    # A tutorial's layout: "returns" is what the market did, so the strategy beside it is judged, and the page says so.
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,returns,strategy\n" + "\n".join(f"{d},{(k % 7 - 3) / 400:.6f},{x / 100:.6f}" for k, (d, x) in enumerate(pairs))).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert "“strategy” was judged. “returns” was read as the market’s own returns, so it is the benchmark." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    # A cumulative return is a running total: each day is worked out from it, and the page says so.
+    run, tot = 1.0, []
+    for d, x in pairs: run *= 1 + x / 100; tot.append(f"{d},{run - 1:.8f}")
+    g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+    g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,cumulative_return\n" + "\n".join(tot)).encode()})
+    wait(g, "!!document.querySelector('#result1 [data-verdict]')", 30000)
+    assert "“cumulative_return” is a running total, so each period’s return was worked out from it." in g.inner_text("#result1 .rep-read") and g.evaluate(SIDE) and not errors, errors
+    b.close()
+
+# "What it checks" can be tried: a tile picks a check, the slider changes the answer, and the keyboard does both.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for motion in ("reduce", "no-preference"):
+        cx = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion=motion); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        g.goto(BASE + "/", wait_until="networkidle"); g.locator("#tcStage").scroll_into_view_if_needed(); wait(g, "!!document.querySelector('.tc[data-ready]')")
+        wait(g, "document.querySelector('.tc-ask output').textContent === '40'") # where it starts, or where the first slide ends
+        first = g.inner_text(".tc-big b"); g.focus("#tcRange"); g.keyboard.press("End")
+        assert g.inner_text(".tc-ask output") == "1,000" and float(g.inner_text(".tc-big b")) > float(first), "more tries should look better"
+        wait(g, "document.querySelector('.tc-live').textContent.includes('Luck check')")
+        g.focus("#tc-luck"); g.keyboard.press("ArrowRight"); g.keyboard.press("ArrowRight")
+        assert g.evaluate("document.activeElement.id") == "tc-costs" and "after costs" in g.inner_text(".tc-big") and g.get_attribute("#tcStage", "aria-labelledby") == "tc-costs"
+        g.focus("#tcRange"); g.keyboard.press("End"); assert g.get_attribute("#tcStage", "data-tone") == "bad" and g.get_attribute("#tcRange", "aria-valuetext") == "0.30%"
+        g.click("#tc-luck"); assert g.inner_text(".tc-ask output") == "1,000", "a check should keep where its slider was left"
+        assert not errors, errors
+        cx.close()
     b.close()
 
 # How many versions were tried is asked under the verdict: one press checks again, in place, and says what changed.
@@ -242,6 +275,16 @@ with sync_playwright() as p:
         said = g.inner_text(".trackask"); assert "the balance goes from" in said and "count as 0%" in said and f"5 Jan 2099: +{100 / start * 100:.2f}%" in said and "0.00%" not in said, said
         g.locator(".trackask").screenshot(path=os.path.join(OUT, f"live-{kind}.png")); g.click("[data-tadd]")
         rec = g.evaluate(held); assert abs(rec["rows"][-1]["r"] - 100 / start) < 1e-9 and abs(rec["balance"] - start - 100) < .011, (rec["rows"][-1], rec["balance"], start)
+        # A running total has to reach back to the last recorded day, or its first new profit would be a guess.
+        send = lambda text: (g.set_input_files("#trackList [data-append]", {"name": "more.csv", "mimeType": "text/csv", "buffer": text.encode()}), g.wait_for_timeout(300))
+        head = "date,Cumulative P&L ($)\n"; send(head + "2099-01-06,5150\n2099-01-07,5120\n2099-01-08,5180")
+        said = g.inner_text(".trackask.refused"); assert "is a running total" in said and "5 Jan 2099" in said and g.locator("[data-tadd]").count() == 0, said
+        send(head + "2099-01-05,5100\n2099-01-06,5150\n2099-01-07,5120\n2099-01-08,5180"); said = g.inner_text(".trackask"); assert f"6 Jan 2099: +{50 / (start + 100) * 100:.2f}%" in said and "3 periods" in said, said
+        g.click("[data-tcancel]")
+        # Balances that start on a new day say that the first has no return; from the last recorded day on nothing is missing, so they are added.
+        more = "2099-01-06,10100\n2099-01-07,10050\n2099-01-08,10080"; send("date,balance\n" + more); said = g.inner_text(".trackask"); assert "6 Jan 2099 is only the starting point" in said and "2 periods" in said, said
+        assert g.evaluate(SIDE); g.locator(".trackask").screenshot(path=os.path.join(OUT, "live-start.png")); g.click("[data-tcancel]")
+        n = len(rec["rows"]); send("date,balance\n2099-01-05,10000\n" + more); got = [x["date"] for x in g.evaluate(held)["rows"][n:]]; assert got == ["2099-01-06", "2099-01-07", "2099-01-08"], got
         assert g.evaluate(SIDE) and not errors, errors; cx.close()
     b.close()
 
@@ -261,6 +304,7 @@ with sync_playwright() as p:
             rows = [datetime.datetime.fromtimestamp(t0 / 1000 + 86400 * (k + 1), datetime.timezone.utc).strftime("%Y-%m-%d") for k in range(n)]
             g.set_input_files("#trackList [data-append]", {"name": "l.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{d},{shift + (.0001 if k % 2 else -.0001):.6f}" for k, d in enumerate(rows))).encode()})
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
+            if title == "Falling short": assert "Fewer than 1 in 100 strategies as good as the backtest" in g.inner_text('.tsaid') and "1 in 20" not in g.inner_text('.tsaid'), g.inner_text('.tsaid')
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
             assert ("no edge could be here too" in said) == (title == "Too close to call"), said
             if title == "Falling short": assert "Fewer than 1 in 100" in said and "1 sound strategy in 20" not in said, said
@@ -519,7 +563,7 @@ with sync_playwright() as p:
     q.wait_for_function("() => /Some rows or columns are missing/.test(document.querySelector('#result1')?.textContent)"); assert "to_csv('returns.csv')" in q.inner_text("#result1") and q.evaluate(SIDE)
     # Hourly results are put together by day, and the report says so.
     q.set_input_files("#file1", [{"name": "hourly.csv", "mimeType": "text/csv", "buffer": ("time,return\n" + "\n".join(f"{datetime.date(2021, 1, 1) + datetime.timedelta(i)} {h}:00,{((i * 37 + h) % 41 - 19) / 3000}" for i in range(80) for h in (10, 12, 14))).encode()}])
-    q.wait_for_function("() => /hourly · 1 Jan 2021 to 21 Mar 2021/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "240 rows became 80 days" in q.text_content("#result1") and q.evaluate(SIDE)
+    q.wait_for_function("() => /hourly · 1 Jan 2021 to 21 Mar 2021/.test(document.querySelector('#result1 .verdict')?.textContent)"); assert "its 240 rows were combined into daily returns" in q.text_content("#result1") and q.evaluate(SIDE)
     # Two columns without dates: named, they are compared; unnamed, Compass asks which is which and never mixes them.
     two = [f"{((i * 37) % 41 - 19) / 1000}\t{((i * 53) % 37 - 17) / 1000}" for i in range(90)]
     if not q.is_visible("#pasteText"): q.click("#paste1")
@@ -534,7 +578,7 @@ with sync_playwright() as p:
     sheet = {"name": "fund.csv", "mimeType": "text/csv", "buffer": ("Year," + ",".join(mon) + ",YTD\n" + "\n".join(f"{y}," + ",".join("" if y == 2023 and m > 7 else f"{(y * 7 + m * 13) % 90 / 10 - 3.15:.2f}" for m in range(12)) + ",5" for y in range(2023, 2011, -1))).encode()}
     q.set_input_files("#file1", [sheet]); q.wait_for_function("() => /31 Jan 2012 to 31 Aug 2023/.test(document.querySelector('#result1 .verdict')?.textContent)")
     assert "Read as a table of months: 140 monthly returns, Jan 2012 to Aug 2023." in q.inner_text("#result1")
-    q.set_input_files("#file2", [sheet, {**sheet, "name": "fund2.csv"}]); q.wait_for_function("() => /of 2 strategies|2 strategies|None of (these|2)/.test(document.querySelector('#bSum')?.textContent)")
+    q.set_input_files("#file2", [sheet, {**sheet, "name": "fund2.csv", "buffer": sheet["buffer"].replace(b".85,", b".25,")}]); q.wait_for_function("() => /of 2 strategies|2 strategies|None of (these|2)/.test(document.querySelector('#bSum')?.textContent)")
     # Nothing could be read: say why for each file, and claim no ranking.
     q.set_input_files("#file2", [{"name": "empty.csv", "mimeType": "text/csv", "buffer": b"\n"}, {"name": "words.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
     q.wait_for_function("() => /None of these files could be checked/.test(document.querySelector('#bSum')?.textContent)")

@@ -7,6 +7,8 @@ Notable changes, newest first.
 - **Your returns are never sent for nothing.** Pressing "Get a signed certificate" on a site without a signing key used
   to send the returns to the server and then say certificates were not switched on. The page now asks first, with a
   short made-up series, and sends the returns only if the site can sign.
+- **Several stocks in one column are refused.** Rows for three stocks, each at its own hour of the day, were compounded
+  into one daily return. They are now refused with a reason. Hours of one strategy are still combined.
 
 - **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
   "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer
@@ -208,6 +210,294 @@ Notable changes, newest first.
 - **Fixed:** on a phone, "Draw 40 more" and "Pause" sat alone at the right edge. They line up with the caption now.
 
 ## 2026-12-26
+
+### The Python client reads numbers as the page does
+
+- **Fixed:** returns written with a percent sign ("1.5%") were read a hundred times too large, as a gain of 150%, without a warning. Amounts such as "$1,234.50", "1.234,5" and
+  "(0.4)" were refused, and so was any file with a column of words. All of them are now read as on the page.
+
+### Dates that Excel saved as numbers
+
+- **Fixed:** files whose dates show as numbers such as 45292 were refused. Excel saves dates this way when the column has lost its date format. The page and the Python
+  client now read them and say which day the first one is.
+
+### The same strategy under two names counts once
+
+- **Fixed:** screening the same results under two names counted them as two strategies, so "2 of 4 pass" could mean only one did. Exact repeats are now left out, and the
+  page says which ones and what they repeat.
+
+### The Python client reads dates as the page does
+
+- **Fixed:** `python -m compass_verify` stopped with an error on dates like 31.12.2024 and on Unix times, and refused files saved with pandas' own `to_csv()`, which puts row
+  numbers in front, and files with the newest row first. It reads them all now, and says how. A date that can mean two days is refused with a reason.
+
+### Profit in money per strategy
+
+- **Fixed:** a file with a column of profit in money for each strategy ("alpha pnl", "beta pnl") was read as returns of thousands of percent, and every strategy was called
+  a data problem. Each one is now read as money, as a plain "pnl" column already was, and the page says so. The same goes for one such column on its own.
+
+### Trade lists accept the same dates as returns
+
+- **Fixed:** a list of trades with dates like 02-Jan-2024 or "Jan 2, 2024", with a weekday in front, or with Unix times (as many crypto exports have) was refused. These are
+  read now, and the page says how. A weekday in front is also accepted in a table of returns.
+
+### Basis points and log returns are read correctly
+
+- **Fixed:** a column named "return (bps)" was read as returns of thousands of percent and called a data problem. A column named "log return" was compounded as if it held
+  ordinary returns, so the total came out too low (21.1% in place of 23.2% in one test). Both are converted now, and the page says so. The Python client does the same.
+
+### More dates can be read
+
+- **Fixed:** files with dates like 01/02/14 or 02-Jan-14, with Unix times (as TradingView's chart export writes them), or with the row numbers that pandas adds in front were
+  refused. They are read now, and the page says how. Two-digit years are read only when the column shows which part is the year.
+
+### Adding to a tracked strategy never loses the first day
+
+- **Fixed:** a running profit in money that started after the last recorded day put a wrong profit, often 0%, on its first day, for good. It now asks for the last recorded
+  day's total too. Balances that start on a new day say that the first one has no return of its own.
+
+### A running profit in money can be checked
+
+- **Fixed:** a file with only "Cumulative P&L ($)" was read as returns of thousands of percent and called a data problem. Each day's profit is now worked out from the
+  total, and the account size is asked for, as it is for daily profits. A file that starts partway through a total says so.
+
+### Running totals with a strategy's name are recognised
+
+- **Fixed:** "alpha cumulative return %", "Cumulative return pct" and "cum pnl %" were read as if each running total were one day's return, so an ordinary strategy could
+  show a 100% loss. Each day's return is now worked out from the total, as it already was for "cumulative return %". The Python client does the same.
+
+### Trade comments with commas no longer break a screen
+
+- **Fixed:** in a trade log holding many strategies, a comment such as "tp, partial" before the strategy name pushed every later column along: all the strategies became
+  one that could not be read. Quoted cells now stay whole.
+
+### Screening says why a file could not be checked
+
+- **Fixed:** a file that could not be read said only "Could not be verified", in the table and in the export. Both now say what is wrong, such as "Only 20 daily returns;
+  need at least 60", and show no score where they used to say 0. Hovering a failed strategy lists every rule it missed.
+
+### Accounts smaller than 1 work, such as 0.05 bitcoin
+
+- **Fixed:** a tracked record rounded its balance to two decimals. On an account of 0.004 that turned a true live gain of 9.1% into 4.8%.
+- **Fixed:** the account size box took whole numbers only, so 0.05 did nothing. It now takes any size, and shows it as typed.
+
+### Small amounts and rare wins are no longer rounded away
+
+- **Fixed:** for a trade log in a large unit such as bitcoin, "Your trades" said each trade kept 0.00. Amounts under a tenth now show two figures: 0.0021.
+- **Fixed:** a strategy that wins 1 trade in 200 "needs about 0% to break even". Shares near 0% or 100%, or too close to tell apart, now have a decimal.
+
+### The saved summary says what the report says
+
+- **Fixed:** the Markdown summary left out the yearly return after tuning stopped and its range, the figure most verdicts rest on. It is there now.
+- **Fixed:** a strategy that breaks even at 0.4 bps of cost was saved as "about 0 bps". A renamed example lost its "simulated" mark in the saved file.
+
+### A report id now covers everything behind the verdict
+
+- **Fixed:** the same returns got the same report id with and without a benchmark, or with other versions beside them, although the verdict can differ.
+  Those now change the id. Reports without a benchmark or other versions keep theirs, and strategies already tracked are still recognised.
+
+### "Best balance" is no longer given to a size that fails
+
+- **Fixed:** in the prop-firm challenge, when every position size breached too often, the one with the most passes was still marked "best balance": double
+  size with a 55% chance to breach, in one case. The mark now needs breaches under 15% and more passes than breaches, and the page says when no size earns it.
+
+### Tracking no longer plays down a collapse
+
+- **Fixed:** whenever live results fell below the likely range, the page said "about 1 sound strategy in 20 is this low by bad luck", even at -30%
+  against a range of -6% to +16%. It now gives the odds for the actual shortfall, down to "less than 1 time in 500".
+
+### The first year after tuning stops
+
+- **Fixed:** a few weeks after tuning stopped, a report said "Only 0.0 years of results. It needs at least 1", then advised that the lead would probably be
+  clear in 2 more months. The reason now counts in months, and the step gives the same target: a full year of results.
+
+### No more advice to wait 42 years
+
+- **Fixed:** when a lead was tiny, the next step could read "leave the rules as they are for about 509 more months". If the wait would be more than five
+  years, Compass now says waiting will not settle it, gives the figure in years, and suggests other markets or earlier years instead.
+
+### A return is no longer called a lead when there is nothing to lead
+
+- **Fixed:** for a file without a benchmark, the report's key numbers called the strategy's own return an "excess return", as if it had beaten something.
+  It now reads "Return a year after holdout".
+
+### Printed reports and exported tables come out right
+
+- **Fixed:** the growth chart in a printed report or saved PDF was a solid black block that hid the benchmark. It now prints as it looks on screen.
+- **Fixed:** in the exported screening table, a figure of 1,000 or more was written with a comma, which moved every later column along by one. Figures that
+  do not exist are now empty cells instead of dashes, accents survive Excel, and a name such as "-2x gold" is no longer worked out as a formula.
+
+### Turnover now says that buys and sells both count
+
+- **Fixed:** trading costs are charged on every buy and every sale, but the turnover box did not say so. Someone who bought and later sold the whole
+  account once a year and entered 1 saw half the real cost. The box, the cost table, the API reference and the method page now say this counts as 2.
+
+### The advice to wait no longer promises too much
+
+- **Fixed:** the step that says how many more months to wait said that this "is enough" for a lead to be statistically clear. In simulations where the
+  lead kept its size exactly, it was clear by then about 6 times in 10. The step now says "probably".
+
+### A very short file is told it is too short
+
+- **Fixed:** a file of two or three daily rows with a weekend among them could be told its dates were irregular. It now says that there are too few rows, and how many to export.
+
+### Backtest says when funds are missing
+
+- **Fixed:** when the price source had nothing for some funds, a backtest ran without them and did not say so. It now names them above the
+  results and in the downloaded settings. A benchmark that can't be built is named too, in place of "Cannot read properties of undefined".
+
+### Screening many strategies says how many would pass by luck
+
+- **Added:** above the ranking, Compass says how many of the strategies would clear your luck check with no edge at all, once that is one or
+  more, and says so when no more than that pass. With 200 strategies, one version tried each and the usual 80% rule, it is about 40.
+
+### Tracking says when the browser won't keep a record
+
+- **Fixed:** when the browser refused to store a record (storage blocked or full), the page still said "Now tracking" or "Added 3 new
+  periods", and the change was lost. The record now stays on the page with a warning, so a copy can be saved before leaving.
+
+### The Python client matches dates by day
+
+- **Fixed:** when the other versions' dates carried a time of day, none of them met the strategy's. Every version was then read as 0% each
+  day, and the verdict (often "overfit") came from those zeros. Dates now match by day, whatever their time or time zone, for the benchmark
+  too. Versions with no date in common with the strategy are refused.
+
+### The API refuses lists that don't line up
+
+- **Fixed:** the API gave a verdict when the benchmark or a version had more or fewer returns than there were dates, with every figure set
+  beside the wrong day, or a lead that was not a number. It now says which list is wrong and by how much. Files checked on the site were
+  never affected, because each row carries its own date.
+
+### The likely range is as wide as it should be
+
+- **Fixed:** "The likely range for its return" was meant to be right 95% of the time, but was right 86 to 94% of the time, and least often
+  for short monthly records. It now allows for how little a short record says, which brings it to 91 to 96%. A few borderline results
+  that were Promising or Verified become Unproven. Long records hardly change.
+
+### Fewer false alarms on tracked strategies
+
+- **Fixed:** a tracked strategy could be called "Falling short of its backtest" too easily. The report says about 1 sound strategy in 20 is
+  that low by bad luck, but after a year it was up to 1 in 5 when the backtest had only a few unseen months. The likely range now allows
+  for how uncertain the backtest itself was. Records already being tracked use the new range too; their results are untouched.
+
+### A bad few months is not proof of overfitting
+
+- **Fixed:** with one or two years of data, about 1 in 6 simulated strategies with a real, steady edge were called "Likely overfit",
+  because the last few months happened to be weak. A fall over less than a year is now reported under "Unproven", with both explanations:
+  chance, or a rule fitted to the past. Longer records, declared tries and files with several versions are judged as before.
+
+### Holding the benchmark at another size is not skill
+
+- **Fixed:** an index bought at twice its size was called promising (87/100), with "a lead of 12% to 45% a year, all of it above zero". The
+  report now says that it moves exactly like its benchmark and that the lead comes from the size. A column that repeats the benchmark is
+  named too. A fund that tracks an index, or a strategy that leaves the market for a few days, is judged as before.
+
+### Returns that never change, and blanks in the Python client
+
+- **Fixed:** a file with the same return in every row (0.0004, 0.0004, …) got a Sharpe in the quadrillions and advice about look-ahead, or
+  "unproven" when it was a loss. It now says the returns never change, as it already did for zeros.
+- **Fixed:** the Python client lost two returns for each blank in a balance column beside a benchmark, so its figures differed from the page.
+  It also now uses the page's words for dates with no figure.
+
+### Files with other dates say what to bring instead
+
+- **Changed:** quarterly, yearly and irregular files all got "the median gap between dates is neither". The report now says how far apart the
+  returns are and what to export instead. For irregular dates it covers both usual causes: a list of trades, or days left out.
+
+### Trying other position sizes is not overfitting
+
+- **Fixed:** the same strategy at two sizes, such as 1x and 2x, always has the same Sharpe, and the overfitting test read the tie as a bad pick. Two
+  equal versions got a 100% chance of overfitting. Sizes of one strategy now stand as one candidate in that test. **Check such a file again.**
+
+### The same returns written twice are one version
+
+- **Fixed:** returns in both decimals and percent (`return, return_pct`), or both simple and log, counted as two versions tried, which could end in
+  a false "overfit". The second one is left out now, and simple returns are judged rather than log ones. **Check such a file again.**
+
+### "NaN" in a cell no longer stops the check
+
+- **Fixed:** one cell with "NaN", "NA", "null" or "#N/A" stopped the whole check, even on the first day, where a calculated return has nothing
+  to compare with. It now counts as an empty cell: that date is left out, and the report warns when the missing dates could hide losses. "inf" is
+  still refused.
+
+### QQQ, VOO or Bitcoin beside the strategy is the benchmark
+
+- **Fixed:** only SPY and the S&P 500 were known by name. Any other index, fund or coin beside the strategy counted as a version tried, which could
+  end in a false "overfit". Common ones (QQQ, VOO, Nasdaq 100, Dow, FTSE, DAX, Nifty, BTC, ETH) are now what the strategy is compared with. In a file
+  of only such names, each is still a strategy. **Check such a file again.**
+
+### The lead over the benchmark is not another version
+
+- **Fixed:** a column such as `excess_return`, `alpha` or "Outperformance" beside the strategy's returns was judged in their place when it came
+  first, and otherwise counted as a version tried. It is left out now, and the report names it. On its own it is still checked.
+
+### Extra columns beside the result are left out
+
+- **Fixed:** indicators (RSI, moving averages), cash, trade counts, costs, rolling figures and the profit in money were judged when they came
+  first, or counted as versions tried, which could end in a false "overfit" or "data problem". The report names what it left out. A name that can
+  also be a strategy, such as "RSI", is only left out beside a price or a column named as returns. **Check such a file again.**
+
+### Trade lists written by your own code are read
+
+- **Fixed:** a list of trades with names like `exit_date` and `net_pnl` was refused, and so was a daily profit in money (`daily_pnl`). With profits
+  both before and after costs, the ones after costs count. With only `gross_pnl`, listed costs are taken off; without any, the report says
+  that the real result is lower.
+
+### Running totals beside the returns are not versions
+
+- **Fixed:** a file laid out as in most pandas tutorials (`market_return`, `strategy_return`, `cumulative_market`, `cumulative_strategy`) had its
+  running totals counted as versions tried, and could be called overfit for it. They are left out now. With only the two totals, the strategy is
+  compared with the market. **Check such a file again.**
+
+### Hourly files are read
+
+- **Added:** a file with several rows a day (hourly bars, or a Date and a Time column) is combined into daily returns, and the report says so.
+  It was refused with "Dates must increase with no duplicates". A day that repeats without a time is still refused, with a reason that helps,
+  and in an hourly file the row that repeats or is out of order is named.
+
+### Money paid into an account is pointed out
+
+- **Added:** in a file of account balances, a deposit looks like a gain and a withdrawal like a loss. The report now warns about a day that
+  moved more than 5% and more than 10 times a strong day, names the date and says what to do. Smaller payments can't be told from results.
+
+### Buy and hold is the benchmark
+
+- **Fixed:** a buy-and-hold column (`buy_and_hold`, `B&H`, `HODL`, `S&P 500`) was counted as another version of the strategy, and judged in its
+  place when it came first. It is the benchmark now, so the strategy's lead over it is tested. **Check such a file again.** On its own, it can
+  still be checked like any other record.
+
+### Growth factors are told apart from a balance
+
+- **Fixed:** a column of growth factors (1.002 for a gain of 0.2%) was taken for an account balance, so every number was wrong. It is read as
+  returns now, and the report says so. This needs 120 rows or more; a shorter column can't be told apart. **Check such a file again.**
+
+### Monthly returns are read as funds write them
+
+- **Fixed:** months without a day (`2018-01`, `Jan 2018`, `01/2018`, `201801`) were refused as "not a date". Each is read as the end of its
+  month. A mix of months and days is still refused, and so is `Jan-18`, which can also be a day.
+
+### Results are judged after costs
+
+- **Fixed:** in a file with both `gross_return` and `net_return`, the figures before costs were judged when they came first, which flatters the
+  strategy, and the others counted as a second version. The figures after costs are judged now, and the report says which column it left out.
+  **Check such a file again.**
+
+### A cumulative return is read as a running total
+
+- **Fixed:** in a file with only a cumulative return column, each running total was judged as that day's return, so the verdict and every number
+  were wrong without a warning. Each day's return is worked out from the total now, and the report says so. **Check such a file again.**
+
+### The strategy is judged, not the market
+
+- **Fixed:** in a file with the columns `date,returns,strategy`, the layout many Python tutorials end with, the market's returns were judged
+  and the strategy counted as a second version. The strategy is judged now, against those returns, and the report says so. **Check such a
+  file again: its earlier verdict was about the wrong column.**
+- **Fixed:** `market_returns`, `benchmark_returns` or `spy_return`, written with an underscore, is the benchmark, no longer another version.
+
+### Try the checks yourself
+
+- **New:** "What it checks" can be tried. Pick luck, mistakes, costs or bad runs, move one slider and see what Compass says. The answers come
+  from the same checks that judge a real file, on simulated records.
 
 ### Crypto records get a full year
 

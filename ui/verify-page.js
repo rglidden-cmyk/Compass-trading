@@ -5,19 +5,21 @@ import { fromCode } from './code.js';
 import { bare, bareSheet, EVERY, monthTable, oneTable, tidyFile, undated, withNotes } from './bare.js';
 import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
-import { register, append, band, checkChain, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
-import { publicSummary, screen, DEFAULT_THRESHOLDS } from '../verify.js';
+import { register, sameStrategy, append, band, checkChain, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
+import { publicSummary, screen, luckyPasses, DEFAULT_THRESHOLDS } from '../verify.js';
 import { certify, canSign } from './certify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
-import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
+import { asPercents, fromTables, tidy, tidyColumns, tidyMany, withoutRepeats } from './tidy.js';
 import { htmlRows, unpack, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
+import { mountChecks } from './try-checks.js';
+import { bestSize } from '../stats.js';
 import { scrub, touchFirst, reduced, longDay, luckPct, plainDays, plainProblem } from './fmt.js';
 import { concentrationHtml, drawdownHtml, triesHtml, unitOf } from './robust.js';
 import { tradesHtml, spendRoom } from './trades-view.js';
-import { markdown, shareText } from './summary.js';
+import { batchCsv, markdown, shareText, bpsText } from './summary.js';
 import { roll, riseIn, positions, glide, EASE_OUT } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -205,9 +207,8 @@ function yearsHtml(years, benchmark) {
 /** Shown when the turnover is unknown: the cost per side that would erase the return, at a few trading speeds. */
 function costRoomHtml(c) {
   const name = { 2: 'Twice a year', 12: 'Once a month', 52: 'Once a week', 252: 'Every day' };
-  const bps = (x) => (x >= 1000 ? 'over 1,000 bps' : `${x >= 10 ? Math.round(x) : x.toFixed(1)} bps`);
-  return `<div class="costs room"><h3>How much trading cost it could take</h3><table><thead><tr><th>Whole account traded</th><th class="n">Cost per side that erases the return</th></tr></thead>
-    <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
+  return `<div class="costs room"><h3>How much trading cost it could take</h3><table><thead><tr><th>Whole account bought or sold</th><th class="n">Cost per side that erases the return</th></tr></thead>
+    <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bpsText(x.bps)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }
 /** Why a record's length did not earn full marks: ten years scored 0 of 10 without a word when the unseen part lost money. */
@@ -230,11 +231,6 @@ function challengeHtml(c, sizes, assumed = 0) {
     <div class="clegend"><span><b class="cs-pass"></b>Pass <strong class="num">${p(c.pass)}</strong>${c.medianDaysToPass ? ` <span class="muted">(median ${c.medianDaysToPass} days)</span>` : ''}</span><span><b class="cs-breach"></b>Breach <strong class="num">${p(c.breach)}</strong>${c.dailyBreach > 0 ? ` <span class="muted">(${p(c.dailyBreach)} on the daily limit)</span>` : ''}</span>${c.inconsistent > 0 ? `<span><b class="cs-cons"></b>Failed consistency <strong class="num">${p(c.inconsistent)}</strong></span>` : ''}<span><b class="cs-time"></b>Out of time <strong class="num">${rest}</strong></span></div>
     ${sizes?.length ? `<table class="csizes"><thead><tr><th>Position size</th><th class="n">Pass</th><th class="n">Breach</th><th></th></tr></thead><tbody>${sizes.map((z) => `<tr${z.size === 1 ? ' class="me"' : ''}><td>${z.size}× ${z.size === 1 ? '<span class="muted">(as given)</span>' : ''}</td><td class="n">${p(z.pass)}</td><td class="n">${p(z.breach)}</td><td>${z === bestSize(sizes) ? '<span class="pill good">best balance</span>' : ''}</td></tr>`).join('')}</tbody></table><p class="muted small-note">${bestSize(sizes) ? '“Best balance” passes most often with breaches under 15%. A larger size always raises the risk of a breach.' : sizes.some((z) => z.pass >= 0.005) ? 'No size passes at least half of the replays with breaches under 15%, so none is marked as best.' : 'Almost no replay passes at any of these sizes, so none is marked as best.'}</p>` : ''}</div>`;
 }
-/** The size worth pointing at, if there is one: a green badge on a size that mostly fails would read as advice to try it. */
-function bestSize(sizes) {
-  const ok = sizes.filter((z) => z.breach < 0.15 && z.pass >= 0.5);
-  return ok.length ? ok.reduce((a, b) => (b.pass > a.pass ? b : a)) : null;
-}
 /** With a problem in the data the score describes the error, not the strategy, so it is not shown at all. */
 const noScore = (rep) => rep.verdict.key === 'data';
 function gauge(score, tone) {
@@ -253,6 +249,7 @@ if (ONE && matchMedia('(hover: hover)').matches) for (const card of document.que
   card.addEventListener('pointerleave', () => { card.classList.remove('lean'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
 }
 if (ONE) mountFan($('.fan'), (t) => { $('#vSay').textContent = t; });
+if (ONE) mountChecks($('.tc'), reduced);
 const part = (name, label, html) => (ONE && html ? `${foldButton(name, label)}<div class="rep-part">${html}</div>` : html);
 const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.convincing.toLocaleString('en-US')} versions tried` : t.convincing ? 'unlikely only if you tried one version' : 'possible even on a first try'}`;
 /**
@@ -270,10 +267,12 @@ const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="as
  * A trade log gives profits in money, so every return, fall and challenge result depends on the balance it started from.
  * Most files don't say, and 100,000 is assumed. Asked here until the file or the person says.
  */
+/** A balance in words: 128,906.8, or 0.004 for an account in bitcoin. */
+const balanceText = (v) => v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 8 : 2 });
 const flagHtml = (f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(plainDays(f.text))}</div>`;
 const SIZES = [1000, 10000, 50000, 100000];
 const askAccount = (size, given, gone, fall) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">What did the account start with?</b>
-    <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : `${given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed.`}${fall > 0 ? ` On that balance, the worst fall was ${pct(fall)}.` : ' Every return depends on it.'}`}</p>
+    <p>${gone ? `${balanceText(size)} is too small to have survived these losses.` : `${given ? `Judged on a starting balance of ${balanceText(size)}.` : `The file doesn't say, so ${balanceText(size)} is assumed.`}${fall > 0 ? ` On that balance, the worst fall was ${pct(fall)}.` : ' Every return depends on it.'}`}</p>
     <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v / 1000}k</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
 /** Numbers without dates: how often they come is the one thing only the person knows. */
 const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-labelledby="askE"><b id="askE">What does each number cover?</b>
@@ -293,7 +292,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const own = ONE && sample, failed = rep.verdict.tone === 'bad' || (rep.verdict.key === 'unproven' && ['when', 'copy'].includes(rep.steps[0]?.id)), lead = ONE && (own || failed);
   const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
   const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
-  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? `, with ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(' and ')} counted in` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
+  const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? `, with ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(' and ')} counted in` : ''}, on a ${balanceText(rep.fromTrades.accountSize)} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
   const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15, s.robustShare == null && 'Half marks: it takes 3 full years to check.'], ['Not overfitted', rep.score.parts.pbo, 15, s.pbo == null && 'Half marks: add your other versions as columns to check.'], ['Length of the whole record', rep.score.parts.length, 10, rep.score.parts.length < 9.95 && lengthNote(s)]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
@@ -536,7 +535,7 @@ const SETTING = { name: 'Name', trials: 'Versions tried', holdoutStart: 'Stopped
 function whatMoved(was, now, wasMeta, meta) {
   const changed = Object.keys(SETTING).filter((k) => JSON.stringify(wasMeta[k] || null) !== JSON.stringify(meta[k] || null));
   if (!changed.length || !was?.ok || !now.ok) return null;
-  const show = (v, k0) => (k0 === 'accountSize' ? (v ? Number(v).toLocaleString('en-US') : was.fromTrades ? '100,000 (assumed)' : 'not given') : k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : k0 === 'holdoutStart' ? longDay(v) : String(v));
+  const show = (v, k0) => (k0 === 'accountSize' ? (v ? balanceText(Number(v)) : was.fromTrades ? '100,000 (assumed)' : 'not given') : k0 === 'live' ? (v ? 'on' : 'off') : v == null || v === '' ? 'not given' : typeof v === 'object' ? null : k0 === 'holdoutStart' ? longDay(v) : String(v));
   const what = changed.map((k) => { const a = show(wasMeta[k], k), b = show(meta[k], k); return a == null || b == null ? `${SETTING[k]} changed` : `${SETTING[k]}: ${a} → ${b}`; }).join(', ');
   const dd = (r) => (r.stats.challenge ? pct(r.stats.challenge.pass, 0) : '—');
   const moves = [['Verdict', was.verdict.label, now.verdict.label], ['Skill score', ...(noScore(was) || noScore(now) ? ['', ''] : [String(was.score.score), String(now.score.score)])], ['Luck-adjusted Sharpe', num(was.stats.haircut?.sharpe), num(now.stats.haircut?.sharpe)],
@@ -674,7 +673,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
     latestYears();
     if (moved) /* after the chart, so that it lands between the verdict and the chart */ (out.querySelector('.asks') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', movedHtml(moved));
-    const notes = [late, ...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored)].filter(Boolean);
+    const notes = [late, ...(input.notes || []), rep.fromTrades?.costNote, asideNote(rep.column, rep.ignored), marketNote(rep.column, rep.market), rep.running && `“${rep.column}” is a running total, so each period’s return was worked out from it.`, rep.factors && `“${rep.column}” was read as growth factors: 1.002 is a gain of 0.2%.`, rep.unit && `“${rep.column}” was read as ${rep.unit === 'bps' ? 'basis points: 25 is a gain of 0.25%' : 'log returns and turned into ordinary ones'}.`, hoursNote(rep.intraday)].filter(Boolean);
     if (notes.length) (out.querySelector('.rep-delta') || out.querySelector('.verdict')).insertAdjacentHTML('afterend', `<div class="rep-read"><b>How your data was read</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
     if (!rep.ok && !sizes && !short) out.insertAdjacentHTML('beforeend', helpHtml());
     // Percents with nothing to say so are the commonest wrong unit: offer to read them that way, never do it unasked.
@@ -695,7 +694,7 @@ async function onReportAction(act) {
   const rep = last.report;
   const slug = (rep.meta.name || 'strategy').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   if (act === 'json') { const { evidence, ...rest } = rep; download(`compass-verify-${slug}.json`, JSON.stringify({ ...rest, years: evidence.years }, null, 2), 'application/json'); }
-  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep), 'text/markdown'); }
+  if (act === 'md') { download(`compass-verify-${slug}.md`, markdown(rep, { simulated: last.source === 'sample' }), 'text/markdown'); }
   if (act === 'copy') {
     const text = shareText(rep, { simulated: last.source === 'sample', url: location.origin });
     if (await navigator.clipboard?.writeText(text).then(() => true, () => false)) return toast('Result copied. Paste it anywhere.');
@@ -710,8 +709,8 @@ async function onReportAction(act) {
   if (act === 'register') {
     if (!last.returns) return toast('Registering needs the original returns.');
     const rec = register(rep, last.returns, { name: rep.meta.name, today: today() });
-    // The same report is tracked once: a second copy would split its live record in two, or replace it.
-    const all = loadTracks(), had = Object.values(all).find((x) => x.report?.id === rep.id);
+    // The same strategy is tracked once: a second copy would split its live record in two, or replace it.
+    const all = loadTracks(), had = Object.values(all).find((x) => sameStrategy(x, rec));
     if (had) toast(`Already tracked since ${had.registeredAt}. Its record is unchanged.`);
     else { all[rec.id] = rec; saveTracks(all); gone.delete(rec.id); renderTracks(); toast('Now tracking. Add new returns here as they happen.'); }
     if ($('#track').matches('details')) $('#track').open = true;
@@ -782,17 +781,18 @@ function batchTbody(res) {
     // A phone has no room for the verdict column, so it is said beside the rules, unless the reason there already says it.
     const said = r.screen.failed[0] === v.label ? '' : `<span class="v-in">${esc(v.label)}</span>`;
     // Columns follow the ranking: verdict, score and your rules first, then the numbers behind them.
-    return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${ft.accountSize.toLocaleString()} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
+    return `<tr data-id="${esc(r.id)}" tabindex="0"><td>${esc(r.id)}${ft ? ` <span class="tag" title="Read as a trade log: ${ft.trades} trades on a ${balanceText(ft.accountSize)} balance${ft.assumedAccount ? ' (assumed)' : ''}">trade log${ft.assumedAccount ? ', assumed size' : ''}</span>` : ''}</td>
       <td class="c-v"><span class="pill ${v.tone}">${esc(v.label)}</span></td><td class="n">${unscored(r) ? '—' : rep.score.score}</td>
       <td>${said}${unchecked(r) ? `<span class="muted">${esc(whyNot(r))}</span>` : r.screen.pass ? '<span class="pass">✓ pass</span>' : `<span class="fail">✗ ${esc(r.screen.failed[0] || '')}${r.screen.failed.length > 1 ? `<span class="r-n"> +${r.screen.failed.length - 1} more</span><span class="r-all">, ${esc(r.screen.failed.slice(1).join(', '))}</span>` : ''}</span>`}</td>
       <td class="n c-r ${s.totalReturn > 0 ? 'pos' : s.totalReturn < 0 ? 'neg' : ''}">${s.totalReturn == null ? '—' : `${s.totalReturn > 0 ? '+' : ''}${Math.round(s.totalReturn * 100).toLocaleString('en-US').replace('-', '−')}%`}</td>
       <td class="n c-x">${num(s.reportedSharpe)}</td><td class="n c-x"><b>${num(s.haircut?.sharpe)}</b></td><td class="n c-x">${num(s.sortino)}</td><td class="n c-x">${s.fullMaxDrawdown == null ? '—' : `${s.fullMaxDrawdown < 0.005 ? '' : '−'}${pct(s.fullMaxDrawdown, 0)}`}</td><td class="n c-x">${num(s.profitFactor)}</td>
-      <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? ft.accountSize.toLocaleString('en-US') : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
+      <td class="n c-x">${s.challenge ? pct(s.challenge.pass, 0) : '–'}</td><td class="n c-x c-tl">${ft ? balanceText(ft.accountSize) : '—'}</td><td class="n c-x c-tl">${ft ? ft.trades.toLocaleString('en-US') : '—'}</td></tr>`;
   }).join('');
 }
 function batchHtml(res) {
   return `<p><span id="bSum">${summaryHtml(res)}</span> <span class="muted b-hint">${res.rows.every((x) => !x.report.ok) ? `${touchFirst() ? 'Tap' : 'Click'} a row to see why.` : `Ranked by verdict, then skill score. ${touchFirst() ? 'Tap' : 'Click'} a column to sort, a row for its full report.`}</span></p>
   ${ONE ? `<p id="bWhy" class="muted small-note">${whyFailed(res)}</p><p class="muted small-note"><span id="bTried">${triedText(res)}</span> <button type="button" class="link b-hint" data-bact="tries">Change the number</button></p>` : ''}
+  <p id="bLuck" class="small-note"${luckHtml(res) ? '' : ' hidden'}>${luckHtml(res)}</p>
   <div class="tbl-tools"><input type="search" id="bFilter" placeholder="Filter by name or verdict" aria-label="Filter results" value="${esc(batchFilter)}" />${ONE ? '' : `<span class="muted small-note">Profit factor and Sortino use daily returns. Luck-adjusted Sharpe = Harvey &amp; Liu haircut for the versions tried.</span>`}<span style="margin-left:auto"></span>${ONE ? '<button type="button" class="btn sm" data-bact="cols" aria-pressed="false">All columns</button>' : ''}<button type="button" class="btn sm" data-bact="csv">Export results (.csv)</button></div>
   <div class="tablewrap tall"><table class="sortable batch${res.rows?.some((x) => x.report?.fromTrades) ? '' : ' no-trades'}${ONE ? ' lite' : ''}"><thead><tr><th data-sort="id">Strategy</th><th class="c-v" data-sort="verdict">Verdict</th><th class="n" data-sort="score">Score</th><th data-sort="pass">Your rules</th><th class="n c-r" data-sort="total">Total return</th><th class="n c-x" data-sort="sharpe">Sharpe</th><th class="n c-x" data-sort="cut" title="Sharpe after correcting for the versions tried">Luck-adj. Sharpe</th><th class="n c-x" data-sort="sortino">Sortino</th><th class="n c-x" data-sort="dd">Max DD</th><th class="n c-x" data-sort="pf">Profit factor</th><th class="n c-x" data-sort="chal" title="Share of replays that pass the default prop-firm challenge (10% target, 5% daily, 10% total loss, 30 days)">Challenge</th><th class="n c-x c-tl" data-sort="acct">Account</th><th class="n c-x c-tl" data-sort="trades">Trades</th></tr></thead><tbody>
   ${batchTbody(res)}
@@ -818,6 +818,12 @@ function whyFailed(res) {
   const n = new Map(); for (const r of res.rows) if (!r.screen.pass && !unchecked(r)) n.set(r.screen.failed[0], (n.get(r.screen.failed[0]) || 0) + 1);
   return n.size ? `Main reasons for failing: ${[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${esc(k[0].toLowerCase() + k.slice(1))} (${c})`).join(', ')}.` : '';
 }
+/** Screening many at once is itself a search: how many would clear the luck check with no edge at all. */
+function luckHtml(res) {
+  const { thresholds: t } = batchJob.set, n = Math.round(luckyPasses(res.rows, t));
+  if (!(t.minDsr > 0)) return '<strong>The luck check is off</strong>, so strategies with no edge at all can pass.';
+  return n < 1 ? '' : `<strong>By luck alone, about ${n} of ${res.total} would clear your luck check</strong> with no edge at all.${res.passed && res.passed <= n ? ' No more than that pass here, so these passes prove little.' : ''} Raise “Min luck check %” to let fewer through.`;
+}
 function tally(res, was = null) {
   const bad = res.rows.filter(unchecked).length, n = res.total - bad;
   if (!n) return [bad === 1 ? 'This file could not be checked.' : 'None of these files could be checked.'];
@@ -836,6 +842,7 @@ function showAgain(rows) {
     if ($('#batchDetail').childElementCount) openRow(open, false);
   }
   $('#bSum').innerHTML = summaryHtml(lastBatch, was); if ($('#bWhy')) { $('#bWhy').innerHTML = whyFailed(lastBatch); $('#bTried').textContent = triedText(lastBatch); }
+  $('#bLuck').innerHTML = luckHtml(lastBatch); $('#bLuck').hidden = !$('#bLuck').innerHTML;
   say(summaryText(lastBatch, was));
 }
 function openRow(id, animate = true) {
@@ -904,16 +911,18 @@ function filesToItems({ files, as }) {
     if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(`${bareName(name)}${one.standIn ? ' (stand-in dates)' : ''}`, one.csv ?? text, account ?? one.account, one.standIn);
     for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });
-  return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), reads, choices };
+  const { items: own, repeated } = withoutRepeats(items);
+  return { items: own.slice(0, BATCH_MAX), over: Math.max(0, own.length - BATCH_MAX), reads, choices, repeated };
 }
 /** Screen the dropped files, then say above the ranking what was left out, how the rest was read and what was assumed. */
 async function screenDropped() {
-  const { skipped, files } = dropped, { items, over, reads, choices } = filesToItems(dropped), out = $('#result2');
+  const { skipped, files } = dropped, { items, over, reads, choices, repeated } = filesToItems(dropped), out = $('#result2');
   if (!await screenMany(items)) return;
   const flag = (s) => `<div class="flag" style="margin:0 0 12px">${s}</div>`;
   out.insertAdjacentHTML('afterbegin',
     // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
     (skipped.length ? flag(`Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that could not be read: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}`) : '')
+    + (repeated.length ? flag(`Left out ${repeated.length === 1 ? 'a strategy' : `${repeated.length} strategies`} with exactly the same results as another, so that ${repeated.length === 1 ? 'it doesn’t' : 'they don’t'} count twice: ${repeated.slice(0, 5).map(([a, b]) => `${esc(a)} (same as ${esc(b)})`).join(', ')}${repeated.length > 5 ? ` and ${repeated.length - 5} more` : ''}.`) : '')
     + (over ? flag(`Compass checks ${BATCH_MAX} strategies at a time. The first ${BATCH_MAX} are below; ${over} more ${over === 1 ? 'was' : 'were'} left out. Drop the rest as a separate file.`) : '')
     + choices.map(choiceHtml).join('') + readsHtml(reads, files.length));
 }
@@ -934,8 +943,10 @@ function readsHtml(reads, files) {
 
 // ---------- tracking (browser storage; records can be exported) ----------
 const TKEY = 'compass-verify-tracks-v1';
-function loadTracks() { try { return JSON.parse(localStorage.getItem(TKEY) || '{}'); } catch { return {}; } }
-function saveTracks(all) { try { localStorage.setItem(TKEY, JSON.stringify(all)); } catch { toast('This browser blocked storage; export the record to keep it.'); } }
+// Every record, when the browser refused to store them (blocked, private or full): they stay on this page, which says so.
+let unsaved = null;
+function loadTracks() { if (unsaved) return unsaved; try { return JSON.parse(localStorage.getItem(TKEY)) || {}; } catch { return {}; } }
+function saveTracks(all) { try { localStorage.setItem(TKEY, JSON.stringify(all)); unsaved = null; } catch { unsaved = all; } }
 const signed = (v) => { const x = Math.abs(v * 100).toFixed(1); return `${x === '0.0' ? '' : v < 0 ? '−' : '+'}${x}%`; };
 /** What one row of a record is called: a day, a week, or whatever its spacing makes it. */
 const periodWord = (ppy) => (ppy > 200 ? 'day' : ppy > 40 && ppy < 60 ? 'week' : ppy === 12 ? 'month' : 'period');
@@ -974,10 +985,11 @@ const gone = new Map();
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
   const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live ${periodWord(r.periodsPerYear)}${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
+  const atRisk = unsaved && all.length ? '<div class="trackgone" role="alert" data-unsaved><span><strong>This browser is not keeping your records.</strong> Its storage is blocked or full, so closing this page loses the latest changes. Choose “Save a copy” first, and restore it next time.</span></div>' : '';
   // The browser may clear its storage, and another computer never had it: a saved copy can be brought back.
-  const keep = `<div class="track-keep"><p>${all.length ? 'Records stay in this browser, which can clear them. Save a copy now and then.' : 'Saved a record before?'}</p><div class="actions"><label class="abtn">Restore a saved record<input type="file" accept=".json,application/json" data-trestore class="sr" /></label></div></div>`;
+  const keep = `<div class="track-keep"><p>${atRisk ? 'Saved a record before?' : all.length ? 'Records stay in this browser, which can clear them. Save a copy now and then.' : 'Saved a record before?'}</p><div class="actions"><label class="abtn">Restore a saved record<input type="file" accept=".json,application/json" data-trestore class="sr" /></label></div></div>`;
   if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>' + keep; return; }
-  el.innerHTML = undo + all.map((rec) => {
+  el.innerHTML = atRisk + undo + all.map((rec) => {
     const b = band(rec), said = b.n ? trackSays(b, rec) : null;
     const status = said ? `<div class="tsaid ${b.status === 'inside' && !b.beatsLuck ? 'close' : b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
       <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe).replace('-', '−')} live, ${num(b.expectedSharpe).replace('-', '−')} in the unseen part of the backtest.</p>`
@@ -1087,18 +1099,24 @@ function readLive(text, rec, account) {
   const late = fromFuture(rows.map((r) => r.date)); if (late) return { error: late };
   const pace = paceSays(rec, rows); if (pace) return { error: pace };
   if (p.blanks) t.notes.push(blankNote(p));
+  // Balances give one return fewer than there are days: say so when the day without one is new to the record.
+  const first = p.strategy.kind === 'equity' ? lines.map((l) => l.match(/^"?(\d{4}-\d\d-\d\d)/)?.[1]).filter(Boolean).sort()[0] : '';
+  if (first > lastDay(rec)) t.notes.push(`${longDay(first)} is only the starting point, so it has no return of its own. If you have an earlier figure, cancel and include it.`);
   return { rows, notes: t.notes };
 }
+const lastDay = (rec) => rec.rows.at(-1)?.date ?? rec.lastDate;
 /** Closed trades for a tracked strategy, on the balance its record has reached. A record without one asks for it (need). */
 function liveTrades(t, rec, account) {
   const lines = t.csv.split('\n').filter((l) => l.trim()), one = lines.length === 2; if (one) lines.push(lines[1]); // the reader wants two trades or more
-  let list; try { list = tradesToReturnsCsv(lines.join('\n'), { accountSize: 1e15 }).list.slice(0, one ? 1 : undefined); } catch (err) { return { error: err.message }; }
+  let list, x; try { x = tradesToReturnsCsv(lines.join('\n'), { accountSize: 1e15 }); list = x.list.slice(0, one ? 1 : undefined); } catch (err) { return { error: err.message }; }
   const late = fromFuture(list.map((t) => t.d)); if (late) return { error: late };
+  // How much of a running total was made on its first day can't be told without the total before it, and a wrong day can't be taken back.
+  if (x.runningFrom > lastDay(rec)) return { error: `“${x.profitColumn}” is a running total, and this one starts on ${longDay(x.runningFrom)}, after the last recorded day. Include the total from ${longDay(lastDay(rec))} or before, so the first new profit can be worked out.` };
   if (!rec.balance) return { list, notes: t.notes, need: true, account, rows: [] };
   return onBalance(rec, list, rec.balance, t.notes);
 }
 function onBalance(rec, list, balance, notes) {
-  const x = tradesToLive(rec, list, balance), money = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }), n = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
+  const x = tradesToLive(rec, list, balance), money = balanceText, n = (k, w) => `${k.toLocaleString('en-US')} ${w}${k === 1 ? '' : 's'}`;
   if (x.wiped) return { error: `These trades lose more than the ${money(balance)} in the account, on ${longDay(x.wiped)}. Check that they belong to this strategy.` };
   if (!x.rows.length) return { error: 'There is no trade here from after the last recorded day.' };
   const pace = paceSays(rec, x.rows); if (pace) return { error: pace };
@@ -1117,7 +1135,7 @@ function tooEarly(rec, skipped, added) {
 function askLive(card, rec, { rows, notes, balance, need, list, account }) {
   if (need) {
     card.querySelector('.trackask')?.remove();
-    card.insertAdjacentHTML('beforeend', `<form class="trackask rep-read" novalidate><label for="tb-${esc(rec.id)}"><b>What was the balance before the first new trade?</b></label><p>These are trades in money. This record has no balance yet, and needs one to turn them into returns.</p><input id="tb-${esc(rec.id)}" type="number" min="1" step="any" inputmode="decimal" value="${account || ''}" /><p class="paste-read bad" role="status" hidden></p><div class="actions"><button type="submit" class="primary">Use this balance</button><button type="button" data-tcancel>Cancel</button></div></form>`);
+    card.insertAdjacentHTML('beforeend', `<form class="trackask rep-read" novalidate><label for="tb-${esc(rec.id)}"><b>What was the balance before the first new trade?</b></label><p>These are trades in money. This record has no balance yet, and needs one to turn them into returns.</p><input id="tb-${esc(rec.id)}" type="number" min="0" step="any" inputmode="decimal" value="${account || ''}" /><p class="paste-read bad" role="status" hidden></p><div class="actions"><button type="submit" class="primary">Use this balance</button><button type="button" data-tcancel>Cancel</button></div></form>`);
     const form = card.querySelector('.trackask'), box = form.querySelector('input'); box.focus();
     form.addEventListener('submit', (e) => {
       e.preventDefault(); const v = Number(box.value), got = v > 0 && v < 1e12 ? onBalance(rec, list, v, notes) : { error: 'Enter a balance above zero.' }, said = form.querySelector('.paste-read');
@@ -1225,12 +1243,14 @@ const worthSaying = (n) => !/^There was no row of column names|^“strategy” w
 // Pasting: the same check without a file. The box says how the cells were read before anything is checked, so a wrong
 // date order or a percent taken for a decimal is caught by the person who knows the numbers.
 const asideNote = (column, names) => (names?.length ? `“${column}” was judged. ${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'was not used, and does not count as a version' : 'were not used, and do not count as versions'} you tried.` : '');
+const hoursNote = (rows) => (rows ? `The file has several rows a day, so its ${rows.toLocaleString('en-US')} rows were combined into daily returns.` : '');
+const marketNote = (column, name) => (name ? `“${column}” was judged. “${name}” was read as the market’s own returns, so it is the benchmark.` : '');
 const blankNote = (p) => (p.blanks ? `${p.blanks} date${p.blanks === 1 ? ' has' : 's have'} no figure and will be left out.` : '');
 function readBack(csv, when = true) {
   const p = parseReturnsCsv(csv), per = periodicity(p.dates), day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const kind = { percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.kind];
+  const kind = { factors: 'read as growth factors (1.002 is a gain of 0.2%)', running: 'worked out from a running total', percent: 'read as percents', equity: 'an account balance, turned into returns', returns: 'read as decimals (0.01 is 1%)' }[p.strategy.running ? 'running' : p.strategy.factors ? 'factors' : p.strategy.kind];
   const lead = p.fromTrades ? `${p.fromTrades.trades} trades, turned into ${p.strategy.r.length} daily returns` : `${p.strategy.r.length} ${per ? `${per.name} ` : ''}returns, ${kind}`;
-  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}.${when ? ` ${day(p.dates[0])} to ${day(p.dates.at(-1))}.` : ''}${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
+  return { kind: p.fromTrades ? 'trades' : p.strategy.kind, text: `${lead}.${when ? ` ${day(p.dates[0])} to ${day(p.dates.at(-1))}.` : ''}${p.benchmark ? ` Benchmark: ${p.benchmark.name}.` : ''}${p.variants.length ? ` ${p.variants.length} other version${p.variants.length === 1 ? '' : 's'}.` : ''}${p.intraday ? ` ${hoursNote(p.intraday)}` : ''}${p.ignored?.length ? ` ${asideNote(p.strategy.name, p.ignored)}` : ''}${p.market ? ` ${marketNote(p.strategy.name, p.market)}` : ''}${p.blanks ? ` ${blankNote(p)}` : ''}${p.fromTrades?.costNote ? ` ${p.fromTrades.costNote}` : ''}` };
 }
 function wirePaste() {
   const box = $('#pasteBox'), area = $('#pasteText'), btn = $('#paste1'), out = $('#pasteRead'), go = $('#pasteGo'), pc = $('#pastePct'), every = $('#pasteEvery');
@@ -1371,9 +1391,7 @@ async function init() {
     if (b?.dataset.bact === 'full') return openFull($('#result2 tr.sel')?.dataset.id);
     if (b?.dataset.bact === 'list') { const tr = $('#result2 tr.sel') || $('#bFilter'); tr.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); return tr.focus({ preventScroll: true }); }
     if (b && lastBatch) {
-      const head = 'strategy,account_size,total_return,sharpe,sortino,max_drawdown,profit_factor,trades,luck_adjusted_sharpe,verdict,score,oos_sharpe,deflated_sharpe,challenge_pass,pass,failed_rules,report_id';
-      const lines = lastBatch.rows.map((r) => { const s = r.report.stats || {}, ft = r.report.fromTrades; const q = (x) => `"${String(x).replace(/"/g, '""')}"`; return [q(r.id), ft?.accountSize ?? '', num(s.totalReturn, 4), num(s.reportedSharpe, 3), num(s.sortino, 3), num(s.fullMaxDrawdown, 3), num(s.profitFactor, 3), ft?.trades ?? '', s.haircut ? num(s.haircut.sharpe, 3) : '', verdictOf(r).label, unscored(r) ? '' : r.report.score.score, num(s.oosSharpe, 3), num(s.dsr, 3), s.challenge ? num(s.challenge.pass, 3) : '', r.screen.pass, q(unchecked(r) ? r.report.reasons.flatMap(plainProblem).join(' ') : r.screen.failed.join('; ')), r.report.id || ''].join(','); });
-      download('compass-verify-screen.csv', [head, ...lines].join('\n'), 'text/csv'); return;
+      download('compass-verify-screen.csv', batchCsv(lastBatch.rows, (r) => ({ verdict: verdictOf(r).label, score: unscored(r) ? '' : r.report.score.score, failed: unchecked(r) ? r.report.reasons.flatMap(plainProblem).join(' ') : r.screen.failed.join('; ') })), 'text/csv'); return;
     }
     const fold = e.target.closest('[data-rfold]'); if (fold) return toggleFold(fold);
     const tr = e.target.closest('tr[data-id]');

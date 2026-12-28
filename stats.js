@@ -107,6 +107,12 @@ export function minTrackRecord(r, srStar = 0, conf = 0.95) {
   return 1 + Math.max(1e-12, 1 - skew * sr + ((kurt - 1) / 4) * sr * sr) * (normInv(conf) / (sr - srStar)) ** 2;
 }
 
+/** The position size worth pointing at, or null: a green badge on a size that mostly fails would read as advice to try it. */
+export function bestSize(sizes) {
+  const ok = sizes.filter((z) => z.breach < 0.15 && z.pass >= 0.5);
+  return ok.length ? ok.reduce((a, b) => (b.pass > a.pass ? b : a)) : null;
+}
+
 /**
  * Prop-firm challenge simulator. Replays the strategy's own daily returns (stationary block bootstrap, so streaks
  * and volatility clusters are kept) through a challenge: reach `target` total profit within `days` trading days,
@@ -201,9 +207,19 @@ export function deflatedSharpe(r, trials = 1, srVar = null) {
   const n = r.length;
   const v = srVar ?? 1 / Math.max(1, n - 1);
   const N = Math.max(1, trials);
-  const g = 0.5772156649; // Euler–Mascheroni
-  const srStar = N > 1 ? Math.sqrt(v) * ((1 - g) * normInv(1 - 1 / N) + g * normInv(1 - 1 / (N * Math.E))) : 0;
+  const srStar = Math.sqrt(v) * bestOf(N);
   return { dsr: psr(r, srStar), srStarAnnual: srStar * Math.sqrt(PERIODS), trials: N };
+}
+/** The best of N draws of pure luck, on average, in standard errors. */
+function bestOf(N) {
+  const g = 0.5772156649; // Euler–Mascheroni
+  return N > 1 ? (1 - g) * normInv(1 - 1 / N) + g * normInv(1 - 1 / (N * Math.E)) : 0;
+}
+
+/** The chance that one strategy with no edge, judged as the best of `trials`, still has a Deflated Sharpe of at least `level`. */
+export function passByLuck(trials, level) {
+  if (!(level > 0)) return 1;
+  return level >= 1 ? 0 : 1 - normCdf(bestOf(Math.max(1, trials)) + normInv(level));
 }
 
 /**
@@ -321,6 +337,16 @@ export function spaTest(excess, opt = {}) {
 }
 
 /**
+ * The columns that are different candidates. The same trades at another size (1x, 2x) have the same Sharpe on every stretch, so ranking them
+ * only measures the tie. Columns count as one when, scaled to equal size, they differ by under 0.5% of it; rounding stays below that.
+ */
+function candidates(M) {
+  const N = M[0].length, size = Array.from({ length: N }, (_, j) => Math.sqrt(M.reduce((s, r) => s + r[j] * r[j], 0)) || 1), kept = [];
+  const same = (i, j) => { let d = 0; for (const r of M) { d += (r[i] / size[i] - r[j] / size[j]) ** 2; if (d > 2e-5) return false; } return true; };
+  for (let j = 0; j < N; j++) if (!kept.some((i) => same(i, j))) kept.push(j);
+  return kept;
+}
+/**
  * Probability of Backtest Overfitting via combinatorially symmetric cross-validation (Bailey, Borwein,
  * López de Prado & Zhu 2017). M: T rows (periods) × N columns (variants) of returns. The rows are cut into S equal
  * blocks; for each way of choosing S/2 blocks as in-sample (all C(S, S/2) when ≤ maxCombos, else a seeded sample),
@@ -328,8 +354,11 @@ export function spaTest(excess, opt = {}) {
  * PBO = share of λ ≤ 0 (the in-sample winner lands at or below the out-of-sample median).
  */
 export function pbo(M, { S = 16, maxCombos = 1000, seed = 7 } = {}) {
-  const T = M.length, N = M[0]?.length || 0;
+  const T = M.length; let N = M[0]?.length || 0;
   if (N < 2 || T < S * 5) return null;
+  const kept = candidates(M);
+  if (kept.length < 2) return null; // one strategy at several sizes: nothing was picked
+  if (kept.length < N) { M = M.map((r) => kept.map((j) => r[j])); N = kept.length; }
   if (S % 2) S -= 1;
   const size = Math.floor(T / S);
   const blocks = Array.from({ length: S }, (_, b) => [b * size, b === S - 1 ? T : (b + 1) * size]);
