@@ -242,3 +242,15 @@ test('a list of trades is read with the same date styles as a table of returns',
   assert.equal(both.notes.length, 1); assert.match(both.notes[0], /“entry time” and “exit time”/); assert.match(both.csv, /\n1700000000,2024-01-30 15:00:00,2024-01-30 15:00:00,120/);
   const plain = file((d) => `${d} 15:00`); assert.deepEqual(tidy(plain), { csv: plain, notes: [] });
 });
+
+test('a profit in money headed with a strategy\'s name is money, one column or several', () => {
+  const X = [[120, -30], [-80.5, 44], [40, 61], [15, -9]], sum = (k) => X.map((x, i) => X.slice(0, i + 1).reduce((a, y) => a + y[k], 0)), made = (csv) => parseReturnsCsv(csv).trades?.map((t) => Math.round(t.pnl * 100) / 100);
+  const file = (head, f) => [head, ...D.map((d, i) => `${d},${f(i)}`)].join('\n'), one = X.map((x) => x[0]), two = X.map((x) => x[1]);
+  for (const [head, f] of [['date,alpha pnl,beta pnl', (i) => X[i]], ['date,pnl_alpha,pnl_beta', (i) => X[i].map((v) => `$${v}`)], ['date,alpha cumulative pnl,Beta Cum. P&L ($)', (i) => [sum(0)[i], sum(1)[i]]], ['date,alpha pnl,beta profit,benchmark', (i) => [...X[i], 0.001]]]) {
+    const c = tidyColumns(file(head, f)); assert.deepEqual(c.items.map((x) => made(x.csv)), [one, two], head); assert.match(c.notes.join(' '), /hold profit in money, so the account size matters/); assert.equal(/not used beside/.test(c.notes.join(' ')), head.includes('benchmark'));
+  }
+  const t = tidy(file('date,alpha pnl', (i) => one[i])); assert.deepEqual(made(t.csv), one); assert.match(t.notes[0], /“alpha pnl” holds profit in money/);
+  // Small figures and percents are returns, and a figure that is not profit made is left as it is.
+  for (const head of ['date,alpha pnl,beta pnl', 'date,Profit taking,Momentum']) assert.ok(tidyColumns(file(head, (i) => X[i].map((v) => v / 1e4))).items.every((x) => !made(x.csv)), head);
+  for (const head of ['date,alpha pnl %', 'date,alpha unrealized pnl', 'date,profit target']) assert.equal(tidy(file(head, (i) => one[i])).csv.split('\n')[0], head);
+});

@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Profit in money per strategy
+
+- **Fixed:** a file with a column of profit in money for each strategy ("alpha pnl", "beta pnl") was read as returns of thousands of percent, and every strategy was called
+  a data problem. Each one is now read as money, as a plain "pnl" column already was, and the page says so. The same goes for one such column on its own.
+
 ### Trade lists accept the same dates as returns
 
 - **Fixed:** a list of trades with dates like 02-Jan-2024 or "Jan 2, 2024", with a weekday in front, or with Unix times (as many crypto exports have) was refused. These are

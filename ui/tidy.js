@@ -208,6 +208,16 @@ export function fromTables(tables) {
   return { text: csv(best.map((r) => Array.from({ length: wide }, (_, j) => r[j] ?? ''))), notes: [], account: null };
 }
 
+const NOT_MADE = /\b(unreali[sz]ed|open|max(imum)?|min(imum)?|avg|average|mean|total|factor|target|margin|ratio|percent|pct)\b|%/;
+/**
+ * A strategy's own profit in money, with its name in the heading ("alpha pnl", "Gold cumulative P&L ($)"): the heading a list of
+ * trades has for it, or null. Money is told from returns by size, as for a plain "pnl": half the days are above 5.
+ */
+function moneyHeading(name, cells) {
+  const n = name.toLowerCase().replace(/[_\s-]+/g, ' ').trim(); if (!/(^|\s)(pnl|p ?[&/] ?l|profit)(\s|$)/.test(n) || NOT_MADE.test(n)) return null;
+  const v = cells.filter((c) => c !== '' && c != null).map(Number).filter(Number.isFinite).map(Math.abs).sort((a, b) => a - b);
+  return v.length && v[v.length >> 1] > 5 ? (/\b(cum(ulative)?|running|accumulated)\b/.test(n) ? 'cumulative pnl' : 'pnl') : null;
+}
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
@@ -232,6 +242,7 @@ function clean(head, rows, percent, notes) {
   }
   return { head, body };
 }
+const inMoney = (names, more) => `${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'holds' : 'hold'} profit in money, so the account size matters.${more ? ' Other columns are not used beside it.' : ''}`;
 /** One strategy's rows as CSV, oldest first. */
 function toCsv(head, body, notes) {
   const day = (r) => (/^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d)?$/.test(r[0]) ? r[0] : null);
@@ -313,7 +324,11 @@ export function tidy(text, { percent = false } = {}) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
-  const { head, body } = clean(rows[0], rows.slice(1), percent, notes);
+  const { head, body } = clean(rows[0], rows.slice(1), percent, notes), aside = helperColumns(head.slice(1));
+  // One strategy's profit in money, headed with its name, and nothing else to judge.
+  const made = head.map((n, j) => (j && !aside.has(j - 1) && !['benchmark', 'factor'].includes(columnRole(n)) && numberReader(body.map((r) => r[j] ?? '')).isNumber ? j : 0)).filter(Boolean);
+  const k = made[0], money = made.length === 1 && moneyHeading(rows[0][k], body.map((r) => r[k]));
+  if (money) { notes.push(inMoney([rows[0][k]], head.length > 2)); return { csv: toCsv([head[0], money], body.map((r) => [r[0], r[k] ?? '']), notes), notes }; }
   return { csv: toCsv(head, body, notes), notes };
 }
 
@@ -341,7 +356,9 @@ export function tidyColumns(text) {
   if (market > 0) head[market] = `market ${head[market]}`; // apart from its strategy column, the name alone must say what it is
   // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.
   const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
-  const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));
+  const money = new Map(own.map((j) => [j, moneyHeading(first[j] ?? '', body.map((r) => cell(r, j)))]).filter(([, h]) => h));
+  if (money.size) notes.push(inMoney([...money.keys()].map((j) => first[j]), shared.length > 0));
+  const items = own.map((j) => (money.has(j) ? { id: first[j], csv: toCsv([head[0], money.get(j)], body.filter((r) => cell(r, j) !== '').map((r) => [r[0], cell(r, j)]), notes) } : { id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));
   const names = items.map((x) => x.id);
   return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set(notes)] };
 }
