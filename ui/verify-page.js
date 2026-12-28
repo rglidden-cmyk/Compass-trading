@@ -190,13 +190,14 @@ function yearsHtml(years, benchmark) {
   if (!(years?.length >= 2)) return '';
   const vals = years.flatMap((y) => [y.ret, y.bench]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), H = 84, span = hi - lo || 1;
   const px = (v) => (v / span) * H, zero = px(hi), s = (v) => { const t = (v * 100).toFixed(Math.abs(v) < 0.01 ? 1 : 0); return Number(t) ? `${v > 0 ? '+' : ''}${t}%` : '0%'; }, vs = benchmark ? 'the benchmark' : 'zero';
+  const short = (v) => (v >= 10 ? `${Math.round(v / 10)}k%` : v >= 1 ? s(v).slice(1) : s(v)); // a bar on a phone has room for four characters
   const done = years.filter((y) => y.complete), won = done.filter((y) => y.ret > y.bench).length, part = years.length - done.length;
   return `<div class="yrs"><h3>Year by year</h3><ol style="--h:${H}px">${years.map((y) => {
     const up = y.ret >= 0, h = Math.max(1, Math.abs(px(y.ret))), end = up ? zero - h : zero + h, bm = zero - px(y.bench);
     // The figure sits past the bar's end; when the benchmark line would cross it there, it moves past the line too.
     const near = benchmark && (up ? bm > end - 21 && bm < end : bm < end + 21 && bm > end), at = near ? bm : end;
     return `<li class="${y.ret > y.bench ? 'won' : 'lost'}"><span class="visually-hidden">${esc(y.year)}${y.complete ? '' : ' (part year)'}: strategy ${s(y.ret)}${benchmark ? `, benchmark ${s(y.bench)}` : ''}, ${Math.abs(y.ret - y.bench) < 1e-9 ? 'level' : y.ret > y.bench ? 'ahead' : 'behind'}.</span>
-      <span class="y-plot" aria-hidden="true"><i class="y-bar" style="top:${(up ? zero - h : zero).toFixed(1)}px;height:${h.toFixed(1)}px"></i><i class="y-zero" style="top:${zero.toFixed(1)}px"></i>${benchmark ? `<i class="y-bm" style="top:${bm.toFixed(1)}px"></i>` : ''}<b style="top:${(up ? at - 18 : at + 3).toFixed(1)}px">${s(y.ret)}</b></span>
+      <span class="y-plot" aria-hidden="true"><i class="y-bar" style="top:${(up ? zero - h : zero).toFixed(1)}px;height:${h.toFixed(1)}px"></i><i class="y-zero" style="top:${zero.toFixed(1)}px"></i>${benchmark ? `<i class="y-bm" style="top:${bm.toFixed(1)}px"></i>` : ''}<b style="top:${(up ? at - 18 : at + 3).toFixed(1)}px">${short(y.ret)}</b></span>
       <span class="y-yr" aria-hidden="true">${esc(y.year)}${y.complete ? '' : '*'}</span></li>`; }).join('')}</ol>
     <p class="muted small-note">${done.length ? `Ahead of ${vs} in <strong>${won} of ${done.length}</strong> complete years. ` : ''}Blue years were ahead, grey years were not.${benchmark ? ' The line across each year is the benchmark.' : ''}${part ? ' * Part of a year: not counted.' : ''}</p></div>`;
 }
@@ -310,28 +311,28 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   <div class="cols">
     <div><h3>Key numbers</h3><table><tbody>
       <tr><td>Return for the risk taken, before and after tuning stopped${term('Sharpe')}</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
-      <tr><td>Return a year after tuning stopped${m.benchmark ? ', above the benchmark' : ''}${term('95% range')}</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
+      ${broken ? '' : `<tr><td>Return a year after tuning stopped${m.benchmark ? ', above the benchmark' : ''}${term('95% range')}</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
       <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${pct(s.dsr, 0)}, needs 95%</td></tr>
-      <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>
+      <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>`}
       <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       <tr><td>Years after tuning stopped</td><td class="n">${unseenYears(rep, broken)}</td></tr>
       <tr><td>Years of data</td><td class="n">${num(s.haveYears, 1)}${!Number.isFinite(s.minBacktestYears) || s.minBacktestYears < 0.05 ? '' : `, needs ${num(s.minBacktestYears, 1)}`}</td></tr>
-      ${s.realityCheckP != null ? `<tr><td>How often luck alone would do as well as the best version${term('Reality Check')}</td><td class="n">${pct(s.realityCheckP)}</td></tr>` : ''}
-      ${s.spaP != null ? `<tr><td>The same, not counting hopeless versions${term('Hansen SPA')}</td><td class="n">${pct(s.spaP)}</td></tr>` : ''}
+      ${s.realityCheckP != null && !broken ? `<tr><td>How often luck alone would do as well as the best version${term('Reality Check')}</td><td class="n">${pct(s.realityCheckP)}</td></tr>` : ''}
+      ${s.spaP != null && !broken ? `<tr><td>The same, not counting hopeless versions${term('Hansen SPA')}</td><td class="n">${pct(s.spaP)}</td></tr>` : ''}
       ${rep.evidence?.meta?.periodsPerYear === 365 ? '<tr><td>Days counted as a year (weekends are in this record)</td><td class="n">365</td></tr>' : ''}
-    </tbody></table></div>
+    </tbody></table>${broken ? '<p class="muted small-note" data-left-out>The luck check, costs, replays and prop-firm odds are left out. Worked out from faulty returns, they would only describe the fault.</p>' : ''}</div>
     <div>${broken ? '' : `<h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Problems in the data</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>`}
       ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
-  ${foldButton('more', `Market, best ${unitOf(m.frequency)}s, falls and costs`)}
+  ${broken ? '' : `${foldButton('more', `Market, best ${unitOf(m.frequency)}s, falls and costs`)}
   <div class="pairs">
   ${s.conditions && (s.conditions.months || s.conditions.volatility) ? conditionsHtml(s.conditions) : ''}
-  ${s.concentration ? concentrationHtml(s.concentration, broken ? '' : ', so this does not change the score', m.frequency) : ''}
+  ${s.concentration ? concentrationHtml(s.concentration, ', so this does not change the score', m.frequency) : ''}
   ${s.drawdowns ? drawdownHtml(s.drawdowns) : ''}
   ${rep.costs ? `<div class="costs"><h3>Trading costs</h3><table><thead><tr><th>Cost per side</th><th class="n">Sharpe</th><th class="n">Return a year</th></tr></thead><tbody>${rep.costs.map((c) => `<tr><td>${c.bps} bps</td><td class="n">${num(c.sharpe)}</td><td class="n">${pct(c.annualReturn)}</td></tr>`).join('')}</tbody></table><p class="muted small-note">With the whole account traded ${num(m.turnoverPerYear, 1).replace(/\.0+$/, '')} times a year. 1 bps is 0.01% of each trade.${s.costRoom?.bps ? ` About ${Math.round(s.costRoom.bps).toLocaleString('en-US')} bps per side would erase the whole return.` : ''}</p></div>` : s.costRoom && !s.trades ? costRoomHtml(s.costRoom) : ''}
-  </div>
-  ${s.challenge ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes, rep.fromTrades?.assumedAccount ? rep.fromTrades.accountSize : 0)}` : ''}
+  </div>`}
+  ${s.challenge && !broken ? `${foldButton('challenge', `Prop-firm challenge: ${Math.round(s.challenge.pass * 100)}% of replays pass`)}${challengeHtml(s.challenge, s.challengeSizes, rep.fromTrades?.assumedAccount ? rep.fromTrades.accountSize : 0)}` : ''}
   ${ONE ? part('checked', 'What was checked', `${tradenote}<p class="muted small-note">${details}${haircut ? ` · Sharpe corrected for luck: ${haircut}` : ''}</p>`) : ''}
   ${part('save', 'Save or share', `<div class="actions">
     <button type="button" data-act="json">Download JSON</button>
@@ -441,7 +442,7 @@ function growthHint(dates) {
   const gap = (Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 864e5 / Math.max(1, dates.length - 1), unit = gap < 4 ? 'day' : gap < 20 ? 'week' : 'month';
   return `${touchFirst() ? 'Tap or slide' : window.matchMedia?.('(any-pointer: coarse)').matches ? 'Hover or tap' : 'Hover'} for any ${unit}.`;
 }
-const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+const pct1 = (v) => `${v >= 0.0005 ? '+' : ''}${(Math.abs(v) < 0.0005 ? 0 : v * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 /** What stands under the chart until a day is picked: how the whole record ended. */
 const growthWhole = (own, bench, fall) => `<b>Whole record</b><span>Strategy <b>${pct1(own)}</b></span>${bench == null ? '' : `<span>Benchmark <b>${pct1(bench)}</b></span>`}<span>Deepest fall <b>${pct1(fall)}</b></span>`;
 function wireGrowth(host, dates, r, b) {

@@ -53,7 +53,7 @@ with sync_playwright() as p:
     # Until a day is picked, the line under it gives the whole record: where the last day ends, and the deepest fall.
     whole = page.inner_text("#result1 .g-read"); assert whole.startswith("Whole record") and "Deepest fall" in whole and "-" in whole.split("Deepest fall")[1], whole
     chart = page.locator("#result1 .growth svg"); chart.focus(); page.keyboard.press("End"); last = page.inner_text("#result1 .g-read"); page.keyboard.press("Home"); first = page.inner_text("#result1 .g-read")
-    assert "+0.0%" in first and "Strategy" in last and first != last, (first, last)
+    assert "Strategy 0.0%" in first and "+0.0%" not in first and "Strategy" in last and first != last, (first, last)
     ends = lambda t: re.findall(r"(?:Strategy|Benchmark)\s+(\S+%)", t); assert len(ends(whole)) == 2 and ends(whole) == ends(last), (whole, last)
     page.keyboard.press("ArrowRight"); said = chart.get_attribute("aria-valuetext"); shown = page.inner_text("#result1 .g-read")
     assert shown != first and said.split(":")[0] in shown and "strategy" in said and "below peak" in said and int(chart.get_attribute("aria-valuenow")) > 0, (said, shown)
@@ -146,6 +146,20 @@ with sync_playwright() as p:
     wait(page, "document.querySelector('#result1').innerText.includes('Peeks at the future')", 20000)
     assert page.inner_text("#result1 [data-verdict]").strip() == "Data problem"
     assert page.query_selector("#result1 .flag"), "no flag shown"
+    # Nothing that reads like good news is worked out from returns that can't be trusted: on the page, in the saved
+    # summary or on the certificate.
+    all_said = page.evaluate("document.querySelector('#result1').textContent"); assert "are left out" in all_said
+    for x in ("Prop-firm challenge", "Best balance", "Luck check, after", "Trading costs", "Without its best", "erase the whole", "needs 95%", "+0.0%"): assert x not in all_said, f"a data problem still shows: {x}"
+    vp = page.viewport_size; page.set_viewport_size({"width": 390, "height": 844})
+    for f in page.query_selector_all("#result1 [data-rfold]"):
+        if f.get_attribute("aria-expanded") != "true": f.click()
+    gaps = page.evaluate("[...document.querySelectorAll('#result1 .y-plot b')].map((b) => { const q = document.createRange(); q.selectNodeContents(b); return q.getBoundingClientRect(); }).map((r, i, a) => (i ? r.left - a[i - 1].right : 9))")
+    assert len(gaps) > 8 and min(gaps) > 0, f"the year figures run into each other on a phone: {gaps}"
+    page.set_viewport_size(vp)
+    assert page.evaluate("""async () => { const [{ markdown }, { verify }, { concentrationHtml }] = await Promise.all([import('/ui/summary.js'), import('/verify.js'), import('/ui/robust.js')]);
+      const n = 600, dates = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10)), rep = verify({ returns: Array.from({ length: n }, (_, i) => 0.004 + (i % 5) * 0.001), dates });
+      const md = markdown(rep), t = concentrationHtml({ toErase: null, rows: [{ drop: 0, totalReturn: 12.875, sharpe: 1.49 }] });
+      return rep.verdict.key === 'data' && !/Luck check|erase the return|whole gain is gone|replays/.test(md) && /Worst fall/.test(md) && t.includes('+1,287.5%') || md; }""") is True
 
     # Register the honest one and see it in Track forward with an intact chain.
     page.click(".samples [data-sample=honest]")

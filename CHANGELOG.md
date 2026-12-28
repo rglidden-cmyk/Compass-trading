@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+### Faulty returns no longer earn good news
+
+- **Fixed:** a report that said "Something is wrong with these returns" still went on to say "Prop-firm challenge: 100% of replays pass", marked a "best balance" position size and gave the returns 100% on the luck check. Those parts, with costs, best days and market conditions, are now left out, and the report says why. The saved summary and the certificate do the same.
+- **Fixed:** a record with no real fall showed "Deepest fall +0.0%", and large returns in "Without its best days" had no thousands separators.
+- **Fixed:** on a phone, yearly returns above 100% ran into each other under "Year by year".
+
 ### A forged certificate shows nothing it claims
 
 - **Fixed:** a certificate link that had been altered said "Not verified", then still listed the altered figures with "No problems found in the data" and "Compass verified the returns provided". It now says not to rely on it, why, and what to ask for, and repeats nothing from the link.

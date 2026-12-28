@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (03:25 hourly run): faulty returns no longer earn good news
+
+- **How:** opened every part of all four example reports and read them from top to bottom as text.
+- **Why did a data problem show a 100% pass rate?** The score and gauge were removed for faulty returns when that verdict was added, but every section added later had to remember to do the same, and most didn't.
+- **Fix:** everything worked out from the returns to judge them (luck, costs, best days, market conditions, prop-firm odds) is left out, and one sentence says so. What helps to find the fault stays: the chart, the years, the Sharpe and the worst fall.
+- **Comparable products:** from general knowledge, not looked up this hour: a lab does not print results from a spoiled sample; it says the sample was spoiled and asks for another.
+
 ## 2026-12-28 (02:25 hourly run): a forged certificate shows nothing it claims
 
 - **How:** opened a real certificate from a SIMULATED report at phone and desktop size and on paper, then changed the last six characters of its signature, then opened the page with no certificate.

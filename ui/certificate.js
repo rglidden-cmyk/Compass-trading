@@ -23,7 +23,7 @@ function says(s) {
 }
 /** The figures, in the words the report uses. One that was not measured is left out. */
 function facts(s) {
-  const has = (x) => x != null, tries = s.trials > 1 && has(s.haircutSharpe);
+  const has = (x) => x != null, sound = s.verdict !== 'data', tries = s.trials > 1 && has(s.haircutSharpe);
   return [
     ['Period', `${day(s.from)} to ${day(s.to)}, ${s.frequency}`],
     ['Results', s.live ? 'Live or forward-tracked' : 'Backtest'],
@@ -31,10 +31,10 @@ function facts(s) {
     ['Stopped tuning on', s.holdoutDeclared ? day(s.holdoutStart) : 'Not given'],
     has(s.sharpe) && ['Sharpe (return for the risk taken)', tries ? `${nf(s.sharpe)}, or ${nf(s.haircutSharpe)} after ${s.trials} tries` : nf(s.sharpe)],
     has(s.oosSharpe) && [s.holdoutDeclared ? 'Sharpe after tuning stopped' : `Sharpe from ${esc(day(s.holdoutStart))}, treated as unseen`, nf(s.oosSharpe)],
-    has(s.dsr) && ['Luck check (Deflated Sharpe)', pc(s.dsr)],
-    has(s.pbo) && ['Chance it was overfitted', pc(s.pbo)],
+    sound && has(s.dsr) && ['Luck check (Deflated Sharpe)', pc(s.dsr)],
+    sound && has(s.pbo) && ['Chance it was overfitted', pc(s.pbo)],
     has(s.maxDD) && ['Worst fall', pc(s.maxDD, 1)],
-    has(s.challengePass) && ['Typical prop-firm challenge', `Passed in ${pc(s.challengePass)} of replays`],
+    sound && has(s.challengePass) && ['Typical prop-firm challenge', `Passed in ${pc(s.challengePass)} of replays`],
   ].filter(Boolean);
 }
 
