@@ -106,10 +106,12 @@ judged only on days from then on. Nothing is traded.
 
 ### 7. The yearly review
 
-After every 252 booked days, `npm run paper -- --promote` applies the promotion rule (version `promote-3`, declared
-2026-12-26, before the record had any forward days; `promote-2` added the missed-days rule, `promote-3` a better test):
+After every 252 booked days, `npm run paper -- --promote` applies the promotion rule (version `promote-4`, declared
+2026-12-26, before the record had any forward days; `promote-2` added the missed-days rule, `promote-3` a better test,
+`promote-4` the interest rule):
 
-- **Candidates:** every trend book except the champion, the ablation and books that borrow.
+- **Candidates:** every trend book except the champion, the ablation, books that borrow and `tbill-cash` (the champion plus
+  interest). A book that earns interest on idle cash is compared with `tbill-cash`, not with the champion.
 - **Test:** a paired t-test of the Sharpe difference on 21-day blocks of common days, with Holm's correction across all
   candidates. The significance level is 2.5% at the first review and halves at each later one, so the total chance
   of a false promotion is held to about 5% however many years the record runs. How small a lead it can find is in
