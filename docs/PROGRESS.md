@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (small amounts in "Your trades")
+
+- `money()` keeps two figures under a tenth; `shares()` adds a decimal to win rates when whole numbers would mislead.
+
 ## 2026-12-28 (saved summary)
 
 - `markdown()` adds the yearly return with its 95% range and takes `{ simulated }`. `bpsText()` is shared by the page and the file.

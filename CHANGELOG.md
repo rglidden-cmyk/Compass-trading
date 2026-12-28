@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Small amounts and rare wins are no longer rounded away
+
+- **Fixed:** for a trade log in a large unit such as bitcoin, "Your trades" said each trade kept 0.00. Amounts under a tenth now show two figures: 0.0021.
+- **Fixed:** a strategy that wins 1 trade in 200 "needs about 0% to break even". Shares near 0% or 100%, or too close to tell apart, now have a decimal.
+
 ### The saved summary says what the report says
 
 - **Fixed:** the Markdown summary left out the yearly return after tuning stopped and its range, the figure most verdicts rest on. It is there now.
