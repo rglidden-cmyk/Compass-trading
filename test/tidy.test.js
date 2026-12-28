@@ -176,6 +176,23 @@ test('workbooks: dates, percents and shared text come out as they look in the sh
   assert.equal(await workbookSheets(new Uint8Array([0x50, 0x4B, 3, 4, ...Array(60).fill(0)])), null, 'a damaged one');
 });
 
+test('OpenDocument workbooks: the same table as in Excel, whatever is repeated, spanned, noted or locked', async () => {
+  const cell = (type, v, text = '', more = '') => `<table:table-cell table:style-name="ce1" office:value-type="${type}" ${type === 'date' ? `office:date-value="${v}"` : type === 'string' ? '' : `office:value="${v}"`} calcext:value-type="${type}"${more}><text:p>${text}</text:p></table:table-cell>`;
+  const row = (cells, more = '') => `<table:table-row table:style-name="ro1"${more}>${cells}</table:table-row>`, gap = (n) => `<table:table-cell table:number-columns-repeated="${n}"/>`;
+  const sheet = (rows) => `<table:table table:name="S" table:style-name="ta1"><table:table-column table:default-cell-style-name="Default"/>${rows}</table:table>`;
+  const head = row(cell('string', '', 'date') + gap(1) + '<table:table-cell office:value-type="string"><office:annotation><text:p>a note</text:p></office:annotation><text:p>P&amp;L <text:span>US</text:span>D</text:p></table:table-cell>' + gap(16381));
+  const xml = `<office:document-content><office:body><office:spreadsheet>${sheet(row(gap(16384), ' table:number-rows-repeated="1048576"'))}${sheet(`<table:table-header-rows>${head}</table:table-header-rows><table:table-row/>`
+    + D.map((d, i) => row(cell('date', `${d}T12:00:00`, 'shown another way') + gap(1) + cell('percentage', R[i], '1%') + gap(16381))).join('') + row(gap(16384), ' table:number-rows-repeated="1048000"'))}</office:spreadsheet></office:body></office:document-content>`;
+  const parts = { mimetype: 'application/vnd.oasis.opendocument.spreadsheet', 'content.xml': xml, 'META-INF/manifest.xml': '<manifest:manifest/>' }, sheets = await workbookSheets(zip(parts));
+  assert.equal(sheets.length, 1, 'an empty sheet is left out'); assert.equal(sheets[0].length, D.length + 1);
+  assert.deepEqual(sheets[0].slice(0, 2), [['date', '', 'P&L USD'], ['2024-01-30 12:00', '', '0.5%']]);
+  const p = parseReturnsCsv(tidy(fromTables(sheets).text).csv); assert.deepEqual(p.dates, D); p.strategy.r.forEach((x, i) => near(x, R[i], 1e-12));
+  const twice = await workbookSheets(zip({ ...parts, 'content.xml': sheet(row(cell('float', '7', '7', ' table:number-columns-repeated="2"') + '<table:covered-table-cell/>' + cell('currency', '-3.5', '$3.50'), ' table:number-rows-repeated="2"')) }));
+  assert.deepEqual(twice, [[['7', '7', '', '-3.5'], ['7', '7', '', '-3.5']]]);
+  await assert.rejects(workbookSheets(zip({ ...parts, 'META-INF/manifest.xml': '<manifest:encryption-data/>' })), /locked/);
+  assert.equal(await workbookSheets(zip({ ...parts, mimetype: 'application/vnd.oasis.opendocument.text' })), null, 'a letter is not a workbook');
+});
+
 test('percents with nothing to say so are offered, never assumed, and only where the figures call for it', () => {
   const r = [0.4, -1.1, 0.7, 2.3, -0.2, 0], b = r.map((x) => x / 200), csv = (f) => ['date,return,benchmark', ...r.map((x, i) => `2024-01-0${i + 1},${f(x)},${b[i]}`)].join('\n');
   const got = asPercents(csv((x) => x)); assert.deepEqual(got.names, ['return']);

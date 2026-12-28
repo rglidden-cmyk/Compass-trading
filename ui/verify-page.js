@@ -586,7 +586,7 @@ function shortHtml({ have, need, freq }, csv, dates) {
     <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 }
 // A file that can't be checked ends with what would work and two ways to try again.
-const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, a table of months and years, a plain list of returns, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx), JSON and web page reports all work.</p>
+const helpHtml = () => `<div class="rep-help"><p><b>What Compass reads:</b> a date and that day's return on each line, a table of months and years, a plain list of returns, one row per closed trade with a close time and a profit, a QuantConnect result, or a trade list saved by TradingView or MetaTrader. CSV, Excel (.xlsx), OpenDocument (.ods), JSON and web page reports all work.</p>
   <pre>date,return\n2024-01-02,0.4%\n2024-01-03,-0.2%</pre>
   <div class="actions"><button type="button" class="primary" data-act="pick">Choose another file</button><button type="button" data-act="paste">Paste the numbers</button></div></div>`;
 // A setting changed further up or down the page redraws a report that is out of sight. This says so, and leads there.
@@ -984,7 +984,7 @@ function renderTracks() {
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.label === 'Data problem' ? '' : rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass nw">record intact ✓</span>' : '<span class="fail nw">record was changed ✗</span>'}</span></div>
       ${status}
       <div class="actions">
-        <label class="abtn primary">Add new returns<input type="file" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz" data-append class="sr" /></label>
+        <label class="abtn primary">Add new returns<input type="file" accept=".csv,.tsv,.txt,.xlsx,.ods,.htm,.html,.json,.jsonl,.zip,.gz" data-append class="sr" /></label>
         <button type="button" data-tpaste aria-expanded="false">Paste returns</button>
         <button type="button" data-texport>Save a copy</button>
         <button type="button" data-tdelete>Remove</button>
@@ -1177,11 +1177,11 @@ async function readText(file) {
   const exportCsv = 'Export your returns or trade history as CSV and drop that file.';
   if (b.length > 60e6) return fail('is larger than 60 MB.', 'Export a shorter period, or only the list of trades.');
   if (starts(0x50, 0x4B, 0x03, 0x04) || starts(0x50, 0x4B, 0x05, 0x06)) {
-    let sheets; try { sheets = await workbookSheets(b); } catch { return fail('is a workbook that could not be opened. It may be damaged, or too large.', 'Save the sheet as CSV (comma-separated) and drop that file.'); }
-    if (!sheets) return /\.(ods|numbers|xlsb|docx|pptx)$/i.test(file.name) ? fail('is a kind of document Compass can’t open.', 'Save the table as an Excel workbook (.xlsx) or as CSV, and drop that file.') : fail('is a packed file that could not be opened, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
+    let sheets; try { sheets = await workbookSheets(b); } catch (e) { return e.message === 'locked' ? fail('is locked with a password.', 'Save it without the password, and drop that file.') : fail('is a workbook that could not be opened. It may be damaged, or too large.', 'Save the sheet as CSV (comma-separated) and drop that file.'); }
+    if (!sheets) return /\.(odt|numbers|xlsb|docx|pptx)$/i.test(file.name) ? fail('is a kind of document Compass can’t open.', 'Save the table as an Excel workbook (.xlsx) or as CSV, and drop that file.') : fail('is a packed file that could not be opened, and not an Excel workbook.', 'Unzip it, and drop the file inside.');
     return fromTables(sheets) || bareSheet(sheets) || fail('is a workbook, but none of its sheets has a column of dates with figures beside it, or a list of closed trades.', 'Drop the workbook that holds them.');
   }
-  if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
+  if (starts(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return /\.xlsx$/i.test(file.name) ? fail('is locked with a password.', 'Save it without the password, and drop that file.') : fail('is an older Office file, such as an Excel 97–2003 workbook (.xls), not text.', 'Save the sheet as CSV (comma-separated) and drop that file.');
   if (starts(0x25, 0x50, 0x44, 0x46)) return fail('is a PDF, not text.', exportCsv);
   if (starts(0x89, 0x50, 0x4E, 0x47) || starts(0xFF, 0xD8, 0xFF) || starts(0x47, 0x49, 0x46, 0x38)) return fail('is a picture, not text.', exportCsv);
   let enc = 'utf-8';

@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **LibreOffice and Google Sheets files open.** An `.ods` workbook used to be refused with advice to convert it. It is
+  now read like an Excel one: dates, percents, notes, several sheets, also inside a ZIP.
+- **A workbook with a password says so.** A locked `.xlsx` was called "an older Office file".
+
 - **The ranking says how many tries it assumes.** Every ranked strategy is judged as the best of 10 versions, while a
   single check starts at one, so the same file could be "Likely overfit" in one and "Underperforming" in the other. The
   number now stands above the ranking, with a button that leads to it.

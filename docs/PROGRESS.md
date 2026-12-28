@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (14:25 hourly run): one more kind of workbook
+
+- **How:** read the tracking part in full first, with good, bad and too few live results (SIMULATED, clock moved on). Its odds, range and words agree, so nothing changed there.
+- **Why was `.ods` refused?** Only because nobody had written the reader. It is a ZIP with XML inside, like `.xlsx`, so it needs no library: about 35 lines in `ui/report-file.js`.
+- **Checked against the real thing:** LibreOffice saved the steady example (2,521 rows) and the trade log (1,279 rows) as `.ods`. Every cell equals its `.xlsx` twin (numbers to nine decimals). The tests use small ones made in the test.
+- **The trap:** the format writes "the same cell again, 16,384 times" for empty space, and a million rows as one. Only cells with something in them are unrolled, with a ceiling.
+- **Not tested:** an `.ods` saved by Google Sheets itself, and a real locked file. Still refused with advice: `.numbers`, `.xlsb`, `.tar.gz`, Parquet.
+- **Comparable products:** from general knowledge, not looked up this hour: portfolio trackers mostly take CSV and Excel only.
+
 ## 2026-12-28 (13:25 hourly run): say what is assumed
 
 - **How:** read the overfit and data-problem examples and a ranking of every example file in full (all SIMULATED).

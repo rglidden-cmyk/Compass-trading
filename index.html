@@ -68,7 +68,7 @@
               <p><strong>Drop your backtest or trade log here</strong></p>
               <p class="drop-do"><button type="button" class="btn primary" id="pick1">Choose a file</button> <button type="button" class="btn ghost" id="paste1" aria-expanded="false" aria-controls="pasteBox">Paste numbers</button></p>
               <p class="muted">TradingView, QuantConnect, MetaTrader, Excel or CSV. Your file never leaves your browser.</p>
-              <input type="file" id="file1" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz,text/csv" multiple hidden />
+              <input type="file" id="file1" accept=".csv,.tsv,.txt,.xlsx,.ods,.htm,.html,.json,.jsonl,.zip,.gz,text/csv" multiple hidden />
             </div>
       <div class="paste" id="pasteBox" hidden>
               <label for="pasteText">Paste your returns, with their dates if you have them</label>
@@ -151,7 +151,7 @@
                 <li><strong>QuantConnect:</strong> on the backtest’s Overview tab, choose “Download Results”. Drop the JSON file. <a href="/quantconnect.html">See how it works</a>.</li>
                 <li><strong>MetaTrader 5:</strong> after a test, right-click its results and save the report as a web page or for Excel. Drop that file.</li>
                 <li><strong>Interactive Brokers:</strong> download an activity statement as CSV. Drop the whole file.</li>
-                <li><strong>Anywhere else:</strong> a column of returns or balances, with dates beside it if you have them, as CSV, Excel or pasted. A ZIP file is fine too.</li>
+                <li><strong>Anywhere else:</strong> a column of returns or balances, with dates beside it if you have them, as CSV, Excel, LibreOffice or pasted. A ZIP file is fine too.</li>
               </ul>
             </details>
       <details class="rules"><summary>Is my data uploaded?</summary><p>No. Checks run in your browser. Nothing is sent unless you ask for a signed certificate, and even then nothing is stored.</p></details>
@@ -177,7 +177,7 @@
             <svg class="drop-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
             <p><strong>Drop strategy files here</strong> or <button type="button" class="link" id="pick2">choose files</button></p>
             <p class="muted">Returns, trade logs, or TradingView, MetaTrader and Excel files. Everything runs in your browser.</p>
-            <input type="file" id="file2" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz,text/csv" multiple hidden />
+            <input type="file" id="file2" accept=".csv,.tsv,.txt,.xlsx,.ods,.htm,.html,.json,.jsonl,.zip,.gz,text/csv" multiple hidden />
           </div>
           <div class="samples"><span class="muted">Or</span> <button type="button" class="chip" id="sampleBatch">screen 30 sample applicants</button> <span class="sim-stamp">SIMULATED</span></div>
           <div id="result2" class="result"></div>

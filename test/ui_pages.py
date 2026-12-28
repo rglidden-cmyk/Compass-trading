@@ -947,6 +947,17 @@ with sync_playwright() as p:
         grid = [l.split(",") for l in ex1.strip().splitlines() if not l.startswith("#")]
         as_csv = drop_one("a.csv", ex1.encode()); as_book = drop_one("a.xlsx", workbook(grid)); score = lambda t: re.search(r"(\d+) skill score", t)
         assert score(as_csv) and score(as_book) and score(as_csv).group(1) == score(as_book).group(1), f"a workbook should score as its CSV does: {as_book[:160]}"
+        # LibreOffice's kind of workbook gives the same score; one with a password says so.
+        def opendoc(rows, manifest="<m/>"):
+            cell = lambda c: f'<table:table-cell office:value-type="float" office:value="{c}"/>' if re.fullmatch(r"-?[\d.]+(e-?\d+)?", c) else f'<table:table-cell office:value-type="date" office:date-value="{c}"/>' if re.fullmatch(r"\d{4}-\d\d-\d\d", c) else f'<table:table-cell office:value-type="string"><text:p>{c}</text:p></table:table-cell>'
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet"); z.writestr("META-INF/manifest.xml", manifest)
+                z.writestr("content.xml", '<x><table:table table:name="S">' + "".join("<table:table-row>" + "".join(map(cell, r)) + "</table:table-row>" for r in rows) + "</table:table></x>")
+            return out.getvalue()
+        as_ods = drop_one("a.ods", opendoc(grid)); assert score(as_ods) and score(as_ods).group(1) == score(as_csv).group(1), as_ods[:160]
+        t = drop_one("b.ods", opendoc(grid, "<encryption-data/>")); assert "locked with a password" in t and "without the password" in t, t[:200]
+        t = drop_one("c.xlsx", bytes([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + bytes(600)); assert "locked with a password" in t and "older Office" not in t, t[:200]
         # TradingView's list of trades: an entry and an exit row for each trade, with cumulative columns that give the balance.
         rows, cum = [], 0
         for k in range(1, 161):

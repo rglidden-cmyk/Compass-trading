@@ -1,5 +1,5 @@
-// Reads the files trading platforms and spreadsheets save when they don't save text: Excel workbooks (.xlsx) and reports
-// saved as web pages (.htm). It turns them into rows of plain cells; ui/tidy.js decides what the rows mean. Nothing in the
+// Reads the files trading platforms and spreadsheets save when they don't save text: Excel workbooks (.xlsx), OpenDocument
+// ones from LibreOffice and Google Sheets (.ods), and reports saved as web pages (.htm). It turns them into rows of plain cells; ui/tidy.js decides what the rows mean. Nothing in the
 // file runs: a workbook is unzipped and its XML scanned, and a web page is never put into the document.
 const MAX_BYTES = 80e6; // unpacked, over all the parts read: a small file can unpack to something enormous
 
@@ -55,7 +55,7 @@ function unzip(b) {
   return parts;
 }
 
-const READS = /\.(csv|tsv|txt|xlsx|html?|json|jsonl|ndjson)$/i;
+const READS = /\.(csv|tsv|txt|xlsx|ods|html?|json|jsonl|ndjson)$/i;
 /**
  * The files inside a ZIP or gzip file that could hold results: { files: [{ name, bytes }] }. { error } says why there are none:
  * 'locked', 'large', 'damaged' or 'empty'. Null when it is not packed, or is a workbook, which is a ZIP file of its own kind.
@@ -86,9 +86,37 @@ function styleKinds(xml) {
     return id === '9' || id === '10' ? 'percent' : (+id >= 14 && +id <= 17) || id === '22' ? 'date' : null;
   });
 }
-/** The sheets of an .xlsx workbook, each a list of rows. Null when the ZIP file is not a workbook. */
+/** The words of an OpenDocument cell: its paragraphs, without the note someone may have pinned to it. */
+const words = (xml) => [...xml.replace(/<office:annotation\b[\s\S]*?<\/office:annotation>/g, '').matchAll(/<text:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:p>)/g)]
+  .map((m) => unescape((m[1] ?? '').replace(/<text:(s|tab|line-break)\b[^>]*>/g, ' ').replace(/<[^>]*>/g, ''))).join(' ').trim();
+/** The sheets of an OpenDocument workbook. A run of equal cells or rows is written once, with a count: a whole empty sheet is one cell. */
+function openSheets(xml) {
+  const sheets = [], many = (a, k) => Math.max(1, Number(attr(a, `table:number-${k}-repeated`)) || 1);
+  for (const [, table] of xml.matchAll(/<table:table(?=[\s>])[^>]*>([\s\S]*?)<\/table:table>/g)) {
+    const rows = [];
+    for (const [, ra, body] of table.matchAll(/<table:table-row(?=[\s>])([^>]*[^/>]|)>([\s\S]*?)<\/table:table-row>/g)) {
+      const cells = []; let j = 0;
+      for (const [, a, c = ''] of body.matchAll(/<table:(?:covered-)?table-cell(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/g)) {
+        const type = attr(a, 'office:value-type'), v = attr(a, 'office:value'), n = Number(v), k = many(a, 'columns');
+        const x = type === 'date' ? (attr(a, 'office:date-value') ?? '').slice(0, 16).replace('T', ' ').replace(' 00:00', '')
+          : type === 'percentage' && v ? `${Number((n * 100).toPrecision(12))}%` : (type === 'float' || type === 'currency') && v ? v.trim() : words(c) || attr(a, 'office:string-value') || '';
+        if (x !== '') { while (cells.length < Math.min(j, 1000)) cells.push(''); for (let i = 0; i < k && cells.length < 1000; i++) cells.push(x); }
+        if ((j += k) > 999) break;
+      }
+      if (cells.length) for (let k = Math.min(many(ra, 'rows'), 10000); k > 0; k--) rows.push(cells);
+    }
+    if (rows.length) sheets.push(rows);
+  }
+  return sheets;
+}
+/** The sheets of an .xlsx or .ods workbook, each a list of rows. Null when the ZIP file is not a workbook. Throws 'locked' for one with a password. */
 export async function workbookSheets(bytes) {
-  const parts = unzip(bytes); if (!parts?.has('xl/workbook.xml')) return null;
+  const parts = unzip(bytes), read = async (n) => new TextDecoder().decode(await parts.get(n)());
+  if (parts?.has('content.xml') && parts.has('mimetype') && /opendocument\.spreadsheet/.test(await read('mimetype'))) {
+    if (parts.has('META-INF/manifest.xml') && /encryption-data/.test(await read('META-INF/manifest.xml'))) throw new Error('locked');
+    return openSheets(await read('content.xml'));
+  }
+  if (!parts?.has('xl/workbook.xml')) return null;
   const get = async (name) => (parts.has(name) ? new TextDecoder().decode(await parts.get(name)()) : '');
   const book = await get('xl/workbook.xml'), kinds = styleKinds(await get('xl/styles.xml')), shared = [...tags(await get('xl/sharedStrings.xml'), 'si')].map((m) => plain(m[2] ?? ''));
   const epoch = /<(?:\w+:)?workbookPr\b[^>]*date1904\s*=\s*"(1|true)"/i.test(book) ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
