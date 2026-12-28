@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Adding to a tracked strategy never loses the first day
+
+- **Fixed:** a running profit in money that started after the last recorded day put a wrong profit, often 0%, on its first day, for good. It now asks for the last recorded
+  day's total too. Balances that start on a new day say that the first one has no return of its own.
+
 ### A running profit in money can be checked
 
 - **Fixed:** a file with only "Cumulative P&L ($)" was read as returns of thousands of percent and called a data problem. Each day's profit is now worked out from the

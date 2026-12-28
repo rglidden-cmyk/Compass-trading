@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (first day of what is added)
+
+- `tradesToReturnsCsv()` returns `runningFrom`; `liveTrades()` and `readLive()` in `ui/verify-page.js` compare the first day with the last recorded one.
+
 ## 2026-12-28 (running profit in money)
 
 - `runningProfit()` in `validate.js` finds the column; `tradesToReturnsCsv()` takes the differences. The Python client reads no money columns, so it is unchanged.

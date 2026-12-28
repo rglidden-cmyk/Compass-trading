@@ -925,13 +925,19 @@ function readLive(text, rec, account) {
   const rows = p.dates.map((d, i) => ({ date: d, r: p.strategy.r[i] })).slice(0, one ? 1 : undefined);
   const late = fromFuture(rows.map((r) => r.date)); if (late) return { error: late };
   if (p.blanks) t.notes.push(blankNote(p));
+  // Balances give one return fewer than there are days: say so when the day without one is new to the record.
+  const first = p.strategy.kind === 'equity' ? lines.map((l) => l.match(/^"?(\d{4}-\d\d-\d\d)/)?.[1]).filter(Boolean).sort()[0] : '';
+  if (first > lastDay(rec)) t.notes.push(`${longDay(first)} is only the starting point, so it has no return of its own. If you have an earlier figure, cancel and include it.`);
   return { rows, notes: t.notes };
 }
+const lastDay = (rec) => rec.rows.at(-1)?.date ?? rec.lastDate;
 /** Closed trades for a tracked strategy, on the balance its record has reached. A record without one asks for it (need). */
 function liveTrades(t, rec, account) {
   const lines = t.csv.split('\n').filter((l) => l.trim()), one = lines.length === 2; if (one) lines.push(lines[1]); // the reader wants two trades or more
-  let list; try { list = tradesToReturnsCsv(lines.join('\n'), { accountSize: 1e15 }).list.slice(0, one ? 1 : undefined); } catch (err) { return { error: err.message }; }
+  let list, x; try { x = tradesToReturnsCsv(lines.join('\n'), { accountSize: 1e15 }); list = x.list.slice(0, one ? 1 : undefined); } catch (err) { return { error: err.message }; }
   const late = fromFuture(list.map((t) => t.d)); if (late) return { error: late };
+  // How much of a running total was made on its first day can't be told without the total before it, and a wrong day can't be taken back.
+  if (x.runningFrom > lastDay(rec)) return { error: `“${x.profitColumn}” is a running total, and this one starts on ${longDay(x.runningFrom)}, after the last recorded day. Include the total from ${longDay(lastDay(rec))} or before, so the first new profit can be worked out.` };
   if (!rec.balance) return { list, notes: t.notes, need: true, account, rows: [] };
   return onBalance(rec, list, rec.balance, t.notes);
 }

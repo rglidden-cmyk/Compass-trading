@@ -273,7 +273,7 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   if (pi < 0 || ci < 0) throw new Error('Trade log needs a profit column and a close time column.');
   const ti = h.findIndex((x) => /^type$/i.test(x)); // MetaTrader lists money paid in or out among the trades
   const num = (v) => readAmount(v).value, units = new Set(); let empty = 0;
-  let list = [], begun = ''; const rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
+  let list = [], begun = '', runningFrom = ''; const rows = lines.slice(1).map((l) => splitCsv(l, delim)).filter((f) => !/^(balance|credit|deposit|withdrawal)\b/i.test(f[ti] ?? ''));
   const { included, signs } = readCosts(h, rows, pi, costs, num);
   for (const f of rows) {
     const d = normDate(String(f[ci] ?? '').replace(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/, '$1-$2-$3'));
@@ -298,6 +298,7 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
     const l = inOrder(list), step = l.map((t, i) => t.total - (i ? l[i - 1].total : 0)), usual = median(step.slice(1).map(Math.abs)), partway = Math.abs(step[0]) > 20 * usual;
     if (l[0].d === l.at(-1).d) throw new Error(`"${raw[pi]}" is a running total, so it takes two days or more to see what was made.`);
     list = l.map((t, i) => ({ d: t.d, pnl: step[i] + t.extra })).slice(partway ? 1 : 0);
+    runningFrom = l[0].d;
     begun = `“${raw[pi]}” is a running total, so each row's profit was worked out from it.${partway ? ` It already stood at ${l[0].total.toLocaleString('en-US')} on ${l[0].d}, so the first profit counted is the next one.` : ''}`;
   }
   const { days, r, wiped } = dailyReturns(list, accountSize);
@@ -305,7 +306,7 @@ export function tradesToReturnsCsv(text, { accountSize = 100000 } = {}) {
   const named = costs.map((i) => `“${raw[i]}”`).join(' and '), costNote = !costs.length ? (/\bgross\b/i.test(h[pi]) ? `“${raw[pi]}” is before costs and the file lists none, so the real result is lower.` : '') : included ? `The profit is already after ${named}, so nothing more was taken off.` : signs.includes(-1) ? `${named} ${costs.length === 1 ? 'was' : 'were'} taken off each trade's profit.` : '';
   const emptyNote = empty ? `${empty} ${empty === 1 ? 'row has' : 'rows have'} no profit (an open or cancelled trade, for example) and ${empty === 1 ? 'was' : 'were'} left out.` : '';
   const out = ['date,strategy', ...days.map((d, i) => `${d},${r[i].toFixed(8)}`)];
-  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: raw[pi], closeColumn: raw[ci], costColumns: costs.map((i) => raw[i]), costNote: [begun, costNote, emptyNote].filter(Boolean).join(' ') };
+  return { csv: out.join('\n'), list, trades: list.length, days: days.length, accountSize, profitColumn: raw[pi], closeColumn: raw[ci], runningFrom, costColumns: costs.map((i) => raw[i]), costNote: [begun, costNote, emptyNote].filter(Boolean).join(' ') };
 }
 
 /**

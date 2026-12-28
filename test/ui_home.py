@@ -258,6 +258,16 @@ with sync_playwright() as p:
         said = g.inner_text(".trackask"); assert "the balance goes from" in said and "count as 0%" in said and f"5 Jan 2099: +{100 / start * 100:.2f}%" in said and "0.00%" not in said, said
         g.locator(".trackask").screenshot(path=os.path.join(OUT, f"live-{kind}.png")); g.click("[data-tadd]")
         rec = g.evaluate(held); assert abs(rec["rows"][-1]["r"] - 100 / start) < 1e-9 and abs(rec["balance"] - start - 100) < .011, (rec["rows"][-1], rec["balance"], start)
+        # A running total has to reach back to the last recorded day, or its first new profit would be a guess.
+        send = lambda text: (g.set_input_files("#trackList [data-append]", {"name": "more.csv", "mimeType": "text/csv", "buffer": text.encode()}), g.wait_for_timeout(300))
+        head = "date,Cumulative P&L ($)\n"; send(head + "2099-01-06,5150\n2099-01-07,5120\n2099-01-08,5180")
+        assert "is a running total" in g.inner_text("#vtoast") and "5 Jan 2099" in g.inner_text("#vtoast") and g.locator(".trackask").count() == 0, g.inner_text("#vtoast")
+        send(head + "2099-01-05,5100\n2099-01-06,5150\n2099-01-07,5120\n2099-01-08,5180"); said = g.inner_text(".trackask"); assert f"6 Jan 2099: +{50 / (start + 100) * 100:.2f}%" in said and "3 periods" in said, said
+        g.click("[data-tcancel]")
+        # Balances that start on a new day say that the first has no return; from the last recorded day on nothing is missing, so they are added.
+        more = "2099-01-06,10100\n2099-01-07,10050\n2099-01-08,10080"; send("date,balance\n" + more); said = g.inner_text(".trackask"); assert "6 Jan 2099 is only the starting point" in said and "2 periods" in said, said
+        assert g.evaluate(SIDE); g.locator(".trackask").screenshot(path=os.path.join(OUT, "live-start.png")); g.click("[data-tcancel]")
+        n = len(rec["rows"]); send("date,balance\n2099-01-05,10000\n" + more); got = [x["date"] for x in g.evaluate(held)["rows"][n:]]; assert got == ["2099-01-06", "2099-01-07", "2099-01-08"], got
         assert g.evaluate(SIDE) and not errors, errors; cx.close()
     b.close()
 
