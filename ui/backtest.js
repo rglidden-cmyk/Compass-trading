@@ -200,10 +200,12 @@ $('#cfg').addEventListener('submit', async (e) => {
     const cash = cashFund ? series[cashFund] : null; if (cashFund) delete series[cashFund];
     if (cashFund && !cash?.length) throw new Error(`No prices for ${cashFund}, the T-bill fund this version holds its idle cash in.`);
     if (Object.keys(series).length < 5) throw new Error('Too few instruments returned data.');
+    const missing = symbols.filter((s) => !series[s]), noBench = ({ SPY: ['SPY'], '60-40': ['SPY', 'IEF'] }[bench] || []).filter((s) => !series[s]);
+    if (noBench.length) throw new Error(`No prices came back for ${noBench.join(' and ')}, which the benchmark needs. Try again, or choose another benchmark.`);
     // Real execution (experiment A-003): holdings drift with prices between trades, and each decision trades a day later.
     const opt = real ? { ...optsFor(id, costBps), drift: true, lag: 1 } : optsFor(id, costBps);
     const res = await run({ series, opt, bench, cash });
-    await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), ms: performance.now() - t0, set, changed }, before);
+    await render({ id, res, opt, demo, provider, capital, bench, costBps, symbols: Object.keys(series), missing, ms: performance.now() - t0, set, changed }, before);
     onScreen = set; history.replaceState(null, '', linkTo(set)); markStale();
     // The toast already says the run finished (and when it was simulated); this adds where to find the results, so it is not read twice.
     $('#btLive').textContent = 'The results are below the form.';
@@ -242,7 +244,7 @@ function settle(before) {
   out.querySelectorAll('.ch-line, .ch-area').forEach((p) => morphLine(p, before.lines.get(lineKey(p)), { tail: p.dataset.tail || '' }));
 }
 
-async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, ms: took, set, changed }, before = null) {
+async function render({ id, res, opt, demo, provider, capital, bench, costBps, symbols, missing, ms: took, set, changed }, before = null) {
   charts.length = 0; drawn = [];
   const s = res.start, dates = res.dates.slice(s).map((d) => String(d).slice(0, 10)), curve = res.curve.slice(s).map((v) => v / res.curve[s]);
   const bmap = new Map(res.bench.dates.map((d, i) => [String(d).slice(0, 10), res.bench.curve[i]])); let b0 = null;
@@ -263,13 +265,14 @@ async function render({ id, res, opt, demo, provider, capital, bench, costBps, s
   const yearsList = [...new Set([...months.keys()].map((k) => k.slice(0, 4)))];
   const annual = yearsList.map((y) => { let g = 1; for (const [k, v] of months) if (k.startsWith(y)) g *= v; return [y, g - 1]; });
   const name = byId[id].name, bname = bench === 'SPY' ? 'SPY' : bench === 'ew' ? 'Equal weight' : '60/40';
-  const cfg = { version: id, engine: 'portfolio-trend.js trendPortfolio()', options: opt, benchmark: bname, universe: symbols.join(' '), firstDate: dates[0], lastDate: dates.at(-1), bars: dates.length, provider: demo ? (provider?.startsWith('SIMULATED') ? provider : 'SIMULATED (server sample)') : provider || ms.provider, split: '70/30 by date', startingCapital: capital };
+  const cfg = { version: id, engine: 'portfolio-trend.js trendPortfolio()', options: opt, benchmark: bname, universe: symbols.join(' '), ...(missing.length ? { noPrices: missing.join(' ') } : {}), firstDate: dates[0], lastDate: dates.at(-1), bars: dates.length, provider: demo ? (provider?.startsWith('SIMULATED') ? provider : 'SIMULATED (server sample)') : provider || ms.provider, split: '70/30 by date', startingCapital: capital };
   let hash = '—'; try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(cfg))); hash = [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16); } catch { /* insecure context: no hash */ }
   const row = (label, k, fmt) => `<tr role="row"><td role="cell">${label}</td>${['is', 'oos', 'full'].map((p) => `<td class="n" role="cell">${S[p] ? fmt(S[p][k]) : '—'}</td><td class="n muted" role="cell">${Bs[p] ? fmt(Bs[p][k]) : '—'}</td>`).join('')}</tr>`;
   const money = (x) => (x == null ? '—' : x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }));
   $('#out').innerHTML = `
     <div class="notice bt-stale" id="btStale" hidden><p></p><button type="button" class="btn sm primary" id="btAgain">Run again</button></div>
     ${demo ? `<div class="notice sim"><p><span class="sim-stamp">SIMULATED</span> This site has no market data, so these prices were generated in your browser. Every number below describes simulated data, not markets, and none of them says how ${esc(name)} did. Its <a href="/evidence.html#crosscheck">published results</a> used real prices.</p></div>` : ''}
+    ${missing.length ? `<div class="notice" id="btMissing"><p><b>${missing.length} of ${missing.length + symbols.length} funds ${missing.length === 1 ? 'is' : 'are'} missing.</b> No prices came back for ${esc(missing.join(', '))}, so this run left ${missing.length === 1 ? 'it' : 'them'} out and is not the version as designed. Run it again to try for ${missing.length === 1 ? 'it' : 'them'}.</p></div>` : ''}
     ${opt.drift ? '<div class="notice"><p><b>Real execution.</b> Holdings move with their prices between trades, and each decision is traded at the next day\'s close. For the champion on all 21 rebalance calendars this cost about 0.02 in Sharpe (experiment A-003 on the <a href="/evidence.html#shortcuts">Evidence</a> page).</p></div>' : ''}
     <div class="notice"><p><b>Exploration, not evidence.</b> This run is not recorded and does not count as a try. The published, one-shot results are on the <a href="/evidence.html">Evidence</a> page; changing costs or versions here cannot change them.</p></div>
     <div id="btMoved"></div>

@@ -56,7 +56,7 @@ def test_missing_returns_are_flagged_not_dropped_in_silence():
     r = pd.Series(0.0001 + 0.01 * np.random.default_rng(9).standard_normal(len(idx)), index=idx)
     hidden = r.copy(); hidden[r.iloc[1:-1].nsmallest(60).index] = np.nan
     rep = verify(hidden)
-    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
+    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 dates")
     few = r.copy(); few.iloc[100:103] = np.nan
     assert [f["level"] for f in verify(few)["flags"] if f["id"] == "blanks"] == ["warning"]
     late = r.copy(); late.iloc[:200] = np.nan
@@ -69,7 +69,7 @@ def test_blank_benchmark_dates_are_not_read_as_flat():
     r = pd.Series(0.0004 + 0.01 * np.random.default_rng(11).standard_normal(len(idx)), index=idx)
     holes = bench.copy(); holes.iloc[100:160] = np.nan
     rep = verify(r, benchmark=holes)
-    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 date(s)")
+    assert rep["verdict"]["key"] == "data" and rep["reasons"][0].startswith("60 dates")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -128,6 +128,12 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         d = pd.date_range("2021-01-01", periods=900); r = 0.0008 + 0.02 * g.standard_normal(900)
         keep = r > np.quantile(r, [0, 0.005, 0.03, 0.2][k])
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.02 * g.standard_normal(900)[keep], index=d[keep]), 1))
+    g = np.random.default_rng(500); d = pd.bdate_range("2015-01-01", periods=900); b = pd.Series(0.0006 + 0.009 * g.standard_normal(900), index=d)
+    cases += [(b * c, b, 1) for c in (1, 2, 1.5, 0.33)] + [(b + 0.0005 * g.standard_normal(900), b, 1)] # the benchmark at other sizes
+    for k in range(6): # a good start and a poor finish, over less and more than a year
+        g = np.random.default_rng(600 + k); n = [300, 500, 1300][k % 3]; d = pd.bdate_range("2015-01-01", periods=n)
+        r = 0.01 * g.standard_normal(n) + np.where(np.arange(n) < 0.7 * n, 0.0016, -0.0003)
+        cases.append((pd.Series(r, index=d), pd.Series(0.01 * g.standard_normal(n), index=d), 1))
     for k in range(10): # the benchmark itself, more or less of it, and more of it with a little or a lot added
         g = np.random.default_rng(500 + k); d = pd.bdate_range("2012-01-02", periods=1800); b = 0.0006 + 0.009 * g.standard_normal(1800)
         cases.append((pd.Series([1, 2, 0.5, 3, 1.5][k % 5] * b + (0 if k < 5 else [0, 0.0001, 0.0006][k % 3] + 0.004 * g.standard_normal(1800)), index=d), pd.Series(b, index=d), 1))
@@ -147,6 +153,87 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["score"]["score"] == theirs["score"]["score"]
         assert [(f["id"], f["level"], f["text"]) for f in mine["flags"]] == [(f["id"], f["level"], f["text"]) for f in theirs["flags"]]
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
+
+
+def test_months_written_as_numbers_are_dates(tmp_path):
+    from compass_verify.__main__ import read
+    f = tmp_path / "m.csv"; f.write_text("date,strategy\n201801,0.01\n201802,-0.02\n201803,0.03\n")
+    assert [str(d.date()) for d in read(f)[1].index] == ["2018-01-31", "2018-02-28", "2018-03-31"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_money_paid_in_is_noticed_as_in_javascript(tmp_path):
+    from compass_verify.__main__ import read
+    engine = (pathlib.Path(__file__).resolve().parents[3] / "verify.js").as_uri()
+    for days in ([], [400], [250, 400, 600]):
+        bal = 1e5 * np.cumprod(1 + 0.0004 + 0.01 * np.random.default_rng(5).standard_normal(900))
+        for d in days: bal[d:] += 50000
+        f = tmp_path / "b.csv"; f.write_text("date,balance\n" + "\n".join(f"{d.date()},{b:.2f}" for d, b in zip(idx, bal)) + "\n")
+        name, r, _, _, balances = read(f); mine = verify(r, balances=balances)
+        js = f"import {{verify}} from {json.dumps(engine)};import {{readFileSync}} from 'node:fs';console.log(JSON.stringify(verify({{csv:readFileSync({json.dumps(str(f))},'utf8')}})))"
+        theirs = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, check=True).stdout)
+        flag = lambda v: [(x["level"], x["text"]) for x in v["flags"] if x["id"] == "money-moved"]
+        assert flag(mine) == flag(theirs) and len(flag(mine)) == (1 if days else 0) and mine["steps"] == theirs["steps"]
+        if days: assert str(idx[days[0]].date()) in flag(mine)[0][1]
+
+
+def test_a_repeated_hour_is_named(tmp_path):
+    from compass_verify.__main__ import read
+    rows = [f"{t},0.001" for t in pd.date_range("2024-01-02", periods=96, freq="h")]
+    f = tmp_path / "h.csv"; f.write_text("\n".join(["time,strategy"] + rows)); assert len(read(f)[1]) == 4
+    f.write_text("\n".join(["time,strategy"] + rows[:50] + rows[49:]))
+    with pytest.raises(ValueError, match="2024-01-04 01:00 has more than one row"): read(f)
+
+
+def test_returns_that_never_change_are_refused():
+    d = pd.bdate_range("2018-01-01", periods=700)
+    for c in (0.0, 0.0004, 0.0833, -0.01):
+        assert verify(pd.Series(c, index=d))["reasons"] == ["Every return is the same, so there is nothing to test."]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_a_blank_beside_a_balance_counts_once_as_on_the_page(tmp_path):
+    from compass_verify.__main__ import read
+    rng = np.random.default_rng(4); d = pd.bdate_range("2018-01-01", periods=700).strftime("%Y-%m-%d")
+    eq = 10000 * np.cumprod(1 + rng.normal(0.0005, 0.01, 700)); b = rng.normal(0.0003, 0.01, 700); gone = {50, 200, 201, 400, 555, 610, 640, 660, 680, 690}
+    f = tmp_path / "a.csv"; f.write_text("date,equity,QQQ\n" + "\n".join(f"{x},{'' if i in gone else f'{eq[i]:.2f}'},{b[i]:.6f}" for i, x in enumerate(d)))
+    name, s, bench, variants, balances = read(str(f))
+    py = verify(s, benchmark=bench, variants=variants, name=name, balances=balances)
+    root = pathlib.Path(__file__).resolve().parents[3]
+    js = json.loads(subprocess.run(["node", "--input-type=module", "-e", "import{readFileSync}from'node:fs';import{verify}from'./verify.js';console.log(JSON.stringify(verify({csv:readFileSync(process.argv[1],'utf8')})))", str(f)],
+                                   cwd=root, capture_output=True, text=True, check=True).stdout)
+    assert py["reasons"] == js["reasons"] and py["reasons"][0].startswith("10 dates have no figure")
+    assert py["score"]["score"] == js["score"]["score"]
+    assert abs(py["stats"]["dsr"] - js["stats"]["dsr"]) < 1e-3
+
+
+def test_dates_are_matched_by_day_whatever_their_time_or_zone():
+    g = np.random.default_rng(1); d = pd.bdate_range("2015-01-01", periods=1500); days = lambda: pd.Series(0.0005 + 0.01 * g.standard_normal(1500), index=d)
+    r, b, v = days(), days(), pd.DataFrame({"a": days(), "b": days()})
+    want = verify(r, benchmark=b, variants=v); assert want["ok"] and want["stats"]["pbo"] is not None
+    for i in (d + pd.Timedelta(hours=16), d.tz_localize("America/New_York"), d.tz_localize("UTC")):
+        assert verify(r, benchmark=b.set_axis(i), variants=v.set_axis(i)) == want
+        assert verify(r.set_axis(i), benchmark=b, variants=v) == want
+    # Versions that never meet the strategy's dates used to be read as 0% every day and judged.
+    for bad, says in ((v.set_axis(d + pd.Timedelta(days=9000)), "no dates in common"), (pd.concat([v, v.iloc[:1]]), "two rows for the same date")):
+        rep = verify(r, variants=bad); assert rep["verdict"]["key"] == "data" and says in rep["reasons"][0]
+    with pytest.raises(ValueError, match="variants need"): verify(r, variants=v.reset_index(drop=True))
+
+
+def test_a_few_rows_are_too_few_not_irregular():
+    s = pd.Series([0.01, -0.01, 0.02], index=pd.to_datetime(["2014-01-02", "2014-01-03", "2014-01-06"]))
+    assert verify(s)["reasons"] == ["Only 3 rows are not enough to check. Export at least 60 daily, 52 weekly or 36 monthly returns."]
+
+
+def test_under_a_year_the_reason_and_the_step_agree():
+    """Three weeks after tuning stopped is not "0.0 years", and no lead that young is "clear" two months later."""
+    d = pd.bdate_range("2014-01-02", periods=1000); r = pd.Series(np.random.default_rng(5).normal(0.0008, 0.01, 1000), index=d)
+    for rows, have in ((5, "Less than a month"), (21, "Only 1 month"), (240, "Only 11 months")):
+        rep = verify(r, trials=3, holdout_start=str(d[1000 - rows].date()))
+        assert rep["reasons"][0] == f"{have} of results after tuning stopped. It needs at least 12 months.", rep["reasons"]
+        left = 12 - int("".join(c for c in have if c.isdigit()) or 0)
+        text = [s["text"] for s in rep["steps"] if s["id"] in ("months", "wait")]
+        assert text == [f"Leave the rules as they are for about {left} more month{'' if left == 1 else 's'}. A verdict needs a full year of results after tuning stopped."], text
 
 
 def test_a_fade_alone_needs_a_year_of_unseen_results():

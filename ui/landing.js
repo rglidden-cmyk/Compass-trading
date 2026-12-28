@@ -782,7 +782,7 @@ const job = (j) => { if (!worker) { worker = new Worker(new URL('../verify.worke
 const TONE = { verified: '#2FD27A', promising: '#9FD7FF', unproven: '#8E8E98', under: '#E8B45B', overfit: '#F87171', data: '#FF9367' };
 // Hero: a report card that runs the real engine on simulated samples and rotates through them.
 const hv = $('#hv'), HV = ['honest', 'overfit', 'peek', 'martingale'], hvCache = {};
-const FLAG = { data: ['extreme', 'gaps', 'blanks', 'missing-rows', 'benchmark-units', 'autocorr', 'drawdown-shallow'], ahead: ['same-day', 'win-rate', 'sharpe-too-high', 'sharpe-high', 'win-rate-high'], tail: ['pennies'] };
+const FLAG = { data: ['extreme', 'money-moved', 'gaps', 'blanks', 'missing-rows', 'benchmark-units', 'autocorr', 'drawdown-shallow'], ahead: ['same-day', 'win-rate', 'sharpe-too-high', 'sharpe-high', 'win-rate-high'], tail: ['pennies'] };
 let hvIdx = 0, hvPaused = false, hvHover = false, hvSeen = true, hvSeq = 0;
 const curvePath = (r) => {
   const pts = []; let e = 0; const step = Math.max(1, Math.floor(r.length / 120));

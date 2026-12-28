@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, columnKind, columnRole, helperColumns, isOrderList, isTradeLog, notResults, priceFile, readAmount, sameBets } from '../validate.js';
+import { ORDERS, TIME_COLUMN, columnKind, columnRole, daySeconds, figuresOf, helperColumns, isLog, isOrderList, isTradeLog, marketColumn, monthEnd, notResults, priceFile, readAmount, repeats, sameBets } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -15,55 +15,63 @@ function split(line, delim) {
   out.push(cur);
   return out.map((x) => x.trim());
 }
-const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[\sT,])/;
-const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, year = (y) => (y.length === 4 ? y : `${+y < 70 ? 20 : 19}${y}`);
+const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d\d)(?=$|[\sT,])/, NAMED_DATE = /^(\d{1,2})[\s-]([a-z]{3})[a-z]*\.?,?[\s-](\d{4}|\d\d)(?=$|[\sT,])/i;
+const fullYear = (y) => (y.length > 2 ? y : String(+y < 70 ? 2000 + +y : 1900 + +y));
+const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(?=[a-z\d])/i;
+/** Seconds since 1970, also in thousandths, millionths or billionths (TradingView and pandas write these): the time as text, or null. */
+function unixTime(c) {
+  const t = String(c).trim().replace(/\.\d+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
+  return per ? new Date(Math.floor(Number(t) / per + 1e-4) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+/**
+ * Excel's own day numbers: 41641 is 2 January 2014, 41641.5 noon that day. A date column that lost its date format is saved like this. Gives the
+ * dates as text, or null. Only for a column named as a date and whole years from 1970 to 2069, since a price can look the same.
+ */
+function excelDays(name, cells) {
+  const n = cells.map((c) => String(c).trim().replace(/^(\d{5}),(?=\d+$)/, '$1.')), filled = n.filter(Boolean);
+  if (!/^$|date|time|day|period|datum|data|fecha|jour/i.test(String(name).trim()) || filled.length < 2 || !filled.every((c) => /^\d{5}(\.\d+)?$/.test(c) && +c >= 25569 && +c < 62093)) return null;
+  return n.map((c) => { if (!c) return c; const t = new Date(Math.round((+c - 25569) * 86400) * 1000).toISOString(); return c.includes('.') ? t.slice(0, 19).replace('T', ' ') : t.slice(0, 10); });
+}
+const turns = (list, k) => list.filter((m, i) => i && m[k] !== list[i - 1][k]).length;
 /** Seconds or milliseconds since 1970, between 2000 and 2040. */
 export const unixDay = (c) => { const m = c.match(/^(\d{10}|\d{13})(\.\d+)?$/), t = m && +m[1] * (m[1].length === 10 ? 1000 : 1); return m && t > 946684800000 && t < 2208988800000 ? new Date(t).toISOString().slice(0, 10) : null; };
-const DATE_NAME = /date|time|month|period|datum|fecha|^day$/i, monthEnd = (y, m) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+const DATE_NAME = /date|time|month|period|datum|fecha|^day$/i;
 /** A month without a day: 2015-01, 01/2015, Jan 2015, 2015 Jan, or Jan-15 (`short`, which could also be a day). */
 function monthCell(c) {
   let m = c.match(/^(\d{4})[-/ ]?M?(\d{1,2})$/i); if (m && (/^\d{4}\D/.test(c) || m[2].length === 2)) return { y: +m[1], m: +m[2], bare: /^\d+$/.test(c) };
   m = c.match(/^(\d{1,2})[-/](\d{4})$/); if (m) return { y: +m[2], m: +m[1] };
-  m = c.match(/^([a-z]{3})[a-z]*\.?[\s,-]*(\d{4}|'?\d{2})$/i); if (m) return { y: +year(m[2].replace("'", '')), m: MONTHS.indexOf(m[1].toLowerCase()) + 1, short: m[2].length < 4 };
+  m = c.match(/^([a-z]{3})[a-z]*\.?[\s,-]*(\d{4}|'?\d{2})$/i); if (m) return { y: +fullYear(m[2].replace("'", '')), m: MONTHS.indexOf(m[1].toLowerCase()) + 1, short: m[2].length < 4 };
   m = c.match(/^(\d{4})[\s-]([a-z]{3})[a-z]*$/i); return m ? { y: +m[1], m: MONTHS.indexOf(m[2].toLowerCase()) + 1 } : null;
 }
 const sureMonth = (c) => { const x = monthCell(c); return !!x && !x.bare && !x.short && x.m >= 1 && x.m <= 12; };
-/**
- * Dates that only a whole column can settle: months without a day, put at the month's end, and Excel's day numbers
- * (43831 is 1 January 2020), which are taken for dates only under a heading that says so. { dates, kind } or null.
- */
-function wholeColumn(cells, head = '') {
-  if (cells.length < 2) return null;
-  const months = cells.map(monthCell);
-  if (months.every((x) => x && x.m >= 1 && x.m <= 12 && x.y >= 1900 && x.y <= 2100)) {
-    const n = months.map((x) => x.y * 12 + x.m), step = n[1] - n[0];
-    if (months.some((x) => x.bare) && !DATE_NAME.test(head)) return null;
-    if (months.some((x) => x.short) && !(Math.abs(step) === 1 && n.every((x, i) => !i || x - n[i - 1] === step))) return null;
-    return { kind: 'month', dates: months.map((x) => monthEnd(x.y, x.m)) };
-  }
-  const v = cells.map((c) => (/^\d{5}([.,]\d+)?$/.test(c) ? parseInt(c, 10) : NaN)), way = Math.sign(v.at(-1) - v[0]);
-  if (!DATE_NAME.test(head) || !v.every((x, i) => x > 20000 && x < 60000 && (!i || Math.sign(x - v[i - 1]) !== -way))) return null;
-  return { kind: 'excel', dates: v.map((x) => new Date(Date.UTC(1899, 11, 30 + x)).toISOString().slice(0, 10)) };
+/** Months without a day, put at the month's end: the dates, or null. "Jan-15" is taken for a month only when each row is the next month. */
+function monthColumn(cells, head = '') {
+  const months = cells.map(monthCell); if (cells.length < 2 || !months.every((x) => x && x.m >= 1 && x.m <= 12 && x.y >= 1900 && x.y <= 2100)) return null;
+  const n = months.map((x) => x.y * 12 + x.m), step = n[1] - n[0];
+  if (months.some((x) => x.bare) && !DATE_NAME.test(head)) return null;
+  if (months.some((x) => x.short) && !(Math.abs(step) === 1 && n.every((x, i) => !i || x - n[i - 1] === step))) return null;
+  return months.map((x) => monthEnd(`${x.y}-${String(x.m).padStart(2, '0')}`));
 }
 /** How a column writes its dates: whether 03/04 is 3 April is decided by the whole column, not cell by cell. */
-function dateReader(cells, likelyDayFirst = false) {
-  const parts = cells.map((c) => c.replace(WEEKDAY, '').match(NUMERIC_DATE)).filter(Boolean);
-  // 21-01-04 with the year first: the last part runs through the days while the first hardly changes. Not read, never guessed.
-  const spread = (k) => new Set(parts.map((m) => m[k])).size, yearFirst = parts.some((m) => m[4].length === 2) && parts.length > 9 && spread(4) > 12 && spread(1) < spread(4) && !parts.some((m) => +m[4] > 31);
+function dateReader(raw, likelyDayFirst = false) {
+  const bare = (c) => c.replace(WEEKDAY, ''), cells = raw.map(bare);
+  // 24-01-02 can put the year first or last. It is read only when the column settles it: the year is the part that changes least.
+  const all = cells.map((c) => c.match(NUMERIC_DATE)).filter(Boolean), short = all.some((m) => m[4].length < 4), last = turns(all, 4), known = !short || (last < turns(all, 1) && last < turns(all, 3));
+  const parts = known ? all : [], named = cells.map((c) => c.match(NAMED_DATE)).filter((m) => m?.[3].length === 2), namedOk = turns(named, 3) <= turns(named, 1);
   // With no day above 12 to go by: dots mean day first (as in Germany); slashes and dashes are read month first.
   const dayFirst = parts.some((m) => +m[1] > 12) || (!parts.some((m) => +m[3] > 12) && parts.length > 0 && (likelyDayFirst || parts.every((m) => m[2] === '.')));
   const unsure = parts.length > 0 && !parts.some((m) => +m[1] > 12 || +m[3] > 12);
-  const read = (raw) => {
-    const c = raw.replace(WEEKDAY, '');
-    let m = c.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return iso(m[1], +m[2], +m[3]);
+  const read = (cell) => {
+    const c = bare(cell); let m = c.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return iso(m[1], +m[2], +m[3]);
     m = c.match(/^(\d{4})(\d{2})(\d{2})$/); if (m) return iso(m[1], +m[2], +m[3]);
-    m = c.match(NUMERIC_DATE); if (m) return yearFirst ? null : dayFirst ? iso(year(m[4]), +m[3], +m[1]) : iso(year(m[4]), +m[1], +m[3]);
-    m = c.match(/^(\d{1,2})[\s-]([a-z]{3})[a-z]*\.?,?[\s-](\d{4}|\d{2})(?!\d)/i); if (m) return iso(year(m[3]), MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
+    m = known && c.match(NUMERIC_DATE); if (m) return dayFirst ? iso(fullYear(m[4]), +m[3], +m[1]) : iso(fullYear(m[4]), +m[1], +m[3]);
+    m = c.match(NAMED_DATE); if (m && (namedOk || m[3].length > 2)) return iso(fullYear(m[3]), MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
     m = c.match(/^([a-z]{3})[a-z]*\.?\s(\d{1,2}),?\s(\d{4})/i); if (m) return iso(m[3], MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2]);
-    return unixDay(c);
+    return unixTime(c)?.slice(0, 10) ?? null;
   };
-  return { read, dayFirst, unsure, numeric: parts.length > 0 };
+  return { read, dayFirst, unsure, numeric: parts.length > 0, short: (short && known) || named.length > 0 };
 }
+const longDate = (d) => (d ? new Date(`${d}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'no date');
 /** No figure: an empty cell, or what Python, Excel and people write in one. The first day of a list of returns often has it. */
 export const BLANK = /^(|[-–—]{1,3}|\.|n\/?a|<na>|nan|null|none|#(n\/a|div\/0!|value!|num!|ref!|null!|name\?))$/i;
 /** Read a column of numbers: "1.234,5", "$1,234.50", "(0.4)", "−0.5 %". Returns plain numbers as text. */
@@ -84,7 +92,13 @@ function table(text) {
   const has = (d) => lines[0].includes(d), delim = has('\t') ? '\t' : has(';') ? ';' : has(',') && !/^\d{1,2}[./]\d{1,2}[./]\d{4}\s+-?\d+,\d+\s*%?$/.test(lines[0]) ? ',' : ' ';
   // Files joined end to end repeat the names between them.
   const again = /[a-z]/i.test(lines[0]) && !/\d{2}/.test(lines[0]);
-  return lines.filter((l, i) => !i || !again || l !== lines[0]).map((l) => split(l, delim));
+  return unnumbered(lines.filter((l, i) => !i || !again || l !== lines[0]).map((l) => split(l, delim)));
+}
+/** Without the column of row numbers that pandas writes first (its name is empty), when the dates stand right after it. */
+function unnumbered(rows) {
+  const [head = [], ...body] = rows; if (head.length < 3 || body.length < 2 || !/^(|index|unnamed: 0)$/i.test(head[0] ?? '')) return rows;
+  if (!body.every((r, i) => /^\d+$/.test(r[0] ?? '') && (!i || +r[0] === +body[i - 1][0] + 1))) return rows;
+  const { read } = dateReader(body.map((r) => r[1] ?? '')); return body.every((r) => read(r[1] ?? '') || monthEnd(r[1] ?? '')) || excelDays(head[1], body.map((r) => r[1] ?? '')) ? rows.map((r) => r.slice(1)) : rows;
 }
 // ---------- lists of trades from trading platforms ----------
 const money = (c) => readAmount(c).value;
@@ -249,9 +263,12 @@ function straighten(raw) {
     if (head.some((h) => /^realized profit$/i.test(h)) && head.some((h) => /^side$/i.test(h))) return { error: FILLS };
     const pick = (list) => list.map((re) => head.findIndex((h) => re.test(h))).find((j) => j >= 0) ?? -1;
     const own = head.findIndex((h) => isTradeLog(`${quoteCell(h)},Close time`)), p = own >= 0 ? own : pick(GAIN); let c = pick(CLOSED);
-    const dated = p >= 0 && c < 0 && isTradeLog(head.map((h, j) => quoteCell(j === p ? 'Profit' : h)).join(','));
+    const amounts = p < 0 ? [] : rows.map((r) => r[p] ?? '').filter((x) => /\d/.test(x)), size = amounts.map((x) => Math.abs(money(x))).filter(Number.isFinite).sort((a, b) => a - b);
+    // "Daily P&L" can also be a return. It is money when it says so or when half the days are above 5, which no return is.
+    const isMoney = !amounts.some((x) => /%/.test(x)) && (amounts.some((x) => /[$€£]/.test(x)) || size[size.length >> 1] > 5);
+    const dated = isMoney && c < 0 && isTradeLog(head.map((h, j) => quoteCell(j === p ? 'Profit' : h)).join(','));
     if (dated) { notes.push(`“${head[p]}” was read as money made that day.`); head[p] = 'Profit'; changed = true; }
-    if (p >= 0 && c < 0 && !dated) { // no name says when a trade closed, but nothing in its row can be later
+    if (p >= 0 && c < 0 && !dated && isMoney) { // no name says when a trade closed, but nothing in its row can be later
       const days = head.map((_, j) => { const cells = rows.map((r) => r[j] ?? ''); if (j === p || cells.filter(isDate).length < rows.length * 0.9) return null; const d = dateReader(cells); return cells.map((x) => d.read(x) || ''); });
       const when = head.map((_, j) => j).filter((j) => days[j]);
       if (when.length > 1) c = when.find((j) => when.every((k) => rows.every((_, i) => days[j][i] >= days[k][i]))) ?? -1;
@@ -294,7 +311,8 @@ export function fromTables(tables) {
     return { text: csv(t.slice(at, next < 0 ? undefined : next)), notes: [], account: null };
   }
   let best = null;
-  for (const t of tables) {
+  for (const sheet of tables) {
+    const t = unnumbered(sheet);
     const first = Math.min(...t.map((r) => { const i = r.findIndex((c) => c !== ''); return i < 0 ? 99 : i; })), rows = t.map((r) => r.slice(first)), { read } = dateReader(rows.map((r) => r[0] ?? ''));
     const dated = rows.map((r) => !!read(r[0] ?? '') && r.slice(1).some((c) => c !== '')), from = dated.indexOf(true); if (from < 0) continue;
     let to = from; while (dated[to]) to++;
@@ -305,25 +323,33 @@ export function fromTables(tables) {
   return { text: csv(best.map((r) => Array.from({ length: wide }, (_, j) => r[j] ?? ''))), notes: [], account: null };
 }
 
+const NOT_MADE = /\b(unreali[sz]ed|open|max(imum)?|min(imum)?|avg|average|mean|total|factor|target|margin|ratio|percent|pct)\b|%/;
+/**
+ * A strategy's own profit in money, with its name in the heading ("alpha pnl", "Gold cumulative P&L ($)"): the heading a list of
+ * trades has for it, or null. Money is told from returns by size, as for a plain "pnl": half the days are above 5.
+ */
+function moneyHeading(name, cells) {
+  const n = name.toLowerCase().replace(/[_\s-]+/g, ' ').trim(); if (!/(^|\s)(pnl|p ?[&/] ?l|profit)(\s|$)/.test(n) || NOT_MADE.test(n)) return null;
+  const v = cells.filter((c) => c !== '' && c != null).map(Number).filter(Number.isFinite).map(Math.abs).sort((a, b) => a - b);
+  return v.length && v[v.length >> 1] > 5 ? (/\b(cum(ulative)?|running|accumulated)\b/.test(n) ? 'cumulative pnl' : 'pnl') : null;
+}
 const CUMULATIVE = /^(cum(\.|ulative|ulated)?|total)[ _]*(strategy[ _]*)?(rets?|returns?)\b/i, CUM_MONEY = /^cum(\.|ulative|ulated)?[ _]*(net[ _]*)?(pnl|p\s*[&/]\s*l|profit)\b/i;
 const NOT_RESULTS = /^(max[ _]*)?draw ?downs?\b|^dd$|^(positions?|signals?|exposure|weights?|leverage|turnover|volume)$/i;
 const variance = (v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length; };
 /**
- * What a column's figures are, where the figures themselves settle it. In a running total each value builds on the one before,
- * so the steps are tiny beside the whole. In returns the steps are as large as the values. Changes `body`, and says so.
- *   basis points -> percent; 1.004 for a gain of 0.4% -> 0.004; a running total of returns -> the balance it describes
+ * A running total that its name does not give away, turned into the balance it describes. In a running total each value builds
+ * on the one before, so the steps are tiny beside the whole. In returns the steps are as large as the values. Named totals,
+ * basis points, log returns and growth factors are left to parseReturnsCsv, which reads them the same way for everyone.
+ * Changes `body`, and says so.
  */
 function meaning(head, body, notes) {
   const aside = helperColumns(head.slice(1)), tidyNumber = (x) => String(Number(x.toPrecision(12)));
   for (let j = 1; j < head.length; j++) {
     if (aside.has(j - 1) || columnRole(head[j]) === 'factor') continue;
     const at = body.map((r, i) => (r[j] !== '' && r[j] != null && Number.isFinite(Number(r[j])) ? i : -1)).filter((i) => i >= 0), v = at.map((i) => Number(body[i][j])), name = head[j];
-    if (v.length < 20) continue;
+    if (v.length < 20 || isLog(name) || figuresOf(name, v)) continue;
     const write = (f) => at.forEach((i, k) => { body[i][j] = tidyNumber(f(v[k])); });
-    if (/(^|[ _(])(bps?|basis points?)\)?$/i.test(name)) { write((x) => x / 100); head[j] += ' %'; notes.push(`“${name}” was read as basis points: 100 is 1%.`); continue; }
-    if (/(^|[ _(])(log|ln)[ _-]*(daily[ _]*)?(rets?|returns?)\b/i.test(name) && !CUMULATIVE.test(name)) { const k = columnKind(name, v) === 'percent' ? 100 : 1; write((x) => k * Math.expm1(x / k)); notes.push(`“${name}” was read as log returns and turned into plain ones.`); continue; }
-    const steps = v.slice(1).map((x, i) => x - v[i]), all = variance(v), moves = variance(steps), kind = columnKind(name, v), mid = [...v].sort((a, b) => a - b)[v.length >> 1];
-    if (kind === 'equity' && Math.abs(mid - 1) < 0.05 && moves > all && (v.length >= 60 || /ret|growth|factor/i.test(name))) { write((x) => x - 1); notes.push(`“${name}” was read as growth for each period: 1.004 is a gain of 0.4%.`); continue; }
+    const steps = v.slice(1).map((x, i) => x - v[i]), all = variance(v), moves = variance(steps), kind = columnKind(name, v);
     const percent = kind === 'percent', named = CUMULATIVE.test(name), scale = percent ? 100 : 1, typical = steps.map((x) => Math.abs(x) / scale).sort((a, b) => a - b)[steps.length >> 1];
     // An interest rate drifts slowly too, but no account makes 5% every single period: only a total gets that large.
     const size = v.reduce((a, x) => a + Math.abs(x), 0) / v.length / scale;
@@ -338,50 +364,22 @@ function meaning(head, body, notes) {
   }
 }
 
-const TIME_COLUMN = /^<?(time|hour|uhrzeit|hora)>?$/i;
-/** The time of day in a cell, in milliseconds, or null. */
-function clock(c) {
-  if (unixDay(c)) return Number(c) * (/^\d{10}(\D|$)/.test(c) ? 1000 : 1) % 864e5;
-  const m = c.match(/(?:^|[\sT,])(\d{1,2}):(\d\d)(?::(\d\d(?:\.\d+)?))?\s*(?:([ap])\.?m)?/i); if (!m) return null;
-  return ((m[4] ? (+m[1] % 12) + (/p/i.test(m[4]) ? 12 : 0) : +m[1]) * 3600 + +m[2] * 60 + +(m[3] || 0)) * 1000;
-}
-/**
- * Hourly results, or any others with several times in a day, as one row a day: returns are compounded and a balance is the
- * day's last. The checks count days, and 24 rows a day would pass for 24 days. Only times tell the rows of a day apart, so
- * without them, or with the same time twice, a repeated date stays the problem it was.
- */
-function perDay(head, body, notes) {
-  const same = { head, body }, keys = new Set(body.map((r) => `${r[0]} ${r.at}`));
-  if (new Set(body.map((r) => r[0])).size === body.length || keys.size < body.length || !body.every((r) => /^\d{4}-\d\d-\d\d$/.test(r[0]))) return same;
-  const time = head.findIndex((h, j) => j && TIME_COLUMN.test(h)), rows = [...body].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a.at - b.at)), number = (c) => (c === '' || c == null ? NaN : Number(c));
-  const ways = head.map((h, j) => {
-    if (!j || j === time) return null;
-    const cells = rows.map((r) => r[j] ?? ''); if (cells.every((c) => c === cells[0]) && Number.isNaN(number(cells[0]))) return 'text';
-    return cells.every((c) => c === '' || Number.isFinite(Number(c))) ? columnKind(h, cells.map(number)) : 'mixed';
-  });
-  if (ways.includes('mixed')) return same;
-  const days = new Map(); for (const r of rows) days.has(r[0]) ? days.get(r[0]).push(r) : days.set(r[0], [r]);
-  const one = (list, j) => {
-    const v = list.map((r) => r[j] ?? ''), scale = ways[j] === 'percent' ? 100 : 1; if (ways[j] === 'text') return v[0];
-    if (ways[j] === 'equity') return v.findLast((x) => x !== '') ?? '';
-    // A gap inside a day can hide a loss, so the day is left without a figure, and counted.
-    return v.includes('') ? '' : String(Number(((v.reduce((a, x) => a * (1 + Number(x) / scale), 1) - 1) * scale).toPrecision(12)));
-  };
-  const keep = (r) => r.filter((_, j) => j !== time), out = [...days].map(([d, list]) => keep([d, ...head.slice(1).map((_, k) => one(list, k + 1))]));
-  notes.push(`There are several results a day, so ${rows.length.toLocaleString('en-US')} rows became ${out.length.toLocaleString('en-US')} days, each with ${ways.includes('equity') ? (ways.some((w) => w === 'returns' || w === 'percent') ? 'its returns compounded and its last balance' : 'its last balance') : 'its returns compounded'}.`);
-  return { head: keep(head), body: out };
-}
-
 /** Rewrite a table's dates (first column) and numbers. How each column is written is settled from the whole column. */
 function clean(head, rows, percent, notes) {
   head = [...head];
-  const d = dateReader(rows.map((r) => r[0])), whole = wholeColumn(rows.map((r) => r[0]), head[0]), dates = whole?.dates ?? rows.map((r) => d.read(r[0]));
-  if (whole) notes.push(whole.kind === 'month' ? 'The dates give only the month, so each result was put at the month’s end.' : `“${head[0]}” was read as Excel’s day numbers.`);
+  const unix = rows.length > 0 && rows.every((r) => unixTime(r[0])); if (unix) rows = rows.map((r) => [unixTime(r[0]), ...r.slice(1)]);
+  const days = excelDays(head[0], rows.map((r) => r[0])); if (days) { notes.push(`Dates stored as Excel’s day numbers were read as in “${rows[0][0]}” = ${longDate(days[0].slice(0, 10))}.`); rows = rows.map((r, i) => [days[i], ...r.slice(1)]); }
+  const d = dateReader(rows.map((r) => r[0])), months = monthColumn(rows.map((r) => r[0]), head[0]), dates = months ?? rows.map((r) => d.read(r[0]));
+  if (months) notes.push('The dates give only the month, so each result was put at the month’s end.');
   else if (d.numeric && d.dayFirst) notes.push('Dates were read with the day first.');
   else if (d.unsure) notes.push('Dates like 03/04 were read with the month first. If yours put the day first, write them as 2024-04-03.');
   else if (dates.some((x, i) => x && !/^\d/.test(rows[i][0]))) notes.push('Dates written with month names were read.');
-  const time = head.findIndex((h, j) => j && TIME_COLUMN.test(h)), times = rows.map((r) => clock(time > 0 ? r[time] ?? '' : r[0]) ?? 0);
-  const body = rows.map((r, i) => Object.assign([dates[i] || r[0], ...r.slice(1)], { at: times[i] }));
+  if (unix) notes.push('Dates written as seconds since 1970 were read as days in UTC.');
+  if (d.short) notes.push(`Years with two digits were read as in “${rows[0][0]}” = ${longDate(dates[0])}.`);
+  // Several rows a day keep their time, which says that they are hours of one record and in which order they came.
+  const clock = Math.max(0, head.findIndex((h, j) => j && TIME_COLUMN.test(h))), hours = dates.some((x, i) => i && x && x === dates[i - 1]) ? rows.map((r) => daySeconds(r[clock] ?? '')) : [];
+  const timed = hours.length > 0 && hours.every(Number.isFinite) && dates.every(Boolean), hms = (s) => new Date(s * 1000).toISOString().slice(11, 19);
+  const body = rows.map((r, i) => [timed ? `${dates[i]} ${hms(hours[i])}` : dates[i] || r[0], ...r.slice(1)]);
   for (let j = 1; j < head.length; j++) {
     const c = numberReader(body.map((r) => r[j] ?? '')); if (!c.isNumber) continue;
     const named = /%|pct|percent/i.test(head[j]);
@@ -391,14 +389,14 @@ function clean(head, rows, percent, notes) {
     body.forEach((r, i) => { r[j] = BLANK.test(c.plain[i]) ? '' : c.plain[i]; });
   }
   // Read oldest first, which is the order a running total was built in.
-  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : ''), falling = body.length > 1 && day(body[0]) > day(body.at(-1));
+  const day = (r) => (/^\d{4}-\d\d-\d\d( |$)/.test(r[0]) ? r[0] : ''), falling = body.length > 1 && day(body[0]) > day(body.at(-1));
   meaning(head, falling ? [...body].reverse() : body, notes);
   return { head, body };
 }
+const inMoney = (names, more) => `${names.map((n) => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${names.length === 1 ? 'holds' : 'hold'} profit in money, so the account size matters.${more ? ' Other columns are not used beside it.' : ''}`;
 /** One strategy's rows as CSV, oldest first. */
 function toCsv(head, body, notes) {
-  ({ head, body } = perDay(head, body, notes));
-  const day = (r) => (/^\d{4}-\d\d-\d\d$/.test(r[0]) ? r[0] : null);
+  const day = (r) => (/^\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d)?$/.test(r[0]) ? r[0] : null);
   if (body.length > 1 && body.every((r, i) => day(r) && (!i || day(r) < day(body[i - 1])))) { body.reverse(); notes.push('The newest row came first, so the order was turned around.'); }
   return [head, ...body].map((r) => r.map((c) => c.replace(/[,\n]/g, ' ')).join(',')).join('\n');
 }
@@ -449,7 +447,7 @@ export function tidy(raw, { percent = false } = {}) {
   const notes = [...read], q = (c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   // A trade log keeps its rows and columns. Only its dates are rewritten, where they put the day first.
   if (isTradeLog(text)) {
-    const [head, ...body] = rows, commas = []; let turned = false;
+    const [head, ...body] = rows, commas = [], named = [], unix = [], excel = []; let turned = false, rewritten = false, unsure = false;
     if (['Entry Time', 'Exit Time', 'Symbols', 'Order Ids'].every((n) => head.includes(n))) notes.push('Read as QuantConnect’s closed trades. “Download Results” on its Overview tab gives a better check: it includes open positions, the benchmark and the real balance.');
     // A file saved with decimal commas ("95,90 $") comes from a place that also writes the day first.
     if (!text.split(/\r?\n/, 1)[0].includes(',')) head.forEach((name, j) => {
@@ -458,28 +456,42 @@ export function tidy(raw, { percent = false } = {}) {
     });
     if (commas.length) notes.push(`${commas.join(', ').replace(/, (?=[^,]*$)/, ' and ')} ${commas.length === 1 ? 'uses' : 'use'} decimal commas.`);
     head.forEach((_, j) => {
-      const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0);
-      const short = d.numeric && cells.some((c) => c.match(NUMERIC_DATE)?.[4].length === 2), words = !d.numeric && /date|time|close|exit/i.test(head[j]) && cells.some((c) => /[a-z]{3}/i.test(c) && d.read(c));
-      if (!words && (!d.numeric || !(d.dayFirst || short))) return;
-      body.forEach((r) => { const to = d.read(r[j] ?? ''); if (to) r[j] = NUMERIC_DATE.test(r[j]) ? r[j].replace(NUMERIC_DATE, to) : to; });
-      turned = true; if (d.numeric) { const how = d.dayFirst ? 'Dates were read with the day first.' : d.unsure ? 'Dates like 03/04 were read with the month first.' : ''; if (how && !notes.includes(how)) notes.push(how); }
+      const cells = body.map((r) => r[j] ?? ''), d = dateReader(cells, commas.length > 0), days = /date|time/i.test(head[j]) && excelDays(head[j], cells);
+      if (days) { body.forEach((r, i) => { if (j < r.length) r[j] = days[i]; }); excel.push(`“${head[j]}”`); rewritten = true; return; }
+      // Month names, weekdays and seconds since 1970, in a column named as a time: a long number elsewhere is an order's id.
+      const filled = cells.filter((c) => c.trim()), plain = (c) => /^\d{4}[-/.]?\d{1,2}[-/.]?\d{1,2}(?!\d)/.test(c), odd = /date|time|close|exit|entry|open/i.test(head[j]) && !d.numeric && !filled.every(plain) && filled.filter(d.read).length >= 0.5 * filled.length;
+      if (odd) {
+        (filled.some(unixTime) ? unix : named).push(`“${head[j]}”`); body.forEach((r) => { const c = r[j] ?? '', to = d.read(c), s = daySeconds(c); if (to) r[j] = unixTime(c) ?? (s > 0 ? `${to} ${new Date(s * 1000).toISOString().slice(11, 19)}` : to); });
+        rewritten = true; return;
+      }
+      if (!d.numeric || !(d.dayFirst || d.short)) return;
+      body.forEach((r) => { const to = d.read(r[j] ?? ''); if (to) r[j] = r[j].replace(NUMERIC_DATE, to); }); if (d.dayFirst) turned = true; else { rewritten = true; if (d.unsure) unsure = true; }
     });
-    return turned || commas.length ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes } : { csv: text, notes };
+    if (turned) notes.push('Dates were read with the day first.');
+    if (unsure) notes.push('Dates like 03/04 were read with the month first.');
+    if (named.length) notes.push(`Dates written with month names were read, in ${named.join(' and ')}.`);
+    if (excel.length) notes.push(`Dates stored as Excel’s day numbers were read, in ${excel.join(' and ')}.`);
+    if (unix.length) notes.push(`Times written as seconds since 1970 were read in UTC, in ${unix.join(' and ')}.`);
+    return turned || rewritten || commas.length ? { csv: [head, ...body].map((r) => r.map(q).join(',')).join('\n'), notes } : { csv: text, notes };
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
   const first = dateReader(rows.map((r) => r[0]));
-  if (first.read(rows[0][0]) || wholeColumn(rows.map((r) => r[0]))) {
+  if (first.read(rows[0][0]) || monthEnd(rows[0][0]) || monthColumn(rows.map((r) => r[0])) || excelDays('', rows.map((r) => r[0]))) {
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }
   if (rows[0].length === 2 && NOT_RESULTS.test(rows[0][1])) return { error: { what: `“${rows[0][1]}” does not say what was made or lost each day.`, how: 'Export the returns, the balance or the closed trades instead.' } };
-  const { head, body } = clean(rows[0], rows.slice(1), percent, notes);
+  const { head, body } = clean(rows[0], rows.slice(1), percent, notes), aside = helperColumns(head.slice(1));
   // A running total of money: each day's profit is the step from the day before.
   if (head.length === 2 && CUM_MONEY.test(head[1]) && !/%|pct|percent/i.test(head[1]) && body.every((r) => Number.isFinite(Number(r[1])) && r[1] !== '')) {
     const rising = [...body].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); let was = 0;
     const each = rising.map((r) => { const x = Number(r[1]) - was; was = Number(r[1]); return [r[0], String(Number(x.toFixed(6)))]; });
     if (rising.every((r) => first.read(r[0]))) { notes.push(`“${head[1]}” was read as a running total of money, so each day’s profit is the step from the day before.`); return { csv: ['Date,Profit', ...each.map((r) => r.join(','))].join('\n'), notes }; }
   }
+  // One strategy's profit in money, headed with its name, and nothing else to judge.
+  const made = head.map((n, j) => (j && !aside.has(j - 1) && !['benchmark', 'factor'].includes(columnRole(n)) && numberReader(body.map((r) => r[j] ?? '')).isNumber ? j : 0)).filter(Boolean);
+  const k = made[0], money = made.length === 1 && moneyHeading(rows[0][k], body.map((r) => r[k]));
+  if (money) { notes.push(inMoney([rows[0][k]], head.length > 2)); return { csv: toCsv([head[0], money], body.map((r) => [r[0], r[k] ?? '']), notes), notes }; }
   return { csv: toCsv(head, body, notes), notes };
 }
 
@@ -493,22 +505,45 @@ export function tidyColumns(raw) {
   const { text, notes: read, error } = straighten(raw); if (error) return null;
   if (isTradeLog(text) || platformTrades(table(text)) || isOrderList(table(text)[0] ?? [])) return null;
   const [first = [], ...rows] = table(text);
-  if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || strategyColumn(first, rows) >= 0) return null;
+  if (rows.length < 2 || first.length < 3 || dateReader([first[0]]).read(first[0]) || excelDays('', [first, ...rows].map((r) => r[0])) || strategyColumn(first, rows) >= 0) return null;
   const notes = [], { head, body } = clean(first, rows, false, notes);
   let bench = -1; const shared = [], own = [], aside = helperColumns(head.slice(1));
-  const figures = head.map((_, j) => j).filter((j) => j && !aside.has(j - 1) && numberReader(body.map((r) => r[j] ?? '')).isNumber), not = notResults(figures.map((j) => ({ name: head[j], raw: body.map((r) => (BLANK.test((r[j] ?? '').trim()) ? NaN : Number(r[j]))) })));
+  const market = head.slice(1).some((n) => columnRole(n) === 'benchmark') ? -1 : marketColumn(head.slice(1)) + 1 || -1;
+  const figures = head.map((_, j) => j).filter((j) => j && !aside.has(j - 1) && numberReader(body.map((r) => r[j] ?? '')).isNumber), not = notResults(figures.map((j) => { const raw = body.map((r) => (BLANK.test((r[j] ?? '').trim()) ? NaN : Number(r[j]))), f = figuresOf(head[j], raw); return { name: head[j], raw, ...f, ...(f && { kind: f.running ? 'running' : 'returns' }) }; }));
   for (const i of not) aside.add(figures[i] - 1);
   for (let j = 1; j < head.length; j++) {
     if (aside.has(j - 1) || !numberReader(body.map((r) => r[j] ?? '')).isNumber) continue;
-    const role = columnRole(head[j]);
+    const role = j === market ? 'benchmark' : columnRole(head[j]);
     if (role === 'factor') shared.push(j); else if (role === 'benchmark' && bench < 0) { bench = j; shared.unshift(j); } else own.push(j);
   }
+  const again = repeats(own.map((j) => ({ name: head[j], raw: body.map((r) => (r[j] ? Number(r[j]) : NaN)) }))).out;
+  for (let i = own.length - 1; i >= 0; i--) if (again.has(i)) own.splice(i, 1);
   // One strategy at several sizes is not several strategies.
   const values = (j) => body.map((r) => Number(r[j]) || 0);
-  if (own.length < 2 || own.slice(1).every((j) => sameBets(values(own[0]), values(j)))) return null;
+  if (own.length > 1 && own.slice(1).every((j) => sameBets(values(own[0]), values(j)))) return null;
+  if (own.length < 2) return null;
+  if (market > 0) head[market] = `market ${head[market]}`; // apart from its strategy column, the name alone must say what it is
   // Blanks stay blank: the checks leave those dates out, and count the ones that fall inside the strategy's record.
   const cell = (r, k) => { const s = r[k] ?? ''; return BLANK.test(s.trim()) ? '' : s; };
-  const items = own.map((j) => ({ id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => Object.assign([r[0], cell(r, j), ...shared.map((k) => cell(r, k))], { at: r.at })), notes) }));
+  const money = new Map(own.map((j) => [j, moneyHeading(first[j] ?? '', body.map((r) => cell(r, j)))]).filter(([, h]) => h));
+  if (money.size) notes.push(inMoney([...money.keys()].map((j) => first[j]), shared.length > 0));
+  const items = own.map((j) => (money.has(j) ? { id: first[j], csv: toCsv([head[0], money.get(j)], body.filter((r) => cell(r, j) !== '').map((r) => [r[0], cell(r, j)]), notes) } : { id: first[j] || `Column ${j + 1}`, csv: toCsv([j, ...shared].reduce((h, k) => [...h, head[k]], [head[0]]), body.map((r) => [r[0], cell(r, j), ...shared.map((k) => cell(r, k))]), notes) }));
   const names = items.map((x) => x.id);
   return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set([...read, ...notes])] };
+}
+
+/**
+ * The same results under two names are one strategy: screened twice, it would count as two that pass. Items are { id, csv, meta }, cleaned as
+ * above. Gives the ones to screen, and the others as [id, the id it repeats]. Only an exact repeat counts, in the same unit and account.
+ */
+export function withoutRepeats(items) {
+  const seen = new Map(), repeated = [];
+  const unit = (head) => (head.toLowerCase().match(/%|pct|percent|bps|basis|log|ln\b|cum|running|equity|balance|benchmark|spy|market/g) || []).join();
+  const items2 = items.filter(({ id, csv, meta }) => {
+    const [head = '', ...rows] = String(csv).trim().split(/\r?\n/);
+    const key = [unit(head), meta?.accountSize ?? '', ...rows.map((l) => l.split(',').map((c) => (c.trim() !== '' && Number.isFinite(Number(c)) ? Number(c) : c.trim())).join())].join('\n');
+    if (rows.length > 1 && seen.has(key)) { repeated.push([id, seen.get(key)]); return false; }
+    seen.set(key, id); return true;
+  });
+  return { items: items2, repeated };
 }

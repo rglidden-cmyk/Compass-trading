@@ -1,7 +1,7 @@
 # Browser tests for every page of the platform: loads without errors under the strict CSP, no horizontal overflow on
 # a phone, the command palette, and each page's main interaction. Market data is not configured in CI, so the pages
 # must show unavailable states and only use data stamped SIMULATED when asked.
-import re, os, sys, time
+import datetime, math, os, re, sys, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
@@ -37,9 +37,9 @@ with sync_playwright() as p:
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
     # The home page: every card says it can be pressed, the lead drawing fills its tile, and on a phone the picture's buttons line up with its caption.
     for w, h in ((1440, 900), (390, 844)):
-        home = b.new_page(viewport={"width": w, "height": h}); home.goto(BASE + "/", wait_until="networkidle"); home.wait_for_selector(".fan-do button:visible")
+        home = b.new_page(viewport={"width": w, "height": h}); home.goto(BASE + "/", wait_until="networkidle"); home.wait_for_selector(".fan-do button:visible"); home.locator("#tcStage").scroll_into_view_if_needed(); wait(home, "!!document.querySelector('.tc[data-ready]')")
         assert home.locator(".ex .ex-go:visible").count() == 4, f"cards at {w} do not say they can be pressed"
-        fill = home.evaluate("(() => { const d = document.querySelector('.one-list > div'), s = [...d.querySelectorAll('svg path')].map((p) => p.getBoundingClientRect()); return (Math.max(...s.map((r) => r.right)) - Math.min(...s.map((r) => r.left))) / d.clientWidth; })()")
+        fill = home.evaluate("(() => { const d = document.querySelector('#tcStage'), s = [...d.querySelectorAll('svg path')].map((p) => p.getBoundingClientRect()); return (Math.max(...s.map((r) => r.right)) - Math.min(...s.map((r) => r.left))) / d.clientWidth; })()")
         assert 0.8 < fill < 1, f"the lead drawing fills {fill:.2f} of its tile at {w}"
         if w == 390: assert abs(home.evaluate("document.querySelector('.fan-do button:not([hidden])').getBoundingClientRect().left - document.querySelector('.fan-say').getBoundingClientRect().left")) < 1, "the picture's buttons do not line up with its caption"
         home.close()
@@ -305,6 +305,26 @@ with sync_playwright() as p:
     wp.click("#btRetry"); wp.wait_for_selector("#cEq svg", timeout=60000)
     assert not wp.query_selector("#btRetry"), "a successful retry should replace the error"
     wp.close()
+
+    # With a price source that has nothing for some funds: a run says which it left out, and a benchmark it can't build is named.
+    fd = b.new_page(viewport={"width": 1280, "height": 900}); fd.on("pageerror", lambda e: errors.append(str(e))); gone = {"GLD", "EEM"}
+    def prices(r):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(r.request.url).query); s = q.get("symbol", [""])[0]
+        if q["fn"][0] != "bars": return r.fulfill(json={"connected": True, "provider": "Test"})
+        if s in gone: return r.fulfill(status=502, json={})
+        day, out = datetime.date(2016, 1, 4), []
+        for i in range(1500):
+            out.append({"t": (day + datetime.timedelta(days=i // 5 * 7 + i % 5)).isoformat(), "c": round(100 * (1 + i / 4000) + 3 * math.sin(i / 9 + sum(map(ord, s))), 4)})
+        r.fulfill(json={"bars": out, "demo": False, "provenance": {"provider": "Test"}})
+    fd.route("**/api/market**", prices)
+    fd.goto(BASE + "/backtest.html", wait_until="networkidle"); wait(fd, "window.__pageReady === true")
+    fd.click("#runBtn"); fd.wait_for_selector("#out .metrics", timeout=60000)
+    said = fd.inner_text("#btMissing"); assert "2 of 25 funds are missing" in said and "EEM, GLD" in said, said
+    assert '"noPrices": "EEM GLD"' in fd.inner_text("#out pre.code")
+    gone.clear(); gone.add("IEF"); wait(fd, "!document.querySelector('#runBtn').disabled"); fd.click("#runBtn"); fd.wait_for_selector("#btRetry", timeout=60000)
+    assert "No prices came back for IEF, which the benchmark needs" in fd.inner_text("#out"), fd.inner_text("#out")
+    gone.clear(); fd.click("#btRetry"); fd.wait_for_selector("#out .metrics", timeout=60000); assert not fd.query_selector("#btMissing")
+    fd.close()
 
     # Screening report: a growth-and-drawdown chart drawn from the checked returns, with the holdout shaded and a hover readout.
     page.goto(BASE + "/screen.html", wait_until="networkidle")

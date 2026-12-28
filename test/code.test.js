@@ -44,8 +44,8 @@ test('several results a day become one a day: returns compounded, balances at th
   const rets = { stamp: all('time,return', (d, t, i, k) => `${d} ${t}:00,${x(i, k)}`), percent: all('time,return %', (d, t, i, k) => `${d} ${t},${x(i, k) * 100}`), unix: all('time,return', (d, t, i, k) => `${Date.parse(`${d}T${t}Z`) / 1000},${x(i, k)}`), ampm: all('time,return', (d, t, i, k) => `${d.slice(5, 7)}/${d.slice(8)}/${d.slice(0, 4)} ${+t.slice(0, 2) % 12 || 12}${t.slice(2)} ${+t.slice(0, 2) < 12 ? 'AM' : 'PM'},${x(i, k)}`) };
   for (const [k, t] of Object.entries(rets)) near(read(t).strategy.r, day, k);
   const [h, ...rows] = rets.stamp.split('\n'); near(read([h, ...rows.reverse()].join('\n')).strategy.r, day, 'newest first');
-  for (const t of [all('time,equity', (d, t, i, k) => `${d}T${t}:00Z,${eq[i][k]}`), all('Date,Time,Equity', (d, t, i, k) => `${d},${t},${eq[i][k]}`)]) near(read(t).strategy.r, day.slice(1), 'balance');
-  assert.match(tidyFile(rets.stamp).notes.join(' '), /240 rows became 80 days, each with its returns compounded/);
+  for (const t of [all('time,equity', (d, t, i, k) => `${d}T${t}:00Z,${eq[i][k]}`), all('Date,Time,Equity', (d, t, i, k) => `${d},${t},${eq[i][k]}`)]) near(read(t).strategy.r.slice(1), day.slice(1), 'balance'); // the first day counts from its first balance
+  assert.equal(read(rets.stamp).intraday, 240, 'the report says how many rows were combined');
   assert.equal(read(all('time,return', (d, t, i, k) => `${d} ${t},${i === 40 && k === 1 ? '' : x(i, k)}`)).blanks, 1, 'a gap inside a day is counted');
   // Nothing says how these rows belong together, so the repeated dates are left for the checker to refuse.
   for (const t of [all('date,return', (d, t, i, k) => `${d},${x(i, k)}`), all('time,return', (d, t, i, k) => `${d} 10:00,${x(i, k)}`), all('time,symbol,return', (d, t, i, k) => `${d} ${t},${'ABC'[k]},${x(i, k)}`)]) assert.equal(read(t).dates.length, 3 * N);

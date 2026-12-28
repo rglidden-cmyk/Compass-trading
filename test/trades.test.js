@@ -59,5 +59,15 @@ test('trade figures: in the report for a trade log only, without touching the sc
 test('trade figures: what a typed cost leaves', () => {
   assert.equal(spendRoom(5, 100, 1000), 'Leaves 500.00 of 1,000 (50%).');
   assert.equal(spendRoom(12, 100, 1000), 'Erases the profit: a 200.00 loss over 100 trades.');
-  assert.equal(spendRoom(-1, 100, 1000), ''); assert.equal(money(-0.001), '0.00');
+  assert.equal(spendRoom(-1, 100, 1000), ''); assert.equal(money(-1e-12), '0.00', 'rounding dust, and no minus on zero');
+});
+
+test('small amounts and rare wins are not rounded away to 0.00 or 0%', () => {
+  assert.deepEqual([0.0021, -0.0005277, 0.05, 0.25, 12, 1234, 0.00000012, 0].map(money), ['0.0021', '−0.00053', '0.050', '0.25', '12.00', '1,234', '0.00000012', '0.00']);
+  const D = Array.from({ length: 200 }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10)), log = (f) => tradesMarkdown(tradeStats(D.map((d, i) => ({ d, pnl: f(i) })), 10000)).join('\n');
+  const rare = log((i) => (i === 50 ? 5000 : -10)); // 1 win in 200
+  assert.match(rare, /0\.5% of trades made money.*needs about 0\.2% to break even/); assert.match(rare, /Taking away the best trade turns/);
+  assert.match(log((i) => (i === 50 ? -900 : 10)), /99\.5% of trades made money.*needs about 98\.9% to break even/);
+  assert.match(log((i) => (i % 2 ? 0.003 : -0.002)), /Each trade kept 0\.00050 on average/);
+  assert.match(log((i) => (i % 3 ? 20 : -10)), /67% of trades made money.*needs about 33% to break even/);
 });

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
+import { asPercents, fromTables, tidy, tidyColumns, tidyMany, withoutRepeats } from '../ui/tidy.js';
 import { htmlRows, unpack, workbookSheets } from '../ui/report-file.js';
 import { parseReturnsCsv, tradesToReturnsCsv } from '../validate.js';
 
@@ -235,6 +235,69 @@ test('trade logs with decimal commas: "1.095,90 $" is money, and such a file put
   assert.match(t.notes.join(' '), /“Profit” and “Commission” use decimal commas/);
 });
 
+test('two-digit years, Unix times and pandas row numbers are read, and a date that could mean two days is not', () => {
+  const D = Array.from({ length: 70 }, (_, i) => new Date(Date.UTC(2023, 11, 1) + i * 864e5).toISOString().slice(0, 10)), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const file = (f, head = 'date,return') => [head, ...D.map((d, i) => `${f(d, i)},${(i % 7) / 1000}`)].join('\n'), want = tidy(file((d) => d)).csv, us = (d) => `${d.slice(5, 7)}/${d.slice(8)}/${d.slice(2, 4)}`;
+  const same = { us, eu: (d) => `${d.slice(8)}.${d.slice(5, 7)}.${d.slice(2, 4)}`, named: (d) => `${d.slice(8)}-${M[+d.slice(5, 7) - 1]}-${d.slice(2, 4)}`, unix: (d) => Date.parse(d) / 1000 + 52200, float: (d) => `${Date.parse(d) / 1000}.0`, ms: (d) => Date.parse(d), ns: (d) => `${Date.parse(d)}000000` };
+  for (const [k, f] of Object.entries(same)) { const t = tidy(file(f)); assert.equal(t.csv, want, k); assert.ok(t.notes.length, `${k} says how the dates were read`); }
+  for (const head of [',date,return', 'index,date,return', 'Unnamed: 0,date,return']) assert.equal(tidy(file((d, i) => `${i},${d}`, head)).csv, want, head);
+  // The year first, or too few days to tell: left as written, for the checker to refuse.
+  assert.match(tidy(file((d) => d.slice(2))).csv, /\n23-12-01,/); assert.match(tidy('date,return\n01/02/24,0.1').csv, /\n01\/02\/24,/);
+  // Hours of one day keep their time. A numbered column is left out, whatever its name.
+  assert.match(tidy('time,return\n1700000000,0.1\n1700003600,0.2').csv, /2023-11-14 22:13:20,0\.1\n2023-11-14 23:13:20/);
+  assert.match(tidy('id,date,return\n0,2024-01-02,0.1\n1,2024-01-03,0.2').csv, /^date,return\n2024-01-02,0\.1/);
+  // A list of trades is read the same way.
+  assert.match(tidy(file((d) => `${us(d)} 15:00`, 'close time,profit')).csv, /\n2023-12-01 15:00,/);
+});
+
+test('a list of trades is read with the same date styles as a table of returns', () => {
+  const M = ['Jan', 'Feb', 'Mar', 'Apr'], rows = [['2024-01-30', 120], ['2024-01-31', -80.5], ['2024-02-01', 40], ['2024-02-02', 15]], p = (d) => d.split('-');
+  const file = (f, head = 'close time,profit') => [head, ...rows.map(([d, x], i) => `${f(d, i)},${x}`)].join('\n'), read = (t) => { const r = tidy(t); return [parseReturnsCsv(r.csv).trades.map((x) => [x.d, x.pnl]), r.notes.join(' ')]; };
+  const styles = { named: [(d) => `${p(d)[2]}-${M[p(d)[1] - 1]}-2024 15:00`, /month names/], short: [(d) => `${p(d)[2]}-${M[p(d)[1] - 1]}-24`, /month names/], words: [(d) => `"${M[p(d)[1] - 1]} ${+p(d)[2]}, 2024 3:05 PM"`, /month names/], weekday: [(d) => `"${new Date(d).toUTCString().slice(0, 16)}"`, /month names/],
+    unix: [(d) => Date.parse(d) / 1000 + 54000, /UTC/], ms: [(d) => Date.parse(d) + 54000000, /UTC/] };
+  for (const [k, [f, note]] of Object.entries(styles)) { const [list, said] = read(file(f)); assert.deepEqual(list, rows, k); assert.match(said, note, k); }
+  assert.match(tidy(file(styles.words[0])).csv, /\n2024-01-30 15:05:00,120/); // the time of day is kept
+  // Both ends of a trade share one note, and an order's long number is not a time.
+  const both = tidy(file((d, i) => `170000000${i},${styles.named[0](d)},${styles.named[0](d)}`, 'order id,entry time,exit time,profit'));
+  assert.equal(both.notes.length, 1); assert.match(both.notes[0], /“entry time” and “exit time”/); assert.match(both.csv, /\n1700000000,2024-01-30 15:00:00,2024-01-30 15:00:00,120/);
+  const plain = file((d) => `${d} 15:00`); assert.deepEqual(tidy(plain), { csv: plain, notes: [] });
+});
+
+test('a profit in money headed with a strategy\'s name is money, one column or several', () => {
+  const X = [[120, -30], [-80.5, 44], [40, 61], [15, -9]], sum = (k) => X.map((x, i) => X.slice(0, i + 1).reduce((a, y) => a + y[k], 0)), made = (csv) => parseReturnsCsv(csv).trades?.map((t) => Math.round(t.pnl * 100) / 100);
+  const file = (head, f) => [head, ...D.map((d, i) => `${d},${f(i)}`)].join('\n'), one = X.map((x) => x[0]), two = X.map((x) => x[1]);
+  for (const [head, f] of [['date,alpha pnl,beta pnl', (i) => X[i]], ['date,pnl_alpha,pnl_beta', (i) => X[i].map((v) => `$${v}`)], ['date,alpha cumulative pnl,Beta Cum. P&L ($)', (i) => [sum(0)[i], sum(1)[i]]], ['date,alpha pnl,beta profit,benchmark', (i) => [...X[i], 0.001]]]) {
+    const c = tidyColumns(file(head, f)); assert.deepEqual(c.items.map((x) => made(x.csv)), [one, two], head); assert.match(c.notes.join(' '), /hold profit in money, so the account size matters/); assert.equal(/not used beside/.test(c.notes.join(' ')), head.includes('benchmark'));
+  }
+  const t = tidy(file('date,alpha pnl', (i) => one[i])); assert.deepEqual(made(t.csv), one); assert.match(t.notes[0], /“alpha pnl” holds profit in money/);
+  // Small figures and percents are returns, and a figure that is not profit made is left as it is.
+  for (const head of ['date,alpha pnl,beta pnl', 'date,Profit taking,Momentum']) assert.ok(tidyColumns(file(head, (i) => X[i].map((v) => v / 1e4))).items.every((x) => !made(x.csv)), head);
+  for (const head of ['date,alpha pnl %', 'date,alpha unrealized pnl', 'date,profit target']) assert.equal(tidy(file(head, (i) => one[i])).csv.split('\n')[0], head);
+});
+
+test('the same results under two names are screened once, and anything that differs is kept', () => {
+  const csv = (r, head = 'date,return') => [head, ...D.map((d, i) => `${d},${r[i]}`)].join('\n'), other = [...R.slice(0, 3), 0.0011];
+  const got = withoutRepeats([{ id: 'A', csv: csv(R) }, { id: 'A copy', csv: csv(R.map((x) => x.toFixed(6)), 'date,alpha') + '\n' }, { id: 'B', csv: csv(other) }, { id: 'A again', csv: csv(R) }]);
+  assert.deepEqual([got.items.map((x) => x.id), got.repeated], [['A', 'B'], [['A copy', 'A'], ['A again', 'A']]]);
+  // The same figures in another unit, or on another account, are not the same results.
+  const kept = [{ id: 1, csv: csv(R) }, { id: 2, csv: csv(R, 'date,return %') }, { id: 3, csv: csv(R, 'date,log return') }, { id: 4, csv: csv(R), meta: { accountSize: 5000 } }, { id: 5, csv: 'date,x' }, { id: 6, csv: 'date,x' }];
+  assert.deepEqual(withoutRepeats(kept), { items: kept, repeated: [] });
+});
+
+test('dates stored as Excel day numbers are read, and prices that look like them are not', () => {
+  const n = D.map((d) => Date.parse(d) / 864e5 + 25569), rows = n.map((x, i) => `${x},${R[i]}`), dates = (csv) => csv.split('\n').slice(1).map((l) => l.split(',')[0]);
+  for (const text of [['Date,return', ...rows].join('\n'), rows.join('\n'), [',Date,return', ...rows.map((r, i) => `${i},${r}`)].join('\n')]) {
+    const t = tidy(text); assert.deepEqual(dates(t.csv), D, text); assert.match(t.notes.join(' '), new RegExp(`Excel’s day numbers were read as in “${n[0]}” = `));
+  }
+  assert.match(tidy(['date,return', '45292.375,0.01', '45292.5,0.02', '45293.375,-0.01'].join('\n')).csv, /2024-01-01 09:00:00,0.01\n2024-01-01 12:00:00,0.02\n2024-01-02 09:00:00/);
+  // A trade list: the times are read, the prices beside them are left alone.
+  const trades = tidy(['Open time,Close time,Close price,Profit', '45292.375,45292.5,45300,12.5', '45293.375,45293.5,45310,-4'].join('\n'));
+  assert.match(trades.csv, /2024-01-01 09:00:00,2024-01-01 12:00:00,45300,12.5/);
+  assert.ok(!tidy(['price,return', '45292,0.01', '45293,0.02'].join('\n')).csv.includes('2024'));
+  assert.match(tidy(rows.map((r) => `${r},0.01`).join('\n')).error.what, /no names/);
+  assert.equal(tidyColumns(rows.map((r) => `${r},0.01`).join('\n')), null);
+});
+
 // ---------- layouts that people's own tools write ----------
 const days = []; for (let t = Date.UTC(2021, 0, 4); days.length < 300; t += 864e5) if (new Date(t).getUTCDay() % 6) days.push(new Date(t).toISOString().slice(0, 10));
 const ret = days.map((_, i) => ((i * 37) % 21 - 9) / 1000), won = days.map((_, i) => ((i * 37) % 21 - 9) * 20 + 0.5);
@@ -301,7 +364,7 @@ const path = (r) => { let e = 1; return r.map((x) => (e *= 1 + x)); }, alike = (
 let seed = 11; const noisy = days.map(() => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 0.03 + 0.0009), grown = path(noisy);
 
 test('one record, given as a running total, as growth or in basis points, gives the same returns', () => {
-  const read = (name, f) => { const t = tidy(file(`date,${name}`, (d, i) => `${d},${f(i)}`)); assert.equal(t.error, undefined, name); return { notes: t.notes.join(' '), r: parseReturnsCsv(t.csv).strategy.r }; };
+  const read = (name, f) => { const t = tidy(file(`date,${name}`, (d, i) => `${d},${f(i)}`)); assert.equal(t.error, undefined, name); const s = parseReturnsCsv(t.csv).strategy, said = [...t.notes, s.running && 'running total', s.factors && '1.004 is a gain of 0.4%', s.unit === 'bps' && 'basis points'].filter(Boolean); assert.equal(said.length, 1, `${name}: converted once, and said once`); return { notes: said.join(' '), r: s.r }; };
   for (const name of ['cumulative_return', 'Cum. Returns', 'total return', 'return']) { const x = read(name, (i) => (grown[i] - 1).toFixed(7)); alike(x.r, noisy.slice(1), name); assert.match(x.notes, /running total/, name); }
   const pc = read('Cumulative Return %', (i) => ((grown[i] - 1) * 100).toFixed(5)); alike(pc.r, noisy.slice(1), 'percent'); assert.match(pc.notes, /running total/);
   const g = read('returns', (i) => (1 + noisy[i]).toFixed(7)); alike(g.r, noisy, 'growth'); assert.match(g.notes, /1\.004 is a gain of 0\.4%/);
@@ -315,7 +378,7 @@ test('one record, given as a running total, as growth or in basis points, gives 
 
 test('a running total of money becomes each day’s profit', () => {
   let s = 0; const t = tidy(file('date,cumulative_pnl', (d, i) => `${d},${(s += won[i]).toFixed(2)}`));
-  assert.deepEqual(parseReturnsCsv(t.csv).trades.map((x) => x.pnl), won); assert.match(t.notes.join(' '), /running total of money/);
+  assert.deepEqual(parseReturnsCsv(t.csv).trades.map((x) => x.pnl), won); assert.match([...t.notes, parseReturnsCsv(t.csv).fromTrades.costNote].join(' '), /^“[^”]+” is a running total, so each row's profit was worked out from it\.$/, 'said once');
 });
 
 test('figures that only look like a running total are left alone', () => {
