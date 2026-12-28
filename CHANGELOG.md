@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
+  "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer
+  that fills an empty space beside the next steps. Dates under the verdict no longer break in the middle.
+
 - **LibreOffice and Google Sheets files open.** An `.ods` workbook used to be refused with advice to convert it. It is
   now read like an Excel one: dates, percents, notes, several sheets, also inside a ZIP.
 - **A workbook with a password says so.** A locked `.xlsx` was called "an older Office file".

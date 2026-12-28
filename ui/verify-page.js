@@ -259,7 +259,7 @@ const triesLabel = (t) => `Luck: ${t.convincing > 1 ? `unlikely for up to ${t.co
  * How many versions were tried decides how much luck to allow for, and only the person knows it. Asked here, under the
  * verdict it changes; the field under “Add details” is easy to miss, and leaving it alone counts as a single try.
  */
-const TRIES = [[1, 'Only this one'], [10, 'About 10'], [50, 'About 50'], [200, '200+']];
+const TRIES = [[1, 'Only one'], [10, '10'], [50, '50'], [200, '200+']];
 let triesSaid = false; // answered for the file on show
 /** An example's report leads on to the visitor's own file, right under the answer. */
 const ASK_OWN = '<div class="ask-own" role="group" aria-labelledby="askO"><b id="askO">Now, what about yours?</b><p>The same checks, in seconds. Your file never leaves your browser.</p><div class="actions"><button type="button" data-act="own" class="primary">Check your own file</button><button type="button" data-act="paste">Paste numbers</button></div></div>';
@@ -270,10 +270,11 @@ const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="as
  * A trade log gives profits in money, so every return, fall and challenge result depends on the balance it started from.
  * Most files don't say, and 100,000 is assumed. Asked here until the file or the person says.
  */
+const flagHtml = (f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(plainDays(f.text))}</div>`;
 const SIZES = [1000, 10000, 50000, 100000];
-const askAccount = (size, given, gone, fall) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
+const askAccount = (size, given, gone, fall) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">What did the account start with?</b>
     <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : `${given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed.`}${fall > 0 ? ` On that balance, the worst fall was ${pct(fall)}.` : ' Every return depends on it.'}`}</p>
-    <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
+    <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v / 1000}k</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
 /** Numbers without dates: how often they come is the one thing only the person knows. */
 const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-labelledby="askE"><b id="askE">What does each number cover?</b>
     <p>There were no dates, so each is counted as one ${EVERY[every]}.</p>
@@ -286,6 +287,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   }
   const s = rep.stats, m = rep.meta, broken = noScore(rep);
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
+  const above = rep.flags.filter((f) => f.level === 'critical' || !why.length); // something to look into is one more reason, and stands with them
   const details = `${m.returns.toLocaleString('en-US')} ${esc(m.frequency)} returns · ${m.trials.toLocaleString('en-US')} version${m.trials === 1 ? '' : 's'} tried · ${m.holdoutDeclared ? 'tuning stopped on' : 'treated as unseen from'} ${esc(longDay(m.holdoutStart))}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
   // After an example the next thing to do is your own file. A strategy that failed is not offered for tracking first.
   const own = ONE && sample, failed = rep.verdict.tone === 'bad' || (rep.verdict.key === 'unproven' && ['when', 'copy'].includes(rep.steps[0]?.id)), lead = ONE && (own || failed);
@@ -300,14 +302,14 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <div class="vlabel" data-verdict>${esc(rep.verdict.label)}</div>
       <p class="muted" style="margin:4px 0 0">${esc(rep.verdict.blurb)}</p>
       ${broken ? '' : s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span aria-hidden="true">→</span><span>after correcting for ${m.trials} ${m.trials === 1 ? 'try' : 'tries'} <b class="num">${num(s.haircut.sharpe)}</b></span>${ONE ? '' : `<span class="muted">(${haircut})</span>`}</p>` : s.haircut && s.reportedSharpe > 0 && !ask ? `<p class="haircut"><span>Sharpe as reported <b class="num">${num(s.reportedSharpe)}</b></span><span class="muted">No luck correction yet: one version entered.</span></p>` : ''}
-      <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · ${esc(longDay(m.from))} to ${esc(longDay(m.to))}${ONE ? '' : ` · ${details}`}</p>
+      <p class="muted" style="margin:8px 0 0;font-size:.85rem">${esc(m.name)} · <span class="day">${esc(longDay(m.from))}</span> to <span class="day">${esc(longDay(m.to))}</span>${ONE ? '' : ` · ${details}`}</p>
     </div>
   </div>
   ${ONE && sample ? ASK_OWN : ''}${size || ask ? `<div class="asks">${size}${ask ? askTries(m.trials) : ''}</div>` : ''}
-  ${rep.flags.length ? `<div style="margin-top:16px">${rep.flags.map((f) => `<div class="flag ${f.level}"><strong>${f.level === 'critical' ? 'Problem' : 'Check'}:</strong> ${esc(plainDays(f.text))}</div>`).join('')}</div>` : ''}
+  ${above.length ? `<div style="margin-top:16px">${above.map(flagHtml).join('')}</div>` : ''}
   <div class="cols why">
     ${ONE ? '' : tradenote}
-    ${why.length ? `<div><h3>Why</h3><ul class="reasons">${why.map((x) => `<li>${esc(plainDays(x))}</li>`).join('')}</ul></div>` : ''}
+    ${why.length ? `<div><h3>Why</h3><ul class="reasons">${why.map((x) => `<li>${esc(plainDays(x))}</li>`).join('')}</ul>${rep.flags.filter((f) => !above.includes(f)).map(flagHtml).join('')}</div>` : ''}
     ${stepsHtml(rep, ask, !!size, own)}
   </div>
   ${s.trades ? tradesHtml(s.trades, ONE ? foldButton('trades', 'Costs, wins and losing streaks') : '') : ''}

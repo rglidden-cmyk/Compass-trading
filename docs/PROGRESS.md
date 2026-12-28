@@ -20,6 +20,13 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (15:25 hourly run): the reasons sooner
+
+- **How:** looked at the closed report for a trade log and a QuantConnect result (SIMULATED), phone and desktop, as it first appears.
+- **Why did "Why" start more than a screen down on a phone?** Two questions sat before it, each with one last answer alone on a second line, and then a warning box. Shorter answers fit one line; the warning is a reason, so it moved in with them.
+- **What stays above:** a real problem in the data. That is the verdict, not one reason among several.
+- **Comparable products:** from general knowledge, not looked up this hour: short preset amounts ("1k", "10k") are common on trading screens.
+
 ## 2026-12-28 (14:25 hourly run): one more kind of workbook
 
 - **How:** read the tracking part in full first, with good, bad and too few live results (SIMULATED, clock moved on). Its odds, range and words agree, so nothing changed there.

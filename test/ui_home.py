@@ -421,6 +421,12 @@ with sync_playwright() as p:
     g.set_input_files("#file1", files=[{"name": "mine.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + rows).encode()}]); g.wait_for_selector("#result1 .course span", state="attached")
     assert g.text_content("#result1 .course span") == "Assumed end of tuning" and "treated as unseen because no date was given" in g.text_content("#result1 .growth figcaption")
     assert g.evaluate("[...document.querySelectorAll('#result1 .ask-tries .chip')].every((c) => c.offsetHeight >= 44)"), "the answers to the question are easy to press"
+    # On a phone each question keeps its answers on one line, and no date breaks in the middle. What to look into stands with the reasons.
+    g.set_viewport_size({"width": 390, "height": 844}); g.set_input_files("#file1", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "trade-log-mt5-simulated.csv"))
+    wait(g, "document.querySelectorAll('#result1 .ask-tries').length === 2 && !!document.querySelector('#result1 .why .flag')", 30000)
+    lines = g.evaluate("[...document.querySelectorAll('#result1 .ask-tries')].map((a) => new Set([...a.lastElementChild.children].map((c) => Math.round((c.getBoundingClientRect().top + c.getBoundingClientRect().bottom) / 2))).size)"); assert lines == [1, 1], lines
+    assert g.evaluate("[...document.querySelectorAll('#result1 .verdict .day')].map((d) => d.getClientRects().length).join()") == "1,1"
+    assert g.evaluate("(() => { const w = document.querySelector('#result1 .why > div'); return w.querySelector('h3').textContent === 'Why' && w.querySelectorAll('.flag').length === document.querySelectorAll('#result1 .flag').length; })()")
     g.click(".ex[data-sample=overfit]"); g.wait_for_timeout(1500); assert g.text_content("#result1 .course span") == "Tuning stopped", "a date that was given is stated plainly"
     # Numbers copied without their dates are read; what each covers is asked, and the dates are called stand-ins throughout.
     q = g.context.browser.new_page(viewport={"width": 390, "height": 844}); q.goto(g.url.split("#")[0], wait_until="networkidle"); q.click("#paste1")
