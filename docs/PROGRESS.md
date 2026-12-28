@@ -4,6 +4,10 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (units by name)
+
+- `BPS_RE` and `LOG_RE` in `validate.js`, `_BPS` and `_LOG` in the Python client. Log returns are converted after `repeats()`, which still finds the same returns in two forms.
+
 ## 2026-12-28 (more dates)
 
 - `dateReader()`, `unixTime()` and `unnumbered()` in `ui/tidy.js`. Still refused: Excel's day numbers, and pandas row numbers in the Python client.

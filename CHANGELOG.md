@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### Basis points and log returns are read correctly
+
+- **Fixed:** a column named "return (bps)" was read as returns of thousands of percent and called a data problem. A column named "log return" was compounded as if it held
+  ordinary returns, so the total came out too low (21.1% in place of 23.2% in one test). Both are converted now, and the page says so. The Python client does the same.
+
 ### More dates can be read
 
 - **Fixed:** files with dates like 01/02/14 or 02-Jan-14, with Unix times (as TradingView's chart export writes them), or with the row numbers that pandas adds in front were

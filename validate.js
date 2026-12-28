@@ -116,7 +116,7 @@ function twin(a, b) {
 }
 /** The places of columns that repeat another one, and the place of the column that stands in for the first, when that is left out. */
 export function repeats(named) {
-  const out = new Map(), cols = named.map(({ name, raw }) => { const pct = /%|pct|percent/i.test(name); return { pct, r: pct ? raw.map((x) => x / 100) : raw }; });
+  const out = new Map(), cols = named.map(({ name, raw, unit }) => { const pct = /%|pct|percent/i.test(name); return { pct: pct || unit === 'bps', r: pct && !unit ? raw.map((x) => x / 100) : raw }; });
   for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length && !out.has(i); j++) {
     if (out.has(j)) continue;
     const t = twin(cols[i], cols[j]); if (t) t === cols[i] ? out.set(i, j) : out.set(j, i);
@@ -134,10 +134,12 @@ export function columnKind(name, values) {
 }
 
 const RUNNING_RE = /^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$/;
+/** Units a column's name can give besides percent: hundredths of a percent, and logarithmic returns. */
+const BPS_RE = /(^|[^a-z])(bps?|basis[\s_-]*points?)([^a-z]|$)/i, LOG_RE = /(^|[^a-z])(log|ln)[\s_.-]*(rets?|returns?)([^a-z]|$)|(^|[^a-z])(rets?|returns?)[\s_(-]+log([^a-z]|$)/i;
 /** The same with a strategy's name on either side, and a running profit in percent. In money, a running profit needs the account's size. */
 const NAMED_SUM_RE = /^(.+ )?(cum(ulative)? ((net|total) )?(rets?|returns?)|cum(ret|returns?))( .+)?$/, MADE_SUM_RE = /^(.+ )?cum(ulative)? ((net|total|gross) )?(pnl|p ?[&\/] ?l|profit|gains?)$/;
 function isRunning(name) {
-  const n = plainName(name).replace(/\bcum\./, 'cum').replace(/ ?\b(pct|percent(age)?)\b/g, '').trim();
+  const n = plainName(name).replace(/\b(log|ln) ?(?=ret)/, '').replace(/\bcum\./, 'cum').replace(/ ?\b(pct|percent(age)?)\b/g, '').trim();
   return [RUNNING_RE, OWN_SUM_RE, MARKET_SUM_RE, NAMED_SUM_RE].some((re) => re.test(n)) || MADE_SUM_RE.test(n) && columnKind(name, []) === 'percent';
 }
 /**
@@ -146,7 +148,8 @@ function isRunning(name) {
  */
 function runningBalance(name, values) {
   if (!isRunning(name)) return null;
-  const unit = columnKind(name, []) === 'percent' ? 100 : 1, first = values.find(Number.isFinite);
+  const unit = BPS_RE.test(name) ? 1e4 : columnKind(name, []) === 'percent' ? 100 : 1, first = values.find(Number.isFinite);
+  if (LOG_RE.test(name)) return values.map((x) => Math.exp(x / unit));
   return values.map((x) => (Math.abs(first) < unit / 2 ? 1 : 0) + x / unit);
 }
 
@@ -384,8 +387,8 @@ export function parseReturnsCsv(text, opt = {}) {
   }
   const aside = helperColumns(numeric.map((c) => c.name)), ignored = numeric.filter((_, i) => aside.has(i)).map((c) => c.name);
   for (let i = numeric.length - 1; i >= 0; i--) if (aside.has(i)) numeric.splice(i, 1);
-  for (const c of numeric) { const b = runningBalance(c.name, c.raw); if (b) { c.raw = b; c.running = true; continue; } const f = factorReturns(c.name, c.raw); if (f) { c.raw = f; c.factors = true; } }
-  const kindOf = (c) => (c.running ? 'equity' : c.factors ? 'returns' : columnKind(c.name, c.raw));
+  for (const c of numeric) { const b = runningBalance(c.name, c.raw); if (b) { c.raw = b; c.running = true; continue; } if (BPS_RE.test(c.name)) { c.raw = c.raw.map((x) => x / 1e4); c.unit = 'bps'; continue; } const f = factorReturns(c.name, c.raw); if (f) { c.raw = f; c.factors = true; } }
+  const kindOf = (c) => (c.running ? 'equity' : c.factors || c.unit ? 'returns' : columnKind(c.name, c.raw));
   const factorCols = numeric.filter((c) => FACTOR_RE.test(c.name));
   const named = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)), market = named ? null : numeric[marketColumn(numeric.map((c) => c.name))] ?? null;
   const bench = named || market;
@@ -396,6 +399,8 @@ export function parseReturnsCsv(text, opt = {}) {
     for (const i of again.out) ignored.push(others[i].name);
     others = [others[again.first], ...others.filter((_, i) => i !== again.first && !again.out.has(i))];
   }
+  // Logarithmic returns add up, simple ones compound: left as they are, a gain reads too small and a loss too large.
+  for (const c of [...others, ...(bench ? [bench] : [])]) if (LOG_RE.test(c.name) && !c.running && !c.factors && kindOf(c) !== 'equity') { const by = kindOf(c) === 'percent' ? 100 : 1; c.raw = c.raw.map((x) => Math.expm1(x / by)); c.unit = 'log'; }
   // Dates without a figure for the strategy or its benchmark are left out. Blanks before the first or after the last figure
   // only say when it ran; the ones in between are counted, because they can hide losses. In a balance the change carries over.
   const need = [others[0], ...(bench ? [bench] : [])], full = rows.map((_, i) => need.every((c) => !c.blank[i]));
@@ -413,7 +418,7 @@ export function parseReturnsCsv(text, opt = {}) {
     const equity = kindOf(c) === 'equity'; let last = c.raw[c.blank.indexOf(false)] ?? 0;
     c.raw = c.raw.map((x, i) => (c.blank[i] ? (equity ? last : 0) : (last = x)));
   }
-  const conv = (c) => { const kind = kindOf(c); return { name: c.name, kind, ...(c.running && { running: true }), ...(c.factors && { factors: true }), r: toReturns(kind, c.raw) }; };
+  const conv = (c) => { const kind = kindOf(c); return { name: c.name, kind, ...(c.running && { running: true }), ...(c.factors && { factors: true }), ...(c.unit && { unit: c.unit }), r: toReturns(kind, c.raw) }; };
   const strat = conv(others[0]);
   const variants = others.slice(1).map(conv);
   const b = bench ? conv(bench) : null;

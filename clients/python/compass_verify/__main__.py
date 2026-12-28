@@ -93,20 +93,25 @@ def is_orders(names):
 
 _RUNNING = re.compile(r"^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$")
 
+# Basis points and logarithmic returns, by name (BPS_RE, LOG_RE in validate.js).
+_BPS = re.compile(r"(^|[^a-z])(bps?|basis[\s_-]*points?)([^a-z]|$)", re.I)
+_LOG = re.compile(r"(^|[^a-z])(log|ln)[\s_.-]*(rets?|returns?)([^a-z]|$)|(^|[^a-z])(rets?|returns?)[\s_(-]+log([^a-z]|$)", re.I)
+
 # The same with a strategy's name on either side, and a running profit in percent (NAMED_SUM_RE, MADE_SUM_RE in validate.js).
 _NAMED_SUM = re.compile(r"^(.+ )?(cum(ulative)? ((net|total) )?(rets?|returns?)|cum(ret|returns?))( .+)?$")
 _MADE_SUM = re.compile(r"^(.+ )?cum(ulative)? ((net|total|gross) )?(pnl|p ?[&/] ?l|profit|gains?)$")
 
 
 def _is_running(name) -> bool:
-    n = re.sub(r" ?\b(pct|percent(age)?)\b", "", re.sub(r"\bcum\.", "cum", _plain(name))).strip()
+    n = re.sub(r" ?\b(pct|percent(age)?)\b", "", re.sub(r"\bcum\.", "cum", re.sub(r"\b(log|ln) ?(?=ret)", "", _plain(name), count=1))).strip()
     return any(x.match(n) for x in (_RUNNING, _OWN_SUM, _MARKET_SUM, _NAMED_SUM)) or bool(_MADE_SUM.match(n) and re.search(r"%|pct|percent", str(name), re.I))
 
 
 def _balance(col: pd.Series):
     """A cumulative return as the balance it stands for (runningBalance in validate.js), or None."""
     if not _is_running(col.name) or col.dropna().empty: return None
-    unit = 100 if re.search(r"%|pct|percent", str(col.name), re.I) else 1
+    unit = 10_000 if _BPS.search(str(col.name)) else 100 if re.search(r"%|pct|percent", str(col.name), re.I) else 1
+    if _LOG.search(str(col.name)): return np.exp(col / unit)
     return (1 if abs(col.dropna().iloc[0]) < unit / 2 else 0) + col / unit
 
 
@@ -139,10 +144,11 @@ def _twin(a, b, x, y, pct):
     return b if close(log, same) else a if close(same, log) else None
 
 
-def repeats(df: pd.DataFrame, names):
+def repeats(df: pd.DataFrame, names, bps=()):
     """The columns left to judge, the strategy first, and the ones that only repeat another (repeats in validate.js)."""
     out, pct = {}, {n: bool(re.search(r"%|pct|percent", str(n), re.I)) for n in names}
-    r = {n: df[n].to_numpy(dtype=float) / (100 if pct[n] else 1) for n in names}
+    r = {n: df[n].to_numpy(dtype=float) / (100 if pct[n] and n not in bps else 1) for n in names}
+    pct = {n: pct[n] or n in bps for n in names}
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             if a in out: break
@@ -194,13 +200,20 @@ def read(path):
     running = {c: b for c in cols if (b := _balance(df[c])) is not None}
     for c, b in running.items(): df[c] = b
     if others[0] in running: print(f'"{others[0]}" is a running total, so each period\'s return was worked out from it.', file=sys.stderr)
-    factors = [c for c in cols if c not in running and _is_factors(df[c])]
+    bps = [c for c in cols if c not in running and _BPS.search(str(c))]
+    for c in bps: df[c] = df[c] / 10_000
+    if others[0] in bps: print(f'"{others[0]}" was read as basis points: 25 is a gain of 0.25%.', file=sys.stderr)
+    factors = [c for c in cols if c not in running and c not in bps and _is_factors(df[c])]
     for c in factors: df[c] = df[c] - 1
     if others[0] in factors: print(f'"{others[0]}" was read as growth factors: 1.002 is a gain of 0.2%.', file=sys.stderr)
-    kinds = {c: "equity" if c in running else "returns" if c in factors else _kind(df[c]) for c in cols}
+    kinds = {c: "equity" if c in running else "returns" if c in factors or c in bps else _kind(df[c]) for c in cols}
     if all(kinds[c] != "equity" for c in others):
-        others, again = repeats(df, others)
+        others, again = repeats(df, others, bps)
         if again: print(f"Not used (the same returns in another unit): {', '.join(map(str, again))}", file=sys.stderr)
+    for c in others + ([bench] if bench is not None else []): # after the same returns in another unit are left out
+        if _LOG.search(str(c)) and c not in running and c not in factors and kinds[c] != "equity":
+            df[c] = np.expm1(df[c] / (100 if kinds[c] == "percent" else 1)); kinds[c] = "returns"
+            if c == others[0]: print(f'"{c}" was read as log returns and turned into ordinary ones.', file=sys.stderr)
     need = [others[0]] + ([bench] if bench is not None else [])
     balances = all(kinds[c] == "equity" for c in need)
     full = df[need].notna().all(axis=1); dates = df.index; df = df[full] # a balance carries its change over to the next figure it has
