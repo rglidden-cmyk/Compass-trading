@@ -253,6 +253,11 @@ export function dataFlags(dates, r, opts = {}) {
   const per = periodicity(dates);
   const ppy = per?.ppy ?? 252;
   const daily = per?.name === 'daily';
+  // 0. Results from days that have not come. A week or month is often dated by its last day, so those may run a little ahead.
+  if (opts.today && Date.parse(dates.at(-1)) - Date.parse(opts.today) > (daily ? 2 : 31) * 864e5) {
+    const ahead = dates.filter((d) => d > opts.today).length;
+    flags.push({ id: 'future', level: 'critical', text: `${ahead === dates.length ? 'All' : `${ahead} of`} ${dates.length} returns ${ahead === 1 ? 'is' : 'are'} dated after today, the last on ${dates.at(-1)}. Nobody has those results yet. Check the years, and whether day and month were swapped.` });
+  }
   // 1. Impossible or extreme single-period returns.
   const extreme = r.filter((x) => Math.abs(x) > (daily ? 0.5 : 1)).length, top = r.reduce((k, x, i) => (Math.abs(x) > Math.abs(r[k]) ? i : k), 0);
   if (extreme) flags.push({ id: 'extreme', level: 'critical', text: `${extreme} return${extreme === 1 ? '' : 's'} of more than ${daily ? 50 : 100}% in a single period, the largest ${(r[top] * 100).toFixed(1)}% on ${dates[top]}. ${r[top] < -1 ? 'Nothing can lose more than 100%. ' : ''}Either the file has errors, or it is in percent where decimals are expected.` });
@@ -482,6 +487,7 @@ function longestGap(dates) {
 export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, holdoutStart, trials = 1, live, benchmark, turnover, assumedAccount, perTrade, years = 1, lost, size }) {
   const out = [], add = (id, text) => out.push({ id, text }), bad = flags.filter((f) => f.level === 'critical').map((f) => f.id);
   if (key === 'data') {
+    if (bad.includes('future')) add('dates', 'Correct the dates that have not come yet, then check it again.');
     if (bad.includes('blanks')) add('fill', 'Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.');
     if (bad.includes('missing-rows')) add('rows', 'Export every period, the flat and losing ones too, then check it again.');
     if (bad.includes('extreme') || bad.includes('benchmark-units')) add('units', 'Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.');
@@ -526,7 +532,8 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
  * Verify one strategy.
  * input: { csv } or { dates, returns, benchmark?, variants?: [{name, returns}] }
  * meta: { name, trials, holdoutStart, turnoverPerYear, live (bool: real or forward-tracked), symbol, prices,
- *         accountSize (trade logs only: starting balance used to turn profits into returns; default 100,000) }
+ *         accountSize (trade logs only: starting balance used to turn profits into returns; default 100,000),
+ *         undated (bool: the dates are stand-ins, so they are not compared with today) }
  */
 export function verify(input, meta = {}) { return judge(input, meta); }
 
@@ -576,7 +583,7 @@ function judge(input, meta, read = null) {
   const id = reportId(dates, r, cleanMeta, { benchmark: parsed.benchmark?.r, variants: parsed.variants?.map((v) => v.r) });
   if (!rep.ok) return { ...failure(rep.errors, meta), id };
 
-  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r });
+  const flags = dataFlags(dates, r, { prices: meta.prices, blanks: parsed.blanks, rows: parsed.intraday, balances: parsed.strategy.kind === 'equity', benchmark: parsed.benchmark?.r, today: meta.undated ? null : new Date().toISOString().slice(0, 10) });
   const ppy = rep.meta.periodsPerYear;
   // PBO when variant columns exist: the strategy plus its variants as the candidate set.
   let pboRes = null;

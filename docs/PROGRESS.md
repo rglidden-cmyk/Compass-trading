@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (21:25 hourly run): dates that have not come yet
+
+- Read what eleven more odd files get. One with dates in 2031 to 2033 was judged as if they had happened. Why: no check
+  knew what day it was. It is now passed in, so stand-in dates (26 years of undated daily returns reach 2027) are left alone.
+- Weeks and months are often dated by their last day, so up to 31 days ahead is allowed there, and 2 for days (time zones).
+- Comparable products, from general knowledge, not looked up this hour: bookkeeping and tax software warns about entries
+  dated ahead, usually because a year was mistyped.
+- Shipped in the same pull request as the 19:25 and 20:25 runs, which was not merged yet.
+
 ## 2026-12-28 (20:25 hourly run): percents beside plain zeros
 
 - A strategy flat on 80% of days, written "0", with the other days as "1.2%", showed a worst fall of 122.5%. Why: a column

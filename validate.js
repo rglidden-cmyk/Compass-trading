@@ -496,7 +496,7 @@ export function parseReturnsCsv(text, opt = {}) {
   const named = numeric.find((c) => BENCH_RE.test(c.name) && !factorCols.includes(c)), market = named ? null : numeric[marketColumn(numeric.map((c) => c.name))] ?? null;
   const bench = named || market;
   let others = numeric.filter((c) => c !== bench && !factorCols.includes(c));
-  if (!others.length) throw new Error('Only a benchmark column was found; add your strategy returns.');
+  if (!others.length) throw new Error(`Only a benchmark column was found ("${bench.name}"); add your strategy returns.`);
   const again = others.every((c) => kindOf(c) !== 'equity') ? repeats(others) : { out: new Set() };
   if (again.out.size) {
     for (const i of again.out) ignored.push(others[i].name);

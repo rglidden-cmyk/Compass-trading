@@ -336,6 +336,17 @@ test('a strategy behind its benchmark is told whether it at least fell less', ()
 });
 
 // The advice starts from the verdict: a result that looks lucky is not told that filling in a field would make it convincing.
+test('results from days that have not come are a data problem; a month dated by its last day and stand-in dates are not', () => {
+  const now = Date.now(), iso = (t) => new Date(t).toISOString().slice(0, 10), r = (n) => Array.from({ length: n }, (_, i) => Math.sin(i * 12.9898) / 100 + 0.0004);
+  const daily = (last, n = 300) => Array.from({ length: n }, (_, i) => iso(now + (last - n + 1 + i) * 864e5)), flag = (rep) => rep.flags.find((f) => f.id === 'future');
+  const late = verify({ dates: daily(40), returns: r(300) });
+  assert.equal(late.verdict.key, 'data'); assert.match(flag(late).text, new RegExp(`^40 of 300 returns are dated after today, the last on ${iso(now + 40 * 864e5)}\\.`)); assert.equal(late.steps[0].id, 'dates');
+  for (const ahead of [0, 1, 2]) assert.equal(flag(verify({ dates: daily(ahead), returns: r(300) })), undefined, `${ahead} days: it may be tomorrow there`);
+  const t = new Date(now), months = Array.from({ length: 72 }, (_, i) => iso(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 71 + i + 1, 0)));
+  assert.equal(flag(verify({ dates: months, returns: r(72) })), undefined, 'this month, dated by its last day');
+  assert.equal(flag(verify({ dates: daily(4000), returns: r(300) }, { undated: true })), undefined, 'stand-in dates say nothing about when');
+});
+
 test('missing rows: the report says where the longest gap is, and asks for nothing that would not mend the file', () => {
   const all = []; for (let t = Date.UTC(2021, 0, 4); all.length < 600; t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) all.push(d.toISOString().slice(0, 10)); }
   const look = (dates) => verify({ dates, returns: dates.map((_, i) => Math.sin(i * 12.9898) / 100 + 0.0004) });

@@ -651,7 +651,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
   const out = $('#result1'), mine = ++checkSeq; out.classList.toggle('fresh', !stay);
   if (!stay) { offerJump(null); out.innerHTML = '<p class="muted">Checking…</p>'; }
   try {
-    const { report: rep, end, series } = await run({ type: 'file', input, meta });
+    const { report: rep, end, series } = await run({ type: 'file', input, meta: input.standIn ? { ...meta, undated: true } : meta });
     if (mine !== checkSeq) return; // a newer check has started: its result is the one to show
     late ||= dateNotUsed(input, meta, end); if (late) meta = { ...meta, holdoutStart: undefined };
     if (source !== 'sample') fieldSays($('#mHoldout'), late);
@@ -903,7 +903,7 @@ let dropped = null; // the files on screen, kept so that a file's columns can be
 function filesToItems({ files, as }) {
   const items = [], reads = new Map(), names = new Set(), choices = [];
   // Rows are found by name, so a name used in two files is numbered: alpha, alpha (2).
-  const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account ? { meta: { accountSize: account } } : {}), ...(standIn ? { standIn } : {}) }); };
+  const add = (id, csv, account, standIn) => { let name = id; for (let k = 2; names.has(name); k++) name = `${id} (${k})`; names.add(name); items.push({ id: name, csv, ...(account || standIn ? { meta: { ...(account ? { accountSize: account } : {}), ...(standIn ? { undated: true } : {}) } } : {}), ...(standIn ? { standIn } : {}) }); };
   files.forEach(({ name, text, notes = [], account }, i) => {
     const whole = oneTable(text), cols = whole ? null : tidyColumns(text), how = cols && (as.get(i) || (cols.versions ? 'one' : 'many'));
     if (cols) choices.push({ i, name, names: cols.names, how });

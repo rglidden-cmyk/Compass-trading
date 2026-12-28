@@ -274,11 +274,14 @@ def _money_moves(r: np.ndarray) -> list[int]:
     return [int(i) for i in np.flatnonzero(np.abs(r) > limit)]
 
 
-def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False) -> list[dict]:
+def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: int = 0, benchmark=None, balances: bool = False, today: str | None = None) -> list[dict]:
     r = np.asarray(r, float); flags = []
     daily = ppy >= 200
     limit = 0.5 if daily else 1.0
     add = lambda i, level, text: flags.append({"id": i, "level": level, "text": text})
+    if today and len(dates) and (dates[-1] - pd.Timestamp(today)).days > (2 if daily else 31):
+        ahead = int((dates > pd.Timestamp(today)).sum())
+        add("future", "critical", f"{'All' if ahead == len(dates) else f'{ahead} of'} {len(dates)} returns {'is' if ahead == 1 else 'are'} dated after today, the last on {dates[-1]:%Y-%m-%d}. Nobody has those results yet. Check the years, and whether day and month were swapped.")
     extreme = int((np.abs(r) > limit).sum())
     top = int(np.argmax(np.abs(r))) if len(r) else 0
     if extreme: add("extreme", "critical", f"{extreme} return{'' if extreme == 1 else 's'} of more than {limit:.0%} in a single period, the largest {r[top]:.1%} on {pd.Timestamp(dates[top]).date()}. {'Nothing can lose more than 100%. ' if r[top] < -1 else ''}Either the file has errors, or it is in percent where decimals are expected.")
@@ -417,6 +420,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     bad = [f["id"] for f in flags if f["level"] == "critical"]
     more = su.get("moreMonthsNeeded") or 0
     if key == "data":
+        if "future" in bad: add("dates", "Correct the dates that have not come yet, then check it again.")
         if "blanks" in bad: add("fill", "Fill in the missing dates, then check it again. Write 0 only for days when nothing changed.")
         if "missing-rows" in bad: add("rows", "Export every period, the flat and losing ones too, then check it again.")
         if "extreme" in bad or "benchmark-units" in bad: add("units", "Check the units: 0.01, 1% and 1 are easy to mix up. Export the returns again if they are wrong.")
@@ -584,7 +588,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     complete = counts[counts >= 0.9 * ppy].index
     robust = float((years[complete] > byears[complete]).mean()) if len(complete) >= 3 else None
     pbo_v = pbo(np.column_stack([r] + columns), S=16 if n >= 16 * 20 else 8) if columns else None
-    flags = data_flags(r, s.index.normalize(), ppy, blanks, benchmark=None if bs is None else rb, balances=balances)
+    flags = data_flags(r, s.index.normalize(), ppy, blanks, benchmark=None if bs is None else rb, balances=balances, today=pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d"))
     have = n / ppy; need = min_backtest_years(oos_sh, trials)
     score = skill_score(dsr, oos_sh, robust, pbo_v, have, need, flags)
     critical = [f for f in flags if f["level"] == "critical"]

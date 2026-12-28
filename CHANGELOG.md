@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **Results from the future are noticed.** A file with dates in 2033 got an ordinary report. It is now a data problem, with
+  how many returns are dated after today and what to check. A month or week dated by its last day is fine, and so are
+  lists without dates. A file that holds only a benchmark is told how to add its own returns or rename the column.
+
 - **A strategy that is often flat is read right when its returns carry percent signs.** Flat days written "0" outvoted the
   few cells with a sign, so 1.2% was read as 120% and the file was called a data problem. A zero now says nothing about the
   unit. When some figures carry a sign and others do not, the file is refused with one of each and its date; the unsigned
