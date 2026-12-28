@@ -59,6 +59,27 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 - `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
 
+## 2026-12-28 (22:16 hourly run): written figures in the API
+
+- `plainFigures()` in `validate.js` follows the rule of `numberReader()` in `ui/tidy.js`. A test reads nine ways of writing figures through both and compares them with the plain ones, so the two can't drift apart unseen.
+- Two copies for now, because pull request 131 edits `numberReader()`. Once it is merged, the page can use the one in `validate.js`.
+- Left alone on purpose: a lone "-" or "#DIV/0!" is still refused in the API; an existing test says that is for the owner of the file to settle.
+
+## 2026-12-28 (21:16 hourly run): newest day first in the API
+
+- `parseReturnsCsv()` in `validate.js` turns a file around when every date is earlier than the one before it, by the page's rule. The same figures in either order now give the same report.
+- Known limit, on the page too: several rows a day with the newest first are refused.
+
+## 2026-12-28 (20:16 hourly run): dates the Python client could not read
+
+- `_days()` in `compass_verify/__main__.py` turns the first column into days or names the cell that is none. Before, pandas left the column as text and the command ended in a traceback about a `DatetimeIndex`.
+- Checked by reading 17 ways of writing dates (SIMULATED), each with and without a "Total" row, with the old and the new client: files that worked before give the same days and figures.
+
+## 2026-12-28 (19:16 hourly run): commas inside quotes in the API
+
+- `parseReturnsCsv()` in `validate.js` now cuts lines with `splitCsv()`, as the trade-list reader already did. Found by giving 19 unusual files (SIMULATED) to the page, the API and Python.
+- Still page and Python only: a "Total" row. The API refuses it with a reason.
+
 ## 2026-12-28 (18:16 hourly run): Excel's day numbers and Unix times in the API
 
 - `excelDays()` and `unixTime()` moved from `ui/tidy.js` to `validate.js`; `parseReturnsCsv()` and the page now share them. Python has its own copy of the rule in `_dates()`.

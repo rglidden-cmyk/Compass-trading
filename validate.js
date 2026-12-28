@@ -422,6 +422,14 @@ const PRICES = /^(open|high|low|close|price|adj(usted)?\.? close|volume|dividend
 const STUDY = /^((sma|ema|wma|hma|dema|tema|vwap|rsi|macd|atr|adx|cci|roc|obv|mfi|stoch(astic)?|z ?score|momentum|volatility|bollinger|boll|bb|donchian|keltner|ma|moving average|(fast|slow|short|long) (sma|ema|ma)|(upper|lower|middle|mid)( (bb|band|channel))?)( ?[a-z]?\d+)*( (signal|hist(ogram)?|line|upper|lower|middle|mid|band|k|d))*|\d+ ?(day )?(sma|ema|ma))$/;
 const HELD = /^((target )?(positions?|weights?|exposure)|(trade |trading )?signals?|(buy|sell|entry|exit|long|short)( or sell)? (signals?|flags?))$/;
 const SIGNALS = { what: 'This file has prices and signals, but not what the strategy made.', how: 'Add a column with its daily returns or its balance, then check it again. Judged as it is, only the price would be checked.' };
+/** A column of figures as people write them, by the page's rule (numberReader in ui/tidy.js): "$1,234.50", "1.234,5", "−0.5 %". An empty cell is NaN. */
+function plainFigures(cells) {
+  const bare = cells.map((c) => c.replace(/[$€£%\s\u00a0\u202f]/g, '').replace(/[−–]/g, '-')), percent = cells.filter((c) => c.endsWith('%')).length > cells.filter(Boolean).length / 2;
+  // A comma is a decimal comma when some cell can't be read with it as a thousands mark (0,5 or 1.234,5).
+  const decimal = bare.some((c) => /^-?[\d.]*,\d+$/.test(c) && !/^-?[1-9]\d{0,2}(,\d{3})+$/.test(c)) || (percent && bare.some((c) => c.includes(',')) && !bare.some((c) => c.includes('.')));
+  return bare.map((c) => (c === '' ? NaN : Number(decimal ? c.replace(/\./g, '').replace(',', '.') : c.replace(/,(?=\d{3}(\D|$))/g, ''))));
+}
+
 /**
  * A table of prices with nothing in it that a strategy made. With signals or positions there is no result to check: { error }.
  * Otherwise it is buying and holding: { use: places of the price and a benchmark, studies: whether indicators stood beside it }.
@@ -452,11 +460,12 @@ export function parseReturnsCsv(text, opt = {}) {
   if (!lines.length) throw new Error('This file is empty. Export it again and check that it holds your results.');
   if (lines.length < 3) throw new Error('This does not read as returns yet: it needs a date and a return on each line, two lines or more.');
   if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}); the limit is ${MAX_ROWS}.`);
-  const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
+  // A comma inside quotes belongs to the name or the figure: "my, rule" is one column and "10,050.20" one balance.
+  const delim = [',', ';', '\t'].map((d) => [d, splitCsv(lines[0], d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const header = splitCsv(lines[0], delim);
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
   if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
-  let rows = lines.slice(1).map((l) => l.split(delim));
+  let rows = lines.slice(1).map((l) => splitCsv(l, delim));
   // Seconds since 1970 and Excel's day numbers stand for dates when the whole column is written so.
   const stamps = rows.map((r) => r[0].trim().replace(/^"|"$/g, '')), told = stamps.every(unixTime) ? stamps.map(unixTime) : excelDays(header[0], stamps);
   if (told) rows = rows.map((r, i) => [told[i], ...r.slice(1)]);
@@ -465,11 +474,13 @@ export function parseReturnsCsv(text, opt = {}) {
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0 && rows.every((r) => /^"?(19|20)\d\d"?$/.test(r[0].trim()))) throw new Error(tooFar('a year'));
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
+  // Many exports put the newest day first. Only a file that runs backwards from end to end is turned around; a shuffled one is still refused.
+  if (dates.length > 1 && dates.every((d, i) => !i || d < dates[i - 1])) { dates.reverse(); rows.reverse(); }
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
   // (a comma at the end of each line) is not a version tried.
-  const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim().replace(EMPTY_RE, '');
+  const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim().replace(EMPTY_RE, '').replace(/^\((.*\d.*)\)$/, '-$1');
   const bars = priceFile(header.slice(1), header.slice(1).map((_, j) => rows.map((r) => cell(r, j)))); if (bars?.error) throw new Error(`${bars.error.what} ${bars.error.how}`);
-  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
+  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: plainFigures(rows.map((r) => cell(r, j))) }))
     .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
   // "1.5%" in the cells says percent as clearly as "%" in the heading does; the sign used to be dropped, and 1.5 read as 150%.
   // A flat day is often written 0 beside them, which says nothing about the unit: 0 and 0% are the same.
