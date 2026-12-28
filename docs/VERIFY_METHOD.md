@@ -50,15 +50,17 @@ Exactly what `verify.js` does, so a firm, a trader or a lawyer can check every v
    1. **Data problem:** any critical flag.
    2. **Likely overfit:** PBO > 50%, or Deflated Sharpe < 50% after 10+ tries, or Sharpe falling from above 1
       before the holdout to under 30% of that after it, when the holdout is a year or longer. In a shorter one the
-      fall is reported as a warning beside "Unproven".
-   3. **Underperforming:** the evidence report says it lagged the benchmark out of sample.
+      fall is reported as a warning beside "Unproven". The Deflated Sharpe rule needs a gain after tuning: tries can
+      explain a good result, not a loss. A loss that fails it can't be Promising or Verified either.
+   3. **Underperforming:** the evidence report says it lagged the benchmark out of sample. Gaps under 0.05% a year, or 0.005 of Sharpe,
+      are treated as rounding.
    4. **Verified:** the evidence report rates it robust, Deflated Sharpe ≥ 95%, PBO < 30% (if known) and score ≥ 70.
    5. **Promising:** the evidence report rates it promising or robust.
    6. **Unproven:** everything else.
 
    Verified and Promising also need a lead that is not only size. On the unseen part, returns are regressed on the
    benchmark's. If they move more than 1.05 times as much and what is left over is not above zero (one side, 95%), or
-   if they move exactly with the benchmark (correlation above 0.995, nothing left over), the verdict is Unproven.
+   if they move exactly with the benchmark (correlation above 0.995, under 0.2% a year left over or not clear), the verdict is Unproven.
    In simulations, twice the benchmark was praised in 22 of 60 records before this rule and in none after it. A real
    5% a year at 1.5 times the benchmark was praised in 25 of 40, down from 36.
 

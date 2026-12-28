@@ -4,6 +4,14 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A loss is no longer called a lucky pick.** With ten or more tries, a strategy that only lost money was told "luck
+  alone could produce a result this good". It now reads "After tuning stopped, it lost money", with how much. One that
+  shone before tuning stopped and lost afterwards is still "Likely overfit". The Python client agrees.
+- **A copy of the benchmark is recognised in real files,** where figures are rounded. Twice the benchmark could still be
+  called "Underperforming" over a gap that was only rounding. A fund that follows its benchmark closely is said to be
+  "nearly the same", not the same file.
+- **Clearer rankings:** when no file could be checked, the page no longer says they are ranked, and an empty file is called empty.
+
 - **Holding more of the market is no longer mistaken for skill.** Twice the benchmark's daily returns was praised in 22
   of 60 simulated records. Now none is. The report says "It moves exactly with the benchmark, 2 times as much. That is
   more money in the market, not skill." A lead that is only extra market risk is "Unproven", and says why. The Python client agrees.

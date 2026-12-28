@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (07:25 hourly run): a loss is not a lucky pick
+
+- **How:** ranked four awkward sets of SIMULATED files (copies, losers, mixed periods, unreadable) and read each ranking as text.
+- **Why was a 56% loss "a result this good"?** The luck check asks how likely a good result is, and a low score was read as "luck did it". A loss scores low too. All 154 losing records with 20 tries were called lucky picks. Now 24 are, the ones that made money after tuning stopped.
+- **Why did last hour's fix miss real files?** It ignored gaps in the 16th decimal, but files are rounded to 4 or 6. A gap that would print as 0.0% a year, or as the same Sharpe, is no longer a difference.
+- **Also corrected:** last hour's wording told close index followers that their file was the same as the benchmark's.
+- **Comparable products:** from general knowledge, not looked up this hour: screening tools show the plain reason for a rejection (lost money) before any statistical one.
+
 ## 2026-12-28 (06:25 hourly run): more of the market is not skill
 
 - **How:** read ten unusual SIMULATED records as text: a copy of the benchmark, twice the benchmark, all zeros, a loss of more than 100%, monthly returns and others.

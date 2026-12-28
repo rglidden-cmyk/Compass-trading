@@ -313,15 +313,16 @@ def why_text(key, critical, benchmark, declared, trials, dsr, pbo_v, decay, is_s
     if key == "data": return [f["text"] for f in critical]
     if key == "overfit":
         if pbo_v is not None and pbo_v > 0.5: out.append(f"When the best version is picked on part of the data, it lands in the bottom half on the rest {near(pbo_v)} of the time.")
-        if trials >= 10 and dsr < 0.5: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
+        if trials >= 10 and dsr < 0.5 and oos_sharpe > 0: out.append(f"With {tried}, luck alone could produce a result this good. It scores {down(dsr)} on the luck check and needs 95%.")
         if decay: out.append(f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. That is typical of a rule fitted to the past.")
-        if decay and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
+        if decay and trials >= 10 and dsr < 0.5 and not oos_sharpe > 0: out.append(f"With {tried}, the best of them can look this good before tuning stops by luck alone.")
+        elif decay and len(out) == 1: out.append("A real edge can do this too. In our simulations, up to about 1 in 6 fell this much by chance. Results it has never seen would settle it.")
         return out
     if years < 1:
         m = math.floor(years * 12)
         return [("Less than a month" if not m else f"Only {m} month{'' if m == 1 else 's'}") + " of results after tuning stopped. It needs at least 12 months."] + ([f"Its Sharpe (return for the risk taken) fell from {is_sharpe:.2f} before tuning stopped to {oos_sharpe:.2f} after. It could be a rule fitted to the past or a bad spell: this is too short to tell."] if decay else [])
     if benchmark and max(abs(ci[0]), abs(ci[1])) < 1e-9: return ["Its returns are the same as the benchmark’s, so there is no lead to judge."]
-    if excess < 0: return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
+    if excess < (-0.0005 if benchmark else 0): return [f"After tuning stopped, it made {-excess:.1%} a year less than the benchmark." if benchmark else f"After tuning stopped, it lost {-excess:.1%} a year."]
     if key == "under": return ["After tuning stopped, it fell further than the benchmark and made less for the risk taken."]
     what = "lead over the benchmark" if benchmark else "return"; span = f"{ci[0]:.1%} to {ci[1]:.1%}"
     if not ci[0] > 0: return [f"The likely range for its {what} is {span} a year. That includes zero, so there may be no edge at all."]
@@ -352,8 +353,8 @@ def market_size(r, b, ppy: int) -> dict | None:
     sxx, sxy, syy = float(((b - mb) ** 2).sum()), float(((b - mb) * (r - mr)).sum()), float(((r - mr) ** 2).sum())
     if n < 3 or not sxx > 0 or not syy > 0: return None
     beta = sxy / sxx; alpha = float(mr - beta * mb); se = math.sqrt(max(0.0, syy - beta * sxy) / (n - 2) * (1 / n + mb * mb / sxx))
-    clear = alpha * ppy > 1e-6 and alpha > 1.645 * se
-    return {"beta": beta, "alpha": alpha * ppy, "clear": clear, "copy": not clear and beta > 0 and sxy / math.sqrt(sxx * syy) > 0.995}
+    clear = alpha * ppy > 0.002 and alpha > 1.645 * se; corr = sxy / math.sqrt(sxx * syy)
+    return {"beta": beta, "alpha": alpha * ppy, "clear": clear, "copy": not clear and beta > 0 and corr > 0.995, "exact": corr > 0.9999}
 
 
 def _times(beta: float) -> str:
@@ -364,8 +365,8 @@ def size_text(size: dict) -> str:
     """Why a lead that is only size does not count (sizeText in verify.js, word for word)."""
     beta, alpha = size["beta"], size["alpha"]
     if size["copy"]:
-        if abs(beta - 1) < 0.005: return "Its returns are the same as the benchmark’s, so there is no lead to judge."
-        return f"It moves exactly with the benchmark, {_times(beta)} times as much. That is {'more' if beta > 1 else 'less'} money in the market, not skill."
+        if abs(beta - 1) < 0.005: return f"Its returns are {'' if size['exact'] else 'nearly '}the same as the benchmark’s, so there is no lead to judge."
+        return f"It moves {'' if size['exact'] else 'almost '}exactly with the benchmark, {_times(beta)} times as much. That is {'more' if beta > 1 else 'less'} money in the market, not skill."
     return f"It moves {_times(beta)} times as much as the benchmark, which alone gives a lead in good years. " + (f"Allowing for that, its lead is {alpha:.1%} a year, too little to tell from luck." if alpha > 0.0005 else "Allowing for that, it has no lead.")
 
 
@@ -391,7 +392,8 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("compare", "Compare it with simply holding the benchmark, which did better after tuning stopped.")
         add("purpose", "If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.")
     elif key == "unproven" and size and size["copy"]:
-        add("copy", "Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice." if abs(size["beta"] - 1) < 0.005 else f"Compare it with holding {_times(size['beta'])} times the benchmark, which gives the same result without a strategy.")
+        same = abs(size["beta"] - 1) < 0.005; much = "" if same else f"{_times(size['beta'])} times "
+        add("copy", "Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice." if same and size["exact"] else f"Compare it with holding {much}the benchmark, which gives {'' if size['exact'] else 'nearly '}the same result without a strategy.")
     elif key == "unproven" and size:
         add("size", f"Compare it with {_times(size['beta'])} times the benchmark, so that both take the same market risk.")
     elif key == "unproven" and not more > 0:
@@ -526,20 +528,21 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     # The evidence ladder (classifyEvidence in stats.js).
     strong, dd, bdd, years = False, _max_dd(oos), _max_dd(oos_b), len(oos) / ppy
     if years < 1: level = "unproven"
-    elif ex_ann < -1e-9 or (dd > bdd and oos_sh < _sharpe(oos_b, ppy) - 1e-9): level = "under"
+    elif ex_ann < (-0.0005 if bdd > 0 else 0) or (dd > bdd and oos_sh < _sharpe(oos_b, ppy) - 0.005): level = "under"
     elif not ci[0] > 0: level = "unproven"
     else:
         level = "promising"
         strong = bool(dsr >= 0.95 and robust is not None and robust >= 0.7 and holdout_start)
 
+    weak = trials >= 10 and dsr < 0.5  # many tries explain a good result, not a loss
     if critical: key = "data"
-    elif (pbo_v is not None and pbo_v > 0.5) or (trials >= 10 and dsr < 0.5) or (decay and years >= 1): key = "overfit"
+    elif (pbo_v is not None and pbo_v > 0.5) or (weak and oos_sh > 0) or (decay and years >= 1): key = "overfit"
     elif strong and (pbo_v is None or pbo_v < 0.3) and score["score"] >= 70: key = "verified"
-    else: key = level
+    else: key = "unproven" if weak and level == "promising" else level
     # A lead that comes from holding more of the market is not praised, however long it lasted.
     size = None if bs is None else market_size(oos, oos_b, ppy); praised = key in ("verified", "promising")
     if size and not (size["copy"] or (size["beta"] > 1.05 and not size["clear"] and praised)): size = None
-    if size and praised: key = "unproven"
+    if size and (praised or (key == "under" and size["copy"] and ex_ann >= -0.0005)): key = "unproven"  # more of the benchmark falls further, and that is all
     reasons = why_text(key, critical, bs is not None, bool(holdout_start), trials, dsr, pbo_v, decay, is_sh, oos_sh, score["score"], years, ex_ann, ci, robust)
     if size and key == "unproven": reasons = [size_text(size)]
     elif size and key != "data": reasons.append(size_text(size))

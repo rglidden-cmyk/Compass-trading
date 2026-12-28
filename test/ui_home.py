@@ -523,6 +523,10 @@ with sync_playwright() as p:
     q.set_input_files("#file1", [sheet]); q.wait_for_function("() => /31 Jan 2012 to 31 Aug 2023/.test(document.querySelector('#result1 .verdict')?.textContent)")
     assert "Read as a table of months: 140 monthly returns, Jan 2012 to Aug 2023." in q.inner_text("#result1")
     q.set_input_files("#file2", [sheet, {**sheet, "name": "fund2.csv"}]); q.wait_for_function("() => /of 2 strategies|2 strategies|None of (these|2)/.test(document.querySelector('#bSum')?.textContent)")
+    # Nothing could be read: say why for each file, and claim no ranking.
+    q.set_input_files("#file2", [{"name": "empty.csv", "mimeType": "text/csv", "buffer": b"\n"}, {"name": "words.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
+    q.wait_for_function("() => /None of these files could be checked/.test(document.querySelector('#bSum')?.textContent)")
+    assert "Ranked" not in q.inner_text("#result2 .b-hint") and "to see why" in q.inner_text("#result2 .b-hint") and "This file is empty" in q.inner_text("#result2 tr[data-id=empty]"), q.inner_text("#result2")
     # Many at once: a file that can't be checked is not a strategy that failed, and a phone still shows each verdict.
     q.set_input_files("#file2", [{"name": "good.csv", "mimeType": "text/csv", "buffer": ("date,return\n" + "\n".join(f"{2000 + i // 336}-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{(0.012, -0.008, 0.004)[i % 3]}" for i in range(1500))).encode()}, {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"hello there\nnot data"}])
     q.wait_for_function("() => /1 strategy pass(es)? your rules. 1 file could not be checked/.test(document.querySelector('#bSum')?.textContent)")

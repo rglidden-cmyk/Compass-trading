@@ -238,9 +238,9 @@ export function classifyEvidence(e) {
   const why = [];
   if (e.oosYears < 1) { why.push(`Only ${e.oosYears.toFixed(1)} years of unseen data (need 1+).`); return { label: 'Insufficient Evidence', key: 'insufficient', why }; }
   // Lagging is informative even with few trades: being out of a rising market is a real cost.
-  // A rounding speck is not a difference: twice the benchmark has exactly the benchmark's Sharpe.
-  if (e.oosExcessAnnual < -1e-9) { why.push(`Lagged the benchmark by ${(e.oosExcessAnnual * -100).toFixed(1)}% a year out of sample.`); return { label: 'Underperforming', key: 'under', why }; }
-  if (e.oosMaxDD > e.oosBenchMaxDD && e.oosSharpe < e.oosBenchSharpe - 1e-9) { why.push('Deeper drawdown and lower Sharpe than the benchmark out of sample.'); return { label: 'Underperforming', key: 'under', why }; }
+  // A gap that reads as 0.0%, or as the same Sharpe, is only the rounding of the file: it is not a difference.
+  if (e.oosExcessAnnual < (e.oosBenchMaxDD > 0 ? -0.0005 : 0)) { why.push(`Lagged the benchmark by ${(e.oosExcessAnnual * -100).toFixed(1)}% a year out of sample.`); return { label: 'Underperforming', key: 'under', why }; }
+  if (e.oosMaxDD > e.oosBenchMaxDD && e.oosSharpe < e.oosBenchSharpe - 0.005) { why.push('Deeper drawdown and lower Sharpe than the benchmark out of sample.'); return { label: 'Underperforming', key: 'under', why }; }
   // Beating it needs enough decisions to be more than a couple of lucky calls.
   if (e.active && e.oosTrades < 5) { why.push(`Ahead out of sample, but on only ${e.oosTrades} closed trades (need 5+).`); return { label: 'Insufficient Evidence', key: 'insufficient', why }; }
   if (!(e.excessCI.lo > 0)) { why.push(`95% interval for annual excess return is ${(e.excessCI.lo * 100).toFixed(1)}% to ${(e.excessCI.hi * 100).toFixed(1)}%, which includes zero.`); return { label: 'Competitive', key: 'competitive', why }; }

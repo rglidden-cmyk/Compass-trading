@@ -465,12 +465,36 @@ test('returns that are all the same are refused, and an impossible one is named 
   const f = verify({ dates: D, returns: r }).flags.find((x) => x.id === 'extreme').text; assert.ok(f.includes(`the largest -130.0% on ${D[300]}`) && f.includes('Nothing can lose more than 100%'), f);
 });
 
+test('a fund that follows the benchmark closely is not said to be the same file', () => {
+  const D = calendar(1500, 1), near = (seed) => { const g = g0(seed), b = D.map(() => 0.0006 + 0.01 * g()); return verify({ dates: D, returns: b.map((x) => x + 0.0007 * g()), benchmark: b }, { trials: 1, holdoutStart: D[900] }); };
+  const v = [1, 2, 3, 4, 5, 6, 7, 8].map(near).find((x) => x.verdict.key === 'unproven');
+  assert.match(v.reasons[0], /nearly the same as the benchmark/); assert.match(v.verdict.blurb, /almost exactly/); assert.match(v.steps[0].text, /holding the benchmark, which gives nearly the same/);
+});
+
+test('a loss is not called a lucky pick, however many tries it took', () => {
+  const D = calendar(1500, 1);
+  for (let seed = 1; seed <= 10; seed++) {
+    const g = g0(seed), r = D.map(() => -0.0006 + 0.008 * g()), v = verify({ dates: D, returns: r }, { trials: 40, holdoutStart: D[900] });
+    if (v.stats.oosSharpe > 0) continue;
+    assert.equal(v.verdict.key, 'under', `seed ${seed}`); assert.doesNotMatch(JSON.stringify([v.verdict, v.reasons, v.steps]), /lucky|this good/); assert.match(v.reasons[0], /it lost/);
+  }
+});
+
+test('the rounding in a real file does not make a copy of the benchmark look worse', () => {
+  const D = calendar(1500, 1), round = (x, k) => Number(x.toFixed(k));
+  for (let seed = 1; seed <= 12; seed++) for (const k of [4, 6]) {
+    const g = g0(seed), b = D.map(() => 0.0008 + 0.009 * g()), v = verify({ dates: D, returns: b.map((x) => round(2 * x, k)), benchmark: b.map((x) => round(x, k)) }, { trials: 1, holdoutStart: D[900] });
+    assert.ok(!/less for the risk taken|0\.0% a year less/.test(v.reasons.join(' ')), `seed ${seed}, ${k} decimals: ${v.reasons}`);
+    if (v.verdict.key === 'unproven') assert.match(v.reasons[0], /exactly with the benchmark, 2 times/);
+  }
+});
+
 test('"many tries" is only said of someone who had them', () => {
   const g = g0(8), D = calendar(1260, 1), shape = Array.from({ length: 1260 }, g), r = shape.map((x, i) => 0.01 * x + (i < 880 ? 0.0012 : -0.0002));
   const once = verify({ dates: D, returns: r }, { trials: 1 }), often = verify({ dates: D, returns: r }, { trials: 200 });
   assert.equal(once.verdict.key, 'overfit'); assert.equal(often.verdict.key, 'overfit');
   assert.doesNotMatch(once.verdict.blurb, /tries|lucky/); assert.match(once.verdict.blurb, /edge mostly faded/); assert.match(once.reasons.at(-1), /never seen would settle it/);
-  assert.match(often.verdict.blurb, /lucky pick from many tries/); assert.doesNotMatch(often.reasons.join(' '), /real edge can/);
+  assert.match(often.verdict.blurb, /lucky pick from many tries/); assert.doesNotMatch(often.reasons.join(' '), /real edge can|a result this good/); assert.match(often.reasons.at(-1), /look this good before tuning stops by luck alone/);
 });
 
 test('a record that runs seven days a week has 365 days a year, and its missing days are seen', async () => {

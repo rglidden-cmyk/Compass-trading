@@ -131,6 +131,10 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
     for k in range(10): # the benchmark itself, more or less of it, and more of it with a little or a lot added
         g = np.random.default_rng(500 + k); d = pd.bdate_range("2012-01-02", periods=1800); b = 0.0006 + 0.009 * g.standard_normal(1800)
         cases.append((pd.Series([1, 2, 0.5, 3, 1.5][k % 5] * b + (0 if k < 5 else [0, 0.0001, 0.0006][k % 3] + 0.004 * g.standard_normal(1800)), index=d), pd.Series(b, index=d), 1))
+    for k in range(12): # close followers, copies rounded as a file rounds them, and losses after many tries
+        g = np.random.default_rng(600 + k); d = pd.bdate_range("2012-01-02", periods=1500); b = 0.0006 + 0.009 * g.standard_normal(1500); m = [1, 2, 0.7][k % 3]
+        r = m * b + 0.0005 * g.standard_normal(1500) if k < 3 else np.round(m * b, 4 + 2 * (k % 2)) if k < 7 else [-0.0006, 0.0014][k % 2] * (np.arange(1500) < 1050) - 0.0004 + 0.008 * g.standard_normal(1500)
+        cases.append((pd.Series(r, index=d), pd.Series(np.round(b, 6), index=d), 1 if k < 7 else 60))
     cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"

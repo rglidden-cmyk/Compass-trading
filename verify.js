@@ -390,14 +390,15 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
   if (key === 'data') return critical.map((f) => f.text);
   if (key === 'overfit') {
     if (overfit > 0.5) out.push(`When the best version is picked on part of the data, it lands in the bottom half on the rest ${near(overfit)} of the time.`);
-    if (trials >= 10 && dsr < 0.5) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
+    if (trials >= 10 && dsr < 0.5 && oosSharpe > 0) out.push(`With ${tried}, luck alone could produce a result this good. It scores ${down(dsr)} on the luck check and needs 95%.`);
     if (decay) out.push(`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. That is typical of a rule fitted to the past.`);
-    if (decay && out.length === 1) out.push(DECAY_ALONE);
+    if (decay && trials >= 10 && dsr < 0.5 && !(oosSharpe > 0)) out.push(`With ${tried}, the best of them can look this good before tuning stops by luck alone.`);
+    else if (decay && out.length === 1) out.push(DECAY_ALONE);
     return out;
   }
   if (years < 1) { const m = Math.floor(years * 12); return [`${m ? `Only ${m} month${m === 1 ? '' : 's'}` : 'Less than a month'} of results after tuning stopped. It needs at least 12 months.`, ...(decay ? [`Its Sharpe (return for the risk taken) fell from ${isSharpe.toFixed(2)} before tuning stopped to ${oosSharpe.toFixed(2)} after. It could be a rule fitted to the past or a bad spell: this is too short to tell.`] : [])]; }
   if (benchmark && Math.max(Math.abs(ci.lo), Math.abs(ci.hi)) < 1e-9) return ['Its returns are the same as the benchmark’s, so there is no lead to judge.'];
-  if (excess < 0) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
+  if (excess < (benchmark ? -0.0005 : 0)) return [benchmark ? `After tuning stopped, it made ${p1(-excess)} a year less than the benchmark.` : `After tuning stopped, it lost ${p1(-excess)} a year.`];
   if (key === 'under') return ['After tuning stopped, it fell further than the benchmark and made less for the risk taken.'];
   const what = benchmark ? 'lead over the benchmark' : 'return', range = `${p1(ci.lo)} to ${p1(ci.hi)}`;
   if (!(ci.lo > 0)) return [`The likely range for its ${what} is ${range} a year. That includes zero, so there may be no edge at all.`];
@@ -416,20 +417,20 @@ export function whyText({ key, critical = [], benchmark, declared, trials, dsr, 
 /**
  * How much of a lead over the benchmark is only size? A strategy that holds twice the market beats it in good years without
  * any skill. { beta, alpha (a year, after allowing for beta), clear (alpha is above zero with 95% confidence, one side),
- * copy (it moves exactly with the benchmark and adds nothing) }, or null when the benchmark never moves.
+ * copy (it moves with the benchmark and adds nothing), exact (to the rounding of the file) }, or null when the benchmark never moves.
  */
 export function marketSize(r, b, ppy) {
   const n = r.length, mr = mean(r), mb = mean(b); let sxx = 0, sxy = 0, syy = 0;
   for (let i = 0; i < n; i++) { const x = b[i] - mb, y = r[i] - mr; sxx += x * x; sxy += x * y; syy += y * y; }
   if (n < 3 || !(sxx > 0) || !(syy > 0)) return null;
   const beta = sxy / sxx, alpha = mr - beta * mb, se = Math.sqrt((Math.max(0, syy - beta * sxy) / (n - 2)) * (1 / n + (mb * mb) / sxx));
-  const clear = alpha * ppy > 1e-6 && alpha > 1.645 * se;
-  return { beta, alpha: alpha * ppy, clear, copy: !clear && beta > 0 && sxy / Math.sqrt(sxx * syy) > 0.995 };
+  const clear = alpha * ppy > 0.002 && alpha > 1.645 * se, corr = sxy / Math.sqrt(sxx * syy); // under 0.2% a year is rounding, or less than it costs to trade
+  return { beta, alpha: alpha * ppy, clear, copy: !clear && beta > 0 && corr > 0.995, exact: corr > 0.9999 };
 }
 const times = (beta) => String(Number(beta.toFixed(2)));
 /** Why a lead that is only size does not count, in words (size_text in the Python client). */
-export function sizeText({ beta, alpha, copy }) {
-  if (copy) return Math.abs(beta - 1) < 0.005 ? 'Its returns are the same as the benchmark’s, so there is no lead to judge.' : `It moves exactly with the benchmark, ${times(beta)} times as much. That is ${beta > 1 ? 'more' : 'less'} money in the market, not skill.`;
+export function sizeText({ beta, alpha, copy, exact }) {
+  if (copy) return Math.abs(beta - 1) < 0.005 ? `Its returns are ${exact ? '' : 'nearly '}the same as the benchmark’s, so there is no lead to judge.` : `It moves ${exact ? '' : 'almost '}exactly with the benchmark, ${times(beta)} times as much. That is ${beta > 1 ? 'more' : 'less'} money in the market, not skill.`;
   return `It moves ${times(beta)} times as much as the benchmark, which alone gives a lead in good years. ${alpha > 0.0005 ? `Allowing for that, its lead is ${(alpha * 100).toFixed(1)}% a year, too little to tell from luck.` : 'Allowing for that, it has no lead.'}`;
 }
 
@@ -462,7 +463,8 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
     add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
     add('purpose', 'If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.');
   } else if (key === 'unproven' && size?.copy) {
-    add('copy', Math.abs(size.beta - 1) < 0.005 ? 'Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice.' : `Compare it with holding ${times(size.beta)} times the benchmark, which gives the same result without a strategy.`);
+    const same = Math.abs(size.beta - 1) < 0.005;
+    add('copy', same && size.exact ? 'Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice.' : `Compare it with holding ${same ? '' : `${times(size.beta)} times `}the benchmark, which gives ${size.exact ? '' : 'nearly '}the same result without a strategy.`);
   } else if (key === 'unproven' && size) {
     add('size', `Compare it with ${times(size.beta)} times the benchmark, so that both take the same market risk.`);
   } else if (key === 'unproven' && !(su.moreMonthsNeeded > 0)) {
@@ -551,14 +553,17 @@ function judge(input, meta, read = null) {
   // Over days or months a steady edge falls this far by chance up to 4 times in 10, so on its own it needs a year, as praise does.
   const faded = decay && rep.meta.oosReturns / ppy >= 1;
   const cut = r.length - rep.meta.oosReturns, market = parsed.benchmark ? marketSize(r.slice(cut), parsed.benchmark.r.slice(cut), ppy) : null;
+  // Many tries explain a good result, not a loss: a record that lost money after tuning was never a lucky pick.
+  const weak = trials >= 10 && dsr < 0.5;
   const rung = critical.length ? 'data'
-    : pboValue > 0.5 || (trials >= 10 && dsr < 0.5) || faded ? 'overfit'
+    : pboValue > 0.5 || (weak && oosSharpe > 0) || faded ? 'overfit'
     : rep.evidence.key === 'under' ? 'under'
     : rep.evidence.key === 'robust' && dsr >= 0.95 && !(pboValue >= 0.3) && score.score >= 70 ? 'verified'
-    : rep.evidence.key === 'robust' || rep.evidence.key === 'promising' ? 'promising' : 'unproven';
+    : !weak && (rep.evidence.key === 'robust' || rep.evidence.key === 'promising') ? 'promising' : 'unproven';
   // A lead that comes from holding more of the market is not praised, however long it lasted.
   const size = market && (market.copy || (market.beta > 1.05 && !market.clear && (rung === 'verified' || rung === 'promising'))) ? market : null;
-  const key = size && (rung === 'verified' || rung === 'promising') ? 'unproven' : rung;
+  const level = rung === 'under' && size?.copy && rep.stats.excessAnnual >= -0.0005; // more of the benchmark falls further, and that is all
+  const key = size && (level || rung === 'verified' || rung === 'promising') ? 'unproven' : rung;
   const reasons = whyText({ key, critical, benchmark: !!parsed.benchmark, declared, trials, dsr, pbo: pboValue, decay, isSharpe, oosSharpe, score: score.score,
     years: rep.meta.oosReturns / ppy, excess: rep.stats.excessAnnual, ci: rep.stats.excessCI, share: rep.robustShare });
 
@@ -572,7 +577,7 @@ function judge(input, meta, read = null) {
     benchmark: !!parsed.benchmark, turnover: cleanMeta.turnoverPerYear, assumedAccount: parsed.fromTrades?.assumedAccount ? parsed.fromTrades.accountSize : null,
     perTrade: !meta.batch && parsed.trades?.length >= 10 }); // a trade log gets its cost room per trade instead
 
-  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : size && key === 'unproven' ? { blurb: size.copy ? 'It moves exactly with the benchmark, so there is no skill here to judge.' : 'Its lead comes from taking more market risk. That is not proof of skill.' } : lost ? { blurb: 'It lost money overall. There is no edge here to prove yet.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
+  const verdict = { key, ...VERDICTS[key], ...(key === 'under' && !parsed.benchmark ? { blurb: 'After tuning stopped, it lost money.' } : size && key === 'unproven' ? { blurb: size.copy ? `It moves ${size.exact ? '' : 'almost '}exactly with the benchmark, so there is no skill here to judge.` : 'Its lead comes from taking more market risk. That is not proof of skill.' } : lost ? { blurb: 'It lost money overall. There is no edge here to prove yet.' } : key === 'overfit' ? { blurb: overfitBlurb(trials, pboValue > 0.5 || (trials >= 10 && dsr < 0.5)) } : {}) };
   if (size && key === 'unproven') { if (score.score >= HIGH) verdict.blurb += ' That outweighs the score.'; } else if (!lost) verdict.blurb = overScore(key, score.score, verdict.blurb);
 
   return {
