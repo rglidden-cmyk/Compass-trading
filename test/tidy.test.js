@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from '../ui/tidy.js';
+import { asPercents, fromTables, tidy, tidyColumns, tidyMany, withoutRepeats } from '../ui/tidy.js';
 import { htmlRows, workbookSheets } from '../ui/report-file.js';
 import { parseReturnsCsv } from '../validate.js';
 
@@ -253,4 +253,13 @@ test('a profit in money headed with a strategy\'s name is money, one column or s
   // Small figures and percents are returns, and a figure that is not profit made is left as it is.
   for (const head of ['date,alpha pnl,beta pnl', 'date,Profit taking,Momentum']) assert.ok(tidyColumns(file(head, (i) => X[i].map((v) => v / 1e4))).items.every((x) => !made(x.csv)), head);
   for (const head of ['date,alpha pnl %', 'date,alpha unrealized pnl', 'date,profit target']) assert.equal(tidy(file(head, (i) => one[i])).csv.split('\n')[0], head);
+});
+
+test('the same results under two names are screened once, and anything that differs is kept', () => {
+  const csv = (r, head = 'date,return') => [head, ...D.map((d, i) => `${d},${r[i]}`)].join('\n'), other = [...R.slice(0, 3), 0.0011];
+  const got = withoutRepeats([{ id: 'A', csv: csv(R) }, { id: 'A copy', csv: csv(R.map((x) => x.toFixed(6)), 'date,alpha') + '\n' }, { id: 'B', csv: csv(other) }, { id: 'A again', csv: csv(R) }]);
+  assert.deepEqual([got.items.map((x) => x.id), got.repeated], [['A', 'B'], [['A copy', 'A'], ['A again', 'A']]]);
+  // The same figures in another unit, or on another account, are not the same results.
+  const kept = [{ id: 1, csv: csv(R) }, { id: 2, csv: csv(R, 'date,return %') }, { id: 3, csv: csv(R, 'date,log return') }, { id: 4, csv: csv(R), meta: { accountSize: 5000 } }, { id: 5, csv: 'date,x' }, { id: 6, csv: 'date,x' }];
+  assert.deepEqual(withoutRepeats(kept), { items: kept, repeated: [] });
 });

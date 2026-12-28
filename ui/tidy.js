@@ -362,3 +362,19 @@ export function tidyColumns(text) {
   const names = items.map((x) => x.id);
   return { items, names, versions: names.some((n) => /^strategy$/i.test(n)) || names.slice(1).every((n) => VERSION.test(n)), notes: [...new Set(notes)] };
 }
+
+/**
+ * The same results under two names are one strategy: screened twice, it would count as two that pass. Items are { id, csv, meta }, cleaned as
+ * above. Gives the ones to screen, and the others as [id, the id it repeats]. Only an exact repeat counts, in the same unit and account.
+ */
+export function withoutRepeats(items) {
+  const seen = new Map(), repeated = [];
+  const unit = (head) => (head.toLowerCase().match(/%|pct|percent|bps|basis|log|ln\b|cum|running|equity|balance|benchmark|spy|market/g) || []).join();
+  const items2 = items.filter(({ id, csv, meta }) => {
+    const [head = '', ...rows] = String(csv).trim().split(/\r?\n/);
+    const key = [unit(head), meta?.accountSize ?? '', ...rows.map((l) => l.split(',').map((c) => (c.trim() !== '' && Number.isFinite(Number(c)) ? Number(c) : c.trim())).join())].join('\n');
+    if (rows.length > 1 && seen.has(key)) { repeated.push([id, seen.get(key)]); return false; }
+    seen.set(key, id); return true;
+  });
+  return { items: items2, repeated };
+}

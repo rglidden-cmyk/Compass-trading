@@ -146,21 +146,26 @@ with sync_playwright() as p:
     assert n[-10:] == [f"2099-03-{d:02d}" for d in range(1, 11)], n[-10:]
 
     # Many strategies written the European way, one name in two files, and a file with more than the limit.
-    def many(ids, n=300):
+    def many(ids, n=300, first=0):
         rows = ["Datum;strategy_id;Rendite"]
         for k, i in enumerate(ids):
             for d in range(n):
                 day = datetime.date(2022, 1, 3) + datetime.timedelta(days=d)
-                rows.append(f"{day:%d.%m.%Y};{i};{str(round(0.0005 + 0.01 * math.sin(d * 7 + k), 5)).replace('.', ',')}")
+                rows.append(f"{day:%d.%m.%Y};{i};{str(round(0.0005 + 0.01 * math.sin(d * 7 + k + first), 5)).replace('.', ',')}")
         return "\n".join(rows).encode()
     csvf = lambda name, buf: {"name": name, "mimeType": "text/csv", "buffer": buf}
-    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("desk2.csv", many(["alpha"]))])
+    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("desk2.csv", many(["alpha"], first=9))])
     page.wait_for_selector("#result2 > .rep-read", timeout=30000)
     ids = page.evaluate("[...document.querySelectorAll('#result2 tr[data-id]')].map((r) => r.dataset.id).sort()")
     assert ids == ["alpha", "alpha (2)", "beta"], ids
     assert "Data problem" not in page.inner_text("#result2 tbody"), page.inner_text("#result2 tbody")
     assert "day first. (all files)" in page.inner_text("#result2 > .rep-read"), page.inner_text("#result2 > .rep-read")
     page.locator("#result2").screenshot(path=f"{OUT}/batch_read.png")
+    # The same results under another name are one strategy: left out, named, and not counted.
+    page.set_input_files("#file2", files=[csvf("desk.csv", many(["alpha", "beta"])), csvf("copy.csv", many(["gamma"]))])
+    wait(page, "(document.querySelector('#result2 > .flag')?.textContent || '').includes('gamma (same as alpha)')", 30000)
+    assert "of 2 strategies" in page.inner_text("#bSum") and page.locator("#result2 tr[data-id]").count() == 2, page.inner_text("#bSum")
+    page.locator("#result2").screenshot(path=f"{OUT}/batch_same.png")
     page.set_input_files("#file2", files=[csvf("big.csv", many([f"s{k}" for k in range(203)], 40))])
     wait(page, "(document.querySelector('#result2 > .flag')?.textContent || '').includes('3 more were left out')", 60000)
     assert page.locator("#result2 tr[data-id]").count() == 200

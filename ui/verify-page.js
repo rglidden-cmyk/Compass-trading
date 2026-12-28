@@ -6,7 +6,7 @@ import { register, sameStrategy, append, band, checkChain, mergeRecord, readReco
 import { publicSummary, screen, luckyPasses, DEFAULT_THRESHOLDS } from '../verify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
-import { asPercents, fromTables, tidy, tidyColumns, tidyMany } from './tidy.js';
+import { asPercents, fromTables, tidy, tidyColumns, tidyMany, withoutRepeats } from './tidy.js';
 import { htmlRows, workbookSheets } from './report-file.js';
 import { mountPlain } from './plain.js';
 import { mountFan } from './fan.js';
@@ -762,16 +762,18 @@ function filesToItems({ files, as }) {
     if (many) many.items.forEach((x) => add(x.id, x.csv)); else add(bareName(name), one.csv ?? text, account ?? one.account);
     for (const n of [...notes, ...((many || one).notes || [])]) reads.set(n, [...(reads.get(n) || []), name]);
   });
-  return { items: items.slice(0, BATCH_MAX), over: Math.max(0, items.length - BATCH_MAX), reads, choices };
+  const { items: own, repeated } = withoutRepeats(items);
+  return { items: own.slice(0, BATCH_MAX), over: Math.max(0, own.length - BATCH_MAX), reads, choices, repeated };
 }
 /** Screen the dropped files, then say above the ranking what was left out, how the rest was read and what was assumed. */
 async function screenDropped() {
-  const { skipped, files } = dropped, { items, over, reads, choices } = filesToItems(dropped), out = $('#result2');
+  const { skipped, files } = dropped, { items, over, reads, choices, repeated } = filesToItems(dropped), out = $('#result2');
   if (!await screenMany(items)) return;
   const flag = (s) => `<div class="flag" style="margin:0 0 12px">${s}</div>`;
   out.insertAdjacentHTML('afterbegin',
     // Files that could not be read are named above the results, with what to do; the rest are screened as usual.
     (skipped.length ? flag(`Left out ${skipped.length} file${skipped.length === 1 ? '' : 's'} that could not be read: <ul class="reasons">${skipped.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul>${esc([...new Set(skipped.map((x) => x.how))].join(' '))}`) : '')
+    + (repeated.length ? flag(`Left out ${repeated.length === 1 ? 'a strategy' : `${repeated.length} strategies`} with exactly the same results as another, so that ${repeated.length === 1 ? 'it doesn’t' : 'they don’t'} count twice: ${repeated.slice(0, 5).map(([a, b]) => `${esc(a)} (same as ${esc(b)})`).join(', ')}${repeated.length > 5 ? ` and ${repeated.length - 5} more` : ''}.`) : '')
     + (over ? flag(`Compass checks ${BATCH_MAX} strategies at a time. The first ${BATCH_MAX} are below; ${over} more ${over === 1 ? 'was' : 'were'} left out. Drop the rest as a separate file.`) : '')
     + choices.map(choiceHtml).join('') + readsHtml(reads, files.length));
 }

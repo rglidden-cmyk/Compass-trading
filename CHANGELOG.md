@@ -4,6 +4,11 @@ Notable changes, newest first.
 
 ## 2026-12-26
 
+### The same strategy under two names counts once
+
+- **Fixed:** screening the same results under two names counted them as two strategies, so "2 of 4 pass" could mean only one did. Exact repeats are now left out, and the
+  page says which ones and what they repeat.
+
 ### The Python client reads dates as the page does
 
 - **Fixed:** `python -m compass_verify` stopped with an error on dates like 31.12.2024 and on Unix times, and refused files saved with pandas' own `to_csv()`, which puts row
