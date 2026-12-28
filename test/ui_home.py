@@ -245,7 +245,7 @@ with sync_playwright() as p:
     for w in (1280, 320):
         cx = b.new_context(viewport={"width": w, "height": 844}, reduced_motion="reduce"); g = cx.new_page(); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
         body = "date,return\n" + "\n".join(f"{d},{x / 100:.6f}" for d, x in pairs)
-        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Too close to call"), (None, 25, "Keeping up"), (0, 5, "Too early")):
+        for shift, n, title in ((-.02, 30, "Falling short"), (.02, 30, "Ahead of"), (0, 25, "Too close to call"), (None, 25, "Keeping up"), (0, 5, "Too early"), (-.05, 5, "Too early")):
             g.goto(BASE + "/", wait_until="networkidle"); g.evaluate("localStorage.clear()"); g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true")
             g.set_input_files("#file1", {"name": "t.csv", "mimeType": "text/csv", "buffer": body.encode()}); wait(g, "!!document.querySelector('#result1 [data-act=register]')", 30000)
             g.click("#result1 .actions [data-act=register]"); wait(g, "!!document.querySelector('#trackList [data-append]')")
@@ -257,6 +257,9 @@ with sync_playwright() as p:
             g.wait_for_timeout(500); assert g.locator('.tsaid').count(), (title, g.inner_text('#trackList'), g.inner_text('#vtoast'))
             said = g.inner_text(".tsaid"); assert title in said and f"After {n} days" in said, said
             assert ("no edge could be here too" in said) == (title == "Too close to call"), said
+            if title == "Falling short": assert "Fewer than 1 in 100" in said and "1 sound strategy in 20" not in said, said
+            assert "period" not in g.inner_text("#vtoast"), g.inner_text("#vtoast")
+            assert ("already far below" in said) == (n == 5 and shift < 0), said
             tops = g.evaluate("[...document.querySelectorAll('.tb-ends span')].map((e) => [e.textContent, e.getBoundingClientRect().top, e.getBoundingClientRect().right])")
             assert all(t in said for t, _, _ in tops) and all(y[1] - x[1] >= 12 for x, y in zip(tops, tops[1:])), ("labels match the words and never overlap", tops, said)
             assert g.evaluate(SIDE) and not errors, errors

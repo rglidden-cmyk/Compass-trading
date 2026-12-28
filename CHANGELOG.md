@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+### A tracked strategy says how bad it really is
+
+- **Fixed:** any strategy below its likely range was told "About 1 sound strategy in 20 is this low by bad luck", even at 51% down. The figure now depends on how far below it is, down to "Fewer than 1 in 100".
+- **Improved:** a strategy that falls far below its range before its first 20 results is told to look for the cause now, instead of only "Too early to judge".
+- **Polish:** a tracked card and the growth chart say day, week or month to suit the file. The column headings of a printed ranking line up.
+
 ### A ranking you can print
 
 - **Fixed:** printing a ranking of many strategies printed the whole website, with the table on the last page and cut off after about a dozen rows. It now prints the table alone, whole, with the rules used and every reason a strategy failed.

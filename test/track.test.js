@@ -35,6 +35,9 @@ test('band: same-process live data sits inside; a collapse falls below', () => {
   assert.ok(['inside', 'above'].includes(b.status), b.status);
   const bad = append(register(rep, backR, { today: back.at(-1) }), live.map((x) => ({ ...x, r: x.r - 0.004 }))).record;
   assert.equal(band(bad).status, 'below');
+  // How rare a shortfall is depends on how far it goes: 1 in 20 at the edge of the range, far less beyond it.
+  const { mean, sd } = rec.expected, low = (z) => band({ ...rec, rows: Array.from({ length: 25 }, (_, i) => ({ date: `d${i}`, r: mean + (z * sd) / 5, h: '' })) }).lowOdds;
+  assert.ok(Math.abs(low(-1.645) - 0.05) < 1e-3 && Math.abs(low(-2.326) - 0.01) < 1e-3 && low(-5) < 1e-6 && Math.abs(low(0) - 0.5) < 1e-6);
   assert.equal(band(append(register(rep, backR, { today: back.at(-1) }), live.slice(0, 5)).record).status, 'too-early');
 });
 

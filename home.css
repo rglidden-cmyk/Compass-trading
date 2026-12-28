@@ -1608,6 +1608,7 @@ body.one.print-rank #result2 :is(.tbl-tools, .rd-gloss, .b-hint, .r-n, .batch-he
 .print-rank #result2 table.batch .r-all { display: inline; }
 .print-rank #result2 .batch :is(td, th) { white-space: normal; height: auto; padding: 5px 8px; font-size: 11.5px; line-height: 1.35; }
 .print-rank #result2 .batch th { vertical-align: bottom; }
+.print-rank #result2 .batch th:not([aria-sort])::after { display: none; }
 .print-rank #result2 .batch :is(td, th):first-child { min-width: 104px; }
 .print-rank #batchDetail:not(:empty) { break-before: page; }
 }

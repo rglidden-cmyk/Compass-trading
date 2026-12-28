@@ -8,6 +8,7 @@
 // The hash (FNV-1a) makes accidental or casual edits evident; it is not a cryptographic signature.
 import { fnv1a, publicSummary } from './verify.js';
 import { dailyReturns } from './trades.js';
+import { normCdf } from './stats.js';
 
 export const TRACK_VERSION = 'track-1';
 
@@ -148,10 +149,12 @@ export function band(record, z = 1.645) {
   const liveSharpe = n > 1 && sd(r) > 0 ? (mean(r) / sd(r)) * Math.sqrt(ppy) : null;
   const expectedSharpe = s > 0 ? (mu / s) * Math.sqrt(ppy) : null;
   const beatsLuck = n > 0 && cum > z * s * Math.sqrt(n), clearAfter = mu > 0 && s > 0 ? Math.floor((z * s / mu) ** 2) + 1 : null;
+  // How often a strategy as good as its backtest would be this low or lower by now.
+  const lowOdds = n > 0 && s > 0 ? normCdf((cum - mu * n) / (s * Math.sqrt(n))) : null;
   let status = 'too-early';
   if (n >= 20) {
     const p = path.at(-1);
     status = p.cum < p.lo ? 'below' : p.cum > p.hi ? 'above' : 'inside';
   }
-  return { n, months: n / (ppy / 12), path, status, beatsLuck, clearAfter, liveSharpe, expectedSharpe, chainOk: checkChain(record) };
+  return { n, months: n / (ppy / 12), path, status, beatsLuck, clearAfter, lowOdds, liveSharpe, expectedSharpe, chainOk: checkChain(record) };
 }

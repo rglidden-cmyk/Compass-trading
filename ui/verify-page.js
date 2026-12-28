@@ -419,7 +419,7 @@ function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
   const step = Math.max(1, Math.ceil(yrs.length / Math.max(2, Math.floor((W - L - R) / 72))));
   const fx = (v) => `${v >= 1 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`;
   return `<figure class="growth" data-n="${n}">
-    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? (declared ? ' Shaded: after tuning stopped.' : ' Shaded: the last 30%, treated as unseen because no date was given.') : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`} <i class="g-hint" aria-hidden="true">${growthHint()}</i></span></figcaption>
+    <figcaption><b>Growth and drawdowns</b><span>${ONE ? `The strategy${gb ? ', the benchmark (dashed)' : ''} and, in red, how far it was below its peak.${hIdx > 0 ? (declared ? ' Shaded: after tuning stopped.' : ' Shaded: the last 30%, treated as unseen because no date was given.') : ''}` : `From the returns checked: the strategy${gb ? ', the benchmark (dashed)' : ''}, and how far below its peak it was each day.${hIdx > 0 ? ' Shaded: the holdout, after tuning stopped.' : ''}`} <i class="g-hint" aria-hidden="true">${growthHint(dates)}</i></span></figcaption>
     <svg viewBox="0 0 ${W} ${H + HD}" data-anim tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${n - 1}" aria-valuetext="${esc(longDay(String(d[n - 1]).slice(0, 10)))}: strategy ${fx(g.at(-1))}" aria-label="Growth of the strategy over the period: ${fx(g.at(-1))} in total, worst drop ${(minDD * 100).toFixed(1)}%${hIdx > 0 ? `; treated as unseen from ${esc(longDay(holdout))}` : ''}.">
       ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + 6).toFixed(1)}" y="20" class="g-lbl">${ONE ? 'Unseen' : 'Holdout'}</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
@@ -437,7 +437,10 @@ function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
   </figure>`;
 }
 // A laptop with a touch screen says both.
-function growthHint() { return touchFirst() ? 'Tap or slide for any day.' : window.matchMedia?.('(any-pointer: coarse)').matches ? 'Hover or tap for any day.' : 'Hover for any day.'; }
+function growthHint(dates) {
+  const gap = (Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 864e5 / Math.max(1, dates.length - 1), unit = gap < 4 ? 'day' : gap < 20 ? 'week' : 'month';
+  return `${touchFirst() ? 'Tap or slide' : window.matchMedia?.('(any-pointer: coarse)').matches ? 'Hover or tap' : 'Hover'} for any ${unit}.`;
+}
 const pct1 = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 /** What stands under the chart until a day is picked: how the whole record ended. */
 const growthWhole = (own, bench, fall) => `<b>Whole record</b><span>Strategy <b>${pct1(own)}</b></span>${bench == null ? '' : `<span>Benchmark <b>${pct1(bench)}</b></span>`}<span>Deepest fall <b>${pct1(fall)}</b></span>`;
@@ -920,6 +923,8 @@ function bandHtml(b, rec) {
     <div class="tb-ends" aria-hidden="true">${tags.map((t) => `<span class="${t.k}" style="top:${t.y.toFixed(0)}px">${signed(t.v)}</span>`).join('')}</div></div>
     <figcaption><span>${esc(longDay(rec.registeredAt))}</span><span class="tb-key"><span><i class="live"></i>Live results, added up</span> <span><i class="likely"></i>Likely range</span></span><span>${esc(longDay(end.date))}</span></figcaption></figure>`;
 }
+/** How rare a shortfall is, in words. Past 1 in 100 the exact figure would claim more than daily returns can support. */
+const rare = (p) => (p < 0.01 ? 'Fewer than 1 in 100 strategies as good as the backtest would be this low by bad luck.' : `About 1 in ${p > 0.04 ? 20 : Math.round(1 / p / 10) * 10} strategies as good as the backtest would be this low by bad luck.`);
 /** Where a tracked strategy stands, in words: what happened, against what was likely, and what to do about it. */
 function trackSays(b, rec) {
   const word = periodWord(rec.periodsPerYear), n = (k) => `${k.toLocaleString('en-US')} ${word}${k === 1 ? '' : 's'}`, end = b.path.at(-1);
@@ -927,27 +932,27 @@ function trackSays(b, rec) {
   // Inside the range is not the same as proven: until the total is clear of luck, a strategy with no edge fits it as well.
   if (b.status === 'inside' && !b.beatsLuck) return ['Too close to call', `${sofar} A strategy with no edge could be here too. ${!b.clearAfter ? 'Keep adding results before relying on it.' : b.clearAfter > b.n ? `At the backtest’s pace, it takes about ${n(b.clearAfter)} in all to tell them apart.` : 'At the backtest’s pace, it would be clear of luck by now. Keep adding results before relying on it.'}`];
   return {
-    'too-early': ['Too early to judge', `${sofar} Compass gives its answer after ${n(20)}: ${20 - b.n} to go.`],
+    'too-early': ['Too early to judge', `${sofar} Compass gives its answer after ${n(20)}: ${20 - b.n} to go.${b.lowOdds < 0.001 ? ' It is already far below that range, so check now for costs, missed trades or late prices.' : ''}`],
     inside: ['Keeping up with its backtest', `${sofar} That is also more than a strategy with no edge would usually make. Keep adding results: the longer it holds, the more it proves.`],
     above: ['Ahead of its backtest', `${sofar} A good stretch can be luck too, so change nothing and keep adding.`],
-    below: ['Falling short of its backtest', `${sofar} Look first for costs, missed trades or late prices the backtest left out. If there are none, the edge is probably smaller than it looked. About 1 sound strategy in 20 is this low by bad luck.`],
+    below: ['Falling short of its backtest', `${sofar} Look first for costs, missed trades or late prices the backtest left out. If there are none, the edge is probably smaller than it looked. ${rare(b.lowOdds)}`],
   }[b.status];
 }
 // Removed records stay here until the page is left: a chained record cannot be typed in again, so removing one can be undone.
 const gone = new Map();
 function renderTracks() {
   const el = $('#trackList'); const all = Object.values(loadTracks());
-  const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live period${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
+  const undo = [...gone.values()].map((r) => `<div class="trackgone" data-gone="${esc(r.id)}"><span>Removed <strong>${esc(r.name)}</strong>${r.rows.length ? ` and its ${r.rows.length} live ${periodWord(r.periodsPerYear)}${r.rows.length === 1 ? '' : 's'}` : ''}. You can undo this until you leave the page.</span> <button type="button" class="btn sm" data-tundo>Undo<span class="visually-hidden"> removing ${esc(r.name)}</span></button></div>`).join('');
   // The browser may clear its storage, and another computer never had it: a saved copy can be brought back.
   const keep = `<div class="track-keep"><p>${all.length ? 'Records stay in this browser, which can clear them. Save a copy now and then.' : 'Saved a record before?'}</p><div class="actions"><label class="abtn">Restore a saved record<input type="file" accept=".json,application/json" data-trestore class="sr" /></label></div></div>`;
   if (!all.length) { el.innerHTML = undo + '<div class="empty"><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 L24 26 L40 28 L58 18 L74 20 L92 10" class="e-line"/><path d="M92 10 L116 4" class="e-dash"/><circle cx="92" cy="10" r="3" class="e-dot"/></svg><p><strong>Nothing tracked yet.</strong></p><p class="muted">Check a strategy above, then choose "Track this strategy forward". Every new result is chained to the last, so the record can\'t be quietly rewritten.</p><p><a class="btn sm ghost" href="#check">Check a strategy <span aria-hidden="true">↑</span></a></p></div>' + keep; return; }
   el.innerHTML = undo + all.map((rec) => {
     const b = band(rec), said = b.n ? trackSays(b, rec) : null;
     const status = said ? `<div class="tsaid ${b.status === 'inside' && !b.beatsLuck ? 'close' : b.status}"><h3>${said[0]}</h3><p>${said[1]}</p></div>${bandHtml(b, rec)}
-      <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe)} live, ${num(b.expectedSharpe)} in the unseen part of the backtest.</p>`
-      : `<p style="margin:6px 0">Nothing added yet. Add each new return as it happens. After 20 of them, Compass says whether the strategy is keeping up with the unseen part of its backtest, which had a Sharpe (return for the risk taken) of ${num(b.expectedSharpe)}.</p>`;
+      <p class="muted tb-more">Sharpe (return for the risk taken): ${num(b.liveSharpe).replace('-', '−')} live, ${num(b.expectedSharpe).replace('-', '−')} in the unseen part of the backtest.</p>`
+      : `<p style="margin:6px 0">Nothing added yet. Add each ${periodWord(rec.periodsPerYear)}’s return as it happens. After 20 ${periodWord(rec.periodsPerYear)}s, Compass says whether the strategy is keeping up with the unseen part of its backtest, which had a Sharpe (return for the risk taken) of ${num(b.expectedSharpe).replace('-', '−')}.</p>`;
     return `<div class="trackcard" data-track="${esc(rec.id)}">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.label === 'Data problem' ? '' : rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass">record intact ✓</span>' : '<span class="fail">record was changed ✗</span>'}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(rec.name)}</strong><span class="muted">Since ${esc(longDay(rec.registeredAt))} · ${esc(rec.report?.label || '')} ${rec.report?.label === 'Data problem' ? '' : rec.report?.score ?? ''} · ${b.chainOk ? '<span class="pass nw">record intact ✓</span>' : '<span class="fail nw">record was changed ✗</span>'}</span></div>
       ${status}
       <div class="actions">
         <label class="abtn primary">Add new returns<input type="file" accept=".csv,.tsv,.txt,.xlsx,.htm,.html,.json,.jsonl,.zip,.gz" data-append class="sr" /></label>
@@ -1105,7 +1110,7 @@ function addLive(id, rows, balance) {
   if (!checkChain(record)) return toast('This record was changed outside Compass, so nothing was added.');
   if (added && balance) record.balance = balance; // where the next trades start from
   all[id] = record; toAdd.delete(id); saveTracks(all); renderTracks();
-  toast(`Added ${added} new period${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last recorded day` : ''}.`);
+  toast(`Added ${added} new ${periodWord(rec.periodsPerYear)}${added === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} dated on or before the last one recorded` : ''}.`);
 }
 
 // ---------- reading a file ----------

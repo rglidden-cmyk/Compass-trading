@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (01:25 hourly run): how bad a shortfall is
+
+- **How:** tracked three SIMULATED strategies (monthly on pace, daily and losing, one with nothing added) at phone and desktop size.
+- **Why was "1 in 20" wrong?** It is the chance of leaving the range at all, and it was said however far outside the result was.
+- **Fix:** `band()` returns `lowOdds`, the chance of a result this low or lower at the backtest's pace. Words stop at "Fewer than 1 in 100": real returns have fatter tails than the sum assumes, so a finer figure would be false precision.
+- **Unchanged:** the range, the 20-result wait and every status.
+- **Comparable products:** from general knowledge, not looked up this hour: forecast and A/B-test tools say how unusual a result is, not only that it is outside the range.
+
 ## 2026-12-28 (00:25 hourly run): a ranking you can print
 
 - **How:** ranked six SIMULATED files (good, weak, losing, too short, not results) and the 30 samples at phone and desktop size, and printed both.
