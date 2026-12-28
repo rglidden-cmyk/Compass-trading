@@ -20,6 +20,14 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (02:25 hourly run): a forged certificate shows nothing it claims
+
+- **How:** opened a real certificate from a SIMULATED report at phone and desktop size and on paper, then changed the last six characters of its signature, then opened the page with no certificate.
+- **Why did a forged one still say "No problems found"?** One template drew both, with a few parts switched off when the signature failed. Everything new on the page had to remember to switch itself off.
+- **Fix:** a failed signature has its own short page that takes nothing from the link, so nothing can be forgotten.
+- **Needs the owner:** the certificate's wording now says "Compass checked the returns it was given", but `api/verify.js` still sends the old "verified the returns provided" to API users.
+- **Comparable products:** from general knowledge, not looked up this hour: browsers do not show a page whose certificate fails, only a warning and what to do.
+
 ## 2026-12-28 (01:25 hourly run): how bad a shortfall is
 
 - **How:** tracked three SIMULATED strategies (monthly on pace, daily and losing, one with nothing added) at phone and desktop size.

@@ -4,6 +4,12 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+### A forged certificate shows nothing it claims
+
+- **Fixed:** a certificate link that had been altered said "Not verified", then still listed the altered figures with "No problems found in the data" and "Compass verified the returns provided". It now says not to rely on it, why, and what to ask for, and repeats nothing from the link.
+- **Added:** a printed or saved certificate says that a printout can be altered, and links to the signed one online.
+- **Polish:** the certificate, Privacy and Terms line up with the top and foot of their page on a computer.
+
 ### A tracked strategy says how bad it really is
 
 - **Fixed:** any strategy below its likely range was told "About 1 sound strategy in 20 is this low by bad luck", even at 51% down. The figure now depends on how far below it is, down to "Fewer than 1 in 100".

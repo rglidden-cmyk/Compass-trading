@@ -527,6 +527,8 @@ pre.code .k { color: var(--cyan); } pre.code .s { color: #A5D6A7; } pre.code .c 
 /* The footer starts below the fold while the signature is checked, so the certificate appearing never pushes it. */
 .cert-main { min-height: 100vh; min-height: 100svh; }
 #cert { display: flow-root; }
+.plain :is(.cert-main, .doc) { max-width: 760px; } /* in line with the page's own top and foot */
+.cert-paper { display: none; }
 .cert { border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s6); background: var(--surface); }
 .cert-bad { border-color: rgba(240,100,100,.5); }
 .cert-sig { font: 500 var(--fs-sm) var(--sans); color: var(--muted); }
@@ -2127,7 +2129,7 @@ table.batch tbody tr:hover td:first-child, table.batch tbody tr:focus-visible td
   .cert-grid div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
   .cert-grid dd { text-align: right; }
 }
-@media print { .cert-act, .cert-main > .eyebrow + #cert > .cert-act { display: none; } .cert { box-shadow: none; } }
+@media print { .cert-act, .cert-main > .eyebrow + #cert > .cert-act { display: none; } .cert { box-shadow: none; } .cert-paper { display: block; margin: var(--s4) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line); font-size: var(--fs-sm); } }
 
 /* Settings popover: each option is a switch with a line saying what it does. */
 .pop .row { align-items: flex-start; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }

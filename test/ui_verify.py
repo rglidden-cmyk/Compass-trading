@@ -290,12 +290,17 @@ with sync_playwright() as p:
         # Whoever was sent the link reads what the verdict means, in the report's own words, with nothing left blank.
         said = cert.inner_text(".cert"); assert len(cert.inner_text(".cert-says")) > 40 and "Worst fall" in said and "Luck check" in said, said
         assert not re.search(r"Holdout|Out-of-sample|null|undefined|NaN|\d{4}-\d\d-\d\d|–", said), said
+        assert "Compass checked the returns it was given" in said and not cert.is_visible(".cert-paper"), said
+        cert.emulate_media(media="print"); assert cert.is_visible(".cert-paper") and cert.get_attribute(".cert-paper a", "href") == cert.url, "a printout says where its signature is checked"; cert.emulate_media(media="screen")
         tok = urllib.parse.unquote(cert.url.split("t=", 1)[1]); body, sig = tok.split(".", 1)
         data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))); data["score"] = 99
         forged = base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=") + "." + sig
         cert.goto(BASE + "/report.html?t=" + urllib.parse.quote(forged), wait_until="networkidle"); cert.wait_for_selector(".cert")
         assert "NOT verified" in cert.inner_text(".cert-sig") and not cert.query_selector(".cert-seal"), "an edited certificate must not carry the seal"
-        assert not cert.query_selector(".cert-says"), "nor say what its verdict means"
+        # Anyone could have typed what a forged link holds, so none of it is repeated beside "NOT verified".
+        fake = cert.inner_text("#cert"); assert "Do not rely on this certificate" in fake and cert.title().startswith("Not verified"), fake
+        for x in ("Steady edge", "99", "Sharpe", "No problems found", "Compass checked", "issued 2", data["id"]): assert x not in fake, (x, fake)
+        assert cert.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
     # A refused clipboard must not be reported as "copied" (the server is stubbed to return a token).
     cx2 = b.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     c2 = cx2.new_page(); c2.route("**/api/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"token":"a.b"}') if r.request.method == "POST" else r.continue_())
