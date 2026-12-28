@@ -460,6 +460,8 @@ export function parseReturnsCsv(text, opt = {}) {
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0 && rows.every((r) => /^"?(19|20)\d\d"?$/.test(r[0].trim()))) throw new Error(tooFar('a year'));
   if (bad >= 0) throw new Error(`Row ${bad + 2}: "${String(rows[bad][0]).slice(0, 30)}" is not a date (use YYYY-MM-DD).`);
+  // Many exports put the newest day first. Only a file that runs backwards from end to end is turned around; a shuffled one is still refused.
+  if (dates.length > 1 && dates.every((d, i) => !i || d < dates[i - 1])) { dates.reverse(); rows.reverse(); }
   // A blank cell is no figure (NaN), never 0: a blanked losing day must not pass for a flat one. A column with nothing in it
   // (a comma at the end of each line) is not a version tried.
   const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim().replace(EMPTY_RE, '');

@@ -620,6 +620,17 @@ test('bare returns beside a strategy column are the market, not the strategy, an
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c.slice(1, 4))); // skipped where pandas is not installed
 });
 
+test('a file with the newest day first is turned around, a shuffled one is refused', async () => {
+  const { verify } = await import('../verify.js'), d = weekdays(400), r = series(400, 5, 0.0006, 0.01), b = series(400, 9, 0.0002, 0.009); let e = 10000;
+  const eq = r.map((x) => +(e *= 1 + x).toFixed(2)), excel = (x) => Date.parse(x) / 864e5 + 25569;
+  for (const [head, row] of [['date,return,SPY', (x, i) => [x, r[i], b[i]]], ['date,equity', (x, i) => [x, eq[i]]], ['date,return,v2', (x, i) => [x, r[i], i % 7 ? b[i] : '']], ['date,return', (x, i) => [excel(x), r[i]]]]) {
+    const rows = d.map((x, i) => row(x, i).join(',')), up = [head, ...rows].join('\n'), down = [head, ...[...rows].reverse()].join('\n');
+    assert.deepEqual(parseReturnsCsv(down), parseReturnsCsv(up)); assert.deepEqual(verify({ csv: down }), verify({ csv: up }));
+  }
+  const mixed = d.map((x, i) => `${x},${r[i]}`).reverse(); [mixed[3], mixed[4]] = [mixed[4], mixed[3]];
+  assert.equal(verify({ csv: ['date,return', ...mixed].join('\n') }).verdict.key, 'data');
+});
+
 test('a comma inside quotes belongs to the name or the figure', async () => {
   const { verify } = await import('../verify.js'), d = weekdays(400), r = series(400, 5, 0.0006, 0.01), b = series(400, 9, 0.0002, 0.009);
   const file = (head, row, by = ',') => [head, ...d.map((x, i) => row(x, i).join(by))].join('\n'), plain = verify({ csv: file('date,rule,SPY', (x, i) => [x, r[i], b[i]]) });

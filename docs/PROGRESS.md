@@ -30,6 +30,11 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 
 - `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
 
+## 2026-12-28 (21:16 hourly run): newest day first in the API
+
+- `parseReturnsCsv()` in `validate.js` turns a file around when every date is earlier than the one before it, by the page's rule. The same figures in either order now give the same report.
+- Known limit, on the page too: several rows a day with the newest first are refused.
+
 ## 2026-12-28 (20:16 hourly run): dates the Python client could not read
 
 - `_days()` in `compass_verify/__main__.py` turns the first column into days or names the cell that is none. Before, pandas left the column as text and the command ended in a traceback about a `DatetimeIndex`.
@@ -38,7 +43,7 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 ## 2026-12-28 (19:16 hourly run): commas inside quotes in the API
 
 - `parseReturnsCsv()` in `validate.js` now cuts lines with `splitCsv()`, as the trade-list reader already did. Found by giving 19 unusual files (SIMULATED) to the page, the API and Python.
-- Still page and Python only: rows with the newest first, "$" and brackets in figures, decimal commas, a "Total" row. The API refuses these with a reason.
+- Still page and Python only: "$" and brackets in figures, decimal commas, a "Total" row. The API refuses these with a reason.
 
 ## 2026-12-28 (18:16 hourly run): Excel's day numbers and Unix times in the API
 
