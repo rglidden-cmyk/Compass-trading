@@ -364,6 +364,11 @@ These reuse data the settings were chosen on. They are good for finding problems
   0.2 points a year off the return, and at 20 basis points the Sharpe falls by 0.10 (A-003). The large funds trade
   for less than 5; the small ones may cost more. The `partial-trade` challenger is less exposed, because it trades
   38% less (A-004).
+- **The holdout and the forward record use one exchange's prices.** Alpaca's free plan reports trades on IEX only, so a
+  day's price is the last trade there, which can differ a little from the official close, most for thinly traded funds.
+  Daily returns still matched Tiingo's consolidated ones closely (correlation 0.989 to 1.000 across the research funds,
+  measured 2026-12-03 with `npm run data`). Every version is booked at the same prices, so comparisons between them are
+  less affected than any single day's return. The training era, backcast and cross-market tests use Tiingo.
 - **The calendar matters.** See A-001. Results from a single calendar overstate how precisely they are known.
 - **Long only.** It cannot profit from falling markets, only step aside. Gains in bear markets come from bonds, gold
   or the dollar trending up.

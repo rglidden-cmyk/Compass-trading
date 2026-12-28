@@ -4,6 +4,13 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (20:23 hourly run, algorithm): whose closing price
+
+- **Checked:** the path the first booking takes once the keys are replaced. Dividends inside the gap are counted: both prices of a
+  return come from the same freshly adjusted history, never from a stored price. The restart itself already has a test (`paper-fail.test.js`).
+- **Found:** `ALGORITHM.md` did not list single-exchange (IEX) prices among its limitations; only the README gave the comparison. Added.
+- Paper record: still nothing booked since 2026-12-03, Alpaca 401. No real-data experiment run.
+
 ## 2026-12-28 (18:25 hourly run): failure messages read in full
 
 - **How:** 27 bad or unusual files (SIMULATED) dropped on the page, and every answer read word for word.
