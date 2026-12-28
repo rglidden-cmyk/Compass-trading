@@ -9,6 +9,8 @@ Notable changes, newest first.
 - **The API reads two more kinds of dates.** Files with Excel's day numbers (45292) or Unix times (1704067200) were
   refused there, though the page and the Python client read them. All three now give the same verdict.
   The page also reads Excel's day numbers when their column has no heading; it took the heading row for data.
+- **A comma inside quotes no longer splits a column in the API.** A strategy named "my, rule" lost its benchmark and could
+  be called "Likely overfit", and a balance written "10,050.20" was read as 10. The page and Python had both right.
 
 - **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
   "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer

@@ -440,11 +440,12 @@ export function parseReturnsCsv(text, opt = {}) {
   if (!lines.length) throw new Error('This file is empty. Export it again and check that it holds your results.');
   if (lines.length < 3) throw new Error('This does not read as returns yet: it needs a date and a return on each line, two lines or more.');
   if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}); the limit is ${MAX_ROWS}.`);
-  const delim = [',', ';', '\t'].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
-  const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
+  // A comma inside quotes belongs to the name or the figure: "my, rule" is one column and "10,050.20" one balance.
+  const delim = [',', ';', '\t'].map((d) => [d, splitCsv(lines[0], d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const header = splitCsv(lines[0], delim);
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
   if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
-  let rows = lines.slice(1).map((l) => l.split(delim));
+  let rows = lines.slice(1).map((l) => splitCsv(l, delim));
   // Seconds since 1970 and Excel's day numbers stand for dates when the whole column is written so.
   const stamps = rows.map((r) => r[0].trim().replace(/^"|"$/g, '')), told = stamps.every(unixTime) ? stamps.map(unixTime) : excelDays(header[0], stamps);
   if (told) rows = rows.map((r, i) => [told[i], ...r.slice(1)]);
@@ -457,7 +458,7 @@ export function parseReturnsCsv(text, opt = {}) {
   // (a comma at the end of each line) is not a version tried.
   const cell = (r, j) => String(r[j + 1] ?? '').trim().replace(/^"|"$/g, '').trim().replace(EMPTY_RE, '');
   const bars = priceFile(header.slice(1), header.slice(1).map((_, j) => rows.map((r) => cell(r, j)))); if (bars?.error) throw new Error(`${bars.error.what} ${bars.error.how}`);
-  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
+  const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', '').replace(/^-?[1-9]\d{0,2}(,\d{3})+(?=\.|$)/, (x) => x.replace(/,/g, '')); return s === '' ? NaN : Number(s); }) }))
     .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {

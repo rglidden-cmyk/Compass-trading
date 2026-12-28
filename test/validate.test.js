@@ -620,6 +620,19 @@ test('bare returns beside a strategy column are the market, not the strategy, an
   if (py.status === 0) assert.deepEqual(JSON.parse(py.stdout), cases.map((c) => c.slice(1, 4))); // skipped where pandas is not installed
 });
 
+test('a comma inside quotes belongs to the name or the figure', async () => {
+  const { verify } = await import('../verify.js'), d = weekdays(400), r = series(400, 5, 0.0006, 0.01), b = series(400, 9, 0.0002, 0.009);
+  const file = (head, row, by = ',') => [head, ...d.map((x, i) => row(x, i).join(by))].join('\n'), plain = verify({ csv: file('date,rule,SPY', (x, i) => [x, r[i], b[i]]) });
+  for (const [by, head] of [[',', '"date","my, rule","SPY"'], [';', 'date;"my, own, rule";SPY'], ['\t', 'date\tmy, rule\tSPY']]) {
+    const text = file(head, (x, i) => (by === ',' ? [`"${x}"`, `"${r[i]}"`, `"${b[i]}"`] : [x, r[i], b[i]]), by), p = parseReturnsCsv(text), rep = verify({ csv: text });
+    assert.match(p.strategy.name, /^my, (own, )?rule$/); assert.equal(p.benchmark.name, 'SPY'); assert.deepEqual([p.strategy.r, p.variants], [r, []]); assert.deepEqual([rep.verdict.key, rep.score.score], [plain.verdict.key, plain.score.score]);
+  }
+  // Balances with thousands marks, a benchmark after them.
+  let e = 1000; const eq = r.map((x) => +(e *= 1 + x).toFixed(2)), bal = file('date,equity,SPY', (x, i) => [x, `"${eq[i].toLocaleString('en-US')}"`, b[i]]), same = file('date,equity,SPY', (x, i) => [x, eq[i], b[i]]);
+  assert.ok(eq.some((x) => x < 1000) && eq.some((x) => x >= 1000)); assert.deepEqual(parseReturnsCsv(bal), parseReturnsCsv(same));
+  assert.throws(() => parseReturnsCsv(file('date,return', (x, i) => [x, `"0,${100 + i}"`])), /not numbers|No numeric/); // a decimal comma is not a thousands mark
+});
+
 test('Excel day numbers and Unix times are dates in the API too, and a price is not', async () => {
   const { verify } = await import('../verify.js'), { tidy } = await import('../ui/tidy.js');
   const d = weekdays(400), r = series(400, 5, 0.0006, 0.01), ms = (x) => Date.parse(x), file = (head, day) => [`${head},return`, ...d.map((x, i) => `${day(x)},${r[i]}`)].join('\n');
