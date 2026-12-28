@@ -725,3 +725,14 @@ test('basis points and log returns are read by name, alone, beside the same retu
   });
   for (const n of ['backlog return', 'logistic returns', 'bpsx', 'catalog_ret']) assert.equal(parseReturnsCsv(csv(d, { [n]: r })).strategy.unit, undefined, n);
 });
+
+test('a percent sign in the cells means the same as one in the heading', () => {
+  const day = Array.from({ length: 140 }, (_, i) => new Date(Date.UTC(2020, 0, 6 + i))).filter((d) => d.getUTCDay() % 6).map((d) => d.toISOString().slice(0, 10));
+  const at = (k) => (i) => (Math.sin(i * k) * 1.1 + 0.05).toFixed(2), make = (head, cols) => [head, ...day.map((d, i) => [d, ...cols.map((c) => c(i))].join(','))].join('\n');
+  const same = (cells, heading) => { const a = parseReturnsCsv(cells), b = parseReturnsCsv(heading); assert.deepEqual(a.strategy.r, b.strategy.r); assert.deepEqual(a.benchmark?.r, b.benchmark?.r); assert.ok(a.strategy.r.every((x) => Math.abs(x) < 0.02)); };
+  same(make('date,return', [(i) => `${at(1.7)(i)}%`]), make('date,return %', [at(1.7)]));
+  same(make('date,return', [(i) => `"${at(1.7)(i)} %"`]), make('date,return %', [at(1.7)]));
+  same(make('date,return,benchmark', [(i) => `${at(1.7)(i)}%`, (i) => `${at(2.3)(i)}%`]), make('date,return %,benchmark %', [at(1.7), at(2.3)]));
+  // Each column is judged by its own cells: a benchmark in decimals beside it stays in decimals.
+  same(make('date,return,benchmark', [(i) => `${at(1.7)(i)}%`, (i) => at(2.3)(i) / 100]), make('date,return %,benchmark', [at(1.7), (i) => at(2.3)(i) / 100]));
+});

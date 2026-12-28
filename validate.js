@@ -440,6 +440,8 @@ export function parseReturnsCsv(text, opt = {}) {
   const bars = priceFile(header.slice(1), header.slice(1).map((_, j) => rows.map((r) => cell(r, j)))); if (bars?.error) throw new Error(`${bars.error.what} ${bars.error.how}`);
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
     .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
+  // "1.5%" in the cells says percent as clearly as "%" in the heading does; the sign used to be dropped, and 1.5 read as 150%.
+  for (const c of cols) if (!/%|pct|percent/i.test(c.name) && rows.filter((r) => cell(r, c.j).endsWith('%')).length > c.filled / 2) c.name += ' (%)';
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {
     // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:

@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **"1.5%" in a cell is one and a half percent everywhere.** The page and the Python client read it so, but the API
+  dropped the sign, took it for 150% and called the file a data problem. A percent sign in most cells of a column now
+  counts like one in its heading, also for the benchmark, other versions and running totals.
+
 - **Your returns are never sent for nothing.** Pressing "Get a signed certificate" on a site without a signing key used
   to send the returns to the server and then say certificates were not switched on. The page now asks first, with a
   short made-up series, and sends the returns only if the site can sign.

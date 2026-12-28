@@ -4,11 +4,19 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (17:25 hourly run): percent signs in cells
+
+- **Why did only the API get it wrong?** `parseReturnsCsv()` in `validate.js` looked for "%" in the heading and threw the sign in a cell away. The page never showed it, because `ui/tidy.js` rewrites the file first.
+- **Now:** one line in `parseReturnsCsv()` with the page's rule (more than half the filled cells), checked on 14 layouts against the same figures with "%" in the heading.
+- **Known limit:** a column where only a few cells carry the sign is still read as decimals, on the page too.
+- **Looked at:** the page after 125 and 126 were combined, phone and desktop: in order. The chart's "Tap or slide" wording is right on a touch screen.
+- **Comparable products:** from general knowledge, not looked up this hour: spreadsheets and data tools treat the sign in a cell as part of the number.
+
 ## 2026-12-28 (pull requests 125 and 126 combined)
 
 - Both had rewritten the file reader, so where they overlapped one rule was kept. `figuresOf()` in `validate.js` turns running totals, growth, basis points and logs into returns; `ui/tidy.js` only settles dates, numbers and headings, so nothing is converted twice.
   Python's `read()` does the same steps in the same order. After a change, compare the page, the API and Python on one file of each kind.
-- Still different: the API reads "1.5%" in a cell as 150% and refuses Excel's day numbers. The page and Python handle both.
+- Still different: the API refuses Excel's day numbers. The page and Python read them. (Percent signs in cells: fixed at 17:25.)
 
 ## 2026-12-28 (numbers in the Python client)
 
