@@ -341,7 +341,7 @@ with sync_playwright() as p:
     assert g.evaluate("document.querySelector('#result1 .vlabel').getBoundingClientRect().bottom <= document.querySelector('#result1 .verdict p').getBoundingClientRect().top")
     assert not g.evaluate("[...document.querySelectorAll('.growth .g-ax')].filter((t) => t.getBoundingClientRect().left < t.ownerSVGElement.getBoundingClientRect().left - 1).length"), "very large percents fit beside the chart"
     # Your own file with many things to do shows three, with the rest one press away.
-    csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('martingale').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
+    csv = g.evaluate("(async () => { const m = await import('/ui/verify-samples.js'); return m.sampleCsv('overfit').csv; })()"); g.evaluate("document.querySelector('#result1').innerHTML = ''")
     g.set_input_files("#file1", {"name": "mine.csv", "mimeType": "text/csv", "buffer": csv.encode()}); g.click("#result1 [data-rfold=steps]")
     assert g.locator("#result1 .next li:visible").count() > 4 and not g.locator("#result1 [data-act=own]").count(), "the later steps are one press away"; b.close()
 

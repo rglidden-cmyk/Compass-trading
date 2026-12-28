@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **Whether it lowered risk is answered, not asked.** A strategy behind its benchmark was told to "check that its falls
+  were smaller", though Compass had both records. The report now gives both worst falls, and says which was deeper.
+- **The benchmark's worst fall** stands beside the strategy's in the key numbers and the downloaded summary.
+
 - **The report no longer contradicts itself on time.** It could say "Only 8 months. It needs at least 12" and, further
   down, "0.7 years, needs 0.1". Both now ask for a year at least, and a time that falls short never rounds up to enough.
 - **Half marks have a reason.** Two rows of the score gave 7.5 out of 15 without a word when there was nothing to check

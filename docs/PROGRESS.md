@@ -20,6 +20,15 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
 
+## 2026-12-28 (12:25 hourly run): answer it, do not assign it
+
+- **How:** read the QuantConnect example and a made-up monthly fund (SIMULATED) in full, beside their written summaries.
+- **Why was the reader sent to compare the falls?** The advice was written before the engine kept the benchmark's fall after tuning. It has had it since, and uses it for the verdict.
+- **Why not leave it among the steps?** It was tried there first. A numbered list says what to do, and this is something found, so it moved up under "Why" and the list is one shorter.
+- **The comparison is on the unseen part,** like the verdict. The key numbers row covers the whole record, like the chart. The Python client says the same words.
+- **Verdicts and scores are unchanged.** A smaller fall does not lift "Underperforming": holding part of the money in cash also falls less.
+- **Comparable products:** from general knowledge, not looked up this hour: fund factsheets print the benchmark's worst fall beside the fund's.
+
 ## 2026-12-28 (11:25 hourly run): a report that agrees with itself
 
 - **How:** checked that tracking and the ranking use the same starting balance as a single check (they do), then read the example trade log's whole report as text, at two balances (SIMULATED).

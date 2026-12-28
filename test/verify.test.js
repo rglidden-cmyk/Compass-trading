@@ -310,6 +310,18 @@ test('blank cells: never a 0% day, flagged inside the record, and an empty colum
   assert.equal(verify({ dates: days, returns: r.map((x, i) => (i === 9 ? null : x)) }, { trials: 1 }).ok, false);
 });
 
+// Both records are in the file, so the report says whose fall was deeper instead of asking the reader to look.
+test('a strategy behind its benchmark is told whether it at least fell less', () => {
+  const by = (k, drop) => { const b = bench.map((x) => x + 0.0006); return verify({ dates: D, returns: b.map((x) => x * k - drop), benchmark: b }, { trials: 1 }); };
+  const worst = (r) => { let e = 1, p = 1, d = 0; for (const x of r) { e *= 1 + x; p = Math.max(p, e); d = Math.max(d, 1 - e / p); } return `${(d * 100).toFixed(1)}%`; };
+  const less = by(0.5, 0), more = by(1.2, 0.0008), said = (rep) => rep.reasons.find((x) => /lower risk/.test(x));
+  for (const rep of [less, more]) { assert.equal(rep.verdict.key, 'under'); assert.equal(`${(rep.stats.benchMaxDrawdown * 100).toFixed(1)}%`, worst(bench.map((x) => x + 0.0006))); }
+  assert.match(said(less), /lower risk, it did: its worst fall after tuning stopped was \d/); assert.match(said(more), /^It did not lower risk either: /);
+  const [a, b] = said(less).match(/\d+\.\d(?=%)/g).map(Number); assert.ok(a < b);
+  assert.equal(verify({ dates: D, returns: bench }, { trials: 1 }).stats.benchMaxDrawdown, null, 'no benchmark, no figure');
+  assert.ok(!less.steps.some((x) => /falls/.test(x.text)), 'nobody is sent to look it up');
+});
+
 // The advice starts from the verdict: a result that looks lucky is not told that filling in a field would make it convincing.
 test('next steps: the first one answers the verdict, and only sound results are sent to be tracked', () => {
   const base = { sufficiency: { enough: true, moreMonthsNeeded: 0 }, holdoutStart: '2020-01-02', trials: 1, benchmark: false, turnover: null };

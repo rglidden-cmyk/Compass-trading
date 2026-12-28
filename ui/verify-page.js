@@ -317,7 +317,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       ${broken ? '' : `<tr><td>Return a year after tuning stopped${m.benchmark ? ', above the benchmark' : ''}${term('95% range')}</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
       <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${luckPct(s.dsr)}, needs 95%</td></tr>
       <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'not checked' : pct(s.pbo, 0)}</td></tr>`}
-      <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
+      <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}${s.benchMaxDrawdown == null ? '' : `, <span class="nw">benchmark ${pct(s.benchMaxDrawdown)}</span>`}</td></tr>
       <tr><td>Years after tuning stopped</td><td class="n">${unseenYears(rep, broken)}</td></tr>
       <tr><td>Years of data</td><td class="n">${num(s.haveYears, 1)}${!Number.isFinite(s.minBacktestYears) || s.minBacktestYears < 0.05 ? '' : `, needs ${num(s.minBacktestYears, 1)}`}</td></tr>
       ${s.realityCheckP != null && !broken ? `<tr><td>How often luck alone would do as well as the best version${term('Reality Check')}</td><td class="n">${pct(s.realityCheckP)}</td></tr>` : ''}

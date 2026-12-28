@@ -440,6 +440,11 @@ function waitFor(months) {
   const years = Math.round(months / 12);
   return `Test it, unchanged, on other markets. Waiting would take ${years > 30 ? 'more than 30' : `about ${years}`} years to settle it.`;
 }
+/** A strategy behind its benchmark may still have been meant to lower risk. Both records are here, so the answer is given, not asked for. */
+function fallsText(mine, theirs) {
+  const [a, b] = [mine, theirs].map((x) => `${(x * 100).toFixed(1)}%`), both = `its worst fall after tuning stopped was ${a}, against ${b} for the benchmark.`;
+  return mine < theirs && a !== b ? `If it is meant to lower risk, it did: ${both}` : `It did not lower risk either: ${both}`;
+}
 /**
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
@@ -461,7 +466,6 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
     add('when', 'Find out when it started losing. One bad spell and a slow loss the whole time have different causes.');
   } else if (key === 'under') {
     add('compare', 'Compare it with simply holding the benchmark, which did better after tuning stopped.');
-    add('purpose', 'If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.');
   } else if (key === 'unproven' && size?.copy) {
     const same = Math.abs(size.beta - 1) < 0.005;
     add('copy', same && size.exact ? 'Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice.' : `Compare it with holding ${same ? '' : `${times(size.beta)} times `}the benchmark, which gives ${size.exact ? '' : 'nearly '}the same result without a strategy.`);
@@ -567,6 +571,7 @@ function judge(input, meta, read = null) {
   const reasons = whyText({ key, critical, benchmark: !!parsed.benchmark, declared, trials, dsr, pbo: pboValue, decay, isSharpe, oosSharpe, score: score.score,
     years: rep.meta.oosReturns / ppy, excess: rep.stats.excessAnnual, ci: rep.stats.excessCI, share: rep.robustShare });
 
+  if (key === 'under' && parsed.benchmark) reasons.push(fallsText(rep.oos.maxDD, rep.oos.benchMaxDD));
   if (size && key === 'unproven') reasons.splice(0, reasons.length, sizeText(size)); else if (size && key !== 'data') reasons.push(sizeText(size));
 
   // Too short to judge is one thing; a record that lost money has nothing yet to prove, and the report says that first.
@@ -586,7 +591,7 @@ function judge(input, meta, read = null) {
     score,
     meta: { ...cleanMeta, from: rep.meta.from, to: rep.meta.to, frequency: rep.meta.frequency, returns: rep.meta.returns, holdoutStart: rep.meta.holdoutStart, holdoutDeclared: rep.meta.holdoutDeclared, benchmark: rep.meta.benchmark },
     stats: {
-      inSampleSharpe: isSharpe, oosSharpe, oosAnnualReturn: annualised(r.slice(r.length - rep.meta.oosReturns), ppy), oosMaxDrawdown: rep.oos.maxDD, fullMaxDrawdown: rep.full.maxDD,
+      inSampleSharpe: isSharpe, oosSharpe, oosAnnualReturn: annualised(r.slice(r.length - rep.meta.oosReturns), ppy), oosMaxDrawdown: rep.oos.maxDD, fullMaxDrawdown: rep.full.maxDD, benchMaxDrawdown: parsed.benchmark ? rep.full.benchMaxDD : null,
       excessAnnual: rep.stats.excessAnnual, excessCI: rep.stats.excessCI, psr: rep.stats.psr, dsr: rep.stats.dsr, trials: rep.stats.trials,
       pbo: pboRes ? pboRes.pbo : null, robustShare: rep.robustShare,
       minBacktestYears: rep.sufficiency.minBacktestYears, haveYears: rep.sufficiency.haveYears,

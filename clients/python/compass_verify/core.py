@@ -370,6 +370,12 @@ def size_text(size: dict) -> str:
     return f"It moves {_times(beta)} times as much as the benchmark, which alone gives a lead in good years. " + (f"Allowing for that, its lead is {alpha:.1%} a year, too little to tell from luck." if alpha > 0.0005 else "Allowing for that, it has no lead.")
 
 
+def falls_text(mine, theirs) -> str:
+    """Whether a strategy behind its benchmark at least lowered risk (fallsText in verify.js)."""
+    a, b = f"{mine:.1%}", f"{theirs:.1%}"; both = f"its worst fall after tuning stopped was {a}, against {b} for the benchmark."
+    return f"If it is meant to lower risk, it did: {both}" if mine < theirs and a != b else f"It did not lower risk either: {both}"
+
+
 def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark, turnover, lost=False, size=None) -> list[dict]:
     """What to do next, the step that matters most first (nextSteps in verify.js)."""
     out = []; add = lambda i, text: out.append({"id": i, "text": text})
@@ -390,7 +396,6 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
         add("when", "Find out when it started losing. One bad spell and a slow loss the whole time have different causes.")
     elif key == "under":
         add("compare", "Compare it with simply holding the benchmark, which did better after tuning stopped.")
-        add("purpose", "If it is meant to lower risk rather than beat the benchmark, check that its falls were smaller.")
     elif key == "unproven" and size and size["copy"]:
         same = abs(size["beta"] - 1) < 0.005; much = "" if same else f"{_times(size['beta'])} times "
         add("copy", "Check the file. The strategy and the benchmark hold the same figures, so one of them may have been pasted twice." if same and size["exact"] else f"Compare it with holding {much}the benchmark, which gives {'' if size['exact'] else 'nearly '}the same result without a strategy.")
@@ -544,6 +549,7 @@ def verify(returns, trials: int = 1, holdout_start: str | None = None, benchmark
     if size and not (size["copy"] or (size["beta"] > 1.05 and not size["clear"] and praised)): size = None
     if size and (praised or (key == "under" and size["copy"] and ex_ann >= -0.0005)): key = "unproven"  # more of the benchmark falls further, and that is all
     reasons = why_text(key, critical, bs is not None, bool(holdout_start), trials, dsr, pbo_v, decay, is_sh, oos_sh, score["score"], years, ex_ann, ci, robust)
+    if key == "under" and bs is not None: reasons.append(falls_text(dd, bdd))
     if size and key == "unproven": reasons = [size_text(size)]
     elif size and key != "data": reasons.append(size_text(size))
     total = 0.0 if bs is not None else float(np.prod(1 + np.asarray(r, float)) - 1); lost = key == "unproven" and total <= -0.0005
