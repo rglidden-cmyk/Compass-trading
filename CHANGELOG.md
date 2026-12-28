@@ -4,6 +4,17 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A file that can't be read says exactly why.** A day that does not exist gave "comes after Invalid Date"; it now names
+  the row and what it says. Text among the numbers is quoted with its date. A balance of zero or less was answered with
+  "Are these percents? … 3371972%"; it now says so, and what to do if the column is a running profit.
+
+- **"1.5%" in a cell is one and a half percent everywhere.** The page and the Python client read it so, but the API
+  dropped the sign, took it for 150% and called the file a data problem. A percent sign in most cells of a column now
+  counts like one in its heading, also for the benchmark, other versions and running totals.
+
+- **Your returns are never sent for nothing.** Pressing "Get a signed certificate" on a site without a signing key used
+  to send the returns to the server and then say certificates were not switched on. The page now asks first, with a
+  short made-up series, and sends the returns only if the site can sign.
 - **Several stocks in one column are refused.** Rows for three stocks, each at its own hour of the day, were compounded
   into one daily return. They are now refused with a reason. Hours of one strategy are still combined.
 - **The API reads two more kinds of dates.** Files with Excel's day numbers (45292) or Unix times (1704067200) were
@@ -1003,11 +1014,17 @@ Notable changes, newest first.
   booking day. It made almost no difference on the training years. The champion is unchanged.
 - **Added:** "New ideas" on the Evidence page: every idea, what it did and whether it was kept.
 
+### Interest is not skill
+
+- **Fixed:** the version that is just the champion plus interest on idle cash would have been called "proven better" at the first
+  yearly review, without trading any better. It can no longer be promoted by the test, and the other version that earns
+  interest is now compared with the champion earning the same. The rule is `promote-4`, declared before any forward day.
+
 ### A fairer yearly review
 
 - **Fixed:** the test that decides whether a version may replace the champion was wrong both ways. On one year of data it let
   through a version that was no better about 8% of the time instead of 2.5%, and from the third year on nothing could ever have
-  passed. The new test keeps to its limit on simulated records. The rule is now `promote-3`, declared before any forward day.
+  passed. The new test keeps to its limit on simulated records. That rule was `promote-3`, declared before any forward day.
 - **Added:** the docs and the Evidence page say how large a lead the review can find. Small ones would take decades to prove.
 
 ### Retraining waits for the close
