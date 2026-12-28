@@ -116,7 +116,7 @@ with sync_playwright() as p:
     wait(page, "document.querySelector('#result1 [data-verdict]') && document.querySelector('#result1').innerText.includes('Best of 40')", 30000)
     v2 = page.inner_text("#result1 [data-verdict]").strip()
     assert v2 in ("Likely overfit", "Unproven", "Underperforming"), v2
-    assert "needs variant columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
+    assert "not checked" not in page.inner_text("#result1") and "other versions as columns" not in page.inner_text("#result1"), "PBO not computed for variant columns"
 
     # A risk-free rate and an excess return beside the returns change nothing in the answer.
     def judged(cols):

@@ -4,6 +4,13 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **The report no longer contradicts itself on time.** It could say "Only 8 months. It needs at least 12" and, further
+  down, "0.7 years, needs 0.1". Both now ask for a year at least, and a time that falls short never rounds up to enough.
+- **Half marks have a reason.** Two rows of the score gave 7.5 out of 15 without a word when there was nothing to check
+  them with. Each now says what is missing. "Enough data", full marks beside "not enough evidence", is now "Length of
+  the whole record", which is what it measures.
+- **The balance you pick shows its worst fall at once.** The example trade log falls 2.8% on 100,000 and 68% on 2,000.
+
 - **A certificate now always says what your report says.** The starting balance entered for a trade log never reached the
   server, which assumed its own. The example log at 2,000 showed a worst fall of 68%, and its certificate 2.8%. Compass
   now signs the returns behind the report and refuses to hand over a certificate that differs from it.

@@ -428,6 +428,7 @@ a.quote:hover { background: var(--raised); color: inherit; }
 .reasons li { margin-bottom: 4px; }
 .tradenote { grid-column: 1 / -1; font-size: var(--fs-md); padding: 8px var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg2); margin: 0; }
 .parts td:nth-child(2) { width: 40%; }
+.parts td small { display: block; color: var(--muted); font-size: var(--fs-sm); }
 .conditions, .challenge, .costs { margin-top: var(--s5); }
 :is(.result, .costs) table + .small-note, :is(.ddr-box, .tries-box) + .small-note { margin-top: var(--s2); }
 /* Year by year: one column per calendar year, drawn from a shared zero line; the thin line is the benchmark. */

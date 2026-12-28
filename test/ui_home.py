@@ -192,10 +192,12 @@ with sync_playwright() as p:
     g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
     log = "close time,profit\n" + "\n".join(f"{d} 15:00,{x * 60:.2f}" for d, x in pairs)
     g.set_input_files("#file1", {"name": "log.csv", "mimeType": "text/csv", "buffer": log.encode()}); wait(g, "!!document.querySelector('#result1 .ask-size')", 30000)
+    fell = lambda: re.search(r"the worst fall was (\d+\.\d)%", g.inner_text(".ask-size"))[1]; first = fell()
     assert "100,000 is assumed" in g.inner_text(".ask-size") and g.locator(".ask-size [aria-pressed=true]").count() == 0
     assert "account size" not in g.inner_text("#result1 .next"), "asked once"
     grew = "document.querySelector('#result1 .growth svg').getAttribute('aria-label')"; was = g.evaluate(grew)
     g.click("[data-act=size][data-n='10000']"); wait(g, "document.querySelector('[data-act=size][data-n=\"10000\"]')?.getAttribute('aria-pressed') === 'true'", 30000)
+    assert float(fell()) > float(first) and f"-{fell()}%" in g.inner_text("#result1 .growth"), ("the balance decides the fall, and the chart agrees", first, fell())
     assert "starting balance of 10,000" in g.inner_text(".ask-size") and "100,000 (assumed) → 10,000" in g.inner_text("#result1 .rep-delta") and "Worst drawdown" in g.inner_text("#result1 .rep-delta") and g.input_value("#mAccount") == "10000"
     now = g.evaluate(grew); fall = float(now.split("worst drop ")[1].split("%")[0].lstrip("-"))
     assert now != was and any(f"{fall:.1f}%" == t.strip() for t in g.evaluate("[...document.querySelectorAll('#result1 td.n')].map((x) => x.textContent)")), ("the chart and the table agree", now)
@@ -640,6 +642,12 @@ with sync_playwright() as p:
     assert re.fullmatch(r"\d+\.\d(, needs \d+\.\d)?", row), row
     wait_for = re.search(r"Waiting would take about (\d+) years", t)
     if wait_for: have, need = map(float, row.split(", needs ")); assert abs(need - have - int(wait_for[1])) <= 0.7, (row, wait_for[0])
+    # The table asks for no less than the verdict does: "needs at least 12 months" stood above "0.7, needs 0.1". Half marks have a reason.
+    g.set_input_files("#file1", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "trade-log-mt5-simulated.csv"))
+    wait(g, "/Only 8 months/.test(document.querySelector('#result1 .why')?.textContent || '')", 30000)
+    assert g.evaluate("[...document.querySelectorAll('#result1 tr')].find((r) => r.cells[0].textContent === 'Years after tuning stopped').cells[1].textContent") == "0.7, needs 1.0"
+    marks = g.evaluate("[...document.querySelectorAll('#result1 .parts tr')].map((r) => r.textContent.replace(/\\s+/g, ' '))")
+    assert any("3 full years" in m and "7.5 / 15" in m for m in marks) and any("other versions as columns" in m and "7.5 / 15" in m for m in marks) and not any("Enough data" in m for m in marks), marks
     # A size that mostly fails is never marked as best, and an assumed balance is said where the odds are.
     sizes = g.evaluate("[...document.querySelectorAll('#result1 .csizes tbody tr')].map((r) => [parseInt(r.cells[1].textContent), parseInt(r.cells[2].textContent), !!r.querySelector('.pill')])")
     assert len(sizes) == 4 and all(not best or (ok >= 50 and out <= 15) for ok, out, best in sizes), sizes

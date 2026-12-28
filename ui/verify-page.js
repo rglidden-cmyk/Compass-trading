@@ -210,10 +210,12 @@ function costRoomHtml(c) {
     <tbody>${c.speeds.map((x) => `<tr><td>${name[x.turnover]} <span class="muted">(${x.turnover}×)</span></td><td class="n">${bps(x.bps)}</td></tr>`).join('')}</tbody></table>
     <p class="muted small-note">The return given averages ${pct(c.annualReturn)} a year. 1 bps is 0.01% of each trade. If the returns already include costs, this is the room left on top. Enter the turnover above for this strategy's own figures.</p></div>`;
 }
-/** How long the unseen part is, and how long it would have to be for its lead to be clear: the same sum as under “What to do next”. */
+/** How long the unseen part is, and how long it would have to be for its lead to be clear: the same sum as under “What to do next”.
+ *  The verdict asks for a year whatever the sum says, so no less is ever named here; and a time that falls short never rounds up to what it needs. */
 function unseenYears(rep, broken) {
-  const { holdoutPeriodsHave: have, holdoutPeriodsNeeded: need } = rep.evidence.sufficiency, y = (n) => num(n / rep.evidence.meta.periodsPerYear, 1);
-  return y(have) + (need == null || broken ? '' : `, needs ${y(need)}`);
+  const { holdoutPeriodsHave, holdoutPeriodsNeeded } = rep.evidence.sufficiency, ppy = rep.evidence.meta.periodsPerYear;
+  const have = holdoutPeriodsHave / ppy, need = have < 1 || holdoutPeriodsNeeded != null ? Math.max(1, (holdoutPeriodsNeeded ?? 0) / ppy) : null;
+  return num(need > have ? Math.floor(have * 10 + 1e-9) / 10 : have, 1) + (need == null || broken ? '' : `, needs ${num(need, 1)}`);
 }
 function challengeHtml(c, sizes, assumed = 0) {
   const R = c.rules, p = (x) => `${Math.round(x * 100)}%`;
@@ -267,8 +269,8 @@ const askTries = (n) => `<div class="ask-tries" role="group" aria-labelledby="as
  * Most files don't say, and 100,000 is assumed. Asked here until the file or the person says.
  */
 const SIZES = [1000, 10000, 50000, 100000];
-const askAccount = (size, given, gone) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
-    <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed. Every return and fall depends on it.`}</p>
+const askAccount = (size, given, gone, fall) => `<div class="ask-tries ask-size" role="group" aria-labelledby="askA"><b id="askA">How big was the account at the start?</b>
+    <p>${gone ? `${size.toLocaleString('en-US')} is too small to have survived these losses.` : `${given ? `Judged on a starting balance of ${size.toLocaleString('en-US')}.` : `The file doesn't say, so ${size.toLocaleString('en-US')} is assumed.`}${fall > 0 ? ` On that balance, the worst fall was ${pct(fall)}.` : ' Every return depends on it.'}`}</p>
     <div>${SIZES.map((v) => `<button type="button" class="chip" data-act="size" data-n="${v}" aria-pressed="${given && v === size}">${v.toLocaleString('en-US')}</button>`).join('')}<button type="button" class="link" data-act="field" data-field="mAccount" aria-label="Other size">Other</button></div></div>`;
 /** Numbers without dates: how often they come is the one thing only the person knows. */
 const askEvery = (every) => `<div class="ask-tries ask-every" role="group" aria-labelledby="askE"><b id="askE">What does each number cover?</b>
@@ -288,7 +290,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   const track = own && failed ? '' : `<button type="button" data-act="register"${lead ? '' : ' class="primary"'}>Track this strategy forward</button>`;
   const haircut = s.haircut && s.reportedSharpe > 0 && m.trials > 1 ? `${Math.round(s.haircut.haircut * 100)}% haircut, Harvey &amp; Liu` : '';
   const tradenote = rep.fromTrades ? `<p class="tradenote">Read as a trade log: ${rep.fromTrades.trades.toLocaleString()} trades over ${rep.fromTrades.days.toLocaleString()} trading days${rep.fromTrades.closeColumn === 'Close time' && rep.fromTrades.profitColumn === 'Profit' ? '' : `, from the <code>${esc(rep.fromTrades.profitColumn)}</code> and <code>${esc(rep.fromTrades.closeColumn)}</code> columns`}${rep.fromTrades.costColumns.length && !rep.fromTrades.costNote ? `, with ${rep.fromTrades.costColumns.map((c) => `<code>${esc(c)}</code>`).join(' and ')} counted in` : ''}, on a ${rep.fromTrades.accountSize.toLocaleString()} starting balance${rep.fromTrades.assumedAccount ? ' <strong>(assumed: set your real account size)</strong>' : ''}.</p>` : '';
-  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15], ['Not overfitted', rep.score.parts.pbo, 15], ['Enough data for this result', rep.score.parts.length, 10]];
+  const parts = [['Luck check', rep.score.parts.dsr, 40], ['Results after tuning stopped', rep.score.parts.oosSharpe, 20], ['Consistency across years', rep.score.parts.years, 15, s.robustShare == null && 'Half marks: it takes 3 full years to check.'], ['Not overfitted', rep.score.parts.pbo, 15, s.pbo == null && 'Half marks: add your other versions as columns to check.'], ['Length of the whole record', rep.score.parts.length, 10]];
   return `
   <div class="verdict t-${rep.verdict.tone}">
     ${broken ? '' : gauge(rep.score.score, rep.verdict.tone)}
@@ -314,7 +316,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       <tr><td>Return for the risk taken, before and after tuning stopped${term('Sharpe')}</td><td class="n">${num(s.inSampleSharpe)} → ${num(s.oosSharpe)}</td></tr>
       ${broken ? '' : `<tr><td>Return a year after tuning stopped${m.benchmark ? ', above the benchmark' : ''}${term('95% range')}</td><td class="n">${pct(s.excessAnnual)} <span class="nw">(${pct(s.excessCI?.lo)} to ${pct(s.excessCI?.hi)})</span></td></tr>
       <tr><td>Luck check, after ${s.trials} ${s.trials === 1 ? 'try' : 'tries'}${term('Deflated Sharpe')}</td><td class="n">${luckPct(s.dsr)}, needs 95%</td></tr>
-      <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'needs variant columns' : pct(s.pbo, 0)}</td></tr>`}
+      <tr><td>Chance the best version was overfitted${term('PBO')}</td><td class="n">${s.pbo == null ? 'not checked' : pct(s.pbo, 0)}</td></tr>`}
       <tr><td>Worst fall from a high</td><td class="n">${pct(s.fullMaxDrawdown)}</td></tr>
       <tr><td>Years after tuning stopped</td><td class="n">${unseenYears(rep, broken)}</td></tr>
       <tr><td>Years of data</td><td class="n">${num(s.haveYears, 1)}${!Number.isFinite(s.minBacktestYears) || s.minBacktestYears < 0.05 ? '' : `, needs ${num(s.minBacktestYears, 1)}`}</td></tr>
@@ -322,7 +324,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
       ${s.spaP != null && !broken ? `<tr><td>The same, not counting hopeless versions${term('Hansen SPA')}</td><td class="n">${pct(s.spaP)}</td></tr>` : ''}
       ${rep.evidence?.meta?.periodsPerYear === 365 ? '<tr><td>Days counted as a year (weekends are in this record)</td><td class="n">365</td></tr>' : ''}
     </tbody></table>${broken ? '<p class="muted small-note" data-left-out>The luck check, costs, replays and prop-firm odds are left out. Worked out from faulty returns, they would only describe the fault.</p>' : ''}</div>
-    <div>${broken ? '' : `<h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max]) => `<tr><td>${l}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
+    <div>${broken ? '' : `<h3>How the score is made</h3><table class="parts"><tbody>${parts.map(([l, v, max, note]) => `<tr><td>${l}${note ? `<small>${note}</small>` : ''}</td><td><div class="bar" aria-hidden="true"><i style="width:${Math.round((v / max) * 100)}%"></i></div></td><td class="n">${num(v, 1)} / ${max}</td></tr>`).join('')}
       ${rep.score.penalty ? `<tr><td>Problems in the data</td><td></td><td class="n">−${rep.score.penalty}</td></tr>` : ''}</tbody></table>`}
       ${yearsHtml(rep.evidence?.years, m.benchmark)}</div>
   </div>
@@ -662,7 +664,7 @@ async function check(input, meta, source, { stay = false, at = null } = {}) {
     // Not for a sample, which knows its own, nor when the file holds more versions than were entered.
     const ask = ONE && rep.ok && rep.verdict.key !== 'data' && source !== 'sample' && rep.meta.trials === (meta.trials || 1);
     const short = !rep.ok && !sizes && rep.reasons.length === 1 && rep.reasons[0].startsWith('Only ') && dates?.length ? shortfall(dates) : null;
-    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: (input.standIn && ONE ? askEvery(input.standIn.every) : '') + (sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok) : '') });
+    out.innerHTML = short ? shortHtml(short, input.csv, dates) : reportHtml(rep, { ask, sample: source === 'sample', size: (input.standIn && ONE ? askEvery(input.standIn.every) : '') + (sizes ? askAccount(rep.fromTrades?.accountSize ?? Number(meta.accountSize), !!meta.accountSize, !rep.ok, rep.stats?.fullMaxDrawdown) : '') });
     if (box) $('#result1 [data-act=badge]')?.closest('.actions').after(box);
     say(short ? `Not enough results yet: ${short.have} of ${short.need} ${short.freq} returns.` : !rep.ok ? 'This file could not be checked. The reasons are in the report.' : moved ? `${moved.what}. ${moved.moves.length ? moved.moves.map(([l, a, b]) => `${l} from ${a} to ${b}`).join(', ') : 'The verdict and the main figures did not move'}.` : `Report ready: ${rep.verdict.label}, skill score ${rep.score.score}.`);
     if (rep.ok && returns && dates?.length === returns.length) { drawGrowth(out, dates, returns, bench, rep.meta?.holdoutStart, rep.meta?.holdoutDeclared, rep.verdict.key === 'data' ? 0 : rep.meta?.trials || 1); }
