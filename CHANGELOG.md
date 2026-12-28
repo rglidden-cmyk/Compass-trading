@@ -4,6 +4,10 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A file with days missing says where they are.** The report counted the missing rows but left you to find them; it now
+  names the dates on each side of the longest gap. What broke the file comes before what is only worth a look, and a
+  broken file is no longer followed by questions about tuning, versions and costs, which could not change its verdict.
+
 - **A file that can't be read says exactly why.** A day that does not exist gave "comes after Invalid Date"; it now names
   the row and what it says. Text among the numbers is quoted with its date. A balance of zero or less was answered with
   "Are these percents? … 3371972%"; it now says so, and what to do if the column is a running profit.

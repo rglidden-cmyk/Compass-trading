@@ -4,6 +4,16 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (19:25 hourly run): the report on a broken file
+
+- Read the whole report for a file with one year missing. It said 260 rows were absent without saying where, put the mild
+  note above the real problem, and asked for four more details although no verdict counts until the file is mended.
+  All three are fixed, in the Python client too.
+- Why did it ask? The steps about details were added for every verdict, and only the first step looked at which one it was.
+- Comparable products, from general knowledge, not looked up this hour: data checkers such as Great Expectations point at
+  the rows that failed, because a count alone sends people searching.
+- Pull request 128 is live and was checked on the live site. The live site still has no signing key (needs the owner).
+
 ## 2026-12-28 (18:25 hourly run): failure messages read in full
 
 - **How:** 27 bad or unusual files (SIMULATED) dropped on the page, and every answer read word for word.

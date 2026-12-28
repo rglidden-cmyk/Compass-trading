@@ -311,7 +311,8 @@ export function dataFlags(dates, r, opts = {}) {
   if (daily) {
     let gaps = 0;
     for (let i = 1; i < dates.length; i++) if ((Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 864e5 > 10) gaps++;
-    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps} gap${gaps === 1 ? '' : 's'} of more than 10 days between rows. Missing periods can hide losses.` });
+    const where = longestGap(dates);
+    if (gaps) flags.push({ id: 'gaps', level: 'warning', text: `${gaps === 1 ? `Nothing between ${where}, a gap of more than 10 days.` : `${gaps} gaps of more than 10 days, the longest between ${where}.`} Missing periods can hide losses.` });
   }
   // 5b. Whole rows that are absent. The blank dates counted below are already known, so they are not counted twice.
   const absent = per && !opts.balances ? missingPeriods(dates, per.name) : null;
@@ -324,7 +325,7 @@ export function dataFlags(dates, r, opts = {}) {
       const sure = absent.unusual > 0.05;
       flags.push({ id: 'missing-rows', level: sure ? 'critical' : 'warning', text: `${lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short${sure ? ' in a way real results rarely do. Losing days may have been removed.' : '. A stop-loss and moving holidays can explain that; so can losing days left out.'} Include every trading day, with 0 for a day with no change.` });
     }
-    else if (!daily || seven) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${unit}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${unit}${seven ? ', weekends too' : ''}, with 0 when nothing changed.` });
+    else if (!daily || seven) flags.push({ id: 'missing-rows', level: share > 0.01 ? 'critical' : 'warning', text: `${lost} ${unit}${lost === 1 ? ' has' : 's have'} no row and ${lost === 1 ? 'was' : 'were'} never counted; missing periods can hide losses. Include every ${unit}${seven ? ', weekends too' : ''}, with 0 when nothing changed.${daily || opts.blanks ? '' : ` The longest gap is between ${longestGap(dates)}.`}` });
   }
   // 5c. A benchmark in the wrong units makes any strategy look far behind it.
   const limit = daily ? 0.5 : 1, wild = (opts.benchmark || []).filter((x) => Math.abs(x) > limit).length;
@@ -468,6 +469,12 @@ function fallsText(mine, theirs) {
   const [a, b] = [mine, theirs].map((x) => `${(x * 100).toFixed(1)}%`), both = `its worst fall after tuning stopped was ${a}, against ${b} for the benchmark.`;
   return mine < theirs && a !== b ? `If it is meant to lower risk, it did: ${both}` : `It did not lower risk either: ${both}`;
 }
+/** Where the longest stretch without a row is, so that nobody has to search the file for it: "2021-12-31 and 2023-01-02". */
+function longestGap(dates) {
+  let at = 1, most = 0;
+  for (let i = 1; i < dates.length; i++) { const d = Date.parse(dates[i]) - Date.parse(dates[i - 1]); if (d > most) { most = d; at = i; } }
+  return `${dates[at - 1]} and ${dates[at]}`;
+}
 /**
  * What to do next, the step that matters most first: [{ id, text }]. The verdict decides where the list starts. Filling in
  * a form field does not rescue a result that looks lucky, so that is never offered as the first step for one.
@@ -506,6 +513,7 @@ export function nextSteps({ key, flags = [], sufficiency: su = {}, declared, hol
   else if (open && years >= 1 && !size && su.moreMonthsNeeded > 0) add('months', waitFor(su.moreMonthsNeeded));
   if (open && !size?.copy && !su.enough && Number.isFinite(su.minBacktestYears)) add('years', `Add earlier years if you have them. This Sharpe and number of tries need at least ${su.minBacktestYears.toFixed(1)} years; this has ${su.haveYears.toFixed(1)}.`);
   if (assumedAccount) add('account', `Enter the real account size. A starting balance of ${assumedAccount.toLocaleString('en-US')} was assumed, and every return, fall and challenge result depends on it.`);
+  if (key === 'data') return out; // more details about a broken file would not change its verdict
   if (!declared) add('holdout', `Enter the date you stopped tuning. Without it, the last 30% (from ${holdoutStart}) was treated as unseen, which may not be true.`);
   if (trials <= 1) add('trials', 'Count every version you tried, dropped ones too. One is rarely true.');
   if (!benchmark) add('benchmark', 'Add a benchmark column, such as SPY\'s returns, so it is compared with something fair.');

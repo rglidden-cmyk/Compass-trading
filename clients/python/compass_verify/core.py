@@ -170,6 +170,12 @@ def _every_day(dates: pd.DatetimeIndex) -> bool:
     return week.count(5) > 0.1 * len(week) and week.count(6) > 0.1 * len(week)
 
 
+def _longest_gap(dates: pd.DatetimeIndex) -> str:
+    """Where the longest stretch without a row is (longestGap in verify.js)."""
+    at = int(np.argmax(np.diff(pd.DatetimeIndex(dates).values.astype("datetime64[D]").astype("int64"))))
+    return f"{dates[at]:%Y-%m-%d} and {dates[at + 1]:%Y-%m-%d}"
+
+
 def _missing_periods(dates: pd.DatetimeIndex, name: str) -> int | None:
     """Rows that are not in the file at all (missingPeriods in verify.js)."""
     day = [d.toordinal() for d in dates]
@@ -307,7 +313,10 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
             add("drawdown-shallow", "warning", f"The biggest fall ({obs:.1%}) is smaller than in 99% of random reorderings of the same returns. Real results are rarely this smooth. Check for smoothed prices, hidden losses, or a result picked afterwards.")
     if daily and len(dates) > 1:
         gaps = int((pd.Series(dates).diff().dt.days > 10).sum())
-        if gaps: add("gaps", "warning", f"{gaps} gap{'' if gaps == 1 else 's'} of more than 10 days between rows. Missing periods can hide losses.")
+        if gaps:
+            where = _longest_gap(dates)
+            found = f"Nothing between {where}, a gap of more than 10 days." if gaps == 1 else f"{gaps} gaps of more than 10 days, the longest between {where}."
+            add("gaps", "warning", f"{found} Missing periods can hide losses.")
     name = "daily" if daily else "weekly" if ppy == 52 else "monthly"
     absent = None if balances or len(dates) < 2 else _missing_periods(dates, name)
     lost = 0 if absent is None else absent - blanks
@@ -325,7 +334,7 @@ def data_flags(r: np.ndarray, dates: pd.DatetimeIndex, ppy: int = 252, blanks: i
                     why = " in a way real results rarely do. Losing days may have been removed." if sure else ". A stop-loss and moving holidays can explain that; so can losing days left out."
                     add("missing-rows", "critical" if sure else "warning", f"{lost} weekdays have no row, many of them not yearly holidays, and the worst losses stop short{why} Include every trading day, with 0 for a day with no change.")
         else:
-            add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}{', weekends too' if seven else ''}, with 0 when nothing changed.")
+            add("missing-rows", "critical" if share > 0.01 else "warning", f"{lost} {unit}{' has' if lost == 1 else 's have'} no row and {'was' if lost == 1 else 'were'} never counted; missing periods can hide losses. Include every {unit}{', weekends too' if seven else ''}, with 0 when nothing changed.{'' if daily or blanks else f' The longest gap is between {_longest_gap(dates)}.'}")
     wild = 0 if benchmark is None else int((np.abs(np.asarray(benchmark, float)) > limit).sum())
     if wild: add("benchmark-units", "critical", f"The benchmark moved more than {limit:.0%} in {wild} single period{'' if wild == 1 else 's'}. Either it has errors, or it is in percent where decimals are expected.")
     if blanks: add("blanks", "critical" if blanks > 0.01 * (len(r) + blanks) else "warning", _blank_text(blanks))
@@ -438,6 +447,7 @@ def next_steps(key, flags, su, declared, holdout_start, trials, live, benchmark,
     if opened and not size and not lost and years < 1: add("months", f"Leave the rules as they are for about {to_year} more month{'' if to_year == 1 else 's'}. A verdict needs a full year of results after tuning stopped.")
     elif opened and years >= 1 and not size and more > 0: add("months", _wait_for(more))
     if opened and not copy and not su.get("enough") and math.isfinite(su.get("minBacktestYears", math.inf)): add("years", f"Add earlier years if you have them. This Sharpe and number of tries need at least {su['minBacktestYears']:.1f} years; this has {su['haveYears']:.1f}.")
+    if key == "data": return out  # more details about a broken file would not change its verdict
     if not declared: add("holdout", f"Enter the date you stopped tuning. Without it, the last 30% (from {holdout_start}) was treated as unseen, which may not be true.")
     if trials <= 1: add("trials", "Count every version you tried, dropped ones too. One is rarely true.")
     if not benchmark: add("benchmark", "Add a benchmark column, such as SPY's returns, so it is compared with something fair.")

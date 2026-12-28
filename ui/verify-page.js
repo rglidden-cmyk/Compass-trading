@@ -286,7 +286,7 @@ function reportHtml(rep, { ask = false, size = '', sample = false } = {}) {
   }
   const s = rep.stats, m = rep.meta, broken = noScore(rep);
   const why = rep.reasons.filter((x) => !rep.flags.some((f) => f.text === x)); // a problem is said once, in its own box
-  const above = rep.flags.filter((f) => f.level === 'critical' || !why.length); // something to look into is one more reason, and stands with them
+  const above = ['critical', 'warning'].flatMap((l) => rep.flags.filter((f) => f.level === l && (l === 'critical' || !why.length))); // what broke the file first; something to look into is one more reason, and stands with them
   const details = `${m.returns.toLocaleString('en-US')} ${esc(m.frequency)} returns · ${m.trials.toLocaleString('en-US')} version${m.trials === 1 ? '' : 's'} tried · ${m.holdoutDeclared ? 'tuning stopped on' : 'treated as unseen from'} ${esc(longDay(m.holdoutStart))}${m.live ? ' · live' : ''} · report <code>${esc(rep.id)}</code>`;
   // After an example the next thing to do is your own file. A strategy that failed is not offered for tracking first.
   const own = ONE && sample, failed = rep.verdict.tone === 'bad' || (rep.verdict.key === 'unproven' && ['when', 'copy'].includes(rep.steps[0]?.id)), lead = ONE && (own || failed);
