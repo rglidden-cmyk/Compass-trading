@@ -4,15 +4,36 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2026-12-28 (18:25 hourly run): failure messages read in full
+
+- **How:** 27 bad or unusual files (SIMULATED) dropped on the page, and every answer read word for word.
+- **Found and fixed:** a date no calendar has, text among the numbers, and a balance of zero or less. All three in `parseReturnsCsv()`, so the API says the same.
+- **Why did a balance end up as "3371972%"?** `columnKind()` calls a column a balance only when every figure is above zero, so one that starts at 0 was taken for returns.
+- **Known limit:** a column where only a few cells carry "%" is still taken for decimals. It ends as a data problem, with advice about units.
+- **Comparable products:** from general knowledge, not looked up this hour: good import screens name the row, quote the cell and say what to write instead.
+
+## 2026-12-28 (17:25 hourly run): percent signs in cells
+
+- **Why did only the API get it wrong?** `parseReturnsCsv()` in `validate.js` looked for "%" in the heading and threw the sign in a cell away. The page never showed it, because `ui/tidy.js` rewrites the file first.
+- **Now:** one line in `parseReturnsCsv()` with the page's rule (more than half the filled cells), checked on 14 layouts against the same figures with "%" in the heading.
+- **Known limit:** a column where only a few cells carry the sign is still read as decimals, on the page too.
+- **Looked at:** the page after 125 and 126 were combined, phone and desktop: in order. The chart's "Tap or slide" wording is right on a touch screen.
+- **Comparable products:** from general knowledge, not looked up this hour: spreadsheets and data tools treat the sign in a cell as part of the number.
+
 ## 2026-12-28 (pull requests 125 and 126 combined)
 
 - Both had rewritten the file reader, so where they overlapped one rule was kept. `figuresOf()` in `validate.js` turns running totals, growth, basis points and logs into returns; `ui/tidy.js` only settles dates, numbers and headings, so nothing is converted twice.
   Python's `read()` does the same steps in the same order. After a change, compare the page, the API and Python on one file of each kind.
-- Still different: the API reads "1.5%" in a cell as 150% and refuses Excel's day numbers. The page and Python handle both.
+- Still different: the API refuses Excel's day numbers. The page and Python read them. (Percent signs in cells: fixed at 17:25.)
 
 ## 2026-12-28 (numbers in the Python client)
 
 - `_numbers()` in `clients/python/compass_verify/__main__.py` follows `numberReader()` in `ui/tidy.js`. A percent sign counts once, also under a heading that says percent.
+
+## 2026-12-28 (18:16 hourly run): Excel's day numbers and Unix times in the API
+
+- `excelDays()` and `unixTime()` moved from `ui/tidy.js` to `validate.js`; `parseReturnsCsv()` and the page now share them. Python has its own copy of the rule in `_dates()`.
+- Still page and Python only: dates with the day first or a two-digit year, and month names with a day.
 
 ## 2026-12-28 (Excel day numbers)
 
@@ -285,6 +306,16 @@ removed when Compass was cut down to the checker and the algorithm; the entries 
   real download.** The example is made by `test/helpers/lean-result.mjs`.
 - **Left:** the API does not read the JSON. Crypto results keep their weekends, and count 365 days a year.
 - **Still stuck:** the paper record. Alpaca answered 401 again on 26 December; the owner is replacing both secrets.
+
+## 2026-12-28 (16:25 hourly run): returns are never sent for nothing
+
+- **Found:** right after PR 126 went live, by asking the live site for a certificate. Every local test runs with a signing key; the live site has none.
+- **Why was it missed?** The tests accepted "not switched on" as a fine answer. It is not: the returns had been sent for nothing.
+- **Now:** pressing the button first asks with a made-up series (named SIMULATED). The returns follow only on a yes.
+- **Tried and dropped:** asking when "Save or share" opens, to hide the button. It sent a request nobody had asked for, against the page's own promise; an existing test caught it.
+- **Correction:** earlier notes said the live site could sign a certificate that contradicted its report. It could not sign any.
+- **Needs the owner:** whether to add `VERIFY_SIGNING_SECRET` in Vercel. The button then works by itself.
+- **Comparable products:** from general knowledge, not looked up this hour: an action that is unavailable is hidden or explained before it is pressed.
 
 ## 2026-12-28 (15:25 hourly run): the reasons sooner
 

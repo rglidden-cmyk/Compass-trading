@@ -1,7 +1,7 @@
 // Turns pasted cells or a file's text into the plain table the checker reads: ISO dates (oldest first), a header row and
 // decimal points. It only changes how a value is written, never what it says, and lists every change in `notes`, which
 // the page shows. Where the text can't settle the meaning, it says what is missing instead of guessing.
-import { ORDERS, TIME_COLUMN, columnKind, columnRole, daySeconds, figuresOf, helperColumns, isLog, isOrderList, isTradeLog, marketColumn, monthEnd, notResults, priceFile, readAmount, repeats, sameBets } from '../validate.js';
+import { ORDERS, TIME_COLUMN, columnKind, columnRole, daySeconds, excelDays, figuresOf, helperColumns, isLog, isOrderList, isTradeLog, marketColumn, monthEnd, notResults, priceFile, readAmount, repeats, sameBets, unixTime } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { splitBatchCsv, strategyColumn } from '../verify.js';
 
@@ -18,20 +18,6 @@ function split(line, delim) {
 const NUMERIC_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d\d)(?=$|[\sT,])/, NAMED_DATE = /^(\d{1,2})[\s-]([a-z]{3})[a-z]*\.?,?[\s-](\d{4}|\d\d)(?=$|[\sT,])/i;
 const fullYear = (y) => (y.length > 2 ? y : String(+y < 70 ? 2000 + +y : 1900 + +y));
 const WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(?=[a-z\d])/i;
-/** Seconds since 1970, also in thousandths, millionths or billionths (TradingView and pandas write these): the time as text, or null. */
-function unixTime(c) {
-  const t = String(c).trim().replace(/\.\d+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
-  return per ? new Date(Math.floor(Number(t) / per + 1e-4) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
-}
-/**
- * Excel's own day numbers: 41641 is 2 January 2014, 41641.5 noon that day. A date column that lost its date format is saved like this. Gives the
- * dates as text, or null. Only for a column named as a date and whole years from 1970 to 2069, since a price can look the same.
- */
-function excelDays(name, cells) {
-  const n = cells.map((c) => String(c).trim().replace(/^(\d{5}),(?=\d+$)/, '$1.')), filled = n.filter(Boolean);
-  if (!/^$|date|time|day|period|datum|data|fecha|jour/i.test(String(name).trim()) || filled.length < 2 || !filled.every((c) => /^\d{5}(\.\d+)?$/.test(c) && +c >= 25569 && +c < 62093)) return null;
-  return n.map((c) => { if (!c) return c; const t = new Date(Math.round((+c - 25569) * 86400) * 1000).toISOString(); return c.includes('.') ? t.slice(0, 19).replace('T', ' ') : t.slice(0, 10); });
-}
 const turns = (list, k) => list.filter((m, i) => i && m[k] !== list[i - 1][k]).length;
 /** Seconds or milliseconds since 1970, between 2000 and 2040. */
 export const unixDay = (c) => { const m = c.match(/^(\d{10}|\d{13})(\.\d+)?$/), t = m && +m[1] * (m[1].length === 10 ? 1000 : 1); return m && t > 946684800000 && t < 2208988800000 ? new Date(t).toISOString().slice(0, 10) : null; };
@@ -476,7 +462,7 @@ export function tidy(raw, { percent = false } = {}) {
   }
   if (rows.every((r) => r.length < 2)) return { error: { what: 'Only one column was found.', how: 'Copy the date column together with the returns: the checks need to know when each return happened.' } };
   const first = dateReader(rows.map((r) => r[0]));
-  if (first.read(rows[0][0]) || monthEnd(rows[0][0]) || monthColumn(rows.map((r) => r[0])) || excelDays('', rows.map((r) => r[0]))) {
+  if (rows[0][0] && (first.read(rows[0][0]) || monthEnd(rows[0][0]) || monthColumn(rows.map((r) => r[0])) || excelDays('', rows.map((r) => r[0])))) { // an empty first cell is a heading left out, not a date
     if (rows[0].length > 2) return { error: { what: `There are ${rows[0].length} columns and no names.`, how: 'Copy the row of column names too, so that the strategy, its benchmark and other versions are not mixed up.' } };
     rows = [['date', 'strategy'], ...rows]; notes.push('There was no row of column names, so the first column was read as the date and the second as the strategy.');
   }

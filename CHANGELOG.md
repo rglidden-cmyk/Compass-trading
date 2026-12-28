@@ -4,8 +4,22 @@ Notable changes, newest first.
 
 ## 2026-12-28
 
+- **A file that can't be read says exactly why.** A day that does not exist gave "comes after Invalid Date"; it now names
+  the row and what it says. Text among the numbers is quoted with its date. A balance of zero or less was answered with
+  "Are these percents? … 3371972%"; it now says so, and what to do if the column is a running profit.
+
+- **"1.5%" in a cell is one and a half percent everywhere.** The page and the Python client read it so, but the API
+  dropped the sign, took it for 150% and called the file a data problem. A percent sign in most cells of a column now
+  counts like one in its heading, also for the benchmark, other versions and running totals.
+
+- **Your returns are never sent for nothing.** Pressing "Get a signed certificate" on a site without a signing key used
+  to send the returns to the server and then say certificates were not switched on. The page now asks first, with a
+  short made-up series, and sends the returns only if the site can sign.
 - **Several stocks in one column are refused.** Rows for three stocks, each at its own hour of the day, were compounded
   into one daily return. They are now refused with a reason. Hours of one strategy are still combined.
+- **The API reads two more kinds of dates.** Files with Excel's day numbers (45292) or Unix times (1704067200) were
+  refused there, though the page and the Python client read them. All three now give the same verdict.
+  The page also reads Excel's day numbers when their column has no heading; it took the heading row for data.
 
 - **The reasons come sooner on a phone.** The two questions above them keep their answers on one line ("10k", "50",
   "200+"), and a warning such as an unusually high Sharpe now stands under "Why" with the other reasons. On a computer

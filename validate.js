@@ -81,7 +81,12 @@ export function helperColumns(names) {
 const factorKey = (name) => name.toLowerCase().replace(/\s*(%|\(%\))$/, '').replace(/[-_ ]/g, '').replace('mktrf', 'mkt_rf').replace('umd', 'mom').replace('wml', 'mom');
 const GAMMA = 0.5772156649;
 
+/** A day as YYYY-MM-DD, or null: also for a day no calendar has, such as 2021-02-30. */
 function normDate(s) {
+  const d = writtenDate(s), t = d && new Date(`${d}T00:00:00Z`);
+  return t && Number.isFinite(+t) && t.toISOString().slice(0, 10) === d ? d : null;
+}
+function writtenDate(s) {
   const t = String(s).trim().replace(/^"|"$/g, '');
   let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
@@ -92,6 +97,21 @@ function normDate(s) {
   m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   return null;
+}
+
+/** Seconds since 1970, also in thousandths, millionths or billionths (TradingView and pandas write these): the time as text, or null. */
+export function unixTime(c) {
+  const t = String(c).trim().replace(/\.\d+$/, ''), per = { 10: 1, 13: 1e3, 16: 1e6, 19: 1e9 }[/^[1-9]\d+$/.test(t) ? t.length : 0];
+  return per ? new Date(Math.floor(Number(t) / per + 1e-4) * 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+/**
+ * Excel's own day numbers: 41641 is 2 January 2014, 41641.5 noon that day. A date column that lost its date format is saved like this. Gives the
+ * dates as text, or null. Only for a column named as a date and whole years from 1970 to 2069, since a price can look the same.
+ */
+export function excelDays(name, cells) {
+  const n = cells.map((c) => String(c).trim().replace(/^(\d{5}),(?=\d+$)/, '$1.')), filled = n.filter(Boolean);
+  if (!/^$|date|time|day|period|datum|data|fecha|jour/i.test(String(name).trim()) || filled.length < 2 || !filled.every((c) => /^\d{5}(\.\d+)?$/.test(c) && +c >= 25569 && +c < 62093)) return null;
+  return n.map((c) => { if (!c) return c; const t = new Date(Math.round((+c - 25569) * 86400) * 1000).toISOString(); return c.includes('.') ? t.slice(0, 19).replace('T', ' ') : t.slice(0, 10); });
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -145,6 +165,7 @@ export function columnKind(name, values) {
   return 'returns';
 }
 
+const BALANCE_RE = /\b(equity|balance|nav|net liq(uidation)?( value)?|(account|portfolio) value)\b/;
 const RUNNING_RE = /^(strat(egy)? )?(cum(ulative)?( strat(egy)?)? (rets?|returns?)|cum(ret|returns?))$/;
 /** Units a column's name can give besides percent: hundredths of a percent, and logarithmic returns. */
 const BPS_RE = /(^|[^a-z])(bps?|basis[\s_-]*points?)([^a-z]|$)/i, LOG_RE = /(^|[^a-z])(log|ln)[\s_.-]*(rets?|returns?)([^a-z]|$)|(^|[^a-z])(rets?|returns?)[\s_(-]+log([^a-z]|$)/i;
@@ -429,7 +450,11 @@ export function parseReturnsCsv(text, opt = {}) {
   const header = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ''));
   if (header.length < 2) throw new Error('Need at least two columns: date and strategy returns.');
   if (isOrderList(header)) throw new Error(`${ORDERS.what} ${ORDERS.how}`);
-  let rows = lines.slice(1).map((l) => l.split(delim)), dates = rows.map((r) => normDate(r[0]));
+  let rows = lines.slice(1).map((l) => l.split(delim));
+  // Seconds since 1970 and Excel's day numbers stand for dates when the whole column is written so.
+  const stamps = rows.map((r) => r[0].trim().replace(/^"|"$/g, '')), told = stamps.every(unixTime) ? stamps.map(unixTime) : excelDays(header[0], stamps);
+  if (told) rows = rows.map((r, i) => [told[i], ...r.slice(1)]);
+  let dates = rows.map((r) => normDate(r[0]));
   if (dates.every((d) => !d)) { const months = rows.map((r) => monthEnd(r[0])); if (months.every(Boolean)) dates = months; }
   const bad = dates.findIndex((d) => !d);
   if (bad >= 0 && rows.every((r) => /^"?(19|20)\d\d"?$/.test(r[0].trim()))) throw new Error(tooFar('a year'));
@@ -440,6 +465,8 @@ export function parseReturnsCsv(text, opt = {}) {
   const bars = priceFile(header.slice(1), header.slice(1).map((_, j) => rows.map((r) => cell(r, j)))); if (bars?.error) throw new Error(`${bars.error.what} ${bars.error.how}`);
   const cols = header.slice(1).map((name, j) => ({ name: name || `col${j + 2}`, blank: rows.map((r) => cell(r, j) === ''), raw: rows.map((r) => { const s = cell(r, j).replace('%', ''); return s === '' ? NaN : Number(s); }) }))
     .map((c, j) => ({ ...c, j, filled: c.blank.filter((x) => !x).length })).filter((c) => c.filled && (!bars || bars.use.includes(c.j)));
+  // "1.5%" in the cells says percent as clearly as "%" in the heading does; the sign used to be dropped, and 1.5 read as 150%.
+  for (const c of cols) if (!/%|pct|percent/i.test(c.name) && rows.filter((r) => cell(r, c.j).endsWith('%')).length > c.filled / 2) c.name += ' (%)';
   const numeric = cols.filter((c) => c.raw.filter(Number.isFinite).length >= c.filled * 0.9);
   if (!numeric.length) {
     // A column that is mostly numbers but has stray text ("n/a", "Infinity", a blank) is a data fault, not a missing column:
@@ -471,7 +498,15 @@ export function parseReturnsCsv(text, opt = {}) {
   for (const c of [...others, ...(bench ? [bench] : [])]) if (LOG_RE.test(c.name) && !c.running && !c.factors && kindOf(c) !== 'equity') { const by = kindOf(c) === 'percent' ? 100 : 1; c.raw = c.raw.map((x) => Math.expm1(x / by)); c.unit = 'log'; }
   // Dates without a figure for the strategy or its benchmark are left out. Blanks before the first or after the last figure
   // only say when it ran; the ones in between are counted, because they can hide losses. In a balance the change carries over.
-  const need = [others[0], ...(bench ? [bench] : [])], full = rows.map((_, i) => need.every((c) => !c.blank[i]));
+  const need = [others[0], ...(bench ? [bench] : [])];
+  for (const c of need) {
+    const at = c.raw.findIndex((x, i) => !c.blank[i] && !Number.isFinite(x));
+    if (at >= 0) throw new Error(`On ${dates[at]}, "${c.name}" says "${cell(rows[at], c.j).slice(0, 20)}", which is not a number.`);
+    // A balance of zero or less is not a list of returns: "equity" that starts at 0 is a running profit.
+    const low = BALANCE_RE.test(plainName(c.name)) && kindOf(c) === 'returns' && median(c.raw.filter(Number.isFinite).map(Math.abs)) >= 10 ? c.raw.findIndex((x, i) => !c.blank[i] && x <= 0) : -1;
+    if (low >= 0) throw new Error(`"${c.name}" is ${c.raw[low].toLocaleString('en-US')} on ${dates[low]}. A return can't be worked out from a balance of zero or less.`);
+  }
+  const full = rows.map((_, i) => need.every((c) => !c.blank[i]));
   const from = full.indexOf(true), to = full.lastIndexOf(true);
   if (from < 0) throw new Error('No date has a figure for both the strategy and the benchmark.');
   const balances = need.every((c) => kindOf(c) === 'equity');

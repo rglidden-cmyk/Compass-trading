@@ -7,7 +7,7 @@ import { race, raceSays } from './race.js';
 import { sampleCsv, sampleBatch } from './verify-samples.js';
 import { register, sameStrategy, append, band, checkChain, mergeRecord, readRecord, tradesToLive, wrongPace } from '../track.js';
 import { publicSummary, screen, luckyPasses, DEFAULT_THRESHOLDS } from '../verify.js';
-import { certify } from './certify.js';
+import { certify, canSign } from './certify.js';
 import { isTradeLog, parseReturnsCsv, periodicity, shortfall, tradesToReturnsCsv } from '../validate.js';
 import { leanResult } from '../lean.js';
 import { asPercents, fromTables, tidy, tidyColumns, tidyMany, withoutRepeats } from './tidy.js';
@@ -734,7 +734,7 @@ async function sign() {
   };
   if (mine.signing) return;
   mine.signing = true; btn().setAttribute('aria-disabled', 'true'); put('<p class="muted">Signing…</p>');
-  const { token, why } = await certify(mine.input, mine.meta, mine.report, mine.series);
+  const { token, why } = await canSign() === false ? { why: 'Certificates are not switched on for this site yet. Your returns were not sent.' } : await certify(mine.input, mine.meta, mine.report, mine.series);
   mine.signing = false; btn()?.removeAttribute('aria-disabled');
   if (last?.report.id !== mine.report.id || !btn()) return; // another file was checked meanwhile
   if (!token) { put(`<p>${esc(why)}</p>`); return; }
