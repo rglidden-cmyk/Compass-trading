@@ -128,6 +128,13 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         d = pd.date_range("2021-01-01", periods=900); r = 0.0008 + 0.02 * g.standard_normal(900)
         keep = r > np.quantile(r, [0, 0.005, 0.03, 0.2][k])
         cases.append((pd.Series(r[keep], index=d[keep]), pd.Series(0.02 * g.standard_normal(900)[keep], index=d[keep]), 1))
+    for k in range(10): # the benchmark itself, more or less of it, and more of it with a little or a lot added
+        g = np.random.default_rng(500 + k); d = pd.bdate_range("2012-01-02", periods=1800); b = 0.0006 + 0.009 * g.standard_normal(1800)
+        cases.append((pd.Series([1, 2, 0.5, 3, 1.5][k % 5] * b + (0 if k < 5 else [0, 0.0001, 0.0006][k % 3] + 0.004 * g.standard_normal(1800)), index=d), pd.Series(b, index=d), 1))
+    for k in range(12): # close followers, copies rounded as a file rounds them, and losses after many tries
+        g = np.random.default_rng(600 + k); d = pd.bdate_range("2012-01-02", periods=1500); b = 0.0006 + 0.009 * g.standard_normal(1500); m = [1, 2, 0.7][k % 3]
+        r = m * b + 0.0005 * g.standard_normal(1500) if k < 3 else np.round(m * b, 4 + 2 * (k % 2)) if k < 7 else [-0.0006, 0.0014][k % 2] * (np.arange(1500) < 1050) - 0.0004 + 0.008 * g.standard_normal(1500)
+        cases.append((pd.Series(r, index=d), pd.Series(np.round(b, 6), index=d), 1 if k < 7 else 60))
     cases += [(r, None, t) for r, _, t in cases[::3]] # and without a benchmark, where the words differ
     engine = pathlib.Path(__file__).resolve().parents[3] / "verify.js"
     js = ("import {verify} from %s;let t='';process.stdin.on('data',(d)=>{t+=d}).on('end',()=>"
@@ -140,3 +147,26 @@ def test_same_verdict_score_flags_and_steps_as_the_javascript_engine():
         assert mine["score"]["score"] == theirs["score"]["score"]
         assert [(f["id"], f["level"], f["text"]) for f in mine["flags"]] == [(f["id"], f["level"], f["text"]) for f in theirs["flags"]]
         assert mine["steps"] == theirs["steps"] and mine["reasons"] == theirs["reasons"]
+
+
+def test_a_fade_alone_needs_a_year_of_unseen_results():
+    from compass_verify.core import why_text
+    say = lambda key, years: why_text(key, [], False, True, 1, 0.7, None, True, 2.0, 0.1, 50, years, 0.01, {"lo": -0.1, "hi": 0.2}, None)[-1]
+    assert "fell from 2.00 before tuning stopped to 0.10 after" in say("unproven", 0.4) and "too short to tell" in say("unproven", 0.4)
+    assert "simulations, up to about 1 in 6 fell" in say("overfit", 1.5)
+
+
+def test_a_few_bad_days_are_not_called_overfitting():
+    rng = np.random.default_rng(3); x = rng.normal(0, 1, 760); x = (x - x[:754].mean()) / x[:754].std()
+    r = 0.0012 + 0.01 * x; r[754:] = -0.004 + 0.001 * np.arange(6)
+    s = pd.Series(r, index=pd.bdate_range("2021-01-04", periods=760))
+    few = verify(s, holdout_start=str(s.index[754].date()))
+    assert few["verdict"]["key"] == "unproven" and "too short to tell" in few["reasons"][1]
+    r[300:] = -0.0002 + 0.01 * (x[300:] - x[300:].mean())
+    assert verify(pd.Series(r, index=s.index), holdout_start=str(s.index[300].date()))["verdict"]["key"] == "overfit"
+
+
+def test_a_record_that_lost_money_says_so_first():
+    s = pd.Series(np.random.default_rng(5).normal(0, 0.01, 260), index=pd.bdate_range("2022-01-03", periods=260)); s -= s.mean() + 0.0004
+    mine = verify(s); assert mine["verdict"]["key"] == "unproven"
+    assert mine["reasons"][0].startswith("It lost ") and [x["id"] for x in mine["steps"]][0] == "when" and "track" not in [x["id"] for x in mine["steps"]]

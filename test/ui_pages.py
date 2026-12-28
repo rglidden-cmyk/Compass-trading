@@ -1,7 +1,7 @@
 # Browser tests for every page of the platform: loads without errors under the strict CSP, no horizontal overflow on
 # a phone, the command palette, and each page's main interaction. Market data is not configured in CI, so the pages
 # must show unavailable states and only use data stamped SIMULATED when asked.
-import os, sys, time
+import re, os, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
@@ -35,6 +35,14 @@ with sync_playwright() as p:
         page.screenshot(path=f"{OUT}/page_{name}.png")
 
     # Landing: headline resolves to the real text; results come from the records; FAQ opens.
+    # The home page: every card says it can be pressed, the lead drawing fills its tile, and on a phone the picture's buttons line up with its caption.
+    for w, h in ((1440, 900), (390, 844)):
+        home = b.new_page(viewport={"width": w, "height": h}); home.goto(BASE + "/", wait_until="networkidle"); home.wait_for_selector(".fan-do button:visible")
+        assert home.locator(".ex .ex-go:visible").count() == 4, f"cards at {w} do not say they can be pressed"
+        fill = home.evaluate("(() => { const d = document.querySelector('.one-list > div'), s = [...d.querySelectorAll('svg path')].map((p) => p.getBoundingClientRect()); return (Math.max(...s.map((r) => r.right)) - Math.min(...s.map((r) => r.left))) / d.clientWidth; })()")
+        assert 0.8 < fill < 1, f"the lead drawing fills {fill:.2f} of its tile at {w}"
+        if w == 390: assert abs(home.evaluate("document.querySelector('.fan-do button:not([hidden])').getBoundingClientRect().left - document.querySelector('.fan-say').getBoundingClientRect().left")) < 1, "the picture's buttons do not line up with its caption"
+        home.close()
     page.goto(BASE + "/classic.html", wait_until="networkidle"); wait(page, "window.__landingReady === true")
     wait(page, "document.querySelector('#heroTitle').textContent === 'Backtests that tell the truth.'", 5000)
     assert "0/15" in page.inner_text("#bench"), page.inner_text("#bench")
@@ -60,10 +68,17 @@ with sync_playwright() as p:
     # The money logbook: eleven drawn plates; the strip slides sideways as the page scrolls and heads turn to the mouse.
     assert len(page.query_selector_all("#eras .plate")) == 11, "logbook should have 11 plates"
     assert len(page.query_selector_all("#eras .plate svg[role=img][aria-label]")) == 11, "every drawing needs a label"
-    page.evaluate("document.querySelector('#eras').scrollIntoView()"); page.wait_for_timeout(600)
+    # Scrolling is smooth and takes about as long as a fixed wait would: measure once the page has come to rest.
+    def rest():
+        was, same = None, 0
+        for _ in range(100):
+            page.wait_for_timeout(100); y = page.evaluate("scrollY"); same = same + 1 if y == was else 0; was = y
+            if same == 4: return
+        raise AssertionError("the page never stopped scrolling")
+    page.evaluate("document.querySelector('#eras').scrollIntoView()"); rest()
     if page.evaluate("document.querySelector('#eras').classList.contains('pin')"):
         x1 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
-        page.evaluate("scrollBy(0, innerHeight * 1.2)"); page.wait_for_timeout(600)
+        page.evaluate("scrollBy(0, innerHeight * 1.2)"); rest()
         x2 = page.evaluate("document.querySelector('#erasTrack').getBoundingClientRect().left")
         assert x2 < x1 - 100, f"logbook strip did not slide: {x1} -> {x2}"
         page.mouse.move(5, 5); page.wait_for_timeout(300)
@@ -189,7 +204,7 @@ with sync_playwright() as p:
 
     # Lab: tabs switch; status labels are derived, never 'Verified' with a 1-day record.
     page.click("#detail [role=tab]:nth-child(3)")
-    assert not page.is_hidden("#panel-2")
+    wait(page, "!document.querySelector('#panel-2').hidden")
     assert page.is_hidden("#panel-0") and page.is_hidden("#panel-1"), "the other tab panels must hide"
     # "Compare with champion" opens the settings side by side, not just the champion's own page.
     page.goto(BASE + "/lab.html#carry", wait_until="networkidle"); wait(page, "window.__pageReady === true")
@@ -769,10 +784,10 @@ with sync_playwright() as p:
     g.goto(BASE + "/screen.html", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
     g.locator("button.chip[data-sample=honest]").tap(); wait(g, "!!document.querySelector('.growth svg')", 30000)
     g.evaluate("document.querySelector('.growth svg').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(300)
-    assert g.text_content(".g-read") == "Tap or slide along the chart", f"Screening's chart hint should say what to do with a finger: {g.text_content('.g-read')}"
+    assert g.text_content(".g-hint") == "Tap or slide for any day.", f"Screening's chart hint should say what to do with a finger: {g.text_content('.g-hint')}"
     finger(".growth svg", 0.4, dx=100)
     read = g.text_content(".g-read")
-    assert read[:4].isdigit() and "Strategy" in read, f"Screening's growth chart should keep its reading once the finger lifts: {read!r}"
+    assert re.match(r"\d{1,2} [A-Z][a-z]{2,3} \d{4}", read) and "Strategy" in read, f"Screening's growth chart should keep its reading once the finger lifts: {read!r}"
     SIG = "(() => { const d = document.getElementById('cloud').toDataURL(); let h = 0; for (let i = 0; i < d.length; i += 5) h = (h * 31 + d.charCodeAt(i)) | 0; return h; })()"
     g.evaluate("document.getElementById('cloud').scrollIntoView({ block: 'center', behavior: 'instant' })"); g.wait_for_timeout(400)
     finger("#cloud", 0.5, dy=-150); g.wait_for_timeout(150)
@@ -904,6 +919,20 @@ with sync_playwright() as p:
     assert "skill score" in t and "Data problem" not in t, f"a UTF-16 file without a byte-order mark should be checked too: {t[:120]}"
     t = drop_one("book.xlsx", xlsx["buffer"])
     assert "Data problem" in t and "not an Excel workbook" in t and "Unzip it" in t, f"a file that only looks like a workbook should be explained: {t[:160]}"
+    # Packed files are opened. One file with results is checked, and what else came along is said; several are ranked.
+    import gzip, io, zipfile
+    def packed(parts):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in parts.items(): z.writestr(name, data)
+        return out.getvalue()
+    plain = drop_one("plain.csv", ex1.encode()); score = plain.split(" skill score")[0]
+    for name, data in (("results.zip", packed({"out/plain.csv": ex1, "README.txt": "hi"})), ("plain.csv.gz", gzip.compress(ex1.encode()))):
+        t = drop_one(name, data); assert t.split(" skill score")[0] == score and "Data problem" not in t, (name, t[:160], score)
+    t = drop_one("mix.zip", packed({"summary.csv": "Metric,Value\nSharpe,1.2\nTrades,20", "plain.csv": ex1}))
+    assert t.split(" skill score")[0] == score and "“plain.csv” was read from “mix.zip”. Compass found no results in the other file there." in t, t[:400]
+    t = drop_one("code.zip", packed({"a.py": "x"})); assert "nothing inside that Compass reads" in t, t[:200]
+    assert "Compass checked the returns it was given" in plain and "Compass verified" not in plain, "a report never says “verified” of a strategy that is not"
     # Real workbooks and saved reports are opened: the same returns give the same score as the CSV does.
     def platform_files():
         import io, re, zipfile
@@ -918,6 +947,17 @@ with sync_playwright() as p:
         grid = [l.split(",") for l in ex1.strip().splitlines() if not l.startswith("#")]
         as_csv = drop_one("a.csv", ex1.encode()); as_book = drop_one("a.xlsx", workbook(grid)); score = lambda t: re.search(r"(\d+) skill score", t)
         assert score(as_csv) and score(as_book) and score(as_csv).group(1) == score(as_book).group(1), f"a workbook should score as its CSV does: {as_book[:160]}"
+        # LibreOffice's kind of workbook gives the same score; one with a password says so.
+        def opendoc(rows, manifest="<m/>"):
+            cell = lambda c: f'<table:table-cell office:value-type="float" office:value="{c}"/>' if re.fullmatch(r"-?[\d.]+(e-?\d+)?", c) else f'<table:table-cell office:value-type="date" office:date-value="{c}"/>' if re.fullmatch(r"\d{4}-\d\d-\d\d", c) else f'<table:table-cell office:value-type="string"><text:p>{c}</text:p></table:table-cell>'
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet"); z.writestr("META-INF/manifest.xml", manifest)
+                z.writestr("content.xml", '<x><table:table table:name="S">' + "".join("<table:table-row>" + "".join(map(cell, r)) + "</table:table-row>" for r in rows) + "</table:table></x>")
+            return out.getvalue()
+        as_ods = drop_one("a.ods", opendoc(grid)); assert score(as_ods) and score(as_ods).group(1) == score(as_csv).group(1), as_ods[:160]
+        t = drop_one("b.ods", opendoc(grid, "<encryption-data/>")); assert "locked with a password" in t and "without the password" in t, t[:200]
+        t = drop_one("c.xlsx", bytes([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + bytes(600)); assert "locked with a password" in t and "older Office" not in t, t[:200]
         # TradingView's list of trades: an entry and an exit row for each trade, with cumulative columns that give the balance.
         rows, cum = [], 0
         for k in range(1, 161):
@@ -938,7 +978,7 @@ with sync_playwright() as p:
     def drop_many(files):
         sp.evaluate("document.querySelector('#result2').innerHTML = ''")
         sp.set_input_files("#file2", files=files)
-        wait(sp, "/pass your rules|Data problem/.test(document.querySelector('#result2').innerText)")
+        wait(sp, "/pass(es)? your rules|could (not )?be checked/.test(document.querySelector('#result2').innerText)")
         return sp.evaluate("[...document.querySelectorAll('#result2 tbody tr[data-id]')].map((r) => r.dataset.id)"), " ".join(sp.inner_text("#result2").split())
 
     csv = lambda name, text: {"name": name, "mimeType": "text/csv", "buffer": text.encode()}
@@ -1513,6 +1553,18 @@ with sync_playwright() as p:
             assert not cut, f"text runs off the screen on {pg} at {px}px default text on a {w}px phone: {cut}"
             bp.close()
         bx.close()
+    # The report itself, with every part open. The Benchmark column used to run off a phone's edge at 20px and 24px, and at
+    # 32px the score's figures did too. More years than fit start at the latest.
+    for px, w in ((20, 320), (24, 390), (32, 390)):
+        bx = p.chromium.launch_persistent_context(big_text(px), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": w, "height": 844}, is_mobile=True, has_touch=True)
+        bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
+        bp.goto(BASE + "/", wait_until="networkidle"); wait(bp, "window.__verifyReady === true")
+        bp.click("[data-sample=honest]"); bp.wait_for_selector("#result1 .actions", state="attached")
+        bp.evaluate("document.querySelectorAll('#result1 [data-rfold][aria-expanded=false]').forEach((x) => x.click())"); bp.wait_for_timeout(400)
+        cut = bp.evaluate(CUT, "#result1")
+        assert not cut and bp.evaluate("document.querySelector('#result1 .conditions td.n').offsetWidth > 0"), f"the report runs off a {w}px screen at {px}px default text: {cut}"
+        assert bp.evaluate("(() => { const o = document.querySelector('.yrs ol').getBoundingClientRect(), y = document.querySelector('.yrs li:last-child .y-yr').getBoundingClientRect(); return y.right <= o.right + 1; })()"), f"the latest year is out of sight at {px}px"
+        bx.close()
     bx = p.chromium.launch_persistent_context(big_text(24), executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"], viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     bp = bx.new_page(); bp.on("pageerror", lambda e: errors.append(str(e)))
     bp.goto(BASE + "/classic.html", wait_until="networkidle"); wait(bp, "window.__landingReady === true")
@@ -1525,6 +1577,18 @@ with sync_playwright() as p:
     # now differ from its neighbours in something the palette keeps (fill, text colour, outline, underline).
     fx = b.new_context(viewport={"width": 1280, "height": 900}, forced_colors="active", reduced_motion="reduce")
     SIG = """(e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color, s.borderBottomColor, s.outlineStyle === 'none' ? '' : s.outlineWidth + s.outlineColor, s.textDecorationLine].join('|'); }"""
+    # The report's drawings kept their numbers but lost every bar, the score inside its ring and the logo's compass.
+    fp = fx.new_page(); fp.on("pageerror", lambda e: errors.append(str(e)))
+    fp.goto(BASE + "/", wait_until="networkidle"); wait(fp, "window.__verifyReady === true")
+    fp.click("[data-sample=honest]"); fp.wait_for_selector("#result1 .actions", state="attached")
+    fp.evaluate("document.querySelectorAll('#result1 [data-rfold][aria-expanded=false]').forEach((x) => x.click())"); fp.wait_for_timeout(300)
+    gone = fp.evaluate("""() => { const page = getComputedStyle(document.body).backgroundColor, out = [];
+      for (const [sel, prop] of [['.y-bar', 'backgroundColor'], ['.y-bm', 'backgroundColor'], ['.cbar i', 'backgroundColor'], ['.clegend b', 'backgroundColor'], ['.ddr-track i', 'backgroundColor'], ['.ddr dt i', 'backgroundColor'], ['.parts .bar i', 'backgroundColor'], ['.gauge text', 'fill'], ['.brand svg path', 'fill'], ['.brand svg circle', 'stroke']]) {
+        const all = [...document.querySelectorAll(sel)]; if (!all.length) out.push('no ' + sel);
+        if (all.some((e) => { const c = getComputedStyle(e)[prop]; return c === page || c === 'rgba(0, 0, 0, 0)'; })) out.push(sel); }
+      return out; }""")
+    assert not gone, f"in forced colours these parts of the report cannot be seen: {gone}"
+    fp.close()
     fp = fx.new_page(); fp.on("pageerror", lambda e: errors.append(str(e)))
     fp.goto(BASE + "/overview.html", wait_until="networkidle"); wait(fp, "window.__pageReady === true")
     on, off = fp.evaluate(SIG, fp.query_selector("#period button[aria-pressed=true]")), fp.evaluate(SIG, fp.query_selector("#period button[aria-pressed=false]"))
@@ -1610,7 +1674,7 @@ with sync_playwright() as p:
     assert pr["foot"] in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)") and pr["body"] == "rgb(255, 255, 255)", f"landing prints on a dark ground: {pr}"
     pc.close()
     # Printed policy, report-empty and backtest-empty pages must not carry white-on-white labels.
-    for u, sel in [("/privacy.html", ".glance b"), ("/terms.html", ".glance b"), ("/report.html", ".cert-empty h1"), ("/report.html", ".ce-steps b")]:
+    for u, sel in [("/privacy.html", ".glance b"), ("/terms.html", ".doc h2"), ("/report.html", ".cert-empty h1"), ("/report.html", ".ce-steps b")]:
         qc = b.new_context(viewport={"width": 794, "height": 1123}); qp = qc.new_page()
         qp.goto(BASE + u, wait_until="load"); qp.wait_for_timeout(800); qp.emulate_media(media="print"); qp.wait_for_timeout(300)
         col = qp.evaluate("(s) => getComputedStyle(document.querySelector(s)).color", sel)
@@ -1790,6 +1854,26 @@ with sync_playwright() as p:
     vp.goto(BASE + "/backtest.html?v=tranched", wait_until="networkidle"); wait(vp, "window.__pageReady === true && document.querySelector('#fixed').childElementCount > 0")
     ys = sorted(vp.evaluate("[...window.__ry]")); assert ys[-1] - ys[0] <= 1, f"the Run button moved while the page loaded: {ys}"
     vc.close()
+    # The pages behind the front page look like it: the same buttons, the logo in the same place, no empty gap above the
+    # heading, numbers only on real steps, and on a phone the two buttons of the QuantConnect page side by side.
+    for w, h in ((1440, 900), (390, 844)):
+        kc = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce"); kp = kc.new_page(); kp.on("pageerror", lambda e: errors.append(str(e)))
+        kp.goto(BASE + "/", wait_until="networkidle"); left = kp.evaluate("document.querySelector('.brand').getBoundingClientRect().left")
+        for u in ("/privacy.html", "/terms.html", "/quantconnect.html", "/report.html", "/no-such-page"):
+            kp.goto(BASE + u, wait_until="networkidle")
+            k = kp.evaluate("""() => { const at = (s) => document.querySelector(s)?.getBoundingClientRect(), css = (e, p) => getComputedStyle(e)[p]; return {
+              left: at('.brand')?.left, gap: at('.doc h1') && at('.doc h1').top - at('.top').bottom, wide: document.documentElement.scrollWidth - innerWidth,
+              btn: [...document.querySelectorAll('main .btn, main .mx-btn')].map((e) => [css(e, 'textTransform'), css(e, 'borderTopLeftRadius'), css(e, 'fontFamily').split(',')[0], e.offsetHeight >= 48]),
+              tops: [...document.querySelectorAll('.qc-go .btn')].map((e) => Math.round(e.getBoundingClientRect().top)),
+              nums: [...document.querySelectorAll('.doc h2')].filter((e) => getComputedStyle(e, '::before').content !== 'none').length }; }""")
+            assert k["wide"] <= 0, f"{u} scrolls sideways at {w}px"
+            assert all(x[0] == "none" and x[1] == "10px" and "Mono" not in x[2] and x[3] for x in k["btn"]), f"{u} has the old buttons at {w}px: {k['btn']}"
+            assert k["left"] is None or abs(k["left"] - left) <= 1, f"{u} at {w}px: the logo jumps: {k}, home {left}"
+            if k["gap"] is not None:
+                assert k["gap"] <= 60, f"{u} at {w}px: a gap opens above the heading: {k}"
+                assert k["nums"] == (3 if "quant" in u else 0), f"{u}: only steps are numbered: {k['nums']}"
+            assert len(set(k["tops"])) <= 1, f"the two buttons should sit side by side at {w}px: {k['tops']}"
+        kc.close()
     assert not errors, errors
     print("ui_pages ok", len(PAGES), "pages")
     b.close()

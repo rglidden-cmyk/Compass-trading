@@ -25,7 +25,10 @@ test('the copied result gives the verdict, its first reason, what it rests on an
 test('the saved summary is in words, with nothing left empty', () => {
   const one = markdown(report('martingale')), many = markdown(report('overfit'));
   assert.match(one, /, 1 version tried\./); assert.match(many, /, 40 versions tried\./);
-  assert.match(one, /No date given for when tuning stopped/); assert.match(markdown(report('honest')), /Tuning stopped on 2020-10-07/);
+  assert.match(one, /No date given for when tuning stopped/); assert.match(markdown(report('honest')), /Tuning stopped on 7 Oct 2020/);
+  assert.match(many, /skill score \*\*\d+\/100/); assert.doesNotMatch(markdown(report('peek')), /score/i, 'no score with a problem in the data, and no advice to ignore one');
   assert.match(many, /overfitted \(PBO\): \d+%/);
+  for (const k of ['martingale', 'overfit', 'peek']) assert.ok(markdown(report(k)).includes(`\n${report(k).verdict.blurb}\n`), `${k}: says what the verdict means`);
+  for (const t of [one, many, shareText(report('peek')), shareText(report('overfit'))]) assert.doesNotMatch(t, /\d{4}-\d\d-\d\d/, 'dates as people write them');
   for (const t of [one, many]) assert.doesNotMatch(t, /n\/a|undefined|null|NaN|warning:|critical:|holdout/, t);
 });
