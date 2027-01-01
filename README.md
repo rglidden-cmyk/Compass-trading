@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/banner.svg" alt="Compass Verify: separate skill from luck before you fund a trader" width="100%">
+  <img src="docs/img/banner.svg" alt="Compass Verify: is your backtest skill or luck?" width="100%">
 </p>
 
 <p align="center">
@@ -22,18 +22,20 @@
 
 ---
 
-**Most backtests are the best of many tries.** Compass Verify takes a strategy's returns, or a raw trade log, and tells
-you whether the edge is real or comes from luck, a look-ahead bug, bad data, trading costs, a martingale-style blow-up
-risk, or just the market going up.
+**Is your backtest skill or luck?** Most backtests are the best of many tries. Drop in a strategy's returns, or a raw
+trade log, and Compass tells you in seconds whether to trust it, and why: luck, a look-ahead bug, bad data, trading costs,
+a martingale-style blow-up risk, or just the market going up.
 
-It's built for firms that fund, list or promote traders: **prop firms, strategy marketplaces, copy-trading apps and
-trading communities**. Anyone can use it free to check their own backtest.
+**Try it: [compass-trading-kappa.vercel.app](https://compass-trading-kappa.vercel.app)**. It is free and needs no account.
 
-> **Beta.** Research and paper trading only, not investment advice. Files are processed in your browser and never
-> uploaded. No analytics, no cookies.
+It's for anyone about to risk money on a backtest, and for those who judge other people's: prop firms, strategy
+marketplaces, copy-trading apps and trading communities.
 
-<p align="center"><img src="docs/img/demo.gif" alt="Demo: a simulated backtest, the best of 40 tries, is checked and flagged as likely overfit, its Sharpe cut from 0.75 to 0.11; then 30 simulated applicants are screened and ranked" width="760"></p>
-<p align="center"><sub>Demo on the built-in SIMULATED samples: one check, then 30 traders screened at once. The one-page summary is in <a href="docs/ONE_PAGER.md">docs/ONE_PAGER.md</a>.</sub></p>
+> **Beta.** Research and paper trading only, not investment advice. Files are checked in your browser. Nothing is sent
+> unless you ask for a signed certificate, and even then nothing is stored. No analytics, no cookies.
+
+<p align="center"><img src="docs/img/demo.gif" alt="Demo: four simulated strategies; Strategy A is picked, turns out to be the best of 40 tries and is flagged as likely overfit, its Sharpe cut from 0.75 to 0.11; then 30 simulated applicants are ranked" width="760"></p>
+<p align="center"><sub>Demo on the built-in SIMULATED samples: one guess and its report, then 30 traders ranked at once. The one-page summary is in <a href="docs/ONE_PAGER.md">docs/ONE_PAGER.md</a>.</sub></p>
 
 ## Results at a glance
 
@@ -56,24 +58,32 @@ market-data keys need replacing ([SETUP.md](SETUP.md#github-actions)).
 
 ## The platform
 
-<p align="center"><img src="docs/img/landing.png" alt="The public page: 'Is your backtest skill or luck?', a box to drop a file, and four simulated examples" width="100%"></p>
+<p align="center"><img src="docs/img/landing.png" alt="The public page: 'Is your backtest skill or luck?', a box to drop a file, 40 random strategies drawn as a landscape with the lucky one in gold, and four simulated examples" width="100%"></p>
 
-**The public site is one page** ([index.html](index.html)) in three parts: the tool with four simulated examples, what it
-checks, and one list of questions. Screening many strategies and forward tracking open from that list.
+**The public site is one page** ([index.html](index.html)) in three parts:
+
+1. **The tool.** Choose a file or paste numbers. Beside it, 40 random strategies are drawn as a landscape; one got lucky.
+   Below it is a small game: four simulated strategies, one with a real edge. Pick one and Compass checks it.
+2. **What it checks.** Luck, mistakes, costs and bad runs, each with a small picture you can move.
+3. **Questions.** How to get your file, what happens to your data, what it costs, and whether our own strategy passes
+   (not yet). Ranking up to 200 traders and following a strategy as it trades open from here.
+
+Beside it are only a [guide for QuantConnect](quantconnect.html), [privacy](privacy.html), [terms](terms.html) and the
+certificate page.
 
 The research pages below came before it. On the public site their addresses lead home (`redirects` in
 [vercel.json](vercel.json)); run Compass on your own machine to use them, at `/classic.html`, `/lab.html` and so on.
 
 | Page | What it does |
 | --- | --- |
-| **[Overview](overview.html)** | Command center: market tiles, the champion's forward performance (1M → MAX, each metric shown only once it has enough observations), its current allocation with risk contributions, exposure by asset class vs 60/40, and every test at a glance. |
+| **[Overview](overview.html)** | Command center: whether the algorithm works so far (not proven yet) and why, the champion's forward performance (1M → MAX, each metric shown only once it has enough observations), its current allocation with risk contributions, and exposure by asset class vs 60/40. |
 | **[Strategies](lab.html)** | The strategy laboratory: a research page for the champion and every challenger, with methodology in plain English, settings compared with the champion, evidence and history. Status labels come only from published results. |
 | **[Backtest](backtest.html)** | Runs any version on real data with the research engine in a web worker: in-sample and out-of-sample reported separately, equity, drawdown, rolling Sharpe and volatility, exposure, monthly returns, turnover and costs, every rebalance, and a hashed reproducibility record. |
 | **[Evidence](evidence.html)** | Every test, with **historical** and **forward** results visibly separated: holdout, backcast, the cross-market check (click any version), the strategy zoo (click any rule) and the forward paper record. |
 | **[Screening](screen.html)** | The checker: one backtest or trade log, or up to 200 at once in a sortable, filterable table (account size, total return, Sharpe, Sortino, drawdown, profit factor, trades, luck-adjusted Sharpe, verdict), plus forward tracking. |
 
 <table>
-<tr><td><img src="docs/img/evidence.png" alt="The Evidence page: cross-market check with every version"></td><td><img src="docs/img/overview.png" alt="Overview: market tiles, forward performance and allocation"></td></tr>
+<tr><td><img src="docs/img/evidence.png" alt="The Evidence page: what each test found, in short answers"></td><td><img src="docs/img/overview.png" alt="Overview: does it work, and the forward performance"></td></tr>
 <tr><td><img src="docs/img/lab.png" alt="Strategy laboratory: the champion's research page"></td><td><img src="docs/img/backtest.png" alt="Backtest workspace: in-sample and out-of-sample, equity curve"></td></tr>
 </table>
 
@@ -125,7 +135,7 @@ flowchart LR
    balance, how big the account was. Until you answer, it assumes 1 version and 100,000. One press checks again and shows
    what changed.
 4. **Take it with you.** Copy the result as four plain lines, print it or save a PDF, or get a signed certificate.
-5. **Track it forward.** Add new results as they happen; Compass says whether the strategy is keeping up with its backtest.
+5. **Follow it as it trades.** Add new results as they happen; Compass says whether the strategy is keeping up with its backtest.
    The record lives only in your browser, so use "Save a copy"; "Restore a saved record" brings it back.
 
 <p align="center"><img src="docs/img/verdict.png" alt="A report: the best of 40 tries is flagged as likely overfit, its Sharpe cut from 0.75 to 0.11" width="760"></p>
@@ -159,16 +169,16 @@ research records.
 | **Would it pass a prop challenge?** | 2,000 replays of its own returns through your rules (target, daily limit, static or trailing max loss, consistency rule), plus a position-size sweep. |
 | **Does it hold up live?** | Register it and add results; each row extends a hash chain, so the record can't be quietly edited. |
 
-Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit, Data problem, Underperforming), a
-0–100 score with a published formula, and the reasons for both. Method: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
+Every report gives a verdict (**Verified**, Promising, Unproven, Likely overfit, Data problem, Underperforming, or Not
+enough results yet), a 0–100 score with a published formula, and the reasons for both. Method: [docs/VERIFY_METHOD.md](docs/VERIFY_METHOD.md).
 
 ## Ways to use it
 
 | | |
 | --- | --- |
-| **Browser** | Paste two columns from a spreadsheet, or drop a returns file or a **trade log** from TradingView, MetaTrader, NinjaTrader, Interactive Brokers, Tradovate or another broker, as CSV, Excel or a saved report. Practice files are in [`examples/`](examples/). |
-| **Screen many** | Up to 200 strategies or trade logs at once, your own pass rules, ranked results, CSV export. |
-| **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`; without it the page says so and sends no returns. |
+| **Browser** | Paste two columns from a spreadsheet, or drop a returns file or a **trade log** from TradingView, QuantConnect, MetaTrader, NinjaTrader, Interactive Brokers, Tradovate or another broker: CSV, Excel (.xlsx), LibreOffice (.ods), JSON, a saved report, or any of these in a ZIP. Practice files are in [`examples/`](examples/). |
+| **Check many** | Up to 200 strategies or trade logs at once, your own pass rules, ranked results, CSV export. Open "Can I check many traders at once?" on the page. |
+| **Certificates** | "Get a signed certificate" gives a shareable page with the verdict and key numbers. An edited link shows **not verified**. Needs `VERIFY_SIGNING_SECRET`; without it, as on the public site today, the page says so and sends no returns. |
 | **API** | `POST /api/verify`, single or batch, with API keys and signed badges. Send returns or a plain CSV: it does not read the Interactive Brokers and Tradovate layouts. See [openapi.yaml](docs/api/openapi.yaml). |
 | **Python** | `from compass_verify import verify` in [`clients/python`](clients/python). |
 | **Command line** | `npm run evidence -- returns.csv --trials 20`; for a trade log, add `--account 25000` (the starting balance) |
@@ -415,7 +425,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 
 | Area | State |
 | --- | --- |
-| Platform (website, API, Python) | Working beta: a one-page public site, plus research pages you run locally; unit tests, browser suites (including accessibility) and Python client tests on every pull request |
+| Platform (website, API, Python) | Working beta: a one-page public site, free and without an account, plus research pages you run locally; unit tests, browser suites (including accessibility) and Python client tests on every pull request |
 | Algorithm | Crash protection shown in three real tests; risk-adjusted edge not proven; forward record started but paused until its market-data keys are replaced; promotion rule fixed |
 | Customers | Discovery stage, no paying customers yet |
 | Deployment | Public on Vercel; every merge to `main` deploys |
@@ -426,7 +436,7 @@ The interactive version, with every rule clickable, is on the [Evidence page](ev
 | Path | Contents |
 | --- | --- |
 | `*.html`, `verify.css`, `ui/` | The public page, the local research pages, design system, chart engine, shell and page scripts |
-| `report.html` | Signed certificate page |
+| `report.html`, `quantconnect.html`, `privacy.html`, `terms.html` | The signed certificate, the QuantConnect guide and the legal pages |
 | `verify.js`, `validate.js`, `stats.js`, `risk.js` | Verification engine and statistics |
 | `api/`, `server.js` | API (Vercel functions) and local server |
 | `quant.js`, `quant31.js`, `portfolio-trend.js` | The algorithm |
