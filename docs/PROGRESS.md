@@ -4,6 +4,15 @@ Newest entry first. When resuming: read this file, then `git log -5`, then run `
 Entries before 2026-12-03 describe the earlier, broader product (terminal, counsel, Strategy Lab). Those features were
 removed when Compass was cut down to the checker and the algorithm; the entries are kept for history.
 
+## 2027-01-01 (site polish and README, asked for by the owner)
+
+- **Polish:** a wider page from 1,600 pixels (1,240 instead of 1,040), fading fills under the example charts, one typeface
+  and round warnings in the report, and the closing button kept beside long answers.
+- **Found while taking the README's new pictures:** the kept button lay over the full-width table of traders. It now stands
+  still once that table is open, and a test holds it there.
+- **README:** rewritten where it described the site, with new pictures, a new demo and the link. No result changed.
+- **Not changed:** the algorithm, its records, the API and the workflows.
+
 ## 2026-12-28 (21:25 hourly run): dates that have not come yet
 
 - Read what eleven more odd files get. One with dates in 2031 to 2033 was judged as if they had happened. Why: no check

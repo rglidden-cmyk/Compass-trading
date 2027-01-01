@@ -2,6 +2,24 @@
 
 Notable changes, newest first.
 
+## 2027-01-01
+
+- **The page grows with a large monitor.** From 1,600 pixels wide, the headline, the landscape of random strategies, the
+  cards and the report are larger; they used to stand small in the middle. Laptops and phones are unchanged.
+
+- **The example charts look finished.** Their flat grey fill now fades out below the line, in the colour of the answer once
+  it is given.
+
+- **The report wears one typeface.** The score and the Sharpe figures were set in typewriter digits beside a large headline
+  in another face. Warnings in a report now have the same round box as everything else on the page.
+
+- **The last year on a chart is no longer cut off** when a record ends just after New Year.
+
+- **"Check my backtest" stays beside the questions** while you read long answers on a wide screen.
+
+- **The README matches the site.** It describes the one page as it is, links to it, names every file type it reads, and has
+  new pictures and a new demo.
+
 ## 2026-12-28
 
 - **Results from the future are noticed.** A file with dates in 2033 got an ordinary report. It is now a data problem, with

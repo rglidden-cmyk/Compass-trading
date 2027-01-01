@@ -699,6 +699,36 @@ with sync_playwright() as p:
     one = g.evaluate(look); g.wait_for_timeout(600); assert g.evaluate(look) != one, "a softer sea still moves"
     b.close()
 
+# A large monitor gets a larger page, a laptop keeps its own, and nothing scrolls sideways. The button stays beside long answers.
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    for w, wide in ((1440, 1040), (1599, 1040), (1600, 1240), (1920, 1240), (2560, 1240)):
+        g = b.new_page(viewport={"width": w, "height": 1000}, reduced_motion="reduce"); g.goto(BASE + "/", wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+        got = g.evaluate("(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return [r('#check').width, r('#drop1').left - r('#top .plain-in').left, r('.ex').left - r('#drop1').left, document.documentElement.scrollWidth, r('.ex').top < innerHeight]; })()")
+        assert got == [wide, 20, 0, w, True], (w, got)
+        if w != 1440: g.close(); continue
+        # A record that ends just after New Year keeps its last year whole at the chart's edge.
+        rnd = random.Random(9); day, rows = datetime.date(2022, 1, 3), ["date,return"]
+        while day <= datetime.date(2024, 1, 2):
+            if day.weekday() < 5: rows.append(f"{day},{rnd.gauss(0.0006, 0.009):.5f}")
+            day += datetime.timedelta(1)
+        g.set_input_files("#file1", {"name": "new-year.csv", "mimeType": "text/csv", "buffer": "\n".join(rows).encode()}); g.wait_for_selector("#result1 .growth svg", timeout=30000)
+        ends = g.evaluate("[...document.querySelectorAll('#result1 .growth .g-ax')].filter((t) => /^20\\d\\d$/.test(t.textContent)).map((t) => [t.textContent, t.getBoundingClientRect().right <= t.ownerSVGElement.getBoundingClientRect().right])")
+        assert ends[-1] == ["2024", True], ends; g.reload(wait_until="networkidle"); wait(g, "window.__verifyReady === true")
+        # Each example's fill fades out below its own line, and takes the colour of the answer once it is given.
+        fills = "[...document.querySelectorAll('.ex')].map((e) => { const a = e.querySelector('.ar'), id = getComputedStyle(a).fill.match(/#([^\")]+)/)[1]; return [id, e.contains(document.getElementById(id)), getComputedStyle(e.querySelector('stop')).stopColor, getComputedStyle(e.querySelector('.hl')).strokeWidth]; })"
+        was = g.evaluate(fills); assert len({f[0] for f in was}) == 4 and all(f[1] and f[3] == "2.5px" for f in was) and len({f[2] for f in was}) == 1, was
+        for d in g.locator("main > section:last-of-type > details > summary").all()[:5]: d.click()
+        g.evaluate("document.querySelector('#batchBox').scrollIntoView({ block: 'center' })"); g.wait_for_timeout(400)
+        assert g.evaluate("(() => { const r = document.querySelector('#tryOwn').getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; })()"), "the button stays beside the answers"
+        g.click("#batchBox > summary"); g.click("#sampleBatch"); g.wait_for_selector("#result2 table", timeout=60000); g.evaluate("document.querySelector('#result2').scrollIntoView()"); g.wait_for_timeout(400)
+        assert g.evaluate("document.querySelector('.one-last').getBoundingClientRect().bottom < document.querySelector('#result2').getBoundingClientRect().top"), "the button never lies over the table of traders"
+        g.click("[data-sample=martingale]"); g.wait_for_selector("#result1 .flag"); g.wait_for_timeout(700)
+        now = g.evaluate(fills); assert now[2][2] != now[0][2] == now[1][2] and now[0][2] != was[0][2], now
+        assert "mono" not in g.evaluate("getComputedStyle(document.querySelector('#result1 .verdict .g-num')).fontFamily").lower()
+        g.close()
+    b.close()
+
 to_home = {r["source"]: r["destination"] for r in json.load(open(os.path.join(ROOT, "vercel.json")))["redirects"]}
 for page in ("classic", "overview", "lab", "backtest", "evidence", "screen"): assert to_home.get(f"/{page}.html") == "/", f"{page} should lead home"
 

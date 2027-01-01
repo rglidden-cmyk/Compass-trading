@@ -434,7 +434,7 @@ function growthHtml(dates, r, b, holdout, width = 900, declared = true) {
       ${hIdx > 0 ? `<rect x="${X(hIdx).toFixed(1)}" y="4" width="${(X(n - 1) - X(hIdx)).toFixed(1)}" height="${H + HD - 24}" class="g-hold"/><text x="${(X(hIdx) + (X(n - 1) - X(hIdx) < 60 ? -6 : 6)).toFixed(1)}" y="20" class="g-lbl"${X(n - 1) - X(hIdx) < 60 ? ' text-anchor="end"' : ''}>${ONE ? 'Unseen' : 'Holdout'}</text>` : ''}
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t + 1).toFixed(1)}" y2="${Y(t + 1).toFixed(1)}" class="g-grid"/><text x="${L - 6}" y="${(Y(t + 1) + 4).toFixed(1)}" text-anchor="end" class="g-ax">${tick(t)}</text>`).join('')}
       <line x1="${L}" x2="${W - R}" y1="${Y(1).toFixed(1)}" y2="${Y(1).toFixed(1)}" class="g-one"/>
-      ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${X(i).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
+      ${yrs.filter((_, k) => k % step === 0).map((i) => `<text x="${Math.min(X(i), W - 16).toFixed(1)}" y="${H + HD - 2}" text-anchor="middle" class="g-ax">${String(d[i]).slice(0, 4)}</text>`).join('')}
       ${gb ? `<path d="${line(gb)}" class="g-bench ch-line"/>` : ''}
       ${ONE ? `<path d="${line(g)}L${X(n - 1).toFixed(1)} ${H - 20}L${L} ${H - 20}Z" class="g-under ch-area"/>` : ''}
       <path d="${line(g)}" class="g-line ch-line"/>
